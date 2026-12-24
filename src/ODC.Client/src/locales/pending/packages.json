@@ -1,0 +1,296 @@
+[
+    {
+        "uk": "Підписання документа з додатками",
+        "en": "Signing a document with its annexes"
+    },
+    {
+        "uk": "Не вдалося завантажити перелік додатків",
+        "en": "Could not load the list of annexes"
+    },
+    {
+        "uk": "Ці документи вже не очікують на Ваш підпис.",
+        "en": "These documents no longer wait for your signature."
+    },
+    {
+        "uk": "Частина документів лишилася на наступний раз",
+        "en": "Some documents are left for the next time"
+    },
+    {
+        "uk": "Разом із додатками за один раз можна підписати не більше {most} документів. Не вміщено: {leftOut}.",
+        "en": "At most {most} documents can be signed at once, annexes included. Left out: {leftOut}."
+    },
+    {
+        "uk": "Додаток, Ваш підпис",
+        "en": "Annex, your signature"
+    },
+    {
+        "uk": "Документ уже не очікує на Ваш підпис. Закрийте вікно й відкрийте його знову.",
+        "en": "The document no longer waits for your signature. Close the window and open it again."
+    },
+    {
+        "uk": "Вкажіть назву кожного додатка.",
+        "en": "Enter a title for every annex."
+    },
+    {
+        "uk": "Документ збережено як чернетку, але додано не всі додатки ({added} з {total}). {reason}",
+        "en": "The document was saved as a draft, but not all annexes were added ({added} of {total}). {reason}"
+    },
+    {
+        "uk": "Документ із додатками збережено як чернетку, але не надіслано. {reason}",
+        "en": "The document with its annexes was saved as a draft but not sent. {reason}"
+    },
+    {
+        "uk": "Автор побачить, що Ви ознайомилися з документом і всіма його додатками. Скасувати підтвердження не можна.",
+        "en": "The author will see that you have read the document and all its annexes. This cannot be undone."
+    },
+    {
+        "uk": "Документ і всі його додатки буде видалено разом із файлами. Відновити їх не можна.",
+        "en": "The document and all its annexes will be deleted with their files. They cannot be restored."
+    },
+    {
+        "uk": "Підписати разом із документом",
+        "en": "Sign with the document"
+    },
+    {
+        "uk": "Додаток до «{mainTitle}»",
+        "en": "Annex to “{mainTitle}”"
+    },
+    {
+        "uk": "Перевірте файл і додатки та натисніть «Підписати». Ключ потрібно зчитати один раз для всіх.",
+        "en": "Check the file and the annexes, then press “Sign”. The key is read once for all of them."
+    },
+    {
+        "uk": "Ви підписали не все",
+        "en": "You have not signed everything"
+    },
+    {
+        "uk": "Маршрут піде далі, коли Ви підпишете документ і всі його додатки. Натисніть «Підписати решту».",
+        "en": "The route goes on once you have signed the document and all its annexes. Press “Sign the rest”."
+    },
+    {
+        "uk": "Додаток очікує Вашого підпису",
+        "en": "The annex waits for your signature"
+    },
+    {
+        "uk": "Його підписують разом з основним документом.",
+        "en": "It is signed together with the main document."
+    },
+    {
+        "uk": "Ви погодите документ і всі його додатки. Рішення побачать усі, кому він доступний. Скасувати його не можна.",
+        "en": "You will approve the document and all its annexes. Everyone who can see the document will see the decision. It cannot be undone."
+    },
+    {
+        "uk": "Додаток до документа №",
+        "en": "Annex to document No."
+    },
+    {
+        "uk": "Додатки",
+        "en": "Annexes"
+    },
+    {
+        "uk": "Не вдалося завантажити перелік додатків. Оновіть сторінку, перш ніж друкувати аркуш.",
+        "en": "Could not load the list of annexes. Reload the page before you print the sheet."
+    },
+    {
+        "uk": "Додаток",
+        "en": "Annex"
+    },
+    {
+        "uk": "Файли, які належать до цього документа. Кожен підписаний додаток має власну сторінку перевірки.",
+        "en": "Files that belong to this document. Every signed annex has a verification page of its own."
+    },
+    {
+        "uk": "Додаток № {registrationNumber}",
+        "en": "Annex No. {registrationNumber}"
+    },
+    {
+        "uk": "Чинних підписів",
+        "en": "Valid signatures"
+    },
+    {
+        "uk": "Перевірити додаток № {registrationNumber}",
+        "en": "Verify annex No. {registrationNumber}"
+    },
+    {
+        "uk": "Перемістити вище: {title}",
+        "en": "Move up: {title}"
+    },
+    {
+        "uk": "Перемістити нижче: {title}",
+        "en": "Move down: {title}"
+    },
+    {
+        "uk": "Прибрати додаток: {title}",
+        "en": "Remove annex: {title}"
+    },
+    {
+        "uk": "Додаток змінено",
+        "en": "Annex changed"
+    },
+    {
+        "uk": "Не вдалося змінити додаток. Спробуйте ще раз.",
+        "en": "Could not change the annex. Try again."
+    },
+    {
+        "uk": "Змінити додаток",
+        "en": "Change the annex"
+    },
+    {
+        "uk": "Зберегти додаток",
+        "en": "Save the annex"
+    },
+    {
+        "uk": "Назва додатка",
+        "en": "Annex title"
+    },
+    {
+        "uk": "Вкажіть назву додатка.",
+        "en": "Enter the title of the annex."
+    },
+    {
+        "uk": "Підписи цього додатка буде анульовано",
+        "en": "The signatures of this annex will be annulled"
+    },
+    {
+        "uk": "Їх накладено на попередній файл. Підписанти підписуватимуть новий.",
+        "en": "They were made on the previous file. The signers will sign the new one."
+    },
+    {
+        "uk": "Додаток додано",
+        "en": "Annex added"
+    },
+    {
+        "uk": "Додатки додано",
+        "en": "Annexes added"
+    },
+    {
+        "uk": "Не вдалося додати додаток. Спробуйте ще раз.",
+        "en": "Could not add the annex. Try again."
+    },
+    {
+        "uk": "Прибрати додаток?",
+        "en": "Remove the annex?"
+    },
+    {
+        "uk": "Додаток «{title}» і його файл буде видалено. Відновити їх не можна.",
+        "en": "The annex “{title}” and its file will be deleted. They cannot be restored."
+    },
+    {
+        "uk": "Додаток «{title}» має підписи, тому не зникне, а стане окремим документом.",
+        "en": "The annex “{title}” has signatures, so it will not disappear but become a separate document."
+    },
+    {
+        "uk": "Додаток прибрано",
+        "en": "Annex removed"
+    },
+    {
+        "uk": "Не вдалося прибрати додаток. Спробуйте ще раз.",
+        "en": "Could not remove the annex. Try again."
+    },
+    {
+        "uk": "Файли, які проходять маршрут разом із документом. Зміни додатків зберігаються одразу.",
+        "en": "Files that go along the route with the document. Changes to annexes are saved at once."
+    },
+    {
+        "uk": "Змінити додаток: {title}",
+        "en": "Change annex: {title}"
+    },
+    {
+        "uk": "Не вдалося змінити порядок додатків. Спробуйте ще раз.",
+        "en": "Could not change the order of the annexes. Try again."
+    },
+    {
+        "uk": "Додати додатки",
+        "en": "Add annexes"
+    },
+    {
+        "uk": "Кожен файл стане окремим додатком · до 25 МБ",
+        "en": "Each file becomes a separate annex · up to 25 MB"
+    },
+    {
+        "uk": "Показувати додатки окремо",
+        "en": "Show annexes separately"
+    },
+    {
+        "uk": "Проходять маршрут разом із документом.",
+        "en": "They go along the route with the document."
+    },
+    {
+        "uk": "Підписано: {signedCount} з {signersCount}",
+        "en": "Signed: {signedCount} of {signersCount}"
+    },
+    {
+        "uk": "Завантажити з підписами",
+        "en": "Download with signatures"
+    },
+    {
+        "uk": "Адреса перевірки",
+        "en": "Verification address"
+    },
+    {
+        "uk": "Файли, які проходять маршрут разом із документом. Учасник підписує або погоджує їх усі за один раз.",
+        "en": "Files that go along the route with the document. A participant signs or approves all of them at once."
+    },
+    {
+        "uk": "Назва додатка {place}",
+        "en": "Title of annex {place}"
+    },
+    {
+        "uk": "Документ може мати не більше {most} додатків.",
+        "en": "A document may have at most {most} annexes."
+    },
+    {
+        "uk": "{count, plural, one {+# додаток} few {+# додатки} many {+# додатків} other {+# додатка}}",
+        "en": "{count, plural, one {+# annex} other {+# annexes}}"
+    },
+    {
+        "uk": "Кількість додатків",
+        "en": "Number of annexes",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Основний документ",
+        "en": "Main document",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Місце серед додатків",
+        "en": "Place among the annexes",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Чекає на решту документів",
+        "en": "Waits for the other documents",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Додаток до документа додано",
+        "en": "Annex added to a document",
+        "context": "audit"
+    },
+    {
+        "uk": "Додаток до документа змінено",
+        "en": "Annex of a document changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Додаток від документа прибрано",
+        "en": "Annex removed from a document",
+        "context": "audit"
+    },
+    {
+        "uk": "Порядок додатків змінено",
+        "en": "Order of annexes changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Документ із додатками",
+        "en": "A document with annexes",
+        "context": "help"
+    },
+    {
+        "uk": "Як додати до документа інші файли й підписати їх усі за один раз.",
+        "en": "How to add other files to a document and sign them all at once.",
+        "context": "help"
+    }
+]

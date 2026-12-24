@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
@@ -8,7 +9,6 @@ using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Messaging;
-using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Files;
@@ -19,7 +19,8 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 
 /// <summary>
-/// Validates the change, saves it and deletes the files nobody references any more — only after the database agreed.
+/// Validates the change, saves it and deletes the files nobody references any more — only after the database agreed. The
+/// annexes of the document follow its unit, route and signature, and are sent with it.
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
@@ -31,6 +32,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="scan">Looks for malware in a new file.</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="packages">Records the change on every document.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class UpdateDocumentHandler(
     OrganizationDbContext db,
@@ -43,6 +45,7 @@ internal sealed class UpdateDocumentHandler(
     IFileStorage fileStorage,
     UploadScan scan,
     IAuditLogger audit,
+    DocumentPackages packages,
     TimeProvider timeProvider) : IRequestHandler<UpdateDocumentCommand, Result>
 {
     /// <inheritdoc />
@@ -55,15 +58,17 @@ internal sealed class UpdateDocumentHandler(
             return Error.Unauthorized();
         }
 
-        var document = await db.FirstOrDefaultSplitAsync(
+        var found = await desk.FindPackageAsync(
             db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures).Include(static d => d.SentVersion).Include(static d => d.Tags).Include(static d => d.Counterparties),
-            d => d.Id == command.Id,
+            command.Id,
             cancellationToken);
-        if (document is null || !await desk.IsVisibleAsync(command.Id, cancellationToken))
+        if (!found.IsSuccess)
         {
-            return DocumentService.NotFound();
+            return found.Error;
         }
 
+        var package = found.Value;
+        var document = package.Main;
         if (document.AuthorId != me)
         {
             return Error.Forbidden(Texts.T("Змінювати документ може лише його автор."));
@@ -152,6 +157,7 @@ internal sealed class UpdateDocumentHandler(
 
         var previousFile = document.File;
         string[] previousKeys = document.SentVersion is { } sentVersion ? [previousFile.StorageKey, sentVersion.File.StorageKey] : [previousFile.StorageKey];
+        List<(Document Annex, string SentFile)> sentAnnexes = [.. package.Annexes.Where(static a => a.SentVersion is not null).Select(static a => (a, a.SentVersion!.File.StorageKey))];
         var removed = new List<DocumentSignature>();
         var saved = false;
         try
@@ -176,6 +182,7 @@ internal sealed class UpdateDocumentHandler(
                 var reformatted = document.ChooseSignature(command.Signature.Format, command.Signature.Packaging, command.Signature.Level);
                 document.Annul(reformatted, previousFile, AnnulmentReason.FormatChanged, now);
                 removed.AddRange(reformatted);
+                package.FollowMain(now);
 
                 var details = newFile is null
                     ? $"{document.RegistrationNumber} «{document.Title}»"
@@ -185,11 +192,11 @@ internal sealed class UpdateDocumentHandler(
                     details += $", анульовано підписів: {removed.Count}";
                 }
 
-                audit.Add(AuditActions.DocumentUpdated, nameof(Document), document.Id.ToString(), details);
+                packages.Record(AuditActions.DocumentUpdated, package, document, details);
                 if (command.Submit)
                 {
-                    document.Submit(timeProvider.GetUtcNow());
-                    audit.Add(AuditActions.DocumentSubmitted, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+                    package.Submit(timeProvider.GetUtcNow());
+                    packages.Record(AuditActions.DocumentSubmitted, package);
                 }
 
                 // Only who was newly put on the route (or whose admission stands) is let in: saving a draft that still
@@ -205,6 +212,10 @@ internal sealed class UpdateDocumentHandler(
             if (saved)
             {
                 await files.DeleteUnusedAsync(document, previousKeys);
+                foreach (var (annex, sentFile) in sentAnnexes)
+                {
+                    await files.DeleteUnusedAsync(annex, [sentFile]);
+                }
             }
 
             return result;

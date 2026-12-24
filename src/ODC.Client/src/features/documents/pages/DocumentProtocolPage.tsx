@@ -8,6 +8,7 @@ import { useOrganization } from "@/shared/session/session";
 import { signatureName } from "@/shared/signing/formats";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { documentVerificationQuery } from "@/features/documents/api/documentVerificationApi";
+import { PaperAnnexes } from "@/features/documents/components/PaperAnnexes";
 import {
     PaperBlock,
     PaperBlocks,
@@ -60,6 +61,7 @@ function Protocol({ documentId, protocol }: { readonly documentId: string; reado
                 facts={[
                     [t`Реєстраційний номер`, protocol.registrationNumber],
                     [t`Назва`, protocol.title],
+                    [t`Додаток до документа №`, protocol.mainDocumentNumber],
                     [t`Файл`, protocol.file.fileName],
                     [t`Розмір файлу`, formatFileSize(protocol.file.size)],
                     ["SHA-256", protocol.file.sha256, true],
@@ -87,6 +89,8 @@ function Protocol({ documentId, protocol }: { readonly documentId: string; reado
                     </PaperBlocks>
                 </PaperSection>
             )}
+
+            <PaperAnnexes annexes={protocol.annexes} />
         </PaperPage>
     );
 }

@@ -47,7 +47,9 @@ internal sealed class GetDashboardHandler(
                     var documents = services.GetRequiredService<IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>>>();
                     var page = await documents.HandleAsync(new ListDocumentsQuery { Scope = DocumentScope.AwaitingMe, SortBy = "due", PageSize = 5 }, cancellationToken);
                     var db = services.GetRequiredService<OrganizationDbContext>();
-                    var visible = await services.GetRequiredService<DocumentVisibility>().FilterVisibleAsync(db.Documents.AsNoTracking(), cancellationToken);
+
+                    // A document with annexes counts once, as it is one task.
+                    var visible = await services.GetRequiredService<DocumentVisibility>().FilterVisibleAsync(db.Documents.AsNoTracking().Where(static d => d.PackageId == null), cancellationToken);
                     var mine = visible.Where(d => d.AuthorId == me);
                     return new DashboardFigures(
                         page.IsSuccess ? page.Value.Items : [],

@@ -6,6 +6,7 @@ import { sha256 } from "@/shared/signing/formats";
 import { makeUser, makeUserRef, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
+import { makeAnnex } from "@/features/documents/testing/helpers";
 import { DocumentPage } from "./DocumentPage";
 
 /** The props the signing wizard stand-in received, newest last. */
@@ -204,6 +205,8 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         combinedSignatureId: null,
         annulledSignatures: [],
         refusals: [],
+        annexCount: 0,
+        mainDocument: null,
         ...overrides,
     };
 }
@@ -1344,6 +1347,58 @@ describe("DocumentPage", () => {
 
             expect(await navigatedTo()).toBe("/documents");
             expect(router.state.location.state).toMatchObject({ view: "scope=AwaitingMe" });
+        });
+    });
+
+    describe("with annexes", () => {
+        it("lists the annexes with their progress, file and card", async () => {
+            mockDocument(makeDocument({ status: "InSigning", annexCount: 2 }));
+            mockApi("get", "/api/v1/documents/{id}/annexes", [
+                makeAnnex("a", { canSign: false, signedCount: 1 }),
+                makeAnnex("b", { canSign: false, signedCount: 1, combinedSignatureId: "sig-7" }),
+            ]);
+            renderDocument();
+            await loaded();
+
+            expect(await screen.findByRole("link", { name: "Наказ a" })).toHaveAttribute("href", "/documents/a");
+            expect(screen.getAllByText("Підписано: 1 з 2")).toHaveLength(2);
+            expect(screen.getByRole("link", { name: "Завантажити: Наказ a" })).toHaveAttribute(
+                "href",
+                expect.stringMatching(/\/documents\/a\/file$/),
+            );
+            expect(screen.getByRole("link", { name: "Завантажити з підписами: Наказ b" })).toHaveAttribute(
+                "href",
+                expect.stringMatching(/\/documents\/b\/signatures\/sig-7\/file$/),
+            );
+            expect(screen.queryByRole("button", { name: "Підписати" })).not.toBeInTheDocument();
+        });
+
+        it("offers to sign the rest when a part is signed already", async () => {
+            mockDocument(makeDocument({ status: "InSigning", annexCount: 2 }));
+            mockApi("get", "/api/v1/documents/{id}/annexes", [makeAnnex("a", { canSign: false }), makeAnnex("b")]);
+            const { user } = renderDocument();
+            await loaded();
+
+            expect(await screen.findByText("Ви підписали не все")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Підписати решту" }));
+            expect(await screen.findByRole("heading", { name: "Підписання документа з додатками" })).toBeInTheDocument();
+            expect(wizardProps).toHaveLength(0);
+        });
+
+        it("leads from an annex to the document it is signed with", async () => {
+            mockDocument(
+                makeDocument({
+                    status: "InSigning",
+                    actions: { ...noActions, canSign: true },
+                    mainDocument: { id: "doc-0", registrationNumber: "2026/0000", title: "Договір оренди" },
+                }),
+            );
+            renderDocument();
+            await loaded();
+
+            expect(screen.getByRole("link", { name: "Додаток до «Договір оренди»" })).toHaveAttribute("href", "/documents/doc-0");
+            expect(screen.getByRole("link", { name: "Підписати разом із документом" })).toHaveAttribute("href", "/documents/doc-0");
+            expect(screen.queryByRole("button", { name: "Підписати" })).not.toBeInTheDocument();
         });
     });
 });

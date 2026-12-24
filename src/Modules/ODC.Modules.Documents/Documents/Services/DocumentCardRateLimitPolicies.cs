@@ -28,4 +28,10 @@ internal static class DocumentCardRateLimitPolicies
     /// a minute.
     /// </summary>
     public const string DocumentTypes = "document-types";
+
+    /// <summary>
+    /// The annexes added, changed, reordered and removed: at most <see cref="DocumentCardRateLimitOptions.DocumentAnnexes"/>
+    /// per person in a minute.
+    /// </summary>
+    public const string DocumentAnnexes = "document-annexes";
 }

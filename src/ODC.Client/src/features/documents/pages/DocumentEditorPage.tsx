@@ -62,12 +62,16 @@ import {
     savedRoutesApi,
     savedRoutesQuery,
 } from "@/features/documents/api/documentsApi";
+import { annexesApi } from "@/features/documents/api/annexesApi";
 import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
+import { AnnexesEditor } from "@/features/documents/components/AnnexesEditor";
 import { DocumentTypeFields } from "@/features/documents/components/DocumentTypeFields";
 import { RouteField } from "@/features/documents/components/RouteField";
 import { AppliedRoute, SavedRouteChoice, SaveRouteDialog } from "@/features/documents/components/SavedRoutes";
 import { CounterpartiesField } from "@/features/documents/components/CounterpartiesField";
+import { StagedAnnexes } from "@/features/documents/components/StagedAnnexes";
 import { TagsField } from "@/features/documents/components/TagsField";
+import type { StagedAnnex } from "@/features/documents/lib/annexes";
 import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
 import { memoTypeId } from "@/features/documents/lib/documentTypes";
 import { asksSomebody, hasSigner, membersOf, sameStages, stagesOfDocument, type RouteStages } from "@/features/documents/lib/route";
@@ -194,6 +198,9 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [file, setFile] = useState<File | null>(null);
+    // The annexes of a new document wait in the form; those of a saved one are changed on the server at once.
+    const [staged, setStaged] = useState<readonly StagedAnnex[]>([]);
+    const [annexesBusy, setAnnexesBusy] = useState(false);
     const fileCard = useRef<HTMLElement>(null);
     const routeCard = useRef<HTMLElement>(null);
     // What the form starts with: a document, a saved route or nothing. Leaving it untouched loses nothing.
@@ -305,6 +312,7 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
     const dirty =
         formState.isDirty ||
         file !== null ||
+        staged.length > 0 ||
         !sameStages(stages, start.stages) ||
         chosenFormat !== start.format ||
         packaging !== start.packaging ||
@@ -475,6 +483,11 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
             return;
         }
 
+        if (staged.some((annex) => !annex.title.trim())) {
+            toast(t`Вкажіть назву кожного додатка.`, { tone: "warning" });
+            return;
+        }
+
         setSubmitting(submit ? "submit" : "draft");
         const form = {
             title: values.title,
@@ -490,6 +503,11 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
             file,
         };
         try {
+            if (!existing && staged.length > 0) {
+                await createWithAnnexes(form);
+                return;
+            }
+
             const documentId = existing ? (await documentsApi.update(existing.id, form), existing.id) : await documentsApi.create(form);
             saved.current = true;
             await refreshDocuments(queryClient);
@@ -499,6 +517,43 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
             toast(describeError(failure, t`Не вдалося зберегти документ. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setSubmitting(null);
+        }
+    }
+
+    /**
+     * Creates a document with its annexes: a draft first, then the annexes in their order, and only then it is sent. A
+     * failure in between leaves the draft with the annexes added so far, open in its editor.
+     * @param form The document.
+     */
+    async function createWithAnnexes(form: Parameters<typeof documentsApi.create>[0]): Promise<void> {
+        const documentId = await documentsApi.create({ ...form, submit: false });
+        // From here on the document is on the server: the form has nothing left to lose.
+        saved.current = true;
+        let added = 0;
+        try {
+            for (const annex of staged) {
+                await annexesApi.add(documentId, annex.title.trim(), annex.file);
+                added++;
+            }
+
+            if (form.submit) {
+                await documentsApi.setStatus(documentId, "InSigning");
+            }
+
+            await refreshDocuments(queryClient);
+            toast(savedText(form.submit));
+            await navigate(`/documents/${documentId}`, { replace: true });
+        } catch (failure) {
+            const total = staged.length;
+            const reason = describeError(failure, t`Спробуйте ще раз.`);
+            toast(
+                added < total
+                    ? t`Документ збережено як чернетку, але додано не всі додатки (${added} з ${total}). ${reason}`
+                    : t`Документ із додатками збережено як чернетку, але не надіслано. ${reason}`,
+                { tone: "error" },
+            );
+            await refreshDocuments(queryClient);
+            await navigate(`/documents/${documentId}/edit`, { replace: true });
         }
     }
 
@@ -552,7 +607,8 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
     }
 
     const number = existing?.registrationNumber ?? "";
-    const busy = submitting !== null;
+    const saving = submitting !== null;
+    const busy = saving || annexesBusy;
 
     return (
         <>
@@ -722,6 +778,18 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
                         </div>
                     </Card>
 
+                    {existing ? (
+                        <AnnexesEditor
+                            documentId={existing.id}
+                            types={types}
+                            accept={accept}
+                            disabled={saving}
+                            onBusyChange={setAnnexesBusy}
+                        />
+                    ) : (
+                        <StagedAnnexes annexes={staged} accept={accept} disabled={saving} onChange={setStaged} />
+                    )}
+
                     {/* The defaults suit nearly every document; the panel unfolds itself when the choice needs attention. */}
                     {(signed || packagingIssue !== null || reformatted) && (
                         <Disclosure
@@ -844,7 +912,7 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
                                     {t`Скасувати`}
                                 </ButtonLink>
                             )}
-                            {busy && <Progress />}
+                            {saving && <Progress />}
                         </div>
                     </Card>
                 </div>

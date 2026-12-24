@@ -16,7 +16,8 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Documents.Verification.Commands.CreateVerificationCode;
 
 /// <summary>
-/// Creates the code once: whoever asks later, or at the same moment, gets the same one.
+/// Creates the code once: whoever asks later, or at the same moment, gets the same one. The signed annexes of the document get
+/// codes of their own with it, since its sheet and its public page lead to them.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="currentUser">The current user.</param>
@@ -41,7 +42,9 @@ internal sealed class CreateVerificationCodeHandler(OrganizationDbContext db, IC
             return DocumentService.NotFound();
         }
 
-        if (await desk.FindInForceAsync(document.Id, cancellationToken) is { } existing)
+        var existing = await desk.FindInForceAsync(document.Id, cancellationToken);
+        var annexes = desk.MayCreate(document) ? await desk.FindAnnexesWithoutCodeAsync(document, cancellationToken) : [];
+        if (existing is not null && annexes.Count == 0)
         {
             return await desk.DescribeAsync(document, existing, cancellationToken);
         }
@@ -56,10 +59,12 @@ internal sealed class CreateVerificationCodeHandler(OrganizationDbContext db, IC
             return Error.Forbidden(Texts.T("Код перевірки створюють працівники організації, якій належить документ."));
         }
 
-        var text = VerificationCodes.Create();
-        var code = new DocumentVerificationCode(document.Id, VerificationCodes.HashOf(text), codes.Protect(text), me, time.GetUtcNow());
-        db.DocumentVerificationCodes.Add(code);
-        audit.Add(AuditActions.DocumentVerificationCodeCreated, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+        var code = existing ?? Add(document.Id, me, document.RegistrationNumber);
+        foreach (var (annexId, number) in annexes)
+        {
+            _ = Add(annexId, me, $"{number} → {document.RegistrationNumber}");
+        }
+
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -77,5 +82,21 @@ internal sealed class CreateVerificationCodeHandler(OrganizationDbContext db, IC
         }
 
         return await desk.DescribeAsync(document, code, cancellationToken);
+    }
+
+    /// <summary>
+    /// Adds a new code of a document.
+    /// </summary>
+    /// <param name="documentId">The document.</param>
+    /// <param name="createdBy">Who creates it.</param>
+    /// <param name="details">The details of the audit entry.</param>
+    /// <returns>The code, not saved yet.</returns>
+    private DocumentVerificationCode Add(Guid documentId, Guid createdBy, string details)
+    {
+        var text = VerificationCodes.Create();
+        var code = new DocumentVerificationCode(documentId, VerificationCodes.HashOf(text), codes.Protect(text), createdBy, time.GetUtcNow());
+        db.DocumentVerificationCodes.Add(code);
+        audit.Add(AuditActions.DocumentVerificationCodeCreated, nameof(Document), documentId.ToString(), details);
+        return code;
     }
 }

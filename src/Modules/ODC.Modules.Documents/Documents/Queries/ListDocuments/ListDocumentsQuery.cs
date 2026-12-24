@@ -77,4 +77,9 @@ public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult
     /// Gets whether to list only the documents that wait for somebody whose deadline has passed.
     /// </summary>
     public bool? Overdue { get; init; }
+
+    /// <summary>
+    /// Gets whether annexes have rows of their own beside their main documents (not when not given).
+    /// </summary>
+    public bool? ShowAnnexes { get; init; }
 }

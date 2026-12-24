@@ -37,4 +37,10 @@ public sealed class DocumentCardRateLimitOptions
     /// </summary>
     [Range(1, 10_000)]
     public int DocumentTypes { get; set; } = 60;
+
+    /// <summary>
+    /// Gets or sets how many times a minute one person adds, changes, reorders or removes annexes of documents.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int DocumentAnnexes { get; set; } = 60;
 }

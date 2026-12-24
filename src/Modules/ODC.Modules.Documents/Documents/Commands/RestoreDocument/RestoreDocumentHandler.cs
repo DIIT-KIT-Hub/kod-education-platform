@@ -15,6 +15,6 @@ internal sealed class RestoreDocumentHandler(DocumentService desk) : IRequestHan
     public Task<Result> HandleAsync(RestoreDocumentCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return desk.UpdateAsManagerAsync(request.Id, static document => document.Restore(), AuditActions.DocumentRestored, cancellationToken);
+        return desk.UpdateAsManagerAsync(request.Id, static package => package.Restore(), AuditActions.DocumentRestored, cancellationToken);
     }
 }

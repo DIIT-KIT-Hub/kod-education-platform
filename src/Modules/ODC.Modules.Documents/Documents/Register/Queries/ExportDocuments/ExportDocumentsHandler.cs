@@ -61,6 +61,7 @@ internal sealed class ExportDocumentsHandler(
 
         // One row more than the file takes tells that there are too many, without counting them all.
         var withheld = found.Value.Withheld;
+        var all = db.Documents;
         var documents = await found.Value.Documents
             .Take(MaxRows + 1)
             .Select(d => new
@@ -78,7 +79,11 @@ internal sealed class ExportDocumentsHandler(
                 d.CreatedAt,
                 d.SubmittedAt,
                 d.CompletedAt,
-                DueAt = d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt),
+                DueAt = d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt)
+                    ?? all.Where(a => a.PackageId == d.Id).SelectMany(static a => a.Signers).Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt),
+
+                // Whoever sees the document as it was sent is not told of the annexes its author is adding.
+                Annexes = withheld.Contains(d.Id) ? all.Count(a => a.PackageId == d.Id && a.SubmittedAt != null) : d.AnnexCount,
             })
             .ToListAsync(cancellationToken);
         if (documents.Count > MaxRows)
@@ -129,6 +134,7 @@ internal sealed class ExportDocumentsHandler(
             Texts.T("Поля"),
             Texts.T("Теги"),
             Texts.T("Контрагенти"),
+            Texts.T("Додатків"),
         ];
         var rows = documents.Select(IReadOnlyList<string?> (d) =>
         [
@@ -146,6 +152,7 @@ internal sealed class ExportDocumentsHandler(
             FieldsOf(d.IsWithheld ? sentFields.GetValueOrDefault(d.Id) : d.Fields),
             string.Join(", ", tags[d.Id]),
             string.Join("; ", counterparties[d.Id]),
+            d.Annexes.ToString(CultureInfo.InvariantCulture),
         ]);
 
         var content = RegisterSheet.Write(request.Format, Texts.T("Документи"), headers, rows);
@@ -181,6 +188,7 @@ internal sealed class ExportDocumentsHandler(
         Add("контрагент", filter.CounterpartyId);
         Add("підписані мною цього місяця", filter.SignedThisMonth == true ? "так" : null);
         Add("прострочені", filter.Overdue == true ? "так" : null);
+        Add("додатки окремо", filter.ShowAnnexes == true ? "так" : null);
         Add("пошук", filter.Search is null ? null : "так");
         return string.Join("; ", parts);
 

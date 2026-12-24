@@ -11,10 +11,14 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerifi
 /// <param name="Signatures">The signatures that count, the earliest first.</param>
 /// <param name="AnnulledSignatures">The annulled signatures, the latest annulled first.</param>
 /// <param name="PreparedAt">The moment the protocol was read.</param>
+/// <param name="Annexes">The annexes the user sees, in their order.</param>
+/// <param name="MainDocumentNumber">The registration number of the document this one is an annex of, if it is one.</param>
 public sealed record DocumentVerificationDto(
     string RegistrationNumber,
     string Title,
     DocumentFileInfoDto File,
     IReadOnlyList<SignatureEvidenceDto> Signatures,
     IReadOnlyList<SignatureEvidenceDto> AnnulledSignatures,
-    DateTimeOffset PreparedAt);
+    DateTimeOffset PreparedAt,
+    IReadOnlyList<VerificationAnnexDto> Annexes,
+    string? MainDocumentNumber);

@@ -12,7 +12,7 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Documents.Verification.Commands.RevokeVerificationCode;
 
 /// <summary>
-/// Revokes the code in force.
+/// Revokes the code in force; that of a document with annexes with the codes of all of them, which its public page lists.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="currentUser">The current user.</param>
@@ -47,8 +47,15 @@ internal sealed class RevokeVerificationCodeHandler(OrganizationDbContext db, IC
             return Error.NotFound(Texts.T("Документ не має коду перевірки."));
         }
 
-        code.Revoke(me, time.GetUtcNow());
+        var now = time.GetUtcNow();
+        code.Revoke(me, now);
         audit.Add(AuditActions.DocumentVerificationCodeRevoked, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+        foreach (var (annexId, number, annexCode) in await desk.FindOfAnnexesAsync(document, cancellationToken))
+        {
+            annexCode.Revoke(me, now);
+            audit.Add(AuditActions.DocumentVerificationCodeRevoked, nameof(Document), annexId.ToString(), $"{number} → {document.RegistrationNumber}");
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }

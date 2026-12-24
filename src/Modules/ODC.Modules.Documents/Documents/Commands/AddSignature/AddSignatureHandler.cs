@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Services;
@@ -33,6 +34,7 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// <param name="verifier">Verifies the signature file against the document.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="packages">Reads the document with the rest of its package, whose route goes on with all of them.</param>
 /// <param name="checks">The server's lane of the signatures.</param>
 /// <param name="taxNumbers">The taxpayer number the signer signs under (confirmed by this account).</param>
 /// <param name="timeProvider">The clock.</param>
@@ -45,6 +47,7 @@ internal sealed class AddSignatureHandler(
     ISignatureVerifier verifier,
     DocumentService desk,
     IAuditLogger audit,
+    DocumentPackages packages,
     DocumentSignatureChecks checks,
     SignerTaxNumbers taxNumbers,
     TimeProvider timeProvider) : IRequestHandler<AddSignatureCommand, Result<Guid>>
@@ -79,11 +82,12 @@ internal sealed class AddSignatureHandler(
             return Error.Validation(Texts.T("Файл підпису порожній або завеликий. Підпишіть ще раз."));
         }
 
-        var document = await LoadAsync(command.DocumentId, cancellationToken);
+        var package = await LoadAsync(command.DocumentId, cancellationToken);
+        var document = package?.Documents.FirstOrDefault(d => d.Id == command.DocumentId);
 
         // Someone who cannot see the document learns nothing of it, not even that it exists: a signer who left the
         // organization and came back as a guest no longer sees the route they were on as a member (review R7-N02).
-        if (document is null || !await desk.IsVisibleAsync(document.Id, cancellationToken))
+        if (package is null || document is null || !await desk.IsVisibleAsync(document.Id, cancellationToken))
         {
             return DocumentService.NotFound();
         }
@@ -192,7 +196,8 @@ internal sealed class AddSignatureHandler(
                     {
                         var file = new StoredFile(SignedFileName.For(signedFile.FileName, command.Format), contentType, blob.Size, blob.Sha256, blob.StorageKey);
                         var signature = document.AddSignature(me, command.Format, command.Packaging, level, command.KeyMedia, file, certificate, signedAt, now, command.BaseSignatureId, check, signedFile.Sha256);
-                        audit.Add(AuditActions.DocumentSigned, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {command.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}");
+                        package.AfterSignature(me, now);
+                        packages.Record(AuditActions.DocumentSigned, package, document, $"{document.RegistrationNumber}: {command.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}");
                         await db.SaveChangesAsync(cancellationToken);
                         return signature.Id;
                     }
@@ -203,8 +208,9 @@ internal sealed class AddSignatureHandler(
                         // version that is no longer the newest, and AddSignature asks to sign the newest one instead.
                         db.DiscardChanges();
                         audit.Discard();
-                        document = await LoadAsync(command.DocumentId, cancellationToken);
-                        if (document is null)
+                        package = await LoadAsync(command.DocumentId, cancellationToken);
+                        document = package?.Documents.FirstOrDefault(d => d.Id == command.DocumentId);
+                        if (package is null || document is null)
                         {
                             return DocumentService.NotFound();
                         }
@@ -231,13 +237,13 @@ internal sealed class AddSignatureHandler(
     }
 
     /// <summary>
-    /// Loads the document with its route and signatures.
+    /// Loads the whole package of the document with the routes and signatures.
     /// </summary>
     /// <param name="id">The document.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The document, or <see langword="null"/>.</returns>
-    private Task<Document?> LoadAsync(Guid id, CancellationToken cancellationToken)
-        => db.FirstOrDefaultSplitAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures), d => d.Id == id, cancellationToken);
+    /// <returns>The package, or <see langword="null"/>.</returns>
+    private Task<DocumentPackage?> LoadAsync(Guid id, CancellationToken cancellationToken)
+        => packages.LoadAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures), id, cancellationToken);
 
     /// <summary>
     /// Decides again, on the document read anew, what was decided before the check: the document changed while the

@@ -3,21 +3,22 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { Link } from "react-router";
 import { loadErrorMessage } from "@/shared/api/loadErrors";
-import type { DocumentDetailsDto, DocumentListItemDto, SignatureProfileDto } from "@/shared/api/schema";
+import type { DocumentDetailsDto, SignatureProfileDto } from "@/shared/api/schema";
 import { packagingNames } from "@/shared/i18n/display";
 import { signatureName } from "@/shared/signing/formats";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { Skeleton, SkeletonGroup } from "@/shared/ui/Skeleton";
+import type { DocumentOnList } from "@/features/documents/api/severalDocumentsApi";
 import styles from "./SeveralDocuments.module.css";
 
 /**
- * A document of the review: the row of the register and its card.
+ * A document of the review: its row and its card.
  */
 export interface ReviewedDocument {
-    /** The row that was chosen. */
-    readonly item: DocumentListItemDto;
+    /** The row. */
+    readonly item: DocumentOnList;
     /** The card, as it is loaded. */
     readonly card: Pick<UseQueryResult<DocumentDetailsDto>, "data" | "error">;
 }
@@ -32,8 +33,8 @@ export interface SigningReviewProps {
     readonly agreed: boolean;
     /** Called when they say so or take it back. */
     readonly onAgree: (agreed: boolean) => void;
-    /** Takes a document off the list. */
-    readonly onRemove: (id: string) => void;
+    /** Takes a chosen document off the list with its annexes; left out when the list may not change. */
+    readonly onRemove?: ((chosenId: string) => void) | undefined;
 }
 
 /**
@@ -64,10 +65,12 @@ export function SigningReview({ documents, agreed, onAgree, onRemove }: SigningR
                 {t`Документів до підписання: ${count}. Кожен матиме окремий підпис у форматі, який задав його автор. Прочитайте документи, перш ніж підписувати.`}
             </p>
             <ul className={styles.list}>
-                {documents.map(({ item, card }) => {
+                {documents.map(({ item, card }, index) => {
                     const { data, error } = card;
                     const title = data?.title ?? item.title;
                     const number = item.registrationNumber;
+                    // The annexes leave the list with the document they came with: the first of them has the button.
+                    const removable = onRemove && documents[index - 1]?.item.chosenId !== item.chosenId;
                     return (
                         <li key={item.id} className={styles.row}>
                             <div className={styles.about}>
@@ -75,7 +78,9 @@ export function SigningReview({ documents, agreed, onAgree, onRemove }: SigningR
                                     {title}
                                     <span className={layout.visuallyHidden}> {t`(відкриється в новій вкладці)`}</span>
                                 </Link>
-                                <span className={[layout.textSm, layout.muted].join(" ")}>{t`№ ${number}`} · {t`Ваш підпис`}</span>
+                                <span className={[layout.textSm, layout.muted].join(" ")}>
+                                    {t`№ ${number}`} · {item.id === item.chosenId ? t`Ваш підпис` : t`Додаток, Ваш підпис`}
+                                </span>
                                 {data && (
                                     <span className={[layout.textSm, layout.muted].join(" ")}>
                                         {data.file.fileName} · {describeSignature(data.signature)}
@@ -89,13 +94,17 @@ export function SigningReview({ documents, agreed, onAgree, onRemove }: SigningR
                                 {!data && error && <span className={styles.problem}>{loadErrorMessage(error)}</span>}
                                 {data && !data.actions.canSign && (
                                     <span className={styles.problem}>
-                                        {t`Документ уже не очікує на Ваш підпис. Приберіть його з переліку.`}
+                                        {onRemove
+                                            ? t`Документ уже не очікує на Ваш підпис. Приберіть його з переліку.`
+                                            : t`Документ уже не очікує на Ваш підпис. Закрийте вікно й відкрийте його знову.`}
                                     </span>
                                 )}
                             </div>
-                            <Button variant="ghost" size="sm" icon={X} iconOnly onClick={() => onRemove(item.id)}>
-                                {t`Прибрати ${title}`}
-                            </Button>
+                            {removable && (
+                                <Button variant="ghost" size="sm" icon={X} iconOnly onClick={() => onRemove(item.chosenId)}>
+                                    {t`Прибрати ${title}`}
+                                </Button>
+                            )}
                         </li>
                     );
                 })}

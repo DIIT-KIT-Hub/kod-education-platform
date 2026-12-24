@@ -1,0 +1,11 @@
+{
+  "Додатки": "Annexes",
+  "Додатків": "Annexes",
+  "Додаток {0} до «{1}»": "Annex {0} to “{1}”",
+  "Додаток «{0}»: {1}": "Annex “{0}”: {1}",
+  "Додаток не знайдено.": "Annex not found.",
+  "Додаток не може мати власних додатків.": "An annex cannot have annexes of its own.",
+  "Документ може мати не більше {0} додатків.": "A document can have at most {0} annexes.",
+  "Перелік додатків змінився. Оновіть сторінку й спробуйте ще раз.": "The list of annexes has changed. Refresh the page and try again.",
+  "Це додаток до іншого документа. Відкрийте основний документ: дія стосується їх усіх разом.": "This is an annex of another document. Open the main document: the action applies to all of them together."
+}

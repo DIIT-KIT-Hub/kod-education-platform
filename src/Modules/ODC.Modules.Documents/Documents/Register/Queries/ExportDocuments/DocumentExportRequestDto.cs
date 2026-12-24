@@ -25,6 +25,7 @@ namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 /// <param name="Overdue">Whether to take only the documents whose deadline has passed.</param>
 /// <param name="Tags">The tags every document must have.</param>
 /// <param name="CounterpartyId">The counterparty every document must name.</param>
+/// <param name="ShowAnnexes">Whether annexes have rows of their own.</param>
 public sealed record DocumentExportRequestDto(
     [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
     DocumentScope? Scope = null,
@@ -41,7 +42,8 @@ public sealed record DocumentExportRequestDto(
     bool? Descending = null,
     bool? Overdue = null,
     [Display(Name = "Теги")][MaxLength(DocumentTag.MaxPerDocument)] IReadOnlyList<string>? Tags = null,
-    Guid? CounterpartyId = null)
+    Guid? CounterpartyId = null,
+    bool? ShowAnnexes = null)
 {
     /// <summary>
     /// The filters and the sorting as the register takes them.
@@ -64,5 +66,6 @@ public sealed record DocumentExportRequestDto(
         SortBy = SortBy,
         Descending = Descending,
         Overdue = Overdue,
+        ShowAnnexes = ShowAnnexes,
     };
 }

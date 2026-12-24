@@ -63,11 +63,15 @@ internal sealed class GetDocumentsOverviewHandler(
                 || d.ArchivedFrom == DocumentStatus.Approved));
 
         var finishedCount = await finished.CountAsync(cancellationToken);
+        var all = db.Documents;
         var average = await finished.AverageAsync(static d => (double?)(d.CompletedAt!.Value - d.SubmittedAt!.Value).TotalSeconds, cancellationToken);
         return new DocumentsOverviewDto(
             request.Days,
             await inWork.CountAsync(cancellationToken),
-            await inWork.CountAsync(d => d.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt < now), cancellationToken),
+            await inWork.CountAsync(
+                d => d.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt < now)
+                    || all.Any(a => a.PackageId == d.Id && a.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt < now)),
+                cancellationToken),
             finishedCount,
             average,
             await GetMedianAsync(finished, finishedCount, cancellationToken),
@@ -101,13 +105,13 @@ internal sealed class GetDocumentsOverviewHandler(
     }
 
     /// <summary>
-    /// The documents the user sees in the units where they manage documents.
+    /// The documents the user sees in the units where they manage documents; one with annexes is one document.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The query.</returns>
     private async Task<IQueryable<Document>> FindManagedAsync(CancellationToken cancellationToken)
     {
-        var documents = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking(), cancellationToken);
+        var documents = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(static d => d.PackageId == null), cancellationToken);
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Documents.Manage, cancellationToken);
         if (scope.Units is not { } managed)
         {
@@ -127,15 +131,19 @@ internal sealed class GetDocumentsOverviewHandler(
     private async Task<IReadOnlyList<WaitingDocumentDto>> FindLongestWaitingAsync(IQueryable<Document> inWork, CancellationToken cancellationToken)
     {
         // Only the participants of the present stage have the moment it opened; a document sent before these moments were
-        // kept waits since its sending.
+        // kept waits since its sending. One everybody signed may still wait for the signatures under its annexes.
+        var all = db.Documents;
         var documents = await inWork
-            .Select(static d => new
+            .Select(d => new
             {
                 d.Id,
                 d.RegistrationNumber,
                 d.Title,
-                Since = d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.WaitingSince) ?? d.SubmittedAt,
-                DueAt = d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt),
+                Since = d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.WaitingSince)
+                    ?? all.Where(a => a.PackageId == d.Id).SelectMany(static a => a.Signers).Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.WaitingSince)
+                    ?? d.SubmittedAt,
+                DueAt = d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt)
+                    ?? all.Where(a => a.PackageId == d.Id).SelectMany(static a => a.Signers).Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt),
             })
             .OrderBy(static d => d.Since)
             .ThenBy(static d => d.Id)
@@ -143,16 +151,16 @@ internal sealed class GetDocumentsOverviewHandler(
             .ToListAsync(cancellationToken);
         var ids = documents.ConvertAll(static d => d.Id);
         var pending = await db.DocumentSigners.AsNoTracking()
-            .Where(s => ids.Contains(s.DocumentId) && s.Status == SignerStatus.Pending && s.Role != ParticipantRole.Inform)
+            .Where(s => s.Status == SignerStatus.Pending && s.Role != ParticipantRole.Inform && all.Any(d => d.Id == s.DocumentId && ids.Contains(d.PackageId ?? d.Id)))
             .OrderBy(static s => s.Order)
-            .Select(static s => new { s.DocumentId, s.Stage, Person = new UserRefDto(s.UserId, s.User!.LastName + " " + s.User.FirstName, s.User.PhotoId) })
+            .Select(s => new { DocumentId = all.Where(d => d.Id == s.DocumentId).Select(static d => d.PackageId ?? d.Id).First(), s.Stage, Person = new UserRefDto(s.UserId, s.User!.LastName + " " + s.User.FirstName, s.User.PhotoId) })
             .ToListAsync(cancellationToken);
         var waiting = pending.ToLookup(static s => s.DocumentId);
         return documents.ConvertAll(d =>
         {
             var steps = waiting[d.Id].ToList();
             var stage = steps.Count == 0 ? 0 : steps.Min(static s => s.Stage);
-            var people = steps.Where(s => s.Stage == stage).Select(static s => s.Person).ToList();
+            var people = steps.Where(s => s.Stage == stage).Select(static s => s.Person).DistinctBy(static p => p.Id).ToList();
             return new WaitingDocumentDto(d.Id, d.RegistrationNumber, d.Title, d.Since ?? timeProvider.GetUtcNow(), d.DueAt, people);
         });
     }
@@ -166,11 +174,14 @@ internal sealed class GetDocumentsOverviewHandler(
     /// <returns>The people, the most overdue documents first.</returns>
     private async Task<IReadOnlyList<OverduePersonDto>> FindMostOverdueAsync(IQueryable<Document> inWork, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        var all = db.Documents;
         var managed = inWork.Select(static d => d.Id);
         var counts = await db.DocumentSigners.AsNoTracking()
-            .Where(s => s.Status == SignerStatus.Pending && s.DueAt < now && managed.Contains(s.DocumentId))
+            .Where(s => s.Status == SignerStatus.Pending && s.DueAt < now)
+            .Join(all, static s => s.DocumentId, static d => d.Id, static (s, d) => new { s.UserId, s.DueAt, PackageId = d.PackageId ?? d.Id })
+            .Where(s => managed.Contains(s.PackageId))
             .GroupBy(static s => s.UserId)
-            .Select(static g => new { UserId = g.Key, Count = g.Count(), Earliest = g.Min(static s => s.DueAt) })
+            .Select(static g => new { UserId = g.Key, Count = g.Select(static s => s.PackageId).Distinct().Count(), Earliest = g.Min(static s => s.DueAt) })
             .OrderByDescending(static p => p.Count)
             .ThenBy(static p => p.Earliest)
             .ThenBy(static p => p.UserId)

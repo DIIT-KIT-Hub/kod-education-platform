@@ -4,7 +4,7 @@ import { BadgeCheck, CircleX, Hourglass, RotateCw, SearchX, ShieldAlert, Timer }
 import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ApiError } from "@/shared/api/problem";
-import type { PublicSignatureDto, VerifiedDocumentDto } from "@/shared/api/schema";
+import type { PublicSignatureDto, VerifiedAnnexDto, VerifiedDocumentDto } from "@/shared/api/schema";
 import { participantRoleNames, signatureCheckNames } from "@/shared/i18n/display";
 import { formatDate, formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
@@ -221,6 +221,9 @@ function VerifiedDocument({ document }: { readonly document: VerifiedDocumentDto
                     items={[
                         [t`Організація`, document.organizationName],
                         [t`Реєстраційний номер`, number],
+                        ...(document.mainDocumentNumber
+                            ? ([[t`Додаток до документа №`, document.mainDocumentNumber]] as const)
+                            : []),
                         [t`Дата реєстрації`, formatDate(document.registeredAt)],
                         // A type the organization made itself is its own vocabulary: the server does not name it here.
                         ...(document.typeName ? ([[t`Вид документа`, document.typeName]] as const) : []),
@@ -248,8 +251,50 @@ function VerifiedDocument({ document }: { readonly document: VerifiedDocumentDto
                 {annulled > 0 && <p className={layout.muted}>{t`Анульовано підписів після змін документа: ${annulled}`}</p>}
             </Card>
 
+            {document.annexes.length > 0 && <Annexes annexes={document.annexes} />}
+
             <LocalFileCheck expected={document.fileSha256} size={document.fileSize} />
         </>
+    );
+}
+
+/**
+ * The annexes of the document: each is verified by its own code.
+ * @param props The annexes.
+ * @returns The card.
+ */
+function Annexes({ annexes }: { readonly annexes: readonly VerifiedAnnexDto[] }) {
+    const { t } = useLingui();
+    return (
+        <Card title={t`Додатки`} subtitle={t`Файли, які належать до цього документа. Кожен підписаний додаток має власну сторінку перевірки.`}>
+            <ol className={styles.signatures}>
+                {annexes.map((annex) => {
+                    const { registrationNumber } = annex;
+                    return (
+                        <li key={registrationNumber} className={styles.signature}>
+                            <h3 className={styles.signer}>{t`Додаток № ${registrationNumber}`}</h3>
+                            <DescriptionList
+                                items={[
+                                    [t`Розмір файлу`, formatFileSize(annex.fileSize)],
+                                    [
+                                        "SHA-256",
+                                        <span key="hash" className={[layout.mono, layout.textSm].join(" ")}>
+                                            {annex.fileSha256}
+                                        </span>,
+                                    ],
+                                    [t`Чинних підписів`, annex.signatureCount],
+                                ]}
+                            />
+                            {annex.verificationAddress && (
+                                <a className={layout.link} href={annex.verificationAddress}>
+                                    {t`Перевірити додаток № ${registrationNumber}`}
+                                </a>
+                            )}
+                        </li>
+                    );
+                })}
+            </ol>
+        </Card>
     );
 }
 

@@ -222,6 +222,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.create", "counterparties.manage"],
             },
             {
+                id: "documents-annexes",
+                title: msg({ message: "Документ із додатками", context: "help" }),
+                summary: msg({ message: "Як додати до документа інші файли й підписати їх усі за один раз.", context: "help" }),
+                permissions: ["documents.view"],
+            },
+            {
                 id: "documents-route",
                 title: msg({ message: "Маршрут документа", context: "help" }),
                 summary: msg({ message: "Хто погоджує, підписує й читає документ і в якій послідовності.", context: "help" }),

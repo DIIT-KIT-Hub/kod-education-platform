@@ -293,6 +293,18 @@ public static class AuditActions
     /// <summary>Directory of counterparties exported to a file.</summary>
     public const string CounterpartiesExported = "counterparties.exported";
 
+    /// <summary>Annex added to a document.</summary>
+    public const string DocumentAnnexAdded = "documents.annex-added";
+
+    /// <summary>Annex of a document changed.</summary>
+    public const string DocumentAnnexChanged = "documents.annex-changed";
+
+    /// <summary>Annex taken off a document.</summary>
+    public const string DocumentAnnexRemoved = "documents.annex-removed";
+
+    /// <summary>Annexes of a document put in another order.</summary>
+    public const string DocumentAnnexesReordered = "documents.annexes-reordered";
+
     /// <summary>Document register exported to a file.</summary>
     public const string DocumentsExported = "documents.exported";
 

@@ -1,6 +1,7 @@
 using ODC.Modules.Documents.Counterparties.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Packages.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.SharedKernel.Dtos;
 
@@ -33,6 +34,9 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="Fields">The values of the type's own fields in their order.</param>
 /// <param name="Tags">The tags in the alphabetical order.</param>
 /// <param name="Counterparties">The counterparties in the alphabetical order; a person of another organization is told none.</param>
+/// <param name="AnnexCount">How many annexes the document has (<c>GET /documents/{id}/annexes</c> lists them).</param>
+/// <param name="MainDocument">The main document of an annex: the annex is sent, decided on and archived there. For any
+/// other document <see langword="null"/>.</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
     string RegistrationNumber,
@@ -56,4 +60,6 @@ public sealed record DocumentDetailsDto(
     DocumentStatus? ArchivedFrom,
     IReadOnlyList<DocumentFieldValueDto> Fields,
     IReadOnlyList<string> Tags,
-    IReadOnlyList<CounterpartyRefDto> Counterparties);
+    IReadOnlyList<CounterpartyRefDto> Counterparties,
+    int AnnexCount,
+    MainDocumentDto? MainDocument);

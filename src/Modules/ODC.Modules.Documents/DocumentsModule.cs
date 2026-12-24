@@ -13,6 +13,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Endpoints;
 using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Options;
+using ODC.Modules.Documents.Documents.Packages.Endpoints;
 using ODC.Modules.Documents.Documents.Register.Endpoints;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Documents.Verification.Domain;
@@ -204,6 +205,7 @@ public sealed class DocumentsModule : IModule
         endpoints.MapSigning();
         endpoints.MapDocumentRegister();
         endpoints.MapDocumentCard();
+        endpoints.MapAnnexes();
         endpoints.MapDocumentVerification();
         endpoints.MapDeadlines();
         endpoints.MapCounterparties();

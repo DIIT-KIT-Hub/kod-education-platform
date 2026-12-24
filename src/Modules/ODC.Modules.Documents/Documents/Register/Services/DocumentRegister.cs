@@ -74,6 +74,13 @@ internal sealed class DocumentRegister(
         // documents they authored or signed while they worked here (review R2-T01).
         var documents = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking(), cancellationToken);
         var withheld = await visibility.GetWithheldAsync(cancellationToken);
+
+        // An annex has no row of its own unless it is asked for: its main document stands for the whole package.
+        if (request.ShowAnnexes != true)
+        {
+            documents = documents.Where(static d => d.PackageId == null);
+        }
+
         documents = InScope(documents, request, me);
         documents = CreatedWithin(documents, request.CreatedFrom, request.CreatedTo);
         if (request.TypeId is { } type)
@@ -115,7 +122,10 @@ internal sealed class DocumentRegister(
         if (request.Overdue == true)
         {
             var now = timeProvider.GetUtcNow();
-            documents = documents.Where(d => d.Status == DocumentStatus.InSigning && d.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt < now));
+            var all = db.Documents;
+            documents = documents.Where(d => d.Status == DocumentStatus.InSigning
+                && (d.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt < now)
+                    || all.Any(a => a.PackageId == d.Id && a.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt < now))));
         }
 
         if (request.Search is { } search)
@@ -139,6 +149,17 @@ internal sealed class DocumentRegister(
         }).ThenById();
         return new DocumentRegisterRows(sorted, withheld);
     }
+
+    /// <summary>
+    /// The documents, annexes among them, that wait now for a person: they are on the stage their document stands on and have
+    /// not acted, and the document does not stand still for the rest of its package.
+    /// </summary>
+    /// <param name="userId">The person.</param>
+    /// <returns>The documents, whoever sees them.</returns>
+    public IQueryable<Document> AwaitingDocuments(Guid userId)
+        => db.Documents.AsNoTracking().Where(d => d.Status == DocumentStatus.InSigning && !d.WaitsForPackage
+            && d.Signers.Any(s => s.UserId == userId && s.Status == SignerStatus.Pending && s.Role != ParticipantRole.Inform
+                && !d.Signers.Any(o => o.Status == SignerStatus.Pending && o.Role != ParticipantRole.Inform && o.Stage < s.Stage)));
 
     /// <summary>
     /// Reads the tags of documents the register found, as the user sees each of them.
@@ -192,22 +213,6 @@ internal sealed class DocumentRegister(
     }
 
     /// <summary>
-    /// Sorts the documents by the deadline of those they wait for now. The ones without a deadline come last whatever the
-    /// direction, the newest first.
-    /// </summary>
-    /// <param name="documents">The documents.</param>
-    /// <param name="descending">Whether the latest deadline comes first.</param>
-    /// <returns>The sorted query.</returns>
-    private static IOrderedQueryable<Document> ByDeadline(IQueryable<Document> documents, bool descending)
-    {
-        var dated = documents.OrderBy(static d => d.Signers.Any(static s => s.Status == SignerStatus.Pending && s.DueAt != null) ? 0 : 1);
-        var sorted = descending
-            ? dated.ThenByDescending(static d => d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt))
-            : dated.ThenBy(static d => d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt));
-        return sorted.ThenByDescending(static d => d.CreatedAt);
-    }
-
-    /// <summary>
     /// Restricts the documents to those registered on the given Kyiv days.
     /// </summary>
     /// <param name="documents">The documents.</param>
@@ -232,6 +237,26 @@ internal sealed class DocumentRegister(
     }
 
     /// <summary>
+    /// Sorts the documents by the deadline of those they, or their annexes, wait for now. The ones without a deadline come
+    /// last whatever the direction, the newest first.
+    /// </summary>
+    /// <param name="documents">The documents.</param>
+    /// <param name="descending">Whether the latest deadline comes first.</param>
+    /// <returns>The sorted query.</returns>
+    private IOrderedQueryable<Document> ByDeadline(IQueryable<Document> documents, bool descending)
+    {
+        var all = db.Documents;
+        var dated = documents.OrderByDescending(d => d.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt != null)
+            || all.Any(a => a.PackageId == d.Id && a.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt != null)));
+        var sorted = descending
+            ? dated.ThenByDescending(d => d.Signers.Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt)
+                ?? all.Where(a => a.PackageId == d.Id).SelectMany(a => a.Signers).Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt))
+            : dated.ThenBy(d => d.Signers.Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt)
+                ?? all.Where(a => a.PackageId == d.Id).SelectMany(a => a.Signers).Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt));
+        return sorted.ThenByDescending(static d => d.CreatedAt);
+    }
+
+    /// <summary>
     /// Restricts the documents to a section of the register, a state and those the user signed this month.
     /// </summary>
     /// <param name="documents">The documents the user sees.</param>
@@ -240,12 +265,11 @@ internal sealed class DocumentRegister(
     /// <returns>The restricted query.</returns>
     private IQueryable<Document> InScope(IQueryable<Document> documents, ListDocumentsQuery request, Guid me)
     {
+        // A document waits for a person while any document of its package does.
+        var awaiting = AwaitingDocuments(me);
         documents = request.Scope switch
         {
-            DocumentScope.AwaitingMe => documents.Where(d =>
-                d.Status == DocumentStatus.InSigning
-                && d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Pending && s.Role != ParticipantRole.Inform
-                    && !d.Signers.Any(o => o.Status == SignerStatus.Pending && o.Role != ParticipantRole.Inform && o.Stage < s.Stage))),
+            DocumentScope.AwaitingMe => documents.Where(d => awaiting.Any(a => a.Id == d.Id || a.PackageId == d.Id)),
             DocumentScope.Authored => documents.Where(d => d.AuthorId == me),
             DocumentScope.Involved => documents.Where(d => d.Signers.Any(s => s.UserId == me)),
             DocumentScope.SignedByMe => documents.Where(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed)),

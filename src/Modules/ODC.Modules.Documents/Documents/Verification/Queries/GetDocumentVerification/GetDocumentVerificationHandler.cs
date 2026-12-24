@@ -5,6 +5,8 @@ using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Documents.Verification.Dtos;
+using ODC.Modules.Documents.Documents.Verification.Persistence;
+using ODC.Modules.Documents.Documents.Verification.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Results;
@@ -18,8 +20,9 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerifi
 /// <param name="db">The organization's database.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="visibility">Which version of the document the user sees.</param>
+/// <param name="codes">Reads the public codes of the annexes.</param>
 /// <param name="time">The clock.</param>
-internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, DocumentService desk, DocumentVisibility visibility, TimeProvider time)
+internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, DocumentService desk, DocumentVisibility visibility, VerificationCodeDesk codes, TimeProvider time)
     : IRequestHandler<GetDocumentVerificationQuery, Result<DocumentVerificationDto>>
 {
     /// <inheritdoc />
@@ -53,7 +56,9 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
             new DocumentFileInfoDto(file.FileName, file.ContentType, file.Size, file.Sha256, file.IsPdf),
             document.Signatures.OrderBy(static s => s.SignedAt).Select(Describe).ToList(),
             document.AnnulledSignatures.OrderByDescending(static s => s.AnnulledAt).ThenBy(static s => s.SignedAt).Select(Describe).ToList(),
-            time.GetUtcNow());
+            time.GetUtcNow(),
+            await ListAnnexesAsync(document, cancellationToken),
+            await FindMainNumberAsync(document, cancellationToken));
     }
 
     /// <summary>
@@ -129,4 +134,56 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
             signature.SignedFile.Sha256,
             signature.Reason,
             signature.AnnulledAt);
+
+    /// <summary>
+    /// Lists the annexes the user sees, each as they see it, with the addresses that verify them.
+    /// </summary>
+    /// <param name="main">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The annexes in their order.</returns>
+    private async Task<IReadOnlyList<VerificationAnnexDto>> ListAnnexesAsync(Document main, CancellationToken cancellationToken)
+    {
+        if (main.AnnexCount == 0)
+        {
+            return [];
+        }
+
+        var visible = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(d => d.PackageId == main.Id), cancellationToken);
+        var withheld = await visibility.GetWithheldAsync(cancellationToken);
+        var rows = await visible
+            .OrderBy(static d => d.PackageOrder)
+            .Select(d => new
+            {
+                d.Id,
+                d.RegistrationNumber,
+                Title = withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title,
+                FileName = withheld.Contains(d.Id) ? d.SentVersion!.File.FileName : d.File.FileName,
+                ContentType = withheld.Contains(d.Id) ? d.SentVersion!.File.ContentType : d.File.ContentType,
+                Size = withheld.Contains(d.Id) ? d.SentVersion!.File.Size : d.File.Size,
+                Sha256 = withheld.Contains(d.Id) ? d.SentVersion!.File.Sha256 : d.File.Sha256,
+                StorageKey = withheld.Contains(d.Id) ? d.SentVersion!.File.StorageKey : d.File.StorageKey,
+                Signatures = d.Signatures.Count,
+            })
+            .ToListAsync(cancellationToken);
+        var ids = rows.ConvertAll(static r => r.Id);
+        var inForce = await db.DocumentVerificationCodes.AsNoTracking().Where(c => ids.Contains(c.DocumentId) && c.RevokedAt == null).ToDictionaryAsync(static c => c.DocumentId, cancellationToken);
+        return rows.ConvertAll(r => new VerificationAnnexDto(
+            r.Id,
+            r.RegistrationNumber,
+            r.Title,
+            new DocumentFileInfoDto(r.FileName, r.ContentType, r.Size, r.Sha256, new StoredFile(r.FileName, r.ContentType, r.Size, r.Sha256, r.StorageKey).IsPdf),
+            r.Signatures,
+            inForce.TryGetValue(r.Id, out var code) ? codes.FindAddress(code) : null));
+    }
+
+    /// <summary>
+    /// Finds the number of the document this one is an annex of.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The number, or <see langword="null"/> when it is no annex.</returns>
+    private async Task<string?> FindMainNumberAsync(Document document, CancellationToken cancellationToken)
+        => document.PackageId is { } mainId
+            ? await db.Documents.AsNoTracking().Where(d => d.Id == mainId).Select(static d => d.RegistrationNumber).FirstOrDefaultAsync(cancellationToken)
+            : null;
 }

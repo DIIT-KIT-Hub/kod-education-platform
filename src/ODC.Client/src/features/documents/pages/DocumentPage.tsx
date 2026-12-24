@@ -26,6 +26,7 @@ import { ApiError, describeError } from "@/shared/api/problem";
 import type { DocumentDetailsDto } from "@/shared/api/schema";
 import { documentStatusNames, packagingNames } from "@/shared/i18n/display";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
+import { insideQuotes } from "@/shared/lib/quotes";
 import { viewTarget } from "@/shared/lib/viewParams";
 import { readCheckedPdf } from "@/shared/pdf/checkedPdf";
 import { previewKind } from "@/shared/preview/fileContent";
@@ -48,9 +49,11 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
+import { annexesQuery } from "@/features/documents/api/annexesApi";
 import { documentKeys, documentQuery, documentsApi, refreshDocuments } from "@/features/documents/api/documentsApi";
 import { AnnulledSignatures, DocumentRefusals, DocumentSignatures } from "@/features/documents/components/DocumentSignatures";
 import { DecisionDialog } from "@/features/documents/components/DecisionDialog";
+import { DocumentAnnexes } from "@/features/documents/components/DocumentAnnexes";
 import { SignatureSheetLink } from "@/features/documents/components/DocumentPaperLinks";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { SigningRoute } from "@/features/documents/components/SigningRoute";
@@ -60,6 +63,7 @@ import { DocumentHistory } from "@/features/documents/components/DocumentHistory
 import { DocumentLinks } from "@/features/documents/components/DocumentLinks";
 import { DocumentOwnDetails } from "@/features/documents/components/DocumentOwnDetails";
 import { DocumentViews } from "@/features/documents/components/DocumentViews";
+import { SeveralSigningDialog } from "@/features/documents/components/SeveralSigningDialog";
 import { useRecordedView } from "@/features/documents/hooks/useRecordedView";
 import styles from "./documents.module.css";
 
@@ -139,8 +143,16 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     // The same at once: a second click may come before the buttons are drawn as disabled.
     const underWay = useRef(false);
     const actions = document.actions;
+    const main = document.mainDocument;
+    const hasAnnexes = document.annexCount > 0;
+    const annexes = useQuery({ ...annexesQuery(document.id), enabled: hasAnnexes });
+    const annexesToSign = annexes.data?.filter((annex) => annex.canSign).length ?? 0;
+    // A document is signed with its annexes from its own card; an annex leads there.
+    const canSign = !main && (actions.canSign || annexesToSign > 0);
+    const partlySigned = canSign && annexes.isSuccess && (!actions.canSign || annexesToSign < annexes.data.length);
     const fileUrl = apiUrl(`/api/v1/documents/${document.id}/file`);
     const number = document.registrationNumber;
+    const mainTitle = insideQuotes(main?.title ?? "");
     const formerStatus = document.archivedFrom ? t(documentStatusNames[document.archivedFrom]) : undefined;
     const rejected = document.status === "Rejected";
     const participants = document.stages.flatMap((stage) => stage.participants);
@@ -218,7 +230,9 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     async function acknowledge(): Promise<void> {
         const agreed = await confirm({
             title: t`Підтвердити ознайомлення?`,
-            text: t`Автор побачить, що Ви ознайомилися з документом. Скасувати підтвердження не можна.`,
+            text: hasAnnexes
+                ? t`Автор побачить, що Ви ознайомилися з документом і всіма його додатками. Скасувати підтвердження не можна.`
+                : t`Автор побачить, що Ви ознайомилися з документом. Скасувати підтвердження не можна.`,
             confirmText: t`Ознайомлений(а)`,
         });
         if (agreed) {
@@ -248,7 +262,9 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     async function remove(): Promise<void> {
         const agreed = await confirm({
             title: t`Видалити документ?`,
-            text: t`Документ і його файл буде видалено. Відновити їх не можна.`,
+            text: hasAnnexes
+                ? t`Документ і всі його додатки буде видалено разом із файлами. Відновити їх не можна.`
+                : t`Документ і його файл буде видалено. Відновити їх не можна.`,
             confirmText: t`Видалити`,
             danger: true,
         });
@@ -290,10 +306,15 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                 breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t`№ ${number}` }]}
                 actions={
                     <>
-                        {actions.canSign && (
+                        {canSign && (
                             <Button icon={Signature} disabled={running !== null} onClick={() => setSigning(true)}>
-                                {t`Підписати`}
+                                {partlySigned ? t`Підписати решту` : t`Підписати`}
                             </Button>
+                        )}
+                        {main && actions.canSign && (
+                            <ButtonLink to={`/documents/${main.id}`} icon={Signature}>
+                                {t`Підписати разом із документом`}
+                            </ButtonLink>
                         )}
                         {actions.canReject && (
                             <Button variant="secondary" icon={Ban} disabled={running !== null} onClick={() => setDeciding("reject")}>
@@ -399,14 +420,33 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                 <div className={layout.cluster}>
                     <DocumentStatusBadge status={document.status} />
                     <Badge>{document.type.name}</Badge>
+                    {main && (
+                        <Link className={layout.link} to={`/documents/${main.id}`}>
+                            {t`Додаток до «${mainTitle}»`}
+                        </Link>
+                    )}
                 </div>
             </PageHeader>
 
             <div className={styles.card}>
                 <div className={[layout.stackLg, layout.stagger].join(" ")}>
-                    {actions.canSign && (
+                    {canSign && !partlySigned && (
                         <Alert tone="inverse" icon={Signature} title={t`Документ очікує Вашого підпису`}>
-                            {t`Перевірте файл і натисніть «Підписати». Ключ і пароль використовуються лише у Вашому браузері.`}
+                            {hasAnnexes
+                                ? t`Перевірте файл і додатки та натисніть «Підписати». Ключ потрібно зчитати один раз для всіх.`
+                                : t`Перевірте файл і натисніть «Підписати». Ключ і пароль використовуються лише у Вашому браузері.`}
+                        </Alert>
+                    )}
+
+                    {partlySigned && (
+                        <Alert tone="inverse" icon={Signature} title={t`Ви підписали не все`}>
+                            {t`Маршрут піде далі, коли Ви підпишете документ і всі його додатки. Натисніть «Підписати решту».`}
+                        </Alert>
+                    )}
+
+                    {main && actions.canSign && (
+                        <Alert tone="inverse" icon={Signature} title={t`Додаток очікує Вашого підпису`}>
+                            {t`Його підписують разом з основним документом.`}
                         </Alert>
                     )}
 
@@ -503,6 +543,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             )
                         )}
                     </Card>
+
+                    {hasAnnexes && <DocumentAnnexes documentId={document.id} />}
                 </div>
 
                 <div className={styles.cardRoute}>
@@ -567,7 +609,16 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
             </div>
 
             {/* The window outlives the right to sign, which the signature ends: its result stays until it is closed. */}
-            {(actions.canSign || signing) && (
+            {hasAnnexes && (
+                <SeveralSigningDialog
+                    fixed
+                    open={signing}
+                    items={[document]}
+                    onDone={() => undefined}
+                    onClose={() => setSigning(false)}
+                />
+            )}
+            {!hasAnnexes && !main && (actions.canSign || signing) && (
                 <Dialog
                     open={signing}
                     wide
@@ -624,7 +675,11 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                     <DecisionDialog
                         open={deciding === "approve"}
                         title={t`Погодити документ?`}
-                        description={t`Рішення побачать усі, кому доступний документ. Скасувати його не можна.`}
+                        description={
+                            hasAnnexes
+                                ? t`Ви погодите документ і всі його додатки. Рішення побачать усі, кому він доступний. Скасувати його не можна.`
+                                : t`Рішення побачать усі, кому доступний документ. Скасувати його не можна.`
+                        }
                         action={t`Погодити`}
                         icon={Stamp}
                         onClose={() => setDeciding(null)}

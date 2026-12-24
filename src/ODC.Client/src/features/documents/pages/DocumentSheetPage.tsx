@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import type { DocumentDetailsDto, DocumentParticipantDto, DocumentVerificationCodeDto } from "@/shared/api/schema";
+import type { DocumentDetailsDto, DocumentParticipantDto, DocumentVerificationCodeDto, VerificationAnnexDto } from "@/shared/api/schema";
 import {
     documentStatusNames,
     participantDecisionNames,
@@ -13,7 +13,8 @@ import { useOrganization } from "@/shared/session/session";
 import { signatureName } from "@/shared/signing/formats";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { documentQuery } from "@/features/documents/api/documentsApi";
-import { qrCodeUrl, verificationCodeQuery } from "@/features/documents/api/documentVerificationApi";
+import { documentVerificationQuery, qrCodeUrl, verificationCodeQuery } from "@/features/documents/api/documentVerificationApi";
+import { PaperAnnexes } from "@/features/documents/components/PaperAnnexes";
 import {
     PaperBlock,
     PaperBlocks,
@@ -35,25 +36,40 @@ export function DocumentSheetPage() {
     const { id = "" } = useParams();
     const document = useQuery({ ...documentQuery(id), meta: { loadErrors: "refusal-is-content" } });
     const code = useQuery(verificationCodeQuery(id));
+    // The protocol names the annexes with their files and the addresses they are verified at.
+    const hasAnnexes = (document.data?.annexCount ?? 0) > 0;
+    const protocol = useQuery({ ...documentVerificationQuery(id), enabled: hasAnnexes });
 
-    // The sheet waits for the code: printed without it, the paper could not be verified.
-    if (document.isPending || (document.isSuccess && code.isPending)) {
+    // The sheet waits for the code and the annexes: printed without them, the paper could not be verified.
+    if (document.isPending || (document.isSuccess && (code.isPending || (hasAnnexes && protocol.isPending)))) {
         return <SkeletonPage />;
     }
 
     return document.isError ? (
         <PaperUnavailable title={t`Аркуш підписів`} error={document.error} />
     ) : (
-        <Sheet document={document.data} code={code.data} />
+        <Sheet document={document.data} code={code.data} annexes={hasAnnexes ? protocol.data?.annexes : []} />
     );
 }
 
 /**
+ * Props of {@link Sheet}.
+ */
+interface SheetProps {
+    /** The document. */
+    readonly document: DocumentDetailsDto;
+    /** Its public code, absent when it could not be read. */
+    readonly code: DocumentVerificationCodeDto | undefined;
+    /** Its annexes, absent when they could not be read. */
+    readonly annexes: readonly VerificationAnnexDto[] | undefined;
+}
+
+/**
  * The loaded sheet.
- * @param props The document and its public code (absent when it could not be read).
+ * @param props The props.
  * @returns The page.
  */
-function Sheet({ document, code }: { readonly document: DocumentDetailsDto; readonly code: DocumentVerificationCodeDto | undefined }) {
+function Sheet({ document, code, annexes }: SheetProps) {
     const { t } = useLingui();
     const organization = useOrganization();
     const participants = document.stages.flatMap((stage) => stage.participants);
@@ -74,6 +90,7 @@ function Sheet({ document, code }: { readonly document: DocumentDetailsDto; read
                 facts={[
                     [t`Реєстраційний номер`, document.registrationNumber],
                     [t`Назва`, document.title],
+                    [t`Додаток до документа №`, document.mainDocument?.registrationNumber],
                     [t`Вид документа`, document.type.name],
                     [t`Дата реєстрації`, formatDateTime(document.createdAt)],
                     [t`Статус`, t(documentStatusNames[document.status])],
@@ -117,6 +134,14 @@ function Sheet({ document, code }: { readonly document: DocumentDetailsDto; read
                             <Decision key={participant.userId} participant={participant} />
                         ))}
                     </PaperBlocks>
+                </PaperSection>
+            )}
+
+            {annexes ? (
+                <PaperAnnexes annexes={annexes} />
+            ) : (
+                <PaperSection title={t`Додатки`}>
+                    <p>{t`Не вдалося завантажити перелік додатків. Оновіть сторінку, перш ніж друкувати аркуш.`}</p>
                 </PaperSection>
             )}
 

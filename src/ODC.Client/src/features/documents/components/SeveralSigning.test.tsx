@@ -5,7 +5,7 @@ import { makeProfile, makeUserRef, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { file, json, mockApi, problem } from "@/test/server";
 import { resetSigning, signing, signingCommands } from "@/test/signing";
-import { makeAwaitingRow } from "@/features/documents/testing/helpers";
+import { makeAnnex, makeAwaitingRow } from "@/features/documents/testing/helpers";
 import { keyIdleLimit } from "./SeveralSigning";
 import { SeveralSigningDialog } from "./SeveralSigningDialog";
 
@@ -96,6 +96,8 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
         combinedSignatureId: null,
         annulledSignatures: [],
         refusals: [],
+        annexCount: 0,
+        mainDocument: null,
     };
 }
 
@@ -201,6 +203,39 @@ describe("SeveralSigning", () => {
         await user.click(screen.getByRole("checkbox", { name: "Я переглянув(ла) перелік і підписую ці документи" }));
         expect(screen.getByRole("button", { name: "Далі" })).toBeEnabled();
         expect(sent).toEqual([]);
+    });
+
+    it("signs a document with its annexes, none of which leaves the list alone", async () => {
+        mockApi("get", "/api/v1/documents/{id}/annexes", [makeAnnex("d2"), makeAnnex("d3", { canSign: false })]);
+        const onDone = vi.fn();
+        const { user } = renderPage(
+            <SeveralSigningDialog fixed open items={[makeAwaitingRow("d1", { annexCount: 2 })]} onDone={onDone} onClose={vi.fn()} />,
+        );
+
+        expect(await screen.findByText(/d2\.pdf · PAdES/)).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Підписання документа з додатками" })).toBeInTheDocument();
+        // The person has signed d3 already.
+        expect(screen.queryByText("Наказ d3")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /^Прибрати/ })).not.toBeInTheDocument();
+
+        await readKey(user);
+        await user.click(screen.getByRole("button", { name: "Підписати" }));
+        expect(await screen.findByRole("heading", { name: "Підписано: 2 з 2" })).toBeInTheDocument();
+        await waitFor(() => expect(onDone).toHaveBeenCalledWith(["d1", "d2"]));
+        expect(sent.filter((request) => request.startsWith("signature"))).toEqual(["signature d1", "signature d2"]);
+    });
+
+    it("takes a document off the register's list together with its annexes", async () => {
+        mockApi("get", "/api/v1/documents/{id}/annexes", [makeAnnex("d2")]);
+        const items = [makeAwaitingRow("d1", { annexCount: 1 }), makeAwaitingRow("d3")];
+        const { user } = renderPage(<SeveralSigningDialog open items={items} onDone={vi.fn()} onClose={vi.fn()} />);
+
+        expect(await screen.findByText(/d2\.pdf · PAdES/)).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Прибрати Наказ d2" })).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Прибрати Наказ d1" }));
+        expect(screen.queryByText("Наказ d1")).not.toBeInTheDocument();
+        expect(screen.queryByText("Наказ d2")).not.toBeInTheDocument();
+        expect(screen.getByText("Наказ d3")).toBeInTheDocument();
     });
 
     it("signs each document whole before the next one, with one reading of the key, and releases it at the end", async () => {

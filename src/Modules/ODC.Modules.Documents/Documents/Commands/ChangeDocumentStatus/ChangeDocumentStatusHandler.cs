@@ -27,7 +27,7 @@ internal sealed class ChangeDocumentStatusHandler(DocumentService desk, Submissi
         {
             DocumentStatus.InSigning => await SubmitAsync(request.Id, cancellationToken),
             DocumentStatus.Draft => await WithdrawAsync(request.Id, cancellationToken),
-            DocumentStatus.Archived => await desk.UpdateAsManagerAsync(request.Id, static document => document.Archive(), AuditActions.DocumentArchived, cancellationToken),
+            DocumentStatus.Archived => await desk.UpdateAsManagerAsync(request.Id, static package => package.Archive(), AuditActions.DocumentArchived, cancellationToken),
             _ => Result.Failure(Error.Validation(Texts.T("Документ не можна перевести в цей статус."))),
         };
     }
@@ -40,31 +40,33 @@ internal sealed class ChangeDocumentStatusHandler(DocumentService desk, Submissi
     /// <returns>The result.</returns>
     private async Task<Result> SubmitAsync(Guid id, CancellationToken cancellationToken)
     {
-        Document? sent = null;
-        string? previousFile = null;
+        List<(Document Document, string PreviousFile)> sent = [];
         var result = await desk.UpdateAsAuthorAsync(
             id,
-            document =>
+            package =>
             {
-                previousFile = document.SentVersion?.File.StorageKey;
-                document.Submit(timeProvider.GetUtcNow());
-                sent = document;
+                sent = [.. package.Documents.Where(static d => d.SentVersion is not null).Select(static d => (d, d.SentVersion!.File.StorageKey))];
+                package.Submit(timeProvider.GetUtcNow());
             },
             AuditActions.DocumentSubmitted,
-            document => Task.FromResult(CheckLimits(document)),
+            package => Task.FromResult(CheckLimits(package.Main)),
             cancellationToken);
-        if (result.IsSuccess && sent is not null && previousFile is not null)
+        if (result.IsSuccess)
         {
-            await files.DeleteUnusedAsync(sent, [previousFile]);
+            foreach (var (document, previousFile) in sent)
+            {
+                await files.DeleteUnusedAsync(document, [previousFile]);
+            }
         }
 
         return result;
     }
 
     /// <summary>
-    /// Counts the sending of a document that can be sent (the domain refuses another one, which reaches nobody).
+    /// Counts the sending of a document that can be sent (the domain refuses another one, which reaches nobody). A document
+    /// with annexes is one sending: its participants are told of it once, and the space of every file was counted as it was added.
     /// </summary>
-    /// <param name="document">The document.</param>
+    /// <param name="document">The main document.</param>
     /// <returns>The refusal when too much was sent, else <see langword="null"/>.</returns>
     private Error? CheckLimits(Document document)
     {
@@ -87,9 +89,9 @@ internal sealed class ChangeDocumentStatusHandler(DocumentService desk, Submissi
         var now = timeProvider.GetUtcNow();
         return desk.UpdateAsAuthorAsync(
             id,
-            document => document.Withdraw(document.AuthorId, now),
+            package => package.Withdraw(package.Main.AuthorId, now),
             AuditActions.DocumentWithdrawn,
-            document => desk.CheckNobodySignsAsync(document, document.AuthorId, now, cancellationToken),
+            package => desk.CheckNobodySignsAsync(package, package.Main.AuthorId, now, cancellationToken),
             cancellationToken);
     }
 }

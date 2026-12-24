@@ -51,6 +51,8 @@ function makeProtocol(overrides: Partial<Schemas["DocumentVerificationDto"]> = {
         signatures: [makeEvidence()],
         annulledSignatures: [],
         preparedAt: "2026-11-05T08:00:00Z",
+        annexes: [],
+        mainDocumentNumber: null,
         ...overrides,
     };
 }

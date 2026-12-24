@@ -17,7 +17,7 @@ namespace ODC.Modules.Documents.Documents.Deadlines.Services;
 /// <see cref="DocumentDeadlineDue"/> for their documents (scoped). A participant is reminded some days ahead, on the last
 /// day, and once a day after it, at most so many times. The marks of the reminders (<see cref="DocumentDeadlineNotice"/>)
 /// and the event are written in one save: a server that loses the race for a mark sends nothing, and a crash neither loses
-/// a reminder nor repeats it.
+/// a reminder nor repeats it. A document with annexes is one task: its participants are reminded of the main document, once.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="domainEvents">Raises the events (the outbox takes them with the save).</param>
@@ -95,6 +95,7 @@ internal sealed class DeadlineReminders(OrganizationDbContext db, DomainEvents d
                     && (s.WaitingSince == null || s.WaitingSince < startOfToday)
                     && !changes.Any(c => c.DocumentId == s.DocumentId && c.ChangedAt >= startOfToday)
                     && (s.DueAt <= endOfToday || !notices.Any(n => n.SignerId == s.Id && n.DueAt == s.DueAt && n.Kind == DeadlineNoticeKind.Ahead))))
+            .Select(s => new { s.Id, DocumentId = documents.Where(d => d.Id == s.DocumentId).Select(static d => d.PackageId ?? d.Id).First(), s.UserId, s.DueAt })
             .OrderBy(static s => s.DueAt)
             .ThenBy(static s => s.DocumentId)
             .ThenBy(static s => s.Id)
@@ -104,7 +105,7 @@ internal sealed class DeadlineReminders(OrganizationDbContext db, DomainEvents d
     }
 
     /// <summary>
-    /// Marks the participants of one document and raises its event, in one save.
+    /// Marks the participants of one document (with its annexes) and raises its event, in one save.
     /// </summary>
     /// <param name="documentId">The document.</param>
     /// <param name="participants">The participants.</param>
@@ -126,13 +127,13 @@ internal sealed class DeadlineReminders(OrganizationDbContext db, DomainEvents d
             db.DocumentDeadlineNotices.Add(new DocumentDeadlineNotice(participant.SignerId, participant.DueAt, today, kind));
         }
 
-        List<Guid> soon = [.. participants.Where(p => p.DueAt >= now).Select(static p => p.UserId)];
-        List<Guid> overdue = [.. participants.Where(p => p.DueAt < now).Select(static p => p.UserId)];
+        List<Guid> soon = [.. participants.Where(p => p.DueAt >= now).Select(static p => p.UserId).Distinct()];
+        List<Guid> overdue = [.. participants.Where(p => p.DueAt < now).Select(static p => p.UserId).Distinct()];
         domainEvents.Raise(new DocumentDeadlineDue(documentId, soon, overdue));
         try
         {
             await db.SaveChangesAsync(cancellationToken);
-            return participants.Count;
+            return soon.Count + overdue.Count;
         }
         catch (DbUpdateException exception) when (DatabaseErrors.IsRace(exception) || DatabaseErrors.IsForeignKeyViolation(exception))
         {
