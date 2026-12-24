@@ -23,6 +23,10 @@ export function Content() {
                 The “Active sign-ins” card shows every sign-in in force: the browser and system, the IP address, and the times of the
                 sign-in and of the last activity. The one you are using now is marked “This device”.
             </p>
+            <p>
+                “Bound to the device” means that the browser renews the sign-in with a key that cannot be copied from this device. You see
+                it when the browser supports such binding. A sign-in without the mark works as usual too.
+            </p>
             <Steps>
                 <li>
                     Next to the sign-in you don't need, click <Ui>End</Ui>.

@@ -112,6 +112,8 @@
   "Облікові записи щойно змінилися: імпортуйте файл ще раз.": "The accounts have just changed: import the file again.",
   "Сертифікат ключа видано іншій особі: РНОКПП у сертифікаті не збігається з указаним у картці працівника.": "The key certificate was issued to another person: the taxpayer ID in the certificate does not match the one on the employee's card.",
   "Увійдіть, щоб продовжити.": "Sign in to continue.",
+  "Браузер не зміг продовжити Ваш вхід. Спробуйте ще раз за кілька секунд.": "Your browser could not renew your sign-in. Try again in a few seconds.",
+  "Доказ ключа пристрою не прийнято.": "The proof of the device's key was not accepted.",
   "Забагато запитів. Спробуйте трохи пізніше.": "Too many requests. Try again a little later.",
   "У сертифікаті ключа немає РНОКПП, тому підпис не можна пов'язати з Вашим обліковим записом. Підпишіть ключем, у сертифікаті якого є Ваш РНОКПП.": "The key certificate carries no taxpayer ID, so the signature cannot be tied to your account. Sign with a key whose certificate carries your taxpayer ID.",
   "У Вашому обліковому записі немає РНОКПП, тому підписати не можна: сервер звіряє його з РНОКПП у сертифікаті ключа. Попросіть адміністратора внести номер у Вашу картку працівника.": "Your account has no taxpayer ID, so you cannot sign: the server compares it with the one in the key's certificate. Ask your administrator to enter the number on your employee card.",

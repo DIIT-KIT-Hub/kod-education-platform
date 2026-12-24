@@ -2204,6 +2204,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/session/binding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionInstructionsDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/session/renewal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -6268,6 +6336,11 @@ export interface components {
              * @description When it ends whatever the activity.
              */
             absoluteExpiresAt: string;
+            /**
+             * @description Whether only the key of its device renews it, so its copied cookies are soon good for
+             *                 nothing.
+             */
+            isDeviceBound: boolean;
         };
         /** @description The client's report that the person used the pointer or the keyboard. */
         ActivityRequestDto: {
@@ -8721,6 +8794,15 @@ export interface components {
              */
             previousToken: null | string;
         };
+        /** @description A cookie the browser keeps fresh. */
+        SessionCredentialDto: {
+            /** @description The kind of the credential: `cookie`. */
+            type: string;
+            /** @description The name of the cookie. */
+            name: string;
+            /** @description Its attributes, as the answers set them. */
+            attributes: string;
+        };
         /** @description How long the sign-in of this browser still lasts. */
         SessionDto: {
             /**
@@ -8730,6 +8812,35 @@ export interface components {
             secondsLeft: number;
             /** @description Whether activity moves that end; not once it is the end of the longest time after a sign-in. */
             canExtend: boolean;
+        };
+        /** @description What the browser needs to keep a bound sign-in alive: the session instructions of the W3C draft, whose names it fixes. */
+        SessionInstructionsDto: {
+            /** @description The sign-in. */
+            session_identifier: string;
+            /** @description Where to renew it. */
+            refresh_url: string;
+            /** @description Which requests wait for a renewal. */
+            scope: components["schemas"]["SessionScopeDto"];
+            /** @description The cookies the browser keeps fresh. */
+            credentials: components["schemas"]["SessionCredentialDto"][];
+        };
+        /** @description The requests of a bound sign-in. */
+        SessionScopeDto: {
+            /** @description The origin. */
+            origin: string;
+            /** @description Whether the other hosts of the site belong to it: never, the cookies are this host's. */
+            include_site: boolean;
+            /** @description The rules by address; the last one that matches decides. */
+            scope_specification: components["schemas"]["SessionScopeRuleDto"][];
+        };
+        /** @description A rule about the addresses of a bound sign-in. */
+        SessionScopeRuleDto: {
+            /** @description Whether they belong to it (`include`, `exclude`). */
+            type: string;
+            /** @description The hosts (`*` for every one). */
+            domain: string;
+            /** @description The address, with everything under it. */
+            path: string;
         };
         /**
          * @description Who checked a signature cryptographically when it was received. No member is zero, so a value nobody set (the

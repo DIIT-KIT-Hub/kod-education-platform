@@ -12,6 +12,8 @@ namespace ODC.Modules.Identity.Profile.Queries.ListSessions;
 /// <param name="LastActivityAt">When the person was last active in it.</param>
 /// <param name="ExpiresAt">When it ends without further activity.</param>
 /// <param name="AbsoluteExpiresAt">When it ends whatever the activity.</param>
+/// <param name="IsDeviceBound">Whether only the key of its device renews it, so its copied cookies are soon good for
+/// nothing.</param>
 public sealed record ActiveSessionDto(
     Guid Id,
     bool IsCurrent,
@@ -21,4 +23,5 @@ public sealed record ActiveSessionDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset LastActivityAt,
     DateTimeOffset ExpiresAt,
-    DateTimeOffset AbsoluteExpiresAt);
+    DateTimeOffset AbsoluteExpiresAt,
+    bool IsDeviceBound);

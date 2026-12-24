@@ -8,6 +8,7 @@ using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Authentication;
+using ODC.Platform.Infrastructure.Identity.DeviceBinding;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Passwords;
 using ODC.Platform.Infrastructure.Identity.SignIn;
@@ -184,6 +185,7 @@ public static class DependencyInjection
 
             services.Configure<SessionLifetimeOptions>(configuration.GetSection(SessionLifetimeOptions.SectionName));
             services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+            services.Configure<DeviceBindingOptions>(configuration.GetSection(DeviceBindingOptions.SectionName));
             services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
             services.Configure<StorageQuotaOptions>(configuration.GetSection(StorageQuotaOptions.SectionName));
             services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
@@ -282,6 +284,9 @@ public static class DependencyInjection
             services.AddSingleton<SignInStandings>();
             services.AddSingleton<RefreshTokenStore>();
             services.AddSingleton<TokenCookies>();
+            services.AddSingleton<DeviceChallenges>();
+            services.AddScoped<SignInCookies>();
+            services.AddScoped<SignInRenewal>();
             services.AddScoped<IStepUp, StepUp>();
             services.AddSingleton<TwoFactorRedemptions>();
             services.AddHostedService<RefreshTokenCleanupService>();

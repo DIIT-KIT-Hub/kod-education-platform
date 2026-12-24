@@ -23,6 +23,7 @@ using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Authentication;
+using ODC.Platform.Infrastructure.Identity.DeviceBinding;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
@@ -132,6 +133,9 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         services.AddSingleton<SignInStandings>();
         services.AddSingleton<RefreshTokenStore>();
         services.AddSingleton<TokenCookies>();
+        services.AddSingleton<DeviceChallenges>();
+        services.AddScoped<SignInCookies>();
+        services.AddScoped<SignInRenewal>();
         services.AddSingleton<TwoFactorRedemptions>();
         services.AddSingleton<SignInGuardStore>();
         services.AddScoped<IIdentityService, IdentityService>();
@@ -950,6 +954,39 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
     }
 
     [Fact]
+    public async Task A_sign_in_that_renews_only_with_its_device_is_not_prolonged_by_a_change_of_its_own()
+    {
+        // Else a stolen access cookie would renew itself by a change of the language every few minutes.
+        using var device = new SoftwareDevice();
+        var id = await SignedInAsync();
+        var now = _clock.GetUtcNow();
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<MasterDbContext>().RefreshTokenFamilies.ExecuteUpdateAsync(
+                s => s.SetProperty(static f => f.BoundKey, device.PublicKey)
+                    .SetProperty(static f => f.BoundAlgorithm, DeviceKeyAlgorithm.Es256)
+                    .SetProperty(static f => f.BoundAt, now)
+                    .SetProperty(static f => f.BindingConfirmedAt, now),
+                Token);
+        }
+
+        var ends = AccessTokenEnd();
+        _clock.Advance(TimeSpan.FromMinutes(4));
+        await ContinueAsync(id, static (identity, user) => identity.EndOtherSessionsAsync(user));
+        Assert.Equal(ends, AccessTokenEnd());
+        Assert.True(await IsSignedInAsync());
+
+        // Its token is over: the refresh cookie alone lets nobody in, and the sign-in stands with its cookies.
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        var before = new Dictionary<string, string>(_cookies);
+        var generation = Assert.Single(await FamiliesAsync()).Generation;
+        Assert.False(await IsSignedInAsync());
+        Assert.False(await IsSignedInAsync("GET"));
+        Assert.Equal(before, _cookies);
+        Assert.Equal(generation, Assert.Single(await FamiliesAsync()).Generation);
+    }
+
+    [Fact]
     public async Task A_read_is_refused_as_soon_as_an_administrator_ended_the_sign_in()
     {
         // The accepted risk of the audit: a read went on for the five minutes of the access token.
@@ -1301,6 +1338,13 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         method,
         static async services => (await services.GetRequiredService<IHttpContextAccessor>().HttpContext!.AuthenticateAsync(JwtDefaults.AuthenticationScheme)).Succeeded,
         userAgent);
+
+    /// <summary>
+    /// When the access token of the browser ends.
+    /// </summary>
+    /// <returns>The moment.</returns>
+    private DateTime AccessTokenEnd()
+        => new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(_services.GetRequiredService<TokenCookies>().Unprotect(JwtDefaults.AccessTokenCookie, _cookies[JwtDefaults.AccessTokenCookie])!).ValidTo;
 
     /// <summary>
     /// Creates an account and signs it in with its authenticator.

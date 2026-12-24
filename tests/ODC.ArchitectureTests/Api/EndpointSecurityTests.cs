@@ -22,7 +22,8 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
 
     /// <summary>
     /// The endpoints open to anonymous visitors: the sign-in and the account activation, the client's page and its
-    /// former addresses, the 404 of unknown API addresses and of any other address nothing answers at, the health status words and, in Development, the OpenAPI
+    /// former addresses, the renewal of a sign-in bound to its device (its access cookie is over; the refresh cookie and a
+    /// signature with the device's key say who it is), the 404 of unknown API addresses and of any other address nothing answers at, the health status words and, in Development, the OpenAPI
     /// document with its reference page.
     /// </summary>
     private static readonly HashSet<string> Anonymous =
@@ -53,6 +54,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "POST /api/v1/auth/login/authenticator/email-code",
         "POST /api/v1/auth/login/authenticator/email-code/confirmation",
         "POST /api/v1/auth/logout",
+        "POST /api/v1/auth/session/renewal",
         "PUT /api/v1/auth/language",
         "GET /api/v1/auth/activation",
         "POST /api/v1/auth/activation",
@@ -65,7 +67,8 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
     /// State-changing endpoints without the antiforgery token: the 404 of unknown addresses and the health status
     /// words (any method; nothing changes); the SignalR hub,
     /// which accepts connections of the own origin only and through which the client changes nothing (every change goes
-    /// through the API; the only call is the typing signal).
+    /// through the API; the only call is the typing signal); and the two addresses only the browser itself calls, for a sign-in bound to its
+    /// device: their proof is a signature over a challenge issued to that very sign-in, and its cookies are SameSite=Strict.
     /// </summary>
     private static readonly HashSet<string> WithoutAntiforgery =
     [
@@ -76,6 +79,8 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "* /health/live",
         "* /health/ready",
         "POST /csp-reports",
+        "POST /api/v1/auth/session/binding",
+        "POST /api/v1/auth/session/renewal",
     ];
 
     /// <summary>
@@ -118,7 +123,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
     public void Every_state_changing_endpoint_needs_the_antiforgery_token()
     {
         var unprotected = Endpoints()
-            .Where(static e => !e.Safe && e.Endpoint.Metadata.GetMetadata<AntiforgeryTokenRequired>() is null)
+            .Where(static e => !e.Safe && (e.Endpoint.Metadata.GetMetadata<AntiforgeryTokenRequired>() is null || e.Endpoint.Metadata.GetMetadata<WithoutAntiforgeryAttribute>() is not null))
             .Select(static e => e.Name)
             .ToHashSet();
 

@@ -16,4 +16,8 @@ public enum RefreshStatus
 
     /// <summary>The token is authentic, but its sign-in renewed too often lately: nothing was rotated and nothing ended.</summary>
     Limited,
+
+    /// <summary>The token is authentic, but its sign-in is bound to a device and the request proved nothing, or answered the
+    /// challenge of another generation: nothing was rotated and nothing ended.</summary>
+    ProofRequired,
 }

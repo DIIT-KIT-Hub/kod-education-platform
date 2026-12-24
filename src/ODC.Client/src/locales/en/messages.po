@@ -1659,6 +1659,11 @@ msgstr "Sign-in limited"
 msgid "Вхід обмежено після невдалих спроб"
 msgstr "Sign-in limited after failed attempts"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Вхід прив'язано до пристрою"
+msgstr "Sign-in bound to the device"
+
 #: src/features/auth/pages/LockoutPage.tsx
 msgid "Вхід тимчасово заблоковано"
 msgstr "Sign-in temporarily locked"
@@ -7717,6 +7722,10 @@ msgstr "Remove file {0}"
 #: src/features/chats/components/PeoplePicker.tsx
 msgid "Прибрати: {0}"
 msgstr "Remove {0}"
+
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Прив'язано до пристрою"
+msgstr "Bound to the device"
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Придумайте пароль"

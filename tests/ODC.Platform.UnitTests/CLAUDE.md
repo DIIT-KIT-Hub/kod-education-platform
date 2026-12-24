@@ -29,7 +29,7 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   `JwtHardwareKeyTests`: the code of a key in hardware on the system's software store — `SoftwareKeyStore` —, never on a
   real HSM or TPM) and refresh rotation on **PostgreSQL**
   (`RefreshTokenRotationTests`: a family rotated while it ends, idle time moved only by activity, a copied token reported
-  once, what a read remembers of a sign-in; a family begun and bound again only
+  once, what a read remembers of a sign-in, a sign-in bound to its device renewed by its key alone; `DeviceProofTests`: the proofs, challenges and headers of that binding; a family begun and bound again only
   under the stamp the account has and the request knew — review R1-Z01 —, or when it is bound to it already — R1-A03; too
   many renewals put off, forged tokens uncounted, a reuse still revoking — PIPE-03) and the encrypted cookies
   (`TokenCookiesTests`: the largest one within 4096 bytes, each read in its own cookie alone);

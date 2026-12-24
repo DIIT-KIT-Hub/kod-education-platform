@@ -5,7 +5,7 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// </summary>
 /// <param name="Status">The outcome.</param>
 /// <param name="UserId">The user of the family, when the family is known.</param>
-/// <param name="SignIn">The sign-in of the family (when refreshed).</param>
+/// <param name="SignIn">The sign-in of the family (when refreshed, or when a proof is needed).</param>
 /// <param name="SecurityStamp">The security stamp the family is bound to (when refreshed).</param>
 /// <param name="Token">The refresh token the browser must keep from now on (when refreshed).</param>
 /// <param name="ExpiresAt">The end of the sign-in without further activity (when refreshed).</param>
@@ -15,6 +15,9 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// another network or browser than the one it was rotated for, or is older than the last rotation. Told once per sign-in
 /// while the token is still accepted (<see cref="RefreshStatus.Refreshed"/>).</param>
 /// <param name="RetryAfter">When to try again (when limited).</param>
+/// <param name="Generation">The current generation of the family (when refreshed, or when a proof is needed): what the next
+/// challenge is issued for.</param>
+/// <param name="NeedsDeviceProof">Whether the sign-in renews only with the key of its device.</param>
 public sealed record RefreshResult(
     RefreshStatus Status,
     Guid? UserId = null,
@@ -24,4 +27,6 @@ public sealed record RefreshResult(
     DateTimeOffset ExpiresAt = default,
     DateTimeOffset EndsAt = default,
     bool FromElsewhere = false,
-    TimeSpan RetryAfter = default);
+    TimeSpan RetryAfter = default,
+    int Generation = 0,
+    bool NeedsDeviceProof = false);

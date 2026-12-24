@@ -1,7 +1,9 @@
+using ODC.Modules.Identity.Auth.Commands.BindSession;
 using ODC.Modules.Identity.Auth.Commands.ChangePassword;
 using ODC.Modules.Identity.Auth.Commands.CompleteSignIn;
 using ODC.Modules.Identity.Auth.Commands.ConfirmAuthenticatorCode;
 using ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
+using ODC.Modules.Identity.Auth.Commands.RenewSession;
 using ODC.Modules.Identity.Auth.Commands.ReportActivity;
 using ODC.Modules.Identity.Auth.Commands.SendAuthenticatorCode;
 using ODC.Modules.Identity.Auth.Commands.SetLanguage;
@@ -42,6 +44,8 @@ internal static class AuthEndpoints
             .MapEndpoint<EnrollAuthenticatorEndpoint>()
             .MapEndpoint<GetSessionEndpoint>()
             .MapEndpoint<ReportActivityEndpoint>()
+            .MapEndpoint<BindSessionEndpoint>()
+            .MapEndpoint<RenewSessionEndpoint>()
             .MapEndpoint<SignOutEndpoint>()
             .MapEndpoint<ChangePasswordEndpoint>()
             .MapEndpoint<SetLanguageEndpoint>();

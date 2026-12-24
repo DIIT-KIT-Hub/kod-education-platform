@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using ODC.Platform.Infrastructure.Identity.DeviceBinding;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -339,8 +340,8 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
         var first = await SignInAsync();
         var second = await RefreshAsync(first.Token!);
 
-        var copied = await _store.RefreshAsync(first.Token!, address, userAgent, CancellationToken.None);
-        var again = await _store.RefreshAsync(first.Token!, address, userAgent, CancellationToken.None);
+        var copied = await _store.RefreshAsync(first.Token!, provenGeneration: null, address, userAgent, CancellationToken.None);
+        var again = await _store.RefreshAsync(first.Token!, provenGeneration: null, address, userAgent, CancellationToken.None);
 
         Assert.Equal((RefreshStatus.Refreshed, second.Token, reported), (copied.Status, copied.Token, copied.FromElsewhere));
         Assert.Equal((RefreshStatus.Refreshed, false), (again.Status, again.FromElsewhere));
@@ -359,13 +360,83 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
         var stolen = await SignInAsync();
         await RefreshAsync(stolen.Token!);
         _clock.Advance(TimeSpan.FromMinutes(1));
-        var foreign = await _store.RefreshAsync(stolen.Token!, "203.0.113.7", "tests", CancellationToken.None);
+        var foreign = await _store.RefreshAsync(stolen.Token!, provenGeneration: null, "203.0.113.7", "tests", CancellationToken.None);
         Assert.Equal((RefreshStatus.Reused, true), (foreign.Status, foreign.FromElsewhere));
 
         var old = await SignInAsync();
         await RefreshAsync((await RefreshAsync(old.Token!)).Token!);
         var older = await RefreshAsync(old.Token!);
         Assert.Equal((RefreshStatus.Reused, true), (older.Status, older.FromElsewhere));
+    }
+
+    [Fact]
+    public async Task A_bound_sign_in_is_renewed_by_the_cookie_alone_only_until_its_key_renewed_it_once()
+    {
+        using var device = new SoftwareDevice();
+        var first = await SignInAsync();
+        await BindAsync(first.SignIn!.Id, device);
+        Assert.Equal(device.PublicKey, (await _store.FindDeviceAsync(first.Token!, CancellationToken.None))?.Key?.SubjectPublicKeyInfo);
+
+        // Bound, not confirmed: a request that knows of no proof renews as before.
+        var second = await RefreshAsync(first.Token!);
+        Assert.Equal((RefreshStatus.Refreshed, false), (second.Status, second.NeedsDeviceProof));
+
+        // The address that takes proofs asks for one all the same, of the current generation.
+        Assert.Equal((RefreshStatus.ProofRequired, second.Generation), Asked(await ProveAsync(second.Token!, RefreshTokenStore.NoProof)));
+        Assert.Equal((RefreshStatus.ProofRequired, second.Generation), Asked(await ProveAsync(second.Token!, second.Generation - 1)));
+        var third = await ProveAsync(second.Token!, second.Generation);
+        Assert.Equal((RefreshStatus.Refreshed, true, second.Generation + 1), (third.Status, third.NeedsDeviceProof, third.Generation));
+
+        // Confirmed: the cookie alone renews nothing and ends nothing, and a proof worked once.
+        var refused = await RefreshAsync(third.Token!);
+        Assert.Equal((RefreshStatus.ProofRequired, third.Generation), Asked(refused));
+        Assert.Null(refused.Token);
+        Assert.Equal(first.SignIn.Id, refused.SignIn?.Id);
+        Assert.Equal(RefreshStatus.ProofRequired, (await ProveAsync(third.Token!, second.Generation)).Status);
+        Assert.Equal(RefreshStatus.Refreshed, (await ProveAsync(third.Token!, third.Generation)).Status);
+
+        static (RefreshStatus Status, int Generation) Asked(RefreshResult result) => (result.Status, result.Generation);
+    }
+
+    [Fact]
+    public async Task A_rotated_token_of_a_bound_sign_in_needs_the_proof_within_the_interval_and_is_a_reuse_after_it()
+    {
+        using var device = new SoftwareDevice();
+        var first = await SignInAsync();
+        await BindAsync(first.SignIn!.Id, device);
+        var second = await ProveAsync(first.Token!, first.Generation);
+
+        Assert.Equal(RefreshStatus.ProofRequired, (await RefreshAsync(first.Token!)).Status);
+        var lost = await ProveAsync(first.Token!, second.Generation);
+        Assert.Equal((RefreshStatus.Refreshed, second.Token), (lost.Status, lost.Token));
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(RefreshStatus.Reused, (await ProveAsync(first.Token!, RefreshTokenStore.NoProof)).Status);
+        Assert.Equal(RefreshStatus.Invalid, (await ProveAsync(second.Token!, second.Generation)).Status);
+        Assert.Null(await _store.FindDeviceAsync(second.Token!, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Only_an_authentic_token_finds_the_device_of_its_sign_in()
+    {
+        var unbound = await SignInAsync();
+        var found = await _store.FindDeviceAsync(unbound.Token!, CancellationToken.None);
+        Assert.Equal((unbound.SignIn!.Id, _userId), (found?.FamilyId, found?.UserId));
+        Assert.Null(found!.Key);
+
+        var forged = RefreshToken.Format(new byte[32], unbound.SignIn.Id, unbound.Generation);
+        Assert.Null(await _store.FindDeviceAsync(forged, CancellationToken.None));
+        Assert.Null(await _store.FindDeviceAsync("not-a-token", CancellationToken.None));
+    }
+
+    [Fact]
+    public void Only_a_bound_sign_in_is_confirmed()
+    {
+        var now = _clock.GetUtcNow();
+        var family = new RefreshTokenFamily(_userId, [1], Stamp, null, isPersistent: false, now, now.AddHours(1), null, null);
+
+        Assert.Throws<InvalidOperationException>(() => family.ConfirmBinding(now));
+        Assert.False(family.NeedsDeviceProof);
     }
 
     [Fact]
@@ -587,7 +658,34 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
     /// </summary>
     /// <param name="token">The token.</param>
     /// <returns>The outcome.</returns>
-    private Task<RefreshResult> RefreshAsync(string token) => _store.RefreshAsync(token, "127.0.0.1", "tests", CancellationToken.None);
+    private Task<RefreshResult> RefreshAsync(string token) => _store.RefreshAsync(token, provenGeneration: null, "127.0.0.1", "tests", CancellationToken.None);
+
+    /// <summary>
+    /// Presents a refresh token at the address that takes proofs.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <param name="generation">The generation proved.</param>
+    /// <returns>The outcome.</returns>
+    private Task<RefreshResult> ProveAsync(string token, int generation) => _store.RefreshAsync(token, generation, "127.0.0.1", "tests", CancellationToken.None);
+
+    /// <summary>
+    /// Binds a sign-in to a device.
+    /// </summary>
+    /// <param name="id">The sign-in.</param>
+    /// <param name="device">The device.</param>
+    /// <returns>A task.</returns>
+    private async Task BindAsync(Guid id, SoftwareDevice device)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var now = _clock.GetUtcNow();
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<MasterDbContext>().RefreshTokenFamilies
+            .Where(f => f.Id == id)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(static f => f.BoundKey, device.PublicKey)
+                    .SetProperty(static f => f.BoundAlgorithm, DeviceKeyAlgorithm.Es256)
+                    .SetProperty(static f => f.BoundAt, now),
+                TestContext.Current.CancellationToken));
+    }
 
     /// <summary>
     /// Counts the stored families.

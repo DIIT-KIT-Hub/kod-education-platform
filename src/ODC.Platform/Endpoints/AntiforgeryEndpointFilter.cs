@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Antiforgery;
+using ODC.Platform.Security;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Platform.Endpoints;
@@ -8,7 +9,8 @@ namespace ODC.Platform.Endpoints;
 /// PATCH and DELETE. The token comes with the authentication context and is bound to the signed-in identity. Applied to
 /// every address of the modules (<see cref="ApiEndpoints.MapModules"/>), so an endpoint cannot forget it. A request the browser
 /// itself marks as sent by a page of another origin (<c>Sec-Fetch-Site</c>, which no page can forge) is refused whatever
-/// token it carries: the cabinet's API has no other client in a browser.
+/// token it carries: the cabinet's API has no other client in a browser. Only an address the browser itself calls goes
+/// without (<see cref="WithoutAntiforgeryAttribute"/>).
 /// </summary>
 /// <param name="antiforgery">The antiforgery service.</param>
 internal sealed class AntiforgeryEndpointFilter(IAntiforgery antiforgery) : IEndpointFilter
@@ -20,7 +22,8 @@ internal sealed class AntiforgeryEndpointFilter(IAntiforgery antiforgery) : IEnd
         ArgumentNullException.ThrowIfNull(next);
 
         var method = context.HttpContext.Request.Method;
-        if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method) || HttpMethods.IsTrace(method))
+        if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method) || HttpMethods.IsTrace(method)
+            || context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<WithoutAntiforgeryAttribute>() is not null)
         {
             return await next(context);
         }

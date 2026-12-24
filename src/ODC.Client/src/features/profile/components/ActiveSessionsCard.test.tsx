@@ -16,6 +16,7 @@ const current: Schemas["ActiveSessionDto"] = {
     lastActivityAt: "2026-12-23T09:00:00Z",
     expiresAt: "2026-12-23T10:00:00Z",
     absoluteExpiresAt: "2026-12-23T20:00:00Z",
+    isDeviceBound: false,
 };
 
 /** The sign-in of another browser. */
@@ -49,6 +50,15 @@ describe("ActiveSessionsCard", () => {
         expect(within(mine).queryByRole("button")).not.toBeInTheDocument();
         expect(screen.getByText(/198\.51\.100\.7/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Завершити вхід «Невідомий браузер»" })).toBeInTheDocument();
+    });
+
+    it("tells which sign-in only its own device renews", async () => {
+        mockApi("get", "/api/v1/profile/sessions", [{ ...current, isDeviceBound: true }, other]);
+        renderPage(<ActiveSessionsCard />, { path: "/profile/security" });
+
+        const mine = (await screen.findByText("Chrome, Windows")).closest("li") as HTMLElement;
+        expect(within(mine).getByText(/Прив'язано до пристрою$/)).toBeInTheDocument();
+        expect(screen.getAllByText(/Прив'язано до пристрою/)).toHaveLength(1);
     });
 
     it("ends another sign-in once the person has confirmed with a code and reads the list again", async () => {

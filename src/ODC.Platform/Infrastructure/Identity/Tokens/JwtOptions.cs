@@ -29,8 +29,10 @@ public sealed class JwtOptions
     /// of an organization's position and the photo or the language take to reach an already issued token, and the longest a
     /// SignalR connection outlives its sign-in; a request asks whether the sign-in stands (<see cref="SignInStandings"/>).
     /// Standards give no number (RFC 6819 §3.2: "minutes or hours"; RFC 9700 §4.14 and RFC 7009 §3: short-lived); 5 minutes
-    /// is the shortest lifetime Okta and Amazon Cognito allow (their defaults: 1 hour), chosen because browser tokens
-    /// cannot be sender-constrained (RFC 9449 DPoP needs a header that page navigations do not send).
+    /// is the shortest lifetime Okta and Amazon Cognito allow (their defaults: 1 hour), chosen because an access
+    /// token in a cookie cannot be sender-constrained itself (RFC 9449 DPoP needs a header that page navigations do not send):
+    /// a browser with a device key proves it at every renewal (W3C Device Bound Session Credentials), so a stolen access
+    /// cookie is worth no more than what is left of these minutes.
     /// </summary>
     public TimeSpan AccessTokenLifetime { get; set; } = TimeSpan.FromMinutes(5);
 

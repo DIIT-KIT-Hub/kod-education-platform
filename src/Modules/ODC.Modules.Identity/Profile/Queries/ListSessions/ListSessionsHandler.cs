@@ -36,7 +36,7 @@ internal sealed class ListSessionsHandler(
             .Where(f => f.UserId == me && f.ExpiresAt > now && db.Users.Any(u => u.Id == me && u.IsActive && u.SecurityStamp == f.SecurityStamp))
             .OrderByDescending(static f => f.LastActivityAt)
             .ThenBy(static f => f.Id)
-            .Select(static f => new { f.Id, f.IsPersistent, f.UserAgent, f.IpAddress, f.CreatedAt, f.LastActivityAt, f.ExpiresAt })
+            .Select(static f => new { f.Id, f.IsPersistent, f.UserAgent, f.IpAddress, f.CreatedAt, f.LastActivityAt, f.ExpiresAt, IsDeviceBound = f.BindingConfirmedAt != null })
             .ToListAsync(cancellationToken);
         return sessions.ConvertAll(s => new ActiveSessionDto(
             s.Id,
@@ -47,6 +47,7 @@ internal sealed class ListSessionsHandler(
             s.CreatedAt,
             s.LastActivityAt,
             s.ExpiresAt,
-            s.CreatedAt + lifetime.Value.AbsoluteLifetime));
+            s.CreatedAt + lifetime.Value.AbsoluteLifetime,
+            s.IsDeviceBound));
     }
 }

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Identity.DeviceBinding;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Users;
@@ -31,6 +32,12 @@ public sealed partial class RefreshTokenStore(
     TimeProvider timeProvider,
     ILogger<RefreshTokenStore> logger)
 {
+    /// <summary>
+    /// Stands for the proof of a renewal that has none, or whose challenge is over: no generation is negative, so nothing is
+    /// renewed and only a reuse is acted on.
+    /// </summary>
+    public const int NoProof = -1;
+
     /// <summary>
     /// How long a confirmation with a second factor lets the person do what needs one (audit AUTH-01).
     /// </summary>
@@ -109,14 +116,19 @@ public sealed partial class RefreshTokenStore(
     /// (<see cref="RefreshResult.FromElsewhere"/>); any other authentic but invalidated generation revokes the family. A
     /// refresh is no activity of the person and never moves the end of the sign-in. A sign-in that renews too often is put
     /// off (<see cref="RefreshStatus.Limited"/>, review PIPE-03), never before its token proved authentic; a reuse always
-    /// revokes.
+    /// revokes. A sign-in whose browser has renewed it with the key of its device is renewed by that key alone
+    /// (<see cref="RefreshStatus.ProofRequired"/> otherwise): a proof is good for the one generation its challenge was issued
+    /// for, and the rotation moves the generation on, so it works once. The first proof confirms the binding in the save of
+    /// the rotation. An invalidated token is a reuse with or without the key.
     /// </summary>
     /// <param name="token">The refresh token from the cookie.</param>
+    /// <param name="provenGeneration">The generation a verified proof of the device's key answers for, <see cref="NoProof"/>
+    /// at the address that asks for one, or <see langword="null"/> for a request that knows of no proof.</param>
     /// <param name="ipAddress">The client IP address.</param>
     /// <param name="userAgent">The client user agent.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The outcome.</returns>
-    public async Task<RefreshResult> RefreshAsync(string token, string? ipAddress, string? userAgent, CancellationToken cancellationToken)
+    public async Task<RefreshResult> RefreshAsync(string token, int? provenGeneration, string? ipAddress, string? userAgent, CancellationToken cancellationToken)
     {
         if (!RefreshToken.TryParse(token, out var familyId, out var generation))
         {
@@ -148,12 +160,22 @@ public sealed partial class RefreshTokenStore(
 
             if (generation == family.Generation)
             {
+                if (LacksProof(family, provenGeneration))
+                {
+                    return ProofRequired(family);
+                }
+
                 if (_renewals.FindPause(family.Id, rotates: true) is { } pause)
                 {
                     return new RefreshResult(RefreshStatus.Limited, family.UserId, RetryAfter: pause);
                 }
 
                 family.Rotate(now, ipAddress, userAgent);
+                if (provenGeneration is not null)
+                {
+                    family.ConfirmBinding(now);
+                }
+
                 try
                 {
                     // The generation is a concurrency token: of two parallel refreshes only one rotates.
@@ -174,6 +196,11 @@ public sealed partial class RefreshTokenStore(
 
             if (generation == family.Generation - 1 && family.RotatedAt + jwt.Value.RefreshTokenReuseInterval >= now)
             {
+                if (LacksProof(family, provenGeneration))
+                {
+                    return ProofRequired(family);
+                }
+
                 if (_renewals.FindPause(family.Id, rotates: false) is { } pause)
                 {
                     return new RefreshResult(RefreshStatus.Limited, family.UserId, RetryAfter: pause);
@@ -199,6 +226,43 @@ public sealed partial class RefreshTokenStore(
         {
             CryptographicOperations.ZeroMemory(key);
         }
+    }
+
+    /// <summary>
+    /// Finds the key the sign-in of a refresh token is bound to, so a proof can be checked before anything is rotated. Any
+    /// generation finds it: what an invalidated one means is <see cref="RefreshAsync"/>'s to say.
+    /// </summary>
+    /// <param name="token">The refresh token from the cookie.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The sign-in and its key, or <see langword="null"/> when the token is not authentic or its sign-in is over.</returns>
+    public async Task<BoundDevice?> FindDeviceAsync(string token, CancellationToken cancellationToken)
+    {
+        if (!RefreshToken.TryParse(token, out var familyId, out _))
+        {
+            return null;
+        }
+
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var now = timeProvider.GetUtcNow();
+        var family = await db.RefreshTokenFamilies.AsNoTracking()
+            .Where(f => f.Id == familyId && f.ExpiresAt > now)
+            .Select(static f => new { f.UserId, f.ProtectedKey, f.BoundKey, f.BoundAlgorithm })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (family is null || TryUnprotect(family.ProtectedKey) is not { } key)
+        {
+            return null;
+        }
+
+        var authentic = RefreshToken.Verify(token, key);
+        CryptographicOperations.ZeroMemory(key);
+        if (!authentic)
+        {
+            return null;
+        }
+
+        var device = family is { BoundKey: { } bound, BoundAlgorithm: { } algorithm } ? new DeviceKey(algorithm, bound) : null;
+        return new BoundDevice(familyId, family.UserId, device);
     }
 
     /// <summary>
@@ -436,6 +500,32 @@ public sealed partial class RefreshTokenStore(
     private static DateTimeOffset Truncate(DateTimeOffset moment) => DateTimeOffset.FromUnixTimeSeconds(moment.ToUnixTimeSeconds());
 
     /// <summary>
+    /// Whether a renewal lacks the proof it needs: at the address that takes one, a proof of the current generation; anywhere
+    /// else, nothing until the binding is confirmed, and everything after it.
+    /// </summary>
+    /// <param name="family">The family.</param>
+    /// <param name="provenGeneration">The generation proved.</param>
+    /// <returns>The result.</returns>
+    private static bool LacksProof(RefreshTokenFamily family, int? provenGeneration)
+        => provenGeneration is { } proven ? proven != family.Generation : family.NeedsDeviceProof;
+
+    /// <summary>
+    /// Describes what a sign-in is.
+    /// </summary>
+    /// <param name="family">The family.</param>
+    /// <returns>The sign-in.</returns>
+    private static SignInContext SignInOf(RefreshTokenFamily family)
+        => new(family.Id, family.CreatedAt, family.AuthenticationMethod, family.IsPersistent);
+
+    /// <summary>
+    /// Builds the result of a renewal that needs a proof.
+    /// </summary>
+    /// <param name="family">The family.</param>
+    /// <returns>The result.</returns>
+    private static RefreshResult ProofRequired(RefreshTokenFamily family)
+        => new(RefreshStatus.ProofRequired, family.UserId, SignInOf(family), Generation: family.Generation, NeedsDeviceProof: family.NeedsDeviceProof);
+
+    /// <summary>
     /// Claims the only report of a rotated token accepted from elsewhere: of parallel requests one gets it.
     /// </summary>
     /// <param name="db">The database context.</param>
@@ -469,11 +559,13 @@ public sealed partial class RefreshTokenStore(
         => new(
             RefreshStatus.Refreshed,
             family.UserId,
-            new SignInContext(family.Id, family.CreatedAt, family.AuthenticationMethod, family.IsPersistent),
+            SignInOf(family),
             family.SecurityStamp,
             token,
             family.ExpiresAt,
-            family.CreatedAt + lifetime.Value.AbsoluteLifetime);
+            family.CreatedAt + lifetime.Value.AbsoluteLifetime,
+            Generation: family.Generation,
+            NeedsDeviceProof: family.NeedsDeviceProof);
 
     /// <summary>
     /// Deletes a family whatever its generation is by now (JWT-02: a deletion that asked for the generation it had read

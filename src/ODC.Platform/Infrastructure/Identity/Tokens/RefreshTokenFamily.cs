@@ -1,3 +1,4 @@
+using ODC.Platform.Infrastructure.Identity.DeviceBinding;
 using ODC.Platform.Security;
 using ODC.SharedKernel.Domain;
 
@@ -149,7 +150,35 @@ public sealed class RefreshTokenFamily : Entity
     /// </summary>
 #pragma warning disable S1144 // Entity Framework reads the column into it; it is written by one conditional statement.
     public DateTimeOffset? AnomalyReportedAt { get; private set; }
+
+    /// <summary>
+    /// Gets the public key of the device the sign-in is bound to (X.509 SubjectPublicKeyInfo), or <see langword="null"/>: the
+    /// browser keeps none, or has not answered the offer yet. Written once, with <see cref="BoundAlgorithm"/> and
+    /// <see cref="BoundAt"/>, by one statement that holds only while there is none.
+    /// </summary>
+    public byte[]? BoundKey { get; private set; }
+
+    /// <summary>
+    /// Gets the algorithm of the key's signatures, or <see langword="null"/> without a key.
+    /// </summary>
+    public DeviceKeyAlgorithm? BoundAlgorithm { get; private set; }
+
+    /// <summary>
+    /// Gets the moment the key was bound, or <see langword="null"/> without a key.
+    /// </summary>
+    public DateTimeOffset? BoundAt { get; private set; }
 #pragma warning restore S1144
+
+    /// <summary>
+    /// Gets the moment the browser first renewed the sign-in with its key, or <see langword="null"/>. From then on nothing
+    /// but the key renews it: the browser has shown that it does so by itself.
+    /// </summary>
+    public DateTimeOffset? BindingConfirmedAt { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the sign-in renews only with the key of its device.
+    /// </summary>
+    public bool NeedsDeviceProof => BindingConfirmedAt is not null;
 
     /// <summary>
     /// Moves the family to the next generation: the presented token becomes invalid. The end of the sign-in stays.
@@ -164,6 +193,21 @@ public sealed class RefreshTokenFamily : Entity
         LastUsedAt = moment;
         IpAddress = ipAddress ?? IpAddress;
         UserAgent = Cut(userAgent) ?? UserAgent;
+    }
+
+    /// <summary>
+    /// Remembers that the browser renewed the sign-in with its key; only the first time counts.
+    /// </summary>
+    /// <param name="moment">The current moment.</param>
+    /// <exception cref="InvalidOperationException">The sign-in is bound to no key.</exception>
+    public void ConfirmBinding(DateTimeOffset moment)
+    {
+        if (BoundKey is null)
+        {
+            throw new InvalidOperationException("The sign-in is bound to no device key.");
+        }
+
+        BindingConfirmedAt ??= moment;
     }
 
     /// <summary>

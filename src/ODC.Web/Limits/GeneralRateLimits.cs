@@ -40,6 +40,11 @@ internal static class GeneralRateLimits
     private const string Uncounted = "";
 
     /// <summary>
+    /// The step that renews a sign-in bound to its device.
+    /// </summary>
+    private const string Renewal = "renewal";
+
+    /// <summary>
     /// The addresses that check passwords and codes.
     /// </summary>
     private static readonly PathString Auth = ApiRoutes.Root + "/auth";
@@ -131,7 +136,7 @@ internal static class GeneralRateLimits
 
         return context.User.UserId is { } person
             ? AMinute(person.ToString(), limits.Account)
-            : AMinute($"{step}:{ClientAddress.Key(context.Connection.RemoteIpAddress)}", limits.AnonymousAccount);
+            : AMinute($"{step}:{ClientAddress.Key(context.Connection.RemoteIpAddress)}", LimitOf(step, limits));
     }
 
     /// <summary>
@@ -149,7 +154,7 @@ internal static class GeneralRateLimits
         }
 
         return ClientAddress.Network(context.Connection.RemoteIpAddress, network.Prefix) is { } key
-            ? AMinute($"{step}:{key}", limits.AnonymousAccount * network.Factor)
+            ? AMinute($"{step}:{key}", LimitOf(step, limits) * network.Factor)
             : RateLimitPartition.GetNoLimiter(Uncounted);
     }
 
@@ -193,6 +198,16 @@ internal static class GeneralRateLimits
     }
 
     /// <summary>
+    /// The requests of one step an address that is not signed in may send in a minute. The renewal of a sign-in bound to its
+    /// device checks no password and no code, and the browser of everybody signed in sends one every few minutes: an office
+    /// behind one address gets as many as of any other request, and each sign-in renews within a limit of its own.
+    /// </summary>
+    /// <param name="step">The step.</param>
+    /// <param name="limits">The limits.</param>
+    /// <returns>The limit.</returns>
+    private static int LimitOf(string step, RateLimitOptions limits) => step == Renewal ? limits.Api : limits.AnonymousAccount;
+
+    /// <summary>
     /// Which step of the sign-in a request belongs to: each has a limit of its own, so a flood of one keeps nobody from the
     /// others. Signing out is none: it checks nothing, and a sign-out that is refused leaves a session open on a shared
     /// computer (audit RATE-08).
@@ -213,6 +228,7 @@ internal static class GeneralRateLimits
             {
                 _ when rest.StartsWithSegments("/login/passkey", StringComparison.OrdinalIgnoreCase) => "passkey",
                 _ when rest.StartsWithSegments("/login", StringComparison.OrdinalIgnoreCase, out var second) => second.HasValue && second != "/" ? "code" : "password",
+                _ when rest.StartsWithSegments("/session/renewal", StringComparison.OrdinalIgnoreCase) => Renewal,
                 _ when rest.StartsWithSegments("/activation", StringComparison.OrdinalIgnoreCase) => "activation",
                 _ => "account",
             };

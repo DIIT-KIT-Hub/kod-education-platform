@@ -60,6 +60,14 @@ function SessionRow({ session }: { readonly session: ActiveSessionDto }) {
     const started = formatDateTime(session.createdAt);
     const active = formatDateTime(session.lastActivityAt);
     const address = session.ipAddress;
+    const facts = [
+        address
+            ? t`Вхід ${started} · Остання активність ${active} · IP-адреса ${address}`
+            : t`Вхід ${started} · Остання активність ${active}`,
+    ];
+    if (session.isDeviceBound) {
+        facts.push(t`Прив'язано до пристрою`);
+    }
 
     /**
      * Ends the sign-in after a confirmation (the server also asks for a fresh second factor: `fetchWithStepUp`).
@@ -91,11 +99,7 @@ function SessionRow({ session }: { readonly session: ActiveSessionDto }) {
         <ListItem
             start={<Icon icon={MonitorSmartphone} />}
             title={device}
-            meta={
-                address
-                    ? t`Вхід ${started} · Остання активність ${active} · IP-адреса ${address}`
-                    : t`Вхід ${started} · Остання активність ${active}`
-            }
+            meta={facts.join(" · ")}
             end={
                 session.isCurrent ? (
                     <Badge>{t`Цей пристрій`}</Badge>

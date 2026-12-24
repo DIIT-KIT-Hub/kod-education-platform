@@ -85,6 +85,15 @@ public sealed class GeneralRateLimitsTests
     }
 
     [Fact]
+    public async Task The_renewals_of_an_office_are_counted_like_requests_and_apart_from_its_passwords()
+    {
+        await using var limiter = GeneralRateLimits.Create(new RateLimitOptions { Api = 6, AnonymousAccount = 2 });
+
+        Assert.Equal(6, Passed(limiter, static () => Post("/api/v1/auth/session/renewal", null, Office), 10));
+        Assert.Equal(2, Passed(limiter, static () => Post("/api/v1/auth/login", null, Office), 10));
+    }
+
+    [Fact]
     public async Task Signing_out_is_never_refused_with_the_passwords()
     {
         await using var limiter = GeneralRateLimits.Create(new RateLimitOptions { Account = 1, AnonymousAccount = 1 });

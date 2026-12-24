@@ -929,6 +929,18 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (review PIPE-04): `SignInStandings.Ended` / `StampChanged` — whatever ends a sign-in calls one of them, never `Changed` —
   tell the host through the port `ILiveSignIns` (`LiveConnections`: every connection with its account and `sid`), at once on
   this server; `LiveSignInCheckService` asks every 30 s, in one query, which of its connections' sign-ins still stand.
+  **Sign-ins bound to the device** (W3C draft Device Bound Session Credentials; `Infrastructure/Identity/DeviceBinding`,
+  `Authentication:DeviceBinding`; what remains: `docs/JWT-CONFORMANCE.md`): a new family is offered
+  `Secure-Session-Registration` (`SignInCookies`); the browser posts its public key with a signed challenge to
+  `/api/v1/auth/session/binding` (`BindSession`: once per family, `auth.session-bound`) and renews at
+  `/api/v1/auth/session/renewal` (`RenewSession`), both without `X-CSRF-TOKEN` (`WithoutAntiforgeryAttribute`: the browser
+  itself calls them). A challenge (`DeviceChallenges`, Data Protection) names its kind, family and generation, so a proof
+  works once. The first proof confirms the binding (`RefreshTokenFamily.BindingConfirmedAt`); from then on
+  `RefreshTokenStore.RefreshAsync` renews nothing without one (`RefreshStatus.ProofRequired`: 401, the family and the cookies
+  stay; 503 `session_renewal_skipped` when the browser says `Secure-Session-Skipped`), and re-issued tokens of such a
+  family end no later than the one presented. An older generation is a reuse with or without a proof. Every renewal goes
+  through `SignInRenewal`, every token cookie through `SignInCookies` (the access cookie goes `CookieMargin` before its
+  token). Tests use `SoftwareDevice`.
   **The list of one's sign-ins** (review JWT-N1, OWASP ASVS 5.0 §7.5.2; `ListSessions`, `EndSession` of the profile):
   `GET /api/v1/profile/sessions` lists the person's families that stand, never a key or a token;
   `DELETE …/{id}` (`[RequiresStepUp]`) ends another one (404 for anybody else's, 400 `current_session` for this one),

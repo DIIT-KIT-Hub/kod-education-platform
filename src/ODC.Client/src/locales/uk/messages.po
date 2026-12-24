@@ -1659,6 +1659,11 @@ msgstr "Вхід обмежено"
 msgid "Вхід обмежено після невдалих спроб"
 msgstr "Вхід обмежено після невдалих спроб"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Вхід прив'язано до пристрою"
+msgstr "Вхід прив'язано до пристрою"
+
 #: src/features/auth/pages/LockoutPage.tsx
 msgid "Вхід тимчасово заблоковано"
 msgstr "Вхід тимчасово заблоковано"
@@ -7717,6 +7722,10 @@ msgstr "Прибрати файл {0}"
 #: src/features/chats/components/PeoplePicker.tsx
 msgid "Прибрати: {0}"
 msgstr "Прибрати: {0}"
+
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Прив'язано до пристрою"
+msgstr "Прив'язано до пристрою"
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Придумайте пароль"

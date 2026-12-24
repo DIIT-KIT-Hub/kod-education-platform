@@ -78,8 +78,14 @@ public static class AuditActions
     /// <summary>Session revoked.</summary>
     public const string SessionRevoked = "auth.session-revoked";
 
-    /// <summary>A just-rotated refresh token accepted from another browser or network than the one it was rotated for.</summary>
+    /// <summary>
+    /// A just-rotated refresh token accepted from another browser or network than the one it was rotated for, or a renewal of
+    /// a bound sign-in with a proof its device's key did not make (nothing was renewed).
+    /// </summary>
     public const string SessionAnomaly = "auth.session-anomaly";
+
+    /// <summary>A sign-in bound to the key of its browser's device (W3C Device Bound Session Credentials).</summary>
+    public const string SessionBound = "auth.session-bound";
 
     /// <summary>The generated signing key of the tokens could not be read, and the server made a new one.</summary>
     public const string SigningKeyReplaced = "auth.signing-key-replaced";

@@ -39,7 +39,7 @@ dotnet test tests/Modules/ODC.Modules.Identity.UnitTests -c Lead --no-build
   (`SignInThrottleTests`: parallel attempts of one source never pass the free failures, spellings counted together,
   saturating waits, the bound on sources and a clean-up that leaves a tenth of it free) and how many passwords are hashed
   at once (`PasswordLaneTests`: RATE-09);
-- the sessions of a sign-in and of a request that re-issues its tokens (`SignInSessionTests`: the real sign-in manager,
+- the sessions of a sign-in and of a request that re-issues its tokens (`SignInSessionTests`: a sign-in bound to its device is prolonged by no change of its own; the real sign-in manager,
   both token handlers and the second step's use cases on a browser of cookies; `AccountSaveHook` runs an administrator's
   reset, block or end of the sessions around the n-th save of the account — nothing is issued, no recovery code used, no
   authenticator enabled or replaced — reviews R1-Z01, R1-Z03 —, the request's own changes go on, two changes of the

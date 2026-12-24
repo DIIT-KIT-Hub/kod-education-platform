@@ -231,6 +231,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "auth.email-confirmed": msg({ message: "Адресу підтверджено", context: "audit" }),
     "auth.session-revoked": msg({ message: "Сесії завершено", context: "audit" }),
     "auth.session-anomaly": msg({ message: "Підозріле використання входу", context: "audit" }),
+    "auth.session-bound": msg({ message: "Вхід прив'язано до пристрою", context: "audit" }),
     "auth.signing-key-replaced": msg({ message: "Ключ підпису токенів замінено", context: "audit" }),
     "users.created": msg({ message: "Користувача створено", context: "audit" }),
     "users.updated": msg({ message: "Користувача змінено", context: "audit" }),

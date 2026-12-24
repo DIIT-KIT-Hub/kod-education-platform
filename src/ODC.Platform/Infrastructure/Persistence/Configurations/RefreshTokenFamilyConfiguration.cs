@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ODC.Platform.Infrastructure.Identity.DeviceBinding;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Users;
@@ -14,7 +15,10 @@ internal sealed class RefreshTokenFamilyConfiguration : IEntityTypeConfiguration
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<RefreshTokenFamily> builder)
     {
-        builder.ToTable("refresh_token_families");
+        // A key is bound whole, and only a bound one is ever confirmed: half a binding would be a sign-in nothing renews.
+        builder.ToTable("refresh_token_families", static table => table.HasCheckConstraint(
+            "ck_refresh_token_families_binding",
+            "(bound_key IS NULL) = (bound_algorithm IS NULL) AND (bound_key IS NULL) = (bound_at IS NULL) AND (binding_confirmed_at IS NULL OR bound_key IS NOT NULL)"));
 
         // Every rotation rewrites the row: its columns are not indexed (the cleanup reads the table whole), so the new
         // version stays on its page.
@@ -27,6 +31,8 @@ internal sealed class RefreshTokenFamilyConfiguration : IEntityTypeConfiguration
         builder.Property(static f => f.AuthenticationMethod).HasMaxLength(32);
         builder.Property(static f => f.IpAddress).HasMaxLength(64);
         builder.Property(static f => f.UserAgent).HasMaxLength(RefreshTokenFamily.UserAgentMaxLength);
+        builder.Property(static f => f.BoundKey).HasMaxLength(DeviceKey.MaxLength);
+        builder.Ignore(static f => f.NeedsDeviceProof);
         builder.HasIndex(static f => f.UserId);
 
         builder.HasOne<User>()

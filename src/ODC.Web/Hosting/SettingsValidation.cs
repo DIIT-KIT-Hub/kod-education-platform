@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.DeviceBinding;
 using ODC.Platform.Infrastructure.Identity.Passwords;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
@@ -56,6 +57,7 @@ public static class SettingsValidation
         services.AddOptions<AccountLockoutOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<AuditChainOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<JwtOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<DeviceBindingOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<StorageOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<StorageQuotaOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SpaOptions>().ValidateDataAnnotations().ValidateOnStart();
