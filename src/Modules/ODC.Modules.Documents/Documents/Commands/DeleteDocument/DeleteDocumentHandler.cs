@@ -1,11 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
-using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Files;
@@ -15,15 +14,15 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 
 /// <summary>
-/// Deletes the document and, after the save, its files.
+/// Deletes the document with its annexes and, after the save, their files.
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="fileStorage">The private file storage.</param>
-/// <param name="audit">The audit logger.</param>
+/// <param name="packages">Records the deletion of every document.</param>
 /// <param name="domainEvents">Tells that the document is gone.</param>
-internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IFileStorage fileStorage, IAuditLogger audit, DomainEvents domainEvents)
+internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IFileStorage fileStorage, DocumentPackages packages, DomainEvents domainEvents)
     : IRequestHandler<DeleteDocumentCommand, Result>
 {
     /// <inheritdoc />
@@ -36,39 +35,47 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
             return Error.Unauthorized();
         }
 
-        var document = await db.FirstOrDefaultSplitAsync(
+        var found = await desk.FindPackageAsync(
             db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures).Include(static d => d.SentVersion),
-            d => d.Id == id,
+            id,
             cancellationToken);
-        if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
+        if (!found.IsSuccess)
         {
-            return DocumentService.NotFound();
+            return found.Error;
         }
 
-        if (!await desk.MayManageAsync(document, cancellationToken))
+        var package = found.Value;
+        if (!await desk.MayManageAsync(package.Main, cancellationToken))
         {
             return Error.Forbidden();
         }
 
-        var sentFile = document.SentVersion?.File.StorageKey;
+        // Only a document nobody ever signed is deleted (EnsureCanBeDeleted), so its own file and the one its signers were
+        // sent, while it was being corrected, are all there is.
+        var stored = package.Documents
+            .SelectMany(static d => new[] { d.File.StorageKey, d.SentVersion?.File.StorageKey })
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
         var result = await DomainErrors.RunGuardedAsync(async () =>
         {
-            document.EnsureCanBeDeleted();
-            db.Documents.Remove(document);
-            domainEvents.Raise(new ItemDeleted(id));
-            audit.Add(AuditActions.DocumentDeleted, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber} «{document.Title}»");
+            package.EnsureCanBeDeleted();
+            foreach (var document in package.Documents.Reverse())
+            {
+                db.Documents.Remove(document);
+                domainEvents.Raise(new ItemDeleted(document.Id));
+                packages.Record(AuditActions.DocumentDeleted, package, document, $"{document.RegistrationNumber} «{document.Title}»");
+            }
+
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });
 
         if (result.IsSuccess)
         {
-            // Only a document nobody ever signed is deleted (EnsureCanBeDeleted), so its own file and the one its signers
-            // were sent, while it was being corrected, are all there is.
-            await fileStorage.DeleteAsync(document.File.StorageKey, CancellationToken.None);
-            if (sentFile is not null && sentFile != document.File.StorageKey)
+            foreach (var storageKey in stored)
             {
-                await fileStorage.DeleteAsync(sentFile, CancellationToken.None);
+                await fileStorage.DeleteAsync(storageKey, CancellationToken.None);
             }
         }
 

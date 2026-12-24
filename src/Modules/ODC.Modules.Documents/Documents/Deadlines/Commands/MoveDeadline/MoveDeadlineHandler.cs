@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Deadlines.Persistence;
-using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -22,12 +22,14 @@ namespace ODC.Modules.Documents.Documents.Deadlines.Commands.MoveDeadline;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules (who sees and manages a document).</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="packages">Records the change on every document.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class MoveDeadlineHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
     DocumentService desk,
     IAuditLogger audit,
+    DocumentPackages packages,
     TimeProvider timeProvider) : IRequestHandler<MoveDeadlineCommand, Result>
 {
     /// <inheritdoc />
@@ -43,24 +45,25 @@ internal sealed class MoveDeadlineHandler(
         {
             for (var attempt = 1; ; attempt++)
             {
-                var document = await db.Documents.Include(static d => d.Signers).FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
-                if (document is null || !await desk.IsVisibleAsync(request.Id, cancellationToken))
+                var found = await desk.FindPackageAsync(db.Documents.Include(static d => d.Signers), request.Id, cancellationToken);
+                if (!found.IsSuccess)
                 {
-                    return DocumentService.NotFound();
+                    return found.Error;
                 }
 
-                if (!await desk.MayManageAsync(document, cancellationToken))
+                var package = found.Value;
+                if (!await desk.MayManageAsync(package.Main, cancellationToken))
                 {
                     return Error.Forbidden();
                 }
 
-                if (document.CurrentStage is { } stage && (document.SubmittedAt != request.ShownSending || stage != request.ShownStage))
+                if (package.CurrentStage is { } stage && (package.Main.SubmittedAt != request.ShownSending || stage != request.ShownStage))
                 {
                     return Error.Conflict(Texts.T("Документ уже перейшов на інший етап. Оновіть сторінку й перегляньте його строк."), RouteDecisions.DocumentChangedCode);
                 }
 
-                db.DocumentDeadlineChanges.Add(document.MoveDeadline(request.Day, request.Reason, me, timeProvider.GetUtcNow()));
-                audit.Add(AuditActions.DocumentDeadlineMoved, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+                db.DocumentDeadlineChanges.AddRange(package.MoveDeadline(request.Day, request.Reason, me, timeProvider.GetUtcNow()));
+                packages.Record(AuditActions.DocumentDeadlineMoved, package);
                 try
                 {
                     await db.SaveChangesAsync(cancellationToken);

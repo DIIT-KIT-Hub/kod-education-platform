@@ -32,7 +32,15 @@ internal sealed class DocumentConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Document> builder)
     {
-        builder.ToTable("documents", static table => table.HasCheckConstraint("ck_documents_fields", "jsonb_typeof(fields) = 'array'"));
+        builder.ToTable("documents", static table =>
+        {
+            table.HasCheckConstraint("ck_documents_fields", "jsonb_typeof(fields) = 'array'");
+
+            // A package has one level: an annex holds no annexes, and only an annex has a place in a package.
+            table.HasCheckConstraint(
+                "ck_documents_package",
+                $"(package_id IS NULL) = (package_order IS NULL) AND package_id <> id AND package_order >= 1 AND annex_count BETWEEN 0 AND {Document.MaxAnnexes} AND (package_id IS NULL OR annex_count = 0)");
+        });
         builder.Metadata.Model.AddSequence(NumberSequence);
         builder.Property(static d => d.RegistrationNumber).HasMaxLength(Document.RegistrationNumberMaxLength);
         builder.Property(static d => d.Title).HasMaxLength(Document.TitleMaxLength);
@@ -71,6 +79,15 @@ internal sealed class DocumentConfiguration :
             .WithOne()
             .HasForeignKey(static t => t.DocumentId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // The main document of an annex; its annexes in their order.
+        builder.Property(static d => d.AnnexCount).HasDefaultValue(0);
+        builder.Property(static d => d.WaitsForPackage).HasDefaultValue(false);
+        builder.HasIndex(static d => new { d.PackageId, d.PackageOrder });
+        builder.HasOne<Document>()
+            .WithMany()
+            .HasForeignKey(static d => d.PackageId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         // The documents finished within a period (the overview).
         builder.HasIndex(static d => d.CompletedAt);

@@ -14,7 +14,7 @@ namespace ODC.Modules.Documents.Documents.Domain;
 /// <summary>
 /// An electronic document with its route and collected signatures (aggregate root).
 /// </summary>
-public sealed class Document : AuditableEntity
+public sealed partial class Document : AuditableEntity
 {
     /// <summary>
     /// Maximum length of <see cref="RegistrationNumber"/>.
@@ -283,9 +283,9 @@ public sealed class Document : AuditableEntity
 
     /// <summary>
     /// Gets the stage of the route the document is on: the first one that still waits for somebody.
-    /// <see langword="null"/> while the document is not on its route.
+    /// <see langword="null"/> while the document is not on its route, and while it waits for the others of its package.
     /// </summary>
-    public int? CurrentStage => Status == DocumentStatus.InSigning ? FirstWaitingStage() : null;
+    public int? CurrentStage => Status == DocumentStatus.InSigning && !WaitsForPackage ? FirstWaitingStage() : null;
 
     /// <summary>
     /// Gets the deadline of those the document waits for now, or <see langword="null"/> without one.
@@ -375,37 +375,7 @@ public sealed class Document : AuditableEntity
     {
         ArgumentNullException.ThrowIfNull(stages);
         EnsureEditable();
-        var steps = RouteRules.Lay(stages);
-        KeepSentVersion();
-
-        var current = _signers.OrderBy(static s => s.Order).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order, s.DaysLimit));
-        if (!current.SequenceEqual(steps))
-        {
-            // Whoever is taken off the route keeps no word of the document in what told them of it (audit OBJ-07).
-            var withheld = _signers.Select(static s => s.UserId).Except(steps.Select(static s => s.UserId)).Where(id => id != AuthorId).ToList();
-            if (withheld.Count > 0)
-            {
-                Raise(new ItemWithheld(Id, withheld));
-            }
-
-            KeepRefusals();
-            var admitted = _signers.ToDictionary(static s => s.UserId, static s => s.AdmittedAt);
-            _signers.Clear();
-            _signers.AddRange(steps.Select(step => new DocumentSigner(Id, step, admitted.GetValueOrDefault(step.UserId, moment))));
-        }
-
-        // Someone who stays on the route but is no longer asked to sign it has no place for a signature on it either.
-        var signing = steps.Where(static s => s.Role == ParticipantRole.Sign).Select(static s => s.UserId).ToHashSet();
-        var removed = _signatures.Where(s => !signing.Contains(s.UserId)).ToList();
-
-        // In a cumulative format every later signature file contains the removed signature, so the whole chain goes.
-        if (removed.Count > 0 && FirstSignature is { } first && SignatureChain.IsCumulative(first.Format))
-        {
-            removed = [.. _signatures];
-        }
-
-        _signatures.RemoveAll(removed.Contains);
-        return removed;
+        return LayRoute(RouteRules.Lay(stages), _ => moment);
     }
 
     /// <summary>
@@ -513,7 +483,7 @@ public sealed class Document : AuditableEntity
         CompletedAt = null;
         UpdatedAt = moment;
         Advance(moment);
-        Raise(new DocumentSigningProgressed(Id, AuthorId, DocumentProgressStep.Sent));
+        Tell(AuthorId, DocumentProgressStep.Sent);
     }
 
     /// <summary>
@@ -534,8 +504,9 @@ public sealed class Document : AuditableEntity
         ClearSigningTurn();
         _signers.ForEach(static s => s.Reset());
         Status = DocumentStatus.Draft;
+        WaitsForPackage = false;
         SubmittedAt = null;
-        Raise(new DocumentSigningProgressed(Id, AuthorId, DocumentProgressStep.Withdrawn));
+        Tell(AuthorId, DocumentProgressStep.Withdrawn);
     }
 
     /// <summary>
@@ -705,7 +676,7 @@ public sealed class Document : AuditableEntity
         UpdatedAt = moment;
         StepOf(userId).MarkSigned(moment);
         Advance(moment);
-        Raise(new DocumentSigningProgressed(Id, userId, DocumentProgressStep.Signed));
+        Tell(userId, DocumentProgressStep.Signed);
         return signature;
     }
 
@@ -743,7 +714,7 @@ public sealed class Document : AuditableEntity
         // Touching the root makes concurrent decisions collide on the optimistic concurrency token, like signatures do.
         UpdatedAt = moment;
         Advance(moment);
-        Raise(new DocumentSigningProgressed(Id, userId, DocumentProgressStep.Approved));
+        Tell(userId, DocumentProgressStep.Approved);
     }
 
     /// <summary>
@@ -777,7 +748,7 @@ public sealed class Document : AuditableEntity
         StepOf(userId).MarkAcknowledged(moment);
         UpdatedAt = moment;
         Advance(moment);
-        Raise(new DocumentSigningProgressed(Id, userId, DocumentProgressStep.Acknowledged));
+        Tell(userId, DocumentProgressStep.Acknowledged);
     }
 
     /// <summary>
@@ -814,7 +785,11 @@ public sealed class Document : AuditableEntity
 
         // Touching the root makes the change collide with a decision made at the same moment.
         UpdatedAt = moment;
-        Raise(new DocumentDeadlineMoved(Id, change.Id, userId));
+        if (!IsInPackage)
+        {
+            Raise(new DocumentDeadlineMoved(Id, change.Id, userId));
+        }
+
         return change;
     }
 
@@ -890,6 +865,46 @@ public sealed class Document : AuditableEntity
     }
 
     /// <summary>
+    /// Lays the steps of a route in place of the present ones.
+    /// </summary>
+    /// <param name="steps">The steps in order.</param>
+    /// <param name="admittedAt">When a person the route did not name yet is admitted.</param>
+    /// <returns>The removed signatures.</returns>
+    private List<DocumentSignature> LayRoute(List<RouteStep> steps, Func<Guid, DateTimeOffset> admittedAt)
+    {
+        KeepSentVersion();
+
+        var current = _signers.OrderBy(static s => s.Order).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order, s.DaysLimit));
+        if (!current.SequenceEqual(steps))
+        {
+            // Whoever is taken off the route keeps no word of the document in what told them of it (audit OBJ-07).
+            var withheld = _signers.Select(static s => s.UserId).Except(steps.Select(static s => s.UserId)).Where(id => id != AuthorId).ToList();
+            if (withheld.Count > 0)
+            {
+                Raise(new ItemWithheld(Id, withheld));
+            }
+
+            KeepRefusals();
+            var admitted = _signers.ToDictionary(static s => s.UserId, static s => s.AdmittedAt);
+            _signers.Clear();
+            _signers.AddRange(steps.Select(step => new DocumentSigner(Id, step, admitted.TryGetValue(step.UserId, out var at) ? at : admittedAt(step.UserId))));
+        }
+
+        // Someone who stays on the route but is no longer asked to sign it has no place for a signature on it either.
+        var signing = steps.Where(static s => s.Role == ParticipantRole.Sign).Select(static s => s.UserId).ToHashSet();
+        var removed = _signatures.Where(s => !signing.Contains(s.UserId)).ToList();
+
+        // In a cumulative format every later signature file contains the removed signature, so the whole chain goes.
+        if (removed.Count > 0 && FirstSignature is { } first && SignatureChain.IsCumulative(first.Format))
+        {
+            removed = [.. _signatures];
+        }
+
+        _signatures.RemoveAll(removed.Contains);
+        return removed;
+    }
+
+    /// <summary>
     /// The first stage that still waits for somebody.
     /// </summary>
     /// <returns>The stage, or <see langword="null"/> when everyone acted.</returns>
@@ -904,13 +919,30 @@ public sealed class Document : AuditableEntity
     private DocumentSigner StepOf(Guid userId) => _signers.First(s => s.UserId == userId && s.Status == SignerStatus.Pending);
 
     /// <summary>
-    /// Opens the stages the route has reached — whoever is only told of the document is told as their stage opens, and the
-    /// days of a stage's limit run for the others from then on — and completes the route when nobody is left to act: signed when it has signers, else approved.
+    /// Moves the route on after a decision. The route of a document in a package waits until the package moves all of its
+    /// documents together (<see cref="DocumentPackage"/>).
     /// </summary>
     /// <param name="moment">The current moment.</param>
     private void Advance(DateTimeOffset moment)
     {
-        var current = FirstWaitingStage();
+        if (IsInPackage)
+        {
+            WaitsForPackage = true;
+            return;
+        }
+
+        GoTo(FirstWaitingStage(), moment);
+    }
+
+    /// <summary>
+    /// Opens the stages up to the given one — whoever is only told of the document is told as their stage opens, and the
+    /// days of a stage's limit run for the others from then on — and completes the route when nobody is left to act: signed when it has signers, else approved.
+    /// </summary>
+    /// <param name="current">The first stage that waits for somebody (in a package: of any of its documents), or <see langword="null"/>.</param>
+    /// <param name="moment">The current moment.</param>
+    private void GoTo(int? current, DateTimeOffset moment)
+    {
+        WaitsForPackage = current is not null && FirstWaitingStage() != current;
         foreach (var step in _signers.Where(s => s.Role == ParticipantRole.Inform && s.Status == SignerStatus.Pending && (current is null || s.Stage <= current)))
         {
             step.MarkInformed(moment);
@@ -938,15 +970,24 @@ public sealed class Document : AuditableEntity
     {
         StepOf(userId).MarkRejected(reason, moment);
         EndSigning(userId);
+        Halt(moment);
+        Tell(userId, DocumentProgressStep.Refused);
+    }
+
+    /// <summary>
+    /// Ends the route without its end: nobody is waited for any more.
+    /// </summary>
+    /// <param name="moment">The current moment.</param>
+    private void Halt(DateTimeOffset moment)
+    {
         UpdatedAt = moment;
+        WaitsForPackage = false;
         Status = DocumentStatus.Rejected;
         CompletedAt = moment;
         foreach (var step in _signers.Where(static s => s.Status == SignerStatus.Pending))
         {
             step.Close();
         }
-
-        Raise(new DocumentSigningProgressed(Id, userId, DocumentProgressStep.Refused));
     }
 
     /// <summary>

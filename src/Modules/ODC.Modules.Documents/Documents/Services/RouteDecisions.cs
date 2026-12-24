@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
@@ -13,14 +14,16 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <summary>
 /// Records a decision a participant makes without a signature: an approval, its refusal, an acknowledgement. The person
 /// must see the document, the route must wait for them in that very role, and the document must be the one they were
-/// shown: nothing of it is signed, so the sending they decided on stands in place of the digest a signer checks.
+/// shown: nothing of it is signed, so the sending they decided on stands in place of the digest a signer checks. A document
+/// with annexes is decided on whole.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="packages">Records the decision on every document.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class RouteDecisions(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IAuditLogger audit, TimeProvider timeProvider)
+internal sealed class RouteDecisions(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IAuditLogger audit, DocumentPackages packages, TimeProvider timeProvider)
 {
     /// <summary>
     /// The error code of a decision on a document that was withdrawn, corrected and sent again since it was shown.
@@ -37,7 +40,7 @@ internal sealed class RouteDecisions(OrganizationDbContext db, ICurrentUser curr
     /// <param name="auditAction">The audit action code.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    public async Task<Result> DecideAsync(Guid id, ParticipantRole role, DateTimeOffset shownSending, Action<Document, Guid, DateTimeOffset> decide, string auditAction, CancellationToken cancellationToken)
+    public async Task<Result> DecideAsync(Guid id, ParticipantRole role, DateTimeOffset shownSending, Action<DocumentPackage, Guid, DateTimeOffset> decide, string auditAction, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(decide);
         if (currentUser.Id is not { } me)
@@ -49,26 +52,26 @@ internal sealed class RouteDecisions(OrganizationDbContext db, ICurrentUser curr
         {
             for (var attempt = 1; ; attempt++)
             {
-                var document = await db.Documents.Include(static d => d.Signers).FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
-
                 // A document the person does not see answers like one that does not exist (review L11).
-                if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
+                var found = await desk.FindPackageAsync(db.Documents.Include(static d => d.Signers), id, cancellationToken);
+                if (!found.IsSuccess)
                 {
-                    return DocumentService.NotFound();
+                    return found.Error;
                 }
 
-                if (!document.IsAwaiting(me, role))
+                var package = found.Value;
+                if (!package.IsAwaiting(me, role))
                 {
                     return Error.Conflict(Texts.T("Документ зараз не очікує Вашого рішення."));
                 }
 
-                if (document.SubmittedAt != shownSending)
+                if (!package.WasSentAt(shownSending))
                 {
                     return Error.Conflict(Texts.T("Документ змінили й надіслали ще раз. Перегляньте його перед рішенням."), DocumentChangedCode);
                 }
 
-                decide(document, me, timeProvider.GetUtcNow());
-                audit.Add(auditAction, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+                decide(package, me, timeProvider.GetUtcNow());
+                packages.Record(auditAction, package);
                 try
                 {
                     await db.SaveChangesAsync(cancellationToken);

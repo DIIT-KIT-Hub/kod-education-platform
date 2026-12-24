@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Shared.Access;
-using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Access;
@@ -23,7 +23,7 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <param name="currentUser">The current user.</param>
 /// <param name="accessScope">The units of the user's positions.</param>
 /// <param name="visibility">Which documents the user sees.</param>
-/// <param name="audit">The audit logger.</param>
+/// <param name="packages">Reads documents with their annexes and records what happens to them.</param>
 /// <param name="participants">Admits participants from other organizations.</param>
 internal sealed class DocumentService(
     OrganizationDbContext db,
@@ -31,7 +31,7 @@ internal sealed class DocumentService(
     ICurrentUser currentUser,
     IAccessScope accessScope,
     DocumentVisibility visibility,
-    IAuditLogger audit,
+    DocumentPackages packages,
     ExternalParticipants participants)
 {
     /// <summary>
@@ -96,6 +96,25 @@ internal sealed class DocumentService(
     }
 
     /// <summary>
+    /// Finds a document with its annexes for a change of all of them. A document the user cannot see does not exist for
+    /// them; an annex is changed only with its main document.
+    /// </summary>
+    /// <param name="query">The documents with what the change needs of each.</param>
+    /// <param name="id">The main document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The package, or the refusal.</returns>
+    public async Task<Result<DocumentPackage>> FindPackageAsync(IQueryable<Document> query, Guid id, CancellationToken cancellationToken)
+    {
+        var package = await packages.LoadAsync(query, id, cancellationToken);
+        if (package is null || !await IsVisibleAsync(id, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        return package.Main.Id == id ? package : DocumentPackages.InPackage();
+    }
+
+    /// <summary>
     /// The refusal of a signer while another one holds the signing turn, naming the holder.
     /// </summary>
     /// <param name="document">The document.</param>
@@ -134,6 +153,29 @@ internal sealed class DocumentService(
                 Texts.T("Документ зараз підписує {0}. Спробуйте за кілька хвилин, коли підписання завершиться.", await GetTurnHolderAsync(document, cancellationToken)),
                 ErrorType.Conflict)
             : null;
+    }
+
+    /// <summary>
+    /// The refusal of the author who would take a package from under a signer of any of its documents
+    /// (<see cref="CheckNobodySignsAsync(Document, Guid, DateTimeOffset, CancellationToken)"/>).
+    /// </summary>
+    /// <param name="package">The package.</param>
+    /// <param name="userId">The author.</param>
+    /// <param name="moment">The current moment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The error, or <see langword="null"/> when nobody else holds a turn.</returns>
+    public async Task<Error?> CheckNobodySignsAsync(DocumentPackage package, Guid userId, DateTimeOffset moment, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        foreach (var document in package.Documents)
+        {
+            if (await CheckNobodySignsAsync(document, userId, moment, cancellationToken) is { } signing)
+            {
+                return signing;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -257,16 +299,16 @@ internal sealed class DocumentService(
     }
 
     /// <summary>
-    /// Loads a document as its author, applies a state transition and saves it.
+    /// Loads a document with its annexes as their author, applies a state transition to all of them and saves it.
     /// </summary>
-    /// <param name="id">The document identifier.</param>
+    /// <param name="id">The main document's identifier.</param>
     /// <param name="mutation">The transition.</param>
     /// <param name="auditAction">The audit action code.</param>
     /// <param name="check">What else must hold before the transition (<see langword="null"/> for nothing): returns the
     /// refusal, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    public async Task<Result> UpdateAsAuthorAsync(Guid id, Action<Document> mutation, string auditAction, Func<Document, Task<Error?>>? check, CancellationToken cancellationToken)
+    public async Task<Result> UpdateAsAuthorAsync(Guid id, Action<DocumentPackage> mutation, string auditAction, Func<DocumentPackage, Task<Error?>>? check, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(mutation);
         if (currentUser.Id is not { } me)
@@ -274,28 +316,29 @@ internal sealed class DocumentService(
             return Error.Unauthorized();
         }
 
-        var document = await db.FirstOrDefaultSplitAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures).Include(static d => d.SentVersion), d => d.Id == id, cancellationToken);
-
         // A document the user cannot see does not exist for them (404 before 403, so nothing tells it apart).
-        if (document is null || !await IsVisibleAsync(id, cancellationToken))
+        var found = await FindPackageAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures).Include(static d => d.SentVersion), id, cancellationToken);
+        if (!found.IsSuccess)
         {
-            return NotFound();
+            return found.Error;
         }
 
+        var package = found.Value;
+        var document = package.Main;
         if (document.AuthorId != me || !currentUser.Has(Permissions.Documents.Create))
         {
             return Error.Forbidden(Texts.T("Цю дію може виконати лише автор документа."));
         }
 
-        if (check is not null && await check(document) is { } refusal)
+        if (check is not null && await check(package) is { } refusal)
         {
             return refusal;
         }
 
         return await DomainErrors.RunGuardedAsync(async () =>
         {
-            mutation(document);
-            audit.Add(auditAction, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+            mutation(package);
+            packages.Record(auditAction, package);
             if (document.IsSent)
             {
                 await AdmitSignersAsync(document, cancellationToken);
@@ -307,36 +350,37 @@ internal sealed class DocumentService(
     }
 
     /// <summary>
-    /// Loads a document as its author or a document manager (<see cref="MayManageAsync"/>), moves it to the archive or back
-    /// and saves it.
+    /// Loads a document with its annexes as their author or a document manager (<see cref="MayManageAsync"/>), moves all of
+    /// them to the archive or back and saves it.
     /// </summary>
-    /// <param name="id">The document identifier.</param>
+    /// <param name="id">The main document's identifier.</param>
     /// <param name="mutation">The transition.</param>
     /// <param name="auditAction">The audit action code.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    public async Task<Result> UpdateAsManagerAsync(Guid id, Action<Document> mutation, string auditAction, CancellationToken cancellationToken)
+    public async Task<Result> UpdateAsManagerAsync(Guid id, Action<DocumentPackage> mutation, string auditAction, CancellationToken cancellationToken)
     {
         if (currentUser.Id is null)
         {
             return Error.Unauthorized();
         }
 
-        var document = await db.Documents.Include(static d => d.AnnulledSignatures).FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
-        if (document is null || !await IsVisibleAsync(id, cancellationToken))
+        var found = await FindPackageAsync(db.Documents.Include(static d => d.AnnulledSignatures), id, cancellationToken);
+        if (!found.IsSuccess)
         {
-            return NotFound();
+            return found.Error;
         }
 
-        if (!await MayManageAsync(document, cancellationToken))
+        var package = found.Value;
+        if (!await MayManageAsync(package.Main, cancellationToken))
         {
             return Error.Forbidden();
         }
 
         return await DomainErrors.RunGuardedAsync(async () =>
         {
-            mutation(document);
-            audit.Add(auditAction, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+            mutation(package);
+            packages.Record(auditAction, package);
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });
