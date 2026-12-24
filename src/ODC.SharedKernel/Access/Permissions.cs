@@ -21,6 +21,7 @@ public static class Permissions
         new(Documents.Manage, AppModule.Documents, "Керування документами", "Архівування та видалення будь-яких доступних документів."),
         new(Documents.ManageRoutes, AppModule.Documents, "Базові маршрути організації", "Створення, зміна та видалення маршрутів підписання, які кабінет пропонує всім, хто створює документи в організації."),
         new(Documents.ManageTypes, AppModule.Documents, "Види документів", "Створення та зміна видів документів організації: їхніх полів, нумерації та маршруту за замовчуванням."),
+        new(Counterparties.Manage, AppModule.Documents, "Довідник контрагентів", "Додавання, зміна, імпорт та експорт контрагентів організації з їхніми кодами й контактними особами."),
         new(Signing.Use, AppModule.Signing, "Підписання та перевірка файлів", "Підписання та перевірка будь-яких файлів у браузері."),
         new(News.Manage, AppModule.News, "Керування новинами", "Створення, редагування та публікація новин, які бачать усі користувачі кабінету в кожній організації."),
         new(Tickets.Manage, AppModule.Tickets, "Опрацювання звернень", "Перегляд усіх звернень користувачів (помилки, пропозиції, запитання), відповіді, призначення виконавців і зміна статусу; сповіщення про нові звернення."),
@@ -75,6 +76,15 @@ public static class Permissions
 
         /// <summary>Keep the types of documents of the organization: their fields, numbering and default route.</summary>
         public const string ManageTypes = "documents.types";
+    }
+
+    /// <summary>
+    /// Permissions of the directory of counterparties. Whoever creates documents reads it.
+    /// </summary>
+    public static class Counterparties
+    {
+        /// <summary>Keep the directory of counterparties and see the taxpayer numbers of its people.</summary>
+        public const string Manage = "counterparties.manage";
     }
 
     /// <summary>

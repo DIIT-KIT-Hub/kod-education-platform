@@ -2,6 +2,9 @@ using System.Net;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Contracts.Services;
+using ODC.Modules.Documents.Counterparties.Domain;
+using ODC.Modules.Documents.Counterparties.Endpoints;
+using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Modules.Documents.Documents.Comments.Domain;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Deadlines.Endpoints;
@@ -48,9 +51,10 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink)],
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty)],
         static builder =>
         {
+            builder.Properties<CounterpartyKind>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<DocumentLinkKind>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<DocumentStatus>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<ParticipantRole>().HaveConversion<string>().HaveMaxLength(32);
@@ -186,6 +190,7 @@ public sealed class DocumentsModule : IModule
         services.AddDocumentCard();
         services.AddDocumentVerification();
         services.AddDeadlines();
+        services.AddCounterparties();
     }
 
     /// <inheritdoc />
@@ -201,5 +206,6 @@ public sealed class DocumentsModule : IModule
         endpoints.MapDocumentCard();
         endpoints.MapDocumentVerification();
         endpoints.MapDeadlines();
+        endpoints.MapCounterparties();
     }
 }

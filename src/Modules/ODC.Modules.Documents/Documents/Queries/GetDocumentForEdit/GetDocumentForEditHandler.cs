@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Counterparties.Dtos;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
@@ -43,7 +44,7 @@ internal sealed class GetDocumentForEditHandler(
             return Error.Unauthorized();
         }
 
-        var document = await db.FirstOrDefaultSplitAsync(db.Documents.AsNoTracking().Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.Tags).Include(static d => d.DocumentType), d => d.Id == id, cancellationToken);
+        var document = await db.FirstOrDefaultSplitAsync(db.Documents.AsNoTracking().Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.Tags).Include(static d => d.Counterparties).ThenInclude(static c => c.Counterparty).Include(static d => d.DocumentType), d => d.Id == id, cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
         {
             return DocumentService.NotFound();
@@ -91,6 +92,7 @@ internal sealed class GetDocumentForEditHandler(
             new DocumentFileInfoDto(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
             [.. document.Signatures.Select(static s => s.UserId).Distinct()],
             DocumentFieldValueDto.Of(document.Fields),
-            [.. document.Tags.Select(static t => t.Tag).Order(StringComparer.CurrentCultureIgnoreCase)]);
+            [.. document.Tags.Select(static t => t.Tag).Order(StringComparer.CurrentCultureIgnoreCase)],
+            CounterpartyRefDto.Of(document.Counterparties.Select(static c => c.Counterparty!)));
     }
 }

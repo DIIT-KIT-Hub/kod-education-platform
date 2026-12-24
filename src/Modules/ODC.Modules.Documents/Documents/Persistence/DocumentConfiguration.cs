@@ -72,6 +72,11 @@ internal sealed class DocumentConfiguration :
             .HasForeignKey(static t => t.DocumentId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasMany(static d => d.Counterparties)
+            .WithOne()
+            .HasForeignKey(static c => c.DocumentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         // The documents finished within a period (the overview).
         builder.HasIndex(static d => d.CompletedAt);
 
@@ -134,6 +139,11 @@ internal sealed class DocumentConfiguration :
         builder.HasMany(static v => v.Tags)
             .WithOne()
             .HasForeignKey(static t => t.SentVersionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(static v => v.Counterparties)
+            .WithOne()
+            .HasForeignKey(static c => c.SentVersionId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasMany(static v => v.Signers)

@@ -69,6 +69,11 @@ public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult
     public Guid? ParticipantId { get; init; }
 
     /// <summary>
+    /// Gets the counterparty filter: the documents that name it (not for guests).
+    /// </summary>
+    public Guid? CounterpartyId { get; init; }
+
+    /// <summary>
     /// Gets whether to list only the documents that wait for somebody whose deadline has passed.
     /// </summary>
     public bool? Overdue { get; init; }

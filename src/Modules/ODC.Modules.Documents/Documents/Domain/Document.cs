@@ -1,5 +1,6 @@
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Events;
+using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Notifications.Contracts.Events;
@@ -60,6 +61,11 @@ public sealed class Document : AuditableEntity
     /// The tags.
     /// </summary>
     private readonly List<DocumentTag> _tags = [];
+
+    /// <summary>
+    /// The counterparties the document names.
+    /// </summary>
+    private readonly List<DocumentCounterparty> _counterparties = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Document"/> class.
@@ -137,6 +143,11 @@ public sealed class Document : AuditableEntity
     /// Gets the tags.
     /// </summary>
     public IReadOnlyCollection<DocumentTag> Tags => _tags;
+
+    /// <summary>
+    /// Gets the counterparties the document names.
+    /// </summary>
+    public IReadOnlyCollection<DocumentCounterparty> Counterparties => _counterparties;
 
     /// <summary>
     /// Gets the life-cycle state.
@@ -337,6 +348,22 @@ public sealed class Document : AuditableEntity
         _tags.RemoveAll(t => !chosen.Contains(t.Tag, StringComparer.OrdinalIgnoreCase));
         var added = chosen.Where(tag => !_tags.Exists(t => string.Equals(t.Tag, tag, StringComparison.OrdinalIgnoreCase))).ToList();
         _tags.AddRange(added.ConvertAll(tag => new DocumentTag(Id, tag)));
+    }
+
+    /// <summary>
+    /// Sets the counterparties a draft or a rejected document names, under the rules of its tags.
+    /// </summary>
+    /// <param name="counterparties">The counterparties (<see cref="DocumentCounterparty.Read"/>).</param>
+    public void SetCounterparties(IReadOnlyList<Guid> counterparties)
+    {
+        var chosen = DocumentCounterparty.Read(counterparties);
+        EnsureEditable();
+        KeepSentVersion();
+
+        // One that stays keeps its row, so only what changed is written.
+        _counterparties.RemoveAll(c => !chosen.Contains(c.CounterpartyId));
+        var added = chosen.Where(id => !_counterparties.Exists(c => c.CounterpartyId == id)).ToList();
+        _counterparties.AddRange(added.ConvertAll(id => new DocumentCounterparty(Id, id)));
     }
 
     /// <summary>

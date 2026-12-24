@@ -23,6 +23,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="File">A new file, or <see langword="null"/> to keep the current one.</param>
 /// <param name="Fields">The values of the type's own fields.</param>
 /// <param name="Tags">The tags.</param>
+/// <param name="CounterpartyIds">The counterparties the document names.</param>
 [RequirePermission(Permissions.Documents.Create)]
 public sealed record UpdateDocumentCommand(
     Guid Id,
@@ -35,4 +36,5 @@ public sealed record UpdateDocumentCommand(
     bool Submit,
     FileUpload? File,
     IReadOnlyList<DocumentFieldInput>? Fields = null,
-    IReadOnlyList<string>? Tags = null) : ICommand<Result>;
+    IReadOnlyList<string>? Tags = null,
+    IReadOnlyList<Guid>? CounterpartyIds = null) : ICommand<Result>;

@@ -47,7 +47,8 @@ internal sealed class CreateDocumentEndpoint : IEndpoint
                 form.Submit,
                 new FileUpload(content, file.FileName, file.ContentType, file.Length),
                 DocumentFieldInputDto.Read(form.Fields),
-                form.Tags),
+                form.Tags,
+                form.CounterpartyIds),
             cancellationToken);
         return result.ToCreated(static id => $"{ApiRoutes.Root}/documents/{id}");
     }

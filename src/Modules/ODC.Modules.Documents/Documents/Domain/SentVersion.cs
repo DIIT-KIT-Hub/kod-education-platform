@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.SharedKernel.Auditing;
@@ -23,6 +24,11 @@ public sealed class SentVersion : Entity
     private readonly List<SentVersionTag> _tags = [];
 
     /// <summary>
+    /// The counterparties the document named.
+    /// </summary>
+    private readonly List<SentVersionCounterparty> _counterparties = [];
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="SentVersion"/> class.
     /// </summary>
     /// <param name="document">The document, not changed since it was sent.</param>
@@ -40,6 +46,7 @@ public sealed class SentVersion : Entity
         File = document.File;
         _signers.AddRange(document.Signers.Select(s => new SentVersionSigner(Id, s)));
         _tags.AddRange(document.Tags.Select(t => new SentVersionTag(Id, t.Tag)));
+        _counterparties.AddRange(document.Counterparties.Select(c => new SentVersionCounterparty(Id, c.CounterpartyId)));
     }
 
     /// <summary>
@@ -88,6 +95,11 @@ public sealed class SentVersion : Entity
     /// Gets the tags.
     /// </summary>
     public IReadOnlyCollection<SentVersionTag> Tags => _tags;
+
+    /// <summary>
+    /// Gets the counterparties.
+    /// </summary>
+    public IReadOnlyCollection<SentVersionCounterparty> Counterparties => _counterparties;
 
     /// <summary>
     /// Gets the identifier of the unit the document belonged to.

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Counterparties.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -53,9 +54,11 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
                 .Include(static d => d.Refusals).ThenInclude(static r => r.User)
                 .Include(static d => d.DocumentType)
                 .Include(static d => d.Tags)
+                .Include(static d => d.Counterparties).ThenInclude(static c => c.Counterparty)
                 .Include(static d => d.SentVersion!.OrganizationUnit)
                 .Include(static d => d.SentVersion!.DocumentType)
                 .Include(static d => d.SentVersion!.Tags)
+                .Include(static d => d.SentVersion!.Counterparties).ThenInclude(static c => c.Counterparty)
                 .Include(static d => d.SentVersion!.Signers).ThenInclude(static s => s.User),
             d => d.Id == id,
             cancellationToken);
@@ -106,6 +109,14 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
 
         var type = sent?.DocumentType ?? document.DocumentType!;
         var tags = sent is null ? document.Tags.Select(static t => t.Tag) : sent.Tags.Select(static t => t.Tag);
+
+        // Whom the organization deals with is nothing a person of another organization is told.
+        IReadOnlyList<CounterpartyRefDto> counterparties = [];
+        if (!visibility.IsGuest)
+        {
+            counterparties = CounterpartyRefDto.Of(sent is null ? document.Counterparties.Select(static c => c.Counterparty!) : sent.Counterparties.Select(static c => c.Counterparty!));
+        }
+
         return new DocumentDetailsDto(
             document.Id,
             document.RegistrationNumber,
@@ -140,6 +151,7 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
                 .ToList(),
             document.ArchivedFrom,
             DocumentFieldValueDto.Of(sent?.Fields ?? document.Fields),
-            [.. tags.Order(StringComparer.CurrentCultureIgnoreCase)]);
+            [.. tags.Order(StringComparer.CurrentCultureIgnoreCase)],
+            counterparties);
     }
 }

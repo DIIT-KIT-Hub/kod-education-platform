@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
@@ -23,6 +24,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="types">The types of documents.</param>
+/// <param name="counterparties">The directory of counterparties.</param>
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
 /// <param name="submissions">How often documents may be sent.</param>
 /// <param name="fileStorage">The private file storage.</param>
@@ -33,6 +35,7 @@ internal sealed class UpdateDocumentHandler(
     ICurrentUser currentUser,
     DocumentService desk,
     DocumentTypeService types,
+    CounterpartyDesk counterparties,
     DocumentFiles files,
     SubmissionLimits submissions,
     IFileStorage fileStorage,
@@ -50,7 +53,7 @@ internal sealed class UpdateDocumentHandler(
         }
 
         var document = await db.FirstOrDefaultSplitAsync(
-            db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures).Include(static d => d.SentVersion).Include(static d => d.Tags),
+            db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures).Include(static d => d.SentVersion).Include(static d => d.Tags).Include(static d => d.Counterparties),
             d => d.Id == command.Id,
             cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(command.Id, cancellationToken))
@@ -84,6 +87,12 @@ internal sealed class UpdateDocumentHandler(
         if (!type.IsSuccess)
         {
             return type.Error;
+        }
+
+        // One the document names already stays allowed even if it is offered no more.
+        if (await counterparties.CheckForDocumentAsync(command.CounterpartyIds ?? [], [.. document.Counterparties.Select(static c => c.CounterpartyId)], cancellationToken) is { } unknownCounterparty)
+        {
+            return unknownCounterparty;
         }
 
         var route = command.Stages.SelectMany(static s => s.Participants).ToList();
@@ -145,6 +154,7 @@ internal sealed class UpdateDocumentHandler(
                 var now = timeProvider.GetUtcNow();
                 document.UpdateDetails(command.Title, command.Description, command.DocumentTypeId, command.OrganizationUnitId);
                 document.FillIn(DocumentFields.Read(type.Value.Fields, command.Fields ?? []), command.Tags ?? []);
+                document.SetCounterparties(command.CounterpartyIds ?? []);
                 var offRoute = document.SetRoute(command.Stages, now);
                 document.Annul(offRoute, previousFile, AnnulmentReason.RouteChanged, now);
                 removed.AddRange(offRoute);

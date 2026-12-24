@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Domain;
@@ -45,6 +46,13 @@ public sealed class UpdateDocumentFormDto
     [Display(Name = "Теги")]
     [MaxLength(DocumentTag.MaxPerDocument)]
     public List<string> Tags { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the counterparties the document names.
+    /// </summary>
+    [Display(Name = "Контрагенти")]
+    [MaxLength(DocumentCounterparty.MaxPerDocument)]
+    public List<Guid> CounterpartyIds { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the unit the document belongs to.

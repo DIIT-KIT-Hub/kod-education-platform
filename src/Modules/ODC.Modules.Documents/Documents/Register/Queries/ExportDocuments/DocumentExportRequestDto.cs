@@ -24,6 +24,7 @@ namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 /// <param name="Descending">Whether the sorting is descending.</param>
 /// <param name="Overdue">Whether to take only the documents whose deadline has passed.</param>
 /// <param name="Tags">The tags every document must have.</param>
+/// <param name="CounterpartyId">The counterparty every document must name.</param>
 public sealed record DocumentExportRequestDto(
     [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
     DocumentScope? Scope = null,
@@ -39,7 +40,8 @@ public sealed record DocumentExportRequestDto(
     [Display(Name = "Сортування")][MaxLength(32)] string? SortBy = null,
     bool? Descending = null,
     bool? Overdue = null,
-    [Display(Name = "Теги")][MaxLength(DocumentTag.MaxPerDocument)] IReadOnlyList<string>? Tags = null)
+    [Display(Name = "Теги")][MaxLength(DocumentTag.MaxPerDocument)] IReadOnlyList<string>? Tags = null,
+    Guid? CounterpartyId = null)
 {
     /// <summary>
     /// The filters and the sorting as the register takes them.
@@ -57,6 +59,7 @@ public sealed record DocumentExportRequestDto(
         AuthorId = AuthorId,
         UnitId = UnitId,
         ParticipantId = ParticipantId,
+        CounterpartyId = CounterpartyId,
         Search = Search,
         SortBy = SortBy,
         Descending = Descending,

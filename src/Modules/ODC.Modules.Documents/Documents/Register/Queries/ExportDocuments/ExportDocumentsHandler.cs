@@ -111,6 +111,7 @@ internal sealed class ExportDocumentsHandler(
                 .Select(static v => new { v.DocumentId, v.Fields })
                 .ToDictionaryAsync(static v => v.DocumentId, static v => v.Fields, cancellationToken);
         var tags = await register.GetTagsAsync(documents.ConvertAll(static d => d.Id), withheld, cancellationToken);
+        var counterparties = await register.GetCounterpartiesAsync(documents.ConvertAll(static d => d.Id), withheld, cancellationToken);
         var participants = routes.ToLookup(static s => s.DocumentId, static s => $"{s.Name} — {NameOf(s.Status)}");
         string[] headers =
         [
@@ -127,6 +128,7 @@ internal sealed class ExportDocumentsHandler(
             Texts.T("Учасники"),
             Texts.T("Поля"),
             Texts.T("Теги"),
+            Texts.T("Контрагенти"),
         ];
         var rows = documents.Select(IReadOnlyList<string?> (d) =>
         [
@@ -143,6 +145,7 @@ internal sealed class ExportDocumentsHandler(
             string.Join("; ", participants[d.Id]),
             FieldsOf(d.IsWithheld ? sentFields.GetValueOrDefault(d.Id) : d.Fields),
             string.Join(", ", tags[d.Id]),
+            string.Join("; ", counterparties[d.Id]),
         ]);
 
         var content = RegisterSheet.Write(request.Format, Texts.T("Документи"), headers, rows);
@@ -175,6 +178,7 @@ internal sealed class ExportDocumentsHandler(
         Add("автор", filter.AuthorId);
         Add("підрозділ", filter.UnitId);
         Add("учасник", filter.ParticipantId);
+        Add("контрагент", filter.CounterpartyId);
         Add("підписані мною цього місяця", filter.SignedThisMonth == true ? "так" : null);
         Add("прострочені", filter.Overdue == true ? "так" : null);
         Add("пошук", filter.Search is null ? null : "так");
