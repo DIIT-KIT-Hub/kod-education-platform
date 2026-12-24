@@ -3,8 +3,9 @@ namespace ODC.Platform.Security;
 /// <summary>
 /// The names of the rate limit policies the host and several modules share: an endpoint names its policy
 /// (<c>RequireRateLimiting</c>), registered under the same name with the limits of the settings — by the host
-/// <see cref="PeopleSearch"/> and <see cref="ExpensiveReads"/>, by the module Identity <see cref="Activation"/>, which the
-/// host's general limits count for the wider networks too. A policy of one module is named in that module.
+/// <see cref="PeopleSearch"/> and <see cref="ExpensiveReads"/>, by the module Identity <see cref="Activation"/>, which only
+/// marks the endpoint: the host's general limits count the client and the wider networks in their order. A policy of one
+/// module is named in that module.
 /// </summary>
 public static class RateLimitPolicies
 {

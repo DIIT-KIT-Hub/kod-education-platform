@@ -58,16 +58,11 @@ public sealed class IdentityModule : IModule
         services.AddScoped<IActivationRequests, ActivationRequests>();
         services.AddHostedService<ActivationCleanupService>();
 
-        // Activation codes: per address the database limits them; per client this stops sweeps over many addresses (the wider
-        // networks of an IPv6 client are counted by the host's general limits).
-        services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
-        {
-            var limit = settings.Value.Activation;
-            options.AddPolicy(RateLimitPolicies.Activation, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    $"{RateLimitPolicies.Activation}:{ClientAddress.Key(context.Connection.RemoteIpAddress)}",
-                    _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = RateLimitOptions.ActivationWindow }));
-        });
+        // Activation codes: per address the database limits them; per client the host's general limits stop sweeps over many
+        // addresses, the client first and the wider networks of an IPv6 one after it. The policy only marks the endpoint for
+        // them: a limit of its own would be asked last, when the networks had counted the request already (review R4-C02).
+        services.Configure<RateLimiterOptions>(static options =>
+            options.AddPolicy(RateLimitPolicies.Activation, static _ => RateLimitPartition.GetNoLimiter(RateLimitPolicies.Activation)));
     }
 
     /// <inheritdoc />

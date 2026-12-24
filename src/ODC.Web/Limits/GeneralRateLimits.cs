@@ -10,7 +10,9 @@ namespace ODC.Web.Limits;
 /// <summary>
 /// The general limits of the API, after the sign-in is known: the requests one person has under way at once, the requests
 /// that check passwords and codes, and all the others by the minute. They are asked in this order: a limit of time does not
-/// give back what a later one refuses, a limit of requests at once does.
+/// give back what a later one refuses, a limit of requests at once does. So a client meets every limit of its own before the
+/// networks around it count anything, the narrower network first: what one address sends past its own limit takes nothing
+/// from its neighbours (review R4-C02).
 /// </summary>
 internal static class GeneralRateLimits
 {
@@ -67,9 +69,13 @@ internal static class GeneralRateLimits
             PartitionedRateLimiter.Create<HttpContext, string>(context => ExpensiveAtOnceOf(context)),
             PartitionedRateLimiter.Create<HttpContext, string>(context => AtOnceOf(context, limits)),
             PartitionedRateLimiter.Create<HttpContext, string>(context => AccountOf(context, limits)),
-            .. ClientAddress.WiderNetworks.Select(network => PartitionedRateLimiter.Create<HttpContext, string>(context => WiderAccountOf(context, limits, network))),
-            .. ClientAddress.WiderNetworks.Select(network => PartitionedRateLimiter.Create<HttpContext, string>(context => WiderActivationOf(context, limits, network))),
+            PartitionedRateLimiter.Create<HttpContext, string>(context => ActivationOf(context, limits)),
             PartitionedRateLimiter.Create<HttpContext, string>(context => ByMinuteOf(context, limits)),
+            .. ClientAddress.WiderNetworks.OrderByDescending(static network => network.Prefix).SelectMany(network => new[]
+            {
+                PartitionedRateLimiter.Create<HttpContext, string>(context => WiderAccountOf(context, limits, network)),
+                PartitionedRateLimiter.Create<HttpContext, string>(context => WiderActivationOf(context, limits, network)),
+            }),
         ]);
     }
 
@@ -159,8 +165,19 @@ internal static class GeneralRateLimits
     }
 
     /// <summary>
-    /// The limit of the activation (the module's policy <see cref="RateLimitPolicies.Activation"/> counts each client) for a
-    /// wider network of an IPv6 client.
+    /// The limit of the activation (<see cref="RateLimitPolicies.Activation"/>) for one client. It stands here and not in a
+    /// policy of the module, which would be asked only after the wider networks had counted the request (review R4-C02).
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="limits">The limits.</param>
+    /// <returns>The partition.</returns>
+    private static RateLimitPartition<string> ActivationOf(HttpContext context, RateLimitOptions limits)
+        => PolicyOf(context) == RateLimitPolicies.Activation
+            ? InActivationWindow(ClientAddress.Key(context.Connection.RemoteIpAddress), limits.Activation)
+            : RateLimitPartition.GetNoLimiter(Uncounted);
+
+    /// <summary>
+    /// The limit of the activation for a wider network of an IPv6 client.
     /// </summary>
     /// <param name="context">The request.</param>
     /// <param name="limits">The limits.</param>
@@ -168,7 +185,7 @@ internal static class GeneralRateLimits
     /// <returns>The partition.</returns>
     private static RateLimitPartition<string> WiderActivationOf(HttpContext context, RateLimitOptions limits, (int Prefix, int Factor) network)
         => PolicyOf(context) == RateLimitPolicies.Activation && ClientAddress.Network(context.Connection.RemoteIpAddress, network.Prefix) is { } key
-            ? RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.Activation * network.Factor, Window = RateLimitOptions.ActivationWindow })
+            ? InActivationWindow(key, limits.Activation * network.Factor)
             : RateLimitPartition.GetNoLimiter(Uncounted);
 
     /// <summary>
@@ -251,6 +268,15 @@ internal static class GeneralRateLimits
             QueueLimit = queue,
             QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
         });
+
+    /// <summary>
+    /// A number of requests in the window of the activation.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="limit">The requests.</param>
+    /// <returns>The partition.</returns>
+    private static RateLimitPartition<string> InActivationWindow(string key, int limit)
+        => RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = RateLimitOptions.ActivationWindow });
 
     /// <summary>
     /// A number of requests in a minute.

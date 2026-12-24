@@ -118,9 +118,39 @@ public sealed class GeneralRateLimitsTests
         // Another subscriber still has room.
         Assert.Equal(1, Passed(limiter, static () => Post("/api/v1/auth/login", null, "2001:db8:2::1"), 1));
 
-        // The activation's own policy counts a client; the wider networks are counted here.
+        // The activation is counted the same way, in its own window.
         network = 0;
         Assert.Equal(6, Passed(limiter, () => Get("/api/v1/auth/activation", null, new EnableRateLimitingAttribute(RateLimitPolicies.Activation), address: $"2001:db8:3:{network++ % 256:x}::1"), 50));
+    }
+
+    [Fact]
+    public async Task What_one_address_sends_past_its_own_limit_leaves_its_neighbours_the_activation()
+    {
+        // Review R4-C02: sixty requests of one address used up what its /56 and its /48 may ask for in ten minutes.
+        await using var limiter = GeneralRateLimits.Create(new RateLimitOptions { Activation = 5 });
+
+        Assert.Equal(5, Passed(limiter, static () => Activation("2001:db8:1:1::1"), 60));
+
+        // Another client of the same /56, and one of the same /48.
+        Assert.Equal(5, Passed(limiter, static () => Activation("2001:db8:1:2::1"), 60));
+        Assert.Equal(5, Passed(limiter, static () => Activation("2001:db8:1:ff00::1"), 60));
+
+        // The /56 still has its ceiling of three times the limit, and one that is full takes nothing more from the /48.
+        Assert.Equal(5, Passed(limiter, static () => Activation("2001:db8:1:3::1"), 60));
+        Assert.Equal(0, Passed(limiter, static () => Activation("2001:db8:1:4::1"), 60));
+        Assert.Equal(5, Passed(limiter, static () => Activation("2001:db8:1:fe00::1"), 60));
+
+        static HttpContext Activation(string address)
+            => Get("/api/v1/auth/activation", null, new EnableRateLimitingAttribute(RateLimitPolicies.Activation), address: address);
+    }
+
+    [Fact]
+    public async Task What_one_address_sends_past_its_own_limit_leaves_its_neighbours_the_sign_in()
+    {
+        await using var limiter = GeneralRateLimits.Create(new RateLimitOptions { AnonymousAccount = 5 });
+
+        Assert.Equal(5, Passed(limiter, static () => Post("/api/v1/auth/login", null, "2001:db8:1:1::1"), 60));
+        Assert.Equal(5, Passed(limiter, static () => Post("/api/v1/auth/login", null, "2001:db8:1:2::1"), 60));
     }
 
     [Fact]
