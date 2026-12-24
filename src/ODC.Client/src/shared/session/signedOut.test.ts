@@ -6,7 +6,7 @@ import { makeAuthContext, makeUser } from "@/test/factories";
 import { createTestQueryClient } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { authContextQuery } from "./session";
-import { endedSignInHandler, forgetLocally } from "./signedOut";
+import { endedSignInHandler, forgetLocally, longestContextWait } from "./signedOut";
 
 vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));
 
@@ -26,6 +26,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    vi.useRealTimers();
     window.localStorage.clear();
     document.documentElement.removeAttribute("data-theme");
 });
@@ -73,6 +74,51 @@ describe("endedSignInHandler", () => {
 
         await vi.waitFor(() => expect(goTo).toHaveBeenCalledExactlyOnceWith("/account/login"));
         expect(queryClient.getQueryData(authContextQuery.queryKey)?.user).toBeNull();
+    });
+
+    it("waits three seconds at most for a server that says nothing", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const queryClient = signedIn();
+        mockApi("get", "/api/v1/auth/context", () => new Promise<Response>(() => undefined));
+        const goTo = vi.fn(() => Promise.resolve());
+
+        endedSignInHandler({ queryClient, signInAddress: () => "/account/login", goTo })();
+        await vi.advanceTimersByTimeAsync(longestContextWait - 1);
+        expect(goTo).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(goTo).toHaveBeenCalledExactlyOnceWith("/account/login");
+    });
+
+    it("keeps the theme through every answer that empties the storage, the context's too", async () => {
+        const queryClient = signedIn();
+        setTheme("dark");
+        mockApi("get", "/api/v1/auth/context", () => {
+            window.localStorage.clear();
+            return Response.json(makeAuthContext(null));
+        });
+        const goTo = vi.fn(() => Promise.resolve());
+
+        endedSignInHandler({ queryClient, signInAddress: () => "/account/login", goTo })();
+
+        await vi.waitFor(() => expect(goTo).toHaveBeenCalledOnce());
+        expect(window.localStorage.getItem("odc-theme")).toBe("dark");
+    });
+
+    it("handles the end of the next sign-in too", async () => {
+        const queryClient = signedIn();
+        mockApi("get", "/api/v1/auth/context", makeAuthContext(null));
+        const goTo = vi.fn(() => Promise.resolve());
+        const handle = endedSignInHandler({ queryClient, signInAddress: () => "/account/login", goTo });
+        handle();
+        await vi.waitFor(() => expect(goTo).toHaveBeenCalledTimes(1));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        queryClient.setQueryData(authContextQuery.queryKey, makeAuthContext(makeUser()));
+        handle();
+
+        expect(queryClient.getQueryData(authContextQuery.queryKey)?.user).toBeNull();
+        await vi.waitFor(() => expect(goTo).toHaveBeenCalledTimes(2));
     });
 
     it("does nothing but keep the theme on a late answer about a person already forgotten", () => {

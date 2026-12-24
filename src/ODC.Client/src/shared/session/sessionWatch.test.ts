@@ -2,7 +2,15 @@ import { fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { json, mockApi, problem } from "@/test/server";
 import { endsSignIn } from "@/shared/api/problem";
-import { idleWarning, lastWarning, reportInterval, watchSession, type SessionEnd, type SessionWatchHandle } from "./sessionWatch";
+import {
+    idleWarning,
+    lastWarning,
+    reportInterval,
+    sessionChannel,
+    watchSession,
+    type SessionEnd,
+    type SessionWatchHandle,
+} from "./sessionWatch";
 
 const minute = 60_000;
 
@@ -13,6 +21,9 @@ let activeAt = 0;
 let absoluteAt = 0;
 let watches: SessionWatchHandle[] = [];
 let shown: (SessionEnd | null)[] = [];
+
+/** Another tab of the browser. */
+let tab: BroadcastChannel;
 
 /**
  * What the server answers about the sign-in: an hour after the last activity, never past the longest time.
@@ -70,9 +81,11 @@ beforeEach(() => {
     activeAt = Date.now();
     absoluteAt = Date.now() + 12 * 60 * minute;
     shown = [];
+    tab = new BroadcastChannel(sessionChannel);
 });
 
 afterEach(() => {
+    tab.close();
     watches.forEach((watch) => watch.stop());
     watches = [];
     vi.useRealTimers();
@@ -181,6 +194,84 @@ describe("watchSession", () => {
         expect(reports).toHaveLength(2);
         await pass(5 * minute);
         expect(reports).toHaveLength(2);
+    });
+
+    it("withdraws its warning when another tab learned of a later end, and heeds no other message", async () => {
+        mockServer();
+        await open();
+        await pass(59 * minute);
+        expect(shown).toHaveLength(1);
+
+        tab.postMessage({ userId: null });
+        tab.postMessage({ at: "later", canExtend: true });
+        tab.postMessage(null);
+        await pass(100);
+        expect(shown).toHaveLength(1);
+
+        activeAt = Date.now();
+        tab.postMessage({ at: Date.now() + 60 * minute, canExtend: true });
+        await pass(100);
+        expect(shown).toHaveLength(2);
+        expect(shown.at(-1)).toBeNull();
+    });
+
+    it("tells the other tabs the end it learned", async () => {
+        mockServer();
+        const heard: unknown[] = [];
+        tab.addEventListener("message", (event: MessageEvent<unknown>) => heard.push(event.data));
+
+        await open();
+
+        expect(heard).toEqual([{ at: expect.any(Number) as number, canExtend: true }]);
+    });
+
+    it("drops an answer that a newer one from another tab overtook", async () => {
+        let answered: () => void = () => undefined;
+        const held = new Promise<void>((resolve) => {
+            answered = resolve;
+        });
+        mockApi("get", "/api/v1/auth/session", async () => {
+            await held;
+            return json({ secondsLeft: 30, canExtend: true });
+        });
+        await open();
+
+        tab.postMessage({ at: Date.now() + 60 * minute, canExtend: true });
+        await pass(100);
+        answered();
+        await pass(100);
+
+        expect(shown).toEqual([]);
+    });
+
+    it("asks at once when the page is shown after the planned moment, and not before it", async () => {
+        const { asked } = mockServer();
+        await open();
+        expect(asked).toHaveLength(1);
+        document.dispatchEvent(new Event("visibilitychange"));
+        await pass(100);
+        expect(asked).toHaveLength(1);
+
+        // The computer slept: the clock went on, the timers did not.
+        vi.setSystemTime(Date.now() + 59 * minute);
+        document.dispatchEvent(new Event("visibilitychange"));
+        await pass(100);
+
+        expect(asked).toHaveLength(2);
+        expect(shown).toEqual([{ at: expect.any(Number) as number, canExtend: true }]);
+    });
+
+    it("does nothing more once it is stopped", async () => {
+        const { asked, reports } = mockServer();
+        const watch = await open();
+        watch.stop();
+
+        fireEvent.keyDown(document.body, { key: "a" });
+        await pass(61 * minute);
+
+        expect(asked).toHaveLength(1);
+        expect(reports).toEqual([]);
+        expect(shown).toEqual([]);
     });
 
     it("does not warn in a tab nobody uses while the person works in another", async () => {

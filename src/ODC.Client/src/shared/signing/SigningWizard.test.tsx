@@ -8,6 +8,7 @@ import {
     chooseFormat,
     chooseOption,
     expectFormat,
+    FakeSigningClient,
     formatChoice,
     formatsOffered,
     makeKeyOwner,
@@ -17,6 +18,7 @@ import {
     signingCommands,
     type SigningCall,
 } from "@/test/signing";
+import type { KeyOwner } from "./client";
 import { sha256 } from "./formats";
 import { SigningWizard, type SigningTarget } from "./SigningWizard";
 
@@ -1143,6 +1145,50 @@ describe("SigningWizard", () => {
 
             expect(signing.calls.slice(before).map((call) => call.command)).toContain("reset");
             expect(screen.queryByText("Шевченко Тарас Григорович")).not.toBeInTheDocument();
+        });
+
+        it("releases the key given up for another one and asks for a key again", async () => {
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            const before = signing.calls.length;
+            await user.click(screen.getByRole("button", { name: "Інший ключ" }));
+
+            expect(signing.calls.slice(before).map((call) => call.command)).toContain("reset");
+            expect(screen.queryByText("Шевченко Тарас Григорович")).not.toBeInTheDocument();
+            expect(screen.getByText("Оберіть файл ключа")).toBeInTheDocument();
+        });
+
+        it("releases a key still being read when the window closes, at once and when it was read", async () => {
+            let finish: (owner: KeyOwner) => void = () => undefined;
+            const reading = vi.spyOn(FakeSigningClient.prototype, "readKey").mockImplementation(
+                () =>
+                    new Promise<KeyOwner>((resolve) => {
+                        finish = resolve;
+                    }),
+            );
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            pick("Оберіть файл ключа", new File(["key"], "Key-6.dat"));
+            await user.type(screen.getByLabelText("Пароль ключа"), "secret");
+            await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
+            await waitFor(() => expect(reading).toHaveBeenCalledOnce());
+            const resets = () => signingCommands().filter((command) => command === "reset").length;
+            const before = resets();
+            await user.click(screen.getByRole("button", { name: "Закрити вікно" }));
+            await waitFor(() => expect(resets()).toBeGreaterThan(before));
+
+            const closed = resets();
+            finish(makeKeyOwner());
+            await waitFor(() => expect(resets()).toBeGreaterThan(closed));
+            expect(screen.queryByText("Шевченко Тарас Григорович")).not.toBeInTheDocument();
+            reading.mockRestore();
         });
 
         it("signs on the device and uploads nothing unless the user keeps a copy", async () => {
