@@ -6055,6 +6055,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationSettingsDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NotificationSettingsRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The token of the e-mail's link. */
+                    Token?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The token of the e-mail's link. */
+                    Token?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnsubscribedDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -7029,6 +7143,11 @@ export interface components {
             /** @description What each of those organizations adds to the figures, in the order of the user's organizations. */
             organizations: components["schemas"]["DashboardOrganizationDto"][];
         };
+        /**
+         * @description How notifications of a category reach a person through a channel.
+         * @enum {unknown}
+         */
+        DeliveryMode: "Off" | "Immediately" | "Digest";
         /** @description The actions the current user may perform on a document. */
         DocumentActionsDto: {
             /** @description Change the details, the route or the file (author; draft or rejected). */
@@ -7663,6 +7782,11 @@ export interface components {
              */
             viewCount: number;
         };
+        /**
+         * @description The categories of notifications a person sets apart.
+         * @enum {unknown}
+         */
+        NotificationCategory: "DocumentsAction" | "DocumentsProgress" | "Chats" | "News" | "Requests";
         /** @description A notification for display. */
         NotificationDto: {
             /**
@@ -7715,6 +7839,40 @@ export interface components {
          * @enum {unknown}
          */
         NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned";
+        /** @description How a person wants to be told of notifications outside the cabinet. */
+        NotificationSettingsDto: {
+            /** @description Whether e-mails about notifications are sent at all. */
+            emailEnabled: boolean;
+            /**
+             * Format: int32
+             * @description The hour of the digest in Kyiv (0–23).
+             */
+            digestHour: number;
+            documentsAction: components["schemas"]["DeliveryMode"];
+            documentsProgress: components["schemas"]["DeliveryMode"];
+            chats: components["schemas"]["DeliveryMode"];
+            news: components["schemas"]["DeliveryMode"];
+            requests: components["schemas"]["DeliveryMode"];
+            /** @description Whether the owner proved the account's address: no e-mail goes to another one. */
+            emailConfirmed: boolean;
+            /** @description Whether the server sends e-mails. */
+            emailAvailable: boolean;
+        };
+        /** @description Body of `PUT /api/v1/notifications/settings`. */
+        NotificationSettingsRequestDto: {
+            /** @description Whether e-mails about notifications are sent at all. */
+            emailEnabled: null | boolean;
+            /**
+             * Format: int32
+             * @description The hour of the digest in Kyiv (0–23).
+             */
+            digestHour: null | number;
+            documentsAction: null | components["schemas"]["DeliveryMode"];
+            documentsProgress: null | components["schemas"]["DeliveryMode"];
+            chats: null | components["schemas"]["DeliveryMode"];
+            news: null | components["schemas"]["DeliveryMode"];
+            requests: null | components["schemas"]["DeliveryMode"];
+        };
         /** @description Body of `POST /api/v1/chats/direct`. */
         OpenDirectChatRequestDto: {
             /**
@@ -9579,6 +9737,10 @@ export interface components {
              */
             count: number;
         };
+        /** @description What an unsubscribe link stopped. */
+        UnsubscribedDto: {
+            category: null | components["schemas"]["NotificationCategory"];
+        };
         /** @description Multipart form that changes a draft or rejected document. Without File the current file is kept. */
         UpdateDocumentFormDto: {
             /** @description Gets or sets the title. */
@@ -9977,6 +10139,7 @@ export type CurrentUserResponseDto = components['schemas']['CurrentUserResponseD
 export type DashboardDocumentDto = components['schemas']['DashboardDocumentDto'];
 export type DashboardOrganizationDto = components['schemas']['DashboardOrganizationDto'];
 export type DashboardSummaryDto = components['schemas']['DashboardSummaryDto'];
+export type DeliveryMode = components['schemas']['DeliveryMode'];
 export type DocumentActionsDto = components['schemas']['DocumentActionsDto'];
 export type DocumentDetailsDto = components['schemas']['DocumentDetailsDto'];
 export type DocumentEditModelDto = components['schemas']['DocumentEditModelDto'];
@@ -10012,8 +10175,11 @@ export type NewsListItemDto = components['schemas']['NewsListItemDto'];
 export type NewsRepliesDto = components['schemas']['NewsRepliesDto'];
 export type NewsRequestDto = components['schemas']['NewsRequestDto'];
 export type NewsViewCountDto = components['schemas']['NewsViewCountDto'];
+export type NotificationCategory = components['schemas']['NotificationCategory'];
 export type NotificationDto = components['schemas']['NotificationDto'];
 export type NotificationKind = components['schemas']['NotificationKind'];
+export type NotificationSettingsDto = components['schemas']['NotificationSettingsDto'];
+export type NotificationSettingsRequestDto = components['schemas']['NotificationSettingsRequestDto'];
 export type OpenDirectChatRequestDto = components['schemas']['OpenDirectChatRequestDto'];
 export type OrganizationAccess = components['schemas']['OrganizationAccess'];
 export type OrganizationContentDto = components['schemas']['OrganizationContentDto'];
@@ -10113,6 +10279,7 @@ export type UnitTypeFormDto = components['schemas']['UnitTypeFormDto'];
 export type UnitTypeItemDto = components['schemas']['UnitTypeItemDto'];
 export type UnitTypeRefDto = components['schemas']['UnitTypeRefDto'];
 export type UnreadCountResponseDto = components['schemas']['UnreadCountResponseDto'];
+export type UnsubscribedDto = components['schemas']['UnsubscribedDto'];
 export type UpdateDocumentFormDto = components['schemas']['UpdateDocumentFormDto'];
 export type UpdateProfileTaxNumberRequestDto = components['schemas']['UpdateProfileTaxNumberRequestDto'];
 export type UserDetailsDto = components['schemas']['UserDetailsDto'];

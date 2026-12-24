@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
-import type { InterfaceColorsDto, ProfileUpdateRequestDto } from "@/shared/api/schema";
+import type { InterfaceColorsDto, NotificationSettingsRequestDto, ProfileUpdateRequestDto } from "@/shared/api/schema";
 import { profileKeys } from "@/shared/session/profile";
 
 /**
@@ -14,12 +14,23 @@ export const sessionsQuery = queryOptions({
 });
 
 /**
+ * How the person wants to be told of notifications outside the cabinet; read anew, since a link of an e-mail or another
+ * device may have changed it.
+ */
+export const notificationSettingsQuery = queryOptions({
+    queryKey: [...profileKeys.all, "notification-settings"] as const,
+    queryFn: ({ signal }) => unwrap(api.GET("/api/v1/notifications/settings", { signal })),
+    staleTime: 0,
+});
+
+/**
  * Changes of the profile.
  */
 export const profileApi = {
     update: (body: ProfileUpdateRequestDto) => unwrap(api.PATCH("/api/v1/profile", { body })),
     language: (language: string) => unwrap(api.PUT("/api/v1/auth/language", { body: { language } })),
     colors: (body: InterfaceColorsDto) => unwrap(api.PUT("/api/v1/profile/colors", { body })),
+    notifications: (body: NotificationSettingsRequestDto) => unwrap(api.PUT("/api/v1/notifications/settings", { body })),
     startAuthenticator: (code: string) => unwrap(api.POST("/api/v1/profile/authenticator", { body: { code } })),
     replaceAuthenticator: (token: string, code: string) => unwrap(api.PUT("/api/v1/profile/authenticator", { body: { token, code } })),
     recoveryCodes: (code: string) => unwrap(api.POST("/api/v1/profile/recovery-codes", { body: { code } })),

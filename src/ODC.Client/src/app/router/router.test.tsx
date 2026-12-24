@@ -154,6 +154,7 @@ describe("pages of the cabinet", () => {
         "/requests/4",
         "/notifications",
         "/profile",
+        "/profile/notifications",
         "/profile/security",
         "/help",
         "/help/signing",
@@ -210,6 +211,16 @@ describe("sign-in pages", () => {
         signedIn(makeUser());
 
         expect(at(await open(url))).toBe("/");
+    });
+
+    it("opens the page of an unsubscribe link for a visitor and for a signed-in user", async () => {
+        for (const user of [null, makeUser()]) {
+            signedIn(user);
+            const router = await open("/unsubscribe#token=abc");
+
+            expect(at(router)).toBe("/unsubscribe");
+            expect(leafOf(router).element).toBeTruthy();
+        }
     });
 
     it("opens the activation for a visitor and leads a signed-in user on", async () => {

@@ -5,6 +5,7 @@ import type {
     AppModule,
     DocumentKind,
     DocumentStatus,
+    NotificationCategory,
     OrganizationCreationStep,
     OrganizationState,
     ReactionKind,
@@ -49,6 +50,17 @@ export const moduleNames: Record<AppModule, MessageDescriptor> = {
     Audit: msg`Аудит`,
     Chats: msg`Чати`,
     Tickets: msg`Звернення до підтримки`,
+};
+
+/**
+ * The names of the categories of notifications (the settings of the profile, the page of an unsubscribe link).
+ */
+export const notificationCategoryNames: Record<NotificationCategory, MessageDescriptor> = {
+    DocumentsAction: msg`Документи, що чекають на Вас`,
+    DocumentsProgress: msg`Перебіг Ваших документів`,
+    Chats: msg`Чати`,
+    News: msg`Відповіді в новинах`,
+    Requests: msg`Звернення до підтримки`,
 };
 
 /**
@@ -180,6 +192,7 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "email.", platform: true, name: msg`Черга листів` },
     { prefix: "storage.", platform: true, name: msg`Сховище файлів` },
     { prefix: "platform.", platform: true, name: msg`Платформа` },
+    { prefix: "notifications.", platform: true, name: msg`Сповіщення` },
     { prefix: "data.", name: msg`Інші зміни даних` },
 ];
 
@@ -295,5 +308,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "storage.platform-key-lost": msg({ message: "Ключ файлів платформи визнано втраченим", context: "audit" }),
     "storage.file-key-added": msg({ message: "Ключ файлів додано", context: "audit" }),
     "storage.file-key-retired": msg({ message: "Попередній ключ файлів вилучено", context: "audit" }),
+    "notifications.settings-changed": msg({ message: "Налаштування сповіщень змінено", context: "audit" }),
+    "notifications.unsubscribed": msg({ message: "Листи про сповіщення вимкнено за посиланням", context: "audit" }),
     "data.changed": msg({ message: "Дані змінено", context: "audit" }),
 };

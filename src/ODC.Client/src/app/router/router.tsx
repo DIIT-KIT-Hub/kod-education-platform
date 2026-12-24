@@ -30,6 +30,17 @@ const routes: RouteObject[] = [
             // Not lazy and outside the lazy layout of the account pages: it is shown when the server cannot be reached.
             { path: "account/sign-out", Component: SignOutPage },
             {
+                // The link of an e-mail: open to everybody, signed in or not.
+                path: "unsubscribe",
+                lazy: async () => ({ Component: (await import("@/features/auth/components/AuthLayout")).AuthLayout }),
+                children: [
+                    {
+                        index: true,
+                        lazy: async () => ({ Component: (await import("@/features/auth/pages/UnsubscribePage")).UnsubscribePage }),
+                    },
+                ],
+            },
+            {
                 path: "account",
                 lazy: async () => ({ Component: (await import("@/features/auth/components/AuthLayout")).AuthLayout }),
                 children: [
@@ -291,6 +302,13 @@ const routes: RouteObject[] = [
                                                 index: true,
                                                 lazy: async () => ({
                                                     Component: (await import("@/features/profile/pages/ProfilePage")).ProfilePage,
+                                                }),
+                                            },
+                                            {
+                                                path: "notifications",
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/profile/pages/NotificationSettingsPage"))
+                                                        .NotificationSettingsPage,
                                                 }),
                                             },
                                             {
