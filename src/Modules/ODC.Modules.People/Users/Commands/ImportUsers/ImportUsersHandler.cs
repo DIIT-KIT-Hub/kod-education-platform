@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Identity.Guards;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -22,7 +23,9 @@ namespace ODC.Modules.People.Users.Commands.ImportUsers;
 
 /// <summary>
 /// Validates every row, then creates and updates the accounts in one transaction and sends the invitations. An account the
-/// import unblocks while it awaits activation is called to it by the save that unblocks it (review R1-A01).
+/// import unblocks while it awaits activation is called to it by the save that unblocks it (review R1-A01). The lock of the
+/// platform's administrators is taken only when the file changes one of them, and only for the decision and the saves
+/// (review R2-C03): reading and checking a large file keeps no other change of rights waiting.
 /// </summary>
 /// <param name="db">The master database (accounts, roles).</param>
 /// <param name="organization">The organization's database (units).</param>
@@ -36,6 +39,7 @@ namespace ODC.Modules.People.Users.Commands.ImportUsers;
 /// <param name="audit">The audit logger.</param>
 /// <param name="administrators">The rule that somebody can always administer the platform.</param>
 /// <param name="context">The organization of the request.</param>
+/// <param name="standings">Closes the live connections of the blocked accounts once the import is committed.</param>
 internal sealed class ImportUsersHandler(
     MasterDbContext db,
     OrganizationDbContext organization,
@@ -48,7 +52,8 @@ internal sealed class ImportUsersHandler(
     AccountAddresses addresses,
     IAuditLogger audit,
     PlatformAdministrators administrators,
-    OrganizationContext context) : IRequestHandler<ImportUsersCommand, Result<UserImportReportDto>>
+    OrganizationContext context,
+    SignInStandings standings) : IRequestHandler<ImportUsersCommand, Result<UserImportReportDto>>
 {
     /// <summary>
     /// Maximum size of the spreadsheet (5 MB).
@@ -184,18 +189,6 @@ internal sealed class ImportUsersHandler(
         }
 
         var emails = plans.Select(static p => p.Email.ToUpperInvariant()).ToList();
-
-        // The import replaces positions and blocks accounts, a platform administrator's too: such a change is decided and
-        // saved under the rule's lock, taken before the accounts are read (audit finding TEN-03). A trial run and a file of
-        // new people only take nobody away and need none.
-        var taking = plans.Where(static p => p.Positions.Count > 0 || !p.IsActive).Select(static p => p.Email.ToUpperInvariant()).ToList();
-        var takes = !request.DryRun && await db.Users.AsNoTracking().AnyAsync(u => taking.Contains(u.NormalizedEmail!), cancellationToken);
-        await using var hold = takes ? await administrators.HoldAsync(cancellationToken) : null;
-        if (takes && hold is null)
-        {
-            return PlatformAdministrators.Busy();
-        }
-
         var existing = await db.Users
             .Where(u => emails.Contains(u.NormalizedEmail!))
             .ToDictionaryAsync(static u => u.Email!, StringComparer.OrdinalIgnoreCase, cancellationToken);
@@ -316,7 +309,20 @@ internal sealed class ImportUsersHandler(
             return new UserImportReportDto(rows.Count, toCreate, toUpdate, Applied: false, [.. errors.OrderBy(static e => e.Row)], 0);
         }
 
-        if (hold is not null && await hold.CheckAsync(ChangeOf(plans, existing), cancellationToken) is { IsSuccess: false } last)
+        // The import replaces positions and blocks accounts, a platform administrator's too: such a change is decided and
+        // saved under the rule's lock (audit finding TEN-03). What the file changes is whole in itself — the positions
+        // after it, whoever is blocked —, and the rule reads the rest from the databases under the lock, so the lock is
+        // needed from here only, and only when the file touches somebody who administers the platform (review R2-C03).
+        var change = ChangeOf(plans, existing);
+        var touched = change.People.Keys.Union(change.Barred).ToList();
+        var takes = await AnyAdministersAsync(touched, cancellationToken);
+        await using var hold = takes ? await administrators.HoldAsync(cancellationToken) : null;
+        if (takes && hold is null)
+        {
+            return PlatformAdministrators.Busy();
+        }
+
+        if (hold is not null && await hold.CheckAsync(change, cancellationToken) is { IsSuccess: false } last)
         {
             return last.Error;
         }
@@ -326,6 +332,7 @@ internal sealed class ImportUsersHandler(
             var assigned = new List<(User User, IReadOnlyList<PositionInputDto> Positions)>();
             var attempt = 0;
             var called = 0;
+            var ended = new List<Guid>();
             var invited = await db.InTransactionAsync<List<User>>(
                 async ct =>
                 {
@@ -345,10 +352,17 @@ internal sealed class ImportUsersHandler(
                             throw new DomainException(Texts.T("Облікові записи щойно змінилися: імпортуйте файл ще раз."));
                         }
 
+                        // The accounts are read anew, so their concurrency stamps no longer show a right given meanwhile.
+                        if (hold is null)
+                        {
+                            await EnsureNobodyAdministersAsync(touched, ct);
+                        }
+
                         existing = reloaded;
                     }
 
                     assigned.Clear();
+                    ended.Clear();
                     called = 0;
                     var issued = new List<User>();
                     foreach (var plan in plans)
@@ -371,6 +385,14 @@ internal sealed class ImportUsersHandler(
                             var unblocked = !user.IsActive && plan.IsActive;
                             user.SetActive(plan.IsActive);
 
+                            // A blocked account loses its sessions by the save that blocks it, as with manual blocking: a
+                            // new security stamp. This server's standings are told only after the commit (review R1-C05).
+                            if (blocked)
+                            {
+                                user.SecurityStamp = Guid.NewGuid().ToString();
+                                ended.Add(user.Id);
+                            }
+
                             // Unblocked while it awaits activation: told by the save that unblocks it, as in the card
                             // (review R1-A01).
                             if (unblocked && directory.QueueActivationCall(user))
@@ -382,12 +404,6 @@ internal sealed class ImportUsersHandler(
                             if (!updated.IsSuccess)
                             {
                                 throw new DomainException($"{plan.Email}: {updated.Error.Message}");
-                            }
-
-                            // A blocked account loses its sessions immediately, as with manual blocking.
-                            if (blocked)
-                            {
-                                await identity.InvalidateSessionsAsync(user);
                             }
                         }
                         else
@@ -412,6 +428,12 @@ internal sealed class ImportUsersHandler(
                 },
                 cancellationToken);
 
+            // Only now have the sign-ins ended: a refused or failed import closes nobody's connections (review R1-C05).
+            foreach (var id in ended)
+            {
+                standings.StampChanged(id, null);
+            }
+
             // Positions live in the organization's database: they are written once the accounts are committed, with the
             // audit entry. Should this fail, the accounts this import created are taken back (an administrator of this
             // organization could not reach them again: an account without a position here is outside their scope); the
@@ -419,6 +441,11 @@ internal sealed class ImportUsersHandler(
             audit.Add(AuditActions.UsersImported, null, null, $"Імпорт «{file.FileName}»: створено {toCreate}, оновлено {toUpdate}", AuditTrail.Organization);
             try
             {
+                if (hold is null)
+                {
+                    await EnsureNobodyAdministersAsync([.. change.People.Keys], cancellationToken);
+                }
+
                 foreach (var (user, positions) in assigned)
                 {
                     (await directory.GetMemberAsync(user, cancellationToken)).SetPositions(positions.Select(static p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary)));
@@ -432,6 +459,12 @@ internal sealed class ImportUsersHandler(
                 throw;
             }
 
+            // Everything is saved: the other changes of rights need not wait for the invitations.
+            if (hold is not null)
+            {
+                await hold.ReleaseAsync();
+            }
+
             // The invitations go only after the transaction is committed, stored in one save before the answer.
             await directory.InviteAsync([.. invited.Where(static u => u.IsActive)], cancellationToken);
 
@@ -440,7 +473,35 @@ internal sealed class ImportUsersHandler(
         catch (DomainException exception)
         {
             directory.DiscardNotices();
+            audit.Discard();
             return Error.Validation(exception.Message);
+        }
+    }
+
+    /// <summary>
+    /// Whether any of the accounts administers the platform now, in any organization: read from the databases, never from
+    /// what the import read while it checked the file.
+    /// </summary>
+    /// <param name="ids">The accounts.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether one does.</returns>
+    private async Task<bool> AnyAdministersAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+        => ids.Count > 0
+            && (await directory.GetPermissionsEverywhereAsync(ids, cancellationToken)).Values.Any(static held => held.Contains(Permissions.Administration.AllOrganizations));
+
+    /// <summary>
+    /// Refuses an import that began without the lock of the platform's administrators when one of the accounts it still
+    /// changes was made an administrator meanwhile: they may be the only one left by now.
+    /// </summary>
+    /// <param name="ids">The accounts.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="DomainException">One of them administers the platform now.</exception>
+    private async Task EnsureNobodyAdministersAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (await AnyAdministersAsync(ids, cancellationToken))
+        {
+            throw new DomainException(Texts.T("Облікові записи щойно змінилися: імпортуйте файл ще раз."));
         }
     }
 

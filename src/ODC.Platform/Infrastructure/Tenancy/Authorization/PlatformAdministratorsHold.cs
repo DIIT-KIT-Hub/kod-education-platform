@@ -73,7 +73,14 @@ public sealed class PlatformAdministratorsHold : IAsyncDisposable
     }
 
     /// <inheritdoc />
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => ReleaseAsync();
+
+    /// <summary>
+    /// Gives the lock back before the end of the scope that holds it, once the change is saved: what the request still does
+    /// (its e-mails) keeps no other change waiting. The disposal then does nothing.
+    /// </summary>
+    /// <returns>A task.</returns>
+    public async ValueTask ReleaseAsync()
     {
         if (_released)
         {

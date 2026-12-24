@@ -11,6 +11,7 @@ using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
@@ -124,6 +125,89 @@ public sealed class LastAdministratorTests : IClassFixture<PostgresDatabase>, ID
     }
 
     [Fact]
+    public async Task An_import_waits_for_no_other_change_of_rights_unless_it_changes_an_administrator()
+    {
+        // Review R2-C03: an import of anybody who exists held the lock of the administrators from its start to its end.
+        var admin = _world.As(_world.Admin);
+        admin.Get<PlatformAdministrators>().RequestWait = TimeSpan.FromMilliseconds(200);
+        await using (await MasterLocks.TakeAsync(_world.Master.Database.GetConnectionString()!, MasterLocks.PlatformAdministrators, wait: true, Token))
+        {
+            _world.SheetRows =
+            [
+                Row(_world.EmployeeA.Email!, _world.Employee.Code, null),
+                Row(_world.EmployeeS.Email!, _world.Employee.Code, "Заблокований"),
+                Row("new@example.com", _world.Employee.Code, null),
+            ];
+            Assert.True((await admin.SendAsync(new ImportUsersCommand(File(), DryRun: false))).Ok().Applied);
+
+            // A trial run and a file with an error change nobody, an administrator neither.
+            _world.SheetRows = [Row(_deputy.Email!, _world.Employee.Code, null)];
+            Assert.Empty((await admin.SendAsync(new ImportUsersCommand(File(), DryRun: true))).Ok().Errors);
+            _world.SheetRows = [Row(_deputy.Email!, _world.Employee.Code, null), Row("wrong@example.com", "no-such-role", null)];
+            Assert.Single((await admin.SendAsync(new ImportUsersCommand(File(), DryRun: false))).Ok().Errors);
+
+            foreach (var row in new[] { Row(_deputy.Email!, _world.Employee.Code, null), Row(_deputy.Email!, _role.Code, "Заблокований") })
+            {
+                _world.SheetRows = [row];
+                var busy = await admin.SendAsync(new ImportUsersCommand(File(), DryRun: false));
+                Assert.Equal((ErrorType.Conflict, PlatformAdministrators.BusyCode), (busy.Failure(), busy.Error?.Code));
+            }
+        }
+
+        _world.SheetRows = [Row(_deputy.Email!, _world.Employee.Code, null)];
+        AssertLast(await admin.SendAsync(new ImportUsersCommand(File(), DryRun: false)));
+    }
+
+    [Fact]
+    public async Task An_import_that_changes_an_administrator_gives_the_lock_back_once_it_is_saved()
+    {
+        CanSignIn(_world.Admin);
+        var free = false;
+        var outbox = new WatchedOutbox
+        {
+            Sending = async () =>
+            {
+                await using var taken = await MasterLocks.TakeAsync(_world.Master.Database.GetConnectionString()!, MasterLocks.PlatformAdministrators, TimeSpan.FromSeconds(1), Token);
+                free = taken is not null;
+            },
+        };
+        _world.SheetRows = [Row(_deputy.Email!, _world.Employee.Code, null), Row("new@example.com", _world.Employee.Code, null)];
+
+        var report = await _world.As(_world.Admin, services => services.AddSingleton<IEmailOutbox>(outbox)).SendAsync(new ImportUsersCommand(File(), DryRun: false));
+
+        Assert.True(report.Ok().Applied);
+        Assert.True(free);
+        Assert.Equal([_world.Employee.Id], _world.Db.StaffPositions.AsNoTracking().Where(p => p.UserId == _deputy.Id).Select(static p => p.RoleId).ToList());
+    }
+
+    [Fact]
+    public async Task An_account_made_an_administrator_during_an_import_keeps_the_positions_it_was_given()
+    {
+        // Review R2-C03: the import began without the lock, since nobody in its file administered the platform; by the time
+        // it writes the positions somebody does, and may be the only one left.
+        var waiting = _world.AddPerson("waiting@example.com", (_world.AHr, _world.Employee, true));
+        waiting.SetActive(false);
+        await _world.Master.SaveChangesAsync(Token);
+        var outbox = new WatchedOutbox
+        {
+            Enqueued = () =>
+            {
+                // The call to the unblocked account is queued while the accounts are being saved.
+                var member = _world.Db.Members.Include(static m => m.Positions).Single(m => m.Id == _world.EmployeeA.Id);
+                member.SetPositions([(_world.AHr.Id, _role.Id, null, true)]);
+                _world.Db.SaveChanges();
+            },
+        };
+        _world.SheetRows = [Row(waiting.Email!, _world.Employee.Code, null), Row(_world.EmployeeA.Email!, _world.Employee.Code, null), Row("new@example.com", _world.Employee.Code, null)];
+
+        var result = await _world.As(_world.Admin, services => services.AddSingleton<IEmailOutbox>(outbox)).SendAsync(new ImportUsersCommand(File(), DryRun: false));
+
+        Assert.Equal((ErrorType.Validation, "Облікові записи щойно змінилися: імпортуйте файл ще раз."), (result.Failure(), result.Error?.Message));
+        Assert.Equal([_role.Id], _world.Db.StaffPositions.AsNoTracking().Where(p => p.UserId == _world.EmployeeA.Id).Select(static p => p.RoleId).ToList());
+        Assert.False(await _world.Master.Users.AsNoTracking().AnyAsync(static u => u.Email == "new@example.com", Token));
+    }
+
+    [Fact]
     public async Task A_role_keeps_the_permission_the_last_administrator_holds_by_it()
     {
         // Audit finding TEN-03: the editor of roles never asked.
@@ -208,5 +292,36 @@ public sealed class LastAdministratorTests : IClassFixture<PostgresDatabase>, ID
     {
         user.PasswordHash = "hash";
         _world.Master.SaveChanges();
+    }
+
+    /// <summary>
+    /// An outbox that lets a test act while an import queues and sends its e-mails.
+    /// </summary>
+    private sealed class WatchedOutbox : IEmailOutbox
+    {
+        /// <summary>
+        /// Gets what happens when an e-mail is queued in the save of the accounts.
+        /// </summary>
+        public Action? Enqueued { get; init; }
+
+        /// <summary>
+        /// Gets what happens when the invitations are sent.
+        /// </summary>
+        public Func<Task>? Sending { get; init; }
+
+        /// <inheritdoc />
+        public bool IsEnabled => true;
+
+        /// <inheritdoc />
+        public void Enqueue(EmailMessage message) => Enqueued?.Invoke();
+
+        /// <inheritdoc />
+        public void Discard()
+        {
+            // Nothing is kept.
+        }
+
+        /// <inheritdoc />
+        public Task SendAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken) => Sending?.Invoke() ?? Task.CompletedTask;
     }
 }

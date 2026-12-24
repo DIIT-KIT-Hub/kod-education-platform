@@ -5,6 +5,7 @@ using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
+using ODC.Platform.Shared.Realtime;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.UnitTests.Users;
@@ -128,7 +129,7 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
     [Fact]
     public async Task Rows_of_one_address_make_one_account_with_every_position_and_a_blocked_one_loses_its_sessions()
     {
-        var identity = new ScriptedIdentity(_world.Master);
+        var stamp = _world.EmployeeA.SecurityStamp;
         _world.SheetRows =
         [
             Row(2, "Two.Places@example.com", "A-HR") with { PositionTitle = "Інспектор" },
@@ -136,7 +137,7 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
             Row(4, _world.EmployeeA.Email!, "A-HR") with { Status = "blocked", PhoneNumber = "+380501112233" },
         ];
 
-        var report = (await _world.As(_world.HrA, identity.Register).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: false))).Ok();
+        var report = (await _world.As(_world.HrA).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: false))).Ok();
 
         Assert.True(report.Applied);
         Assert.Equal((1, 1), (report.UsersToCreate, report.UsersToUpdate));
@@ -147,7 +148,31 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
             _world.Db.StaffPositions.AsNoTracking().Where(p => p.UserId == created.Id).OrderByDescending(static p => p.IsPrimary).AsEnumerable().Select(static p => (p.OrganizationUnitId, p.IsPrimary, p.Title)).ToList());
         var blocked = _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeA.Id);
         Assert.Equal((false, "+380501112233"), (blocked.IsActive, blocked.PhoneNumber));
-        Assert.Contains($"InvalidateSessions {_world.EmployeeA.Email}", identity.Calls);
+
+        // A new security stamp ends every sign-in made under the former one.
+        Assert.NotNull(blocked.SecurityStamp);
+        Assert.NotEqual(stamp, blocked.SecurityStamp);
+    }
+
+    [Fact]
+    public async Task The_live_connections_of_a_blocked_account_close_only_once_the_import_is_committed()
+    {
+        // Review R1-C05: they closed inside the transaction, so an import that failed at a later row had closed them too.
+        var live = new ClosedConnections(() => _world.Master.Database.CurrentTransaction is null);
+        var blocked = Row(2, _world.EmployeeA.Email!, "A-HR") with { Status = "blocked" };
+        _world.SheetRows = [blocked, Row(3, "long.phone@example.com", "A-HR") with { PhoneNumber = new string('1', 40) }];
+
+        var failed = await _world.As(_world.HrA, services => services.AddSingleton<ILiveSignIns>(live)).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: false));
+
+        Assert.Equal(ErrorType.Validation, failed.Failure());
+        Assert.Empty(live.Closed);
+        Assert.True((await _world.Master.Users.AsNoTracking().SingleAsync(u => u.Id == _world.EmployeeA.Id, TestContext.Current.CancellationToken)).IsActive);
+
+        _world.Master.ChangeTracker.Clear();
+        _world.SheetRows = [blocked, Row(3, _world.EmployeeS.Email!, "S-DEV")];
+        Assert.True((await _world.As(_world.HrA, services => services.AddSingleton<ILiveSignIns>(live)).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: false))).Ok().Applied);
+
+        Assert.Equal([(_world.EmployeeA.Id, true)], live.Closed);
     }
 
     [Fact]
@@ -310,4 +335,22 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
     /// <returns>The row.</returns>
     private UserSheetRow Row(int row, string email, string? unitCode)
         => new(row, email, "Імпорт", "Тест", null, null, unitCode, unitCode is null ? null : _world.Employee.Code, null, null);
+
+    /// <summary>
+    /// Records whose live connections were closed, and whether the change was committed by then.
+    /// </summary>
+    /// <param name="committed">Whether no transaction is open.</param>
+    private sealed class ClosedConnections(Func<bool> committed) : ILiveSignIns
+    {
+        /// <summary>
+        /// Gets the accounts whose connections were closed.
+        /// </summary>
+        public List<(Guid UserId, bool Committed)> Closed { get; } = [];
+
+        /// <inheritdoc />
+        public void Close(Guid signInId) => throw new NotSupportedException("The import ends whole accounts' sign-ins.");
+
+        /// <inheritdoc />
+        public void CloseAll(Guid userId, Guid? exceptSignInId) => Closed.Add((userId, committed()));
+    }
 }
