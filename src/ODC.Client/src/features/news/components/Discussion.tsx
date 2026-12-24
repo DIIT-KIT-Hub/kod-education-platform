@@ -6,6 +6,7 @@ import { useLocation } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { CommentSort, NewsCommentDto, NewsDiscussionDto, ReactionKind } from "@/shared/api/schema";
 import { formatAgo, formatDateTime } from "@/shared/i18n/format";
+import { scrollBehavior } from "@/shared/lib/motion";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -102,7 +103,7 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
     // A link to a comment (a reply notification) scrolls to it once the discussion is there; :target marks it.
     useEffect(() => {
         if (loaded && hash.startsWith(commentAnchor)) {
-            document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center", behavior: "smooth" });
+            document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
         }
     }, [loaded, hash]);
 
@@ -111,7 +112,7 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
         if (showOwn.current && discussion.data) {
             const own = showOwn.current === "last" ? thread.current?.lastElementChild : thread.current?.firstElementChild;
             showOwn.current = null;
-            own?.scrollIntoView({ block: "center", behavior: "smooth" });
+            own?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
         }
     }, [discussion.data]);
 
@@ -201,7 +202,7 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
         },
         focus: (comment) => {
             setChosen({ hash, id: comment.id });
-            section.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            section.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
         },
         loadMore: (threadId) => setParts({ ...parts, [threadId]: (data.loadedParts[threadId] ?? 0) + 1 }),
         loading: discussion.isFetching,

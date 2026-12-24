@@ -5,6 +5,7 @@ import { ArrowDown } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import type { ChatKind } from "@/shared/api/schema";
 import { formatDate, kyivDay } from "@/shared/i18n/format";
+import { scrollBehavior } from "@/shared/lib/motion";
 import layout from "@/shared/styles/layout.module.css";
 import { Icon } from "@/shared/ui/Icon";
 import { loadOlder, type ChatMessage, type ChatThread } from "@/features/chats/api/chatsApi";
@@ -225,7 +226,7 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
      */
     function toBottom(smooth: boolean): void {
         const element = scroller.current;
-        element?.scrollTo({ top: element.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+        element?.scrollTo({ top: element.scrollHeight, behavior: smooth ? scrollBehavior() : "auto" });
         atBottom.current = true;
         setUnseen(false);
     }
