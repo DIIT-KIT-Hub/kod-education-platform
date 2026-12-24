@@ -34,6 +34,8 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
                     signedCount: 0,
                     signersCount: 2,
                     awaitedRole: "Approve",
+                    canAct: true,
+                    submittedAt: "2026-11-01T09:00:00Z",
                     authorPhotoId: null,
                 },
             },

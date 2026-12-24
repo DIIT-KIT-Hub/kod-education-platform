@@ -9,10 +9,11 @@ namespace ODC.Modules.Documents.Signing.Options;
 public sealed class SigningRateLimitOptions
 {
     /// <summary>
-    /// Gets or sets the requests to the signing relay (OCSP, TSP, CMP) per person in a minute.
+    /// Gets or sets the requests to the signing relay (OCSP, TSP, CMP) per person in a minute: a signature sends up to
+    /// eight, so the fifty documents signed one after another in one window fit.
     /// </summary>
     [Range(1, 100_000)]
-    public int EuSignProxy { get; set; } = 240;
+    public int EuSignProxy { get; set; } = 480;
 
     /// <summary>
     /// Gets or sets the confirmations of a taxpayer number (a signature of the cabinet's challenge, verified on the

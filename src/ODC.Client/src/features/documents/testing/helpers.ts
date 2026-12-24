@@ -63,3 +63,30 @@ export function routeOf(form: FormData): string[][] {
 
     return stages;
 }
+
+/**
+ * A row of the register that waits for the person's signature.
+ * @param id The document.
+ * @param changes What differs.
+ * @returns The row.
+ */
+export function makeAwaitingRow(id: string, changes: Partial<Schemas["DocumentListItemDto"]> = {}): Schemas["DocumentListItemDto"] {
+    return {
+        id,
+        registrationNumber: `2026/${id}`,
+        title: `Наказ ${id}`,
+        kind: "Order",
+        status: "InSigning",
+        authorName: "Коваленко Марія Андріївна",
+        unitName: "Відділ кадрів",
+        createdAt: "2026-11-01T09:30:00Z",
+        signedCount: 0,
+        signersCount: 2,
+        awaitedRole: "Sign",
+        canAct: true,
+        submittedAt: "2026-11-02T08:00:00Z",
+        authorPhotoId: null,
+        archivedFrom: null,
+        ...changes,
+    };
+}

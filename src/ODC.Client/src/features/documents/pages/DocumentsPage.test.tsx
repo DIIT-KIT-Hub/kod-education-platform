@@ -23,6 +23,8 @@ function makeItem(overrides: Partial<Schemas["DocumentListItemDto"]> = {}): Sche
         signedCount: 1,
         signersCount: 3,
         awaitedRole: null,
+        canAct: false,
+        submittedAt: null,
         authorPhotoId: null,
         archivedFrom: null,
         ...overrides,

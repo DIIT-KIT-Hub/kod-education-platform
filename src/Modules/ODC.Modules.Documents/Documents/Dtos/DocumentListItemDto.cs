@@ -16,6 +16,8 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="SignedCount">How many participants have done what the route asks of them (signed, approved, acknowledged).</param>
 /// <param name="SignersCount">How many participants the route asks for something (those who are only told of the document are not counted).</param>
 /// <param name="AwaitedRole">What the document waits for from the current user now, or <see langword="null"/>.</param>
+/// <param name="CanAct">Whether the current user may do that now: it waits for them and they hold the permission it needs.</param>
+/// <param name="SubmittedAt">When the document was last sent along its route: a decision names the sending it was made on.</param>
 /// <param name="AuthorPhotoId">The author's profile photo.</param>
 /// <param name="ArchivedFrom">The state an archived document had, else <see langword="null"/>.</param>
 public sealed record DocumentListItemDto(
@@ -30,5 +32,7 @@ public sealed record DocumentListItemDto(
     int SignedCount,
     int SignersCount,
     ParticipantRole? AwaitedRole,
+    bool CanAct,
+    DateTimeOffset? SubmittedAt,
     Guid? AuthorPhotoId,
     DocumentStatus? ArchivedFrom);

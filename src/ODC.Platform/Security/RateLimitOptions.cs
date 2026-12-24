@@ -56,10 +56,11 @@ public sealed class RateLimitOptions
 
     /// <summary>
     /// Gets or sets the API requests per person (or client address before sign-in) in a minute: all of them at once at most,
-    /// brought back a twelfth every five seconds.
+    /// brought back a twelfth every five seconds. Fifty documents signed one after another in one window send about 800
+    /// within some minutes, the messages to the providers among them.
     /// </summary>
     [Range(1, 1_000_000)]
-    public int Api { get; set; } = 300;
+    public int Api { get; set; } = 400;
 
     /// <summary>
     /// Gets or sets the API requests of one person under way at the same time (audit RATE-04); the next ones, up to five times
