@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Documents.UnitTests.Documents;
@@ -184,7 +185,7 @@ public sealed class DocumentRouteTests
 
     private static Document Draft(IReadOnlyList<RouteStage> stages)
     {
-        var document = new Document("2026/000001", "Про затвердження графіка", null, DocumentKind.Order, Author, Guid.CreateVersion7(), DocumentFile());
+        var document = new Document("2026/000001", "Про затвердження графіка", null, BuiltInDocumentTypes.Order, Author, Guid.CreateVersion7(), DocumentFile());
         document.SetRoute(stages, Now);
         return document;
     }

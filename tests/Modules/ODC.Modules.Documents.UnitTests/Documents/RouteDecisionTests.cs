@@ -9,6 +9,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
@@ -135,7 +136,7 @@ public sealed class RouteDecisionTests(PostgresDatabase database) : DocumentTest
     }
 
     private Task<Result<Guid>> TryAsync(params RouteStage[] stages)
-        => World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Наказ", null, DocumentKind.Order, World.World.AHr.Id, stages, Cades, true, Upload()));
+        => World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, stages, Cades, true, Upload()));
 
     private async Task<Guid> SendAsync(params RouteStage[] stages) => (await TryAsync(stages)).Ok();
 

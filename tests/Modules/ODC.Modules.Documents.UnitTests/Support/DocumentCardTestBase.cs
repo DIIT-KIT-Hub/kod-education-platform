@@ -1,6 +1,7 @@
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
@@ -98,7 +99,7 @@ public abstract class DocumentCardTestBase : DocumentTestBase, IAsyncDisposable
     private protected async Task CorrectAsync(Guid id, string title, bool submit, params User[] signers)
     {
         var saved = await Member(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, title, null, DocumentKind.Memo, World.World.AHr.Id, RouteOf.Sequence([.. signers.Select(static s => s.Id)]), Cades, submit, null));
+            id, title, null, BuiltInDocumentTypes.Memo, World.World.AHr.Id, RouteOf.Sequence([.. signers.Select(static s => s.Id)]), Cades, submit, null));
         Assert.True(saved.IsSuccess, saved.Error?.Message);
     }
 

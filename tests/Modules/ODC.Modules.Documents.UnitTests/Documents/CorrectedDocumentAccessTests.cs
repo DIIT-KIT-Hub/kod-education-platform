@@ -7,6 +7,7 @@ using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -56,7 +57,7 @@ public sealed class CorrectedDocumentAccessTests(PostgresDatabase database) : Do
         await CorrectAsync(id, submit: false, World.SignerA);
 
         var card = await GetAsync(World.SignerA, id);
-        Assert.Equal((SentTitle, "Опис", DocumentKind.Order, DocumentStatus.Rejected), (card.Title, card.Description, card.Kind, card.Status));
+        Assert.Equal((SentTitle, "Опис", BuiltInDocumentTypes.Order, DocumentStatus.Rejected), (card.Title, card.Description, card.Type.Id, card.Status));
         Assert.Equal(("order.pdf", SentText.Length), (card.File.FileName, (int)card.File.Size));
         Assert.Equal([World.SignerA.Id, World.SignerA2.Id], card.Participants().Select(static s => s.UserId));
         Assert.Equal((SignerStatus.Rejected, "Невірні дати"), (card.Participants()[0].Status, card.Participants()[0].Comment));
@@ -67,7 +68,7 @@ public sealed class CorrectedDocumentAccessTests(PostgresDatabase database) : Do
         foreach (var reader in new[] { World.AuthorA, World.RegistrarA })
         {
             var current = await GetAsync(reader, id);
-            Assert.Equal((NewTitle, DocumentKind.Memo, "corrected.pdf"), (current.Title, current.Kind, current.File.FileName));
+            Assert.Equal((NewTitle, BuiltInDocumentTypes.Memo, "corrected.pdf"), (current.Title, current.Type.Id, current.File.FileName));
             Assert.Equal("Невірні дати", Assert.Single(current.Refusals).Reason);
             Assert.Equal(NewText, await ReadAsync(reader, id));
         }
@@ -86,19 +87,19 @@ public sealed class CorrectedDocumentAccessTests(PostgresDatabase database) : Do
         await CorrectAsync(id, submit: false, World.SignerA);
 
         var row = Assert.Single(await ListAsync(World.SignerA, new ListDocumentsQuery { Search = "відпустки" }));
-        Assert.Equal((id, SentTitle, DocumentKind.Order, 2), (row.Id, row.Title, row.Kind, row.SignersCount));
+        Assert.Equal((id, SentTitle, BuiltInDocumentTypes.Order, 2), (row.Id, row.Title, row.Type.Id, row.SignersCount));
         Assert.Empty(await ListAsync(World.SignerA, new ListDocumentsQuery { Search = "таємний" }));
-        Assert.Empty(await ListAsync(World.SignerA, new ListDocumentsQuery { Kind = DocumentKind.Memo }));
-        Assert.Equal(new[] { id, other }.Order(), (await ListAsync(World.SignerA, new ListDocumentsQuery { Kind = DocumentKind.Order })).Select(static d => d.Id).Order());
+        Assert.Empty(await ListAsync(World.SignerA, new ListDocumentsQuery { TypeId = BuiltInDocumentTypes.Memo }));
+        Assert.Equal(new[] { id, other }.Order(), (await ListAsync(World.SignerA, new ListDocumentsQuery { TypeId = BuiltInDocumentTypes.Order })).Select(static d => d.Id).Order());
         Assert.Equal([id, other], (await ListAsync(World.SignerA, new ListDocumentsQuery { SortBy = "title" })).Select(static d => d.Id));
 
         // The author, the registrar (by the organization) and the viewer of every document find the correction.
         foreach (var reader in new[] { World.AuthorA, World.RegistrarA, World.AuditorB })
         {
             var current = Assert.Single(await ListAsync(reader, new ListDocumentsQuery { Search = "таємний" }));
-            Assert.Equal((id, NewTitle, DocumentKind.Memo, 1), (current.Id, current.Title, current.Kind, current.SignersCount));
+            Assert.Equal((id, NewTitle, BuiltInDocumentTypes.Memo, 1), (current.Id, current.Title, current.Type.Id, current.SignersCount));
             Assert.Empty(await ListAsync(reader, new ListDocumentsQuery { Search = "відпустки" }));
-            Assert.Equal(id, Assert.Single(await ListAsync(reader, new ListDocumentsQuery { Kind = DocumentKind.Memo })).Id);
+            Assert.Equal(id, Assert.Single(await ListAsync(reader, new ListDocumentsQuery { TypeId = BuiltInDocumentTypes.Memo })).Id);
             Assert.Equal([other, id], (await ListAsync(reader, new ListDocumentsQuery { SortBy = "title" })).Select(static d => d.Id));
         }
     }
@@ -321,7 +322,7 @@ public sealed class CorrectedDocumentAccessTests(PostgresDatabase database) : Do
     private async Task SaveAsync(Guid id, bool submit, string title, FileUpload? file, params User[] signers)
     {
         var saved = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, title, null, DocumentKind.Memo, World.World.AHr.Id, RouteOf.Parallel([.. signers.Select(static s => s.Id)]), Cades, submit, file));
+            id, title, null, BuiltInDocumentTypes.Memo, World.World.AHr.Id, RouteOf.Parallel([.. signers.Select(static s => s.Id)]), Cades, submit, file));
         Assert.True(saved.IsSuccess, saved.Error?.Message);
     }
 

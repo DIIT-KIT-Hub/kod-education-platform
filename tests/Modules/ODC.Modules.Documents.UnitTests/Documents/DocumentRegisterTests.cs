@@ -8,6 +8,7 @@ using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 using ODC.Modules.Documents.Documents.Register.Queries.ListRegisterPeople;
 using ODC.Modules.Documents.Documents.Register.Queries.ListRegisterUnits;
 using ODC.Modules.Documents.Documents.Register.Services;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
@@ -60,7 +61,7 @@ public sealed class DocumentRegisterTests(PostgresDatabase database) : DocumentC
             ParticipantId = World.SignerA2.Id,
             CreatedFrom = new DateOnly(2026, 10, 1),
             Status = DocumentStatus.InSigning,
-            Kind = DocumentKind.Order,
+            TypeId = BuiltInDocumentTypes.Order,
             Search = "відпустки",
         }));
         Assert.Empty(await FindAsync(new ListDocumentsQuery { UnitId = world.S.Id, ParticipantId = World.SignerA.Id }));

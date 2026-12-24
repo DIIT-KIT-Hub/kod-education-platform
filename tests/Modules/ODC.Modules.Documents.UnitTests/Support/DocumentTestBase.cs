@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
 
@@ -84,7 +85,7 @@ public abstract class DocumentTestBase : IDisposable
         Guid? unit = null,
         string title = "Наказ про відпустки",
         SignatureFormat format = SignatureFormat.CAdES)
-        => new(title, "Опис", DocumentKind.Order, unit ?? World.World.AHr.Id, RouteOf.Signers(parallel, [.. signers.Select(static s => s.Id)]), Profile(format), submit, file ?? Upload());
+        => new(title, "Опис", BuiltInDocumentTypes.Order, unit ?? World.World.AHr.Id, RouteOf.Signers(parallel, [.. signers.Select(static s => s.Id)]), Profile(format), submit, file ?? Upload());
 
     /// <summary>
     /// Creates a document as the author of A and returns it.

@@ -9,6 +9,7 @@ using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.SharedKernel.Results;
@@ -155,11 +156,11 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
     {
         var first = (await World.As(World.AuthorA).SendAsync(Create([World.SignerA], title: "Положення про архів"))).Ok();
         var second = (await World.As(World.AuthorA).SendAsync(Create([World.SignerA], submit: true, title: "Наказ про премію"))).Ok();
-        await World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Службова записка", null, DocumentKind.Memo, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, false, Upload()));
+        await World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Службова записка", null, BuiltInDocumentTypes.Memo, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, false, Upload()));
         var author = World.As(World.AuthorA);
 
         Assert.Equal([second], await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Authored, Status = DocumentStatus.InSigning }));
-        Assert.Equal(2, (await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Authored, Kind = DocumentKind.Order })).Count);
+        Assert.Equal(2, (await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Authored, TypeId = BuiltInDocumentTypes.Order })).Count);
         Assert.Equal([first], await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Authored, Search = "архів" }));
         Assert.Equal([second], await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Authored, Search = "000002" }));
 

@@ -85,6 +85,18 @@ internal sealed class CreateDocumentHandler(
             return type.Error;
         }
 
+        // A mistake in the fields or the tags is told before the file is stored and the sending is counted.
+        var filled = await DomainErrors.RunGuardedAsync(() =>
+        {
+            _ = DocumentFields.Read(type.Value.Fields, command.Fields ?? []);
+            _ = DocumentTag.Read(command.Tags ?? []);
+            return Task.FromResult(Result.Success());
+        });
+        if (!filled.IsSuccess)
+        {
+            return filled.Error;
+        }
+
         var route = command.Stages.SelectMany(static s => s.Participants).ToList();
         if (await desk.CheckParticipantsAsync(route, cancellationToken) is { } invalidRoute)
         {

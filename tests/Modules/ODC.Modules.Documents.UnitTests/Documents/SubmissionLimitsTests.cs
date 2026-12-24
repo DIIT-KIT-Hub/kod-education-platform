@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.SharedKernel.Results;
 
@@ -32,7 +33,7 @@ public sealed class SubmissionLimitsTests(PostgresDatabase database) : DocumentT
         Assert.Equal((ErrorType.TooManyRequests, "too_many_requests"), (created.Failure(), created.Error?.Code));
         Assert.InRange(created.Error!.RetryAfter!.Value, TimeSpan.FromTicks(1), TimeSpan.FromHours(1));
         Assert.Equal(ErrorType.TooManyRequests, (await author.SendAsync(new ChangeDocumentStatusCommand(draft, DocumentStatus.InSigning))).Failure());
-        var update = new UpdateDocumentCommand(draft, "Наказ", null, DocumentKind.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerS.Id), Cades, true, null);
+        var update = new UpdateDocumentCommand(draft, "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerS.Id), Cades, true, null);
         Assert.Equal(ErrorType.TooManyRequests, (await author.SendAsync(update)).Failure());
 
         Assert.Equal(told, World.NotificationEvents.Received.Count);
