@@ -1,0 +1,442 @@
+[
+    {
+        "uk": "Контрагенти",
+        "en": "Counterparties"
+    },
+    {
+        "uk": "Контактних осіб немає",
+        "en": "No contacts"
+    },
+    {
+        "uk": "Додайте людей, з якими Ви домовляєтеся про документи.",
+        "en": "Add the people you arrange documents with."
+    },
+    {
+        "uk": "Контактна особа {number}",
+        "en": "Contact {number}"
+    },
+    {
+        "uk": "Прибрати контактну особу: {name}",
+        "en": "Remove the contact: {name}"
+    },
+    {
+        "uk": "Повне ім'я",
+        "en": "Full name"
+    },
+    {
+        "uk": "Примітка",
+        "en": "Note"
+    },
+    {
+        "uk": "Додати контактну особу",
+        "en": "Add a contact"
+    },
+    {
+        "uk": "Додано найбільшу кількість контактів: {maxContacts}.",
+        "en": "The maximum number of contacts is added: {maxContacts}."
+    },
+    {
+        "uk": "Архівні",
+        "en": "Archived"
+    },
+    {
+        "uk": "Документи контрагента",
+        "en": "Documents of the counterparty"
+    },
+    {
+        "uk": "В архіві немає документів цього контрагента",
+        "en": "The archive has no documents with this counterparty"
+    },
+    {
+        "uk": "Документів із цим контрагентом немає",
+        "en": "No documents with this counterparty"
+    },
+    {
+        "uk": "Тут видно лише ті документи, які Ви можете переглядати.",
+        "en": "You see only the documents you may view."
+    },
+    {
+        "uk": "Контрагент",
+        "en": "Counterparty"
+    },
+    {
+        "uk": "Контрагента не знайдено",
+        "en": "Counterparty not found"
+    },
+    {
+        "uk": "До контрагентів",
+        "en": "To the counterparties"
+    },
+    {
+        "uk": "Файл {name} завантажено.",
+        "en": "The file {name} is downloaded."
+    },
+    {
+        "uk": "Не вдалося завантажити файл. Спробуйте ще раз.",
+        "en": "The file could not be downloaded. Try again."
+    },
+    {
+        "uk": "Вкажіть код ЄДРПОУ.",
+        "en": "Enter the EDRPOU code."
+    },
+    {
+        "uk": "Код ЄДРПОУ має складатися з 8 цифр.",
+        "en": "An EDRPOU code has 8 digits."
+    },
+    {
+        "uk": "Неправильний код ЄДРПОУ: контрольна цифра не збігається.",
+        "en": "Wrong EDRPOU code: the check digit does not match."
+    },
+    {
+        "uk": "Вкажіть РНОКПП підприємця.",
+        "en": "Enter the taxpayer number of the sole proprietor."
+    },
+    {
+        "uk": "РНОКПП — це 10 цифр. Перевірте, чи всі цифри правильні.",
+        "en": "A taxpayer number has 10 digits. Check that all of them are right."
+    },
+    {
+        "uk": "Вкажіть ім'я контактної особи.",
+        "en": "Enter the name of the contact."
+    },
+    {
+        "uk": "Вкажіть правильну електронну пошту.",
+        "en": "Enter a valid e-mail address."
+    },
+    {
+        "uk": "Імпорт контрагентів",
+        "en": "Import counterparties"
+    },
+    {
+        "uk": "Додавання й оновлення багатьох контрагентів з одного файлу XLSX.",
+        "en": "Add and update many counterparties from one XLSX file."
+    },
+    {
+        "uk": "Рядки з однаковим кодом — це кілька контактних осіб одного контрагента.",
+        "en": "Rows with the same code are several contacts of one counterparty."
+    },
+    {
+        "uk": "Перетягніть файл XLSX",
+        "en": "Drop an XLSX file"
+    },
+    {
+        "uk": "До 5 МБ, до 5 000 рядків. Наявних контрагентів буде оновлено за кодом; порожня клітинка нічого не змінює.",
+        "en": "Up to 5 MB and 5,000 rows. Existing counterparties are updated by their code; an empty cell changes nothing."
+    },
+    {
+        "uk": "Обов'язкові — вид і назва. Вид: {importKinds}.",
+        "en": "The kind and the name are required. Kind: {importKinds}."
+    },
+    {
+        "uk": "Завантажити шаблон",
+        "en": "Download the template"
+    },
+    {
+        "uk": "Вид",
+        "en": "Kind"
+    },
+    {
+        "uk": "ЄДРПОУ або РНОКПП",
+        "en": "EDRPOU or taxpayer number"
+    },
+    {
+        "uk": "Контактних осіб",
+        "en": "Contacts"
+    },
+    {
+        "uk": "Новий контрагент",
+        "en": "New counterparty"
+    },
+    {
+        "uk": "Контрагентів не знайдено",
+        "en": "No counterparties found"
+    },
+    {
+        "uk": "Змініть пошук або фільтри. Контрагент також може бути серед неактивних.",
+        "en": "Change the search or the filters. The counterparty may also be among the inactive ones."
+    },
+    {
+        "uk": "Неактивних контрагентів немає",
+        "en": "No inactive counterparties"
+    },
+    {
+        "uk": "Тут будуть контрагенти, яких більше не пропонують авторам документів.",
+        "en": "Counterparties no longer offered to the authors of documents will be here."
+    },
+    {
+        "uk": "Контрагентів ще немає",
+        "en": "No counterparties yet"
+    },
+    {
+        "uk": "Додайте контрагента вручну або імпортуйте перелік із файлу XLSX.",
+        "en": "Add a counterparty by hand or import a list from an XLSX file."
+    },
+    {
+        "uk": "Коли відповідальні працівники додадуть контрагентів, Ви зможете вказувати їх у документах.",
+        "en": "Once the staff in charge add counterparties, you can name them in documents."
+    },
+    {
+        "uk": "Організації та люди, з якими Ваша організація обмінюється документами.",
+        "en": "The organizations and people your organization exchanges documents with."
+    },
+    {
+        "uk": "Назва або код ЄДРПОУ",
+        "en": "Name or EDRPOU code"
+    },
+    {
+        "uk": "Вид контрагента",
+        "en": "Kind of counterparty"
+    },
+    {
+        "uk": "Неактивні",
+        "en": "Inactive"
+    },
+    {
+        "uk": "Експорт CSV",
+        "en": "Export CSV"
+    },
+    {
+        "uk": "Усі види",
+        "en": "All kinds",
+        "context": "counterparty"
+    },
+    {
+        "uk": "Контрагента збережено",
+        "en": "Counterparty saved"
+    },
+    {
+        "uk": "Не вдалося зберегти контрагента. Спробуйте ще раз.",
+        "en": "The counterparty could not be saved. Try again."
+    },
+    {
+        "uk": "8 цифр.",
+        "en": "8 digits."
+    },
+    {
+        "uk": "10 цифр. Повністю його бачать лише ті, хто веде довідник контрагентів.",
+        "en": "10 digits. Only those who keep the directory of counterparties see it in full."
+    },
+    {
+        "uk": "Коротка назва",
+        "en": "Short name"
+    },
+    {
+        "uk": "Її бачать усі, хто створює документи.",
+        "en": "Everyone who creates documents sees it."
+    },
+    {
+        "uk": "Контактні особи",
+        "en": "Contacts"
+    },
+    {
+        "uk": "Зробити контрагента неактивним?",
+        "en": "Make the counterparty inactive?"
+    },
+    {
+        "uk": "Контрагента «{name}» більше не пропонуватимуть у нових документах. У наявних він залишиться.",
+        "en": "The counterparty “{name}” will no longer be offered for new documents. It stays in the existing ones."
+    },
+    {
+        "uk": "Зробити неактивним",
+        "en": "Make inactive"
+    },
+    {
+        "uk": "Контрагент тепер неактивний",
+        "en": "The counterparty is now inactive"
+    },
+    {
+        "uk": "Контрагент знову активний",
+        "en": "The counterparty is active again"
+    },
+    {
+        "uk": "Не вдалося змінити стан контрагента. Спробуйте ще раз.",
+        "en": "The state of the counterparty could not be changed. Try again."
+    },
+    {
+        "uk": "Видалити контрагента?",
+        "en": "Delete the counterparty?"
+    },
+    {
+        "uk": "Контрагента «{name}» і його контактних осіб буде видалено назавжди.",
+        "en": "The counterparty “{name}” and its contacts will be deleted for good."
+    },
+    {
+        "uk": "Контрагента видалено",
+        "en": "Counterparty deleted"
+    },
+    {
+        "uk": "Не вдалося видалити контрагента. Спробуйте ще раз.",
+        "en": "The counterparty could not be deleted. Try again."
+    },
+    {
+        "uk": "Зробити активним",
+        "en": "Make active"
+    },
+    {
+        "uk": "Розділи картки контрагента",
+        "en": "Sections of the counterparty card"
+    },
+    {
+        "uk": "Додано",
+        "en": "Added"
+    },
+    {
+        "uk": "Контактних осіб не вказано.",
+        "en": "No contacts given."
+    },
+    {
+        "uk": "Контрагент",
+        "en": "Counterparty",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Контактна особа контрагента",
+        "en": "Contact of a counterparty",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Контрагент документа",
+        "en": "Counterparty of a document",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Контрагент надісланої версії документа",
+        "en": "Counterparty of a sent document version",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Контрагент",
+        "en": "Counterparty",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Код ЄДРПОУ",
+        "en": "EDRPOU code",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Повне ім'я",
+        "en": "Full name",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Посада",
+        "en": "Position",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Примітка",
+        "en": "Note",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Юридична особа",
+        "en": "Legal entity",
+        "context": "counterparty"
+    },
+    {
+        "uk": "ФОП",
+        "en": "Sole proprietor",
+        "context": "counterparty"
+    },
+    {
+        "uk": "Фізична особа",
+        "en": "Individual",
+        "context": "counterparty"
+    },
+    {
+        "uk": "Контрагента додано",
+        "en": "Counterparty added",
+        "context": "audit"
+    },
+    {
+        "uk": "Контрагента змінено",
+        "en": "Counterparty changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Контрагента зроблено неактивним",
+        "en": "Counterparty made inactive",
+        "context": "audit"
+    },
+    {
+        "uk": "Контрагента знову зроблено активним",
+        "en": "Counterparty made active again",
+        "context": "audit"
+    },
+    {
+        "uk": "Контрагента видалено",
+        "en": "Counterparty deleted",
+        "context": "audit"
+    },
+    {
+        "uk": "Контрагентів імпортовано",
+        "en": "Counterparties imported",
+        "context": "audit"
+    },
+    {
+        "uk": "Контрагентів експортовано",
+        "en": "Counterparties exported",
+        "context": "audit"
+    },
+    {
+        "uk": "Контрагент: {counterpartyName}",
+        "en": "Counterparty: {counterpartyName}"
+    },
+    {
+        "uk": "Контрагенти",
+        "en": "Counterparties",
+        "context": "help"
+    },
+    {
+        "uk": "Як указати, з ким пов'язаний документ, і знайти всі документи з ним.",
+        "en": "How to say whom a document concerns and find every document with them.",
+        "context": "help"
+    },
+    {
+        "uk": "Довідник контрагентів",
+        "en": "Directory of counterparties",
+        "context": "help"
+    },
+    {
+        "uk": "Як додавати, змінювати й імпортувати організації та людей із файлу XLSX.",
+        "en": "How to add, change and import organizations and people from an XLSX file.",
+        "context": "help"
+    },
+    {
+        "uk": "Додано: {name}",
+        "en": "Added: {name}"
+    },
+    {
+        "uk": "Додано найбільшу кількість контрагентів: {maxDocumentCounterparties}.",
+        "en": "The maximum number of counterparties is added: {maxDocumentCounterparties}."
+    },
+    {
+        "uk": "Контрагенти: назва або код ЄДРПОУ",
+        "en": "Counterparties: name or EDRPOU code"
+    },
+    {
+        "uk": "З ким пов'язаний документ. Їх обирають із довідника контрагентів організації.",
+        "en": "Whom the document concerns. They are chosen from the organization's directory."
+    },
+    {
+        "uk": "Контрагенти документа",
+        "en": "Counterparties of the document"
+    },
+    {
+        "uk": "Прибрати контрагента: {name}",
+        "en": "Remove the counterparty: {name}"
+    },
+    {
+        "uk": "Контрагент: назва або код ЄДРПОУ",
+        "en": "Counterparty: name or EDRPOU code"
+    },
+    {
+        "uk": "Усіх знайдених контрагентів уже додано",
+        "en": "All the counterparties found are added already"
+    },
+    {
+        "uk": "Знайдені контрагенти",
+        "en": "Counterparties found"
+    }
+]
