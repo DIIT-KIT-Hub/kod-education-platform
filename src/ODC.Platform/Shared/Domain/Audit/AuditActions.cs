@@ -221,6 +221,21 @@ public static class AuditActions
     /// <summary>Saved signing route deleted.</summary>
     public const string SavedRouteDeleted = "documents.route-deleted";
 
+    /// <summary>Type of documents added.</summary>
+    public const string DocumentTypeCreated = "documents.type-created";
+
+    /// <summary>Type of documents changed.</summary>
+    public const string DocumentTypeUpdated = "documents.type-updated";
+
+    /// <summary>Type of documents deleted.</summary>
+    public const string DocumentTypeDeleted = "documents.type-deleted";
+
+    /// <summary>Document linked to another one.</summary>
+    public const string DocumentLinked = "documents.linked";
+
+    /// <summary>Link between documents removed.</summary>
+    public const string DocumentUnlinked = "documents.unlinked";
+
     /// <summary>Document register exported to a file.</summary>
     public const string DocumentsExported = "documents.exported";
 
