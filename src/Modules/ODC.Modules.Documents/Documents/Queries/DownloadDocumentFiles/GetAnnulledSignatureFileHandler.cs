@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Documents.Views.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -16,7 +17,8 @@ namespace ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
 /// <param name="db">The database context.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="fileStorage">The private file storage.</param>
-internal sealed class GetAnnulledSignatureFileHandler(OrganizationDbContext db, DocumentService desk, IFileStorage fileStorage) : IRequestHandler<GetAnnulledSignatureFileQuery, Result<DownloadableFile>>
+/// <param name="activity">Records the download.</param>
+internal sealed class GetAnnulledSignatureFileHandler(OrganizationDbContext db, DocumentService desk, IFileStorage fileStorage, DocumentActivity activity) : IRequestHandler<GetAnnulledSignatureFileQuery, Result<DownloadableFile>>
 {
     /// <inheritdoc />
     public async Task<Result<DownloadableFile>> HandleAsync(GetAnnulledSignatureFileQuery request, CancellationToken cancellationToken)
@@ -40,10 +42,12 @@ internal sealed class GetAnnulledSignatureFileHandler(OrganizationDbContext db, 
         if (request.SignedVersion)
         {
             var version = await fileStorage.OpenReadAsync(signature.SignedFile.StorageKey, cancellationToken);
+            await activity.RecordDownloadAsync(request.Id, DocumentFileKind.AnnulledVersion);
             return new DownloadableFile(version, signature.SignedFile.FileName, signature.SignedFile.ContentType);
         }
 
         var stream = await fileStorage.OpenReadAsync(signature.File.StorageKey, cancellationToken);
+        await activity.RecordDownloadAsync(request.Id, DocumentFileKind.AnnulledSignature);
         return new DownloadableFile(stream, SignedFileName.For(signature.SignedFile.FileName, signature.Format), signature.File.ContentType);
     }
 }

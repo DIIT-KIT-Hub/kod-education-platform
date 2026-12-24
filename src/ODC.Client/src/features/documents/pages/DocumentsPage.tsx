@@ -23,6 +23,7 @@ import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { documentListQuery, type DocumentFilters } from "@/features/documents/api/documentsApi";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
+import { RegisterFilters } from "@/features/documents/components/RegisterFilters";
 import styles from "./documents.module.css";
 
 /** The sections of the registry. */
@@ -85,6 +86,15 @@ function positive(value: string | null, fallback: number): number {
 }
 
 /**
+ * Reads a day from the view state.
+ * @param value The value.
+ * @returns The day (`yyyy-MM-dd`), or undefined.
+ */
+function dayOf(value: string | null): string | undefined {
+    return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : undefined;
+}
+
+/**
  * The document registry: sections, search, filters, sorting and pages, all kept in the view state of the page.
  * @returns The page.
  */
@@ -102,6 +112,11 @@ export function DocumentsPage() {
         status: oneStatus ? undefined : oneOf(params.get("status"), statuses),
         kind: oneOf(params.get("kind"), kinds),
         signedThisMonth: (scope === "SignedByMe" && params.get("signed") === "month") || undefined,
+        createdFrom: dayOf(params.get("from")),
+        createdTo: dayOf(params.get("to")),
+        authorId: params.get("author") ?? undefined,
+        unitId: params.get("unit") ?? undefined,
+        participantId: params.get("participant") ?? undefined,
         search: params.get("search") ?? undefined,
         page: positive(params.get("page"), 1),
         pageSize: pageSizeOf(params),
@@ -109,7 +124,17 @@ export function DocumentsPage() {
         descending: params.get("descending") === "true",
     };
     const result = useQuery(documentListQuery(filters));
-    const unfiltered = !filters.search && !filters.status && !filters.kind && !filters.signedThisMonth;
+    const narrowed = [
+        filters.status,
+        filters.kind,
+        filters.signedThisMonth,
+        filters.createdFrom,
+        filters.createdTo,
+        filters.authorId,
+        filters.unitId,
+        filters.participantId,
+    ].some(Boolean);
+    const unfiltered = !filters.search && !narrowed;
     const nothingToSign = filters.scope === "AwaitingMe" && unfiltered;
     const nothingFound = result.data?.items.length === 0;
 
@@ -288,12 +313,14 @@ export function DocumentsPage() {
                     />
                 )}
                 {/* An empty list offers the same itself. */}
-                {(filters.status || filters.kind || filters.signedThisMonth) && !nothingFound && (
+                {narrowed && !nothingFound && (
                     <Button variant="ghost" size="sm" icon={X} onClick={reset}>
                         {t`Скинути фільтри`}
                     </Button>
                 )}
             </div>
+
+            <RegisterFilters filters={filters} onFilter={filter} />
 
             {result.isPending && <SkeletonTable rows={8} columns={3} />}
             {result.data && (

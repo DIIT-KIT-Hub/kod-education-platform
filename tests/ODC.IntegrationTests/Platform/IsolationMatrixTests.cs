@@ -30,6 +30,7 @@ using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.DeclineApproval;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
+using ODC.Modules.Documents.Documents.Comments.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.SavedRoutes.Dtos;
@@ -915,6 +916,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         {
             ("documents", "id") => fund.DocumentId.ToString(),
             ("documents", "signatureId") => Guid.NewGuid().ToString(),
+            ("documents", "commentId") => Guid.NewGuid().ToString(),
             ("saved-routes", "id") => fund.SavedRouteId.ToString(),
             ("chats", "id") => fund.ChatId.ToString(),
             ("chats", "messageId") => fund.MessageId.ToString(),
@@ -967,6 +969,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/documents/{id}/approval") => Json(new ApprovalRequestDto(DateTimeOffset.UnixEpoch, Taken)),
             ("POST", "/api/v1/documents/{id}/approval-refusal") => Json(new ApprovalRefusalRequestDto(DateTimeOffset.UnixEpoch, Taken)),
             ("POST", "/api/v1/documents/{id}/acknowledgement") => Json(new AcknowledgementRequestDto(DateTimeOffset.UnixEpoch)),
+            ("POST", "/api/v1/documents/{id}/comments") => Json(new DocumentCommentRequestDto(Taken)),
+            ("PUT", "/api/v1/documents/{id}/comments/{commentId}") => Json(new DocumentCommentRequestDto(Taken)),
             ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)])),
             ("POST", "/api/v1/documents/{id}/signatures") => Form(
                 [("Format", nameof(SignatureFormat.CAdES)), ("Packaging", nameof(SignaturePackaging.Detached)), ("KeyMedia", nameof(KeyMediaType.File))],

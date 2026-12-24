@@ -1,0 +1,138 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import { useQuery } from "@tanstack/react-query";
+import {
+    Archive,
+    ArchiveRestore,
+    Ban,
+    CircleCheck,
+    Eraser,
+    FilePlus,
+    FileUp,
+    Pencil,
+    Route,
+    Send,
+    Signature,
+    Undo2,
+    type LucideIcon,
+} from "lucide-react";
+import { useState } from "react";
+import type { DocumentHistoryEventDto, DocumentHistoryEventType } from "@/shared/api/schema";
+import { annulmentReasonNames } from "@/shared/i18n/display";
+import { formatAgo, formatDateTime } from "@/shared/i18n/format";
+import layout from "@/shared/styles/layout.module.css";
+import { Button } from "@/shared/ui/Button";
+import { Card } from "@/shared/ui/Card";
+import { Icon } from "@/shared/ui/Icon";
+import { PersonName } from "@/shared/ui/PersonName";
+import { SkeletonList } from "@/shared/ui/Skeleton";
+import { Timeline, TimelineItem } from "@/shared/ui/Timeline";
+import { documentHistoryQuery } from "@/features/documents/api/documentCardApi";
+import styles from "./DocumentCard.module.css";
+
+/** How many events a long history shows before it is unfolded. */
+const visibleEvents = 5;
+
+/** The events: what they say and their pictures. */
+const events: Record<DocumentHistoryEventType, { readonly title: MessageDescriptor; readonly icon: LucideIcon }> = {
+    Created: { title: msg({ message: "Документ створено", context: "document-history" }), icon: FilePlus },
+    DetailsChanged: { title: msg({ message: "Відомості змінено", context: "document-history" }), icon: Pencil },
+    FileReplaced: { title: msg({ message: "Файл замінено", context: "document-history" }), icon: FileUp },
+    RouteChanged: { title: msg({ message: "Маршрут змінено", context: "document-history" }), icon: Route },
+    SignaturesAnnulled: { title: msg({ message: "Підписи анульовано", context: "document-history" }), icon: Eraser },
+    Sent: { title: msg({ message: "Надіслано на підпис", context: "document-history" }), icon: Send },
+    Signed: { title: msg({ message: "Підписано", context: "document-history" }), icon: Signature },
+    Refused: { title: msg({ message: "Відмовлено в підписанні", context: "document-history" }), icon: Ban },
+    Withdrawn: { title: msg({ message: "Документ відкликано", context: "document-history" }), icon: Undo2 },
+    Completed: { title: msg({ message: "Усі підписи зібрано", context: "document-history" }), icon: CircleCheck },
+    Archived: { title: msg({ message: "Переміщено в архів", context: "document-history" }), icon: Archive },
+    Restored: { title: msg({ message: "Повернуто з архіву", context: "document-history" }), icon: ArchiveRestore },
+};
+
+/**
+ * What happened to a document, the newest first; a long history shows its latest events until it is unfolded.
+ * @param props The document.
+ * @returns The card.
+ */
+export function DocumentHistory({ documentId }: { readonly documentId: string }) {
+    const { t } = useLingui();
+    const history = useQuery(documentHistoryQuery(documentId));
+    const [whole, setWhole] = useState(false);
+
+    if (history.isError || history.data?.events.length === 0) {
+        // The reason of a failure is a toast (the query cache).
+        return null;
+    }
+
+    const all = history.data?.events ?? [];
+    const count = all.length;
+    const long = count > visibleEvents + 1;
+    const shown = whole || !long ? all : all.slice(0, visibleEvents);
+
+    return (
+        <Card
+            title={t`Історія`}
+            subtitle={
+                history.data && !history.data.isWhole
+                    ? t`Надсилання, підписи й відмови, відколи Вас додано до маршруту.`
+                    : t`Що й коли відбувалося з документом. Спочатку найновіше.`
+            }
+        >
+            {history.isPending && <SkeletonList rows={3} media="icon" />}
+            {count > 0 && (
+                <Timeline>
+                    {shown.map((event, index) => (
+                        <HistoryItem key={`${event.type}-${event.moment}-${event.actor?.id ?? index}`} event={event} />
+                    ))}
+                </Timeline>
+            )}
+            {long && (
+                <Button variant="ghost" size="sm" className={styles.unfold} aria-expanded={whole} onClick={() => setWhole(!whole)}>
+                    {whole ? t`Показати лише останні події` : t`Показати всю історію (${count})`}
+                </Button>
+            )}
+            {history.data?.isTruncated && (whole || !long) && (
+                <p className={[layout.textSm, layout.muted].join(" ")}>{t`Ранні зміни не показано: подій забагато.`}</p>
+            )}
+        </Card>
+    );
+}
+
+/**
+ * An event of the history.
+ * @param props The event.
+ * @returns The step.
+ */
+function HistoryItem({ event }: { readonly event: DocumentHistoryEventDto }) {
+    const { t } = useLingui();
+    const { title, icon } = events[event.type];
+    const annulled = event.signaturesCount;
+    const reason = event.reason ? t(annulmentReasonNames[event.reason]) : null;
+
+    return (
+        <TimelineItem state={event.type === "Refused" ? "failed" : "done"} marker={<Icon icon={icon} size="sm" />}>
+            <div className={layout.stackSm}>
+                <span className={layout.strong}>{annulled ? `${t(title)}: ${annulled}` : t(title)}</span>
+                {reason && <span className={layout.textSm}>{t`Причина: ${reason}`}</span>}
+                {event.actor && <PersonName name={event.actor.fullName} photoId={event.actor.photoId} meta={event.position} />}
+                <Moment value={event.moment} />
+            </div>
+        </TimelineItem>
+    );
+}
+
+/**
+ * A moment as people say it, with the exact one beside it once they differ.
+ * @param props The moment.
+ * @returns The time.
+ */
+function Moment({ value }: { readonly value: string }) {
+    const ago = formatAgo(value);
+    const exact = formatDateTime(value);
+    return (
+        <time dateTime={value} className={[layout.textXs, layout.muted].join(" ")}>
+            {ago === exact ? exact : `${ago} · ${exact}`}
+        </time>
+    );
+}

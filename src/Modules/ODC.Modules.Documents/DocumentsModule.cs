@@ -2,10 +2,13 @@ using System.Net;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Contracts.Services;
+using ODC.Modules.Documents.Documents.Comments.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Endpoints;
 using ODC.Modules.Documents.Documents.Options;
+using ODC.Modules.Documents.Documents.Register.Endpoints;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Documents.Views.Domain;
 using ODC.Modules.Documents.Home.Endpoints;
 using ODC.Modules.Documents.PublicApi;
 using ODC.Modules.Documents.SavedRoutes.Domain;
@@ -34,7 +37,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner)],
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment)],
         static builder =>
         {
             builder.Properties<DocumentKind>().HaveConversion<string>().HaveMaxLength(32);
@@ -166,6 +169,8 @@ public sealed class DocumentsModule : IModule
         services.AddScoped<DocumentFacts>();
         services.AddScoped<IDocumentFacts>(static provider => provider.GetRequiredService<DocumentFacts>());
         services.AddScoped<IOrganizationContent>(static provider => provider.GetRequiredService<DocumentFacts>());
+
+        services.AddDocumentCard();
     }
 
     /// <inheritdoc />
@@ -176,5 +181,7 @@ public sealed class DocumentsModule : IModule
         endpoints.MapSavedRoutes();
         endpoints.MapEuSign();
         endpoints.MapSigning();
+        endpoints.MapDocumentRegister();
+        endpoints.MapDocumentCard();
     }
 }

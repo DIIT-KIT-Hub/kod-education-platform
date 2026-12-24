@@ -43,4 +43,7 @@ public enum NotificationKind
 
     /// <summary>A document of the user went through a route without signers: everyone asked approved or acknowledged it.</summary>
     DocumentApproved = 12,
+
+    /// <summary>New comments to a document (one notification per document until it is read).</summary>
+    DocumentComment = 13,
 }

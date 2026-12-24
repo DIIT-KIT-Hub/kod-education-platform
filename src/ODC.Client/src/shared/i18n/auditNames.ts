@@ -36,6 +36,7 @@ export const auditEntityNames: Readonly<Record<string, MessageDescriptor>> = {
     NewsView: msg({ message: "Перегляд новини", context: "audit-entity" }),
     AnnulledSignature: msg({ message: "Анульований підпис", context: "audit-entity" }),
     Document: msg({ message: "Документ", context: "audit-entity" }),
+    DocumentComment: msg({ message: "Коментар до документа", context: "audit-entity" }),
     DocumentRefusal: msg({ message: "Відмова за маршрутом документа", context: "audit-entity" }),
     DocumentSignature: msg({ message: "Підпис документа", context: "audit-entity" }),
     DocumentSigner: msg({ message: "Учасник маршруту", context: "audit-entity" }),

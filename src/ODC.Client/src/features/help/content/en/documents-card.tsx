@@ -47,6 +47,22 @@ export function Content() {
                     <th scope="row">Earlier refusals</th>
                     <td>Refusals after which the author changed the document or sent it again.</td>
                 </tr>
+                <tr>
+                    <th scope="row">Comments</th>
+                    <td>
+                        The discussion of the document, once it was sent. Learn more: <Ref to="documents-comments" />.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">History</th>
+                    <td>
+                        What happened to the document and when. Learn more: <Ref to="documents-history" />.
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">Views</th>
+                    <td>Who opened the document. Only the author and people who manage documents see it.</td>
+                </tr>
             </Table>
 
             <h2>Action buttons</h2>

@@ -1,0 +1,75 @@
+/* The row under the toolbar: the filters and the export. */
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2);
+    margin-bottom: var(--ds-space-4);
+}
+
+.export {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+    margin-inline-start: auto;
+}
+
+.panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: var(--ds-space-4);
+    margin-bottom: var(--ds-space-4);
+    padding: var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+}
+
+.person {
+    display: grid;
+    align-content: start;
+    gap: var(--ds-space-2);
+    min-width: 0;
+}
+
+/* The filters that are on, each with a button that takes it off. */
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+    margin: 0 0 var(--ds-space-4);
+    padding: 0;
+    list-style: none;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+    max-width: 100%;
+    min-height: var(--ds-control-height-sm);
+    padding: 0 var(--ds-space-3);
+    border: 1px solid var(--ds-color-border-strong);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text);
+    font-size: var(--ds-fs-sm);
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.chip:hover {
+    background: var(--ds-color-surface-3);
+}
+
+.chip svg {
+    flex: none;
+    width: 0.9rem;
+    height: 0.9rem;
+}
+
+@media (max-width: 479.98px) {
+    .export {
+        margin-inline-start: 0;
+    }
+}

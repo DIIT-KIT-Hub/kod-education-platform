@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Documents.Views.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -16,7 +17,8 @@ namespace ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
 /// <param name="db">The database context.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="fileStorage">The private file storage.</param>
-internal sealed class GetSignatureFileHandler(OrganizationDbContext db, DocumentService desk, IFileStorage fileStorage) : IRequestHandler<GetSignatureFileQuery, Result<DownloadableFile>>
+/// <param name="activity">Records the download.</param>
+internal sealed class GetSignatureFileHandler(OrganizationDbContext db, DocumentService desk, IFileStorage fileStorage, DocumentActivity activity) : IRequestHandler<GetSignatureFileQuery, Result<DownloadableFile>>
 {
     /// <inheritdoc />
     public async Task<Result<DownloadableFile>> HandleAsync(GetSignatureFileQuery request, CancellationToken cancellationToken)
@@ -40,6 +42,7 @@ internal sealed class GetSignatureFileHandler(OrganizationDbContext db, Document
 
         var documentName = await db.Documents.AsNoTracking().Where(d => d.Id == id).Select(static d => d.File.FileName).FirstAsync(cancellationToken);
         var stream = await fileStorage.OpenReadAsync(signature.File.StorageKey, cancellationToken);
+        await activity.RecordDownloadAsync(id, DocumentFileKind.Signature);
         return new DownloadableFile(stream, SignedFileName.For(documentName, signature.Format), signature.File.ContentType);
     }
 }

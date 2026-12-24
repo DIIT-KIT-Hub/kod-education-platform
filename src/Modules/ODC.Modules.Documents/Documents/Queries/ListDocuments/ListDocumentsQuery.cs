@@ -34,4 +34,29 @@ public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult
     /// archived ones too, since they were signed all the same.
     /// </summary>
     public bool? SignedThisMonth { get; init; }
+
+    /// <summary>
+    /// Gets the first Kyiv day of registration.
+    /// </summary>
+    public DateOnly? CreatedFrom { get; init; }
+
+    /// <summary>
+    /// Gets the last Kyiv day of registration (inclusive).
+    /// </summary>
+    public DateOnly? CreatedTo { get; init; }
+
+    /// <summary>
+    /// Gets the author filter (not for guests).
+    /// </summary>
+    public Guid? AuthorId { get; init; }
+
+    /// <summary>
+    /// Gets the unit filter: the documents of the unit and of the units under it (not for guests).
+    /// </summary>
+    public Guid? UnitId { get; init; }
+
+    /// <summary>
+    /// Gets the participant filter: the documents whose route names the person (not for guests).
+    /// </summary>
+    public Guid? ParticipantId { get; init; }
 }

@@ -58,6 +58,10 @@ export function Content() {
                 <li>за поточний місяць — лише на вкладці «Підписані мною».</li>
             </ul>
             <p>
+                Дати, автора, підрозділ і людину в маршруті обирають під кнопкою <Ui>Більше фільтрів</Ui>. Докладніше:{" "}
+                <Ref to="documents-filters" />.
+            </p>
+            <p>
                 Щоб знову побачити весь список, натисніть <Ui>Скинути фільтри</Ui>. Ця кнопка очищає і пошук.
             </p>
 
@@ -85,7 +89,7 @@ export function Content() {
                 Якщо документа немає ніде, можливо, Вам не надано до нього доступу. Докладніше: <Ref to="documents-visibility" />.
             </p>
 
-            <Related topics={["documents-lifecycle", "documents-card", "documents-create"]} />
+            <Related topics={["documents-filters", "documents-lifecycle", "documents-card"]} />
         </>
     );
 }

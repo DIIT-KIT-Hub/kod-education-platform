@@ -1,0 +1,65 @@
+import { screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { makeUserRef, type Schemas } from "@/test/factories";
+import { renderPage } from "@/test/render";
+import { mockApi } from "@/test/server";
+import { DocumentHistory } from "./DocumentHistory";
+
+/**
+ * An event of the history.
+ * @param overrides Changed fields.
+ * @returns The event.
+ */
+function makeEvent(overrides: Partial<Schemas["DocumentHistoryEventDto"]> = {}): Schemas["DocumentHistoryEventDto"] {
+    return {
+        type: "Sent",
+        moment: "2026-11-01T09:30:00Z",
+        actor: makeUserRef(),
+        position: "Начальник відділу",
+        reason: null,
+        signaturesCount: null,
+        ...overrides,
+    };
+}
+
+describe("DocumentHistory", () => {
+    it("tells what happened, who did it and when", async () => {
+        mockApi("get", "/api/v1/documents/{id}/history", {
+            events: [makeEvent({ type: "SignaturesAnnulled", reason: "FileReplaced", signaturesCount: 2 }), makeEvent({ type: "Completed", actor: null })],
+            isWhole: true,
+            isTruncated: false,
+        });
+        renderPage(<DocumentHistory documentId="doc-1" />);
+
+        expect(await screen.findByText("Підписи анульовано: 2")).toBeInTheDocument();
+        expect(screen.getByText("Усі підписи зібрано")).toBeInTheDocument();
+        expect(screen.getByText("Коваленко Марія Андріївна")).toBeInTheDocument();
+        expect(screen.getAllByText("01.11.2026, 11:30")).toHaveLength(2);
+        expect(screen.getByRole("heading", { name: "Історія" })).toBeInTheDocument();
+    });
+
+    it("folds a long history and says that the earliest events are left out", async () => {
+        mockApi("get", "/api/v1/documents/{id}/history", {
+            events: Array.from({ length: 9 }, (_, index) => makeEvent({ moment: `2026-11-0${9 - index}T09:30:00Z` })),
+            isWhole: true,
+            isTruncated: true,
+        });
+        const { user } = renderPage(<DocumentHistory documentId="doc-1" />);
+
+        expect(await screen.findAllByText("Надіслано на підпис")).toHaveLength(5);
+        expect(screen.queryByText(/Ранні зміни не показано/)).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Показати всю історію (9)" }));
+
+        expect(screen.getAllByText("Надіслано на підпис")).toHaveLength(9);
+        expect(screen.getByText(/Ранні зміни не показано/)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Показати лише останні події" })).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("tells a participant that they read a part of it", async () => {
+        mockApi("get", "/api/v1/documents/{id}/history", { events: [makeEvent()], isWhole: false, isTruncated: false });
+        renderPage(<DocumentHistory documentId="doc-1" />);
+
+        expect(await screen.findByText(/відколи Вас додано до маршруту/)).toBeInTheDocument();
+    });
+});

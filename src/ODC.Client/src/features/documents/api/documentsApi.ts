@@ -15,6 +15,16 @@ export interface DocumentFilters {
     readonly status?: DocumentStatus | undefined;
     readonly kind?: DocumentKind | undefined;
     readonly signedThisMonth?: true | undefined;
+    /** The first Kyiv day of registration (`yyyy-MM-dd`). */
+    readonly createdFrom?: string | undefined;
+    /** The last Kyiv day of registration. */
+    readonly createdTo?: string | undefined;
+    /** The author. */
+    readonly authorId?: string | undefined;
+    /** The unit, with those under it. */
+    readonly unitId?: string | undefined;
+    /** A person on the route. */
+    readonly participantId?: string | undefined;
     readonly search?: string | undefined;
     readonly page: number;
     readonly pageSize: number;
@@ -62,6 +72,11 @@ export function documentListQuery(filters: DocumentFilters) {
                             Status: filters.status,
                             Kind: filters.kind,
                             SignedThisMonth: filters.signedThisMonth,
+                            CreatedFrom: filters.createdFrom,
+                            CreatedTo: filters.createdTo,
+                            AuthorId: filters.authorId,
+                            UnitId: filters.unitId,
+                            ParticipantId: filters.participantId,
                             Search: filters.search,
                             Page: filters.page,
                             PageSize: filters.pageSize,

@@ -1,0 +1,43 @@
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.Documents.Comments.Services;
+using ODC.Modules.Documents.Documents.Options;
+using ODC.Modules.Documents.Documents.Register.Services;
+using ODC.Modules.Documents.Documents.Views.Services;
+using ODC.Platform.Security;
+
+namespace ODC.Modules.Documents.Documents.Services;
+
+/// <summary>
+/// The services of the document register and of the card's sections: its history, views and comments.
+/// </summary>
+internal static class DocumentCard
+{
+    /// <summary>
+    /// Registers the services and the rate limits.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    public static void AddDocumentCard(this IServiceCollection services)
+    {
+        services.AddScoped<DocumentRegister>();
+        services.AddScoped<DocumentAccess>();
+        services.AddScoped<DocumentActivity>();
+        services.AddScoped<DocumentCommentDesk>();
+
+        services.AddOptions<DocumentCardRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<DocumentCardRateLimitOptions>>(static (options, settings) =>
+        {
+            var limits = settings.Value;
+            options.AddPolicy(DocumentCardRateLimitPolicies.DocumentComments, context => PersonRateLimits.Within(
+                context,
+                DocumentCardRateLimitPolicies.DocumentComments,
+                (limits.DocumentComments, TimeSpan.FromMinutes(1)),
+                (limits.DocumentCommentsPerHour, TimeSpan.FromHours(1))));
+            options.AddPolicy(DocumentCardRateLimitPolicies.DocumentViews, context => PersonRateLimits.Within(
+                context,
+                DocumentCardRateLimitPolicies.DocumentViews,
+                limits.DocumentViews,
+                TimeSpan.FromMinutes(1)));
+        });
+    }
+}

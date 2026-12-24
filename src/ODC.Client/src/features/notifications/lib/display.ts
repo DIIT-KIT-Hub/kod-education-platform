@@ -7,6 +7,7 @@ import {
     FileX2,
     LifeBuoy,
     MessageSquareReply,
+    MessageSquareText,
     MessagesSquare,
     Signature,
     Stamp,
@@ -33,10 +34,11 @@ export const notificationIcons: Record<NotificationKind, LucideIcon> = {
     DocumentToAcknowledge: BookOpenCheck,
     DocumentForInformation: FileText,
     DocumentApproved: FileCheck2,
+    DocumentComment: MessageSquareText,
 };
 
 /**
- * The titles of the notification kinds (the chat and the state change build their own).
+ * The titles of the notification kinds (the chat, the comments and the state change build their own).
  */
 const titles = {
     NewsReply: msg`Відповідь на Ваш коментар`,
@@ -62,6 +64,10 @@ export function notificationTitle(notification: NotificationDto, i18n: I18n): st
     switch (notification.kind) {
         case "ChatMessage":
             return notification.count > 1 ? i18n._(msg`Нові повідомлення: ${notification.count}`) : i18n._(msg`Нове повідомлення`);
+        case "DocumentComment":
+            return notification.count > 1
+                ? i18n._(msg`Нові коментарі до документа: ${notification.count}`)
+                : i18n._(msg`Новий коментар до документа`);
         case "TicketStatusChanged": {
             // Own keys only: a code such as "constructor" must not pick up a member of Object.prototype.
             const code = notification.code;

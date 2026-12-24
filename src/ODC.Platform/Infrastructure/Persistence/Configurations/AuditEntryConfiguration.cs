@@ -29,6 +29,10 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         // The card of an organization reads the platform's entries about it, newest first.
         builder.HasIndex(static e => new { e.EntityId, e.OccurredAt }).HasFilter("entity_type = 'Organization'").HasDatabaseName("ix_audit_entries_organization");
 
+        // The history of a document and the last hour of its downloads read the entries about it. A model name of its own:
+        // without one it would be the index above.
+        builder.HasIndex(static e => new { e.EntityId, e.OccurredAt }, "ix_audit_entries_document").HasFilter("entity_type = 'Document'").HasDatabaseName("ix_audit_entries_document");
+
         // The trace identifier a person reports (the traceId of an answer) finds the entries of that request.
         builder.HasIndex(static e => e.TraceId).HasFilter("trace_id IS NOT NULL");
 

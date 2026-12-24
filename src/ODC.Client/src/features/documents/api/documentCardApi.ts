@@ -1,0 +1,140 @@
+import { queryOptions } from "@tanstack/react-query";
+import { api } from "@/shared/api/client";
+import { unwrap } from "@/shared/api/problem";
+import type { RegisterFormat } from "@/shared/api/schema";
+import { downloadAnswer } from "@/shared/lib/download";
+import type { DocumentFilters } from "@/features/documents/api/documentsApi";
+
+/**
+ * The keys of the sections of a document's card. They begin like every other key of the documents, so a change of the
+ * document (and a live notification about one) reads them again too.
+ */
+export const documentCardKeys = {
+    history: (id: string) => ["documents", "history", id] as const,
+    views: (id: string) => ["documents", "views", id] as const,
+    comments: (id: string) => ["documents", "comments", id] as const,
+};
+
+/**
+ * What happened to a document, the newest first.
+ * @param id The document.
+ * @returns The query.
+ */
+export function documentHistoryQuery(id: string) {
+    return queryOptions({
+        queryKey: documentCardKeys.history(id),
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/{id}/history", { signal, params: { path: { id } } })),
+    });
+}
+
+/**
+ * Who opened a document. The server refuses whoever neither wrote nor manages it: the section is not shown then.
+ * @param id The document.
+ * @returns The query.
+ */
+export function documentViewsQuery(id: string) {
+    return queryOptions({
+        queryKey: documentCardKeys.views(id),
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/{id}/views", { signal, params: { path: { id } } })),
+        meta: { loadErrors: "refusal-is-content" },
+    });
+}
+
+/**
+ * A page of the comments of a document, the newest first. There are no live updates of their own: a reader returning to
+ * the tab sees what others wrote meanwhile.
+ * @param id The document.
+ * @param page The page.
+ * @returns The query.
+ */
+export function documentCommentsQuery(id: string, page: number) {
+    return queryOptions({
+        queryKey: [...documentCardKeys.comments(id), page],
+        queryFn: ({ signal }) =>
+            unwrap(api.GET("/api/v1/documents/{id}/comments", { signal, params: { path: { id }, query: { page } } })),
+        placeholderData: (previous) => previous,
+        staleTime: 0,
+        refetchOnWindowFocus: true,
+    });
+}
+
+/**
+ * The authors and participants of the documents the user sees, by a part of the name.
+ * @param term The text (at least two characters).
+ * @returns The query.
+ */
+export function filterPeopleQuery(term: string) {
+    return queryOptions({
+        queryKey: ["documents", "filter-people", term],
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/filter-people", { signal, params: { query: { term } } })),
+        enabled: term.length >= 2,
+        staleTime: 60_000,
+    });
+}
+
+/**
+ * The person a filter of the register names (their name is not in the view state).
+ * @param personId The person, if the filter is on.
+ * @returns The query.
+ */
+export function filterPersonQuery(personId: string | undefined) {
+    return queryOptions({
+        queryKey: ["documents", "filter-person", personId],
+        queryFn: async ({ signal }) =>
+            (await unwrap(api.GET("/api/v1/documents/filter-people", { signal, params: { query: { personId } } })))[0] ?? null,
+        enabled: personId !== undefined,
+        staleTime: 5 * 60_000,
+    });
+}
+
+/**
+ * The units the user's documents are filed under, with the units above them.
+ */
+export const filterUnitsQuery = queryOptions({
+    queryKey: ["documents", "filter-units"],
+    queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/filter-units", { signal })),
+    staleTime: 5 * 60_000,
+});
+
+/**
+ * Exports what the register shows (every page of it) to a file and saves it.
+ * @param filters The filters and the sorting.
+ * @param format The format.
+ * @returns The name the file was saved under.
+ */
+export function exportDocuments(filters: DocumentFilters, format: RegisterFormat): Promise<string> {
+    return downloadAnswer(
+        api.POST("/api/v1/document-exports", {
+            body: {
+                format,
+                scope: filters.scope,
+                status: filters.status,
+                kind: filters.kind,
+                signedThisMonth: filters.signedThisMonth,
+                createdFrom: filters.createdFrom,
+                createdTo: filters.createdTo,
+                authorId: filters.authorId,
+                unitId: filters.unitId,
+                participantId: filters.participantId,
+                search: filters.search,
+                sortBy: filters.sortBy,
+                descending: filters.descending,
+            },
+            parseAs: "blob",
+        }),
+        `documents.${format.toLowerCase()}`,
+    );
+}
+
+/**
+ * The changes of the card's sections.
+ */
+export const documentCardApi = {
+    recordView: (id: string) => unwrap(api.POST("/api/v1/documents/{id}/views", { params: { path: { id } } })),
+    comment: (id: string, body: string) =>
+        unwrap(api.POST("/api/v1/documents/{id}/comments", { params: { path: { id } }, body: { body } })),
+    editComment: (id: string, commentId: string, body: string) =>
+        unwrap(api.PUT("/api/v1/documents/{id}/comments/{commentId}", { params: { path: { id, commentId } }, body: { body } })),
+    deleteComment: (id: string, commentId: string) =>
+        unwrap(api.DELETE("/api/v1/documents/{id}/comments/{commentId}", { params: { path: { id, commentId } } })),
+};

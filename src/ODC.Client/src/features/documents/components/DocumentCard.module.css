@@ -1,0 +1,115 @@
+/* The sections of a document's card: the history, the views and the comments. */
+.unfold {
+    justify-self: start;
+    margin-top: var(--ds-space-3);
+}
+
+.people {
+    display: grid;
+    gap: var(--ds-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.viewer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ds-space-1) var(--ds-space-4);
+    min-width: 0;
+}
+
+.moments {
+    display: grid;
+    gap: 0.1rem;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+}
+
+.subtitle {
+    margin: var(--ds-space-5) 0 var(--ds-space-3);
+    font-size: var(--ds-fs-md);
+}
+
+.comments {
+    display: grid;
+    gap: var(--ds-space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.comment {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--ds-space-3);
+    border-radius: var(--ds-radius-md);
+    scroll-margin-top: 1.5rem;
+}
+
+/* The comment a notification leads to. */
+.comment:target {
+    outline: 2px solid var(--ds-color-text);
+    outline-offset: var(--ds-space-2);
+}
+
+.pending {
+    opacity: 0.6;
+}
+
+.body {
+    display: grid;
+    gap: var(--ds-space-1);
+    min-width: 0;
+}
+
+.header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--ds-space-2);
+}
+
+.meta {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+}
+
+.text {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-1);
+    margin-inline-start: calc(-1 * var(--ds-space-2));
+}
+
+.form {
+    display: grid;
+    gap: var(--ds-space-2);
+    margin-bottom: var(--ds-space-5);
+}
+
+.input {
+    min-height: 3.5rem;
+}
+
+.formActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--ds-space-2);
+}
+
+.counter {
+    margin-inline-end: auto;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+}

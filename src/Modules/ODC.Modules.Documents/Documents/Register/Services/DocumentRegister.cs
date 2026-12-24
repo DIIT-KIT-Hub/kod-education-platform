@@ -1,0 +1,189 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Queries.ListDocuments;
+using ODC.Modules.Documents.Documents.Services;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Identity;
+using ODC.Platform.Shared.Paging;
+using ODC.Platform.Shared.Text;
+using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
+
+namespace ODC.Modules.Documents.Documents.Register.Services;
+
+/// <summary>
+/// Filters and sorts the document register, for the list and its export alike (scoped). The filters only narrow what
+/// <see cref="DocumentVisibility"/> shows, and a document being corrected is found, filtered and sorted for its signers by
+/// what they were sent (review R2-C02).
+/// </summary>
+/// <param name="db">The organization's database.</param>
+/// <param name="catalog">The shared catalogs (the hierarchy of the units).</param>
+/// <param name="currentUser">The current user.</param>
+/// <param name="visibility">Which documents the user sees.</param>
+/// <param name="timeProvider">The clock.</param>
+internal sealed class DocumentRegister(
+    OrganizationDbContext db,
+    Catalog catalog,
+    ICurrentUser currentUser,
+    DocumentVisibility visibility,
+    TimeProvider timeProvider)
+{
+    /// <summary>
+    /// The earliest day a filter goes by; an earlier one is the same as none (nothing is older, and the arithmetic of the
+    /// time zone stays far from the ends of the calendar).
+    /// </summary>
+    private static readonly DateOnly EarliestDay = new(2000, 1, 1);
+
+    /// <summary>
+    /// The latest day a filter goes by; a later one is the same as none.
+    /// </summary>
+    private static readonly DateOnly LatestDay = new(2200, 1, 1);
+
+    /// <summary>
+    /// The refusal of a filter or an export a guest asks for: they see only the documents sent to them.
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error NotForGuests() => Error.Forbidden(Texts.T("Ця дія доступна лише працівникам організації."));
+
+    /// <summary>
+    /// Finds the documents of a request.
+    /// </summary>
+    /// <param name="request">The scope, the filters and the sorting (the paging is the caller's).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The documents, or the refusal.</returns>
+    public async Task<Result<DocumentRegisterRows>> FindAsync(ListDocumentsQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (currentUser.Id is not { } me)
+        {
+            return Error.Unauthorized();
+        }
+
+        // The people and the units of the organization are nothing a guest may ask about, not even by the number of rows an
+        // identifier leaves.
+        if (visibility.IsGuest && (request.AuthorId is not null || request.UnitId is not null || request.ParticipantId is not null))
+        {
+            return NotForGuests();
+        }
+
+        // Every section is a part of what the user sees: a former member who came back as a guest finds none of the
+        // documents they authored or signed while they worked here (review R2-T01).
+        var documents = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking(), cancellationToken);
+        var withheld = await visibility.GetWithheldAsync(cancellationToken);
+        documents = InScope(documents, request, me);
+        documents = CreatedWithin(documents, request.CreatedFrom, request.CreatedTo);
+        if (request.Kind is { } kind)
+        {
+            documents = documents.Where(d => (d.Kind == kind && !withheld.Contains(d.Id)) || (d.SentVersion!.Kind == kind && withheld.Contains(d.Id)));
+        }
+
+        if (request.AuthorId is { } author)
+        {
+            documents = documents.Where(d => d.AuthorId == author);
+        }
+
+        if (request.UnitId is { } unit)
+        {
+            var hierarchy = await UnitHierarchy.LoadAsync(db, catalog, cancellationToken);
+            var units = hierarchy.WithDescendants([unit]).ToList();
+            documents = documents.Where(d => (units.Contains(d.OrganizationUnitId) && !withheld.Contains(d.Id)) || (units.Contains(d.SentVersion!.OrganizationUnitId) && withheld.Contains(d.Id)));
+        }
+
+        if (request.ParticipantId is { } participant)
+        {
+            var routes = db.DocumentSigners.Where(s => s.UserId == participant).Select(static s => s.DocumentId);
+            var sent = db.SentVersions.Where(v => v.Signers.Any(s => s.UserId == participant)).Select(static v => v.DocumentId);
+            documents = documents.Where(d => (routes.Contains(d.Id) && !withheld.Contains(d.Id)) || (sent.Contains(d.Id) && withheld.Contains(d.Id)));
+        }
+
+        if (request.Search is { } search)
+        {
+            var pattern = SearchPattern.Containing(search);
+            documents = await visibility.SeesEverythingAsync(cancellationToken)
+                ? documents.Where(d => EF.Functions.ILike(d.Title, pattern) || EF.Functions.ILike(d.RegistrationNumber, pattern))
+                : documents.Where(d => EF.Functions.ILike(d.RegistrationNumber, pattern)
+                    || (EF.Functions.ILike(d.Title, pattern) && !withheld.Contains(d.Id))
+                    || (EF.Functions.ILike(d.SentVersion!.Title, pattern) && withheld.Contains(d.Id)));
+        }
+
+        var sorted = (request.SortBy switch
+        {
+            "number" => documents.OrderByDirection(static d => d.RegistrationNumber, request.IsDescending),
+            "title" => documents.OrderByDirection(d => withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title, request.IsDescending),
+            "status" => documents.OrderByDirection(static d => d.Status, request.IsDescending),
+            "created" => documents.OrderByDirection(static d => d.CreatedAt, request.IsDescending),
+            _ => documents.OrderByDescending(static d => d.CreatedAt),
+        }).ThenById();
+        return new DocumentRegisterRows(sorted, withheld);
+    }
+
+    /// <summary>
+    /// Restricts the documents to those registered on the given Kyiv days.
+    /// </summary>
+    /// <param name="documents">The documents.</param>
+    /// <param name="from">The first day.</param>
+    /// <param name="to">The last day (it belongs to the period).</param>
+    /// <returns>The restricted query.</returns>
+    private static IQueryable<Document> CreatedWithin(IQueryable<Document> documents, DateOnly? from, DateOnly? to)
+    {
+        if (from is { } first && first > EarliestDay)
+        {
+            var start = KyivTime.StartOfDay(first > LatestDay ? LatestDay : first);
+            documents = documents.Where(d => d.CreatedAt >= start);
+        }
+
+        if (to is { } last && last < LatestDay)
+        {
+            var end = KyivTime.StartOfDay((last < EarliestDay ? EarliestDay : last).AddDays(1));
+            documents = documents.Where(d => d.CreatedAt < end);
+        }
+
+        return documents;
+    }
+
+    /// <summary>
+    /// Restricts the documents to a section of the register, a state and those the user signed this month.
+    /// </summary>
+    /// <param name="documents">The documents the user sees.</param>
+    /// <param name="request">The request.</param>
+    /// <param name="me">The current user.</param>
+    /// <returns>The restricted query.</returns>
+    private IQueryable<Document> InScope(IQueryable<Document> documents, ListDocumentsQuery request, Guid me)
+    {
+        documents = request.Scope switch
+        {
+            DocumentScope.AwaitingMe => documents.Where(d =>
+                d.Status == DocumentStatus.InSigning
+                && d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Pending && s.Role != ParticipantRole.Inform
+                    && !d.Signers.Any(o => o.Status == SignerStatus.Pending && o.Role != ParticipantRole.Inform && o.Stage < s.Stage))),
+            DocumentScope.Authored => documents.Where(d => d.AuthorId == me),
+            DocumentScope.Involved => documents.Where(d => d.Signers.Any(s => s.UserId == me)),
+            DocumentScope.SignedByMe => documents.Where(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed)),
+            DocumentScope.Archive => documents.Where(static d => d.Status == DocumentStatus.Archived),
+            _ => documents,
+        };
+
+        // The archive is a section of its own: a working list leaves its documents out, unless they are asked for by
+        // their state or counted among those signed this month (the home page counts every signature).
+        if (request.Scope != DocumentScope.Archive && request.Status != DocumentStatus.Archived && request.SignedThisMonth != true)
+        {
+            documents = documents.Where(static d => d.Status != DocumentStatus.Archived);
+        }
+
+        if (request.Status is { } status)
+        {
+            documents = documents.Where(d => d.Status == status);
+        }
+
+        if (request.SignedThisMonth == true)
+        {
+            var monthStart = KyivTime.StartOfMonth(timeProvider.GetUtcNow());
+            documents = documents.Where(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart));
+        }
+
+        return documents;
+    }
+}

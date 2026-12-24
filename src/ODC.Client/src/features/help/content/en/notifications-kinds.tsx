@@ -45,6 +45,11 @@ export function Content() {
                     <td>To the document</td>
                 </tr>
                 <tr>
+                    <th scope="row">New comment on a document</th>
+                    <td>The document's author and the people on the route, except the writer</td>
+                    <td>To the comment</td>
+                </tr>
+                <tr>
                     <th scope="row">New message</th>
                     <td>Members of the chat, except the sender</td>
                     <td>To the chat</td>
@@ -85,6 +90,7 @@ export function Content() {
                     when the earlier ones are complete.
                 </li>
                 <li>Unread messages of one chat are gathered into one notification with their number.</li>
+                <li>Unread comments on one document are gathered into one notification too.</li>
             </ul>
             <h2>How you notice them</h2>
             <p>

@@ -61,6 +61,10 @@ export function Content() {
                 <li>by the current month — only on the “Signed by me” tab.</li>
             </ul>
             <p>
+                Click <Ui>More filters</Ui> to choose the dates, the author, the unit and a person on the route. Learn more:{" "}
+                <Ref to="documents-filters" />.
+            </p>
+            <p>
                 To see the whole list again, click <Ui>Clear filters</Ui>. This button clears the search too.
             </p>
 
@@ -88,7 +92,7 @@ export function Content() {
                 If the document isn't anywhere, you may not have access to it. Learn more: <Ref to="documents-visibility" />.
             </p>
 
-            <Related topics={["documents-lifecycle", "documents-card", "documents-create"]} />
+            <Related topics={["documents-filters", "documents-lifecycle", "documents-card"]} />
         </>
     );
 }

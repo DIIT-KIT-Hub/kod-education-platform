@@ -188,6 +188,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: [],
             },
             {
+                id: "documents-filters",
+                title: msg({ message: "Фільтри та експорт реєстру", context: "help" }),
+                summary: msg({ message: "Як відібрати документи за датою, автором, підрозділом чи людиною та зберегти список у файл.", context: "help" }),
+                permissions: [],
+            },
+            {
                 id: "documents-lifecycle",
                 title: msg({ message: "Статуси документа", context: "help" }),
                 summary: msg({ message: "Що означає кожен статус і що можна зробити далі.", context: "help" }),
@@ -215,6 +221,18 @@ export const helpChapters: readonly HelpChapter[] = [
                 id: "documents-card",
                 title: msg({ message: "Сторінка документа", context: "help" }),
                 summary: msg({ message: "Реквізити, файл, маршрут і підписи в одному місці.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "documents-comments",
+                title: msg({ message: "Коментарі до документа", context: "help" }),
+                summary: msg({ message: "Як обговорити документ і хто бачить написане.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "documents-history",
+                title: msg({ message: "Історія та перегляди документа", context: "help" }),
+                summary: msg({ message: "Що відбувалося з документом, хто його відкривав і завантажував.", context: "help" }),
                 permissions: [],
             },
             {
