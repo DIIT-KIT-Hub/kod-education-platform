@@ -144,7 +144,7 @@ describe("OrganizationPage", () => {
         expect(within(await cardOf("База даних і файли")).getByText("odc_org_org")).toBeInTheDocument();
         expect(within(await cardOf("База даних і файли")).getByText(/актуальна/)).toBeInTheDocument();
         expect(within(await cardOf("Адміністратори")).getByText("Поліщук Оксана Василівна")).toBeInTheDocument();
-        expect(within(await cardOf("Документи за статусом")).getByText("На підписанні").nextElementSibling).toHaveTextContent("2");
+        expect(within(await cardOf("Документи за статусом")).getByText("На розгляді").nextElementSibling).toHaveTextContent("2");
         expect(within(await cardOf("Останні події")).getByText("Призупинено організацію", { exact: false })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Призупинити" })).toBeInTheDocument();
     });

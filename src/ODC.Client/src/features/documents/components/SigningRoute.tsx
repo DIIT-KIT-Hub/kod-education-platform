@@ -1,13 +1,14 @@
-import { useLingui } from "@lingui/react/macro";
-import { Ban, Check, Hourglass, Users, X, type LucideIcon } from "lucide-react";
+import { Plural, useLingui } from "@lingui/react/macro";
+import { BadgeCheck, Ban, BookOpenCheck, Hourglass, MessageSquareText, Send, Stamp, Users, X, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
-import type { DocumentDetailsDto, DocumentSignerItemDto, SignerStatus } from "@/shared/api/schema";
-import { signerStatusNames, signingModeNames } from "@/shared/i18n/display";
+import type { DocumentDetailsDto, DocumentParticipantDto, DocumentStageDto, ParticipantRole, SignerStatus } from "@/shared/api/schema";
+import { participantDecisionNames, participantRoleNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import { matchesWords, pageOf } from "@/shared/lib/pagedList";
 import { revealTop } from "@/shared/lib/reveal";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
+import { Badge } from "@/shared/ui/Badge";
 import { Card } from "@/shared/ui/Card";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Icon } from "@/shared/ui/Icon";
@@ -15,17 +16,79 @@ import { Pager } from "@/shared/ui/Pager";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Timeline, TimelineItem, type TimelineState } from "@/shared/ui/Timeline";
+import { isBlocking } from "@/features/documents/lib/route";
 import styles from "./SigningRoute.module.css";
 
-/** How many signers the route shows at once. */
+/** How many people the route shows at once. */
 const pageSize = 10;
 
-/** The marks of the signers of a parallel route, whose numbers would show an order that does not exist. */
-const signerIcons: Record<SignerStatus, LucideIcon> = { Pending: Hourglass, Signed: Check, Rejected: X };
+/** The marks of what the participants did: the people of a stage have no order, so no numbers. */
+const decisionIcons: Record<SignerStatus, LucideIcon> = {
+    Pending: Hourglass,
+    Signed: BadgeCheck,
+    Rejected: X,
+    Approved: Stamp,
+    Acknowledged: BookOpenCheck,
+    Informed: Send,
+};
 
 /**
- * The signing route of a document: who signs, in which order and what each has done. A long route is read page by page
- * and searched by name; it opens where the document stands now (whoever refused it, else the first it waits for).
+ * A participant with the stage they stand on.
+ */
+interface Step {
+    /** The stage. */
+    readonly stage: DocumentStageDto;
+    /** The person. */
+    readonly participant: DocumentParticipantDto;
+}
+
+/**
+ * Whether the document waits for this person now.
+ * @param step The person on their stage.
+ * @returns True while their stage is open and they have not acted.
+ */
+function isAwaited({ stage, participant }: Step): boolean {
+    return stage.isCurrent && participant.status === "Pending" && isBlocking(participant.role);
+}
+
+/**
+ * The state of a person on the timeline.
+ * @param step The person on their stage.
+ * @returns The state.
+ */
+function stateOf(step: Step): TimelineState {
+    switch (step.participant.status) {
+        case "Pending":
+            return isAwaited(step) ? "current" : "pending";
+        case "Rejected":
+            return "failed";
+        default:
+            return "done";
+    }
+}
+
+/**
+ * The people of a page with their stages again.
+ * @param steps The people in route order.
+ * @returns The stages of the page.
+ */
+function byStage(steps: readonly Step[]): { readonly stage: DocumentStageDto; readonly steps: Step[] }[] {
+    const groups: { readonly stage: DocumentStageDto; readonly steps: Step[] }[] = [];
+    for (const step of steps) {
+        const last = groups.at(-1);
+        if (last?.stage.number === step.stage.number) {
+            last.steps.push(step);
+        } else {
+            groups.push({ stage: step.stage, steps: [step] });
+        }
+    }
+
+    return groups;
+}
+
+/**
+ * The route of a document by stages: who takes part, what is asked of them and what each has done. A long route is read
+ * page by page and searched by name; it opens where the document stands now (whoever refused it, else the first it waits for).
  * @param props The document.
  * @returns The card.
  */
@@ -35,65 +98,104 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
     const [term, setTerm] = useState("");
     // Null until the person turns a page: the route follows the document then.
     const [chosen, setChosen] = useState<number | null>(null);
-    const { signers } = document;
-    const parallel = document.signingMode === "Parallel";
+    const stagesCount = document.stages.length;
+    const steps: Step[] = document.stages.flatMap((stage) => stage.participants.map((participant) => ({ stage, participant })));
+    const asked = steps.filter((step) => isBlocking(step.participant.role));
+    const askedCount = asked.length;
+    const doneCount = asked.filter((step) => stateOf(step) === "done").length;
     const rejected = document.status === "Rejected";
-    const signedCount = signers.filter((signer) => signer.status === "Signed").length;
-    const signersCount = signers.length;
 
     /**
-     * Whether the document waits for this signer now: anyone who has not signed, or only the next one of a sequential route.
-     * @param signer The signer.
-     * @returns True on their turn.
-     */
-    const isTurnOf = (signer: DocumentSignerItemDto): boolean =>
-        document.status === "InSigning" &&
-        signer.status === "Pending" &&
-        (parallel || !signers.some((other) => other.status === "Pending" && other.order < signer.order));
-
-    /**
-     * The state of a signer on the timeline.
-     * @param signer The signer.
-     * @returns The state.
-     */
-    const stateOf = (signer: DocumentSignerItemDto): TimelineState =>
-        signer.status === "Signed" ? "done" : signer.status === "Rejected" ? "failed" : isTurnOf(signer) ? "current" : "pending";
-
-    /**
-     * What a signer did, or what the document waits for from them.
-     * @param signer The signer.
+     * What is asked of a person now.
+     * @param role Their role.
      * @returns The text.
      */
-    const statusOf = (signer: DocumentSignerItemDto): string => {
-        if (signer.status !== "Pending") {
-            return t(signerStatusNames[signer.status]);
-        }
+    const awaitedOf = (role: ParticipantRole): string =>
+        role === "Sign" ? t`Очікується підпис` : role === "Approve" ? t`Очікується погодження` : t`Очікується ознайомлення`;
 
-        switch (document.status) {
-            case "InSigning":
-                return isTurnOf(signer) ? t`Очікується підпис` : t`Очікує своєї черги`;
-            case "Draft":
-                return t`Ще не надіслано`;
-            default:
+    /**
+     * What a person had no time to do before the route stopped.
+     * @param role Their role.
+     * @returns The text.
+     */
+    const missedOf = (role: ParticipantRole): string => {
+        switch (role) {
+            case "Sign":
                 return t`Не підписано`;
+            case "Approve":
+                return t`Не погоджено`;
+            case "Acknowledge":
+                return t`Не ознайомлено`;
+            default:
+                return t`Копію не надіслано`;
         }
     };
 
-    const found = term ? signers.filter((signer) => matchesWords(`${signer.fullName} ${signer.position ?? ""}`, term)) : signers;
-    const standing = term ? 0 : signers.findIndex((signer) => signer.status === "Rejected" || isTurnOf(signer));
+    /**
+     * What the document waits for from a person, or did not get.
+     * @param step The person on their stage.
+     * @returns The text.
+     */
+    const statusOf = (step: Step): string => {
+        const { role, status } = step.participant;
+        if (status !== "Pending") {
+            return t(participantDecisionNames[status]);
+        }
+
+        if (document.status === "Draft") {
+            return t`Ще не надіслано`;
+        }
+
+        if (document.status === "InSigning" && !isAwaited(step)) {
+            return role === "Inform" ? t`Отримає копію, коли відкриється етап` : t`Очікує своєї черги`;
+        }
+
+        return document.status === "InSigning" ? awaitedOf(role) : missedOf(role);
+    };
+
+    /**
+     * Where a stage stands.
+     * @param stage The stage.
+     * @returns The badge, or nothing while the document is not on its route.
+     */
+    const stageBadge = (stage: DocumentStageDto) => {
+        if (stage.isCurrent) {
+            return (
+                <Badge tone="inverse" dot>
+                    {t`Зараз`}
+                </Badge>
+            );
+        }
+
+        const done = document.status !== "Draft" && stage.participants.every((participant) => participant.status !== "Pending" && participant.status !== "Rejected");
+        return done && <Badge tone="outline">{t`Завершено`}</Badge>;
+    };
+
+    const found = term
+        ? steps.filter(({ participant }) => matchesWords(`${participant.fullName} ${participant.position ?? ""}`, term))
+        : steps;
+    const standing = term ? 0 : steps.findIndex((step) => step.participant.status === "Rejected" || isAwaited(step));
     const shown = pageOf(found, chosen ?? Math.floor(Math.max(standing, 0) / pageSize) + 1, pageSize);
 
     return (
         <Card
             ref={card}
-            title={t`Маршрут підписання`}
+            title={t`Маршрут документа`}
             subtitle={
-                document.status === "Draft" || signersCount === 0
-                    ? t(signingModeNames[document.signingMode])
-                    : `${t(signingModeNames[document.signingMode])} · ${t`підписали ${signedCount} з ${signersCount}`}`
+                steps.length > 0 && (
+                    <>
+                        {stagesCount > 1 ? (
+                            <Plural value={stagesCount} one="# етап" few="# етапи" many="# етапів" other="# етапу" />
+                        ) : (
+                            steps.length > 1 && t`у будь-якому порядку`
+                        )}
+                        {document.status !== "Draft" && steps.length > 1 && " · "}
+                        {document.status !== "Draft" && t`виконано ${doneCount} з ${askedCount}`}
+                    </>
+                )
             }
         >
-            {signersCount > pageSize && (
+            {steps.length > pageSize && (
                 <div className={styles.search}>
                     <SearchInput
                         value={term}
@@ -105,38 +207,70 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
                     />
                 </div>
             )}
-            {signersCount === 0 ? (
+            {steps.length === 0 ? (
                 <EmptyState
                     icon={Users}
-                    title={t`Підписантів не додано`}
-                    text={document.actions.canEdit ? t`Відредагуйте документ, щоб додати їх і надіслати його на підпис.` : undefined}
+                    title={t`Учасників не додано`}
+                    text={document.actions.canEdit ? t`Відредагуйте документ, щоб додати їх і надіслати його за маршрутом.` : undefined}
                 />
             ) : found.length === 0 ? (
                 <p className={layout.muted} role="status">
                     {t`Нікого не знайдено`}
                 </p>
             ) : (
-                <Timeline unordered={parallel}>
-                    {shown.items.map((signer) => (
-                        <TimelineItem
-                            key={signer.userId}
-                            state={stateOf(signer)}
-                            marker={parallel ? <Icon icon={signerIcons[signer.status]} size="sm" /> : signer.order}
-                        >
-                            <PersonName name={signer.fullName} photoId={signer.photoId} meta={signer.position ?? undefined} />
-                            <span className={[layout.textSm, layout.muted].join(" ")}>
-                                {statusOf(signer)}
-                                {signer.decidedAt && ` · ${formatDateTime(signer.decidedAt)}`}
-                            </span>
-                            {/* While the document is rejected, the reason stands at the top of the card. */}
-                            {signer.comment && !rejected && (
-                                <Alert tone="outline" icon={Ban}>
-                                    {signer.comment}
-                                </Alert>
-                            )}
-                        </TimelineItem>
-                    ))}
-                </Timeline>
+                <ol className={styles.stages}>
+                    {byStage(shown.items).map(({ stage, steps: people }) => {
+                        const number = stage.number;
+                        return (
+                            <li
+                                key={number}
+                                className={styles.stage}
+                                data-framed={stagesCount > 1 || undefined}
+                                data-current={(stagesCount > 1 && stage.isCurrent) || undefined}
+                                aria-current={stage.isCurrent ? "step" : undefined}
+                            >
+                                {/* A single stage has no order to tell. */}
+                                {stagesCount > 1 && (
+                                    <div className={styles.head}>
+                                        <h3 className={styles.title}>{t`Етап ${number}`}</h3>
+                                        {stageBadge(stage)}
+                                    </div>
+                                )}
+                                <Timeline unordered>
+                                    {people.map((step) => {
+                                        const { participant } = step;
+                                        return (
+                                            <TimelineItem
+                                                key={participant.userId}
+                                                state={stateOf(step)}
+                                                marker={<Icon icon={decisionIcons[participant.status]} size="sm" />}
+                                            >
+                                                <PersonName
+                                                    name={participant.fullName}
+                                                    photoId={participant.photoId}
+                                                    meta={participant.position ?? undefined}
+                                                />
+                                                <span className={[layout.textSm, layout.muted].join(" ")}>
+                                                    {`${t(participantRoleNames[participant.role])} · ${statusOf(step)}`}
+                                                    {participant.decidedAt && ` · ${formatDateTime(participant.decidedAt)}`}
+                                                </span>
+                                                {/* While the document is rejected, the reason stands at the top of the card. */}
+                                                {participant.comment && !(rejected && participant.status === "Rejected") && (
+                                                    <Alert
+                                                        tone="outline"
+                                                        icon={participant.status === "Rejected" ? Ban : MessageSquareText}
+                                                    >
+                                                        <p className={styles.comment}>{participant.comment}</p>
+                                                    </Alert>
+                                                )}
+                                            </TimelineItem>
+                                        );
+                                    })}
+                                </Timeline>
+                            </li>
+                        );
+                    })}
+                </ol>
             )}
             <Pager
                 page={shown.page}

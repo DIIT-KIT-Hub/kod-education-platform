@@ -1,4 +1,4 @@
-/* The small line: photos on a track (sequential) or laid over each other (parallel). */
+/* The small line: the stages on a track, the photos of one stage laid over each other. */
 .line {
     --_track: 0.75rem;
     display: inline-flex;
@@ -6,25 +6,26 @@
     flex: none;
 }
 
+.station,
 .stop {
     display: inline-flex;
     align-items: center;
     flex: none;
 }
 
-.line[data-mode="Sequential"] > .stop + .stop::before {
+.station + .station::before {
     content: "";
     width: var(--_track);
     height: 2px;
     background: var(--ds-color-text);
 }
 
-.line[data-mode="Parallel"] > .stop + .stop {
+.stop + .stop {
     margin-inline-start: -0.25rem;
 }
 
 /* The ring of the surface under the line parts the photos that overlap. */
-.line[data-mode="Parallel"] > .stop > * {
+.stop:not(:only-child) > * {
     box-shadow: 0 0 0 2px var(--_ground, var(--ds-color-surface));
 }
 
@@ -43,66 +44,77 @@
     font-weight: 750;
 }
 
-/* A person who may not sign now: a stop the line passes by. */
+/* A person who may not take part now: a stop the line passes by. */
 .stop[data-closed] > *,
 .named[data-closed] > :first-child {
     filter: grayscale(1);
     opacity: 0.45;
 }
 
-/* The large line: every stop has its name under it, and the track runs behind the photos to the next one. */
-.stops {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
-    row-gap: var(--ds-space-4);
+/* The large line: a sheet for every stage, one after another as far as the row reaches. */
+.stages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-3);
     margin: 0;
     padding: 0;
-    overflow: hidden;
     list-style: none;
 }
 
-/* With room a surname and its initial stay on one line. */
-@container (min-width: 44rem) {
-    .stops {
-        grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-    }
+.stage,
+.others {
+    display: grid;
+    align-content: start;
+    gap: var(--ds-space-2);
+    max-width: 100%;
+    min-width: 0;
+    padding: var(--ds-space-3);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+}
+
+.others {
+    align-content: center;
+    justify-items: center;
+}
+
+.stageName {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+    font-weight: 700;
+}
+
+.people {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-3) var(--ds-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
 .named {
-    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+    min-width: 0;
+}
+
+.about {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: start;
-    align-content: start;
-    gap: var(--ds-space-1);
-}
-
-.named > .more {
-    min-width: 2.5rem;
-    height: 2.5rem;
-    border-radius: 1.25rem;
-    font-size: var(--ds-fs-sm);
-}
-
-/* From the edge of a photo to the edge of the next one, so the line never shows through a faded photo. */
-.stops[data-mode="Sequential"] > .named:not(:last-child)::after {
-    content: "";
-    position: absolute;
-    top: calc(1.25rem - 1px);
-    left: 2.5rem;
-    width: calc(100% - 2.5rem);
-    height: 2px;
-    background: var(--ds-color-text);
+    min-width: 0;
 }
 
 .name {
-    box-sizing: border-box;
-    max-width: 100%;
-    padding-inline-end: var(--ds-space-1);
     font-size: var(--ds-fs-sm);
     font-weight: 650;
     line-height: 1.3;
     overflow-wrap: anywhere;
+}
+
+.role {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
 }
 
 .closed {

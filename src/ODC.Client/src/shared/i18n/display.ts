@@ -7,11 +7,11 @@ import type {
     DocumentStatus,
     OrganizationCreationStep,
     OrganizationState,
+    ParticipantRole,
     ReactionKind,
     SignatureCheck,
     SignaturePackaging,
     SignerStatus,
-    SigningMode,
     TicketCategory,
     TicketPriority,
     TicketStatus,
@@ -88,27 +88,32 @@ export const ticketStatusNames: Record<TicketStatus, MessageDescriptor> = {
  */
 export const documentStatusNames: Record<DocumentStatus, MessageDescriptor> = {
     Draft: msg`Чернетка`,
-    InSigning: msg`На підписанні`,
+    InSigning: msg`На розгляді`,
     Signed: msg`Підписано`,
     Rejected: msg`Відхилено`,
     Archived: msg`В архіві`,
+    Approved: msg`Погоджено`,
 };
 
 /**
- * The states of a signer on a route.
+ * What a participant of a route has done.
  */
-export const signerStatusNames: Record<SignerStatus, MessageDescriptor> = {
-    Pending: msg`Очікується підпис`,
+export const participantDecisionNames: Record<Exclude<SignerStatus, "Pending">, MessageDescriptor> = {
     Signed: msg`Підписано`,
     Rejected: msg`Відмова`,
+    Approved: msg`Погоджено`,
+    Acknowledged: msg`Ознайомлено`,
+    Informed: msg`Копію надіслано`,
 };
 
 /**
- * The orders of signing.
+ * What a route asks of a participant.
  */
-export const signingModeNames: Record<SigningMode, MessageDescriptor> = {
-    Sequential: msg`Послідовно`,
-    Parallel: msg`Паралельно`,
+export const participantRoleNames: Record<ParticipantRole, MessageDescriptor> = {
+    Sign: msg({ message: "Підписує", context: "participant-role" }),
+    Approve: msg({ message: "Погоджує", context: "participant-role" }),
+    Acknowledge: msg({ message: "Ознайомлюється", context: "participant-role" }),
+    Inform: msg({ message: "Отримує копію", context: "participant-role" }),
 };
 
 /**
@@ -264,6 +269,9 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.withdrawn": msg({ message: "Документ відкликано", context: "audit" }),
     "documents.signed": msg({ message: "Документ підписано", context: "audit" }),
     "documents.rejected": msg({ message: "Відмова в підписанні", context: "audit" }),
+    "documents.approved": msg({ message: "Документ погоджено", context: "audit" }),
+    "documents.approval-declined": msg({ message: "Відмова в погодженні", context: "audit" }),
+    "documents.acknowledged": msg({ message: "Ознайомлення з документом підтверджено", context: "audit" }),
     "documents.archived": msg({ message: "Документ архівовано", context: "audit" }),
     "documents.restored": msg({ message: "Документ повернуто з архіву", context: "audit" }),
     "documents.deleted": msg({ message: "Документ видалено", context: "audit" }),

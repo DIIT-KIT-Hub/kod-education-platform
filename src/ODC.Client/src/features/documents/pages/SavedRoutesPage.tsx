@@ -89,7 +89,7 @@ export function SavedRoutesPage() {
         <>
             <PageHeader
                 title={t`Збережені маршрути`}
-                subtitle={t`Підписанти, яких Ви додаєте до документів разом. Оберіть маршрут — і документ одразу матиме їх усіх.`}
+                subtitle={t`Люди, яких Ви додаєте до документів разом. Оберіть маршрут — і документ одразу матиме всі його етапи.`}
                 breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t`Збережені маршрути` }]}
                 actions={!none && create}
             />
@@ -125,8 +125,8 @@ export function SavedRoutesPage() {
                                 title={base ? t`Базових маршрутів ще немає` : t`Збережених маршрутів ще немає`}
                                 text={
                                     base
-                                        ? t`Додайте ті, за якими в організації підписують найчастіше: працівникам не доведеться щоразу шукати підписантів.`
-                                        : t`Створіть маршрут тут або збережіть його просто з документа, коли додасте підписантів.`
+                                        ? t`Додайте ті, якими в організації користуються найчастіше: працівникам не доведеться щоразу шукати учасників.`
+                                        : t`Створіть маршрут тут або збережіть його просто з документа, коли додасте учасників.`
                                 }
                             >
                                 {create}
@@ -134,7 +134,7 @@ export function SavedRoutesPage() {
                         </Card>
                     ) : (
                         <div className={layout.row}>
-                            <SearchInput value={search} placeholder={t`Назва маршруту або прізвище підписанта`} onSearch={find} />
+                            <SearchInput value={search} placeholder={t`Назва маршруту або прізвище учасника`} onSearch={find} />
                         </div>
                     )}
                     {!none && shown.totalCount === 0 && (
@@ -214,7 +214,7 @@ function RouteCard({ route }: { readonly route: SavedRouteDto }) {
                     </p>
                 </div>
                 <div className={styles.line}>
-                    <RouteStops signers={route.signers} mode={route.signingMode} />
+                    <RouteStops stages={route.stages.map((stage) => stage.participants)} />
                 </div>
                 <div className={styles.tools}>
                     <ButtonLink to={`/documents/new?route=${route.id}`} variant="secondary" size="sm" icon={FilePlus}>

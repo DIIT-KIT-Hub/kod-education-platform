@@ -42,7 +42,7 @@ interface RouteOptionProps {
 }
 
 /**
- * A saved route as one button: its name, its people on a line and how they sign.
+ * A saved route as one button: its name, its people on a line and in how many stages they act.
  * @param props The props.
  * @returns The button.
  */
@@ -53,7 +53,7 @@ function RouteOption({ route, onChoose }: RouteOptionProps) {
         <button type="button" className={styles.option} onClick={() => onChoose(route)}>
             <span className={styles.optionName}>{route.name}</span>
             <span className={styles.optionBody}>
-                <RouteLine signers={route.signers} mode={route.signingMode} />
+                <RouteLine stages={route.stages.map((stage) => stage.participants)} />
                 <span className={[layout.textSm, layout.muted].join(" ")}>
                     <RouteSummary route={route} />
                 </span>
@@ -61,7 +61,7 @@ function RouteOption({ route, onChoose }: RouteOptionProps) {
             {missing > 0 && (
                 <span className={styles.warning}>
                     <Icon icon={TriangleAlert} size="sm" />
-                    {t`Не можуть підписувати: ${missing}`}
+                    {t`Не можуть взяти участь: ${missing}`}
                 </span>
             )}
         </button>
@@ -114,7 +114,7 @@ function RouteGroups({ base, own, wide = false, onChoose }: RouteGroupsProps) {
 export interface SavedRouteChoiceProps {
     /** The routes the person may use: the base ones of the organization first, then their own. */
     readonly routes: readonly SavedRouteDto[];
-    /** Whether the form already has signers: the first routes are then behind one button. */
+    /** Whether the form already has people: the first routes are then behind one button. */
     readonly compact: boolean;
     /** Called with the chosen route. */
     readonly onApply: (route: SavedRouteDto) => void;
@@ -122,7 +122,7 @@ export interface SavedRouteChoiceProps {
 
 /**
  * The saved routes in the form of a document. While the route is empty the first ones stand there, one press away: the base
- * routes the organization offers to everyone, then the person's own; the rest, or all of them once the form has signers, open in a dialog with a search.
+ * routes the organization offers to everyone, then the person's own; the rest, or all of them once the form has people, open in a dialog with a search.
  * @param props The props.
  * @returns The choice, or nothing without routes.
  */
@@ -177,15 +177,15 @@ export function SavedRouteChoice({ routes, compact, onApply }: SavedRouteChoiceP
                 title={t`Збережені маршрути`}
                 description={
                     compact
-                        ? t`Обраний маршрут замінить підписантів у документі. Попередній список можна буде повернути.`
-                        : t`Підписанти та їхній порядок з'являться в документі. Там їх можна змінити.`
+                        ? t`Обраний маршрут замінить той, що є в документі. Попередній можна буде повернути.`
+                        : t`Етапи та їхні учасники з'являться в документі. Там їх можна змінити.`
                 }
             >
                 {open && (
                     <div className={layout.stack}>
                         {count >= searchFrom && (
                             <div className={layout.row}>
-                                <SearchInput value={term} placeholder={t`Назва маршруту або прізвище підписанта`} onSearch={setTerm} />
+                                <SearchInput value={term} placeholder={t`Назва маршруту або прізвище учасника`} onSearch={setTerm} />
                             </div>
                         )}
                         {found.length === 0 && (
@@ -239,7 +239,7 @@ export function AppliedRoute({ route, changed, focus, onUndo, onUpdate }: Applie
     const [busy, setBusy] = useState(false);
     const missing = missingOf(route);
     const nobodyKnown = t`обліковий запис недоступний`;
-    const names = missing.map((signer) => signer.fullName ?? nobodyKnown).join(", ");
+    const names = missing.map((person) => person.fullName ?? nobodyKnown).join(", ");
 
     useEffect(() => {
         if (!focus) {
@@ -286,7 +286,7 @@ export function AppliedRoute({ route, changed, focus, onUndo, onUpdate }: Applie
             </div>
             {missing.length > 0 && (
                 <Alert tone="outline" icon={TriangleAlert} title={t`Додано не всіх`}>
-                    {t`Зараз не можуть підписувати документи: ${names}. За потреби додайте замість них інших людей.`}
+                    {t`Зараз не можуть взяти участь у маршруті: ${names}. За потреби додайте замість них інших людей.`}
                 </Alert>
             )}
         </>
@@ -324,7 +324,7 @@ export function SaveRouteDialog({ open, onClose, draft, routes, onSaved }: SaveR
             onClose={onClose}
             locked={busy}
             title={t`Зберегти маршрут?`}
-            description={t`Запам'ятаються підписанти, їхній порядок і формат підпису. Наступного разу оберете їх одним натисканням.`}
+            description={t`Запам'ятаються етапи, учасники з їхніми ролями та формат підпису. Наступного разу оберете їх одним натисканням.`}
         >
             {open && <SaveRouteForm draft={draft} routes={routes} busy={busy} onBusy={setBusy} onClose={onClose} onSaved={onSaved} />}
         </Dialog>
@@ -381,7 +381,7 @@ function SaveRouteForm({
     return (
         <form className={layout.stack} noValidate onSubmit={(event) => void save(event)}>
             <div className={styles.preview}>
-                <RouteLine signers={draft.signers} mode={draft.mode} />
+                <RouteLine stages={draft.stages.map((stage) => stage.map(({ person, role }) => ({ ...person, role })))} />
             </div>
             <Field
                 label={t`Назва маршруту`}

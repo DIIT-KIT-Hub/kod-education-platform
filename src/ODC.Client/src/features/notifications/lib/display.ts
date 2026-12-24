@@ -1,6 +1,18 @@
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { FileCheck2, FileX2, LifeBuoy, MessageSquareReply, MessagesSquare, Signature, UserCheck, type LucideIcon } from "lucide-react";
+import {
+    BookOpenCheck,
+    FileCheck2,
+    FileText,
+    FileX2,
+    LifeBuoy,
+    MessageSquareReply,
+    MessagesSquare,
+    Signature,
+    Stamp,
+    UserCheck,
+    type LucideIcon,
+} from "lucide-react";
 import type { NotificationDto, NotificationKind, TicketStatus } from "@/shared/api/schema";
 import { ticketStatusNames } from "@/shared/i18n/display";
 
@@ -17,6 +29,10 @@ export const notificationIcons: Record<NotificationKind, LucideIcon> = {
     TicketReply: LifeBuoy,
     TicketStatusChanged: LifeBuoy,
     TicketAssigned: UserCheck,
+    DocumentToApprove: Stamp,
+    DocumentToAcknowledge: BookOpenCheck,
+    DocumentForInformation: FileText,
+    DocumentApproved: FileCheck2,
 };
 
 /**
@@ -30,6 +46,10 @@ const titles = {
     TicketCreated: msg`Нове звернення`,
     TicketReply: msg`Нова відповідь у зверненні`,
     TicketAssigned: msg`Вам призначено звернення`,
+    DocumentToApprove: msg`Документ очікує Вашого погодження`,
+    DocumentToAcknowledge: msg`Ознайомтеся з документом`,
+    DocumentForInformation: msg`Документ надіслано Вам до відома`,
+    DocumentApproved: msg`Документ погоджено`,
 } as const;
 
 /**

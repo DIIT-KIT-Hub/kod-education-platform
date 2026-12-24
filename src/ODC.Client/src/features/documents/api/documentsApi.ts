@@ -3,7 +3,8 @@ import { api } from "@/shared/api/client";
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
-import type { DocumentKind, DocumentScope, DocumentStatus, SignatureProfileDto, SigningMode } from "@/shared/api/schema";
+import type { DocumentKind, DocumentScope, DocumentStatus, ParticipantRole, SignatureProfileDto } from "@/shared/api/schema";
+import { stagesBody, type RouteStages } from "@/features/documents/lib/route";
 import type { RouteDraft } from "@/features/documents/lib/savedRoutes";
 
 /**
@@ -109,14 +110,15 @@ export const authorUnitsQuery = queryOptions({
 });
 
 /**
- * Finds users to add to a signing route.
+ * Finds users to add to a route.
  * @param term A part of the name or e-mail (at least two characters).
+ * @param role What the route would ask of them: not everyone may be asked for everything.
  * @returns The query.
  */
-export function signerSearchQuery(term: string) {
+export function participantSearchQuery(term: string, role: ParticipantRole) {
     return queryOptions({
-        queryKey: ["documents", "signers", term],
-        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/signers", { signal, params: { query: { term } } })),
+        queryKey: ["documents", "signers", term, role],
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/signers", { signal, params: { query: { term, role } } })),
         enabled: term.length >= 2,
         staleTime: 60_000,
     });
@@ -159,11 +161,10 @@ function savedRouteBody(form: SavedRouteForm) {
     return {
         name: form.name,
         isShared: form.isShared,
-        signingMode: form.mode,
         signatureFormat: form.signature?.format ?? null,
         signaturePackaging: form.signature?.packaging ?? null,
         signatureLevel: form.signature?.level ?? null,
-        signerIds: form.signers.map((signer) => signer.id),
+        stages: stagesBody(form.stages),
     };
 }
 
@@ -186,8 +187,8 @@ export interface DocumentForm {
     readonly description: string;
     readonly kind: DocumentKind;
     readonly unitId: string;
-    readonly mode: SigningMode;
-    readonly signerIds: readonly string[];
+    /** The stages of the route in order. */
+    readonly stages: RouteStages;
     /** The signature every signer makes: the format, packaging and level the author chose. */
     readonly signature: SignatureProfileDto;
     /** Sends the document to signing right away. */
@@ -207,8 +208,7 @@ function documentFields(form: DocumentForm) {
         description: form.description || null,
         kind: form.kind,
         organizationUnitId: form.unitId,
-        signingMode: form.mode,
-        signerIds: [...form.signerIds],
+        stages: stagesBody(form.stages),
         signatureFormat: form.signature.format,
         signaturePackaging: form.signature.packaging,
         signatureLevel: form.signature.level,
@@ -243,4 +243,12 @@ export const documentsApi = {
     remove: (id: string) => unwrap(api.DELETE("/api/v1/documents/{id}", { params: { path: { id } } })),
     reject: (id: string, reason: string) =>
         unwrap(api.POST("/api/v1/documents/{id}/rejections", { params: { path: { id } }, body: { reason } })),
+    approve: (id: string, submittedAt: string | null, comment: string) =>
+        unwrap(
+            api.POST("/api/v1/documents/{id}/approval", { params: { path: { id } }, body: { submittedAt, comment: comment || null } }),
+        ),
+    declineApproval: (id: string, submittedAt: string | null, reason: string) =>
+        unwrap(api.POST("/api/v1/documents/{id}/approval-refusal", { params: { path: { id } }, body: { submittedAt, reason } })),
+    acknowledge: (id: string, submittedAt: string | null) =>
+        unwrap(api.POST("/api/v1/documents/{id}/acknowledgement", { params: { path: { id } }, body: { submittedAt } })),
 };

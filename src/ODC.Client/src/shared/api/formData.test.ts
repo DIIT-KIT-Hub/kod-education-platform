@@ -11,6 +11,20 @@ describe("toFormData", () => {
         expect(form.getAll("signerIds")).toEqual(["a", "b"]);
     });
 
+    it("names the fields of nested items by their place", () => {
+        const form = toFormData({
+            stages: [{ participants: [{ userId: "a", role: "Sign" }] }, { participants: [{ userId: "b", role: null }, { userId: "c", role: "Inform" }] }],
+        });
+
+        expect([...form.entries()]).toEqual([
+            ["stages[0].participants[0].userId", "a"],
+            ["stages[0].participants[0].role", "Sign"],
+            ["stages[1].participants[0].userId", "b"],
+            ["stages[1].participants[1].userId", "c"],
+            ["stages[1].participants[1].role", "Inform"],
+        ]);
+    });
+
     it("keeps the names of files", () => {
         const form = toFormData({ files: [new File(["x"], "a.pdf"), new File(["y"], "b.png")], blob: new Blob(["z"]) });
 

@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { Archive, BadgeCheck, CircleX, Hourglass, Pencil, type LucideIcon } from "lucide-react";
+import { Archive, BadgeCheck, CircleX, Hourglass, Pencil, Stamp, type LucideIcon } from "lucide-react";
 import type { DocumentStatus } from "@/shared/api/schema";
 import { documentStatusNames } from "@/shared/i18n/display";
 import { Badge, type BadgeTone } from "@/shared/ui/Badge";
@@ -13,6 +13,7 @@ const looks: Record<DocumentStatus, { readonly tone: BadgeTone; readonly icon: L
     Signed: { tone: "inverse", icon: BadgeCheck },
     Rejected: { tone: "danger", icon: CircleX },
     Archived: { tone: "neutral", icon: Archive },
+    Approved: { tone: "inverse", icon: Stamp },
 };
 
 /**

@@ -395,9 +395,14 @@ async function prepare(page, me) {
                 f.append("Description", "Прошу погодити графік відпусток працівників на наступний рік.");
                 f.append("Kind", "Order");
                 f.append("OrganizationUnitId", ${literal(units[0].id)});
-                f.append("SigningMode", "Parallel");
-                f.append("SignerIds", ${literal(me.id)});
-                ${colleague ? `f.append("SignerIds", ${literal(colleague.id)});` : ""}
+                f.append("Stages[0].Participants[0].UserId", ${literal(me.id)});
+                f.append("Stages[0].Participants[0].Role", "Sign");
+                ${
+                    colleague
+                        ? `f.append("Stages[1].Participants[0].UserId", ${literal(colleague.id)});
+                f.append("Stages[1].Participants[0].Role", "Approve");`
+                        : ""
+                }
                 f.append("Submit", "true");
                 f.append("File", new File(["${pdf}"], "nakaz-vidpustky-2027.pdf", { type: "application/pdf" }));
                 return f; })()`,
@@ -414,13 +419,16 @@ async function prepare(page, me) {
             }
         }
 
-        for (const [name, isShared, signingMode, signerIds] of [
-            ["Кадрові накази", false, "Sequential", signers.slice(0, 3)],
-            ["Рахунки та акти", false, "Parallel", signers.slice(1, 3)],
-            ["Договори", true, "Sequential", signers],
-            ["Відрядження", true, "Sequential", signers.slice(0, 2)],
+        // The last person of a route signs, whoever stands before them approves; "Рахунки та акти" is one stage.
+        const inTurn = (ids) =>
+            ids.map((userId, index) => ({ participants: [{ userId, role: index === ids.length - 1 ? "Sign" : "Approve" }] }));
+        for (const [name, isShared, stages] of [
+            ["Кадрові накази", false, inTurn(signers.slice(0, 3))],
+            ["Рахунки та акти", false, [{ participants: signers.slice(1, 3).map((userId) => ({ userId, role: "Sign" })) }]],
+            ["Договори", true, inTurn(signers)],
+            ["Відрядження", true, inTurn(signers.slice(0, 2))],
         ]) {
-            await page.api("POST", "/api/v1/saved-routes", { name, isShared, signingMode, signerIds });
+            await page.api("POST", "/api/v1/saved-routes", { name, isShared, stages });
         }
     }
 
@@ -483,7 +491,7 @@ async function prepare(page, me) {
  */
 function shots(ids) {
     return [
-        { name: "home", height: 1000, path: "/", ready: { uk: "Очікують мого підпису", en: "Awaiting my signature" }, crop: null },
+        { name: "home", height: 1000, path: "/", ready: { uk: "Очікують на мене", en: "Waiting for me" }, crop: null },
         { name: "sidebar", path: "/", ready: { uk: "Головна", en: "Home" }, crop: "#app-sidebar" },
         { name: "documents-list", wide: true, path: "/documents", ready: { uk: "Документи", en: "Documents" } },
         { name: "documents-new", height: 960, path: "/documents/new", ready: { uk: "Новий документ", en: "New document" } },

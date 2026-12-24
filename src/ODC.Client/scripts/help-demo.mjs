@@ -97,10 +97,9 @@ async function createDocument(request, title, kind, signerId) {
         Title: title,
         Kind: kind,
         OrganizationUnitId: units[0].id,
-        SigningMode: "Sequential",
         Submit: String(signerId !== null),
         File: { name: "document.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf) },
-        ...(signerId ? { SignerIds: signerId } : {}),
+        ...(signerId ? { "Stages[0].Participants[0].UserId": signerId, "Stages[0].Participants[0].Role": "Sign" } : {}),
     };
     accepted(await callApi(request, "POST", "/api/v1/documents", undefined, form), title);
 }

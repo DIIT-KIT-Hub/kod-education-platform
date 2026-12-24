@@ -33,7 +33,7 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
                     createdAt: "2026-11-01T09:00:00Z",
                     signedCount: 0,
                     signersCount: 2,
-                    awaitingMe: true,
+                    awaitedRole: "Approve",
                     authorPhotoId: null,
                 },
             },
@@ -88,7 +88,7 @@ describe("HomePage", () => {
 
         expect(screen.getByRole("heading", { level: 1, name: /, Тарасе!$/ })).toBeInTheDocument();
         const stats = await screen.findByRole("region", { name: "Показники" });
-        expect(within(stats).getByRole("link", { name: /2\s*Очікують мого підпису/ })).toHaveAttribute("href", "/documents");
+        expect(within(stats).getByRole("link", { name: /2\s*Очікують на мене/ })).toHaveAttribute("href", "/documents");
         expect(within(stats).getByText("12")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: /Наказ про відпустки/ })).toHaveAttribute("href", "/documents/doc-1");
         expect(screen.getByText(/№ 2026\/0007 · Наказ · Коваленко Марія/)).toBeInTheDocument();
@@ -132,20 +132,20 @@ describe("HomePage", () => {
 
         const stats = within(await screen.findByRole("region", { name: "Показники" }));
         // Only elsewhere: the first organization that holds some, at its own address with the view in the query.
-        expect(stats.getByRole("link", { name: /Очікують мого підпису/ })).toHaveAttribute("href", "/o/FUND/documents?scope=AwaitingMe");
+        expect(stats.getByRole("link", { name: /Очікують на мене/ })).toHaveAttribute("href", "/o/FUND/documents?scope=AwaitingMe");
         expect(screen.getByRole("link", { name: "Усі документи" })).toHaveAttribute("href", "/o/FUND/documents?scope=AwaitingMe");
         expect(stats.getByRole("link", { name: /Збережено файлів цього місяця/ })).toHaveAttribute("href", "/o/FUND/signing");
         // Here (also when others hold some too), and nowhere at all: this organization's registry.
         expect(stats.getByRole("link", { name: /Мої чернетки/ })).toHaveAttribute("href", "/documents");
         expect(stats.getByRole("link", { name: /Підписано цього місяця/ })).toHaveAttribute("href", "/documents");
-        expect(stats.getByRole("link", { name: /Мої документи на підписанні/ })).toHaveAttribute("href", "/documents");
+        expect(stats.getByRole("link", { name: /Мої документи на розгляді/ })).toHaveAttribute("href", "/documents");
     });
 
     it("says when nothing awaits a signature and there is no news", async () => {
         mockApi("get", "/api/v1/dashboard", makeSummary({ awaiting: [], latestNews: [], awaitingMyDecision: 0 }));
         renderPage(<HomePage />, { path: "/" });
 
-        expect(await screen.findByText("Немає документів на підпис")).toBeInTheDocument();
+        expect(await screen.findByText("Немає документів, що очікують на Вас")).toBeInTheDocument();
         expect(screen.getByText("Новин поки немає")).toBeInTheDocument();
     });
 

@@ -1,18 +1,34 @@
+import type { ParticipantRole } from "@/shared/api/schema";
 import type { Schemas } from "@/test/factories";
 
 /**
  * A person on a saved route.
  * @param id The identifier.
  * @param fullName The name.
- * @param canSign Whether they may sign now.
+ * @param canTakePart Whether they may take part now.
+ * @param role What the route asks of them.
  * @returns The person.
  */
-export function makeRouteSigner(id: string, fullName: string, canSign = true): Schemas["SavedRouteSignerDto"] {
-    return { id, fullName, email: `${id}@example.com`, position: "Директор", photoId: null, canSign };
+export function makeRouteMember(
+    id: string,
+    fullName: string,
+    canTakePart = true,
+    role: ParticipantRole = "Sign",
+): Schemas["SavedRouteParticipantDto"] {
+    return { id, fullName, email: `${id}@example.com`, position: "Директор", photoId: null, role, canTakePart };
 }
 
 /**
- * A saved route: the person's own, sequential, with the signature by the type of the file.
+ * Stages of one person each: they act one after another.
+ * @param people The people in order.
+ * @returns The stages.
+ */
+export function inTurn<T>(...people: T[]): { participants: T[] }[] {
+    return people.map((person) => ({ participants: [person] }));
+}
+
+/**
+ * A saved route: the person's own, two signers one after another, with the signature by the type of the file.
  * @param changes What differs.
  * @returns The route.
  */
@@ -21,10 +37,29 @@ export function makeRoute(changes: Partial<Schemas["SavedRouteDto"]> = {}): Sche
         id: "route-1",
         name: "Накази",
         isShared: false,
-        signingMode: "Sequential",
         signature: null,
-        signers: [makeRouteSigner("u-1", "Коваль Ірина Петрівна"), makeRouteSigner("u-2", "Шевчук Петро")],
+        stages: inTurn(makeRouteMember("u-1", "Коваль Ірина Петрівна"), makeRouteMember("u-2", "Шевчук Петро")),
         canEdit: true,
         ...changes,
     };
+}
+
+/**
+ * The route a multipart form carries.
+ * @param form The form.
+ * @returns The people of every stage, as `identifier role`.
+ */
+export function routeOf(form: FormData): string[][] {
+    const stages: string[][] = [];
+    for (let stage = 0; form.has(`stages[${stage}].participants[0].userId`); stage++) {
+        const people: string[] = [];
+        for (let place = 0; form.has(`stages[${stage}].participants[${place}].userId`); place++) {
+            const name = `stages[${stage}].participants[${place}]`;
+            people.push([form.get(`${name}.userId`), form.get(`${name}.role`)].map(String).join(" "));
+        }
+
+        stages.push(people);
+    }
+
+    return stages;
 }

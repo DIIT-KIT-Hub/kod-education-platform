@@ -1,0 +1,116 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
+import { describe, expect, it } from "vitest";
+import type { Schemas } from "@/test/factories";
+import { renderPage } from "@/test/render";
+import { mockApi } from "@/test/server";
+import { chooseOption, optionsOf } from "@/test/signing";
+import { inTurn } from "@/features/documents/testing/helpers";
+import type { RouteMember, RouteStages } from "@/features/documents/lib/route";
+import { RouteField } from "./RouteField";
+
+/**
+ * A person.
+ * @param id The identifier.
+ * @param fullName The name.
+ * @returns The person.
+ */
+function person(id: string, fullName: string): Schemas["UserLookupItemDto"] {
+    return { id, fullName, email: `${id}@example.com`, position: "Директор", photoId: null };
+}
+
+/**
+ * Three signers one after another.
+ * @returns The stages.
+ */
+function three(): RouteStages {
+    return inTurn<RouteMember>(
+        { person: person("a", "Коваль Ірина"), role: "Sign" },
+        { person: person("b", "Шевчук Петро"), role: "Sign" },
+        { person: person("c", "Бондар Олег"), role: "Sign" },
+    ).map((stage) => stage.participants);
+}
+
+/**
+ * Renders the field with a state of its own.
+ * @param initial The stages it starts with.
+ * @returns The page.
+ */
+function renderField(initial: RouteStages) {
+    /**
+     * Keeps the stages like a form.
+     * @returns The field.
+     */
+    function Form() {
+        const [stages, setStages] = useState(initial);
+        return <RouteField stages={stages} onChange={setStages} />;
+    }
+
+    return renderPage(<Form />);
+}
+
+/**
+ * The people of every stage as the field shows them.
+ * @returns The names.
+ */
+function shown(): string[][] {
+    const list = screen.queryByRole("list", { name: "Етапи маршруту" });
+    return [...(list?.children ?? [])].map((stage) =>
+        within(stage as HTMLElement)
+            .getAllByRole("button", { name: "Прибрати" })
+            .map((button) => /Коваль|Шевчук|Бондар|Мельник/.exec(button.closest("li")?.textContent ?? "")?.[0] ?? ""),
+    );
+}
+
+describe("RouteField", () => {
+    it("adds people in a role to a new stage or to a chosen one", async () => {
+        mockApi("get", "/api/v1/documents/signers", [person("d", "Мельник Анна")]);
+        const { user } = renderField(three());
+        expect(await optionsOf(user, "Куди додати")).toEqual(["Новий етап", "Етап 1", "Етап 2", "Етап 3"]);
+
+        await chooseOption(user, "Що має зробити", "Погоджує");
+        await user.click(screen.getByRole("button", { name: "Додати учасника до етапу 2" }));
+        const search = screen.getByRole("searchbox");
+        expect(search).toHaveFocus();
+        await user.type(search, "Ме");
+        await user.click(await screen.findByRole("button", { name: /Мельник Анна/ }));
+
+        expect(shown()).toEqual([["Коваль"], ["Шевчук", "Мельник"], ["Бондар"]]);
+        expect(screen.getByRole("combobox", { name: "Що має зробити Мельник Анна" })).toHaveTextContent("Погоджує");
+        expect(screen.getByText("Мельник Анна: додано до етапу 2")).toBeInTheDocument();
+    });
+
+    it("moves people between stages with the keyboard and keeps the focus on them", async () => {
+        const { user } = renderField(three());
+        const later = screen.getAllByRole("button", { name: "На етап пізніше" })[1] as HTMLElement;
+        later.focus();
+        await user.keyboard("{Enter}");
+
+        expect(shown()).toEqual([["Коваль"], ["Бондар", "Шевчук"]]);
+        expect(screen.getByText("Шевчук Петро: етап 2 з 2")).toBeInTheDocument();
+        await waitFor(() => expect(document.activeElement?.closest("li")).toHaveTextContent("Шевчук Петро"));
+
+        // Beyond the last stage a person who is not alone gets one of their own.
+        await user.keyboard("{Enter}");
+        expect(shown()).toEqual([["Коваль"], ["Бондар"], ["Шевчук"]]);
+        // There the button is off, so its neighbour takes the focus.
+        await waitFor(() => expect(document.activeElement).toHaveAccessibleName("На етап раніше"));
+    });
+
+    it("moves whole stages and closes up when one is left empty", async () => {
+        const { user } = renderField(three());
+        expect(screen.getByRole("button", { name: "Перемістити етап 1 вище" })).toBeDisabled();
+        await user.click(screen.getByRole("button", { name: "Перемістити етап 3 вище" }));
+        expect(shown()).toEqual([["Коваль"], ["Бондар"], ["Шевчук"]]);
+
+        await user.click(screen.getAllByRole("button", { name: "Прибрати" })[0] as HTMLElement);
+        expect(shown()).toEqual([["Бондар"], ["Шевчук"]]);
+    });
+
+    it("offers no search once the route is full", () => {
+        renderField([Array.from({ length: 50 }, (_, index) => ({ person: person(`x${index}`, `Особа ${index}`), role: "Sign" as const }))]);
+
+        expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+        expect(screen.getByText("У маршруті вже найбільша кількість учасників: 50.")).toBeInTheDocument();
+    });
+});

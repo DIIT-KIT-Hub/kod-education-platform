@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { makeRoute, makeRouteSigner } from "@/features/documents/testing/helpers";
+import { inTurn, makeRoute, makeRouteMember, routeOf } from "@/features/documents/testing/helpers";
 import { makeProfile, makeUser, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
@@ -14,7 +14,7 @@ const unit: Schemas["UnitOptionDto"] = { id: "unit-1", name: "Відділ ка�
 const otherUnit: Schemas["UnitOptionDto"] = { id: "unit-2", name: "Бухгалтерія", code: "ACC", isOrganization: false, depth: 1 };
 
 /**
- * A person found for the signing route.
+ * A person found for the route.
  * @param id The identifier.
  * @param fullName The name.
  * @returns The person.
@@ -32,9 +32,11 @@ const rejected: Schemas["DocumentEditModelDto"] = {
     kind: "Order",
     status: "Rejected",
     unit,
-    signingMode: "Sequential",
     signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
-    signers: [person("u-1", "Ірина Коваль"), person("u-2", "Петро Шевчук")],
+    stages: inTurn(
+        { person: person("u-1", "Ірина Коваль"), role: "Sign" as const },
+        { person: person("u-2", "Петро Шевчук"), role: "Sign" as const },
+    ),
     file: { fileName: "nakaz.pdf", contentType: "application/pdf", size: 2048, sha256: "aa", isPdf: true },
     signedBy: ["u-1"],
 };
@@ -147,7 +149,7 @@ describe("DocumentEditorPage", () => {
 
         expect(await screen.findByRole("heading", { name: "Новий документ" })).toBeInTheDocument();
         expect(
-            screen.getByText("Щоб надіслати документ, додайте хоча б одного підписанта. Чернетку можна зберегти й без нього."),
+            screen.getByText("Щоб надіслати документ, додайте хоча б одного учасника, який підписує, погоджує або ознайомлюється. Чернетку можна зберегти й без нього."),
         ).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Створити й надіслати на підпис" })).toBeDisabled();
 
@@ -155,9 +157,9 @@ describe("DocumentEditorPage", () => {
         expect(screen.getByRole("textbox", { name: /Назва/ })).toHaveValue("Grafik");
         await addSigner(page, "Ірина Коваль");
         expect(searched[0]?.query.get("term")).toBe("Ір");
-        // One signer has no order to choose.
-        expect(screen.queryByRole("radio", { name: /Паралельно/ })).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Перемістити вище" })).not.toBeInTheDocument();
+        // One person has no order to change.
+        expect(screen.queryByRole("button", { name: "На етап раніше" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Перемістити етап 1 вище" })).not.toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Створити й надіслати на підпис" }));
 
         expect(await screen.findByText("Документ створено й надіслано на підпис")).toBeInTheDocument();
@@ -166,8 +168,7 @@ describe("DocumentEditorPage", () => {
         expect(form.get("title")).toBe("Grafik");
         expect(form.get("kind")).toBe("Memo");
         expect(form.get("organizationUnitId")).toBe("unit-1");
-        expect(form.get("signingMode")).toBe("Sequential");
-        expect(form.getAll("signerIds")).toEqual(["u-1"]);
+        expect(routeOf(form)).toEqual([["u-1 Sign"]]);
         expect(form.get("submit")).toBe("true");
         expect((form.get("file") as File).name).toBe("Grafik.pdf");
         // A PDF is signed as a PDF unless the author chooses otherwise.
@@ -360,7 +361,7 @@ describe("DocumentEditorPage", () => {
         await page.user.click(screen.getAllByRole("button", { name: "Прибрати" })[0] as HTMLElement);
 
         expect(screen.getByText("Частину підписів буде анульовано")).toBeInTheDocument();
-        expect(screen.getByText(/Підписи тих, кого Ви прибрали з маршруту \(1\)/)).toBeInTheDocument();
+        expect(screen.getByText(/Підписи тих, хто вже не підписує за маршрутом \(1\)/)).toBeInTheDocument();
         expect(screen.queryByText("Усі підписи буде анульовано")).not.toBeInTheDocument();
         expect(screen.getAllByText("Підпис збережеться")).toHaveLength(1);
     });
@@ -423,8 +424,8 @@ describe("DocumentEditorPage", () => {
         expect(screen.getAllByText("Підпис збережеться")).toHaveLength(1);
 
         // The signer who signed moves down; then is taken off the route, so their signature goes.
-        await page.user.click(screen.getAllByRole("button", { name: "Перемістити нижче" })[0] as HTMLElement);
-        const route = (screen.getAllByRole("button", { name: "Перемістити вище" })[0] as HTMLElement).closest("ol") as HTMLElement;
+        await page.user.click(screen.getAllByRole("button", { name: "Перемістити етап 1 нижче" })[0] as HTMLElement);
+        const route = screen.getByRole("list", { name: "Етапи маршруту" });
         expect(within(route).getAllByRole("listitem")[0]).toHaveTextContent("Петро Шевчук");
         await page.user.click(screen.getAllByRole("button", { name: "Прибрати" })[1] as HTMLElement);
         expect(screen.getByText("Усі підписи буде анульовано")).toBeInTheDocument();
@@ -433,25 +434,56 @@ describe("DocumentEditorPage", () => {
         expect(await screen.findByText("Зміни збережено, документ надіслано на підпис")).toBeInTheDocument();
         expect(await navigatedTo()).toBe("/documents/doc-1");
         const form = updated[0]?.body as FormData;
-        expect(form.getAll("signerIds")).toEqual(["u-2"]);
+        expect(routeOf(form)).toEqual([["u-2 Sign"]]);
         expect(form.get("kind")).toBe("Order");
         expect(form.get("file")).toBeNull();
     });
 
-    it("asks for the order only once there are two signers and numbers only a route signed in turn", async () => {
+    it("puts two people into one stage and gives them roles", async () => {
         const updated = mockApi("put", "/api/v1/documents/{id}", 204);
         const page = renderExisting(rejected);
         await screen.findByRole("heading", { name: "Редагування документа" });
-        expect(screen.getAllByRole("button", { name: "Перемістити вище" })).toHaveLength(2);
-
-        await page.user.click(screen.getByRole("radio", { name: /Паралельно/ }));
-        expect(screen.queryByRole("button", { name: "Перемістити вище" })).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Перемістити нижче" })).not.toBeInTheDocument();
-        expect(screen.getAllByRole("button", { name: "Прибрати" })).toHaveLength(2);
+        await page.user.click(screen.getAllByRole("button", { name: "На етап раніше" })[1] as HTMLElement);
+        expect(screen.getByText("у будь-якому порядку")).toBeInTheDocument();
+        expect(screen.queryByRole("heading", { name: "Етап 2" })).not.toBeInTheDocument();
+        await chooseOption(page.user, "Що має зробити Петро Шевчук", "Погоджує");
+        // Only the signature of a signer is kept or lost: the other person had none.
+        expect(screen.getAllByText("Підпис збережеться")).toHaveLength(1);
+        expect(screen.queryByText("Усі підписи буде анульовано")).not.toBeInTheDocument();
 
         await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
         expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
-        expect((updated[0]?.body as FormData).get("signingMode")).toBe("Parallel");
+        expect(routeOf(updated[0]?.body as FormData)).toEqual([["u-1 Sign", "u-2 Approve"]]);
+    });
+
+    it("warns that a signer given another role loses the signature", async () => {
+        const page = renderExisting(rejected);
+        await screen.findByRole("heading", { name: "Редагування документа" });
+
+        await chooseOption(page.user, "Що має зробити Ірина Коваль", "Погоджує");
+
+        expect(screen.getByText("Усі підписи буде анульовано")).toBeInTheDocument();
+        expect(screen.queryByText("Підпис збережеться")).not.toBeInTheDocument();
+    });
+
+    it("sends a document nobody signs along its route, without a format of a signature", async () => {
+        const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
+        const searched = mockApi("get", "/api/v1/documents/signers", [person("u-1", "Ірина Коваль")]);
+        const page = renderNew();
+        await screen.findByRole("heading", { name: "Новий документ" });
+        await page.user.upload(fileInput(), new File(["%PDF"], "Grafik.pdf", { type: "application/pdf" }));
+
+        await chooseOption(page.user, "Що має зробити", "Отримує копію");
+        await addSigner(page, "Ірина Коваль");
+        expect(searched.at(-1)?.query.get("role")).toBe("Inform");
+        // A copy asks nobody for anything: there is nothing to send the document for.
+        expect(screen.getByRole("button", { name: "Створити й надіслати за маршрутом" })).toBeDisabled();
+        await chooseOption(page.user, "Що має зробити Ірина Коваль", "Погоджує");
+        expect(screen.queryByText("Формат підпису для всіх підписантів")).not.toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Створити й надіслати за маршрутом" }));
+
+        expect(await screen.findByText("Документ створено й надіслано за маршрутом")).toBeInTheDocument();
+        expect(routeOf(created[0]?.body as FormData)).toEqual([["u-1 Approve"]]);
     });
 
     it("unfolds the settings of the signature when the chosen type does not suit a new file", async () => {
@@ -533,7 +565,7 @@ describe("DocumentEditorPage", () => {
 const orders = makeRoute({
     id: "r-1",
     name: "Кадрові накази",
-    signers: [makeRouteSigner("u-1", "Коваль Ірина"), makeRouteSigner("u-2", "Шевчук Петро"), makeRouteSigner("u-3", "Бондар Олег")],
+    stages: inTurn(makeRouteMember("u-1", "Коваль Ірина"), makeRouteMember("u-2", "Шевчук Петро"), makeRouteMember("u-3", "Бондар Олег")),
     signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT" },
 });
 
@@ -543,16 +575,19 @@ const committee = makeRoute({
     name: "Комісія",
     isShared: true,
     canEdit: false,
-    signingMode: "Parallel",
-    signers: [
-        makeRouteSigner("u-4", "Мельник Анна"),
-        makeRouteSigner("u-5", "Савченко Іван"),
-        makeRouteSigner("u-6", "Лисенко Марія", false),
+    stages: [
+        {
+            participants: [
+                makeRouteMember("u-4", "Мельник Анна"),
+                makeRouteMember("u-5", "Савченко Іван"),
+                makeRouteMember("u-6", "Лисенко Марія", false),
+            ],
+        },
     ],
 });
 
 /**
- * The names on the route of the form, in signing order.
+ * The names on the route of the form, in its order.
  * @returns The names.
  */
 function onRoute(): string[] {
@@ -593,26 +628,25 @@ describe("saved routes in the editor", () => {
 
         expect(await screen.findByText("Документ створено й надіслано на підпис")).toBeInTheDocument();
         const form = created[0]?.body as FormData;
-        expect(form.getAll("signerIds")).toEqual(["u-1", "u-2", "u-3"]);
-        expect(form.get("signingMode")).toBe("Sequential");
+        expect(routeOf(form)).toEqual([["u-1 Sign"], ["u-2 Sign"], ["u-3 Sign"]]);
         expect(form.get("signatureFormat")).toBe("AsicE");
     });
 
-    it("names those of a route who may not sign and leaves them out", async () => {
+    it("names those of a route who may not take part and leaves them out", async () => {
         const page = renderNew([unit], [committee]);
-        await page.user.click(await screen.findByRole("button", { name: /Комісія.*Не можуть підписувати: 1/ }));
+        await page.user.click(await screen.findByRole("button", { name: /Комісія.*Не можуть взяти участь: 1/ }));
 
         expect(onRoute()).toEqual(["Мельник Анна", "Савченко Іван"]);
-        expect(screen.getByText(/Зараз не можуть підписувати документи: Лисенко Марія/)).toBeInTheDocument();
-        expect(screen.getByRole("radio", { name: /Паралельно/ })).toBeChecked();
+        expect(screen.getByText(/Зараз не можуть взяти участь у маршруті: Лисенко Марія/)).toBeInTheDocument();
+        expect(screen.getByText("у будь-якому порядку")).toBeInTheDocument();
         // A base route of the organization is not theirs to update.
         expect(screen.getByRole("group", { name: "Обраний маршрут" })).toHaveTextContent("Змінено в цьому документі");
         expect(screen.queryByRole("button", { name: "Оновити маршрут" })).not.toBeInTheDocument();
     });
 
-    it("replaces the signers from the dialog, with a search among many routes", async () => {
+    it("replaces the route from the dialog, with a search among many routes", async () => {
         const many = Array.from({ length: 6 }, (_, index) =>
-            makeRoute({ id: `m-${index}`, name: `Маршрут ${index}`, signers: [makeRouteSigner(`x-${index}`, `Особа Номер${index}`)] }),
+            makeRoute({ id: `m-${index}`, name: `Маршрут ${index}`, stages: inTurn(makeRouteMember(`x-${index}`, `Особа Номер${index}`)) }),
         );
         mockApi("get", "/api/v1/documents/signers", [person("u-1", "Ірина Коваль")]);
         const page = renderNew([unit], [...many, committee]);
@@ -632,7 +666,7 @@ describe("saved routes in the editor", () => {
         expect(onRoute()).toEqual(["Ірина Коваль"]);
     });
 
-    it("saves the signers of the document as a route", async () => {
+    it("saves the route of the document", async () => {
         const saved = mockApi("post", "/api/v1/saved-routes", { id: "r-9" });
         mockApi("get", "/api/v1/documents/signers", [person("u-1", "Ірина Коваль")]);
         const page = renderNew();
@@ -649,7 +683,7 @@ describe("saved routes in the editor", () => {
         await page.user.type(within(dialog).getByRole("textbox", { name: /Назва маршруту/ }), "Накази");
         await page.user.click(within(dialog).getByText("Базовий"));
         mockApi("get", "/api/v1/saved-routes", [
-            makeRoute({ id: "r-9", name: "Накази", isShared: true, signers: [makeRouteSigner("u-1", "Ірина Коваль")] }),
+            makeRoute({ id: "r-9", name: "Накази", isShared: true, stages: inTurn(makeRouteMember("u-1", "Ірина Коваль")) }),
         ]);
         await page.user.click(within(dialog).getByRole("button", { name: "Зберегти маршрут" }));
 
@@ -658,11 +692,10 @@ describe("saved routes in the editor", () => {
         expect(saved[0]?.body).toEqual({
             name: "Накази",
             isShared: true,
-            signingMode: "Sequential",
             signatureFormat: null,
             signaturePackaging: null,
             signatureLevel: null,
-            signerIds: ["u-1"],
+            stages: [{ participants: [{ userId: "u-1", role: "Sign" }] }],
         });
         expect(await screen.findByRole("group", { name: "Обраний маршрут" })).toHaveTextContent("Накази");
     });
@@ -693,9 +726,9 @@ describe("saved routes in the editor", () => {
         // The page was opened with the route: there is nothing to go back to.
         expect(within(line).queryByRole("button")).not.toBeInTheDocument();
 
-        await page.user.click(screen.getAllByRole("button", { name: "Перемістити вище" })[2] as HTMLElement);
+        await page.user.click(screen.getByRole("button", { name: "Перемістити етап 3 вище" }));
         expect(onRoute()).toEqual(["Коваль Ірина", "Бондар Олег", "Шевчук Петро"]);
-        expect(screen.getByText("Бондар Олег: 2 з 3")).toBeInTheDocument();
+        expect(screen.getByText("Етап 3 тепер етап 2")).toBeInTheDocument();
         await page.user.click(within(line).getByRole("button", { name: "Оновити маршрут" }));
         const question = (await screen.findByRole("heading", { name: "Оновити базовий маршрут?" })).closest("dialog") as HTMLElement;
         await page.user.click(within(question).getByRole("button", { name: "Оновити маршрут" }));
@@ -704,7 +737,7 @@ describe("saved routes in the editor", () => {
         expect(updated[0]?.body).toMatchObject({
             name: "Кадрові накази",
             isShared: true,
-            signerIds: ["u-1", "u-3", "u-2"],
+            stages: ["u-1", "u-3", "u-2"].map((userId) => ({ participants: [{ userId, role: "Sign" }] })),
             signatureFormat: "AsicE",
         });
     });
@@ -720,6 +753,6 @@ describe("saved routes in the editor", () => {
         expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
         const form = updated[0]?.body as FormData;
         expect(form.get("signatureFormat")).toBe("PAdES");
-        expect(form.getAll("signerIds")).toEqual(["u-1", "u-2", "u-3"]);
+        expect(routeOf(form)).toEqual([["u-1 Sign"], ["u-2 Sign"], ["u-3 Sign"]]);
     });
 });
