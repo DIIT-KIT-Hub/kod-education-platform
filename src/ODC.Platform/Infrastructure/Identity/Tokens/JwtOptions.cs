@@ -79,7 +79,8 @@ public sealed class JwtOptions
     /// <c>kid</c>, while the signing key is being replaced: the new key's public half goes here on every server first, then
     /// the new key becomes <see cref="SigningKeyPath"/> or <see cref="HardwareKey"/> and the former one's public half takes its place here, and once the
     /// tokens signed with it are over (<see cref="TwoFactorTokenLifetime"/>, the longest one) it is removed
-    /// (<c>docs/DEPLOYMENT.md</c>). A private key is read too, but needs not be there.
+    /// (<c>docs/DEPLOYMENT.md</c>). A private key is read too, but needs not be there. On Unix only the service's account or root may
+    /// own such a file and write it, and one with a private key is nobody else's to read, else the start is refused (<see cref="JwtKeyFile"/>).
     /// </summary>
     public IList<string> VerificationKeyPaths { get; set; } = [];
 

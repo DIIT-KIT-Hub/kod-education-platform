@@ -316,6 +316,56 @@ public sealed class SettingsValidationTests
     }
 
     [Theory]
+    [InlineData(UnixFileMode.None, false, true)]
+    [InlineData(UnixFileMode.GroupRead | UnixFileMode.OtherRead, false, true)]
+    [InlineData(UnixFileMode.GroupWrite, false, false)]
+    [InlineData(UnixFileMode.OtherWrite, false, false)]
+    [InlineData(UnixFileMode.None, true, true)]
+    [InlineData(UnixFileMode.GroupRead, true, false)]
+    [InlineData(UnixFileMode.OtherRead, true, false)]
+    public void A_verification_key_others_may_replace_stops_the_start(UnixFileMode others, bool withPrivateKey, bool starts)
+    {
+        // Review R1-C04: whoever writes the file has the cabinet accept their own tokens; a public key may be read by all.
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows has no Unix file modes.");
+            return;
+        }
+
+        using var folder = new TemporaryFolder();
+        var path = Path.Combine(folder.Path, "former.pem");
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        File.WriteAllText(path, withPrivateKey ? key.ExportPkcs8PrivateKeyPem() : key.ExportSubjectPublicKeyInfoPem());
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | others);
+        var validator = new SettingsValidation.JwtSettings(Host("Production"), Options.Create(new OrganizationOptions()));
+
+        var result = validator.Validate(null, new JwtOptions { VerificationKeyPaths = [path] });
+
+        Assert.Equal(starts, result.Succeeded);
+        if (!starts)
+        {
+            var problem = Assert.Single(result.Failures!);
+            Assert.Contains("Authentication:Jwt:VerificationKeyPaths", problem, StringComparison.Ordinal);
+            Assert.Contains(path, problem, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData(1000u, 1000u, true)]
+    [InlineData(0u, 1000u, true)]
+    [InlineData(1001u, 1000u, false)]
+    [InlineData(1001u, 0u, false)]
+    [InlineData(null, 1000u, true)]
+    [InlineData(1001u, null, true)]
+    public void A_verification_key_belongs_to_the_service_or_root(uint? owner, uint? account, bool accepted)
+    {
+        var problem = JwtKeyFile.DescribeExposure("/etc/odc/former.pem", UnixFileMode.UserRead | UnixFileMode.OtherRead, owner, account, holdsPrivateKey: false);
+
+        Assert.Equal(accepted, problem is null);
+        Assert.Contains("/etc/odc/former.pem", problem ?? "/etc/odc/former.pem", StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData(UnixFileMode.None, true)]
     [InlineData(UnixFileMode.GroupRead, false)]
     [InlineData(UnixFileMode.GroupWrite, false)]

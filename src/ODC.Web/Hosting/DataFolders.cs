@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
@@ -143,42 +142,14 @@ internal static partial class DataFolders
     public static uint? OwnerOf(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
-        if (OperatingSystem.IsWindows() || !Directory.Exists(path))
-        {
-            return null;
-        }
-
-        try
-        {
-            // The path as the native side reads it: UTF-8 ending with a zero byte.
-            return Native.Stat(System.Text.Encoding.UTF8.GetBytes(path + "\0"), out var status) == 0 ? status.Uid : null;
-        }
-        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
-        {
-            return null;
-        }
+        return Directory.Exists(path) ? UnixAccounts.OwnerOf(path) : null;
     }
 
     /// <summary>
     /// Gives the effective user identifier of the process on Unix.
     /// </summary>
     /// <returns>The identifier, or <see langword="null"/> on Windows or when it cannot be told.</returns>
-    public static uint? CurrentAccount()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return null;
-        }
-
-        try
-        {
-            return Native.GetEffectiveUserId();
-        }
-        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
-        {
-            return null;
-        }
-    }
+    public static uint? CurrentAccount() => UnixAccounts.Current();
 
     /// <summary>
     /// Logs the data folders open to every account.
@@ -187,55 +158,4 @@ internal static partial class DataFolders
     /// <param name="folders">The folders.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "Every account of this machine may read or write these data folders: {Folders}. Give them to the service's account alone (chmod 700; docs/DEPLOYMENT.md)")]
     private static partial void LogOpen(ILogger logger, string folders);
-
-    /// <summary>
-    /// The beginning of the runtime's <c>FileStatus</c> (flags, mode, owner, group), in a block larger than the whole
-    /// structure the shim writes.
-    /// </summary>
-    [StructLayout(LayoutKind.Sequential, Size = 512)]
-    private struct FileStatus
-    {
-        /// <summary>
-        /// The flags of the status.
-        /// </summary>
-        public int Flags;
-
-        /// <summary>
-        /// The mode.
-        /// </summary>
-        public int Mode;
-
-        /// <summary>
-        /// The owner's user identifier.
-        /// </summary>
-        public uint Uid;
-
-        /// <summary>
-        /// The group identifier.
-        /// </summary>
-        public uint Gid;
-    }
-
-    /// <summary>
-    /// The functions of the runtime's own native shim (<c>libSystem.Native</c>, shipped with .NET on every Unix): the same
-    /// on Linux and macOS and every processor, unlike the layout of the C library's <c>struct stat</c>.
-    /// </summary>
-    private static class Native
-    {
-        /// <summary>
-        /// Reads the status of a file (<c>SystemNative_Stat</c>).
-        /// </summary>
-        /// <param name="path">The path in UTF-8, ending with a zero byte.</param>
-        /// <param name="status">The status.</param>
-        /// <returns>0 on success.</returns>
-        [DllImport("libSystem.Native", EntryPoint = "SystemNative_Stat", SetLastError = true)]
-        public static extern int Stat(byte[] path, out FileStatus status);
-
-        /// <summary>
-        /// Gives the effective user identifier (<c>SystemNative_GetEUid</c>).
-        /// </summary>
-        /// <returns>The identifier.</returns>
-        [DllImport("libSystem.Native", EntryPoint = "SystemNative_GetEUid")]
-        public static extern uint GetEffectiveUserId();
-    }
 }

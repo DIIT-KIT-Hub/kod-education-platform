@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.IdentityModel.Tokens;
+using ODC.Platform.Infrastructure.Files;
 
 namespace ODC.Platform.Infrastructure.Identity.Tokens;
 
@@ -26,8 +27,20 @@ public static class JwtKeyFile
     private const UnixFileMode OthersAccess = UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.OtherRead | UnixFileMode.OtherWrite;
 
     /// <summary>
-    /// Finds what keeps the configured key files from being used: a signing key other accounts read or write (Unix), or a
-    /// file that holds no key of an accepted kind. A file that does not exist is no finding: reading it fails by itself.
+    /// What nobody but the owner of a public key's file may do with it: whoever replaces the key issues tokens the cabinet
+    /// accepts, while reading it tells nothing.
+    /// </summary>
+    private const UnixFileMode OthersWrite = UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
+
+    /// <summary>
+    /// How the label of every PEM private key ends (PKCS#8, encrypted or not, SEC1, PKCS#1).
+    /// </summary>
+    private const string PrivateLabel = "PRIVATE KEY-----";
+
+    /// <summary>
+    /// Finds what keeps the configured key files from being used: a signing key other accounts read or write (Unix), a
+    /// verification key other accounts may replace (Unix; review R1-C04: <see cref="DescribeExposure"/>), or a file that
+    /// holds no key of an accepted kind. A file that does not exist is no finding: reading it fails by itself.
     /// </summary>
     /// <param name="options">The token options.</param>
     /// <param name="contentRoot">The folder relative paths start from.</param>
@@ -53,7 +66,8 @@ public static class JwtKeyFile
 
         return options.VerificationKeyPaths
             .Where(static path => !string.IsNullOrWhiteSpace(path))
-            .Select(path => DescribeFailure(Path.GetFullPath(path, contentRoot), LoadVerificationKey))
+            .Select(path => Path.GetFullPath(path, contentRoot))
+            .Select(static path => FindExposure(path) ?? DescribeFailure(path, LoadVerificationKey))
             .Where(static failure => failure is not null)
             .Select(static failure => $"Authentication:Jwt:VerificationKeyPaths: {failure}")
             .FirstOrDefault();
@@ -68,20 +82,38 @@ public static class JwtKeyFile
     public static bool IsOpenToOthers(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
-        if (OperatingSystem.IsWindows() || !File.Exists(path))
+        return ModeOf(path) is { } mode && (mode & OthersAccess) != UnixFileMode.None;
+    }
+
+    /// <summary>
+    /// Tells who besides the service and root may replace the file of a verification key, whose tokens the cabinet accepts
+    /// like its own: the group or others who write it, or an owner who is another account. A file that holds a private key,
+    /// which it needs not, is nobody else's to read either.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="mode">Its mode.</param>
+    /// <param name="owner">Its owner, or <see langword="null"/> when it cannot be told.</param>
+    /// <param name="account">The account of the process, or <see langword="null"/> when it cannot be told.</param>
+    /// <param name="holdsPrivateKey">Whether it holds a private key.</param>
+    /// <returns>The problem for the operator, or <see langword="null"/>.</returns>
+    internal static string? DescribeExposure(string path, UnixFileMode mode, uint? owner, uint? account, bool holdsPrivateKey)
+    {
+        if (holdsPrivateKey && (mode & OthersAccess) != UnixFileMode.None)
         {
-            return false;
+            return $"accounts other than its owner may read or write '{path}', which holds a private key, and whoever reads it issues tokens in anybody's name. Leave only the public half there, or give the file to the service's account alone (chmod 600; docs/DEPLOYMENT.md).";
         }
 
-        try
+        if ((mode & OthersWrite) != UnixFileMode.None)
         {
-            var file = File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
-            return (File.GetUnixFileMode(file) & OthersAccess) != UnixFileMode.None;
+            return $"accounts other than its owner may write '{path}', and whoever puts a key of their own there issues tokens in anybody's name. Let only its owner write it (chmod 644; docs/DEPLOYMENT.md).";
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+
+        if (owner is { } other && other != UnixAccounts.Root && account is { } me && other != me)
         {
-            return false;
+            return $"'{path}' belongs to another account (uid {other}) than this process (uid {me}), and whoever puts a key of their own there issues tokens in anybody's name. Give it to root or to the service's account (chown; docs/DEPLOYMENT.md).";
         }
+
+        return null;
     }
 
     /// <summary>
@@ -241,6 +273,52 @@ public static class JwtKeyFile
     /// <returns>The result.</returns>
     private static bool IsP256(ECCurve curve)
         => curve.IsNamed && (curve.Oid.Value == P256Oid || curve.Oid.FriendlyName is "nistP256" or "ECDSA_P256" or "secp256r1");
+
+    /// <summary>
+    /// Reads the mode of a file on Unix.
+    /// </summary>
+    /// <param name="path">The file (a link is followed).</param>
+    /// <returns>The mode, or <see langword="null"/> when the file does not exist, cannot be told or on Windows.</returns>
+    private static UnixFileMode? ModeOf(string path)
+    {
+        if (OperatingSystem.IsWindows() || !File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            return File.GetUnixFileMode(File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Finds who else may replace the file of a verification key (<see cref="DescribeExposure"/>).
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The problem, or <see langword="null"/> also when the file does not exist or on Windows; one that cannot be
+    /// read is told by its loading.</returns>
+    private static string? FindExposure(string path)
+    {
+        if (ModeOf(path) is not { } mode)
+        {
+            return null;
+        }
+
+        try
+        {
+            var holdsPrivateKey = File.ReadAllText(path).Contains(PrivateLabel, StringComparison.Ordinal);
+            return DescribeExposure(path, mode, UnixAccounts.OwnerOf(path), UnixAccounts.Current(), holdsPrivateKey);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// Tries to load an existing key file.
