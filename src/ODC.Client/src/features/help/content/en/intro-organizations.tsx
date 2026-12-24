@@ -35,8 +35,8 @@ export function Content() {
                 </tr>
                 <tr>
                     <th scope="row">Guest</th>
-                    <td>You were added as a signer of a document or a member of a chat.</td>
-                    <td>Only the documents sent to you for signing and the chats you were added to.</td>
+                    <td>You were added to a document's route or to a chat.</td>
+                    <td>Only the documents sent to you along a route and the chats you were added to.</td>
                 </tr>
                 <tr>
                     <th scope="row">Administrator of all organizations</th>
@@ -47,7 +47,7 @@ export function Content() {
             <h2>What is gathered from all organizations</h2>
             <p>You don't need to switch to see:</p>
             <ul>
-                <li>the documents waiting for your signature and the figures on the home page;</li>
+                <li>the documents waiting for you and the figures on the home page;</li>
                 <li>notifications;</li>
                 <li>the list of your chats.</li>
             </ul>
@@ -57,7 +57,7 @@ export function Content() {
             </p>
             <h2>How to involve someone from another organization</h2>
             <p>
-                A person from another organization can sign a document or join a chat. Enter their full email address in the search: the
+                A person from another organization can be on a document's route or join a chat. Enter their full email address in the search: the
                 cabinet won't find them by name or by a part of the address.
             </p>
             <p>In your organization this person works as a guest. A guest can't invite anyone else.</p>

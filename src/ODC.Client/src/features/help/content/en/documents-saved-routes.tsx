@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                Save a route if the same people sign your documents regularly. It remembers the signers, their order and, if needed, the
-                signature format.
+                Save a route if your documents regularly go through the same people. It remembers the stages, the participants, their roles and, if
+                needed, the signature format.
             </p>
 
             <h2>Choose a route for a document</h2>
@@ -18,19 +18,18 @@ export function Content() {
                     Open the form of a new document, or click <Ui>Edit</Ui> in a draft.
                 </li>
                 <li>
-                    In the “Signing route” card, click the route you need. If you don't see it, click <Ui>All</Ui> first.
+                    In the “Document route” card, click the route you need. If you don't see it, click <Ui>All</Ui> first.
                 </li>
-                <li>Check the list of signers and change it if needed.</li>
+                <li>Check the stages and participants and change them if needed.</li>
             </Steps>
             <p>
-                If the document already has signers, click <Ui>Choose a saved route</Ui>. The new route replaces them. To bring the former
-                list back, click <Ui>Undo choice</Ui>.
+                If the document already has participants, click <Ui>Choose a saved route</Ui>. The new route replaces them. To bring the former route back, click <Ui>Undo choice</Ui>.
             </p>
-            <p>The cabinet doesn't add people who can't sign now. It names them in the “Not everyone was added” message.</p>
+            <p>The cabinet doesn't add people who can't take their role now. It names them in the “Not everyone was added” message.</p>
 
             <h2>Save a route from a document</h2>
             <Steps>
-                <li>Add signers to the document and choose the signing order.</li>
+                <li>Add participants to the document and arrange them in stages.</li>
                 <li>
                     Click <Ui>Save as a route</Ui>.
                 </li>
@@ -78,7 +77,7 @@ export function Content() {
                     <Ui>Create document</Ui> — start a new document with this route;
                 </li>
                 <li>
-                    <Ui>Edit</Ui> — change the name, signers, order or format;
+                    <Ui>Edit</Ui> — change the name, participants, stages or format;
                 </li>
                 <li>
                     <Ui>Make a copy</Ui> — create a new route based on this one;
@@ -89,7 +88,7 @@ export function Content() {
             </ul>
             <Figure
                 name="documents-saved-routes"
-                alt="The page of saved routes: tabs for base routes and your own, a search field, and routes with their chains of signers."
+                alt="The page of saved routes: tabs for base routes and your own, a search field, and routes with their stages."
                 caption="The tabs separate the organization's base routes from your own."
             />
             <p>

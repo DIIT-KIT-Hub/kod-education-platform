@@ -8,7 +8,7 @@ export function Content() {
     return (
         <>
             <p>
-                Only the author can edit a document, and only while its status is “Draft” or “Rejected”. If the document is being signed,{" "}
+                Only the author can edit a document, and only while its status is “Draft” or “Rejected”. If the document is in progress,{" "}
                 <Ref to="documents-author">withdraw it</Ref> first.
             </p>
             <Steps>
@@ -19,18 +19,18 @@ export function Content() {
                     Make your changes. To add another file, click <Ui>Replace file</Ui>.
                 </li>
                 <li>
-                    Click <Ui>Save and send for signing</Ui>.
+                    Click <Ui>Save and send for signing</Ui> or, if there are no signers, <Ui>Save and send along the route</Ui>.
                 </li>
             </Steps>
             <p>
-                The signers get the corrected document. If it's too early to send it, click <Ui>Save changes</Ui>: the document's status
+                The participants of the route get the corrected document. If it's too early to send it, click <Ui>Save changes</Ui>: the document's status
                 stays the same.
             </p>
 
             <h2>What happens to the signatures</h2>
             <p>
                 A document that someone declined to sign may already have other people's signatures. Whether they're kept depends on what
-                you change.
+                you change. Approvals and acknowledgements always have to be given again once the document is sent again.
             </p>
             <Table
                 caption="How changes affect existing signatures"
@@ -42,7 +42,7 @@ export function Content() {
                     <td>Those who haven't signed yet</td>
                 </tr>
                 <tr>
-                    <th scope="row">The signing order or the signature level</th>
+                    <th scope="row">The stages of the route or the signature level</th>
                     <td>They're kept</td>
                     <td>Those who haven't signed yet</td>
                 </tr>
@@ -52,7 +52,7 @@ export function Content() {
                     <td>New signers and those who haven't signed yet</td>
                 </tr>
                 <tr>
-                    <th scope="row">You remove a person who has already signed</th>
+                    <th scope="row">You remove a person who has already signed, or change their role</th>
                     <td>All are annulled</td>
                     <td>Everyone left on the route</td>
                 </tr>
@@ -81,8 +81,7 @@ export function Content() {
 
             <h2>If the document can't be changed</h2>
             <p>
-                The page “The document cannot be changed” appears when the document has been sent for signing, signed or moved to the
-                archive. Until someone signs, you can withdraw the document. A signed document can't be changed: create a new one.
+                The page “The document cannot be changed” appears when the document has been sent, signed, approved or moved to the archive. Until someone signs, you can withdraw the document. A signed or approved document can't be changed: create a new one.
             </p>
 
             <Related topics={["documents-author", "documents-route", "documents-reject"]} />

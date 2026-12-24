@@ -13,16 +13,16 @@ export function Content() {
             </p>
             <Figure
                 name="documents-list"
-                alt="The document list: tabs, a search field, filters, and rows with titles, numbers, statuses and signature counts."
-                caption="A figure such as “2 / 3” in the “Signatures” column means that two out of three people have signed."
+                alt="The document list: tabs, a search field, filters, and rows with titles, numbers, statuses and how many participants have done their part."
+                caption="A figure such as “2 / 3” in the “Done” column means that two out of three people have done their part of the route."
             />
 
             <h2>Tabs</h2>
             <p>The tabs sort documents by your part in them.</p>
             <Table caption="Tabs of the document list" columns={["Tab", "Documents on it"]}>
                 <tr>
-                    <th scope="row">Awaiting my signature</th>
-                    <td>Documents that you need to sign now. This tab opens first.</td>
+                    <th scope="row">Waiting for me</th>
+                    <td>Documents that you need to sign, approve or read now. This tab opens first.</td>
                 </tr>
                 <tr>
                     <th scope="row">Created by me</th>
@@ -30,7 +30,7 @@ export function Content() {
                 </tr>
                 <tr>
                     <th scope="row">I'm on the route</th>
-                    <td>Documents that have you among the signers, even if you've already signed them.</td>
+                    <td>Documents that have you on their route, even if you've already done your part.</td>
                 </tr>
                 <tr>
                     <th scope="row">Signed by me</th>
@@ -47,7 +47,7 @@ export function Content() {
             </Table>
             <p>
                 Documents of other organizations aren't in the list. If one of them is waiting for you, a link above the list on the first
-                tab says “Also awaiting your signature in another organization”.
+                tab says “Also waiting for you in another organization”.
             </p>
 
             <h2>Search and filters</h2>
@@ -56,7 +56,7 @@ export function Content() {
                 down:
             </p>
             <ul>
-                <li>by status — on every tab except “Awaiting my signature” and “Archive”;</li>
+                <li>by status — on every tab except “Waiting for me” and “Archive”;</li>
                 <li>by document type — on every tab;</li>
                 <li>by the current month — only on the “Signed by me” tab.</li>
             </ul>

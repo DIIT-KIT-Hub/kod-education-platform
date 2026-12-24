@@ -7,7 +7,7 @@ import { Figure, Ref, Related, Steps, Table, Tip, Ui } from "@/features/help/com
 export function Content() {
     return (
         <>
-            <p>A document consists of a file, its details and a route — the list of people who will sign it. Start with a finished file.</p>
+            <p>A document consists of a file, its details and a route — the people who will approve, sign or read it. Start with a finished file.</p>
             <Steps>
                 <li>
                     Open <Ui>Document workflow</Ui> → <Ui>Documents</Ui> and click <Ui>New document</Ui>. The home page has the same button.
@@ -15,15 +15,16 @@ export function Content() {
                 <li>Drag the file into the field at the top of the form, or click the field and choose a file.</li>
                 <li>Fill in the details: title, document type, unit and, if needed, a description.</li>
                 <li>
-                    Add <Ref to="documents-route">signers</Ref> or choose a <Ref to="documents-saved-routes">saved route</Ref>.
+                    Add <Ref to="documents-route">participants of the route</Ref> or choose a <Ref to="documents-saved-routes">saved route</Ref>.
                 </li>
                 <li>
-                    Click <Ui>Create and send for signing</Ui>.
+                    Click <Ui>Create and send for signing</Ui>. If the route has no signers, the button says{" "}
+                    <Ui>Create and send along the route</Ui>.
                 </li>
             </Steps>
             <p>
-                The cabinet opens the page of the new document and notifies the people who sign first. If the document isn't ready yet,
-                click <Ui>Save draft</Ui>. You can save a draft without signers.
+                The cabinet opens the page of the new document and notifies the people of the first stage. If the document isn't ready yet,
+                click <Ui>Save draft</Ui>. You can save a draft without a route.
             </p>
             <Figure
                 name="documents-new"
@@ -39,7 +40,7 @@ export function Content() {
                 <li>other documents and texts: ODT, ODS, RTF, TXT, XML;</li>
                 <li>JPG, JPEG and PNG images, and ZIP archives.</li>
             </ul>
-            <Tip>Choose a PDF if you can. Signers can read it in the cabinet, while they have to download any other file.</Tip>
+            <Tip>Choose a PDF if you can. The participants of the route can read it in the cabinet, while they have to download any other file.</Tip>
 
             <h2>Details</h2>
             <p>All fields except the description are required.</p>
@@ -58,12 +59,12 @@ export function Content() {
                 </tr>
                 <tr>
                     <th scope="row">Description</th>
-                    <td>An explanation for the signers. Up to 4,000 characters.</td>
+                    <td>An explanation for the participants of the route. Up to 4,000 characters.</td>
                 </tr>
             </Table>
             <p>
                 The unit isn't the addressee of the document. It affects <Ref to="documents-visibility">who can see the document</Ref>, and
-                only the people on the route sign it.
+                only the people on the route decide on it.
             </p>
 
             <h2>If the document can't be saved</h2>
@@ -86,8 +87,8 @@ export function Content() {
                     <td>Delete drafts you no longer need or contact the administrator.</td>
                 </tr>
                 <tr>
-                    <th scope="row">“Some signers are blocked or no longer in the cabinet.”</th>
-                    <td>Remove these people from the route.</td>
+                    <th scope="row">“Some participants of the route are blocked…”</th>
+                    <td>Remove these people from the route or change their role.</td>
                 </tr>
             </Table>
 

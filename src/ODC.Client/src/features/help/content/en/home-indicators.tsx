@@ -10,19 +10,19 @@ export function Content() {
             <p>The figures on the home page count all your organizations together. Click a figure to see what it counts.</p>
             <Table caption="Figures on the home page" columns={["Figure", "What it counts", "What it opens"]}>
                 <tr>
-                    <th scope="row">Awaiting my signature</th>
-                    <td>Documents where it's your turn to sign. The figure is highlighted when there are any.</td>
-                    <td>The “Awaiting my signature” tab of the document registry.</td>
+                    <th scope="row">Waiting for me</th>
+                    <td>Documents you need to sign, approve or read now. The figure is highlighted when there are any.</td>
+                    <td>The “Waiting for me” tab of the document registry.</td>
                 </tr>
                 <tr>
                     <th scope="row">My drafts</th>
-                    <td>Documents you created that haven't been sent for signing yet.</td>
+                    <td>Documents you created that haven't been sent along a route yet.</td>
                     <td>The “Created by me” tab with the “Draft” status.</td>
                 </tr>
                 <tr>
-                    <th scope="row">My documents being signed</th>
-                    <td>Documents you created that are being signed now.</td>
-                    <td>The “Created by me” tab with the “Being signed” status.</td>
+                    <th scope="row">My documents in progress</th>
+                    <td>Documents you created that are going along their route now.</td>
+                    <td>The “Created by me” tab with the “In progress” status.</td>
                 </tr>
                 <tr>
                     <th scope="row">Signed this month</th>

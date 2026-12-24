@@ -7,44 +7,81 @@ import { Code, Ref, Related, Steps, Table, Ui } from "@/features/help/components
 export function Content() {
     return (
         <>
-            <p>The author builds the route when creating or editing a document. The form has a “Signing route” card for this.</p>
+            <p>
+                The route sets who works with a document and in what order. The author builds it when creating or editing the document, in
+                the “Document route” card.
+            </p>
 
-            <h2>Add signers</h2>
+            <h2>Add participants</h2>
             <Steps>
                 <li>
-                    In the <Ui>Find a signer</Ui> field, type at least two letters of a last name or first name.
+                    In the <Ui>What they are asked to do</Ui> field, choose the person's role.
                 </li>
-                <li>Click the person in the list. The cabinet adds them to the end of the route.</li>
-                <li>Add the other signers the same way.</li>
-                <li>If there are two or more signers, choose the signing order.</li>
+                <li>
+                    In the <Ui>Where to add</Ui> field, choose <Ui>New stage</Ui> or one of the existing stages.
+                </li>
+                <li>
+                    In the <Ui>Find a participant</Ui> field, type at least two letters of a last name or first name and click the person in
+                    the list.
+                </li>
+                <li>Add the other participants the same way.</li>
             </Steps>
             <p>
                 You can search by a last name, a first name, both together or an email address. To take a person off the route, click{" "}
-                <Ui>Remove</Ui> next to their name.
+                <Ui>Remove</Ui> next to their name. You change their role there too.
             </p>
-            <p>A route can have up to 50 signers. Without any signers, you can save the document only as a draft.</p>
+            <Table caption="Roles of the participants" columns={["Role", "What the person does", "Does the route wait for them"]}>
+                <tr>
+                    <th scope="row">Signs</th>
+                    <td>Adds an electronic signature with their key, or declines with a reason.</td>
+                    <td>Yes</td>
+                </tr>
+                <tr>
+                    <th scope="row">Approves</th>
+                    <td>Approves the document or declines it with a reason. No key is needed.</td>
+                    <td>Yes</td>
+                </tr>
+                <tr>
+                    <th scope="row">Acknowledges</th>
+                    <td>Confirms that they have read the document. No key is needed.</td>
+                    <td>Yes</td>
+                </tr>
+                <tr>
+                    <th scope="row">Gets a copy</th>
+                    <td>Can open the document and is notified about it.</td>
+                    <td>No</td>
+                </tr>
+            </Table>
+            <p>
+                A route can have up to 50 participants, and each person has one role on it. To send the document, you need at least one
+                participant who signs, approves or acknowledges. Without one, you can save the document only as a draft.
+            </p>
 
-            <h2>Signing order</h2>
-            <p>When there are several signers, choose one of two orders:</p>
+            <h2>Stages of the route</h2>
+            <p>
+                People of one stage work at the same time, in any order. The next stage opens once everyone the route waits for has finished
+                the one before. That is also when its participants are notified.
+            </p>
             <ul>
+                <li>To have people act one after another, add each of them to a stage of their own.</li>
+                <li>To have them act at the same time, add them to one stage.</li>
                 <li>
-                    <Ui>Sequential</Ui> — people sign one after another. The next person is notified once the previous one has signed.{" "}
-                    <Ui>Move up</Ui> and <Ui>Move down</Ui> change the order.
-                </li>
-                <li>
-                    <Ui>Parallel</Ui> — everyone gets the document at once and signs in any order.
+                    To move a person, click <Ui>To an earlier stage</Ui> or <Ui>To a later stage</Ui>. The arrow buttons next to a stage's
+                    name move the whole stage.
                 </li>
             </ul>
+            <p>For example, a lawyer and an accountant approve the document in the first stage, and the head signs it in the second.</p>
 
-            <h2>A signer from another organization</h2>
+            <h2>A participant from another organization</h2>
             <p>
-                Enter this person's whole email address: a search by name covers only the people of your organization. The person must have
-                permission to sign documents in their own organization. In yours, they'll see only the documents sent to them for signing.
+                Enter this person's whole email address: a search by name covers only the people of your organization. In their own
+                organization the person must have access to documents and, to sign, permission to sign them. In yours, they'll see only the
+                documents sent to them along a route.
             </p>
 
             <h2>Signature format</h2>
             <p>
-                Usually you don't need to change the format. The cabinet chooses PAdES for a PDF and CAdES for other files. Everyone signs
+                If the route has signers, you can choose the format of their signatures. Usually you don't need to change it. The cabinet chooses PAdES for a PDF and CAdES for other files. Everyone signs
                 in the format set by the author, and the signatures gather in one file.
             </p>
             <p>
@@ -84,8 +121,8 @@ export function Content() {
                     “Nobody found” — check the spelling or type only the last name. For a person from another organization you need the
                     whole address.
                 </li>
-                <li>“Everyone found is already on the route” — the person is already among the signers.</li>
-                <li>If everything is typed correctly, the person may not have permission to sign documents. Contact the administrator.</li>
+                <li>“Everyone found is already on the route” — the person is already on the route.</li>
+                <li>If everything is typed correctly, the person may lack a permission they need: to sign documents or to view them. Contact the administrator.</li>
             </ul>
 
             <Related topics={["documents-saved-routes", "documents-author", "signing-formats"]} />

@@ -13,7 +13,7 @@ export function Content() {
             </p>
             <Steps>
                 <li>
-                    On the “Documents” page, open the <Ui>Awaiting my signature</Ui> tab and click the document's title.
+                    On the “Documents” page, open the <Ui>Waiting for me</Ui> tab and click the document's title.
                 </li>
                 <li>
                     Read the file: click <Ui>View</Ui> or <Ui>Download</Ui>.
@@ -31,7 +31,7 @@ export function Content() {
             </Steps>
             <p>
                 The message “Document signed” means that your signature has been saved. To go on to the next document, click{" "}
-                <Ui>Back to documents to sign</Ui>. Once the last person signs, the document becomes “Signed” and the author is notified.
+                <Ui>To the documents waiting for me</Ui>. Once the last person completes the route, the document becomes “Signed” and the author is notified.
             </p>
             <Figure
                 name="documents-sign"
@@ -104,7 +104,7 @@ export function Content() {
                 </tr>
             </Table>
 
-            <Related topics={["documents-reject", "signing-keys", "signing-problems"]} />
+            <Related topics={["documents-reject", "documents-decide", "signing-problems"]} />
         </>
     );
 }
