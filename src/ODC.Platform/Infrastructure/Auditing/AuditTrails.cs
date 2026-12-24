@@ -163,17 +163,14 @@ public sealed partial class AuditTrails(
             await SealAsync(connection, key, trail, report, cancellationToken);
         }
 
-        // The copies a server could not write (a crash between the commit and the file, the folder lost) are written now.
+        // The copies a server could not write (a crash between the commit and the file, the folder lost) are written now. A
+        // damaged file gets none (review R5-C01: it held them, unread, and grew by all of them at every verification): it
+        // stays as it was found until the operator's acceptance sets it aside.
         var missing = report.Sealed.Where(c => !report.Anchored.Contains(c.Id)).ToList();
-        if (missing.Count > 0)
+        if (book.Damaged is null && anchors.Append(trail, missing) is > 0 and var restored)
         {
-            if (book.Checkpoints.Count == 0 && missing.Count > 1)
-            {
-                var file = anchors.FileOf(trail, key.Id);
-                LogAnchorsRestored(logger, name, missing.Count, file);
-            }
-
-            anchors.Append(trail, missing);
+            var file = anchors.FileOf(trail, key.Id);
+            LogAnchorsRestored(logger, name, restored, file);
         }
 
         await RecordAsync(organization, trail, report, byOperator, cancellationToken);
@@ -184,19 +181,23 @@ public sealed partial class AuditTrails(
     /// Accepts a trail as it is after a break (the operator's <c>audit-verify accept</c>), as the database's owner: the
     /// links of numbers no chain reaches are set aside (<see cref="AuditChain.QuarantineAsync"/>), the entries outside the
     /// chain are taken in, an <see cref="AuditCheckpointKind.Accepted"/> checkpoint seals its head, and the verification starts
-    /// there. What happened before stays as it is — the breaks found were audited, and the archives keep their copies.
+    /// there. What happened before stays as it is — the breaks found were audited, and the archives keep their copies. A
+    /// damaged file of the copies outside the database is set aside, never deleted, and a new one begins with the
+    /// acceptance (review R5-C01); a crash before that leaves the trail broken, and the operator accepts it again.
     /// </summary>
     /// <param name="organization">The organization, or <see langword="null"/> for the platform's trail.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The breaks found before, how many entries were taken in and how many links were set aside.</returns>
-    public async Task<(AuditChainReport Before, long Adopted, long Quarantined)> AcceptAsync(Organization? organization, CancellationToken cancellationToken)
+    /// <returns>The breaks found before, how many entries were taken in, how many links were set aside, and where the
+    /// damaged file of the copies outside the database is now, if it was damaged.</returns>
+    public async Task<(AuditChainReport Before, long Adopted, long Quarantined, string? DamagedCopies)> AcceptAsync(Organization? organization, CancellationToken cancellationToken)
     {
         var key = await keys.GetAsync(cancellationToken);
         var trail = AuditChain.TrailOf(organization?.Id);
         var name = NameOf(organization);
         await using var connection = new NpgsqlConnection(organization is null ? master.OwnerConnectionString : databases.OwnerConnectionStringOf(organization));
         await connection.OpenAsync(cancellationToken);
-        var before = await AuditChain.VerifyAsync(connection, key, trail, anchors.Read(trail, key.Id), full: true, cancellationToken);
+        var book = anchors.Read(trail, key.Id);
+        var before = await AuditChain.VerifyAsync(connection, key, trail, book, full: true, cancellationToken);
         AuditCheckpoint accepted;
         long adopted;
         long quarantined;
@@ -209,6 +210,7 @@ public sealed partial class AuditTrails(
             await transaction.CommitAsync(cancellationToken);
         }
 
+        var aside = book.Damaged is null ? null : anchors.SetAside(trail, key.Id, accepted.Id);
         anchors.Append(trail, [accepted]);
         var details = before.IsWhole
             ? string.Create(CultureInfo.InvariantCulture, $"Журнал аудиту прийнято як є: ланцюжок був цілим, узято записів поза ним: {adopted}; перевірка починається з ланки {accepted.Sequence}")
@@ -218,10 +220,17 @@ public sealed partial class AuditTrails(
             details += string.Create(CultureInfo.InvariantCulture, $". Ланок із недосяжними номерами перенесено до карантину: {quarantined}");
         }
 
+        if (aside is not null)
+        {
+            // First: the list of the breaks is what a cut of long details takes.
+            details = $"Пошкоджений файл копій контрольних точок відкладено: {Path.GetFileName(aside)}. {details}";
+            LogCopiesSetAside(logger, name, aside);
+        }
+
         await WriteAsync(organization, AuditActions.AuditChainAccepted, trail, details, cancellationToken);
         _broken.TryRemove(trail, out _);
         LogAccepted(logger, name, adopted, accepted.Sequence, quarantined);
-        return (before, adopted, quarantined);
+        return (before, adopted, quarantined, aside);
     }
 
     /// <summary>
@@ -303,8 +312,17 @@ public sealed partial class AuditTrails(
     /// <param name="trail">The trail.</param>
     /// <param name="count">The number of checkpoints.</param>
     /// <param name="file">The file.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The copies of {Count} checkpoints of the audit trail {Trail} were missing outside the database and were written again to {File}: the folder was lost or moved")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The copies of {Count} checkpoints of the audit trail {Trail} were missing outside the database and were written again to {File}: a server stopped before it wrote them, or the file was shortened, lost or moved")]
     private static partial void LogAnchorsRestored(ILogger logger, string trail, int count, string file);
+
+    /// <summary>
+    /// Logs a damaged file of the copies of a trail's checkpoints the operator's acceptance set aside.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="trail">The trail.</param>
+    /// <param name="file">Where it is now.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The damaged copies of the checkpoints of the audit trail {Trail} were set aside in {File} as the operator accepted the trail; a new file begins with the acceptance")]
+    private static partial void LogCopiesSetAside(ILogger logger, string trail, string file);
 
     /// <summary>
     /// Logs a trail that could not be verified.

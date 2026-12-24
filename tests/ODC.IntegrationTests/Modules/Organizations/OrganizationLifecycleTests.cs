@@ -154,7 +154,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
 
         var archives = app.Services.GetRequiredService<AuditArchives>();
         await Assert.ThrowsAsync<InvalidOperationException>(() => archives.ArchiveAsync(fund, cut, TestContext.Current.CancellationToken));
-        var (accepted, adopted, _) = await trails.AcceptAsync(fund, TestContext.Current.CancellationToken);
+        var (accepted, adopted, _, _) = await trails.AcceptAsync(fund, TestContext.Current.CancellationToken);
         Assert.False(accepted.IsWhole);
         Assert.Equal(1, adopted);
 

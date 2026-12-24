@@ -21,6 +21,16 @@ public sealed class AuditAnchors(string folder)
     private const string Extension = ".jsonl";
 
     /// <summary>
+    /// How often a file another server is writing is tried again, with <see cref="BusyPause"/> in between.
+    /// </summary>
+    private const int BusyAttempts = 100;
+
+    /// <summary>
+    /// The pause before a file another server is writing is tried again.
+    /// </summary>
+    private static readonly TimeSpan BusyPause = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>
     /// Gets the folder of the files.
     /// </summary>
     public string Folder { get; } = folder;
@@ -81,7 +91,7 @@ public sealed class AuditAnchors(string folder)
             return new AuditAnchorBook([], others, others, null);
         }
 
-        var lines = File.ReadAllText(file, Encoding.UTF8).Split('\n');
+        var lines = WhenFree(() => File.ReadAllText(file, Encoding.UTF8)).Split('\n');
         List<AuditCheckpoint> checkpoints = [];
         for (var i = 0; i < lines.Length; i++)
         {
@@ -118,44 +128,34 @@ public sealed class AuditAnchors(string folder)
     }
 
     /// <summary>
-    /// Appends checkpoints to the trail's file and writes them to the disk.
+    /// Appends checkpoints to the trail's file and writes them to the disk. What a crash cut short at the end of the file is
+    /// cut off first (review R5-C01: given a line end of its own, the fragment became a damaged line in the middle, which no
+    /// verification ever got past): <see cref="Read"/> never counted it, and its checkpoint, which the database holds, is
+    /// written again. A checkpoint the file holds already is not written twice, so the file grows only by new ones.
     /// </summary>
     /// <param name="trail">The trail.</param>
     /// <param name="checkpoints">The checkpoints (committed in the database).</param>
-    public void Append(string trail, IReadOnlyCollection<AuditCheckpoint> checkpoints)
+    /// <returns>How many of them the file did not hold yet.</returns>
+    public int Append(string trail, IReadOnlyCollection<AuditCheckpoint> checkpoints)
     {
         ArgumentNullException.ThrowIfNull(checkpoints);
         if (checkpoints.Count == 0)
         {
-            return;
+            return 0;
         }
+
+        var written = 0;
 
         DurableMoves.CreatePrivateFolder(Folder);
         foreach (var group in checkpoints.GroupBy(static c => c.KeyId, StringComparer.Ordinal))
         {
             var file = FileOf(trail, group.Key);
             var created = !File.Exists(file);
-            using (var stream = new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite))
+
+            // Nobody else has the file open meanwhile: an unfinished line is a crash's, never another server's write under way.
+            using (var stream = WhenFree(() => new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)))
             {
-                // A line a crash cut short gets its end first, so the new ones stand on lines of their own.
-                var text = new StringBuilder();
-                if (stream.Length > 0)
-                {
-                    stream.Seek(-1, SeekOrigin.End);
-                    if (stream.ReadByte() != '\n')
-                    {
-                        text.Append('\n');
-                    }
-                }
-
-                foreach (var checkpoint in group)
-                {
-                    text.Append(Format(checkpoint)).Append('\n');
-                }
-
-                stream.Seek(0, SeekOrigin.End);
-                stream.Write(Encoding.UTF8.GetBytes(text.ToString()));
-                stream.Flush(flushToDisk: true);
+                written += AppendTo(stream, group);
             }
 
             if (created)
@@ -163,6 +163,28 @@ public sealed class AuditAnchors(string folder)
                 DurableMoves.Sync(Folder);
             }
         }
+
+        return written;
+    }
+
+    /// <summary>
+    /// Sets the trail's file aside, unchanged, under a name no reading looks for (the operator accepted the trail although
+    /// the file is damaged, review R5-C01): the next checkpoints begin a new one.
+    /// </summary>
+    /// <param name="trail">The trail.</param>
+    /// <param name="keyId">The key's fingerprint.</param>
+    /// <param name="acceptance">The acceptance's checkpoint, which makes the name unique.</param>
+    /// <returns>The file's new path.</returns>
+    public string SetAside(string trail, string keyId, Guid acceptance)
+    {
+        var file = FileOf(trail, keyId);
+        var aside = $"{file}.damaged-{acceptance:N}";
+        WhenFree(() =>
+        {
+            DurableMoves.MoveFile(file, aside);
+            return true;
+        });
+        return aside;
     }
 
     /// <summary>
@@ -172,6 +194,67 @@ public sealed class AuditAnchors(string folder)
     /// <param name="keyId">The key's fingerprint.</param>
     /// <returns>The path.</returns>
     public string FileOf(string trail, string keyId) => Path.Combine(Folder, $"{trail}-{keyId}{Extension}");
+
+    /// <summary>
+    /// Appends the checkpoints an open file does not hold yet, after its last whole line, and writes them to the disk.
+    /// </summary>
+    /// <param name="stream">The file, open for this server alone.</param>
+    /// <param name="checkpoints">The checkpoints.</param>
+    /// <returns>How many were written.</returns>
+    private static int AppendTo(FileStream stream, IEnumerable<AuditCheckpoint> checkpoints)
+    {
+        var content = new byte[stream.Length];
+        stream.ReadExactly(content);
+        var end = content.AsSpan().LastIndexOf((byte)'\n') + 1;
+        var text = new StringBuilder();
+        if (end < content.Length)
+        {
+            if (Parse(Encoding.UTF8.GetString(content.AsSpan(end))) is null)
+            {
+                stream.SetLength(end);
+            }
+            else
+            {
+                // Whole but for its line end: an anchor the reading counts, so it stays.
+                end = content.Length;
+                text.Append('\n');
+            }
+        }
+
+        var held = Encoding.UTF8.GetString(content.AsSpan(0, end)).Split('\n').Select(Parse).OfType<AuditCheckpoint>().Select(static c => c.Id).ToHashSet();
+        var written = 0;
+        foreach (var checkpoint in checkpoints.Where(c => held.Add(c.Id)))
+        {
+            text.Append(Format(checkpoint)).Append('\n');
+            written++;
+        }
+
+        stream.Seek(0, SeekOrigin.End);
+        stream.Write(Encoding.UTF8.GetBytes(text.ToString()));
+        stream.Flush(flushToDisk: true);
+        return written;
+    }
+
+    /// <summary>
+    /// Does something with a file, again after a pause while another server (or another command) has it open.
+    /// </summary>
+    /// <typeparam name="T">What the work returns.</typeparam>
+    /// <param name="work">The work.</param>
+    /// <returns>Its result.</returns>
+    private static T WhenFree<T>(Func<T> work)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return work();
+            }
+            catch (IOException exception) when (attempt < BusyAttempts && exception is not (FileNotFoundException or DirectoryNotFoundException))
+            {
+                Thread.Sleep(BusyPause);
+            }
+        }
+    }
 
     /// <summary>
     /// Reads the line of a checkpoint.

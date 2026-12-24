@@ -324,10 +324,11 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
         await Assert.ThrowsAnyAsync<Exception>(() => WriteAsync(1));
 
         await using var services = Services();
-        var (before, adopted, quarantined) = await Trails(services).AcceptAsync(null, Token);
+        var (before, adopted, quarantined, damaged) = await Trails(services).AcceptAsync(null, Token);
 
         Assert.False(before.IsWhole);
         Assert.Equal((1L, 2L), (adopted, quarantined));
+        Assert.Null(damaged);
         var after = await WriteAsync(1);
         var linked = await LinkedEntriesAsync();
         Assert.Equal([.. first, .. stuck], linked[..3]);
@@ -355,6 +356,115 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
         var report = await VerifyAsync(full: false);
 
         Assert.Contains("entries were removed from its end", Assert.Single(report.Breaks), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(1)]
+    public async Task A_copy_a_crash_cut_short_is_written_again_and_breaks_nothing(int lost)
+    {
+        // Review R5-C01: the fragment got a line end of its own at the next append and was a damaged line for ever.
+        await PrepareAsync();
+        await WriteAsync(3);
+        await using var services = Services();
+        var trails = Trails(services);
+        Assert.True((await trails.VerifyAsync(null, full: true, byOperator: false, Token)).IsWhole);
+        var file = Anchors.FileOf(Trail, _key.Id);
+        var sealedBefore = Anchors.Read(Trail, _key.Id).Checkpoints.Select(static c => c.Id).ToList();
+        await using (var stream = new FileStream(file, FileMode.Open, FileAccess.Write))
+        {
+            stream.SetLength(stream.Length - lost);
+        }
+
+        await WriteAsync(1);
+        for (var round = 0; round < 2; round++)
+        {
+            var report = await trails.VerifyAsync(null, full: true, byOperator: false, Token);
+            Assert.True(report.IsWhole, report.Describe());
+        }
+
+        var book = Anchors.Read(Trail, _key.Id);
+        Assert.Null(book.Damaged);
+        Assert.Equal(sealedBefore.Count + 1, book.Checkpoints.Count);
+        Assert.Empty(sealedBefore.Except(book.Checkpoints.Select(static c => c.Id)));
+        Assert.EndsWith("}\n", await File.ReadAllTextAsync(file, Token), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_copy_the_file_holds_is_not_written_twice()
+    {
+        await PrepareAsync();
+        await WriteAsync(1);
+        await SealAsync();
+        var file = Anchors.FileOf(Trail, _key.Id);
+        var before = await File.ReadAllTextAsync(file, Token);
+
+        Assert.Equal(0, Anchors.Append(Trail, Anchors.Read(Trail, _key.Id).Checkpoints));
+
+        Assert.Equal(before, await File.ReadAllTextAsync(file, Token));
+    }
+
+    [Fact]
+    public async Task Damaged_copies_break_the_trail_without_growing_until_the_operator_accepts_it()
+    {
+        await PrepareAsync();
+        await WriteAsync(2);
+        await SealAsync();
+        await WriteAsync(1);
+        await SealAsync();
+        var file = Anchors.FileOf(Trail, _key.Id);
+        var lines = await File.ReadAllLinesAsync(file, Token);
+        lines[1] = lines[1][..40];
+        await File.WriteAllTextAsync(file, string.Join('\n', lines) + "\n", Token);
+        var damaged = await File.ReadAllTextAsync(file, Token);
+        await using var services = Services();
+        var trails = Trails(services);
+
+        for (var round = 0; round < 3; round++)
+        {
+            var broken = await trails.VerifyAsync(null, full: true, byOperator: false, Token);
+            Assert.Contains("line 2 of", Assert.Single(broken.Breaks), StringComparison.Ordinal);
+            Assert.Equal(damaged, await File.ReadAllTextAsync(file, Token));
+        }
+
+        var (before, _, _, aside) = await trails.AcceptAsync(null, Token);
+
+        Assert.False(before.IsWhole);
+        Assert.NotNull(aside);
+        Assert.Equal(damaged, await File.ReadAllTextAsync(aside, Token));
+        Assert.Equal(AuditCheckpointKind.Accepted, Assert.Single(Anchors.Read(Trail, _key.Id).Checkpoints).Kind);
+        await using (var context = new MasterDbContext(database.MasterOptions))
+        {
+            var entry = await context.AuditEntries.SingleAsync(static e => e.Action == AuditActions.AuditChainAccepted, Token);
+            Assert.Contains(Path.GetFileName(aside), entry.Details, StringComparison.Ordinal);
+        }
+
+        var report = await trails.VerifyAsync(null, full: true, byOperator: false, Token);
+        Assert.True(report.IsWhole, report.Describe());
+    }
+
+    [Fact]
+    public async Task A_checkpoint_removed_from_the_database_is_missed_although_the_copies_end_was_cut_off()
+    {
+        // Cutting the unfinished end off drops no copy the reading counted: what they show missing stays a break.
+        await PrepareAsync();
+        await WriteAsync(2);
+        await SealAsync();
+        await WriteAsync(1);
+        await SealAsync();
+        await File.AppendAllTextAsync(Anchors.FileOf(Trail, _key.Id), "{\"id\":\"0193", Token);
+        await WriteAsync(1);
+        await SealAsync();
+        Assert.Null(Anchors.Read(Trail, _key.Id).Damaged);
+        await ExecuteAsync("DELETE FROM audit_checkpoints WHERE sequence > 2; DELETE FROM audit_links WHERE sequence > 2; DELETE FROM audit_entries WHERE id NOT IN (SELECT entry_id FROM audit_links)");
+        await using var services = Services();
+        var trails = Trails(services);
+
+        for (var round = 0; round < 2; round++)
+        {
+            var report = await trails.VerifyAsync(null, full: true, byOperator: false, Token);
+            Assert.Contains(report.Breaks, static b => b.Contains("gone from it or changed", StringComparison.Ordinal));
+        }
     }
 
     [Fact]
