@@ -40,6 +40,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
+          package-manager-cache: false
       - name: Self-test of the tool
         run: node --test tools/IitProvenance/verify.test.mjs
       # Exit 1: a source or a compared file differs from what is recorded and pinned; exit 2: a source could not be read

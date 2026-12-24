@@ -192,8 +192,11 @@ jobs:
   # pull request).
   # A job of its own (audit OPS-11): a runner's memory holds the secrets of its job, and the packages of the build —
   # MSBuild targets, analyzers, tools — run in the server's job. Here nothing is built: the server's tests come built from
-  # that job, and the key is gone from the environment of every step but the one that unpacks. The client's check still
-  # runs its test runner (Vitest with the plugins of the client's build): it reads the same PDFs through the same code.
+  # that job, and the key is in the environment of one step, which runs the repository's own tool alone and writes the
+  # samples, never the key. The tests do run the code of packages (the server's test program, the client's Vitest with the
+  # plugins of its build), so before any of it reaches the machine the way to root is closed (review R7-C05): without
+  # sudo, Docker and ptrace no later program reads the memory of the runner's process, where the key still is.
+  # .github/tests/workflows.test.mjs holds the order. What the tests can still read is the samples themselves.
   samples:
     name: Real signing samples (runs of the protected branches)
     needs: server
@@ -236,6 +239,24 @@ jobs:
         if: ${{ env.ODC_TRUSTED_RUN == 'true' }}
         with:
           global-json-file: global.json
+      # The account of the runner may become root without a password, and through Docker; ptrace_scope 2 lets only root
+      # read another process's memory. Each is taken away for the rest of the job, and that it is gone is checked.
+      - name: Nothing after this step can become root (the runner's memory holds the key)
+        if: ${{ env.ODC_TRUSTED_RUN == 'true' }}
+        run: |
+          set -euo pipefail
+          sudo sysctl -q -w kernel.yama.ptrace_scope=2
+          sudo systemctl stop docker.socket docker.service
+          sudo sh -c 'rm -f /etc/sudoers.d/* && echo "root ALL=(ALL:ALL) ALL" > /etc/sudoers'
+          test "$(cat /proc/sys/kernel/yama/ptrace_scope)" = "2"
+          if sudo -n true 2>/dev/null; then
+            echo "::error title=Signing samples key::The runner can still become root, so the tests could read the key from its memory."
+            exit 1
+          fi
+          if docker info >/dev/null 2>&1; then
+            echo "::error title=Signing samples key::Docker still answers, so the tests could become root and read the key from the runner's memory."
+            exit 1
+          fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: ${{ env.ODC_TRUSTED_RUN == 'true' }}
         with:
@@ -312,6 +333,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
+          package-manager-cache: false
       - name: Self-tests of the CI gates (migrations, CodeQL exceptions, runtime, coverage, test annotations, workflows, release)
         run: node --test .github/migrations/migration-list-gate.test.mjs .github/codeql/codeql-gate.test.mjs .github/dotnet/runtime-gate.test.mjs .github/coverage/coverage-gate.test.mjs .github/tests/trx-annotations.test.mjs .github/tests/workflows.test.mjs .github/release/release-gate.test.mjs .github/release/sbom.test.mjs
       - name: The migration list only appends to the base's and released migrations stay unchanged
@@ -353,6 +375,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
+          package-manager-cache: false
       - run: corepack enable
       - id: install
         run: pnpm install --frozen-lockfile
@@ -423,6 +446,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
+          package-manager-cache: false
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
@@ -455,6 +479,8 @@ jobs:
       actions: read
       contents: read
     strategy:
+      # A finding in one language must not cancel the analysis of the others (review R7-C01).
+      fail-fast: false
       matrix:
         # actions: the workflows themselves (an injection through an event's text, a token with too many rights).
         language: [csharp, javascript-typescript, actions]

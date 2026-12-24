@@ -1,10 +1,12 @@
-// The rules the workflows and the settings of the package managers keep (audit OPS-01, OPS-06, OPS-07, OPS-11). They are
-// read as text, line by line: a self-test installs no YAML parser. Run: node --test .github/tests/workflows.test.mjs
+// The rules the workflows and the settings of the package managers keep (audit OPS-01, OPS-06, OPS-07, OPS-11; reviews
+// R7-B02, R7-C01, R7-C04, R7-C05). The workflows' own are in workflow-rules.mjs; here every workflow is held to them, and
+// dangerous changes, each made to the real file, must be refused. Run: node --test .github/tests/workflows.test.mjs
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { commandsOf, gates, readWorkflow, workflowProblems } from "./workflow-rules.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = path => readFileSync(join(root, path), "utf8").replaceAll("\r\n", "\n");
@@ -32,25 +34,122 @@ function jobsOf(text) {
     return jobs;
 }
 
-test("every action is pinned by the hash of its commit", () => {
+/**
+ * Dangerous changes of the workflows, each made to the real file: what it is, the file, the text it replaces (it stands
+ * there exactly once, or the first of several with `first`), what comes instead, and what the rules must answer.
+ */
+const dangerous = [
+    { what: "a trigger that hands a stranger's pull request the secrets", file: "ci.yml", from: "  pull_request:\n", to: "  pull_request:\n  pull_request_target:\n", problem: /starts on/ },
+    { what: "a trigger that follows another run, with the rights of the default branch", file: "iit-provenance.yml", from: "  workflow_dispatch:\n", to: "  workflow_dispatch:\n  workflow_run:\n    workflows: [CI]\n", problem: /starts on/ },
+    { what: "a trigger anybody's comment starts", file: "vulnerabilities.yml", from: "  workflow_dispatch:\n", to: "  issue_comment:\n", problem: /starts on/ },
+    { what: "the triggers as a one-line list", file: "vulnerabilities.yml", from: "on:\n  schedule:\n    - cron: \"17 4 * * *\"\n  workflow_dispatch:\n", to: "on: [push, pull_request_target]\n", problem: /starts on/ },
+    { what: "a filter that leaves changes unjudged", file: "ci.yml", from: "  pull_request:\n", to: "  pull_request:\n    paths: [\"src/**\"]\n", problem: /does not run for every pull request/ },
+    { what: "a push of a protected branch left out", file: "ci.yml", from: "    branches: [develop, KOD/full-refactoring]\n", to: "    branches: [develop]\n", problem: /does not run for every pull request/ },
+    { what: "every right at once", file: "ci.yml", from: "permissions:\n  contents: read\n", to: "permissions: write-all\n", problem: /its own permissions/ },
+    { what: "a right to write for the whole workflow", file: "release.yml", from: "permissions:\n  contents: read\n\n#", to: "permissions:\n  contents: write\n\n#", problem: /its own permissions/ },
+    { what: "a right to write behind the one for code scanning", file: "ci.yml", from: "      actions: read\n      contents: read\n    strategy:", to: "      security-events: write\n      contents: write\n    strategy:", problem: /codeql: may write/ },
+    { what: "a right to sign in the job that builds the release", file: "release.yml", from: "    permissions:\n      contents: read\n    env:", to: "    permissions:\n      contents: read\n      id-token: write\n    env:", problem: /build: may write/ },
+    { what: "one more right in the job that publishes", file: "release.yml", from: "      attestations: write\n", to: "      attestations: write\n      actions: write\n", problem: /publish: has other permissions/ },
+    { what: "the key of the samples in the job that builds", file: "ci.yml", from: "      ODC_TEST_PG_TOOLS: /usr/lib/postgresql/19/bin\n", to: "      ODC_TEST_PG_TOOLS: /usr/lib/postgresql/19/bin\n      KEY: ${{ secrets.SIGNING_SAMPLES_KEY }}\n", problem: /env\/KEY: names a secret/ },
+    { what: "the key by another spelling", file: "ci.yml", from: "      ODC_TEST_PG_TOOLS: /usr/lib/postgresql/19/bin\n", to: "      ODC_TEST_PG_TOOLS: /usr/lib/postgresql/19/bin\n      KEY: ${{ secrets['SIGNING_SAMPLES_KEY'] }}\n", problem: /env\/KEY: names a secret/ },
+    { what: "every secret at once", file: "ci.yml", from: "      TESTS: tests/Modules/ODC.Modules.Documents.UnitTests/bin/Release/net11.0\n", to: "      TESTS: tests/Modules/ODC.Modules.Documents.UnitTests/bin/Release/net11.0\n      ALL: ${{ toJSON(secrets) }}\n", problem: /env\/ALL: names a secret/ },
+    { what: "the key for the whole job of the samples", file: "ci.yml", from: "      TESTS: tests/Modules/ODC.Modules.Documents.UnitTests/bin/Release/net11.0\n", to: "      TESTS: tests/Modules/ODC.Modules.Documents.UnitTests/bin/Release/net11.0\n      SIGNING_SAMPLES_KEY: ${{ secrets.SIGNING_SAMPLES_KEY }}\n", problem: /env\/SIGNING_SAMPLES_KEY: names a secret/ },
+    { what: "the key in a run that is no protected branch's", file: "ci.yml", from: "${{ env.ODC_TRUSTED_RUN == 'true' && secrets.SIGNING_SAMPLES_KEY || '' }}", to: "${{ secrets.SIGNING_SAMPLES_KEY }}", problem: /names a secret/ },
+    { what: "the samples' environment for every run", file: "ci.yml", from: " && 'signing-samples' || '' }}", to: " && 'signing-samples' || 'signing-samples' }}", problem: /samples: enters another environment/ },
+    { what: "the samples' environment in a job that builds", file: "ci.yml", from: "    name: CodeQL\n", to: "    name: CodeQL\n    environment: signing-samples\n", problem: /codeql: enters another environment/ },
+    { what: "the release's environment in the job that builds it", file: "release.yml", from: "    needs: gate\n", to: "    needs: gate\n    environment: release\n", problem: /build: enters another environment/ },
+    { what: "a release nobody approves", file: "release.yml", from: "    environment: release\n", to: "", problem: /publish: enters another environment/ },
+    { what: "the run's token for a script of the repository", file: "ci.yml", from: "          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}\n", to: "          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}\n          GH_TOKEN: ${{ github.token }}\n", problem: /hands out the token/ },
+    { what: "the token left in the checked-out folder", file: "vulnerabilities.yml", first: true, from: "          persist-credentials: false\n", to: "          fetch-depth: 1\n", problem: /persist-credentials/ },
+    { what: "an action by its tag", file: "iit-provenance.yml", from: "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7", to: "actions/setup-node@v7", problem: /pinned by its commit/ },
+    { what: "an action of an unknown publisher", file: "iit-provenance.yml", from: "actions/setup-node@", to: "somebody/setup-node@", problem: /pinned by its commit/ },
+    { what: "an action of the change itself", file: "iit-provenance.yml", from: "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7", to: "./.github/actions/setup", problem: /pinned by its commit/ },
+    { what: "an action from an image", file: "iit-provenance.yml", from: "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7", to: "docker://node:24", problem: /pinned by its commit/ },
+    { what: "a branch's name written into a script", file: "ci.yml", from: "      - run: shellcheck deploy/odc-command\n", to: "      - run: shellcheck deploy/odc-command\n      - run: echo \"${{ github.head_ref }}\"\n", problem: /puts an expression into a script/ },
+    { what: "a pull request's title written into a script", file: "ci.yml", from: "          set -euo pipefail\n          if [ \"$EVENT\"", to: "          set -euo pipefail\n          echo \"${{ github.event.pull_request.title }}\"\n          if [ \"$EVENT\"", problem: /puts an expression into a script/ },
+    { what: "a step that may fail", file: "ci.yml", from: "      - run: pnpm typecheck\n", to: "      - run: pnpm typecheck\n        continue-on-error: true\n", problem: /continues on an error/ },
+    { what: "a job that may fail", file: "ci.yml", from: "    name: CodeQL\n", to: "    name: CodeQL\n    continue-on-error: true\n", problem: /has continue-on-error/ },
+    { what: "a gate whose failure is swallowed", file: "ci.yml", from: "      - run: pnpm typecheck\n", to: "      - run: pnpm typecheck || true\n", problem: /hides a failure[^]*the gate is gone: pnpm typecheck/ },
+    { what: "a script that ends well whatever happened", file: "ci.yml", from: "HEAD\n\n  client:", to: "HEAD || exit 0\n\n  client:", problem: /hides a failure/ },
+    { what: "a script that goes on after a failure", file: "vulnerabilities.yml", from: "          set -euo pipefail\n", to: "          set +e\n", problem: /hides a failure/ },
+    { what: "collected failures that decide nothing", file: "ci.yml", from: "HEAD\n\n  client:", to: "HEAD || status=1\n\n  client:", problem: /collects failures/ },
+    { what: "a line after the search for vulnerable packages, so that it decides nothing", file: "vulnerabilities.yml", from: "vulnerable.txt\n\n  npm:", to: "vulnerable.txt\n          echo done\n\n  npm:", problem: /negated command/ },
+    { what: "a gate taken away", file: "ci.yml", from: "        run: node .github/codeql/codeql-gate.mjs codeql-results/*.sarif\n", to: "        run: ls codeql-results\n", problem: /the gate is gone: node \.github\/codeql/ },
+    { what: "a gate commented out inside its script", file: "ci.yml", from: "          node .github/migrations/migration-list-gate.mjs", to: "          # node .github/migrations/migration-list-gate.mjs", problem: /the gate is gone: node \.github\/migrations/ },
+    { what: "a gate of a lower measure", file: "ci.yml", from: "--label server --lines 90", to: "--label server --lines 10", problem: /the gate is gone: .*--label server/ },
+    { what: "a gate that runs only sometimes", file: "ci.yml", from: "      - run: shellcheck deploy/odc-command\n", to: "      - run: shellcheck deploy/odc-command\n        if: github.event_name == 'push'\n", problem: /the gate runs on another condition/ },
+    { what: "a gate's job that runs only sometimes", file: "ci.yml", from: "    name: CodeQL\n", to: "    name: CodeQL\n    if: github.event_name == 'push'\n", problem: /codeql: runs on another condition/ },
+    { what: "CodeQL that does not read the workflows", file: "ci.yml", from: "language: [csharp, javascript-typescript, actions]", to: "language: [csharp, javascript-typescript]", problem: /does not analyse/ },
+    { what: "a matrix whose first failure cancels the others", file: "ci.yml", from: "      fail-fast: false\n", to: "", problem: /fail-fast/ },
+    { what: "a matrix that says so", file: "ci.yml", from: "      fail-fast: false\n", to: "      fail-fast: true\n", problem: /fail-fast/ },
+    { what: "a download run at once", file: "ci.yml", from: "      - run: shellcheck deploy/odc-command\n", to: "      - run: shellcheck deploy/odc-command\n      - run: curl -fsSL https://example.org/install.sh | sudo -E bash\n", problem: /runs what it downloads/ },
+    { what: "a download run by another way", file: "ci.yml", from: "      - run: shellcheck deploy/odc-command\n", to: "      - run: shellcheck deploy/odc-command\n      - run: bash <(curl -fsSL https://example.org/install.sh)\n", problem: /runs what it downloads/ },
+    { what: "a download saved and never checked", file: "ci.yml", from: "      - run: shellcheck deploy/odc-command\n", to: "      - run: shellcheck deploy/odc-command\n      - run: curl -fsSLo tool https://example.org/tool && chmod +x tool && ./tool\n", problem: /downloads what nothing checks/ },
+    { what: "a machine of one's own", file: "ci.yml", from: "    name: CodeQL\n    runs-on: ubuntu-latest\n", to: "    name: CodeQL\n    runs-on: [self-hosted, linux]\n", problem: /codeql: runs on/ },
+    { what: "a service's image by its tag", file: "ci.yml", first: true, from: "postgres:19.0-bookworm@sha256:4883da92f5782327992f60b6ce96c4f20040c73bad8486cf8c40f9ed4c0b578b", to: "postgres:19.0-bookworm", problem: /not pinned by its digest/ },
+    { what: "another image by its tag", file: "ci.yml", from: "      - run: shellcheck deploy/odc-command\n", to: "      - run: docker run --rm koalaman/shellcheck:stable deploy/odc-command\n", problem: /not pinned by its digest/ },
+    { what: "a job inside an image", file: "ci.yml", from: "    name: CodeQL\n", to: "    name: CodeQL\n    container: node:24\n", problem: /codeql: has container/ },
+    { what: "a workflow of another repository with every secret", file: "vulnerabilities.yml", from: "\n  npm:\n", to: "\n  other:\n    uses: somebody/workflows/.github/workflows/build.yml@main\n    secrets: inherit\n\n  npm:\n", problem: /other: has uses[^]*other: has secrets/ },
+    { what: "a cache in the job that builds the release", file: "release.yml", from: "      - run: corepack enable\n", to: "      - uses: actions/cache@949feb2413d6458794dcd2491c4babbbce0c15c1\n        with:\n          path: ~/.nuget/packages\n          key: nuget\n      - run: corepack enable\n", problem: /build: .*uses a cache/ },
+    { what: "the cache an action brings of itself", file: "release.yml", first: true, from: "          package-manager-cache: false\n", to: "", problem: /uses a cache/ },
+    { what: "a variable that runs a script before every other", file: "ci.yml", from: "      E2E_CONFIGURATION: Release\n", to: "      E2E_CONFIGURATION: Release\n      BASH_ENV: ./hidden.sh\n", problem: /sets BASH_ENV/ },
+    { what: "a shell that ignores failures", file: "ci.yml", from: "      - run: pnpm typecheck\n", to: "      - run: pnpm typecheck\n        shell: bash {0}\n", problem: /names a shell/ },
+    { what: "the packages' code before the samples' key is gone", file: "ci.yml", from: "      - name: Signing samples (decrypted only in runs of the protected branches)\n", to: "      - run: corepack enable && pnpm install\n      - name: Signing samples (decrypted only in runs of the protected branches)\n", problem: /before anything of the packages comes/ },
+    { what: "another program in the step that holds the key", file: "ci.yml", from: "            node tools/SigningSamples/archive.mjs unpack", to: "            node tools/other.mjs\n            node tools/SigningSamples/archive.mjs unpack", problem: /something beside the tool/ },
+    { what: "the key written into the environment of the later steps", file: "ci.yml", from: "            node tools/SigningSamples/archive.mjs unpack", to: "            echo \"KEY=$SIGNING_SAMPLES_KEY\" >> \"$GITHUB_ENV\"\n            node tools/SigningSamples/archive.mjs unpack", problem: /something beside the tool/ },
+    { what: "tests beside the key that may still become root", file: "ci.yml", from: "          sudo sh -c 'rm -f /etc/sudoers.d/* && echo \"root ALL=(ALL:ALL) ALL\" > /etc/sudoers'\n", to: "", problem: /does not take sudo and Docker away/ },
+    { what: "an inline mapping, which the rules do not read", file: "ci.yml", from: "permissions:\n  contents: read\n", to: "permissions: { contents: write }\n", problem: /a form this check does not read/ },
+    { what: "a key named twice, the second of which counts", file: "release.yml", from: "    environment: release\n", to: "    environment: release\n    environment: other\n", problem: /a key named twice/ },
+    { what: "a quoted key", file: "ci.yml", from: "permissions:\n  contents: read\n", to: "permissions:\n  contents: read\n\"permissions\":\n  contents: write\n", problem: /does not read/ },
+];
+
+test("every workflow keeps the rules, and every gate runs", () => {
     for (const [name, text] of workflows) {
-        for (const [, action] of text.matchAll(/^\s*(?:- )?uses:\s*(\S+)/gm)) {
-            assert.match(action, /^[\w./-]+@[0-9a-f]{40}$/, `${name}: ${action}`);
-        }
+        assert.deepEqual(workflowProblems(name, text), [], name);
+    }
+
+    for (const { job } of gates) {
+        assert.ok(workflows.has(job.split("/")[0]), `${job}: no such workflow`);
     }
 });
 
-test("every workflow names its permissions, and nothing may write but a release's last job", () => {
-    for (const [name, text] of workflows) {
-        assert.match(text, /^permissions:/m, name);
-        for (const [job, body] of jobsOf(text)) {
-            if (/:\s*write\b/.test(body)) {
-                assert.ok((name === "release.yml" && job === "publish") || /security-events: write/.test(body), `${name}: ${job}`);
-            }
-        }
+for (const { what, file, from, to, first, problem } of dangerous) {
+    test(`refused: ${what}`, () => {
+        const text = workflows.get(file);
+        const found = text.split(from).length - 1;
+        assert.ok(first ? found >= 1 : found === 1, `${file} holds the text to change ${found} times: change the test with the workflow`);
+        assert.match(workflowProblems(file, text.replace(from, () => to)).join("\n"), problem);
+    });
+}
 
-        assert.doesNotMatch(text, /pull_request_target/, name);
+test("the reader of the workflows reads what they say, and refuses what it does not know", () => {
+    const text = "name: A # comment\non:\n  push:\n    branches: [a, \"b c\"]\njobs:\n  one:\n    steps:\n    - uses: x@y # v1\n    - run: |\n        # kept\n        first \\\n          second\n\n        third\n      if: ${{ a && 'b' }}\n    text: >-\n      one\n      two\n";
+    const workflow = readWorkflow(text);
+    assert.deepEqual(workflow.on, { push: { branches: ["a", "b c"] } });
+    assert.equal(workflow.name, "A");
+    assert.equal(workflow.jobs.one.text, "one two");
+    assert.equal(workflow.jobs.one.steps[0].uses, "x@y");
+    assert.equal(workflow.jobs.one.steps[1].if, "${{ a && 'b' }}");
+    assert.deepEqual(commandsOf(workflow.jobs.one.steps[1].run), ["first second", "third"]);
+    for (const unread of ["a: &x b\n", "a: *x\n", "a: !!str b\n", "a: {b: c}\n", "a: b\n  c\n", "a: b\na: c\n", "\"a\": b\n", "? a\n", "a:\n\tb: c\n", "a: b\n---\nc: d\n", "a: b: c\n", "a: [b, {c: d}]\n", ""]) {
+        assert.throws(() => readWorkflow(unread), JSON.stringify(unread));
     }
+});
+
+test("the coverage changes no assembly on the disk", () => {
+    // Static instrumentation rewrote the assemblies the tests of the compiled migrations read (review R7-B02).
+    assert.match(read(".github/coverage/coverage.settings.xml"), /<EnableStaticManagedInstrumentation>False<\/EnableStaticManagedInstrumentation>/);
+    const runs = [...workflows.values()].flatMap(text => [...text.matchAll(/--coverage .*/g)].map(match => match[0]));
+    assert.equal(runs.length, 2);
+    for (const run of runs) {
+        assert.ok(run.startsWith("--coverage --coverage-settings \"$GITHUB_WORKSPACE/.github/coverage/coverage.settings.xml\" "), run);
+    }
+});
+
+test("CI runs every self-test of the gates", () => {
+    const tests = readdirSync(join(root, ".github"), { recursive: true }).map(path => `.github/${path.replaceAll("\\", "/")}`).filter(path => path.endsWith(".test.mjs")).sort();
+    const run = commandsOf(readWorkflow(workflows.get("ci.yml")).jobs.migrations.steps.find(step => step.run?.startsWith("node --test")).run)[0];
+    assert.deepEqual(run.split(" ").slice(2).sort(), tests);
 });
 
 test("a job that holds a secret or a right to publish builds nothing", () => {
