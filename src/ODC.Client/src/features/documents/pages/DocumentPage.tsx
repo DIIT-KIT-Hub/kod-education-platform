@@ -50,6 +50,7 @@ import { toast } from "@/shared/ui/Toast";
 import { documentKeys, documentQuery, documentsApi, refreshDocuments } from "@/features/documents/api/documentsApi";
 import { AnnulledSignatures, DocumentRefusals, DocumentSignatures } from "@/features/documents/components/DocumentSignatures";
 import { DecisionDialog } from "@/features/documents/components/DecisionDialog";
+import { SignatureSheetLink } from "@/features/documents/components/DocumentPaperLinks";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { SigningRoute } from "@/features/documents/components/SigningRoute";
 import { DocumentComments } from "@/features/documents/components/DocumentComments";
@@ -374,6 +375,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 {t`Повернути з архіву`}
                             </Button>
                         )}
+                        <SignatureSheetLink document={document} />
                         {actions.canDelete && (
                             <Button
                                 variant="dangerQuiet"

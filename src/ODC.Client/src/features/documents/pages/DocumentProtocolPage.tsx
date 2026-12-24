@@ -1,0 +1,130 @@
+import { useLingui } from "@lingui/react/macro";
+import { useQuery } from "@tanstack/react-query";
+import { useParams } from "react-router";
+import type { DocumentVerificationDto, SignatureEvidenceDto } from "@/shared/api/schema";
+import { annulmentReasonNames, packagingNames, signatureCheckNames } from "@/shared/i18n/display";
+import { formatDate, formatDateTime, formatFileSize } from "@/shared/i18n/format";
+import { useOrganization } from "@/shared/session/session";
+import { signatureName } from "@/shared/signing/formats";
+import { SkeletonPage } from "@/shared/ui/Skeleton";
+import { documentVerificationQuery } from "@/features/documents/api/documentVerificationApi";
+import {
+    PaperBlock,
+    PaperBlocks,
+    PaperFacts,
+    PaperPage,
+    PaperSection,
+    PaperUnavailable,
+} from "@/features/documents/components/PaperPage";
+import { timeSourceNames } from "@/features/documents/lib/verification";
+
+/**
+ * The verification protocol of a document's signatures: what the server checked in each of them when it received it, from
+ * the facts the cabinet stored then. Nothing is verified again.
+ * @returns The page.
+ */
+export function DocumentProtocolPage() {
+    const { t } = useLingui();
+    const { id = "" } = useParams();
+    const protocol = useQuery(documentVerificationQuery(id));
+
+    if (protocol.isPending) {
+        return <SkeletonPage />;
+    }
+
+    return protocol.isError ? (
+        <PaperUnavailable title={t`Протокол перевірки`} error={protocol.error} />
+    ) : (
+        <Protocol documentId={id} protocol={protocol.data} />
+    );
+}
+
+/**
+ * The loaded protocol.
+ * @param props The document and its protocol.
+ * @returns The page.
+ */
+function Protocol({ documentId, protocol }: { readonly documentId: string; readonly protocol: DocumentVerificationDto }) {
+    const { t } = useLingui();
+    const organization = useOrganization();
+    const prepared = formatDateTime(protocol.preparedAt);
+    return (
+        <PaperPage
+            documentId={documentId}
+            number={protocol.registrationNumber}
+            title={t`Протокол перевірки`}
+            organization={organization?.name}
+            lead={t`Що сервер кабінету встановив, коли отримав кожен підпис. Протокол складено ${prepared}, підписи повторно не перевірялися.`}
+        >
+            <PaperFacts
+                facts={[
+                    [t`Реєстраційний номер`, protocol.registrationNumber],
+                    [t`Назва`, protocol.title],
+                    [t`Файл`, protocol.file.fileName],
+                    [t`Розмір файлу`, formatFileSize(protocol.file.size)],
+                    ["SHA-256", protocol.file.sha256, true],
+                ]}
+            />
+
+            <PaperSection title={t`Підписи`}>
+                {protocol.signatures.length === 0 ? (
+                    <p>{t`Чинних підписів немає.`}</p>
+                ) : (
+                    <PaperBlocks>
+                        {protocol.signatures.map((signature) => (
+                            <Evidence key={signature.id} signature={signature} />
+                        ))}
+                    </PaperBlocks>
+                )}
+            </PaperSection>
+
+            {protocol.annulledSignatures.length > 0 && (
+                <PaperSection title={t`Анульовані підписи`}>
+                    <PaperBlocks>
+                        {protocol.annulledSignatures.map((signature) => (
+                            <Evidence key={signature.id} signature={signature} />
+                        ))}
+                    </PaperBlocks>
+                </PaperSection>
+            )}
+        </PaperPage>
+    );
+}
+
+/**
+ * What the cabinet keeps of one signature.
+ * @param props The signature.
+ * @returns The block.
+ */
+function Evidence({ signature }: { readonly signature: SignatureEvidenceDto }) {
+    const { t } = useLingui();
+    const { certificate } = signature;
+    const from = formatDate(certificate.validFrom);
+    const to = formatDate(certificate.validTo);
+    const reason = signature.annulmentReason && t(annulmentReasonNames[signature.annulmentReason]);
+    const annulled = signature.annulledAt && formatDateTime(signature.annulledAt);
+    return (
+        <PaperBlock title={signature.userName}>
+            <PaperFacts
+                facts={[
+                    [t`Анульовано`, annulled && `${annulled}: ${reason ?? ""}`],
+                    [t`Результат перевірки`, t(signatureCheckNames[signature.check])],
+                    [
+                        signature.check === "Server" ? t`Отримано й перевірено` : t`Отримано`,
+                        signature.receivedAt && formatDateTime(signature.receivedAt),
+                    ],
+                    [t`Час підписання`, formatDateTime(signature.signedAt)],
+                    [t`Звідки відомий час`, t(timeSourceNames[signature.timeSource])],
+                    [t`Власник сертифіката`, certificate.subjectFullName],
+                    [t`Організація в сертифікаті`, certificate.subjectOrganization],
+                    [t`Сертифікат видав`, certificate.issuerName],
+                    [t`Серійний номер`, certificate.serialNumber, true],
+                    [t`Сертифікат дійсний`, certificate.validFrom && certificate.validTo && `${from} — ${to}`],
+                    [t`Рівень підпису`, signatureName(signature.format, signature.level)],
+                    [t`Розміщення підпису`, t(packagingNames[signature.packaging])],
+                    [t`SHA-256 підписаного файлу`, signature.signedFileSha256, true],
+                ]}
+            />
+        </PaperBlock>
+    );
+}

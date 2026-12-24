@@ -1,0 +1,35 @@
+/* The QR code with its address and what the paper is. */
+.verification {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-4) var(--ds-space-6);
+    padding-top: var(--ds-space-4);
+    border-top: 2px solid #000;
+    break-inside: avoid;
+}
+
+/* The quiet zone is in the picture itself. */
+.qr {
+    flex: none;
+    width: 3.6cm;
+    height: 3.6cm;
+    image-rendering: pixelated;
+}
+
+.explanation {
+    display: grid;
+    gap: var(--ds-space-2);
+    flex: 1 1 16rem;
+    min-width: 0;
+    font-size: var(--ds-fs-sm);
+}
+
+.address {
+    font-family: var(--ds-font-mono);
+    overflow-wrap: anywhere;
+}
+
+.copy {
+    font-weight: 700;
+}

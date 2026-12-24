@@ -1,0 +1,148 @@
+/*
+ * A page made for paper: an A4 sheet, black on white in both themes. On the screen it lies on the page of the cabinet; in
+ * print it is all there is (the shell hides its menu itself).
+ */
+.paper {
+    /* A sheet of paper has one look: its colours are not the theme's. */
+    --_ink: #000;
+    --_ink-muted: #444;
+    --_line: #999;
+    --_paper: #fff;
+    color-scheme: light;
+    display: grid;
+    gap: var(--ds-space-6);
+    width: 100%;
+    max-width: 52rem;
+    margin-inline: auto;
+    padding: clamp(var(--ds-space-4), 5vw, var(--ds-space-12));
+    border: 1px solid var(--ds-color-border-field);
+    border-radius: var(--ds-radius-sm);
+    background: var(--_paper);
+    color: var(--_ink);
+    line-height: 1.45;
+}
+
+.head {
+    display: grid;
+    gap: var(--ds-space-1);
+    padding-bottom: var(--ds-space-4);
+    border-bottom: 2px solid var(--_ink);
+}
+
+.organization {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.title {
+    font-size: var(--ds-fs-xl);
+    overflow-wrap: anywhere;
+}
+
+.lead {
+    color: var(--_ink-muted);
+    font-size: var(--ds-fs-sm);
+}
+
+.section {
+    display: grid;
+    gap: var(--ds-space-3);
+    min-width: 0;
+}
+
+.sectionTitle {
+    font-size: var(--ds-fs-lg);
+}
+
+.blocks {
+    display: grid;
+    gap: var(--ds-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* One signature or decision: never split between two pages. */
+.block {
+    display: grid;
+    gap: var(--ds-space-2);
+    min-width: 0;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border: 1px solid var(--_line);
+    border-radius: 4px;
+    break-inside: avoid;
+}
+
+.blockTitle {
+    font-size: var(--ds-fs-md);
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
+.facts {
+    display: grid;
+    gap: var(--ds-space-1);
+    margin: 0;
+    font-size: var(--ds-fs-sm);
+}
+
+.fact {
+    display: grid;
+    gap: 0 var(--ds-space-4);
+    min-width: 0;
+}
+
+.fact dt {
+    color: var(--_ink-muted);
+}
+
+.fact dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.mono {
+    font-family: var(--ds-font-mono);
+    font-weight: 400;
+}
+
+@media (min-width: 480px) {
+    .fact {
+        grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr);
+    }
+}
+
+@media print {
+    /* A page of its own name: the other pages of the cabinet keep the margins of the printer. */
+    @page odc-paper {
+        size: A4;
+        margin: 15mm;
+    }
+
+    /* The dark theme leaves no dark margins round the sheet. */
+    :global(body):has(.paper) {
+        background: #fff;
+    }
+
+    .screenOnly {
+        display: none;
+    }
+
+    .paper {
+        page: odc-paper;
+        max-width: none;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        font-size: 10.5pt;
+    }
+
+    .sectionTitle {
+        break-after: avoid;
+    }
+
+    .fact {
+        grid-template-columns: 5cm minmax(0, 1fr);
+    }
+}

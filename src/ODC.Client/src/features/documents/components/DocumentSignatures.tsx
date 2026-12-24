@@ -15,6 +15,7 @@ import { ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
 import { SearchInput } from "@/shared/ui/SearchInput";
+import { VerificationProtocolLink } from "@/features/documents/components/DocumentPaperLinks";
 import styles from "./DocumentSignatures.module.css";
 
 /** The view parameter of the page of the signatures. */
@@ -158,6 +159,7 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
                     ? t`Сервер перевірив кожен підпис, документ і кваліфікований сертифікат.`
                     : t`Електронні підписи, накладені на документ`
             }
+            actions={<VerificationProtocolLink documentId={document.id} />}
         >
             {long && (
                 <div className={styles.toolbar}>
@@ -249,6 +251,7 @@ export function AnnulledSignatures({ document }: { readonly document: DocumentDe
         <Card
             title={t`Анульовані підписи`}
             subtitle={t`Підписи, які перестали діяти після змін документа. Їхні файли й підписані версії збережено.`}
+            actions={document.signatures.length === 0 && <VerificationProtocolLink documentId={document.id} />}
         >
             <DataGrid
                 columns={columns}
