@@ -166,7 +166,9 @@ public sealed class OperatorCommandTests(OdcApplication app)
     {
         // Audit findings TEN-03 and TEN-04: the way back into a cabinet nobody administers. The platform's administrator of
         // the tests holds the role already, so the confirmed command finds nothing to change on the shared cabinet; what a
-        // grant writes is in PlatformAdministratorsTests.
+        // grant writes is in PlatformAdministratorsTests. That administrator has a password only once activated, which this
+        // test does itself: run alone, no other test did it before.
+        (await app.Accounts.AdminAsync()).Dispose();
         await using var scope = app.Services.CreateAsyncScope();
         var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
         var people = await master.Users.AsNoTracking().Where(static u => u.IsActive && u.PasswordHash != null).Select(static u => new { u.Id, u.Email }).ToListAsync(TestContext.Current.CancellationToken);

@@ -258,7 +258,12 @@ public sealed class PlatformBackups(
             await tools.RestoreAsync(master.OwnerConnectionString, "the master database", ["--single-transaction"], dump, cancellationToken);
         }
 
+        // This process looked into the master while it was empty, and Npgsql remembers the types of a database: the
+        // extension types the dump brought (citext) are unknown to it until they are read again, for the owner's
+        // connections here and for the application's once its role signs in.
+        await ReloadTypesAsync(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Pooling = false }.ConnectionString, cancellationToken);
         await initializer.PrepareRestoredMasterAsync(start, cancellationToken);
+        await ReloadTypesAsync(master.ApplicationConnectionString, cancellationToken);
 
         // From here on the restored key ring is there: nothing in this process asked for a key before.
         return await completion.FinishAsync(marker, start, cancellationToken)
@@ -359,6 +364,20 @@ public sealed class PlatformBackups(
     }
 
     /// <summary>
+    /// Reads the types of the master again for every connection of a connection string: what this process read of them
+    /// before the dump got in knows no type the dump created.
+    /// </summary>
+    /// <param name="connectionString">The connection string, exactly as the connections that follow use it.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private static async Task ReloadTypesAsync(string connectionString, CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await connection.ReloadTypesAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// The log's table, which may be in the master.
     /// </summary>
     /// <returns>Its name.</returns>
@@ -371,6 +390,7 @@ public sealed class PlatformBackups(
     /// <returns>The result.</returns>
     private async Task<bool> HoldsTablesAsync(CancellationToken cancellationToken)
     {
+        // The connection string of the owner's contexts (MasterDatabase.OwnerContext), reloaded after the dump got in.
         await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Pooling = false }.ConnectionString);
         await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> @log", connection);
