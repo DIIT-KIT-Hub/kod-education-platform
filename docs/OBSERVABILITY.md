@@ -89,7 +89,11 @@ AWS CloudTrail чи ledger SQL Server):
 
 Власні метрики (meter `ODC`, `OdcMetrics`): `odc.request.duration` (с; команди й запити конвеєра за типом, видом,
 результатом і кодом помилки), `odc.outbox.deliveries` (доставки за подією й результатом: processed, retried, dead),
-`odc.email.sent`, `odc.email.dead`, `odc.audit.entries` (за журналом: organization, platform), `odc.log.failures`.
+`odc.email.sent`, `odc.email.dead`, `odc.webhook.deliveries` (спроби доставити вебхук за результатом: delivered, retried,
+dead), `odc.audit.entries` (за журналом: organization, platform), `odc.log.failures`. Рядки логу про вебхук називають лише
+хост його адреси, а про відхилені ключі API — їхню кількість раз на хвилину, без самих ключів. Запис аудиту дії, яку
+виконав ключ API, має на початку `user_agent` `odc-api-key/<ідентифікатор> "<назва>"`; клієнта, який сам так назвався,
+журнал позначає `(unverified)`.
 Метрики пулів Npgsql (`db.client.connection.*`) розрізняє мітка `db.client.connection.pool.name`: `odc` — майстер-база,
 `odc-org` — бази організацій (одна назва на всі: метрика не називає організації), `odc-log` — лог. Запит, на який база не
 відповіла вчасно, отримує 503 `database_busy` з `Retry-After` і лишається в лозі помилкою.
