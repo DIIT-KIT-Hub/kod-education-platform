@@ -8,13 +8,13 @@ namespace ODC.Modules.Communication.News.Discussion.Options;
 public sealed class DiscussionRateLimitOptions
 {
     /// <summary>
-    /// Gets or sets the comments and replies under the news per person in a minute (audit RATE-05).
+    /// Gets or sets the comments and replies under the news, written and edited, per person in a minute (audit RATE-05).
     /// </summary>
     [Range(1, 10_000)]
     public int NewsComments { get; set; } = 10;
 
     /// <summary>
-    /// Gets or sets the comments and replies under the news per person in a day.
+    /// Gets or sets the comments and replies under the news, written and edited, per person in a day.
     /// </summary>
     [Range(1, 100_000)]
     public int NewsCommentsPerDay { get; set; } = 200;

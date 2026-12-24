@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Results;
@@ -12,7 +13,8 @@ internal sealed class RemoveChatMemberEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapDelete("{id:guid}/members/{userId:guid}", HandleAsync);
+        => group.MapDelete("{id:guid}/members/{userId:guid}", HandleAsync)
+            .RequireRateLimiting(ChatRateLimitPolicies.ChatChanges);
 
     /// <summary>
     /// Removes a member or leaves a group chat.

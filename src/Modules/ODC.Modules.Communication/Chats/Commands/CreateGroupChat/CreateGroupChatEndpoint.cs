@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.Chats.Dtos;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Results;
@@ -13,7 +14,8 @@ internal sealed class CreateGroupChatEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapPost(string.Empty, HandleAsync);
+        => group.MapPost(string.Empty, HandleAsync)
+            .RequireRateLimiting(ChatRateLimitPolicies.ChatGroups);
 
     /// <summary>
     /// Creates a group chat.

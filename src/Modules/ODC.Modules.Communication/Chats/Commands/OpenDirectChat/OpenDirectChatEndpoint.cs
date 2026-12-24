@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.Chats.Dtos;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Results;
@@ -13,7 +14,8 @@ internal sealed class OpenDirectChatEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapPost("direct", HandleAsync);
+        => group.MapPost("direct", HandleAsync)
+            .RequireRateLimiting(ChatRateLimitPolicies.ChatChanges);
 
     /// <summary>
     /// Opens the one-to-one chat with a person.

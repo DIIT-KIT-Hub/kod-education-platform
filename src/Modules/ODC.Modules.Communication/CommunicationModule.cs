@@ -93,17 +93,24 @@ public sealed class CommunicationModule : IModule
             var discussion = discussionSettings.Value;
             var tickets = ticketSettings.Value;
             var minute = TimeSpan.FromMinutes(1);
+            var hour = TimeSpan.FromHours(1);
             var day = TimeSpan.FromDays(1);
             options.AddPolicy(DiscussionRateLimitPolicies.NewsComments, context =>
                 PersonRateLimits.Within(context, DiscussionRateLimitPolicies.NewsComments, (discussion.NewsComments, minute), (discussion.NewsCommentsPerDay, day)));
             options.AddPolicy(DiscussionRateLimitPolicies.NewsReactions, context =>
                 PersonRateLimits.Within(context, DiscussionRateLimitPolicies.NewsReactions, discussion.NewsReactions, minute));
             options.AddPolicy(TicketRateLimitPolicies.Tickets, context =>
-                PersonRateLimits.Within(context, TicketRateLimitPolicies.Tickets, (tickets.Tickets, TimeSpan.FromHours(1)), (tickets.TicketsPerDay, day)));
+                PersonRateLimits.Within(context, TicketRateLimitPolicies.Tickets, (tickets.Tickets, hour), (tickets.TicketsPerDay, day)));
             options.AddPolicy(TicketRateLimitPolicies.TicketMessages, context =>
                 PersonRateLimits.Within(context, TicketRateLimitPolicies.TicketMessages, tickets.TicketMessages, minute));
             options.AddPolicy(ChatRateLimitPolicies.ChatMessages, context =>
                 PersonRateLimits.Within(context, ChatRateLimitPolicies.ChatMessages, chats.ChatMessages, minute));
+            options.AddPolicy(ChatRateLimitPolicies.ChatGroups, context =>
+                PersonRateLimits.Within(context, ChatRateLimitPolicies.ChatGroups, (chats.ChatGroups, hour), (chats.ChatGroupsPerDay, day)));
+            options.AddPolicy(ChatRateLimitPolicies.ChatChanges, context =>
+                PersonRateLimits.Within(context, ChatRateLimitPolicies.ChatChanges, chats.ChatChanges, minute));
+            options.AddPolicy(ChatRateLimitPolicies.ChatReactions, context =>
+                PersonRateLimits.Within(context, ChatRateLimitPolicies.ChatReactions, chats.ChatReactions, minute));
         });
     }
 

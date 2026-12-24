@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Results;
@@ -12,7 +13,8 @@ internal sealed class RenameChatEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapPut("{id:guid}/title", HandleAsync);
+        => group.MapPut("{id:guid}/title", HandleAsync)
+            .RequireRateLimiting(ChatRateLimitPolicies.ChatChanges);
 
     /// <summary>
     /// Renames a group chat.

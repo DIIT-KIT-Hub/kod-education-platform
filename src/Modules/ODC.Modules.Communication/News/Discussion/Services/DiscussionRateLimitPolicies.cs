@@ -8,7 +8,8 @@ namespace ODC.Modules.Communication.News.Discussion.Services;
 internal static class DiscussionRateLimitPolicies
 {
     /// <summary>
-    /// The comments and replies under the news: every reply notifies someone, and everyone reads them. At most
+    /// The comments and replies under the news: every reply notifies someone, and everyone reads them; an edit
+    /// counts like a new one. At most
     /// <see cref="DiscussionRateLimitOptions.NewsComments"/> per person in a minute and
     /// <see cref="DiscussionRateLimitOptions.NewsCommentsPerDay"/> in a day.
     /// </summary>

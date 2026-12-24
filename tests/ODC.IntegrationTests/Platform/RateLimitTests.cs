@@ -1,6 +1,8 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Communication.Chats.Commands.CreateGroupChat;
+using ODC.Modules.Communication.Chats.Options;
 using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Modules.Communication.News.Discussion.Options;
 using ODC.Modules.Communication.News.Dtos;
@@ -15,7 +17,7 @@ namespace ODC.IntegrationTests.Platform;
 /// <summary>
 /// The rate limits answer 429 where guessing or harvesting would start: the account forms per client address (every
 /// attempt names another account, so only that limit can stop them), the people pickers per person, and what one person
-/// writes to many (comments, requests: audit RATE-05); a limit of one client or person leaves the others alone.
+/// writes to many (comments, requests: audit RATE-05; group chats: review R4-C04); a limit of one client or person leaves the others alone.
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]
@@ -104,6 +106,18 @@ public sealed class RateLimitTests(OdcApplication app)
             ("Subject", "Питання"),
             ("Description", "Опис"),
         ]));
+    }
+
+    [Fact]
+    public async Task One_person_creates_a_limited_number_of_group_chats_an_hour()
+    {
+        using var creator = await app.Accounts.SignInAsync(Demo.HeadOfFinance);
+        using var colleague = await app.Accounts.SignInAsync(Demo.Director);
+
+        await LimitedAsync(LimitsOf<ChatRateLimitOptions>().ChatGroups, () => creator.PostAsync("/api/v1/chats", new CreateGroupChatRequestDto("Група", [colleague.Context!.User!.Id])));
+
+        using var allowed = await colleague.PostAsync("/api/v1/chats", new CreateGroupChatRequestDto("Інша людина", [creator.Context!.User!.Id]));
+        Assert.True(allowed.IsSuccessStatusCode);
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.Chats.Dtos;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.Reactions.Domain;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
@@ -14,7 +15,8 @@ internal sealed class ReactToChatMessageEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapPost("{id:guid}/messages/{messageId:guid}/reactions/{kind}", HandleAsync);
+        => group.MapPost("{id:guid}/messages/{messageId:guid}/reactions/{kind}", HandleAsync)
+            .RequireRateLimiting(ChatRateLimitPolicies.ChatReactions);
 
     /// <summary>
     /// Sets the current user's reaction to a message.
