@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Comments.Persistence;
 using ODC.Modules.Documents.Documents.Deadlines.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Persistence;
@@ -23,12 +24,13 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
     /// <inheritdoc />
     public async Task<DocumentSigningFactsDto?> GetSigningAsync(Guid documentId, CancellationToken cancellationToken)
     {
-        var document = await db.Documents.AsNoTracking().Include(static d => d.Signers).FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
-        if (document is null)
+        // A document with annexes waits for whoever any of its documents waits for.
+        if (await DocumentPackages.ReadAsync(db, db.Documents.AsNoTracking().Include(static d => d.Signers), documentId, cancellationToken) is not { } package)
         {
             return null;
         }
 
+        var document = package.Main;
         var stage = document.Status switch
         {
             DocumentStatus.InSigning => DocumentSigningStage.InSigning,
@@ -43,9 +45,9 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
         // member.
         var departures = await GetDeparturesAsync([document.AuthorId, .. document.Signers.Select(static s => s.UserId)], cancellationToken);
         var present = document.Signers.Where(s => !departures.TryGetValue(s.UserId, out var left) || s.AdmittedAt > left).ToList();
-        List<Guid> Awaiting(ParticipantRole role) => [.. present.Where(s => document.IsAwaiting(s.UserId, role)).Select(static s => s.UserId)];
+        List<Guid> Awaiting(ParticipantRole role) => [.. present.Where(s => package.IsAwaiting(s.UserId, role)).Select(static s => s.UserId)];
         var rejection = document.Status == DocumentStatus.Rejected
-            ? document.Signers.Where(static s => s.Status == SignerStatus.Rejected).MaxBy(static s => s.DecidedAt)?.Comment
+            ? package.Documents.SelectMany(static d => d.Signers).Where(static s => s.Status == SignerStatus.Rejected).MaxBy(static s => s.DecidedAt)?.Comment
             : null;
         return new DocumentSigningFactsDto(
             document.Id,
@@ -99,19 +101,19 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
     /// <inheritdoc />
     public async Task<DocumentDeadlineFactsDto?> GetDeadlineAsync(Guid documentId, CancellationToken cancellationToken)
     {
-        var document = await db.Documents.AsNoTracking().Include(static d => d.Signers).FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
-        if (document is null)
+        if (await DocumentPackages.ReadAsync(db, db.Documents.AsNoTracking().Include(static d => d.Signers), documentId, cancellationToken) is not { } package)
         {
             return null;
         }
 
         // Only who sees the document is reminded of it, like in GetSigningAsync.
+        var document = package.Main;
         var departures = await GetDeparturesAsync([document.AuthorId, .. document.Signers.Select(static s => s.UserId)], cancellationToken);
         var waiting = document.Signers
-            .Where(s => document.IsAwaiting(s.UserId, s.Role) && (!departures.TryGetValue(s.UserId, out var left) || s.AdmittedAt > left))
+            .Where(s => package.IsAwaiting(s.UserId, s.Role) && (!departures.TryGetValue(s.UserId, out var left) || s.AdmittedAt > left))
             .Select(static s => s.UserId)
             .ToList();
-        return new DocumentDeadlineFactsDto(document.RegistrationNumber, document.Title, document.AuthorId, !departures.ContainsKey(document.AuthorId), document.CurrentDueAt, waiting);
+        return new DocumentDeadlineFactsDto(document.RegistrationNumber, document.Title, document.AuthorId, !departures.ContainsKey(document.AuthorId), package.CurrentDueAt, waiting);
     }
 
     /// <inheritdoc />

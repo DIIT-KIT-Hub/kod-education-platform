@@ -30,12 +30,14 @@ internal sealed class DocumentPackages(OrganizationDbContext db, IAuditLogger au
     /// <summary>
     /// Reads the whole package a document belongs to, all of it from one moment.
     /// </summary>
+    /// <param name="db">The organization's database.</param>
     /// <param name="query">The documents with what the caller needs of each.</param>
     /// <param name="id">The main document, an annex or a document of its own.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The package, or <see langword="null"/> without such a document.</returns>
-    public Task<DocumentPackage?> LoadAsync(IQueryable<Document> query, Guid id, CancellationToken cancellationToken)
+    public static Task<DocumentPackage?> ReadAsync(OrganizationDbContext db, IQueryable<Document> query, Guid id, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(query);
         return ModelRules.InSnapshotAsync(
             db,
@@ -52,6 +54,16 @@ internal sealed class DocumentPackages(OrganizationDbContext db, IAuditLogger au
             },
             cancellationToken);
     }
+
+    /// <summary>
+    /// Reads the whole package a document belongs to (<see cref="ReadAsync"/>).
+    /// </summary>
+    /// <param name="query">The documents with what the caller needs of each.</param>
+    /// <param name="id">The main document, an annex or a document of its own.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The package, or <see langword="null"/> without such a document.</returns>
+    public Task<DocumentPackage?> LoadAsync(IQueryable<Document> query, Guid id, CancellationToken cancellationToken)
+        => ReadAsync(db, query, id, cancellationToken);
 
     /// <summary>
     /// Records an action on every document of a package.

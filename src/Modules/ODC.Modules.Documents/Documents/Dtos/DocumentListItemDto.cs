@@ -24,6 +24,8 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="DueAt">The deadline of those the document waits for now (<see langword="null"/> without one, and once the
 /// document is not on its route).</param>
 /// <param name="Tags">The tags in the alphabetical order.</param>
+/// <param name="AnnexCount">How many annexes the document has: its row stands for all of them.</param>
+/// <param name="PackageId">The main document of an annex, which is decided on there, else <see langword="null"/>.</param>
 public sealed record DocumentListItemDto(
     Guid Id,
     string RegistrationNumber,
@@ -41,4 +43,6 @@ public sealed record DocumentListItemDto(
     Guid? AuthorPhotoId,
     DocumentStatus? ArchivedFrom,
     DateTimeOffset? DueAt,
-    IReadOnlyList<string> Tags);
+    IReadOnlyList<string> Tags,
+    int AnnexCount = 0,
+    Guid? PackageId = null);
