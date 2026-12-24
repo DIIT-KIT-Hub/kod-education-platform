@@ -222,6 +222,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.create"],
             },
             {
+                id: "documents-deadlines",
+                title: msg({ message: "Строки етапів", context: "help" }),
+                summary: msg({ message: "Як обмежити час на підпис чи погодження і що робити, коли він минув.", context: "help" }),
+                permissions: ["documents.create", "documents.manage"],
+            },
+            {
                 id: "documents-card",
                 title: msg({ message: "Сторінка документа", context: "help" }),
                 summary: msg({ message: "Реквізити, файл, маршрут і підписи в одному місці.", context: "help" }),
@@ -283,6 +289,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 title: msg({ message: "Архівування та видалення", context: "help" }),
                 summary: msg({ message: "Що можна видалити, що — лише архівувати, і як повернути документ з архіву.", context: "help" }),
                 permissions: ["documents.create", "documents.manage"],
+            },
+            {
+                id: "documents-overview",
+                title: msg({ message: "Огляд документів", context: "help" }),
+                summary: msg({ message: "Де зупинилися документи, на кого вони чекають і скільки часу займає маршрут.", context: "help" }),
+                permissions: ["documents.manage"],
             },
             {
                 id: "documents-visibility",

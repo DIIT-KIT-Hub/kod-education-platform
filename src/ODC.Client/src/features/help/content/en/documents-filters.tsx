@@ -43,6 +43,10 @@ export function Content() {
                 documents you can see.
             </p>
 
+            <p>
+                The <Ui>Overdue</Ui> button leaves the documents whose <Ref to="documents-deadlines">stage deadline</Ref> has passed.
+            </p>
+
             <h2>Remove filters</h2>
             <p>
                 The active filters are shown above the list. Click a filter to remove only that one, or <Ui>Clear filters</Ui> to remove

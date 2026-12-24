@@ -1,0 +1,17 @@
+{
+  "Новий строк": "New deadline",
+  "Причина перенесення строку": "Reason for moving the deadline",
+  "Етап маршруту": "Route stage",
+  "Документ уже перейшов на інший етап. Оновіть сторінку й перегляньте його строк.": "The document has already moved to another stage. Reload the page and check its deadline.",
+  "Оберіть період: 30, 90 або 365 днів.": "Choose a period: 30, 90 or 365 days.",
+  "Перенести строк можна лише документа, який зараз очікує на рішення учасників.": "You can move the deadline only of a document that is waiting for its participants now.",
+  "Новий строк має бути не раніше ніж сьогодні й не пізніше ніж за {0} днів.": "The new deadline must be no earlier than today and no later than in {0} days.",
+  "Цей етап уже має такий строк. Оберіть інший день.": "This stage already has this deadline. Choose another day.",
+  "Строк етапу має бути від 1 до {0} днів.": "The deadline of a stage must be from 1 to {0} days.",
+  "Строк етапу, днів": "Stage deadline, days",
+  "Строк": "Deadline",
+  "Наближається строк документа, який чекає на Вас": "The deadline of a document waiting for you is near",
+  "Строк минув: документ чекає на Вас": "Deadline passed: a document is waiting for you",
+  "Учасники прострочили Ваш документ": "Participants are late with your document",
+  "Строк документа змінено": "The deadline of a document was changed"
+}
