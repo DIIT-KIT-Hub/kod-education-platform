@@ -154,7 +154,10 @@ function CounterpartyForm({ existing }: { readonly existing: CounterpartyDetails
         <>
             <PageHeader
                 title={existing?.name ?? t`Новий контрагент`}
-                breadcrumbs={[{ text: t`Контрагенти`, to: "/counterparties" }, { text: existing ? t`Редагування` : t`Новий контрагент` }]}
+                breadcrumbs={[
+                    { text: t`Контрагенти`, to: "/counterparties" },
+                    { text: existing ? t`Редагування` : t`Новий контрагент` },
+                ]}
             />
 
             <form ref={form} className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save, () => setChecked(true))(event)}>
@@ -173,7 +176,10 @@ function CounterpartyForm({ existing }: { readonly existing: CounterpartyDetails
                                                 value={field.value}
                                                 onChange={field.onChange}
                                                 onBlur={field.onBlur}
-                                                options={counterpartyKinds.map((item) => ({ value: item, label: t(counterpartyKindNames[item]) }))}
+                                                options={counterpartyKinds.map((item) => ({
+                                                    value: item,
+                                                    label: t(counterpartyKindNames[item]),
+                                                }))}
                                             />
                                         )}
                                     />

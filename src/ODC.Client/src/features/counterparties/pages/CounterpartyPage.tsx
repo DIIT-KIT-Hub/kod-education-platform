@@ -20,7 +20,12 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { toast } from "@/shared/ui/Toast";
-import { counterpartiesApi, counterpartyKeys, counterpartyQuery, refreshCounterparties } from "@/features/counterparties/api/counterpartiesApi";
+import {
+    counterpartiesApi,
+    counterpartyKeys,
+    counterpartyQuery,
+    refreshCounterparties,
+} from "@/features/counterparties/api/counterpartiesApi";
 import { CounterpartyDocuments } from "@/features/counterparties/components/CounterpartyDocuments";
 import { CounterpartyMissing } from "@/features/counterparties/components/CounterpartyMissing";
 import styles from "./counterparties.module.css";
