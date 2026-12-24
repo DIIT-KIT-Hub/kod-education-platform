@@ -5,4 +5,6 @@ namespace ODC.Modules.Documents.Documents.Domain;
 /// who has something to do on this one did it.
 /// </summary>
 /// <param name="Participants">The people of the stage.</param>
-public sealed record RouteStage(IReadOnlyList<RouteParticipant> Participants);
+/// <param name="DaysLimit">How many calendar days the participants have from the moment the stage opens, or
+/// <see langword="null"/> without a deadline.</param>
+public sealed record RouteStage(IReadOnlyList<RouteParticipant> Participants, int? DaysLimit = null);

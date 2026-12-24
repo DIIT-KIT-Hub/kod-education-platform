@@ -37,6 +37,7 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
                     canAct: true,
                     submittedAt: "2026-11-01T09:00:00Z",
                     authorPhotoId: null,
+                    dueAt: null,
                 },
             },
         ],
@@ -84,6 +85,19 @@ function makeFigures(overrides: Partial<Schemas["DashboardOrganizationDto"]> = {
 afterEach(() => vi.useRealTimers());
 
 describe("HomePage", () => {
+    it("marks a document whose deadline has passed", async () => {
+        const summary = makeSummary();
+        mockApi("get", "/api/v1/dashboard", {
+            ...summary,
+            awaiting: summary.awaiting.map((item) => ({ ...item, document: { ...item.document, dueAt: "2020-01-12T21:59:59Z" } })),
+        });
+        renderPage(<HomePage />, { path: "/" });
+
+        const row = await screen.findByRole("link", { name: /Наказ про відпустки/ });
+        expect(within(row).getByText(/^Прострочено на/)).toBeInTheDocument();
+        expect(within(row).getByTitle("Строк: до 12.01.2020")).toBeInTheDocument();
+    });
+
     it("greets the user by first name and shows the counters, the documents to sign and the news", async () => {
         mockApi("get", "/api/v1/dashboard", makeSummary());
         renderPage(<HomePage />, { path: "/" });

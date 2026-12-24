@@ -1,5 +1,6 @@
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Events;
+using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Users;
@@ -264,6 +265,11 @@ public sealed class Document : AuditableEntity
     public int? CurrentStage => Status == DocumentStatus.InSigning ? FirstWaitingStage() : null;
 
     /// <summary>
+    /// Gets the deadline of those the document waits for now, or <see langword="null"/> without one.
+    /// </summary>
+    public DateTimeOffset? CurrentDueAt => CurrentStage is { } stage ? _signers.Where(s => s.Stage == stage && s.Status == SignerStatus.Pending).Max(static s => s.DueAt) : null;
+
+    /// <summary>
     /// What a signer hears whose signature is of a file the document no longer has.
     /// </summary>
     /// <returns>The message.</returns>
@@ -326,7 +332,7 @@ public sealed class Document : AuditableEntity
         var steps = RouteRules.Lay(stages);
         KeepSentVersion();
 
-        var current = _signers.OrderBy(static s => s.Order).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order));
+        var current = _signers.OrderBy(static s => s.Order).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order, s.DaysLimit));
         if (!current.SequenceEqual(steps))
         {
             // Whoever is taken off the route keeps no word of the document in what told them of it (audit OBJ-07).
@@ -729,6 +735,44 @@ public sealed class Document : AuditableEntity
     }
 
     /// <summary>
+    /// Gives everybody the document waits for now another deadline, later or earlier — also when their stage had none. It
+    /// decides nothing for anybody: the route goes on only when they act.
+    /// </summary>
+    /// <param name="day">The last day (in Kyiv time) they may act on.</param>
+    /// <param name="reason">Why it is moved: they are told it.</param>
+    /// <param name="userId">Who moves it.</param>
+    /// <param name="moment">The current moment.</param>
+    /// <returns>The record of the change, for the caller to keep.</returns>
+    public DocumentDeadlineChange MoveDeadline(DateOnly day, string reason, Guid userId, DateTimeOffset moment)
+    {
+        if (CurrentStage is not { } stage)
+        {
+            throw new DomainException(Texts.T("Перенести строк можна лише документа, який зараз очікує на рішення учасників."));
+        }
+
+        var today = DeadlineRules.DayOf(moment);
+        if (day < today || day > today.AddDays(DeadlineRules.MaxDays))
+        {
+            throw new DomainException(Texts.T("Новий строк має бути не раніше ніж сьогодні й не пізніше ніж за {0} днів.", DeadlineRules.MaxDays));
+        }
+
+        var due = DeadlineRules.EndOf(day);
+        var waiting = _signers.Where(s => s.Stage == stage && s.Status == SignerStatus.Pending && RouteRules.IsBlocking(s.Role)).ToList();
+        if (waiting.TrueForAll(s => s.DueAt == due))
+        {
+            throw new DomainException(Texts.T("Цей етап уже має такий строк. Оберіть інший день."));
+        }
+
+        var change = new DocumentDeadlineChange(Id, stage, userId, waiting.Max(static s => s.DueAt), due, reason, moment);
+        waiting.ForEach(s => s.MoveDeadline(due));
+
+        // Touching the root makes the change collide with a decision made at the same moment.
+        UpdatedAt = moment;
+        Raise(new DocumentDeadlineMoved(Id, change.Id, userId));
+        return change;
+    }
+
+    /// <summary>
     /// Moves a completed document to the archive, remembering its state.
     /// </summary>
     public void Archive()
@@ -814,8 +858,8 @@ public sealed class Document : AuditableEntity
     private DocumentSigner StepOf(Guid userId) => _signers.First(s => s.UserId == userId && s.Status == SignerStatus.Pending);
 
     /// <summary>
-    /// Opens the stages the route has reached — whoever is only told of the document is told as their stage opens — and
-    /// completes the route when nobody is left to act: signed when it has signers, else approved.
+    /// Opens the stages the route has reached — whoever is only told of the document is told as their stage opens, and the
+    /// days of a stage's limit run for the others from then on — and completes the route when nobody is left to act: signed when it has signers, else approved.
     /// </summary>
     /// <param name="moment">The current moment.</param>
     private void Advance(DateTimeOffset moment)
@@ -824,6 +868,11 @@ public sealed class Document : AuditableEntity
         foreach (var step in _signers.Where(s => s.Role == ParticipantRole.Inform && s.Status == SignerStatus.Pending && (current is null || s.Stage <= current)))
         {
             step.MarkInformed(moment);
+        }
+
+        foreach (var step in _signers.Where(s => s.Stage == current && s.Status == SignerStatus.Pending && s.WaitingSince is null))
+        {
+            step.Open(moment);
         }
 
         if (current is null)
@@ -846,6 +895,11 @@ public sealed class Document : AuditableEntity
         UpdatedAt = moment;
         Status = DocumentStatus.Rejected;
         CompletedAt = moment;
+        foreach (var step in _signers.Where(static s => s.Status == SignerStatus.Pending))
+        {
+            step.Close();
+        }
+
         Raise(new DocumentSigningProgressed(Id, userId, DocumentProgressStep.Refused));
     }
 

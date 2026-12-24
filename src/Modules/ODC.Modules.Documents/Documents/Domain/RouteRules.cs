@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
@@ -37,7 +38,7 @@ public static class RouteRules
             number++;
             foreach (var participant in stage.Participants)
             {
-                steps.Add(new RouteStep(participant.UserId, participant.Role, number, steps.Count + 1));
+                steps.Add(new RouteStep(participant.UserId, participant.Role, number, steps.Count + 1, stage.DaysLimit));
             }
         }
 
@@ -49,6 +50,11 @@ public static class RouteRules
         if (steps.Exists(static s => !Enum.IsDefined(s.Role)))
         {
             throw new DomainException(Texts.T("Оберіть роль кожного учасника маршруту."));
+        }
+
+        if (steps.Exists(static s => s.DaysLimit is < 1 or > DeadlineRules.MaxDays))
+        {
+            throw new DomainException(Texts.T("Строк етапу має бути від 1 до {0} днів.", DeadlineRules.MaxDays));
         }
 
         if (steps.DistinctBy(static s => s.UserId).Count() != steps.Count)

@@ -6,6 +6,8 @@ import {
     canMoveMember,
     changeRole,
     hasSigner,
+    limitOf,
+    limitStage,
     moveMember,
     moveStage,
     removeMember,
@@ -76,6 +78,22 @@ describe("the stages of a route", () => {
         expect(sameStages(route, changeRole(route, "c", "Approve"))).toBe(false);
         expect(sameStages(route, moveMember(route, "a", 1))).toBe(false);
         expect(sameStages(route, route.slice(1))).toBe(false);
+    });
+
+    it("gives a stage a deadline that stays with it, whoever joins or leaves", () => {
+        const limited = limitStage(route, 0, 5);
+
+        expect(limited.map(limitOf)).toEqual([5, undefined]);
+        expect(limitOf(removeMember(limited, "a")[0])).toBe(5);
+        expect(addMember(limited, member("d"), 0)[0]?.map((item) => item.daysLimit)).toEqual([5, 5, 5]);
+        expect(moveMember(limited, "c", -1)[0]?.map((item) => item.daysLimit)).toEqual([5, 5, 5]);
+        expect(moveMember(limited, "a", 1).map(limitOf)).toEqual([5, undefined]);
+        // A new stage before the first one begins without a deadline.
+        expect(moveMember(limited, "a", -1).map(limitOf)).toEqual([undefined, 5, undefined]);
+        expect(moveStage(limited, 0, 1).map(limitOf)).toEqual([undefined, 5]);
+        expect(sameStages(limited, route)).toBe(false);
+        expect(sameStages(limitStage(limited, 0, undefined), route)).toBe(true);
+        expect(stagesBody(limited).map((stage) => stage.daysLimit)).toEqual([5, undefined]);
     });
 
     it("sends the people with their roles", () => {

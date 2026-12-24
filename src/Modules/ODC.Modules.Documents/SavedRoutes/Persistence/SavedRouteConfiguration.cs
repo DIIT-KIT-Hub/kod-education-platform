@@ -48,7 +48,11 @@ internal sealed class SavedRouteConfiguration : IEntityTypeConfiguration<SavedRo
     public void Configure(EntityTypeBuilder<SavedRouteSigner> builder)
     {
         // The person is no foreign key on purpose (SavedRouteSigner).
-        builder.ToTable("saved_route_signers", static table => table.HasCheckConstraint("ck_saved_route_signers_stage", "stage >= 1"));
+        builder.ToTable("saved_route_signers", static table =>
+        {
+            table.HasCheckConstraint("ck_saved_route_signers_stage", "stage >= 1");
+            table.HasCheckConstraint("ck_saved_route_signers_days_limit", "days_limit BETWEEN 1 AND 365");
+        });
         builder.HasIndex(static s => new { s.RouteId, s.Order }).IsUnique();
         builder.Property(static s => s.UserId).HasComment("The participant's account; no foreign key: a person of another organization may have no copy in members yet.");
     }

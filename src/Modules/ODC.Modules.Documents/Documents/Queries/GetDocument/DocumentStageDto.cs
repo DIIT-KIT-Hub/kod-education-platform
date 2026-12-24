@@ -6,4 +6,8 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="Number">The 1-based number.</param>
 /// <param name="IsCurrent">Whether the document is on this stage now.</param>
 /// <param name="Participants">The participants in the author's order.</param>
-public sealed record DocumentStageDto(int Number, bool IsCurrent, IReadOnlyList<DocumentParticipantDto> Participants);
+/// <param name="DaysLimit">How many calendar days the participants have from the moment the stage opens, if it has a
+/// deadline.</param>
+/// <param name="DueAt">The deadline of the current stage, moved or not (<see langword="null"/> without one and for the
+/// other stages).</param>
+public sealed record DocumentStageDto(int Number, bool IsCurrent, IReadOnlyList<DocumentParticipantDto> Participants, int? DaysLimit, DateTimeOffset? DueAt);

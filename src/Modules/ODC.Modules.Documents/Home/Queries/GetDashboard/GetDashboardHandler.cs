@@ -45,7 +45,7 @@ internal sealed class GetDashboardHandler(
                 async services =>
                 {
                     var documents = services.GetRequiredService<IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>>>();
-                    var page = await documents.HandleAsync(new ListDocumentsQuery { Scope = DocumentScope.AwaitingMe, PageSize = 5 }, cancellationToken);
+                    var page = await documents.HandleAsync(new ListDocumentsQuery { Scope = DocumentScope.AwaitingMe, SortBy = "due", PageSize = 5 }, cancellationToken);
                     var db = services.GetRequiredService<OrganizationDbContext>();
                     var visible = await services.GetRequiredService<DocumentVisibility>().FilterVisibleAsync(db.Documents.AsNoTracking(), cancellationToken);
                     var mine = visible.Where(d => d.AuthorId == me);
@@ -62,7 +62,8 @@ internal sealed class GetDashboardHandler(
 
             awaiting.AddRange(parts
                 .SelectMany(static p => p.Value.Awaiting.Select(d => new DashboardDocumentDto(d, p.Organization.Id, p.Organization.Code)))
-                .OrderByDescending(static d => d.Document.CreatedAt)
+                .OrderBy(static d => d.Document.DueAt ?? DateTimeOffset.MaxValue)
+                .ThenByDescending(static d => d.Document.CreatedAt)
                 .Take(5));
             organizations.AddRange(parts.Select(static p => new DashboardOrganizationDto(
                 p.Organization.Id,

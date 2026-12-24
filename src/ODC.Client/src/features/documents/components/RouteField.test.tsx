@@ -107,6 +107,15 @@ describe("RouteField", () => {
         expect(shown()).toEqual([["Бондар"], ["Шевчук"]]);
     });
 
+    it("gives every stage a deadline of its own", async () => {
+        const { user } = renderField(three());
+        await user.type(screen.getByRole("textbox", { name: "Строк етапу 2, днів" }), "7");
+        await user.click(screen.getByRole("button", { name: "Перемістити етап 2 вище" }));
+
+        expect(screen.getByRole("textbox", { name: "Строк етапу 1, днів" })).toHaveValue("7");
+        expect(screen.getByRole("textbox", { name: "Строк етапу 2, днів" })).toHaveValue("");
+    });
+
     it("offers no search once the route is full", () => {
         renderField([Array.from({ length: 50 }, (_, index) => ({ person: person(`x${index}`, `Особа ${index}`), role: "Sign" as const }))]);
 

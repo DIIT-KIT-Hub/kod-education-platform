@@ -12,7 +12,7 @@ import {
     signatureToSave,
     stagesOf,
 } from "./savedRoutes";
-import { changeRole, membersOf } from "./route";
+import { changeRole, limitOf, membersOf } from "./route";
 
 const pades: SignatureProfileDto = { format: "PAdES", packaging: "Enveloped", level: "B-LT" };
 const container: SignatureProfileDto = { format: "AsicE", packaging: "Enveloped", level: "B-LT" };
@@ -43,6 +43,17 @@ describe("saved routes", () => {
         ]);
         expect(findRoutes([route], "накази").map((found) => found.id)).toEqual(["9"]);
         expect(findRoutes([route], "коваль")).toEqual([]);
+    });
+
+    it("gives the document the deadlines of the stages", () => {
+        const route = makeRoute({
+            stages: [
+                { participants: [makeRouteMember("a", "Коваль Ірина")], daysLimit: 3 },
+                ...inTurn(makeRouteMember("b", "Шевчук Петро")),
+            ],
+        });
+
+        expect(stagesOf(route).map(limitOf)).toEqual([3, undefined]);
     });
 
     it("signs a file in the saved format where the file allows it, else by its type", () => {

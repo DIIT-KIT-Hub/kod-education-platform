@@ -45,6 +45,26 @@ export function Content() {
                     <td>To the document</td>
                 </tr>
                 <tr>
+                    <th scope="row">The document waits for you until a certain day</th>
+                    <td>A participant, when the deadline of their stage is near</td>
+                    <td>To the document</td>
+                </tr>
+                <tr>
+                    <th scope="row">Deadline passed: a document is waiting for you</th>
+                    <td>A participant who missed the deadline</td>
+                    <td>To the document</td>
+                </tr>
+                <tr>
+                    <th scope="row">Participants are late with your document</th>
+                    <td>The author of the document</td>
+                    <td>To the document</td>
+                </tr>
+                <tr>
+                    <th scope="row">New deadline of a document</th>
+                    <td>The author and the people the document waits for. The notification gives the reason.</td>
+                    <td>To the document</td>
+                </tr>
+                <tr>
                     <th scope="row">New comment on a document</th>
                     <td>The document's author and the people on the route, except the writer</td>
                     <td>To the comment</td>

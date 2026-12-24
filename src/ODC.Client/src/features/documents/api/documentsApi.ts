@@ -25,6 +25,8 @@ export interface DocumentFilters {
     readonly unitId?: string | undefined;
     /** A person on the route. */
     readonly participantId?: string | undefined;
+    /** Only the documents that wait for somebody whose deadline has passed. */
+    readonly overdue?: true | undefined;
     readonly search?: string | undefined;
     readonly page: number;
     readonly pageSize: number;
@@ -77,6 +79,7 @@ export function documentListQuery(filters: DocumentFilters) {
                             AuthorId: filters.authorId,
                             UnitId: filters.unitId,
                             ParticipantId: filters.participantId,
+                            Overdue: filters.overdue,
                             Search: filters.search,
                             Page: filters.page,
                             PageSize: filters.pageSize,

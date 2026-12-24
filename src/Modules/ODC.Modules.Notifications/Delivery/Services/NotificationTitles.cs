@@ -34,6 +34,10 @@ internal static class NotificationTitles
         NotificationKind.DocumentApproved => Texts.T("Документ погоджено"),
         NotificationKind.DocumentComment when count > 1 => Texts.T("Нові коментарі до документа: {0}", count),
         NotificationKind.DocumentComment => Texts.T("Новий коментар до документа"),
+        NotificationKind.DocumentDeadlineSoon => Texts.T("Наближається строк документа, який чекає на Вас"),
+        NotificationKind.DocumentOverdue => Texts.T("Строк минув: документ чекає на Вас"),
+        NotificationKind.DocumentOverdueForAuthor => Texts.T("Учасники прострочили Ваш документ"),
+        NotificationKind.DocumentDeadlineMoved => Texts.T("Строк документа змінено"),
         _ when NotificationCategories.Of(kind) == NotificationCategory.DocumentsAction => Texts.T("Документ чекає на Вас"),
         _ => Texts.T("Нове в документі"),
     };

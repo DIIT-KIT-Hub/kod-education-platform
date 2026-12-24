@@ -16,6 +16,8 @@ import {
     addMember,
     canMoveMember,
     changeRole,
+    limitOf,
+    limitStage,
     maxParticipants,
     membersOf,
     moveMember,
@@ -24,6 +26,7 @@ import {
     type RouteMember,
     type RouteStages,
 } from "@/features/documents/lib/route";
+import { StageLimitField } from "./StageLimitField";
 import styles from "./RouteField.module.css";
 
 /** The roles, in the order of the list. */
@@ -309,6 +312,11 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                                         );
                                     })}
                                 </ul>
+                                <StageLimitField
+                                    number={number}
+                                    value={limitOf(stage)}
+                                    onChange={(days) => onChange(limitStage(stages, index, days))}
+                                />
                             </li>
                         );
                     })}

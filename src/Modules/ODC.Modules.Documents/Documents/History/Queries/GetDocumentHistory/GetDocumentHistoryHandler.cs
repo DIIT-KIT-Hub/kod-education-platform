@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Deadlines.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.History.Dtos;
 using ODC.Modules.Documents.Documents.History.Services;
@@ -64,7 +65,12 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
                 e.Action == AuditActions.DocumentCreated || e.Action == AuditActions.DocumentUpdated ? e.Changes : null))
             .ToListAsync(cancellationToken);
         var isTruncated = entries.Count > MaxEntries;
-        var events = HistoryTimeline.Of(document, [.. entries.Take(MaxEntries)], reading.Since);
+        var deadlines = await db.DocumentDeadlineChanges.AsNoTracking()
+            .Where(c => c.DocumentId == id)
+            .OrderByDescending(static c => c.ChangedAt)
+            .Take(MaxEntries)
+            .ToListAsync(cancellationToken);
+        var events = HistoryTimeline.Of(document, [.. entries.Take(MaxEntries)], reading.Since, deadlines);
 
         // The names come from the profiles, never from the entries: a person whose data was erased is not named here.
         var actorIds = events.Where(static e => e.ActorId is not null).Select(static e => e.ActorId!.Value).Distinct().ToList();
@@ -90,6 +96,6 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
     {
         var actor = happened.ActorId is { } id ? actors.GetValueOrDefault(id) : null;
         var position = actor is null ? null : positions.GetValueOrDefault(actor.Id)?.InUnit;
-        return new DocumentHistoryEventDto(happened.Type, happened.Moment, actor, position, happened.Reason, happened.Count);
+        return new DocumentHistoryEventDto(happened.Type, happened.Moment, actor, position, happened.Reason, happened.Count, happened.DueAt, happened.Note);
     }
 }

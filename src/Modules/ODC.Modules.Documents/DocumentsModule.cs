@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Comments.Domain;
+using ODC.Modules.Documents.Documents.Deadlines.Domain;
+using ODC.Modules.Documents.Documents.Deadlines.Endpoints;
+using ODC.Modules.Documents.Documents.Deadlines.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Endpoints;
 using ODC.Modules.Documents.Documents.Options;
@@ -40,7 +43,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode)],
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice)],
         static builder =>
         {
             builder.Properties<DocumentKind>().HaveConversion<string>().HaveMaxLength(32);
@@ -53,6 +56,7 @@ public sealed class DocumentsModule : IModule
             builder.Properties<TrustApprovalKind>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<SignatureCheck>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<AnnulmentReason>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<DeadlineNoticeKind>().HaveConversion<string>().HaveMaxLength(16);
         })
     {
         AppendOnly = [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
@@ -175,6 +179,7 @@ public sealed class DocumentsModule : IModule
 
         services.AddDocumentCard();
         services.AddDocumentVerification();
+        services.AddDeadlines();
     }
 
     /// <inheritdoc />
@@ -188,5 +193,6 @@ public sealed class DocumentsModule : IModule
         endpoints.MapDocumentRegister();
         endpoints.MapDocumentCard();
         endpoints.MapDocumentVerification();
+        endpoints.MapDeadlines();
     }
 }

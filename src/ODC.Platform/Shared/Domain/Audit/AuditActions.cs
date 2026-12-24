@@ -221,6 +221,9 @@ public static class AuditActions
     /// <summary>Saved signing route deleted.</summary>
     public const string SavedRouteDeleted = "documents.route-deleted";
 
+    /// <summary>Deadline of a document's stage moved.</summary>
+    public const string DocumentDeadlineMoved = "documents.deadline-moved";
+
     /// <summary>Document register exported to a file.</summary>
     public const string DocumentsExported = "documents.exported";
 

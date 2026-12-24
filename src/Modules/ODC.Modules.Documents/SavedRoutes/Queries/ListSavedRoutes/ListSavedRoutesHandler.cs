@@ -63,7 +63,7 @@ internal sealed class ListSavedRoutesHandler(
                         .. r.Signers
                             .OrderBy(static s => s.Order)
                             .GroupBy(static s => s.Stage)
-                            .Select(stage => new SavedRouteStageDto([.. stage.Select(s => Describe(new RouteParticipant(s.UserId, s.Role), people, possible))])),
+                            .Select(stage => new SavedRouteStageDto([.. stage.Select(s => Describe(new RouteParticipant(s.UserId, s.Role), people, possible))], stage.First().DaysLimit)),
                     ],
                     !r.IsShared || routes.MayShare)),
         ];

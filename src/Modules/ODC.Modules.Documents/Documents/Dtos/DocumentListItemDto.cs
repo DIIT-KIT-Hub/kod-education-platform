@@ -20,6 +20,8 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="SubmittedAt">When the document was last sent along its route: a decision names the sending it was made on.</param>
 /// <param name="AuthorPhotoId">The author's profile photo.</param>
 /// <param name="ArchivedFrom">The state an archived document had, else <see langword="null"/>.</param>
+/// <param name="DueAt">The deadline of those the document waits for now (<see langword="null"/> without one, and once the
+/// document is not on its route).</param>
 public sealed record DocumentListItemDto(
     Guid Id,
     string RegistrationNumber,
@@ -35,4 +37,5 @@ public sealed record DocumentListItemDto(
     bool CanAct,
     DateTimeOffset? SubmittedAt,
     Guid? AuthorPhotoId,
-    DocumentStatus? ArchivedFrom);
+    DocumentStatus? ArchivedFrom,
+    DateTimeOffset? DueAt);

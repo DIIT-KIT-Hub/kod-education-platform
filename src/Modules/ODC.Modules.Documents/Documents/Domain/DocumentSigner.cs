@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
@@ -29,6 +30,7 @@ public sealed class DocumentSigner : Entity
         Role = step.Role;
         Stage = step.Stage;
         Order = step.Order;
+        DaysLimit = step.DaysLimit;
         AdmittedAt = admittedAt;
     }
 
@@ -95,6 +97,48 @@ public sealed class DocumentSigner : Entity
     public string? Comment { get; private set; }
 
     /// <summary>
+    /// Gets how many calendar days the participants of the stage have from the moment it opens, if it has a deadline (the
+    /// rows of one stage hold the same number).
+    /// </summary>
+    public int? DaysLimit { get; private set; }
+
+    /// <summary>
+    /// Gets since when the document waits for the participant: the moment their stage opened. It stays once they acted.
+    /// </summary>
+    public DateTimeOffset? WaitingSince { get; private set; }
+
+    /// <summary>
+    /// Gets the moment the participant should act by: the end of a day in Kyiv time. Only a pending step of the document's
+    /// current stage is waited for, so a deadline never decides anything by itself.
+    /// </summary>
+    public DateTimeOffset? DueAt { get; private set; }
+
+    /// <summary>
+    /// Begins to wait for the participant, whose stage has opened: from now on the days of its limit run.
+    /// </summary>
+    /// <param name="moment">The current moment.</param>
+    internal void Open(DateTimeOffset moment)
+    {
+        WaitingSince = moment;
+        DueAt = DaysLimit is { } days ? DeadlineRules.After(moment, days) : null;
+    }
+
+    /// <summary>
+    /// Gives the participant another deadline.
+    /// </summary>
+    /// <param name="dueAt">The moment they should act by.</param>
+    internal void MoveDeadline(DateTimeOffset dueAt) => DueAt = dueAt;
+
+    /// <summary>
+    /// Stops waiting for the participant (the route stopped before they acted).
+    /// </summary>
+    internal void Close()
+    {
+        WaitingSince = null;
+        DueAt = null;
+    }
+
+    /// <summary>
     /// Marks the step as signed.
     /// </summary>
     /// <param name="moment">The decision moment.</param>
@@ -157,5 +201,6 @@ public sealed class DocumentSigner : Entity
         Status = SignerStatus.Pending;
         DecidedAt = null;
         Comment = null;
+        Close();
     }
 }

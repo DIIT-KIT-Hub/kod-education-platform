@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 
 namespace ODC.Modules.Documents.Documents.Dtos;
@@ -17,6 +18,13 @@ public sealed class RouteStageInputDto
     public List<RouteParticipantInputDto> Participants { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets how many calendar days they have from the moment the stage opens (no deadline when not given).
+    /// </summary>
+    [Display(Name = "Строк етапу, днів")]
+    [Range(1, DeadlineRules.MaxDays)]
+    public int? DaysLimit { get; set; }
+
+    /// <summary>
     /// Reads the stages of a request (their annotations have been checked; a JSON <c>null</c> among them is left out).
     /// </summary>
     /// <param name="stages">The stages as they were sent.</param>
@@ -25,6 +33,7 @@ public sealed class RouteStageInputDto
         =>
         [
             .. (stages ?? []).OfType<RouteStageInputDto>().Select(static stage => new RouteStage(
-                [.. stage.Participants.OfType<RouteParticipantInputDto>().Select(static p => new RouteParticipant(p.UserId, p.Role!.Value))])),
+                [.. stage.Participants.OfType<RouteParticipantInputDto>().Select(static p => new RouteParticipant(p.UserId, p.Role!.Value))],
+                stage.DaysLimit)),
         ];
 }

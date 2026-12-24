@@ -1,0 +1,8 @@
+/* The day, how far it is and the button; whatever does not fit goes to the next line. */
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2) var(--ds-space-3);
+    margin-bottom: var(--ds-space-4);
+}

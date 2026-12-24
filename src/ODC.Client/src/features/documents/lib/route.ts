@@ -11,6 +11,8 @@ export interface RouteMember {
     readonly person: UserLookupItemDto;
     /** What the route asks of them. */
     readonly role: ParticipantRole;
+    /** The deadline of their stage in calendar days, if it has one: everybody of a stage carries the same. */
+    readonly daysLimit?: number | undefined;
 }
 
 /** The people who act at the same time. */
@@ -19,13 +21,36 @@ export type RouteStage = readonly RouteMember[];
 /** The stages of a route in order; a form never holds an empty one. */
 export type RouteStages = readonly RouteStage[];
 
+/** The longest deadline of a stage in days (matches DeadlineRules.MaxDays). */
+export const maxDaysLimit = 365;
+
+/**
+ * The deadline of a stage.
+ * @param stage The stage.
+ * @returns The calendar days, or undefined without a deadline.
+ */
+export function limitOf(stage: RouteStage | undefined): number | undefined {
+    return stage?.[0]?.daysLimit;
+}
+
+/**
+ * Gives a stage a deadline, or takes it away.
+ * @param stages The stages.
+ * @param index The stage.
+ * @param daysLimit The calendar days, or undefined for no deadline.
+ * @returns The changed stages.
+ */
+export function limitStage(stages: RouteStages, index: number, daysLimit: number | undefined): RouteStages {
+    return stages.map((stage, place) => (place === index ? stage.map((member) => ({ ...member, daysLimit })) : stage));
+}
+
 /**
  * The route of a document as the form keeps it.
  * @param stages The stages the server sent.
  * @returns The stages.
  */
 export function stagesOfDocument(stages: readonly RouteStageEditDto[]): RouteStages {
-    return stages.map((stage) => stage.participants.map(({ person, role }) => ({ person, role })));
+    return stages.map((stage) => stage.participants.map(({ person, role }) => ({ person, role, daysLimit: stage.daysLimit ?? undefined })));
 }
 
 /**
@@ -34,7 +59,7 @@ export function stagesOfDocument(stages: readonly RouteStageEditDto[]): RouteSta
  * @returns The stages to send.
  */
 export function stagesBody(stages: RouteStages): RouteStageInputDto[] {
-    return stages.map((stage) => ({ participants: stage.map(({ person, role }) => ({ userId: person.id, role })) }));
+    return stages.map((stage) => ({ participants: stage.map(({ person, role }) => ({ userId: person.id, role })), daysLimit: limitOf(stage) }));
 }
 
 /**
@@ -47,7 +72,7 @@ export function membersOf(stages: RouteStages): RouteMember[] {
 }
 
 /**
- * Whether two routes ask the same of the same people in the same stages.
+ * Whether two routes ask the same of the same people in the same stages with the same deadlines.
  * @param one A route.
  * @param other Another one.
  * @returns True for equal routes.
@@ -59,6 +84,7 @@ export function sameStages(one: RouteStages, other: RouteStages): boolean {
             const twin = other[index] ?? [];
             return (
                 stage.length === twin.length &&
+                limitOf(stage) === limitOf(twin) &&
                 stage.every((member, place) => member.person.id === twin[place]?.person.id && member.role === twin[place]?.role)
             );
         })
@@ -93,14 +119,16 @@ export function hasSigner(stages: RouteStages): boolean {
 }
 
 /**
- * Adds a person to a stage.
+ * Adds a person to a stage, whose deadline becomes theirs.
  * @param stages The stages.
  * @param member The person and their role.
  * @param stage The index of the stage; one that does not exist adds a new last stage.
  * @returns The changed stages.
  */
 export function addMember(stages: RouteStages, member: RouteMember, stage: number): RouteStages {
-    return stage < stages.length ? stages.map((item, index) => (index === stage ? [...item, member] : item)) : [...stages, [member]];
+    return stage < stages.length
+        ? stages.map((item, index) => (index === stage ? [...item, { ...member, daysLimit: limitOf(item) }] : item))
+        : [...stages, [member]];
 }
 
 /**
@@ -138,7 +166,7 @@ export function canMoveMember(stages: RouteStages, stage: number, offset: -1 | 1
 }
 
 /**
- * Moves a person to the neighbouring stage, or to a new one beyond the end of the route.
+ * Moves a person to the neighbouring stage, whose deadline becomes theirs, or to a new one beyond the end of the route.
  * @param stages The stages.
  * @param id The person.
  * @param offset -1 for the stage before, 1 for the next one.
@@ -153,10 +181,11 @@ export function moveMember(stages: RouteStages, id: string, offset: -1 | 1): Rou
 
     const rest = stages.map((stage) => stage.filter((item) => item !== member));
     const target = from + offset;
+    const moved = { ...member, daysLimit: limitOf(stages[target]) };
     if (target < 0) {
-        rest.unshift([member]);
+        rest.unshift([moved]);
     } else {
-        rest[target] = [...(rest[target] ?? []), member];
+        rest[target] = [...(rest[target] ?? []), moved];
     }
 
     return rest.filter((stage) => stage.length > 0);

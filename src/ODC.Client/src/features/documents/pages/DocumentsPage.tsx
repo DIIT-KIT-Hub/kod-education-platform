@@ -15,6 +15,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { DeadlineBadge } from "@/shared/ui/DeadlineBadge";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
@@ -23,6 +24,7 @@ import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { documentListQuery, type DocumentFilters } from "@/features/documents/api/documentsApi";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
+import { OverdueFilter } from "@/features/documents/components/OverdueFilter";
 import { RegisterFilters } from "@/features/documents/components/RegisterFilters";
 import { SelectDocument } from "@/features/documents/components/SelectDocument";
 import { SelectionBar } from "@/features/documents/components/SelectionBar";
@@ -120,6 +122,7 @@ export function DocumentsPage() {
         authorId: params.get("author") ?? undefined,
         unitId: params.get("unit") ?? undefined,
         participantId: params.get("participant") ?? undefined,
+        overdue: (!archive && params.get("overdue") === "true") || undefined,
         search: params.get("search") ?? undefined,
         page: positive(params.get("page"), 1),
         pageSize: pageSizeOf(params),
@@ -138,6 +141,7 @@ export function DocumentsPage() {
         filters.authorId,
         filters.unitId,
         filters.participantId,
+        filters.overdue,
     ].some(Boolean);
     const unfiltered = !filters.search && !narrowed;
     const nothingToSign = filters.scope === "AwaitingMe" && unfiltered;
@@ -215,6 +219,17 @@ export function DocumentsPage() {
             render: (item) => <span title={formatDateTime(item.createdAt)}>{formatDay(item.createdAt)}</span>,
         },
     ];
+
+    // Most documents have no deadline: the column is there once one of the page does, or the list is sorted by it.
+    if (filters.sortBy === "due" || result.data?.items.some((item) => item.dueAt)) {
+        columns.push({
+            key: "due",
+            title: t`Строк`,
+            sortKey: "due",
+            nowrap: true,
+            render: (item) => (item.dueAt ? <DeadlineBadge dueAt={item.dueAt} /> : "—"),
+        });
+    }
 
     // The title opens a document; a button of its own has only what waits for the person.
     if (result.data?.items.some((item) => awaitedOf(item) !== null)) {
@@ -322,6 +337,7 @@ export function DocumentsPage() {
                         ]}
                     />
                 )}
+                {!archive && <OverdueFilter on={filters.overdue === true} onChange={(on) => filter("overdue", on ? "true" : "")} />}
                 {/* An empty list offers the same itself. */}
                 {narrowed && !nothingFound && (
                     <Button variant="ghost" size="sm" icon={X} onClick={reset}>

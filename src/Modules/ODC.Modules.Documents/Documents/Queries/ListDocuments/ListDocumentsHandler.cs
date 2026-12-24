@@ -56,7 +56,8 @@ internal sealed class ListDocumentsHandler(ICurrentUser currentUser, DocumentReg
                 false,
                 d.SubmittedAt,
                 d.Author.PhotoId,
-                d.ArchivedFrom)),
+                d.ArchivedFrom,
+                d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt))),
             request,
             cancellationToken);
 

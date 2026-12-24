@@ -10,3 +10,10 @@ section.stats {
         grid-column: 1 / -1;
     }
 }
+
+/* The deadline of a document and the arrow of its row. */
+.end {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+}

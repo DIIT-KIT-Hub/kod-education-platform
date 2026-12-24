@@ -1,9 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import type { FocusEvent, MouseEvent } from "react";
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import { Icon } from "@/shared/ui/Icon";
 import styles from "./AppShell.module.css";
-import type { NavigationItem } from "./navigation";
+import { isCurrent, type NavigationItem } from "./navigation";
 
 /**
  * Props of {@link NavLinks}.
@@ -33,6 +33,9 @@ export interface NavLinksProps {
  */
 export function NavLinks({ items, linkClassName, activeClassName, limit, counts, onNavigate, onHint }: NavLinksProps) {
     const { t } = useLingui();
+    const { pathname } = useLocation();
+    // A page with an entry of its own marks that entry alone, not the one it stands under as well.
+    const hasOwnEntry = (to: string) => items.some((other) => other.to.startsWith(`${to}/`) && isCurrent(other.to, pathname));
     return items.slice(0, limit).map((item) => {
         const text = t(item.text);
         const count = counts?.[item.to] ?? 0;
@@ -52,7 +55,7 @@ export function NavLinks({ items, linkClassName, activeClassName, limit, counts,
             <NavLink
                 key={text}
                 to={item.to}
-                end={item.to === "/"}
+                end={item.to === "/" || hasOwnEntry(item.to)}
                 className={({ isActive }) => [linkClassName, isActive && activeClassName].filter(Boolean).join(" ")}
                 onClick={onNavigate}
                 onMouseEnter={hint}

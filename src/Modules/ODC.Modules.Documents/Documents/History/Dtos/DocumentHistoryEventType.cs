@@ -46,4 +46,7 @@ public enum DocumentHistoryEventType
 
     /// <summary>A participant confirmed that they have read it.</summary>
     Acknowledged = 13,
+
+    /// <summary>The deadline of the current stage was moved (the reason and the new deadline tell how).</summary>
+    DeadlineMoved = 14,
 }

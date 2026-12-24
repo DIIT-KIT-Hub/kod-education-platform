@@ -11,4 +11,13 @@ namespace ODC.Modules.Documents.Documents.History.Services;
 /// <param name="ActorId">Who did it.</param>
 /// <param name="Reason">Why signatures were annulled.</param>
 /// <param name="Count">How many signatures were annulled.</param>
-internal sealed record HistoryEvent(DocumentHistoryEventType Type, DateTimeOffset Moment, Guid? ActorId, AnnulmentReason? Reason = null, int? Count = null);
+/// <param name="DueAt">The new deadline, when it was moved.</param>
+/// <param name="Note">Why it was moved.</param>
+internal sealed record HistoryEvent(
+    DocumentHistoryEventType Type,
+    DateTimeOffset Moment,
+    Guid? ActorId,
+    AnnulmentReason? Reason = null,
+    int? Count = null,
+    DateTimeOffset? DueAt = null,
+    string? Note = null);

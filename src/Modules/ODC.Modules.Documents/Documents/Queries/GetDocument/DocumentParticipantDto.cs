@@ -13,6 +13,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="DecidedAt">The decision moment (of someone who is only told of the document: when they were).</param>
 /// <param name="Comment">The comment (the reason of a refusal, or what an approver added).</param>
 /// <param name="PhotoId">The profile photo.</param>
+/// <param name="WaitingSince">Since when the document waits for them (only while it does).</param>
 public sealed record DocumentParticipantDto(
     Guid UserId,
     string FullName,
@@ -21,4 +22,5 @@ public sealed record DocumentParticipantDto(
     SignerStatus Status,
     DateTimeOffset? DecidedAt,
     string? Comment,
-    Guid? PhotoId);
+    Guid? PhotoId,
+    DateTimeOffset? WaitingSince);

@@ -2,6 +2,8 @@ import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
     BookOpenCheck,
+    CalendarClock,
+    CalendarX2,
     FileCheck2,
     FileText,
     FileX2,
@@ -16,6 +18,7 @@ import {
 } from "lucide-react";
 import type { NotificationDto, NotificationKind, TicketStatus } from "@/shared/api/schema";
 import { ticketStatusNames } from "@/shared/i18n/display";
+import { formatDay } from "@/shared/i18n/format";
 
 /**
  * The icons of the notification kinds.
@@ -35,6 +38,10 @@ export const notificationIcons: Record<NotificationKind, LucideIcon> = {
     DocumentForInformation: FileText,
     DocumentApproved: FileCheck2,
     DocumentComment: MessageSquareText,
+    DocumentDeadlineSoon: CalendarClock,
+    DocumentOverdue: CalendarX2,
+    DocumentOverdueForAuthor: CalendarX2,
+    DocumentDeadlineMoved: CalendarClock,
 };
 
 /**
@@ -52,7 +59,19 @@ const titles = {
     DocumentToAcknowledge: msg`Ознайомтеся з документом`,
     DocumentForInformation: msg`Документ надіслано Вам до відома`,
     DocumentApproved: msg`Документ погоджено`,
+    DocumentOverdue: msg`Строк минув: документ чекає на Вас`,
+    DocumentOverdueForAuthor: msg`Учасники прострочили Ваш документ`,
 } as const;
+
+/**
+ * The deadline a notification carries in its code.
+ * @param code The code: the day (`yyyy-MM-dd`).
+ * @returns The day as people read it, or null when there is none.
+ */
+function deadlineOf(code: string | null): string | null {
+    // Noon keeps the day the same in Kyiv.
+    return code && /^\d{4}-\d{2}-\d{2}$/.test(code) ? formatDay(`${code}T12:00:00Z`) : null;
+}
 
 /**
  * Builds the title of a notification in the interface language.
@@ -68,6 +87,16 @@ export function notificationTitle(notification: NotificationDto, i18n: I18n): st
             return notification.count > 1
                 ? i18n._(msg`Нові коментарі до документа: ${notification.count}`)
                 : i18n._(msg`Новий коментар до документа`);
+        case "DocumentDeadlineSoon": {
+            const day = deadlineOf(notification.code);
+            return day
+                ? i18n._(msg`Документ чекає на Вас до ${day}`)
+                : i18n._(msg`Наближається строк документа, який чекає на Вас`);
+        }
+        case "DocumentDeadlineMoved": {
+            const day = deadlineOf(notification.code);
+            return day ? i18n._(msg`Новий строк документа: до ${day}`) : i18n._(msg`Строк документа змінено`);
+        }
         case "TicketStatusChanged": {
             // Own keys only: a code such as "constructor" must not pick up a member of Object.prototype.
             const code = notification.code;

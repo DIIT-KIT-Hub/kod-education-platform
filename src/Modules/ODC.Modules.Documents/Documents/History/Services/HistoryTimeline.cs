@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.History.Dtos;
 using ODC.Platform.Shared.Auditing;
@@ -32,9 +33,17 @@ internal static class HistoryTimeline
     private static readonly TimeSpan SameMoment = TimeSpan.FromMinutes(1);
 
     /// <summary>
-    /// What a participant's decision changes of their place on the route: no change of the route.
+    /// What a participant's decision, and the opening of a stage with its deadline, change of a place on the route: no change
+    /// of the route.
     /// </summary>
-    private static readonly HashSet<string> Decisions = [nameof(DocumentSigner.Status), nameof(DocumentSigner.DecidedAt), nameof(DocumentSigner.Comment)];
+    private static readonly HashSet<string> Decisions =
+    [
+        nameof(DocumentSigner.Status),
+        nameof(DocumentSigner.DecidedAt),
+        nameof(DocumentSigner.Comment),
+        nameof(DocumentSigner.WaitingSince),
+        nameof(DocumentSigner.DueAt),
+    ];
 
     /// <summary>
     /// The properties of a document its author sets on the form, the route and the file aside.
@@ -56,15 +65,19 @@ internal static class HistoryTimeline
     /// <param name="document">The document with its route, signatures, annulled signatures and refusals.</param>
     /// <param name="entries">The audit entries about it of <see cref="Actions"/>.</param>
     /// <param name="since">
-    /// The admission of a participant, who reads only the sending, the signatures, the other decisions, the refusals and the completion since
-    /// then; <see langword="null"/> for everything.
+    /// The admission of a participant, who reads only the sending, the signatures, the other decisions, the refusals, the moved
+    /// deadlines and the completion since then; <see langword="null"/> for everything.
     /// </param>
+    /// <param name="deadlines">The changes of its deadlines.</param>
     /// <returns>The events.</returns>
-    public static List<HistoryEvent> Of(Document document, IReadOnlyCollection<HistoryEntry> entries, DateTimeOffset? since)
+    public static List<HistoryEvent> Of(Document document, IReadOnlyCollection<HistoryEntry> entries, DateTimeOffset? since, IReadOnlyCollection<DocumentDeadlineChange> deadlines)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(entries);
+        ArgumentNullException.ThrowIfNull(deadlines);
         List<HistoryEvent> events = [.. OfEntries(document, entries), .. OfSignatures(document), .. OfRefusals(document)];
+
+        events.AddRange(deadlines.Select(static c => new HistoryEvent(DocumentHistoryEventType.DeadlineMoved, c.ChangedAt, c.UserId, DueAt: c.DueAt, Note: c.Reason)));
 
         // The document itself knows its last sending: the trail may have been archived, and a document sent as it was
         // created has no entry of its own for it.
@@ -145,7 +158,7 @@ internal static class HistoryTimeline
     /// <returns>Whether they are.</returns>
     private static bool IsForParticipants(DocumentHistoryEventType type)
         => type is DocumentHistoryEventType.Sent or DocumentHistoryEventType.Signed or DocumentHistoryEventType.Approved or DocumentHistoryEventType.Acknowledged
-            or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed;
+            or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed or DocumentHistoryEventType.DeadlineMoved;
 
     /// <summary>
     /// Whether a status is that of a route that came to its end: signed or approved.
