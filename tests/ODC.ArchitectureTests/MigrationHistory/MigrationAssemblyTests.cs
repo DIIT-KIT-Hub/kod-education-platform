@@ -34,8 +34,8 @@ namespace ODC.ArchitectureTests.MigrationHistory;
 /// <c>migrationBuilder.Sql(…)</c>, and the migration's files, the documents of the PDB and the text of the build files stay
 /// as they were. So the IL of every migration and snapshot is read too: whatever it calls, reads or names belongs to .NET,
 /// EF Core or Npgsql, to the type itself, or to what the compiler writes for it (anonymous types, constant data).
-/// All of it is read from ODC.Web as its project built it (<see cref="HostAsBuilt"/>): the coverage of CI rewrites the copy
-/// in the tests' folder.
+/// All of it is read from ODC.Web as the compiler wrote it (<see cref="HostAsBuilt"/>), never from a copy a tool may have
+/// rewritten since.
 /// </summary>
 public sealed partial class MigrationAssemblyTests
 {
@@ -84,13 +84,15 @@ public sealed partial class MigrationAssemblyTests
     }
 
     /// <summary>
-    /// Gets ODC.Web as the compiler wrote it. The tests load the copy in their own folder, and measuring the coverage on Linux
-    /// (CI: Microsoft.CodeCoverage instruments the files, there is no profiler) rewrites that copy in place: every method
-    /// then begins with a call of the tracker and the PDB is written anew, without the files that hold no method. The
-    /// output of the host's own project, of the same build, stays as the compiler wrote it, so a copy that differs from it
-    /// is read there. Where the project's output is not on the disk (tests run from an artifact) the loaded copy is read.
+    /// Gets ODC.Web as the compiler wrote it (review R7-B02). The tests load the copy in their own folder, and a coverage
+    /// tool may rewrite that copy in place: Microsoft.CodeCoverage instruments the files themselves ("static"
+    /// instrumentation, on by default on Linux and off on Windows, beside its profiler, which changes nothing on the disk).
+    /// Every method then begins with a call of the tracker, and the PDB is written anew. CI turns that off
+    /// (<c>.github/coverage/coverage.settings.xml</c>), but a check of what was compiled must not depend on a tool's
+    /// settings: it reads the compiler's own output, the project's <c>obj</c> folder, which nothing after the compiler
+    /// writes, and which must be the very build the tests loaded.
     /// </summary>
-    private static Assembly HostAsBuilt => field ??= AsBuilt(ServerAssemblies.Host);
+    private static Assembly HostAsBuilt => field ??= AsBuilt(ServerAssemblies.Host, CompilerOutput(ServerAssemblies.Host));
 
     [Fact]
     public void Every_method_of_a_migration_and_a_snapshot_comes_from_its_own_files()
@@ -204,6 +206,20 @@ public sealed partial class MigrationAssemblyTests
         string[] methods = [nameof(Intercepted.InALambda), nameof(Intercepted.InAMethod), nameof(Intercepted.ThroughADelegate), nameof(Intercepted.WithATypeArgument)];
         Assert.All(methods, m => Assert.Contains(problems, p => p.Contains(m, StringComparison.Ordinal)));
         Assert.All(problems, static p => Assert.Contains(nameof(Replacement), p, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_assembly_read_is_the_compilers_own_output_of_the_build_the_tests_loaded()
+    {
+        var host = ServerAssemblies.Host;
+
+        Assert.Equal(host.ManifestModule.ModuleVersionId, HostAsBuilt.ManifestModule.ModuleVersionId);
+
+        // The compiler's output missing, or of another build (here: another assembly's), is no reason to read the loaded copy.
+        var missing = Assert.Throws<InvalidOperationException>(() => AsBuilt(host, Path.Combine(AppContext.BaseDirectory, "missing", "ODC.Web.dll")));
+        Assert.Contains("does not exist", missing.Message, StringComparison.Ordinal);
+        var other = Assert.Throws<InvalidOperationException>(() => AsBuilt(host, typeof(MigrationAssemblyTests).Assembly.Location));
+        Assert.Contains("another build", other.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -594,23 +610,50 @@ public sealed partial class MigrationAssemblyTests
     private static partial Regex CompilerTypePattern();
 
     /// <summary>
-    /// Finds an assembly as its project built it: the file in the project's own output folder of this configuration,
-    /// loaded beside the copy the tests run (its references are the tests' own), when the two differ.
+    /// The file the compiler wrote for a project of the server: in its <c>obj</c> folder, of the configuration and the
+    /// framework of the tests.
     /// </summary>
     /// <param name="loaded">The copy the tests loaded, of the project <c>src/&lt;name&gt;</c>.</param>
-    /// <returns>The assembly to read.</returns>
-    private static Assembly AsBuilt(Assembly loaded)
+    /// <returns>The path.</returns>
+    private static string CompilerOutput(Assembly loaded)
     {
         // …/tests/ODC.ArchitectureTests/bin/<configuration>/<framework>/
         var folder = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         var name = loaded.GetName().Name!;
-        var built = Path.Combine(ServerAssemblies.RepositoryRoot(), "src", name, "bin", folder.Parent!.Name, folder.Name, name + ".dll");
-        if (!File.Exists(built) || File.ReadAllBytes(built).AsSpan().SequenceEqual(File.ReadAllBytes(loaded.Location)))
+        return Path.Combine(ServerAssemblies.RepositoryRoot(), "src", name, "obj", folder.Parent!.Name, folder.Name, name + ".dll");
+    }
+
+    /// <summary>
+    /// Finds an assembly as the compiler wrote it: the loaded copy when it is byte for byte the compiler's output, else that
+    /// output, loaded beside the copy the tests run (its references are the tests' own). The module version identifier,
+    /// which the compiler derives from everything it read, tells that both are one build.
+    /// </summary>
+    /// <param name="loaded">The copy the tests loaded.</param>
+    /// <param name="compiled">The path of the compiler's output.</param>
+    /// <returns>The assembly to read.</returns>
+    /// <exception cref="InvalidOperationException">The output is missing or of another build.</exception>
+    private static Assembly AsBuilt(Assembly loaded, string compiled)
+    {
+        if (!File.Exists(compiled))
+        {
+            throw new InvalidOperationException($"{compiled} does not exist: the check reads the compiler's own output, so build the tests in this checkout.");
+        }
+
+        if (File.ReadAllBytes(compiled).AsSpan().SequenceEqual(File.ReadAllBytes(loaded.Location)))
         {
             return loaded;
         }
 
-        return new AssemblyLoadContext(name + " as built").LoadFromAssemblyPath(built);
+        using (var pe = new PEReader(File.OpenRead(compiled)))
+        {
+            var metadata = pe.GetMetadataReader();
+            if (metadata.GetGuid(metadata.GetModuleDefinition().Mvid) != loaded.ManifestModule.ModuleVersionId)
+            {
+                throw new InvalidOperationException($"{compiled} is of another build than the copy the tests loaded ({loaded.Location}): build the tests again, and measure the coverage with .github/coverage/coverage.settings.xml.");
+            }
+        }
+
+        return new AssemblyLoadContext(loaded.GetName().Name + " as built").LoadFromAssemblyPath(compiled);
     }
 
     /// <summary>

@@ -126,19 +126,21 @@ jobs:
       # The IIT library's Linux modules come with the build (iit/ next to the tests). LD_LIBRARY_PATH names that folder
       # here as deploy/odc.service names the release's iit folder in production: the library's loader (libosi.so)
       # looks for its modules there, so the tests load the library the way the server does.
+      # The coverage is measured by the profiler alone (.github/coverage/coverage.settings.xml): by default on Linux the tool
+      # also rewrites the assemblies under test, and the tests that read the compiled assemblies fail (review R7-B02).
       - name: Unit tests (TRX, coverage)
         if: ${{ !cancelled() && steps.build_unit.outcome == 'success' }}
         run: |
           # One project after another, each with the reports and the IIT folder of its own; a red one hides no other.
           status=0
           for folder in $(node -p 'JSON.parse(require("fs").readFileSync("tests/UnitTests.slnf", "utf8")).solution.projects.map((p) => require("path").posix.dirname(p)).join(" ")'); do
-            LD_LIBRARY_PATH="$GITHUB_WORKSPACE/$folder/bin/Release/net11.0/iit" dotnet test "$folder" -c Release --no-build --results-directory "TestResults/unit/$(basename "$folder")" --report-trx --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml || status=1
+            LD_LIBRARY_PATH="$GITHUB_WORKSPACE/$folder/bin/Release/net11.0/iit" dotnet test "$folder" -c Release --no-build --results-directory "TestResults/unit/$(basename "$folder")" --report-trx --coverage --coverage-settings "$GITHUB_WORKSPACE/.github/coverage/coverage.settings.xml" --coverage-output-format cobertura --coverage-output coverage.cobertura.xml || status=1
           done
           exit "$status"
       # Runs after failed unit tests too (review R7-X04): one red test there must not leave the integration tests unrun.
       - name: Integration tests (TRX, coverage)
         if: ${{ !cancelled() && steps.build_integration.outcome == 'success' }}
-        run: dotnet test tests/ODC.IntegrationTests -c Release --no-build --results-directory TestResults/integration --report-trx --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+        run: dotnet test tests/ODC.IntegrationTests -c Release --no-build --results-directory TestResults/integration --report-trx --coverage --coverage-settings "$GITHUB_WORKSPACE/.github/coverage/coverage.settings.xml" --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/tests/ODC.IntegrationTests/bin/Release/net11.0/iit
       # The failed tests as annotations of the run (readable without signing in, unlike the job's log).

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  How CI measures the coverage (Microsoft.Testing.Extensions.CodeCoverage, the option coverage-settings of dotnet test).
+  Static instrumentation, on by default on Linux, rewrites the assemblies under test on the disk: the tests that read what
+  the compiler wrote (tests/ODC.ArchitectureTests/MigrationHistory/MigrationAssemblyTests.cs) then read the tool's work, not
+  the compiler's (review R7-B02). The profiler (dynamic instrumentation) changes the code only in memory.
+-->
+<Configuration>
+    <CodeCoverage>
+        <EnableStaticManagedInstrumentation>False</EnableStaticManagedInstrumentation>
+        <EnableDynamicManagedInstrumentation>True</EnableDynamicManagedInstrumentation>
+    </CodeCoverage>
+</Configuration>
