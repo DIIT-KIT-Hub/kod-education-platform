@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
 using ODC.Modules.Documents.Documents.Views.Commands.RecordDocumentView;
+using ODC.Modules.Documents.Documents.Views.Persistence;
 using ODC.Modules.Documents.Documents.Views.Queries.ListDocumentViews;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;

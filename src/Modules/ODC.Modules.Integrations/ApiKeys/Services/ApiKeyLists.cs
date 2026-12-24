@@ -18,7 +18,7 @@ internal sealed class ApiKeyLists(MasterDbContext db, OrganizationRegistry regis
     /// </summary>
     /// <param name="keys">The keys.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The keys.</returns>
+    /// <returns>What a list shows of them.</returns>
     public async Task<IReadOnlyList<ApiKeyDto>> ReadAsync(IQueryable<ApiKey> keys, CancellationToken cancellationToken)
     {
         var rows = await keys.AsNoTracking()
@@ -34,7 +34,7 @@ internal sealed class ApiKeyLists(MasterDbContext db, OrganizationRegistry regis
         var owners = rows.Select(static k => k.UserId).Distinct().ToList();
         var people = await db.Users.AsNoTracking().Where(u => owners.Contains(u.Id)).ToDictionaryAsync(static u => u.Id, static u => u.FullName, cancellationToken);
         var organizations = (await registry.GetAllAsync(cancellationToken)).ToDictionary(static o => o.Id);
-        return [.. rows.Select(k => new ApiKeyDto(
+        return rows.ConvertAll(k => new ApiKeyDto(
             k.Id,
             k.Name,
             ApiKeyToken.ShowBeginning(k.Id),
@@ -48,6 +48,6 @@ internal sealed class ApiKeyLists(MasterDbContext db, OrganizationRegistry regis
             k.LastUsedAt,
             k.LastUsedAddress,
             k.EndedAt,
-            k.EndReason))];
+            k.EndReason));
     }
 }

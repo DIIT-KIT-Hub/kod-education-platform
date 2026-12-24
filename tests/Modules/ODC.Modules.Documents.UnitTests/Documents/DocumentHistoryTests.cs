@@ -97,8 +97,9 @@ public sealed class DocumentHistoryTests(PostgresDatabase database) : DocumentCa
         Assert.Equal([DocumentHistoryEventType.FileReplaced], HistoryTimeline.Classify(Changed(nameof(Document), "File.Sha256")));
         Assert.Equal([DocumentHistoryEventType.RouteChanged], HistoryTimeline.Classify(Changed(nameof(DocumentSigner), nameof(DocumentSigner.Order))));
         Assert.Equal(
-            [DocumentHistoryEventType.FileReplaced, DocumentHistoryEventType.RouteChanged, DocumentHistoryEventType.DetailsChanged],
-            HistoryTimeline.Classify(Changed(nameof(Document), "File.Sha256", nameof(Document.SigningMode), nameof(Document.Title))));
+            [DocumentHistoryEventType.FileReplaced, DocumentHistoryEventType.DetailsChanged],
+            HistoryTimeline.Classify(Changed(nameof(Document), "File.Sha256", nameof(Document.Title))));
+        Assert.Equal([DocumentHistoryEventType.RouteChanged], HistoryTimeline.Classify(Changed(nameof(DocumentSigner), nameof(DocumentSigner.Stage))));
 
         // A record that cannot be read still tells that something changed.
         Assert.Equal([DocumentHistoryEventType.DetailsChanged], HistoryTimeline.Classify("{"));

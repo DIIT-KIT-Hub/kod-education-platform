@@ -24,7 +24,7 @@ internal sealed class WebhookClient(IHttpClientFactory clients, IOptions<Webhook
     /// <summary>
     /// How much of an answer is read, so the connection can be used again; the rest is dropped with the connection.
     /// </summary>
-    private const int ReadBytes = 4096;
+    public const int ReadBytes = 4096;
 
     /// <summary>
     /// The deadline of an attempt: the name, the connection, the request and the answer together.
@@ -94,7 +94,7 @@ internal sealed class WebhookClient(IHttpClientFactory clients, IOptions<Webhook
     private static async Task SkipBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-        await body.ReadAtLeastAsync(new byte[ReadBytes], ReadBytes, throwOnEndOfStream: false, cancellationToken);
+        _ = await body.ReadAtLeastAsync(new byte[ReadBytes], ReadBytes, throwOnEndOfStream: false, cancellationToken);
     }
 
     /// <summary>

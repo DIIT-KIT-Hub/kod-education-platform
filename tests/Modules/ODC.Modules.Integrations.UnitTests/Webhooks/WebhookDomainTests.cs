@@ -164,7 +164,7 @@ public sealed class WebhookDomainTests
     /// <param name="completedAt">When its signing ended.</param>
     /// <returns>The facts.</returns>
     private static DocumentSigningFactsDto Document(DocumentSigningStage stage, DateTimeOffset? submittedAt, DateTimeOffset? completedAt)
-        => new(Guid.NewGuid(), "1-2026", "Назва", null, stage, Author, [], submittedAt, completedAt, null, true);
+        => new(Guid.NewGuid(), "1-2026", "Назва", null, stage, Author, [], [], [], [], submittedAt, completedAt, null, true);
 
     /// <summary>
     /// A new delivery.

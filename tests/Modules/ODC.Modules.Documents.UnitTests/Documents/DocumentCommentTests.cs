@@ -5,6 +5,7 @@ using ODC.Modules.Documents.Documents.Comments.Commands.DeleteDocumentComment;
 using ODC.Modules.Documents.Documents.Comments.Commands.EditDocumentComment;
 using ODC.Modules.Documents.Documents.Comments.Domain;
 using ODC.Modules.Documents.Documents.Comments.Dtos;
+using ODC.Modules.Documents.Documents.Comments.Persistence;
 using ODC.Modules.Documents.Documents.Comments.Queries.ListDocumentComments;
 using ODC.Modules.Documents.Documents.Comments.Services;
 using ODC.Modules.Documents.Documents.Domain;

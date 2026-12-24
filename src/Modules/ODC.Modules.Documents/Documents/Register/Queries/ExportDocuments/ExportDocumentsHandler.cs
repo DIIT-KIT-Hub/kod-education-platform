@@ -2,7 +2,6 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
-using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.Documents.Services;
@@ -113,7 +112,7 @@ internal sealed class ExportDocumentsHandler(
             Texts.T("Завершено"),
             Texts.T("Учасники"),
         ];
-        var rows = documents.Select(d => (IReadOnlyList<string?>)
+        var rows = documents.Select(IReadOnlyList<string?> (d) =>
         [
             d.RegistrationNumber,
             d.Title,

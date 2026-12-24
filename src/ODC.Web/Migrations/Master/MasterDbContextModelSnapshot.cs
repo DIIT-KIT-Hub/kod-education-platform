@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224125759_AuditCheckpointsByKind";
+    public override string LastMigrationId => "20261224193654_NotificationDeliveryAndApiKeys";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -917,6 +917,207 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("ODC.Modules.Integrations.ApiKeys.Domain.ApiKey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("EndReason")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("end_reason");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("LastUsedAddress")
+                    .HasMaxLength(45)
+                    .HasColumnType("character varying(45)")
+                    .HasColumnName("last_used_address");
+
+                b.Property<DateTimeOffset?>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_used_at");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("name");
+
+                b.Property<Guid>("OrganizationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_id");
+
+                b.Property<string>("Scopes")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("scopes");
+
+                b.Property<byte[]>("SecretHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("secret_hash");
+
+                b.Property<string>("SecurityStamp")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("security_stamp");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_api_keys");
+
+                b.HasIndex("EndedAt")
+                    .HasDatabaseName("ix_api_keys_ended_at")
+                    .HasFilter("ended_at IS NOT NULL");
+
+                b.HasIndex("OrganizationId", "CreatedAt")
+                    .HasDatabaseName("ix_api_keys_organization_id_created_at");
+
+                b.HasIndex("UserId", "CreatedAt")
+                    .HasDatabaseName("ix_api_keys_user_id_created_at");
+
+                b.ToTable("api_keys", t =>
+                    {
+                        t.HasCheckConstraint("ck_api_keys_end", "(ended_at IS NULL) = (end_reason IS NULL)");
+
+                        t.HasCheckConstraint("ck_api_keys_end_reason", "\"end_reason\" IN ('Revoked', 'RevokedByAdministrator', 'Expired', 'AccountChanged', 'Restored')");
+
+                        t.HasCheckConstraint("ck_api_keys_expires_at", "expires_at > created_at");
+
+                        t.HasCheckConstraint("ck_api_keys_secret_hash", "octet_length(secret_hash) = 32");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.NotificationDigest", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<DateTimeOffset?>("ClaimedUntil")
+                    .IsConcurrencyToken()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("claimed_until");
+
+                b.Property<DateTimeOffset?>("LastDigestAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_digest_at");
+
+                b.Property<DateOnly?>("LastRunOn")
+                    .HasColumnType("date")
+                    .HasColumnName("last_run_on");
+
+                b.HasKey("UserId")
+                    .HasName("pk_notification_digests");
+
+                b.ToTable("notification_digests");
+
+                b.HasAnnotation("Npgsql:StorageParameter:fillfactor", 85);
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.NotificationPreference", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<string>("Category")
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("category");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("email");
+
+                b.HasKey("UserId", "Category")
+                    .HasName("pk_notification_preferences");
+
+                b.ToTable("notification_preferences", t =>
+                    {
+                        t.HasCheckConstraint("ck_notification_preferences_category", "\"category\" IN ('DocumentsAction', 'DocumentsProgress', 'Chats', 'News', 'Requests')");
+
+                        t.HasCheckConstraint("ck_notification_preferences_email", "\"email\" IN ('Off', 'Immediately', 'Digest')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.NotificationSettings", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<int>("DigestHour")
+                    .HasColumnType("integer")
+                    .HasColumnName("digest_hour");
+
+                b.Property<bool>("EmailEnabled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("email_enabled");
+
+                b.HasKey("UserId")
+                    .HasName("pk_notification_settings");
+
+                b.ToTable("notification_settings", t =>
+                    {
+                        t.HasCheckConstraint("ck_notification_settings_digest_hour", "digest_hour BETWEEN 0 AND 23");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.SentNotificationEmail", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("EntityId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("entity_id")
+                    .HasComment("The item in the organization's database (a document, a chat) or a request, a news article of the master; no foreign key.");
+
+                b.Property<DateTimeOffset>("QueuedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("queued_at");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_notification_emails");
+
+                b.HasIndex("QueuedAt")
+                    .HasDatabaseName("ix_notification_emails_queued_at");
+
+                b.HasIndex("UserId", "QueuedAt")
+                    .HasDatabaseName("ix_notification_emails_user_id_queued_at");
+
+                b.ToTable("notification_emails");
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
+            });
+
         modelBuilder.Entity("ODC.Platform.Infrastructure.Auditing.AuditCheckpoint", b =>
             {
                 b.Property<Guid>("Id")
@@ -1625,6 +1826,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
                 NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "gin_trgm_ops" });
+
+                b.HasIndex(new[] { "EntityId", "OccurredAt" }, "ix_audit_entries_document")
+                    .HasDatabaseName("ix_audit_entries_document")
+                    .HasFilter("entity_type = 'Document'");
 
                 var index0 = b.HasIndex(new[] { "IpAddress" }, "ix_audit_entries_ip_address_trgm")
                     .HasDatabaseName("ix_audit_entries_ip_address_trgm");
@@ -2404,6 +2609,63 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_user_palettes_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Integrations.ApiKeys.Domain.ApiKey", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Tenancy.Organization", null)
+                    .WithMany()
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_api_keys_organizations_organization_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_api_keys_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.NotificationDigest", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithOne()
+                    .HasForeignKey("ODC.Modules.Notifications.Delivery.Domain.NotificationDigest", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notification_digests_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.NotificationPreference", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notification_preferences_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.NotificationSettings", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithOne()
+                    .HasForeignKey("ODC.Modules.Notifications.Delivery.Domain.NotificationSettings", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notification_settings_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.SentNotificationEmail", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notification_emails_users_user_id");
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>

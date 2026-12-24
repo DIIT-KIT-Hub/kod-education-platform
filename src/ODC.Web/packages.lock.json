@@ -629,6 +629,20 @@
           "ODC.SharedKernel": "[1.0.0, )"
         }
       },
+      "odc.modules.integrations": {
+        "type": "Project",
+        "dependencies": {
+          "ODC.Modules.Documents.Contracts": "[1.0.0, )",
+          "ODC.Modules.Integrations.Contracts": "[1.0.0, )",
+          "ODC.Platform": "[1.0.0, )"
+        }
+      },
+      "odc.modules.integrations.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "ODC.SharedKernel": "[1.0.0, )"
+        }
+      },
       "odc.modules.notifications": {
         "type": "Project",
         "dependencies": {

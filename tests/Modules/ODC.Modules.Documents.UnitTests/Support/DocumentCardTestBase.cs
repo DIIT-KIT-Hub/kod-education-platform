@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
@@ -99,7 +98,7 @@ public abstract class DocumentCardTestBase : DocumentTestBase, IAsyncDisposable
     private protected async Task CorrectAsync(Guid id, string title, bool submit, params User[] signers)
     {
         var saved = await Member(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, title, null, DocumentKind.Memo, World.World.AHr.Id, SigningMode.Sequential, [.. signers.Select(static s => s.Id)], Cades, submit, null));
+            id, title, null, DocumentKind.Memo, World.World.AHr.Id, RouteOf.Sequence([.. signers.Select(static s => s.Id)]), Cades, submit, null));
         Assert.True(saved.IsSuccess, saved.Error?.Message);
     }
 

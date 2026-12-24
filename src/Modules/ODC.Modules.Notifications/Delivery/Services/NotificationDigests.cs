@@ -117,7 +117,10 @@ internal sealed partial class NotificationDigests(
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The notifications.</returns>
     private static Task<List<DigestRow>> ReadUnreadAsync(OrganizationDbContext db, IReadOnlyList<Guid> people, DateTimeOffset oldest, CancellationToken cancellationToken)
-        => db.Notifications
+    {
+        // An expression tree cannot read the context's extension property.
+        var deliveries = db.NotificationDeliveries;
+        return db.Notifications
             .AsNoTracking()
             .Where(n => people.Contains(n.UserId) && n.ReadAt == null && n.CreatedAt >= oldest)
             .Select(n => new DigestRow(
@@ -129,8 +132,9 @@ internal sealed partial class NotificationDigests(
                 n.Link,
                 n.Count,
                 n.CreatedAt,
-                db.NotificationDeliveries.Where(d => d.NotificationId == n.Id && d.Channel == NotificationChannel.Email).Select(static d => (DeliveryState?)d.State).FirstOrDefault()))
+                deliveries.Where(d => d.NotificationId == n.Id && d.Channel == NotificationChannel.Email).Select(static d => (DeliveryState?)d.State).FirstOrDefault()))
             .ToListAsync(cancellationToken);
+    }
 
     /// <summary>
     /// Logs a digest that failed.

@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Notifications.Delivery.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 

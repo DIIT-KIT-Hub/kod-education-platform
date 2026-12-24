@@ -397,6 +397,7 @@ public static class AuditActions
     /// </summary>
     public const string NotificationsUnsubscribed = "notifications.unsubscribed";
 
+    /// <summary>
     /// A person created an API key of their own (the platform's trail, like the account; the details name the key, its
     /// first characters, the organization, the scopes and the end, never the secret).
     /// </summary>

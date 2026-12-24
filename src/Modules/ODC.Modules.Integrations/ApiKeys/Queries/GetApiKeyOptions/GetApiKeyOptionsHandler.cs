@@ -2,7 +2,6 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Integrations.ApiKeys.Dtos;
 using ODC.Modules.Integrations.ApiKeys.Options;
 using ODC.Modules.Integrations.ApiKeys.Services;
-using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;

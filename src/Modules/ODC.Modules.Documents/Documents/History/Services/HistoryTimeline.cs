@@ -104,7 +104,7 @@ internal static class HistoryTimeline
             types.Add(DocumentHistoryEventType.FileReplaced);
         }
 
-        if (ofDocument.Contains(nameof(Document.SigningMode)) || record.Any(ChangesRoute))
+        if (record.Any(ChangesRoute))
         {
             types.Add(DocumentHistoryEventType.RouteChanged);
         }

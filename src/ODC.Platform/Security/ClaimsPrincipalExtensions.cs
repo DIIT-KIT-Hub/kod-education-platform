@@ -26,8 +26,18 @@ public static class ClaimsPrincipalExtensions
         /// Gets the API key the request was authenticated with, or <see langword="null"/> for a person signed in with a
         /// browser. Only the identity of the key's own scheme counts, whatever claims another one carries.
         /// </summary>
-        public Guid? ApiKeyId => principal.Identity?.AuthenticationType == ApiKeyDefaults.AuthenticationScheme
-            && Guid.TryParse(principal.FindFirstValue(ApiKeyDefaults.KeyClaim), out var id) ? id : null;
+        public Guid? ApiKeyId
+        {
+            get
+            {
+                if (principal.Identity?.AuthenticationType != ApiKeyDefaults.AuthenticationScheme)
+                {
+                    return null;
+                }
+
+                return Guid.TryParse(principal.FindFirstValue(ApiKeyDefaults.KeyClaim), out var id) ? id : null;
+            }
+        }
 
         /// <summary>
         /// Gets the full name of the user.

@@ -83,9 +83,9 @@ public sealed class ApiKeySliceTests : IClassFixture<PostgresDatabase>, IDisposa
     [Fact]
     public async Task A_key_gets_no_scope_its_owner_lacks_and_none_outside_the_list()
     {
-        var me = User(_cabinet.EmployeeA, Permissions.Integrations.Use, Permissions.Documents.View, Permissions.Documents.Create, Permissions.Users.Manage, Permissions.Administration.All);
+        var me = User(_cabinet.EmployeeA, Permissions.Integrations.Use, Permissions.Documents.View, Permissions.Documents.Create, Permissions.Users.Manage, Permissions.Administration.AllOrganizations);
 
-        foreach (var scopes in new string[][] { [], [Permissions.Documents.Manage, Permissions.Documents.View], [Permissions.Users.Manage], [Permissions.Administration.All], [Permissions.Documents.Create] })
+        foreach (var scopes in new string[][] { [], [Permissions.Documents.Manage, Permissions.Documents.View], [Permissions.Users.Manage], [Permissions.Administration.AllOrganizations], [Permissions.Documents.Create] })
         {
             Assert.Equal(CreateApiKeyHandler.ScopeCode, (await me.SendAsync(new CreateApiKeyCommand("Ключ", scopes, 30))).Error?.Code);
         }

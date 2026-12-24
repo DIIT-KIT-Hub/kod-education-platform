@@ -145,7 +145,7 @@ public sealed class NotificationDigestTests(PostgresDatabase database) : IClassF
     /// <param name="cabinet">The cabinet.</param>
     /// <param name="notification">The notification.</param>
     /// <param name="state">The state.</param>
-    /// <returns>Completes when saved.</returns>
-    private static Task SetStateAsync(DeliveryCabinet cabinet, Notification notification, DeliveryState state)
+    /// <returns>How many rows changed.</returns>
+    private static Task<int> SetStateAsync(DeliveryCabinet cabinet, Notification notification, DeliveryState state)
         => cabinet.World.Db.NotificationDeliveries.Where(d => d.NotificationId == notification.Id).ExecuteUpdateAsync(s => s.SetProperty(static d => d.State, state), Token);
 }

@@ -145,7 +145,7 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
         var created = await CreateAsync("Облік");
         await CreateAsync("Відмови", WebhookEvents.Refused);
         await CreateAsync("Вимкнений", isActive: false);
-        var document = new DocumentSigningFactsDto(Guid.NewGuid(), "17-2026", "Таємна назва", "Таємний опис", DocumentSigningStage.InSigning, _cabinet.HrA.Id, [_cabinet.EmployeeA.Id], _time.GetUtcNow().AddHours(-1), null, null, true);
+        var document = new DocumentSigningFactsDto(Guid.NewGuid(), "17-2026", "Таємна назва", "Таємний опис", DocumentSigningStage.InSigning, _cabinet.HrA.Id, [_cabinet.EmployeeA.Id], [], [], [], _time.GetUtcNow().AddHours(-1), null, null, true);
         var message = Guid.CreateVersion7();
 
         await ReactAsync(message, document);
@@ -153,8 +153,8 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
 
         var delivery = await _cabinet.Db.Set<WebhookDelivery>().AsNoTracking().SingleAsync(Token);
         Assert.Equal((created.Id, WebhookEvents.Signed, message), (delivery.SubscriptionId, delivery.EventType, delivery.EventId));
-        Assert.DoesNotContain("Таємн", JsonDocument.Parse(delivery.Payload).RootElement.GetProperty("data").ToString(), StringComparison.Ordinal);
-        var body = JsonDocument.Parse(delivery.Payload).RootElement;
+        Assert.DoesNotContain("Таємн", JsonElement.Parse(delivery.Payload).GetProperty("data").ToString(), StringComparison.Ordinal);
+        var body = JsonElement.Parse(delivery.Payload);
         Assert.Equal(delivery.Id, body.GetProperty("id").GetGuid());
         Assert.Equal(_cabinet.A.Code, body.GetProperty("organization").GetProperty("code").GetString());
         Assert.Equal((document.Id, "17-2026", "InSigning"), (body.GetProperty("data").GetProperty("documentId").GetGuid(), body.GetProperty("data").GetProperty("number").GetString(), body.GetProperty("data").GetProperty("status").GetString()));
@@ -312,6 +312,10 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
         /// <inheritdoc />
         public Task<DocumentSigningFactsDto?> GetSigningAsync(Guid documentId, CancellationToken cancellationToken)
             => Task.FromResult(documentId == document.Id ? document : null);
+
+        /// <inheritdoc />
+        public Task<DocumentCommentFactsDto?> GetCommentAsync(Guid documentId, Guid commentId, CancellationToken cancellationToken)
+            => Task.FromResult<DocumentCommentFactsDto?>(null);
     }
 
     /// <summary>

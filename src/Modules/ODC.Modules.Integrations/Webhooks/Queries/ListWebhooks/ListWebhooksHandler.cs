@@ -18,7 +18,7 @@ internal sealed class ListWebhooksHandler(OrganizationDbContext db) : IRequestHa
         var rows = await db.WebhookSubscriptions.AsNoTracking().OrderBy(static s => s.Name).ThenBy(static s => s.Id).ToListAsync(cancellationToken);
         var authors = rows.Select(static s => s.CreatedById).Distinct().ToList();
         var people = await db.Members.AsNoTracking().Where(m => authors.Contains(m.Id)).ToDictionaryAsync(static m => m.Id, static m => m.FullName, cancellationToken);
-        return [.. rows.Select(s => new WebhookDto(
+        return rows.ConvertAll(s => new WebhookDto(
             s.Id,
             s.Name,
             s.Url,
@@ -28,6 +28,6 @@ internal sealed class ListWebhooksHandler(OrganizationDbContext db) : IRequestHa
             s.DisabledAt,
             s.DisabledReason,
             s.CreatedAt,
-            people.GetValueOrDefault(s.CreatedById)))];
+            people.GetValueOrDefault(s.CreatedById)));
     }
 }

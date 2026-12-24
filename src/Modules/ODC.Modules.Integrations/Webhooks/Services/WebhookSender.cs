@@ -45,12 +45,12 @@ internal sealed partial class WebhookSender(
     /// <summary>
     /// How many servers of an organization are called at once.
     /// </summary>
-    private const int Parallelism = 5;
+    internal const int Parallelism = 5;
 
     /// <summary>
     /// How often an outcome that met a change of the webhook is written again.
     /// </summary>
-    private const int MaxSaves = 5;
+    internal const int MaxSaves = 5;
 
     /// <summary>
     /// How long a claimed delivery is this server's: longer than a whole batch of servers that never answer.
@@ -259,7 +259,8 @@ internal sealed partial class WebhookSender(
             : new WebhookOutcome(null, WebhookFailure.SecretUnreadable);
         if (outcome.Failure is not null)
         {
-            LogFailed(logger, delivery.Id, WebhookService.HostOf(subscription.Url), outcome.Failure, outcome.StatusCode);
+            var host = WebhookService.HostOf(subscription.Url);
+            LogFailed(logger, delivery.Id, host, outcome.Failure, outcome.StatusCode);
         }
 
         return outcome;

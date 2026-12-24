@@ -257,7 +257,7 @@ internal static partial class RegisterSheet
 
             if (!rune.IsBmp || XmlConvert.IsXmlChar((char)rune.Value))
             {
-                text.Append(rune.ToString());
+                text.Append(rune);
             }
         }
 
