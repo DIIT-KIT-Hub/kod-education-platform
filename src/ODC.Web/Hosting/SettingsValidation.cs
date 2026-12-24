@@ -12,6 +12,7 @@ using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Media;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
+using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Text;
@@ -47,6 +48,7 @@ public static class SettingsValidation
         services.AddSingleton<IValidateOptions<HostFilteringOptions>, HostSettings>();
         services.AddSingleton<IValidateOptions<HstsOptions>, HstsSettings>();
         services.AddSingleton<IValidateOptions<DatabaseOptions>, DatabaseSettings>();
+        services.AddSingleton<IValidateOptions<AntivirusOptions>, AntivirusSettings>();
 
         // Every section of the platform (the modules check theirs): it must bind (a wrong time span or number stops the start, not a request) and keep its ranges.
         services.AddOptions<EmailOptions>().ValidateDataAnnotations().ValidateOnStart();
@@ -62,6 +64,7 @@ public static class SettingsValidation
         services.AddOptions<StorageOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<StorageQuotaOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<ImageProcessingOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<AntivirusOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SpaOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<LoggingOptions>().BindConfiguration(LoggingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<HostFilteringOptions>().ValidateOnStart();
@@ -374,6 +377,27 @@ public static class SettingsValidation
             }
 
             return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+        }
+    }
+
+    /// <summary>
+    /// The malware scanner of the uploads: a plain host name or address without a scheme or a port, and one of the two
+    /// decisions about a file that was not scanned.
+    /// </summary>
+    internal sealed class AntivirusSettings : IValidateOptions<AntivirusOptions>
+    {
+        /// <inheritdoc />
+        public ValidateOptionsResult Validate(string? name, AntivirusOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            if (!Enum.IsDefined(options.WhenUnavailable))
+            {
+                return ValidateOptionsResult.Fail("Storage:Antivirus:WhenUnavailable must be Refuse or Accept.");
+            }
+
+            return options.IsConfigured && Uri.CheckHostName(options.Host.Trim()) == UriHostNameType.Unknown
+                ? ValidateOptionsResult.Fail("Storage:Antivirus:Host must be the host name or address of clamd alone (its port belongs in Storage:Antivirus:Port); empty turns the scanning off.")
+                : ValidateOptionsResult.Success;
         }
     }
 }

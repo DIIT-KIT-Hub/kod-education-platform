@@ -347,6 +347,8 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "storage.platform-key-lost": msg({ message: "Ключ файлів платформи визнано втраченим", context: "audit" }),
     "storage.file-key-added": msg({ message: "Ключ файлів додано", context: "audit" }),
     "storage.file-key-retired": msg({ message: "Попередній ключ файлів вилучено", context: "audit" }),
+    "storage.malware-refused": msg({ message: "Відхилено файл зі шкідливим кодом", context: "audit" }),
+    "storage.upload-not-scanned": msg({ message: "Файл збережено без перевірки на шкідливий код", context: "audit" }),
     "notifications.settings-changed": msg({ message: "Налаштування сповіщень змінено", context: "audit" }),
     "notifications.unsubscribed": msg({ message: "Листи про сповіщення вимкнено за посиланням", context: "audit" }),
     "integrations.api-key-created": msg({ message: "Ключ API створено", context: "audit" }),

@@ -7,6 +7,7 @@ using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Persistence;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -33,6 +34,7 @@ namespace ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 /// <param name="taxNumbers">The taxpayer number the signer signs under (confirmed by this account).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="fileStorage">The private file storage.</param>
+/// <param name="scan">Looks for malware in the signature and the files.</param>
 /// <param name="verifier">Verifies the signature against the signed files.</param>
 /// <param name="quota">Reserves the space.</param>
 /// <param name="cleanup">Takes back what a save that did not succeed left.</param>
@@ -45,6 +47,7 @@ internal sealed class SaveSignedFileHandler(
     SignerTaxNumbers taxNumbers,
     ICurrentUser currentUser,
     IFileStorage fileStorage,
+    UploadScan scan,
     ISignatureVerifier verifier,
     SignedFileQuota quota,
     SignedFileCleanup cleanup,
@@ -105,6 +108,16 @@ internal sealed class SaveSignedFileHandler(
         var settled = false;
         try
         {
+            // Before the lane: a slow scanner keeps no turn. The files an enveloped signature holds are scanned by themselves
+            // too, since a scanner may not look inside it.
+            foreach (var upload in request.Files.Prepend(request.Signature))
+            {
+                if (await scan.RefuseAsync(upload, "signed-file", AuditTrail.Organization, cancellationToken) is { } infected)
+                {
+                    return infected;
+                }
+            }
+
             using var turn = await checks.EnterAsync(cancellationToken);
             if (turn is null)
             {

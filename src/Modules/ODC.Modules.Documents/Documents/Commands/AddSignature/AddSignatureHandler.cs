@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -28,6 +29,7 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// <param name="currentUser">The current user.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="files">What becomes of an unsaved signature file.</param>
+/// <param name="scan">Looks for malware in the signature file.</param>
 /// <param name="verifier">Verifies the signature file against the document.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="audit">The audit logger.</param>
@@ -39,6 +41,7 @@ internal sealed class AddSignatureHandler(
     ICurrentUser currentUser,
     IFileStorage fileStorage,
     DocumentFiles files,
+    UploadScan scan,
     ISignatureVerifier verifier,
     DocumentService desk,
     IAuditLogger audit,
@@ -113,6 +116,12 @@ internal sealed class AddSignatureHandler(
         if (!taxNumber.IsSuccess)
         {
             return taxNumber.Error;
+        }
+
+        // Before the lane: a slow scanner keeps no turn of the signatures.
+        if (await scan.RefuseAsync(command.Signature, "signature", AuditTrail.Organization, cancellationToken) is { } refused)
+        {
+            return refused;
         }
 
         // A bounded number of signatures is held in memory and verified at once: the others wait here, with nothing read.

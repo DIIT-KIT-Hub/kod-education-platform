@@ -97,6 +97,14 @@ export function Content() {
                     <td>Open the file in your own program and save it again. Don't change the extension by hand.</td>
                 </tr>
                 <tr>
+                    <th scope="row">“The file contains malicious code and can't be saved.”</th>
+                    <td>Don't open this file. Scan your computer with an antivirus and tell the administrator.</td>
+                </tr>
+                <tr>
+                    <th scope="row">“The file can't be checked for malicious code right now…”</th>
+                    <td>Try again in a minute. If the message keeps appearing, contact the administrator.</td>
+                </tr>
+                <tr>
                     <th scope="row">“Your space for document files is used up…”</th>
                     <td>Delete drafts you no longer need or contact the administrator.</td>
                 </tr>

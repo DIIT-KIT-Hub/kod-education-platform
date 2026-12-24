@@ -112,6 +112,15 @@ describe("the message of a failure", () => {
         expect(withSupportCode(new ApiError(500, "internal_error", "Помилка."), "Помилка.")).toBe("Помилка.");
         expect(withSupportCode(new ApiError(404, "not_found", "Немає.", "", trace), "Немає.")).toBe("Немає.");
     });
+
+    it("tells why an upload was refused by the malware scan", () => {
+        const infected = "Файл містить шкідливий код і не може бути збережений.";
+        const unavailable = "Зараз не вдається перевірити файл на шкідливий код, тому його не збережено. Спробуйте ще раз за хвилину.";
+        expect(describeError(new ApiError(400, "file_infected", infected, "", trace), "x")).toBe(infected);
+        expect(describeError(new ApiError(503, "scanner_unavailable", unavailable, "", trace), "x")).toBe(
+            `${unavailable} Код запиту для підтримки: ${trace}`,
+        );
+    });
 });
 
 describe("an answer that ends the sign-in", () => {

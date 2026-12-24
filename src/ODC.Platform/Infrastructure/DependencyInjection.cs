@@ -19,6 +19,7 @@ using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
+using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
@@ -204,6 +205,7 @@ public static class DependencyInjection
             services.AddScoped<IAuditLogger, AuditLogger>();
             services.AddScoped<DatabaseInitializer>();
             services.AddScoped<IFileStorage, LocalFileStorage>();
+            services.AddFileScanning(configuration);
             services.AddSingleton<StorageUsage>();
             services.AddSingleton<IStorageSpace, StorageSpace>();
             services.AddSingleton<DatabaseSizes>();

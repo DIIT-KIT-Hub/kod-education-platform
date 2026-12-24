@@ -1,4 +1,6 @@
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Scanning;
+using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Localization;
@@ -14,7 +16,8 @@ namespace ODC.Platform.Shared.Media;
 /// <param name="db">The database context.</param>
 /// <param name="processor">The image processor.</param>
 /// <param name="storage">The image storage.</param>
-public sealed class MediaLibrary(MasterDbContext db, IImageProcessor processor, IMediaStorage storage)
+/// <param name="scan">Looks for malware in the uploads.</param>
+public sealed class MediaLibrary(MasterDbContext db, IImageProcessor processor, IMediaStorage storage, UploadScan scan)
 {
     /// <summary>
     /// The images stored since the last save.
@@ -48,6 +51,11 @@ public sealed class MediaLibrary(MasterDbContext db, IImageProcessor processor, 
         if (file.Length > FileRules.MaxImageSize)
         {
             return Error.Validation(Texts.T("Зображення не може бути більшим за {0} МБ.", FileRules.MaxImageSize / 1024 / 1024));
+        }
+
+        if (await scan.RefuseAsync(file, purpose is MediaPurpose.Avatar ? "profile-photo" : "news-image", AuditTrail.Platform, cancellationToken) is { } refused)
+        {
+            return refused;
         }
 
         ProcessedImage? image;

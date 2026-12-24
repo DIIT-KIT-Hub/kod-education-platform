@@ -11,6 +11,7 @@ using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
@@ -462,6 +463,7 @@ internal sealed class ChatService(
         var result = await attachmentStore.StoreAsync(
             uploads,
             StorageCategory,
+            AuditTrail.Organization,
             ChatMessage.MaxAttachments,
             static extension => Texts.T("Файли типу «{0}» не можна надсилати в чат.", extension),
             stored,

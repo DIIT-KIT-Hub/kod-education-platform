@@ -4,6 +4,7 @@ using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
@@ -32,6 +33,7 @@ namespace ODC.Modules.People.Users.Commands.ImportUsers;
 /// <param name="currentUser">The current user.</param>
 /// <param name="identity">The identity store.</param>
 /// <param name="accessScope">The administration scopes.</param>
+/// <param name="scan">Looks for malware in the file.</param>
 /// <param name="spreadsheet">Reads the file.</param>
 /// <param name="lane">Bounds how many files the server reads at once (audit WEB-01).</param>
 /// <param name="directory">The user administration rules.</param>
@@ -46,6 +48,7 @@ internal sealed class ImportUsersHandler(
     ICurrentUser currentUser,
     IIdentityService identity,
     IAccessScope accessScope,
+    UploadScan scan,
     IUserSpreadsheet spreadsheet,
     SpreadsheetLane lane,
     UserDirectory directory,
@@ -84,6 +87,11 @@ internal sealed class ImportUsersHandler(
         if (format is null)
         {
             return Error.Validation(Texts.T("Підтримуються файли .xlsx та .csv."));
+        }
+
+        if (await scan.RefuseAsync(file, "import", AuditTrail.Organization, cancellationToken) is { } infected)
+        {
+            return infected;
         }
 
         IReadOnlyList<UserSheetRow> rows;

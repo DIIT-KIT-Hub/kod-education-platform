@@ -53,6 +53,11 @@ public sealed class OdcMetrics
     private readonly Counter<long> _logFailures;
 
     /// <summary>
+    /// The uploads given to the malware scanner by its answer.
+    /// </summary>
+    private readonly Counter<long> _filesScanned;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="OdcMetrics"/> class.
     /// </summary>
     /// <param name="meterFactory">Creates the meter of the container.</param>
@@ -71,6 +76,7 @@ public sealed class OdcMetrics
         _webhooks = meter.CreateCounter<long>("odc.webhook.deliveries", unit: "{delivery}", description: "The attempts to deliver a webhook by their outcome.");
         _auditEntries = meter.CreateCounter<long>("odc.audit.entries", unit: "{entry}", description: "The audit entries written, by trail.");
         _logFailures = meter.CreateCounter<long>("odc.log.failures", unit: "{failure}", description: "The failures of the log's own sinks (a database or a collector that does not answer).");
+        _filesScanned = meter.CreateCounter<long>("odc.files.scanned", unit: "{file}", description: "The uploads given to the malware scanner by its answer.");
     }
 
     /// <summary>
@@ -145,4 +151,10 @@ public sealed class OdcMetrics
     /// Records a failure of the log's own sinks.
     /// </summary>
     public void RecordLogFailure() => _logFailures.Add(1);
+
+    /// <summary>
+    /// Records an upload given to the malware scanner.
+    /// </summary>
+    /// <param name="outcome"><c>clean</c>, <c>infected</c> or <c>unavailable</c>.</param>
+    public void RecordScan(string outcome) => _filesScanned.Add(1, new KeyValuePair<string, object?>(OdcTelemetry.Outcome, outcome));
 }

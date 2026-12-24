@@ -1,4 +1,7 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Scanning;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Media;
@@ -25,6 +28,11 @@ public static class DependencyInjection
             services.AddScoped<Catalog>();
             services.AddScoped<PositionDirectory>();
             services.AddScoped<StorageQuota>();
+
+            // The scan of every upload; without the infrastructure (the unit tests) no scanner is configured.
+            services.TryAddSingleton<LogThrottle>();
+            services.TryAddSingleton<IFileScanner, NoScanner>();
+            services.AddScoped<UploadScan>();
             services.AddScoped<MediaLibrary>();
 
             foreach (var module in ModuleCatalog.All)
