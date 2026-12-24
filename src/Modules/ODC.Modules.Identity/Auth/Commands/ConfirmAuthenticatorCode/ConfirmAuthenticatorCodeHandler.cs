@@ -52,12 +52,14 @@ internal sealed class ConfirmAuthenticatorCodeHandler(
             return EmailCodeRefusal.Stale();
         }
 
+        // Counted, compared and audited whether or not the client still waits (review R1-C01).
+        cancellationToken.ThrowIfCancellationRequested();
         var reservation = await guards.ReserveBothAsync(
             SignInGuardStore.AuthenticatorCodeKey(user.Id, flow.Source),
             EmailCodeRefusal.Limits,
             SignInGuardStore.AuthenticatorCodeKey(user.Id, source: null),
             Ceiling,
-            cancellationToken);
+            CancellationToken.None);
         if (!reservation.Allowed)
         {
             return EmailCodeRefusal.TooManyAttempts(reservation.Deciding.LockedUntil - timeProvider.GetUtcNow());

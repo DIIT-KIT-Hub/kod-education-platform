@@ -46,7 +46,7 @@ internal sealed class CompleteSignInWithAuthenticatorHandler(SignInManager<User>
             switch (outcome)
             {
                 case SecondFactorOutcome.Right:
-                    var signedIn = await flow.CompleteAsync(pending, request.RememberMe, "Пароль + автентифікатор", cancellationToken);
+                    var signedIn = await flow.CompleteAsync(pending, request.RememberMe, "Пароль + автентифікатор");
                     completed = signedIn.IsSuccess;
                     return signedIn;
                 case SecondFactorOutcome.Ended:

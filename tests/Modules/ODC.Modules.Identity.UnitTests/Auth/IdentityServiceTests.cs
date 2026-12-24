@@ -782,7 +782,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         var flow = _scope.ServiceProvider.GetRequiredService<SignInFlow>();
         var moment = _clock.GetUtcNow();
 
-        await flow.RecordSignInAsync(user, "authenticator", TestContext.Current.CancellationToken);
+        await flow.RecordSignInAsync(user, "authenticator");
 
         var stored = await StoredAsync(user.Id);
         Assert.Equal(moment, stored.LastSignInAt);
@@ -851,7 +851,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
 
         var pending = new PendingSecondFactor(user, new PendingSignInToken("token", _clock.GetUtcNow().AddMinutes(5)), user.SecurityStamp!);
         var outcome = await flow.CheckAsync(pending, () => Users.VerifyTwoFactorTokenAsync(user, Users.Options.Tokens.AuthenticatorTokenProvider, Code(secret, 0)), TestContext.Current.CancellationToken);
-        var completed = await flow.CompleteAsync(pending, rememberMe: false, "authenticator", TestContext.Current.CancellationToken);
+        var completed = await flow.CompleteAsync(pending, rememberMe: false, "authenticator");
 
         Assert.Equal(SecondFactorOutcome.Ended, outcome);
         Assert.Equal(SignInFlow.NoPendingSignIn().Code, completed.Error?.Code);
@@ -1155,8 +1155,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         var factory = new AppUserClaimsPrincipalFactory(
             Users,
             Microsoft.Extensions.Options.Options.Create(new IdentityOptions()),
-            new FixedPermissions("tickets.manage", "chats.use"),
-            new Microsoft.AspNetCore.Http.HttpContextAccessor());
+            new FixedPermissions("tickets.manage", "chats.use"));
 
         var principal = await factory.CreateAsync(user);
 
@@ -1245,8 +1244,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         var factory = new AppUserClaimsPrincipalFactory(
             Users,
             Microsoft.Extensions.Options.Options.Create(new IdentityOptions()),
-            new FixedPermissions(),
-            new Microsoft.AspNetCore.Http.HttpContextAccessor());
+            new FixedPermissions());
 
         var principal = await factory.CreateAsync(user);
 

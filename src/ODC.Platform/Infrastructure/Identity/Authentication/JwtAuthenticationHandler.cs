@@ -279,6 +279,8 @@ public sealed partial class JwtAuthenticationHandler(
         }
         else
         {
+            // Not the request's token: the factors were right and the pending sign-in is used up, so the sign-in begins and is
+            // audited though its client is gone (review R1-C01).
             family = await refreshTokens.CreateAsync(
                 userId,
                 securityStamp,
@@ -286,7 +288,7 @@ public sealed partial class JwtAuthenticationHandler(
                 properties.IsPersistent,
                 Context.Connection.RemoteIpAddress?.ToString(),
                 Request.Headers.UserAgent.ToString(),
-                Context.RequestAborted) ?? throw new SignInRefusedException();
+                CancellationToken.None) ?? throw new SignInRefusedException();
         }
 
         var now = TimeProvider.GetUtcNow();

@@ -63,7 +63,12 @@ internal sealed partial class ConfirmStepUpWithPasskeyHandler(
             CredentialJson = request.Credential,
             AssertionState = state,
         });
-        cancellationToken.ThrowIfCancellationRequested();
+        if (assertion.Failure?.InnerException is OperationCanceledException)
+        {
+            // The check was cut off and decided nothing; a refusal is audited though the client is gone (review R1-C01).
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
         if (!assertion.Succeeded || assertion.User.Id != user.Id)
         {
             LogRefused(logger, user.Id, assertion.Failure?.Message ?? "it belongs to another account");
@@ -75,7 +80,7 @@ internal sealed partial class ConfirmStepUpWithPasskeyHandler(
         var recorded = await identity.UpdateAsync(user, async () =>
         {
             audit.Discard();
-            var passkey = await db.Passkeys.FirstOrDefaultAsync(p => p.UserId == user.Id && p.CredentialId == used.CredentialId, cancellationToken);
+            var passkey = await db.Passkeys.FirstOrDefaultAsync(p => p.UserId == user.Id && p.CredentialId == used.CredentialId, CancellationToken.None);
             if (passkey is null || !user.TwoFactorEnabled || !passkey.RecordUse(used.SignCount, used.IsBackedUp, timeProvider.GetUtcNow()))
             {
                 return Failed();
@@ -90,7 +95,8 @@ internal sealed partial class ConfirmStepUpWithPasskeyHandler(
             return recorded;
         }
 
-        return await signIns.ConfirmAsync(request.SignInId, user.Id, cancellationToken) ? Result.Success() : Error.Unauthorized();
+        // Not the request's token: the use of the passkey is audited as this confirmation (review R1-C01).
+        return await signIns.ConfirmAsync(request.SignInId, user.Id, CancellationToken.None) ? Result.Success() : Error.Unauthorized();
     }
 
     /// <summary>

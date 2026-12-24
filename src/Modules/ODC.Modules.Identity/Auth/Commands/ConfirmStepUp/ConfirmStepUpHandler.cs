@@ -48,7 +48,8 @@ internal sealed class ConfirmStepUpHandler(
             return StepUpRefusal.Of(user, timeProvider.GetUtcNow());
         }
 
-        if (!await signIns.ConfirmAsync(request.SignInId, user.Id, cancellationToken))
+        // Not the request's token: the code is used up, so the confirmation is recorded and audited (review R1-C01).
+        if (!await signIns.ConfirmAsync(request.SignInId, user.Id, CancellationToken.None))
         {
             return Error.Unauthorized();
         }

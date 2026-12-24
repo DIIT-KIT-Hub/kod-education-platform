@@ -45,7 +45,12 @@ internal sealed partial class SignInWithPasskeyHandler(
             CredentialJson = request.Credential,
             AssertionState = state,
         });
-        cancellationToken.ThrowIfCancellationRequested();
+        if (assertion.Failure?.InnerException is OperationCanceledException)
+        {
+            // The check was cut off and decided nothing; a refusal is audited though the client is gone (review R1-C01).
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
         if (!assertion.Succeeded)
         {
             LogRefused(logger, assertion.Failure.Message);
@@ -54,7 +59,7 @@ internal sealed partial class SignInWithPasskeyHandler(
         }
 
         var user = assertion.User;
-        if (await flow.CompleteWithPasskeyAsync(user, assertion.Passkey, request.RememberMe, cancellationToken))
+        if (await flow.CompleteWithPasskeyAsync(user, assertion.Passkey, request.RememberMe))
         {
             return Result.Success();
         }

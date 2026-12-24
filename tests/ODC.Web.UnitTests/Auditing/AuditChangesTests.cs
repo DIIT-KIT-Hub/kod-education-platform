@@ -555,15 +555,28 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
     [Fact]
     public async Task An_entry_written_at_once_whose_save_failed_is_nobodys_afterwards()
     {
-        using (var cancelled = new CancellationTokenSource())
-        {
-            await cancelled.CancelAsync();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _logger.WriteAsync("auth.failed", Guid.NewGuid(), "Іван", "Перша", cancelled.Token));
-        }
+        // A save the database refuses: a language beyond its column.
+        var id = await AddAsync("refused@odc.local");
+        var user = await _db.Users.SingleAsync(u => u.Id == id, Token);
+        _db.Entry(user).Property(static u => u.Language).CurrentValue = new string('u', 50);
+        await Assert.ThrowsAsync<DbUpdateException>(() => _logger.WriteAsync("auth.failed", id, "Іван", "Перша", Token));
 
-        await _logger.WriteAsync("auth.failed", Guid.NewGuid(), "Іван", "Друга", Token);
+        _db.Entry(user).Property(static u => u.Language).CurrentValue = null;
+        await _logger.WriteAsync("auth.failed", id, "Іван", "Друга", Token);
 
         Assert.Equal("Друга", Assert.Single(await _db.AuditEntries.AsNoTracking().ToListAsync(Token)).Details);
+    }
+
+    [Fact]
+    public async Task An_entry_written_at_once_does_not_depend_on_the_client_still_waiting()
+    {
+        // Review R1-C01: a client that closed the connection right after sending a wrong password left no trace of it.
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await _logger.WriteAsync("auth.failed", Guid.NewGuid(), "Іван", "Клієнт від'єднався", cancelled.Token);
+
+        Assert.Equal("Клієнт від'єднався", Assert.Single(await _db.AuditEntries.AsNoTracking().ToListAsync(Token)).Details);
     }
 
     [Fact]

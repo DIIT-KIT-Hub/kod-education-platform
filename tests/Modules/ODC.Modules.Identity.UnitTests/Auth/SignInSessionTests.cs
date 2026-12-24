@@ -18,10 +18,12 @@ using ODC.Modules.Identity.Auth.Commands.ConfirmAuthenticatorCode;
 using ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
 using ODC.Modules.Identity.Auth.Commands.SendAuthenticatorCode;
 using ODC.Modules.Identity.Auth.Commands.SignIn;
+using ODC.Modules.Identity.Auth.Commands.SignInWithPasskey;
 using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Queries.GetAuthenticatorKey;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Profile.Services;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Authentication;
@@ -35,6 +37,7 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Security;
+using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
@@ -79,6 +82,11 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
     private readonly AccountSaveHook _hook = new();
 
     /// <summary>
+    /// Runs something as a password is compared.
+    /// </summary>
+    private readonly HookedHasher _hasher = new();
+
+    /// <summary>
     /// The cookies of the person's browser.
     /// </summary>
     private readonly Dictionary<string, string> _cookies = [];
@@ -120,6 +128,7 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
             })
             .AddEntityFrameworkStores<MasterDbContext>()
             .AddUserStore<ProtectedUserStore>()
+            .AddUserManager<CabinetUserManager>()
             .AddSignInManager<AppSignInManager>()
             .AddClaimsPrincipalFactory<AppUserClaimsPrincipalFactory>()
             .AddDefaultTokenProviders()
@@ -153,6 +162,9 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         services.AddSingleton<SignInThrottle>();
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddScoped<SignInHandler>();
+        services.AddSingleton<IPasswordHasher<User>>(_hasher);
+        services.AddScoped<PasskeyCeremonies>();
+        services.AddSingleton<IPasskeyHandler<User>>(new RefusingPasskeys());
         services.AddScoped<CompleteSignInWithAuthenticatorHandler>();
         services.AddScoped<CompleteSignInWithRecoveryCodeHandler>();
         services.AddScoped<EnrollAuthenticatorHandler>();
@@ -291,6 +303,79 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         var stored = await StoredAsync(id);
         Assert.Null(stored.LastSignInAt);
         Assert.Equal(0, stored.AccessFailedCount);
+    }
+
+    [Fact]
+    public async Task A_wrong_password_is_audited_though_the_client_hung_up_while_it_was_compared()
+    {
+        // Review R1-C01: four attempts whose connection was closed at once were counted and left nothing in the trail.
+        var email = (await StoredAsync(await CreateAsync())).Email;
+        using var client = new CancellationTokenSource();
+        _hasher.During = client.Cancel;
+
+        var result = await HangUpAsync<SignInHandler, Result<ODC.Modules.Identity.Auth.Dtos.LoginResponseDto>>(client, (handler, token) => handler.HandleAsync(new SignInCommand(email, "Wrong-Password-1", false), token));
+
+        Assert.False(result.IsSuccess);
+        Assert.True(client.IsCancellationRequested);
+        Assert.Equal(AuditActions.SignInFailed, Assert.Single(await TrailAsync()).Action);
+    }
+
+    [Fact]
+    public async Task A_guess_at_an_unknown_address_is_audited_though_the_client_hung_up()
+    {
+        using var client = new CancellationTokenSource();
+
+        Assert.False((await HangUpAsync<SignInHandler, Result<ODC.Modules.Identity.Auth.Dtos.LoginResponseDto>>(client, (handler, token) => handler.HandleAsync(new SignInCommand("nobody@example.com", "Wrong-Password-1", false), token))).IsSuccess);
+
+        Assert.Equal(AuditActions.SignInFailed, Assert.Single(await TrailAsync()).Action);
+    }
+
+    [Fact]
+    public async Task A_wrong_second_factor_is_audited_though_the_client_hung_up()
+    {
+        var (id, _, _) = await EnrolledAsync();
+        await EnterPasswordAsync(id);
+        using var first = new CancellationTokenSource();
+        Assert.False((await HangUpAsync<CompleteSignInWithAuthenticatorHandler, Result>(first, static (handler, token) => handler.HandleAsync(new CompleteSignInWithAuthenticatorCommand("x", false), token))).IsSuccess);
+        using var second = new CancellationTokenSource();
+        Assert.False((await HangUpAsync<CompleteSignInWithRecoveryCodeHandler, Result>(second, static (handler, token) => handler.HandleAsync(new CompleteSignInWithRecoveryCodeCommand("x"), token))).IsSuccess);
+
+        Assert.Equal([AuditActions.SignInFailed, AuditActions.SignInFailed], (await TrailAsync()).Select(static e => e.Action));
+    }
+
+    [Fact]
+    public async Task A_refused_passkey_is_audited_though_the_client_hung_up()
+    {
+        await RequestAsync("POST", static services =>
+        {
+            services.GetRequiredService<PasskeyCeremonies>().Begin(ODC.Modules.Identity.Auth.Dtos.PasskeyCeremony.SignIn, Guid.Empty, "state");
+            return Task.FromResult(true);
+        });
+        using var client = new CancellationTokenSource();
+
+        // Gone before the refusal: the check itself is what the client waits for.
+        RefusingPasskeys.During.Value = client.Cancel;
+        Assert.False((await HangUpAsync<SignInWithPasskeyHandler, Result>(client, static (handler, token) => handler.HandleAsync(new SignInWithPasskeyCommand("{}", false), token))).IsSuccess);
+
+        Assert.True(client.IsCancellationRequested);
+        Assert.Equal(AuditActions.SignInFailed, Assert.Single(await TrailAsync()).Action);
+    }
+
+    [Fact]
+    public async Task A_right_code_whose_client_hung_up_begins_the_sign_in_and_is_audited()
+    {
+        var (id, secret, _) = await EnrolledAsync();
+        await EnterPasswordAsync(id);
+        using var client = new CancellationTokenSource();
+
+        // Right after the code was used up.
+        _hook.Around(1, after: true, client.CancelAsync);
+        Assert.True((await HangUpAsync<CompleteSignInWithAuthenticatorHandler, Result>(client, (handler, token) => handler.HandleAsync(new CompleteSignInWithAuthenticatorCommand(Code(secret), false), token))).IsSuccess);
+
+        Assert.True(_hook.Ran);
+        Assert.Single(await FamiliesAsync());
+        Assert.NotNull((await StoredAsync(id)).LastSignInAt);
+        Assert.Contains(AuditActions.SignIn, _audit.Actions());
     }
 
     [Fact]
@@ -1312,6 +1397,33 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         => RequestAsync("POST", services => services.GetRequiredService<SignInHandler>().HandleAsync(new SignInCommand(email, password, false), cancellationToken ?? Token));
 
     /// <summary>
+    /// Sends a request whose client is gone at the latest as the handler writes its audit entry, with the cabinet's own audit
+    /// logger: the handler's token and the request's are cancelled together, as a server does.
+    /// </summary>
+    /// <typeparam name="THandler">The type of the handler.</typeparam>
+    /// <typeparam name="TResult">The type of its answer.</typeparam>
+    /// <param name="client">Cancelled as the client hangs up.</param>
+    /// <param name="attempt">Calls the handler.</param>
+    /// <returns>The answer nobody waits for.</returns>
+    private Task<TResult> HangUpAsync<THandler, TResult>(CancellationTokenSource client, Func<THandler, CancellationToken, Task<TResult>> attempt)
+        => RequestAsync("POST", services =>
+        {
+            services.GetRequiredService<IHttpContextAccessor>().HttpContext!.RequestAborted = client.Token;
+            var logger = new AuditLogger(services.GetRequiredService<MasterDbContext>(), new PendingAudit(), services.GetRequiredService<ICurrentUser>(), _clock);
+            return attempt(ActivatorUtilities.CreateInstance<THandler>(services, new HangingUpAudit(logger, client)), client.Token);
+        });
+
+    /// <summary>
+    /// Reads the audit trail of the master database.
+    /// </summary>
+    /// <returns>The entries, oldest first.</returns>
+    private async Task<List<AuditEntry>> TrailAsync()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().AuditEntries.AsNoTracking().OrderBy(static e => e.Id).ToListAsync(Token);
+    }
+
+    /// <summary>
     /// Enters the code of the authenticator.
     /// </summary>
     /// <param name="secret">The authenticator's secret.</param>
@@ -1733,6 +1845,78 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
             _action = null;
             Ran = true;
             await action();
+        }
+    }
+
+    /// <summary>
+    /// The cabinet's audit logger of a request whose client hangs up right before an entry is written at once.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="client">The client.</param>
+    private sealed class HangingUpAudit(IAuditLogger logger, CancellationTokenSource client) : IAuditLogger
+    {
+        /// <inheritdoc />
+        public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either)
+            => logger.Add(action, entityType, entityId, details, trail);
+
+        /// <inheritdoc />
+        public void AddFor(string action, Guid userId, string? userName, string? details = null) => logger.AddFor(action, userId, userName, details);
+
+        /// <inheritdoc />
+        public void Discard() => logger.Discard();
+
+        /// <inheritdoc />
+        public async Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)
+        {
+            await client.CancelAsync();
+            await logger.WriteAsync(action, userId, userName, details, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Identity's password hasher that runs something once as a password is compared.
+    /// </summary>
+    private sealed class HookedHasher : PasswordHasher<User>
+    {
+        /// <summary>
+        /// Gets or sets what to run, until it ran.
+        /// </summary>
+        public Action? During { get; set; }
+
+        /// <inheritdoc />
+        public override PasswordVerificationResult VerifyHashedPassword(User user, string hashedPassword, string providedPassword)
+        {
+            var action = During;
+            During = null;
+            action?.Invoke();
+            return base.VerifyHashedPassword(user, hashedPassword, providedPassword);
+        }
+    }
+
+    /// <summary>
+    /// Refuses every passkey.
+    /// </summary>
+    private sealed class RefusingPasskeys : IPasskeyHandler<User>
+    {
+        /// <summary>
+        /// What to run while an answer is checked, in the flow of the test.
+        /// </summary>
+        public static readonly AsyncLocal<Action?> During = new();
+
+        /// <inheritdoc />
+        public Task<PasskeyCreationOptionsResult> MakeCreationOptionsAsync(PasskeyUserEntity userEntity, HttpContext httpContext) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public Task<PasskeyRequestOptionsResult> MakeRequestOptionsAsync(User? user, HttpContext httpContext) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public Task<PasskeyAttestationResult> PerformAttestationAsync(PasskeyAttestationContext context) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public Task<PasskeyAssertionResult<User>> PerformAssertionAsync(PasskeyAssertionContext context)
+        {
+            During.Value?.Invoke();
+            return Task.FromResult(PasskeyAssertionResult.Fail<User>(new PasskeyException("The signature is wrong.")));
         }
     }
 

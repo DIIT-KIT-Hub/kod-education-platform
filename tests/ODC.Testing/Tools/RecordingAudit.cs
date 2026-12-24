@@ -83,7 +83,8 @@ internal sealed class RecordingAudit : IAuditLogger
         {
             if (master is not null)
             {
-                await master.SaveChangesAsync(cancellationToken);
+                // Like the cabinet's own logger, whatever became of the client.
+                await master.SaveChangesAsync(CancellationToken.None);
             }
 
             await audit.WriteAsync(action, userId, userName, details, cancellationToken);

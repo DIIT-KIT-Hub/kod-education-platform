@@ -65,7 +65,9 @@ internal sealed class ConfirmEmailHandler(
         }
 
         // Counted before it is compared (review R1-Q01): parallel requests never compare more codes than the guard allows.
-        var reservation = await guards.ReserveAsync(GuardKey(user.Id), EmailCodeRefusal.Limits, cancellationToken);
+        // Once counted, the attempt is compared and audited whether or not the client still waits (review R1-C01).
+        cancellationToken.ThrowIfCancellationRequested();
+        var reservation = await guards.ReserveAsync(GuardKey(user.Id), EmailCodeRefusal.Limits, CancellationToken.None);
         if (!reservation.Allowed)
         {
             return EmailCodeRefusal.TooManyAttempts(reservation.LockedUntil - timeProvider.GetUtcNow());

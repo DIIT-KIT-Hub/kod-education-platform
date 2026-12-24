@@ -228,14 +228,18 @@ internal sealed class SignInFlow(
     /// </summary>
     /// <param name="pending">The held sign-in.</param>
     /// <param name="verify">Checks the code (without counting anything).</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="cancellationToken">The cancellation token, until the attempt is counted.</param>
     /// <returns>The outcome.</returns>
     public async Task<SecondFactorOutcome> CheckAsync(PendingSecondFactor pending, Func<Task<bool>> verify, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pending);
         ArgumentNullException.ThrowIfNull(verify);
         var user = pending.User;
-        var reservation = await lockout.ReserveAsync(user, cancellationToken);
+
+        // The last moment the client may take the attempt back: once it is counted, it is decided and audited whether or not
+        // the connection still stands (review R1-C01).
+        cancellationToken.ThrowIfCancellationRequested();
+        var reservation = await lockout.ReserveAsync(user, CancellationToken.None);
         if (!reservation.Allowed)
         {
             return SecondFactorOutcome.LockedOut;
@@ -243,7 +247,7 @@ internal sealed class SignInFlow(
 
         if (!reservation.Current)
         {
-            await saves.RefreshAsync(user, cancellationToken);
+            await saves.RefreshAsync(user, CancellationToken.None);
         }
 
         var stands = await StandsAsync(pending);
@@ -287,9 +291,8 @@ internal sealed class SignInFlow(
     /// <param name="pending">The held sign-in.</param>
     /// <param name="rememberMe">Whether the session outlives the browser.</param>
     /// <param name="method">How the user signed in (audit details).</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    public async Task<Result> CompleteAsync(PendingSecondFactor pending, bool rememberMe, string method, CancellationToken cancellationToken)
+    public async Task<Result> CompleteAsync(PendingSecondFactor pending, bool rememberMe, string method)
     {
         ArgumentNullException.ThrowIfNull(pending);
         if (!await StandsAsync(pending) || !await EndPendingAsync() || !await IssueAsync(pending, rememberMe))
@@ -297,7 +300,7 @@ internal sealed class SignInFlow(
             return NoPendingSignIn();
         }
 
-        await RecordSignInAsync(pending.User, method, cancellationToken);
+        await RecordSignInAsync(pending.User, method);
         return Result.Success();
     }
 
@@ -325,9 +328,8 @@ internal sealed class SignInFlow(
     /// <param name="user">The account the passkey belongs to.</param>
     /// <param name="used">The passkey as the answer left it.</param>
     /// <param name="rememberMe">Whether the session outlives the browser.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Whether the person is signed in.</returns>
-    public async Task<bool> CompleteWithPasskeyAsync(User user, UserPasskeyInfo used, bool rememberMe, CancellationToken cancellationToken)
+    public async Task<bool> CompleteWithPasskeyAsync(User user, UserPasskeyInfo used, bool rememberMe)
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(used);
@@ -342,7 +344,7 @@ internal sealed class SignInFlow(
             async () =>
             {
                 // An account without an authenticator has no passkey either (the reset removed them): fail closed.
-                var passkey = await db.Passkeys.FirstOrDefaultAsync(p => p.UserId == user.Id && p.CredentialId == used.CredentialId, cancellationToken);
+                var passkey = await db.Passkeys.FirstOrDefaultAsync(p => p.UserId == user.Id && p.CredentialId == used.CredentialId, CancellationToken.None);
                 if (passkey is null
                     || !user.TwoFactorEnabled
                     || !await StampStandsAsync(user, stamp)
@@ -354,13 +356,13 @@ internal sealed class SignInFlow(
                 name = passkey.Name;
                 return await userManager.UpdateAsync(user);
             },
-            cancellationToken);
+            CancellationToken.None);
         if (!recorded.Succeeded || !await IssueSessionAsync(user, stamp, rememberMe))
         {
             return false;
         }
 
-        await RecordSignInAsync(user, $"Ключ доступу «{name}»", cancellationToken);
+        await RecordSignInAsync(user, $"Ключ доступу «{name}»");
         return true;
     }
 
@@ -476,28 +478,27 @@ internal sealed class SignInFlow(
     /// </summary>
     /// <param name="user">The user.</param>
     /// <param name="method">How the user signed in (audit details).</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when recorded.</returns>
-    public async Task RecordSignInAsync(User user, string method, CancellationToken cancellationToken)
+    public async Task RecordSignInAsync(User user, string method)
     {
         ArgumentNullException.ThrowIfNull(user);
         var now = timeProvider.GetUtcNow();
+
+        // Not the request's token here or below: the session is issued, a cancelled request must not leave it unrecorded.
         await saves.SaveAsync(
             user,
             async () =>
             {
                 if (user.AccessFailedCount != 0 && userStore is IUserLockoutStore<User> lockouts)
                 {
-                    await lockouts.ResetAccessFailedCountAsync(user, cancellationToken);
+                    await lockouts.ResetAccessFailedCountAsync(user, CancellationToken.None);
                 }
 
                 user.RecordSignIn(now);
                 return await userManager.UpdateAsync(user);
             },
-            cancellationToken);
+            CancellationToken.None);
         devices.Remember(user.Id);
-
-        // Not the request's token: the session is issued, a cancelled request must not leave it unaudited.
         await audit.WriteAsync(AuditActions.SignIn, user.Id, user.FullName, method, CancellationToken.None);
     }
 

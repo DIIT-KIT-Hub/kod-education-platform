@@ -502,12 +502,14 @@ public sealed partial class AccountActivationService(
     /// <returns>The account, or an error.</returns>
     private async Task<Result<ActivatedAccount>> CheckCodeAsync(ActivationFlow flow, string? code, CancellationToken cancellationToken)
     {
+        // Once the check is counted it is compared and audited whether or not the client still waits (review R1-C01).
+        cancellationToken.ThrowIfCancellationRequested();
         CodeCheck? check = null;
         for (var attempt = 0; attempt < MaxWriteAttempts && check is null; attempt++)
         {
             try
             {
-                check = await ModelRules.InTransactionAsync(db, ct => ReserveAsync(flow, ct), cancellationToken);
+                check = await ModelRules.InTransactionAsync(db, ct => ReserveAsync(flow, ct), CancellationToken.None);
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -534,7 +536,7 @@ public sealed partial class AccountActivationService(
 
         if (check.User is { } user)
         {
-            await AuditFailureAsync(user, check, cancellationToken);
+            await AuditFailureAsync(user, check, CancellationToken.None);
         }
 
         return WrongCode(check.FailedAttempts);

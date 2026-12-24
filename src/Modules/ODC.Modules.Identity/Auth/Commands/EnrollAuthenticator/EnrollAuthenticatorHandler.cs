@@ -129,6 +129,8 @@ internal sealed class EnrollAuthenticatorHandler(
         // off or without recovery codes). The pending sign-in is over by then: the owner signs in again.
         // Each attempt decides on the account as it is: ended meanwhile or enrolled by another sign-in (review R1-Z03) —
         // nothing is enabled then. The key the code was checked against, the step it used up and the enabling are one save.
+        // Neither takes the request's token: the pending sign-in is used up, so a client that hung up would leave an
+        // authenticator without recovery codes (review R1-C01).
         var enabled = await saves.SaveAsync(
             user,
             async () =>
@@ -149,10 +151,10 @@ internal sealed class EnrollAuthenticatorHandler(
                     outbox.Enqueue(AccountSecurityEmails.AuthenticatorConnected(user, replaced: false, emailOptions.Value.SiteUrl));
                 }
 
-                await flow.SetAuthenticatorAsync(user, key, step!.Value, cancellationToken);
+                await flow.SetAuthenticatorAsync(user, key, step!.Value, CancellationToken.None);
                 return await userManager.SetTwoFactorEnabledAsync(user, true);
             },
-            cancellationToken);
+            CancellationToken.None);
         if (!enabled.Succeeded)
         {
             outbox.Discard();
@@ -176,7 +178,7 @@ internal sealed class EnrollAuthenticatorHandler(
                 codes = await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10) ?? [];
                 return codes.Any() ? IdentityResult.Success : AccountSaves.Conflict;
             },
-            cancellationToken);
+            CancellationToken.None);
         if (!issued.Succeeded)
         {
             return AccountSaves.IsConflict(issued) ? Error.Concurrency() : SignInFlow.NoPendingSignIn();
@@ -187,7 +189,7 @@ internal sealed class EnrollAuthenticatorHandler(
             return SignInFlow.NoPendingSignIn();
         }
 
-        await flow.RecordSignInAsync(user, "Пароль + новий автентифікатор", cancellationToken);
+        await flow.RecordSignInAsync(user, "Пароль + новий автентифікатор");
         return new RecoveryCodesResponseDto([.. codes]);
     }
 }

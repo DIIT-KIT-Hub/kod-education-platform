@@ -15,12 +15,10 @@ namespace ODC.Platform.Infrastructure.Identity.SignIn;
 /// <param name="userManager">The user manager.</param>
 /// <param name="optionsAccessor">The Identity options.</param>
 /// <param name="permissions">The permissions of the account in all its organizations (the request narrows them).</param>
-/// <param name="httpContextAccessor">The current request (its cancellation token), if any.</param>
 internal sealed class AppUserClaimsPrincipalFactory(
     UserManager<User> userManager,
     IOptions<IdentityOptions> optionsAccessor,
-    IAccountPermissions permissions,
-    IHttpContextAccessor httpContextAccessor) : UserClaimsPrincipalFactory<User>(userManager, optionsAccessor)
+    IAccountPermissions permissions) : UserClaimsPrincipalFactory<User>(userManager, optionsAccessor)
 {
     /// <inheritdoc />
     protected override async Task<ClaimsIdentity> GenerateClaimsAsync(User user)
@@ -47,7 +45,8 @@ internal sealed class AppUserClaimsPrincipalFactory(
             identity.AddClaim(new Claim(AppClaimTypes.Photo, photo.ToString("N")));
         }
 
-        var held = await permissions.GetUnionAsync(user.Id, httpContextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None);
+        // Not the request's token: a sign-in whose second factor was right is issued and audited though its client is gone.
+        var held = await permissions.GetUnionAsync(user.Id, CancellationToken.None);
         foreach (var permission in held.Order(StringComparer.Ordinal))
         {
             identity.AddClaim(new Claim(AppClaimTypes.Permission, permission));

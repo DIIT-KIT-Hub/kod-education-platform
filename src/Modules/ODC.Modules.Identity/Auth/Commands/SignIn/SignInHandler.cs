@@ -80,14 +80,16 @@ internal sealed class SignInHandler(
             }
 
             // An unknown account is reserved by its address too: the answers must not tell them apart.
-            reservation = await guards.ReserveAsync(addressKey, options.Value.AddressLimits, cancellationToken);
+            reservation = await guards.ReserveAsync(addressKey, options.Value.AddressLimits, CancellationToken.None);
         }
 
+        // From here on the attempt is counted, so nothing takes the request's token: whoever closed the connection at once
+        // guessed without a trace in the audit trail (review R1-C01).
         if (!reservation.Allowed)
         {
             // The same answer and the same work as a wrong password: the lock tells a guesser nothing.
             _ = userManager.PasswordHasher.HashPassword(user ?? new User("timing@odc.local", "-", "-", null), password);
-            await AuditFailureAsync(user, normalized, AuditActions.LockedOut, LockedDetails, cancellationToken);
+            await AuditFailureAsync(user, normalized, AuditActions.LockedOut, LockedDetails);
             return Error.Validation(SignInFlow.GenericError);
         }
 
@@ -95,7 +97,7 @@ internal sealed class SignInHandler(
         {
             // Spend comparable time to avoid revealing which e-mails exist.
             _ = userManager.PasswordHasher.HashPassword(new User("timing@odc.local", "-", "-", null), password);
-            await AuditFailureAsync(null, normalized, AuditActions.SignInFailed, "Невідомий обліковий запис", cancellationToken);
+            await AuditFailureAsync(null, normalized, AuditActions.SignInFailed, "Невідомий обліковий запис");
             return Error.Validation(SignInFlow.GenericError);
         }
 
@@ -122,7 +124,7 @@ internal sealed class SignInHandler(
             // loses at most a few of the allowance of their device or source; an administrator's unlock or password
             // reset forgets the lock of the address too.
             _ = userManager.PasswordHasher.HashPassword(user, password);
-            await AuditFailureAsync(user, normalized, AuditActions.LockedOut, LockedDetails, cancellationToken);
+            await AuditFailureAsync(user, normalized, AuditActions.LockedOut, LockedDetails);
             return Error.Validation(SignInFlow.GenericError);
         }
 
@@ -133,22 +135,22 @@ internal sealed class SignInHandler(
             if (await userManager.IsLockedOutAsync(user))
             {
                 _ = userManager.PasswordHasher.HashPassword(user, password);
-                await AuditFailureAsync(user, normalized, AuditActions.LockedOut, LockedDetails, cancellationToken);
+                await AuditFailureAsync(user, normalized, AuditActions.LockedOut, LockedDetails);
                 return Error.Validation(SignInFlow.GenericError);
             }
 
             if (await userManager.CheckPasswordAsync(user, password))
             {
                 await ReleaseAsync(reservation, addressKey, source);
-                await audit.WriteAsync(AuditActions.SignInFailed, user.Id, user.FullName, "Обліковий запис заблоковано", cancellationToken);
+                await audit.WriteAsync(AuditActions.SignInFailed, user.Id, user.FullName, "Обліковий запис заблоковано", CancellationToken.None);
                 return Error.Validation(Texts.T("Обліковий запис заблоковано. Зверніться до адміністратора."));
             }
 
-            await CountWrongPasswordAsync(user, reservation, user.IsActive ? "Вхід до облікового запису, що чекає активації" : "Неправильний пароль (заблокований обліковий запис)", cancellationToken);
+            await CountWrongPasswordAsync(user, reservation, user.IsActive ? "Вхід до облікового запису, що чекає активації" : "Неправильний пароль (заблокований обліковий запис)");
             return Error.Validation(SignInFlow.GenericError);
         }
 
-        await CountWrongPasswordAsync(user, reservation, "Неправильний пароль", cancellationToken);
+        await CountWrongPasswordAsync(user, reservation, "Неправильний пароль");
         return Error.Validation(SignInFlow.GenericError);
     }
 
@@ -174,7 +176,7 @@ internal sealed class SignInHandler(
             SignInGuardReservation device;
             try
             {
-                device = await guards.ReserveAsync(SignInGuardStore.DeviceKey(nonce), options.Value.DeviceLimits, cancellationToken);
+                device = await guards.ReserveAsync(SignInGuardStore.DeviceKey(nonce), options.Value.DeviceLimits, CancellationToken.None);
             }
             catch
             {
@@ -214,17 +216,16 @@ internal sealed class SignInHandler(
     /// <param name="user">The account.</param>
     /// <param name="reservation">The guard's reservation of the attempt.</param>
     /// <param name="details">The audit details.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private async Task CountWrongPasswordAsync(User user, SignInGuardReservation reservation, string details, CancellationToken cancellationToken)
+    private async Task CountWrongPasswordAsync(User user, SignInGuardReservation reservation, string details)
     {
-        await audit.WriteAsync(AuditActions.SignInFailed, user.Id, user.FullName, details, cancellationToken);
+        await audit.WriteAsync(AuditActions.SignInFailed, user.Id, user.FullName, details, CancellationToken.None);
         if (reservation.Locks)
         {
             var reason = reservation.Key == SignInGuardStore.DeviceKey(devices.Find(user.Id) ?? string.Empty)
                 ? "Пристрій більше не вважається знайомим до наступного входу: забагато неправильних паролів"
                 : "Заблоковано для нових пристроїв: забагато неправильних паролів з різних адрес";
-            await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, reason, cancellationToken);
+            await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, reason, CancellationToken.None);
         }
     }
 
@@ -236,10 +237,9 @@ internal sealed class SignInHandler(
     /// <param name="normalized">The normalized typed address.</param>
     /// <param name="action">The audit action.</param>
     /// <param name="details">The audit details.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private Task AuditFailureAsync(User? user, string normalized, string action, string details, CancellationToken cancellationToken)
+    private Task AuditFailureAsync(User? user, string normalized, string action, string details)
         => user is null
-            ? audit.WriteAsync(AuditActions.SignInFailed, null, "sha256:" + AccountActivationService.HashEmail(normalized)[..16], action == AuditActions.LockedOut ? "Невідомий обліковий запис (блокування)" : details, cancellationToken)
-            : audit.WriteAsync(action, user.Id, user.FullName, details, cancellationToken);
+            ? audit.WriteAsync(AuditActions.SignInFailed, null, "sha256:" + AccountActivationService.HashEmail(normalized)[..16], action == AuditActions.LockedOut ? "Невідомий обліковий запис (блокування)" : details, CancellationToken.None)
+            : audit.WriteAsync(action, user.Id, user.FullName, details, CancellationToken.None);
 }

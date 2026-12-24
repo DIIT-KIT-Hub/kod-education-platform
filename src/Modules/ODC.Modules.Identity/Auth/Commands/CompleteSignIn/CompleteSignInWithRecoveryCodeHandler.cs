@@ -48,11 +48,11 @@ internal sealed class CompleteSignInWithRecoveryCodeHandler(SignInManager<User> 
                 return SignInFlow.NoPendingSignIn();
             }
 
-            var outcome = await flow.CheckAsync(pending, async () => (await saves.SaveAsync(user, RedeemAsync, cancellationToken)).Succeeded, cancellationToken);
+            var outcome = await flow.CheckAsync(pending, async () => (await saves.SaveAsync(user, RedeemAsync, CancellationToken.None)).Succeeded, cancellationToken);
             switch (outcome)
             {
                 case SecondFactorOutcome.Right:
-                    var signedIn = await flow.CompleteAsync(pending, rememberMe: false, "Пароль + резервний код", cancellationToken);
+                    var signedIn = await flow.CompleteAsync(pending, rememberMe: false, "Пароль + резервний код");
                     completed = signedIn.IsSuccess;
                     return signedIn;
                 case SecondFactorOutcome.Ended:

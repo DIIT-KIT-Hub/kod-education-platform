@@ -38,13 +38,15 @@ public interface IAuditLogger
     void Discard();
 
     /// <summary>
-    /// Writes an audit entry for an explicitly specified user and saves it immediately (used by authentication flows).
+    /// Writes an audit entry for an explicitly specified user and saves it immediately (used by authentication flows). What
+    /// it tells has happened already, so a request its client cancelled meanwhile still writes it (review R1-C01).
     /// </summary>
     /// <param name="action">The action code.</param>
     /// <param name="userId">The user identifier.</param>
     /// <param name="userName">The user display name.</param>
     /// <param name="details">The human-readable description.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="cancellationToken">The caller's token; it does not stop the write, which a time limit of the server
+    /// ends.</param>
     /// <returns>A task that completes when the entry is saved.</returns>
     Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken);
 }
