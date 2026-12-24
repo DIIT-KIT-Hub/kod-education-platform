@@ -19,7 +19,7 @@ internal sealed class DocumentVerificationCodeConfiguration : IEntityTypeConfigu
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<DocumentVerificationCode> builder)
     {
-        builder.ToTable("document_verification_codes", static table => table.HasCheckConstraint("ck_document_verification_codes_revoked", "(revoked_at IS NULL) = (revoked_by IS NULL)"));
+        builder.ToTable("document_verification_codes", static table => table.HasCheckConstraint("ck_document_verification_codes_revoked", "(revoked_at IS NULL) = (revoked_by_id IS NULL)"));
 
         // PostgreSQL "xmin": two revocations at the same moment cannot both win (409 concurrency).
         builder.Property<uint>("Version").IsRowVersion();
@@ -42,12 +42,12 @@ internal sealed class DocumentVerificationCodeConfiguration : IEntityTypeConfigu
 
         builder.HasOne<Member>()
             .WithMany()
-            .HasForeignKey(static c => c.CreatedBy)
+            .HasForeignKey(static c => c.CreatedById)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<Member>()
             .WithMany()
-            .HasForeignKey(static c => c.RevokedBy)
+            .HasForeignKey(static c => c.RevokedById)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -27,14 +27,14 @@ public sealed class DocumentVerificationCode : Entity
     /// <param name="documentId">The document.</param>
     /// <param name="codeHash">The SHA-256 of the code.</param>
     /// <param name="encryptedCode">The encrypted code.</param>
-    /// <param name="createdBy">Who created it.</param>
+    /// <param name="createdById">Who created it.</param>
     /// <param name="createdAt">When.</param>
-    public DocumentVerificationCode(Guid documentId, string codeHash, string encryptedCode, Guid createdBy, DateTimeOffset createdAt)
+    public DocumentVerificationCode(Guid documentId, string codeHash, string encryptedCode, Guid createdById, DateTimeOffset createdAt)
     {
         DocumentId = documentId;
         CodeHash = codeHash;
         EncryptedCode = encryptedCode;
-        CreatedBy = createdBy;
+        CreatedById = createdById;
         CreatedAt = createdAt;
     }
 
@@ -67,7 +67,7 @@ public sealed class DocumentVerificationCode : Entity
     /// <summary>
     /// Gets who created the code (a member's identifier).
     /// </summary>
-    public Guid CreatedBy { get; private set; }
+    public Guid CreatedById { get; private set; }
 
     /// <summary>
     /// Gets the moment the code was created.
@@ -77,7 +77,7 @@ public sealed class DocumentVerificationCode : Entity
     /// <summary>
     /// Gets who revoked the code (a member's identifier).
     /// </summary>
-    public Guid? RevokedBy { get; private set; }
+    public Guid? RevokedById { get; private set; }
 
     /// <summary>
     /// Gets the moment the code was revoked; <see langword="null"/> while it works.
@@ -94,7 +94,7 @@ public sealed class DocumentVerificationCode : Entity
         if (RevokedAt is null)
         {
             RevokedAt = moment;
-            RevokedBy = userId;
+            RevokedById = userId;
         }
     }
 }
