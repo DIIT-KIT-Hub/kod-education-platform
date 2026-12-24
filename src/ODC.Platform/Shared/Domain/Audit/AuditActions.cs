@@ -360,4 +360,16 @@ public static class AuditActions
     /// The platform's trail, written with the removal in one save.
     /// </summary>
     public const string FileKeyRetired = "storage.file-key-retired";
+
+    /// <summary>
+    /// A person changed how they are told of notifications outside the cabinet (the profile, «Сповіщення»). The platform's
+    /// trail: the settings belong to the account.
+    /// </summary>
+    public const string NotificationSettingsChanged = "notifications.settings-changed";
+
+    /// <summary>
+    /// E-mails about notifications were stopped by the link or the mail program's button of such an e-mail, without a sign-in:
+    /// the entry names the account the link belongs to and no author, since nobody proved who they are. The platform's trail.
+    /// </summary>
+    public const string NotificationsUnsubscribed = "notifications.unsubscribed";
 }

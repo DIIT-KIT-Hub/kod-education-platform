@@ -13,6 +13,8 @@ namespace ODC.Platform.Shared.Email;
 /// <param name="ButtonUrl">The address the button opens, or <see langword="null"/> without one.</param>
 /// <param name="Footer">Why the recipient gets the e-mail.</param>
 /// <param name="Code">A one-time code shown large above the details, or <see langword="null"/>.</param>
+/// <param name="Sections">Lists of links under the details (a digest), or <see langword="null"/>.</param>
+/// <param name="FooterLinks">Links under the footer (how to change or stop such e-mails), or <see langword="null"/>.</param>
 public sealed record EmailContent(
     string Subject,
     string Badge,
@@ -23,4 +25,6 @@ public sealed record EmailContent(
     string? ButtonText,
     string? ButtonUrl,
     string Footer,
-    string? Code = null);
+    string? Code = null,
+    IReadOnlyList<EmailSection>? Sections = null,
+    IReadOnlyList<EmailLink>? FooterLinks = null);

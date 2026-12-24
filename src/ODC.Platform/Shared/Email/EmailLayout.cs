@@ -101,6 +101,11 @@ public static class EmailLayout
         }
 
         html.Append("</table>");
+        foreach (var section in content.Sections ?? [])
+        {
+            AppendSection(html, section);
+        }
+
         if (!string.IsNullOrWhiteSpace(content.Quote))
         {
             html.Append(CultureInfo.InvariantCulture, $"""
@@ -119,7 +124,7 @@ public static class EmailLayout
 
         html.Append(CultureInfo.InvariantCulture, $"""
             </td></tr>
-            <tr><td style="padding:20px 8px 0;font-size:12px;line-height:1.6;color:#757575;">{E(content.Footer)}</td></tr>
+            <tr><td style="padding:20px 8px 0;font-size:12px;line-height:1.6;color:#757575;">{E(content.Footer)}{FooterLinks(content.FooterLinks)}</td></tr>
             </table>
             </td></tr>
             </table>
@@ -128,6 +133,43 @@ public static class EmailLayout
             """);
         return html.ToString();
     }
+
+    /// <summary>
+    /// Renders a list of links under a heading.
+    /// </summary>
+    /// <param name="html">The body.</param>
+    /// <param name="section">The list.</param>
+    private static void AppendSection(StringBuilder html, EmailSection section)
+    {
+        html.Append(CultureInfo.InvariantCulture, $"""
+            <h2 style="margin:24px 0 4px;font-size:16px;line-height:1.35;font-weight:800;">{E(section.Title)}</h2>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;">
+            """);
+        foreach (var link in section.Links)
+        {
+            html.Append(CultureInfo.InvariantCulture, $"""
+                <tr><td style="padding:10px 0;border-top:1px solid #ededed;line-height:1.5;"><a href="{E(link.Url)}" style="color:#000000;font-weight:600;text-decoration:underline;">{E(link.Text)}</a>{NoteOf(link)}</td></tr>
+                """);
+        }
+
+        html.Append("</table>");
+    }
+
+    /// <summary>
+    /// Renders the remark under a link.
+    /// </summary>
+    /// <param name="link">The link.</param>
+    /// <returns>The HTML, or an empty string.</returns>
+    private static string NoteOf(EmailLink link)
+        => string.IsNullOrEmpty(link.Note) ? string.Empty : $"""<div style="font-size:12px;color:#757575;">{E(link.Note)}</div>""";
+
+    /// <summary>
+    /// Renders the links under the footer, a line each.
+    /// </summary>
+    /// <param name="links">The links, or <see langword="null"/>.</param>
+    /// <returns>The HTML, or an empty string.</returns>
+    private static string FooterLinks(IReadOnlyList<EmailLink>? links)
+        => string.Concat((links ?? []).Select(static link => $"""<br><a href="{E(link.Url)}" style="color:#555555;text-decoration:underline;">{E(link.Text)}</a>"""));
 
     /// <summary>
     /// Renders the one-time code: large digits in a grey box, spaced so they read and copy easily.
@@ -158,6 +200,21 @@ public static class EmailLayout
             text.Append(label).Append(": ").AppendLine(value);
         }
 
+        foreach (var section in content.Sections ?? [])
+        {
+            text.AppendLine().AppendLine(section.Title);
+            foreach (var link in section.Links)
+            {
+                text.Append("- ").Append(link.Text);
+                if (!string.IsNullOrEmpty(link.Note))
+                {
+                    text.Append(" (").Append(link.Note).Append(')');
+                }
+
+                text.AppendLine().Append("  ").AppendLine(link.Url);
+            }
+        }
+
         if (!string.IsNullOrWhiteSpace(content.Quote))
         {
             text.AppendLine().AppendLine(content.Quote);
@@ -169,6 +226,11 @@ public static class EmailLayout
         }
 
         text.AppendLine().AppendLine("—").Append(content.Footer);
+        foreach (var link in content.FooterLinks ?? [])
+        {
+            text.AppendLine().Append(link.Text).Append(": ").Append(link.Url);
+        }
+
         return text.ToString();
     }
 
