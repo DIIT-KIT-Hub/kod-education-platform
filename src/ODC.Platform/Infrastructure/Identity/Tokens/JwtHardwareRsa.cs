@@ -6,7 +6,9 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// An RSA key in hardware: it signs there, one signature at a time (<see cref="JwtHardwareLane"/>), while everything that
 /// needs only the public half is done in memory.
 /// </summary>
+#pragma warning disable S2257 // No algorithm of its own: the signature is the platform's RSA, made by the key in the hardware.
 internal sealed class JwtHardwareRsa : RSA
+#pragma warning restore S2257
 {
     /// <summary>
     /// The key in the hardware.

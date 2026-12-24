@@ -91,7 +91,8 @@ public sealed partial class JwtSigningKey : IDisposable
             signing.CryptoProviderFactory = new CryptoProviderFactory();
             SecurityKey.CryptoProviderFactory = new CryptoProviderFactory();
             SecurityKey = signing;
-            LogHardwareKey(logger, settings.HardwareKey.Provider, AlgorithmOf(signing), signing.KeyId);
+            var algorithm = AlgorithmOf(signing);
+            LogHardwareKey(logger, settings.HardwareKey.Provider, algorithm, signing.KeyId);
         }
 
         SigningCredentials = new SigningCredentials(SecurityKey, AlgorithmOf(SecurityKey));

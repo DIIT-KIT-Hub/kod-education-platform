@@ -120,8 +120,10 @@ public static class JwtHardwareKey
     {
         if (signing is RSA rsa)
         {
+#pragma warning disable S5542 // RS256 is RSASSA-PKCS1-v1_5 (RFC 7518 §3.3): the key is tried the way the tokens are signed.
             var signed = rsa.SignData(Probe, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
             return ((RSA)publicHalf).VerifyData(Probe, signed, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+#pragma warning restore S5542
         }
 
         var signature = ((ECDsa)signing).SignData(Probe, HashAlgorithmName.SHA256);
