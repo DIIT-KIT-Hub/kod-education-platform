@@ -8,6 +8,7 @@ using ODC.Modules.People.Structure.Units.Queries.GetUnit;
 using ODC.Modules.People.Structure.Units.Queries.ListUnits;
 using ODC.Modules.People.Users.Commands.CreateUser;
 using ODC.Modules.People.Users.Commands.ImportUsers;
+using ODC.Modules.People.Users.Commands.ResetUserAuthenticator;
 using ODC.Modules.People.Users.Commands.ResetUserPassword;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Commands.UpdateUser;
@@ -199,6 +200,99 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         ];
         var report = (await _world.As(hr).SendAsync(new ImportUsersCommand(File(), true))).Ok();
         Assert.Equal(2, Assert.Single(report.Errors).Row);
+    }
+
+    [Fact]
+    public async Task What_an_administrator_holds_in_a_nested_organization_gives_no_power_over_the_head_of_the_upper_one()
+    {
+        // Review R2-C01: the HR specialist of A also heads the nested S. Compared by the union of their positions they held
+        // everything the head of A holds, so they blocked them, reset their password and saw their taxpayer number.
+        var head = _world.AddRole("head", Permissions.Documents.View, Permissions.Documents.ViewUnit);
+        var hr = _world.AddPerson("hr.head@example.com", (_world.AHr, _world.Hr, true), (_world.SDev, head, false));
+        var headOfA = _world.AddPerson("head.a@example.com", (_world.AHr, head, true));
+        var headOfS = _world.AddPerson("head.s@example.com", (_world.SDev, head, true));
+        var users = _world.As(hr);
+        var positionOfA = new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true);
+
+        var card = (await users.SendAsync(new GetUserQuery(headOfA.Id))).Ok();
+        Assert.False(card.CanEditAccount || card.CanEditPositions || card.CanManageSecurity);
+        Assert.Null(card.TaxNumber);
+        Assert.Null(card.TaxNumberConfirmed);
+        Assert.True(card.HasTaxNumber);
+        Assert.Equal(ErrorType.Forbidden, (await users.SendAsync(new SetUserStatusCommand(headOfA.Id, false))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await users.SendAsync(new ResetUserPasswordCommand(headOfA.Id))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await users.SendAsync(new ResetUserAuthenticatorCommand(headOfA.Id))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await users.SendAsync(new UpdateUserCommand(headOfA.Id, Command(headOfA, positionOfA)))).Failure());
+        Assert.True((await _world.Master.Users.AsNoTracking().SingleAsync(u => u.Id == headOfA.Id, TestContext.Current.CancellationToken)).IsActive);
+
+        // Where they hold as much — the head of S, an ordinary employee of A — nothing changes.
+        foreach (var theirs in new[] { headOfS, _world.EmployeeA })
+        {
+            var own = (await users.SendAsync(new GetUserQuery(theirs.Id))).Ok();
+            Assert.True(own.CanEditAccount && own.CanEditPositions && own.CanManageSecurity);
+            Assert.Equal(theirs.TaxNumber, own.TaxNumber);
+            Assert.True((await users.SendAsync(new SetUserStatusCommand(theirs.Id, false))).IsSuccess);
+        }
+    }
+
+    [Fact]
+    public async Task An_import_changes_no_head_of_the_upper_organization_and_tells_nothing_of_their_number()
+    {
+        // Review R2-C01, the import's side: the row is refused, and a guessed number is answered like a wrong one.
+        var head = _world.AddRole("head", Permissions.Documents.View, Permissions.Documents.ViewUnit);
+        var hr = _world.AddPerson("hr.head@example.com", (_world.AHr, _world.Hr, true), (_world.SDev, head, false));
+        var headOfA = _world.AddPerson("head.a@example.com", (_world.AHr, head, true));
+        var users = _world.As(hr);
+
+        var reports = new List<string>();
+        foreach (var number in new[] { headOfA.TaxNumber!, TestTaxNumbers.Next() })
+        {
+            _world.SheetRows = [Row(2, headOfA.Email!, "A-HR") with { TaxNumber = number }, Row(3, "twin@example.com", "A-HR") with { TaxNumber = headOfA.TaxNumber }];
+            var report = (await users.SendAsync(new ImportUsersCommand(File(), false))).Ok();
+            Assert.False(report.Applied);
+            reports.Add(Assert.Single(report.Errors, static e => e.Row == 2 && e.Message.Contains("більше прав", StringComparison.Ordinal)).Message);
+            Assert.DoesNotContain(report.Errors, static e => e.Message == UserDirectory.TaxNumberTakenMessage);
+        }
+
+        Assert.Equal(reports[0], reports[1]);
+    }
+
+    [Fact]
+    public async Task An_individual_permission_counts_at_every_position_of_the_account()
+    {
+        var head = _world.AddRole("head", Permissions.Documents.View, Permissions.Documents.ViewUnit);
+        var hr = _world.AddPerson("hr.head@example.com", (_world.AHr, _world.Hr, true), (_world.SDev, head, false));
+        foreach (var person in new[] { _world.EmployeeA, _world.EmployeeS })
+        {
+            var member = _world.Db.Members.Include(static m => m.PermissionOverrides).Single(m => m.Id == person.Id);
+            member.SetPermissionOverrides([Permissions.Documents.ViewUnit], []);
+        }
+
+        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var users = _world.As(hr);
+
+        Assert.Equal(ErrorType.Forbidden, (await users.SendAsync(new SetUserStatusCommand(_world.EmployeeA.Id, false))).Failure());
+        Assert.True((await users.SendAsync(new SetUserStatusCommand(_world.EmployeeS.Id, false))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task The_administrator_of_a_nested_organization_changes_only_the_positions_there()
+    {
+        // Review R2-C01: the scope of the permission covers the nested S alone; the person also works in the upper A.
+        var hr = _world.AddPerson("hr.s@example.com", (_world.SDev, _world.Hr, true));
+        var both = _world.AddPerson("both@example.com", (_world.AHr, _world.Employee, true), (_world.SDev, _world.Employee, false));
+        var users = _world.As(hr);
+        var positions = new[] { new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true), new PositionInputDto(_world.SDev.Id, _world.Employee.Id, "Інспектор", false) };
+
+        var card = (await users.SendAsync(new GetUserQuery(both.Id))).Ok();
+        Assert.False(card.CanEditAccount || card.CanManageSecurity);
+        Assert.True(card.CanEditPositions);
+        Assert.Null(card.TaxNumber);
+        Assert.Equal(ErrorType.Forbidden, (await users.SendAsync(new SetUserStatusCommand(both.Id, false))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await users.SendAsync(new ResetUserPasswordCommand(both.Id))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await users.SendAsync(new UpdateUserCommand(both.Id, Command(both, positions) with { LastName = "Інше" }))).Failure());
+        Assert.True((await users.SendAsync(new UpdateUserCommand(both.Id, Command(both, positions)))).IsSuccess);
+        Assert.Contains(_world.PositionsOf(both), p => p.OrganizationUnitId == _world.SDev.Id && p.Title == "Інспектор");
     }
 
     [Fact]

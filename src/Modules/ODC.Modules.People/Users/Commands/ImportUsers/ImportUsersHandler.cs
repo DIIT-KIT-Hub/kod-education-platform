@@ -215,6 +215,10 @@ internal sealed class ImportUsersHandler(
             permissionsOf[id] = held;
         }
 
+        // Nested organizations share this database: what a position grants must be the importer's where that position is
+        // (review R2-C01).
+        var beyond = await directory.GetAccountsHoldingMoreAsync([.. existing.Values.Select(static u => u.Id)], scope, cancellationToken);
+
         // A taxpayer number names one person: never two rows of the file, never another account the importer may see.
         // The accounts of other organizations are not revealed (review R2-Q01): a trial import must not tell which
         // numbers the platform knows; the owner who confirms a number with their key keeps it (User.ConfirmedTaxNumberIndex).
@@ -293,7 +297,7 @@ internal sealed class ImportUsersHandler(
             }
 
             // The same hierarchy rule as for manual editing: only accounts whose permissions the importer also has.
-            if (permissionsOf[user.Id].Any(p => !currentUser.Has(p)))
+            if (beyond.Contains(user.Id) || permissionsOf[user.Id].Any(p => !currentUser.Has(p)))
             {
                 errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T("Цей обліковий запис має більше прав, ніж Ви, тому імпорт не може його змінювати.")));
             }

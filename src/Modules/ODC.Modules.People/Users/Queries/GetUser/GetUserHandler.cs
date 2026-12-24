@@ -17,7 +17,7 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// <summary>
 /// Reads the account when it has a position in the scope. The flags of what the reader may do follow the rules of the
 /// commands (<see cref="UserDirectory.LoadForManagementAsync"/>): the account's permissions in every organization it
-/// works in must be the reader's too, and an account that also works elsewhere is changed as a whole only by a platform
+/// works in must be the reader's too — those of a position here in that position's organization (review R2-C01) —, and an account that also works elsewhere is changed as a whole only by a platform
 /// administrator (review R2-N05). The taxpayer number is shown only to the person and to whoever may change the
 /// account as a whole (review R2-T04), and so is whether and when its owner bound it to the account (review R2-W03). A
 /// platform administrator also sees the other accounts holding the same number and may read the signed statements
@@ -67,8 +67,10 @@ internal sealed class GetUserHandler(
         var securityScope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Security, cancellationToken);
         var units = positions.Select(static p => p.UnitId).ToList();
         var withinHierarchy = id == currentUser.Id || await HoldsEverythingOfAsync(id, cancellationToken);
-        var canEditAccount = withinHierarchy && manageScope.Covers(units) && await users.CanChangeWholeAccountAsync(id, manageScope, cancellationToken);
-        var canManageSecurity = withinHierarchy && securityScope.Covers(units) && await users.CanChangeWholeAccountAsync(id, securityScope, cancellationToken);
+        var manageable = withinHierarchy && (await users.GetAccountsHoldingMoreAsync([id], manageScope, cancellationToken)).Count == 0;
+        var securable = withinHierarchy && (await users.GetAccountsHoldingMoreAsync([id], securityScope, cancellationToken)).Count == 0;
+        var canEditAccount = manageable && manageScope.Covers(units) && await users.CanChangeWholeAccountAsync(id, manageScope, cancellationToken);
+        var canManageSecurity = securable && securityScope.Covers(units) && await users.CanChangeWholeAccountAsync(id, securityScope, cancellationToken);
         var newDevicesLockedUntil = await guards.LockedUntilAsync(SignInGuardStore.AddressKey(user.NormalizedEmail), cancellationToken);
         var numberShown = id == currentUser.Id || canEditAccount;
         var platform = currentUser.Has(Permissions.Administration.AllOrganizations);
@@ -109,7 +111,7 @@ internal sealed class GetUserHandler(
             member is null ? [] : [.. UserDirectory.Overrides(member, PermissionClaimTypes.DeniedPermission)],
             [.. effective],
             CanEditAccount: canEditAccount,
-            CanEditPositions: withinHierarchy && manageScope.Overlaps(units),
+            CanEditPositions: manageable && manageScope.Overlaps(units),
             CanManageSecurity: canManageSecurity,
             PhotoId: user.PhotoId,
             LockedOutUntil: user.LockoutEnd > now ? user.LockoutEnd : null,

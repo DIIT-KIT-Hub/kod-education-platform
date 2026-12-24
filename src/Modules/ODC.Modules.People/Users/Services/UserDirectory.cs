@@ -23,7 +23,7 @@ namespace ODC.Modules.People.Users.Services;
 /// <summary>
 /// Rules shared by the user administration slices: administration is scoped to the organizations of the
 /// administrator's positions (<see cref="AdministrationScope"/>), and nobody manages an account with more permissions
-/// than their own (no privilege escalation).
+/// than their own where it holds them (no privilege escalation: <see cref="GetAccountsHoldingMoreAsync"/>).
 /// </summary>
 /// <param name="db">The master database (accounts, roles).</param>
 /// <param name="organization">The organization's database (members, positions, units).</param>
@@ -425,8 +425,8 @@ internal sealed class UserDirectory(
     /// <summary>
     /// The accounts among the given ones whose taxpayer number the administrator may see, as the user card shows it
     /// (<c>GetUser</c>): every account for a cabinet-wide scope, else those they may change as a whole — every position
-    /// here in the scope, no position in another organization, no permission here the administrator lacks (their own
-    /// account included). Only the numbers of these accounts may decide an answer about a number (reviews R2-Q01,
+    /// here in the scope, no position in another organization, no permission of a position the administrator lacks there
+    /// (<see cref="GetAccountsHoldingMoreAsync"/>; their own account included). Only the numbers of these accounts may decide an answer about a number (reviews R2-Q01,
     /// R2-V02, R2-W01): whatever any other account holds tells nothing. The same reads run whichever accounts are given.
     /// </summary>
     /// <param name="ids">The accounts.</param>
@@ -453,10 +453,67 @@ internal sealed class UserDirectory(
         var whole = wanted.Where(id => units.TryGetValue(id, out var placed) && scope.Covers(placed) && !elsewhere.Contains(id)).ToList();
 
         // The hierarchy rule of the card: the number of an account holding more than the administrator stays unseen.
-        var held = await GetPermissionsHereAsync(whole, cancellationToken);
-        return whole
-            .Where(id => id == currentUser.Id || !held.TryGetValue(id, out var theirs) || theirs.All(currentUser.Has))
-            .ToHashSet();
+        var beyond = await GetAccountsHoldingMoreAsync(whole, scope, cancellationToken);
+        return whole.Where(id => !beyond.Contains(id)).ToHashSet();
+    }
+
+    /// <summary>
+    /// The accounts among the given ones that hold more in this database than the administrator: a permission the
+    /// administrator lacks altogether, or one a position in the scope grants and the administrator does not hold in the
+    /// organization of that position. Nested organizations share a database, and what a person holds in one of them says
+    /// nothing about another (audit finding TEN-07): an HR specialist of an organization who also heads its subsidiary
+    /// is no equal of the organization's head (review R2-C01). A platform-wide permission follows the person, so it is
+    /// compared without a place, and so are the positions outside the scope, which the administrator does not change (an
+    /// account is changed as a whole only when the scope covers all of them). One's own account is never beyond oneself.
+    /// The same reads run whichever accounts are given.
+    /// </summary>
+    /// <param name="ids">The accounts.</param>
+    /// <param name="scope">The administration scope of the operation.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The accounts the administrator may not manage.</returns>
+    public async Task<IReadOnlySet<Guid>> GetAccountsHoldingMoreAsync(IReadOnlyCollection<Guid> ids, AdministrationScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(scope);
+        var wanted = ids.Distinct().ToList();
+        var effective = await GetPermissionsHereAsync(wanted, cancellationToken);
+        var positions = await organization.StaffPositions.AsNoTracking()
+            .Where(p => wanted.Contains(p.UserId))
+            .Select(static p => new { p.UserId, p.OrganizationUnitId, p.RoleId })
+            .ToListAsync(cancellationToken);
+        var grants = await organization.UserPermissionOverrides.AsNoTracking()
+            .Where(o => wanted.Contains(o.UserId) && o.ClaimType == PermissionClaimTypes.Permission)
+            .Select(static o => new { o.UserId, o.ClaimValue })
+            .ToListAsync(cancellationToken);
+        var granted = grants.ToLookup(static o => o.UserId, static o => o.ClaimValue);
+        var roles = await catalog.GetRolesAsync(cancellationToken);
+
+        var beyond = wanted.Where(id => effective.TryGetValue(id, out var theirs) && !theirs.All(currentUser.Has)).ToHashSet();
+        foreach (var position in positions.Where(p => scope.Contains(p.OrganizationUnitId)))
+        {
+            if (beyond.Contains(position.UserId) || !effective.TryGetValue(position.UserId, out var theirs))
+            {
+                continue;
+            }
+
+            // An individual grant is tied to no position: it applies to each of them, as in the administrator's own scopes.
+            var role = roles.GetValueOrDefault(position.RoleId);
+            foreach (var permission in theirs.Where(p => !OrganizationPermissions.PlatformWide.Contains(p) && (role?.Grants(p) == true || granted[position.UserId].Contains(p))))
+            {
+                if (!(await accessScope.GetAdministrationScopeAsync(permission, cancellationToken)).Contains(position.OrganizationUnitId))
+                {
+                    beyond.Add(position.UserId);
+                    break;
+                }
+            }
+        }
+
+        if (currentUser.Id is { } own)
+        {
+            beyond.Remove(own);
+        }
+
+        return beyond;
     }
 
     /// <summary>
@@ -620,7 +677,8 @@ internal sealed class UserDirectory(
     /// <summary>
     /// Loads a user for modification: the account must have a position in the administrator's organizations (all of
     /// its positions when <paramref name="requireWholeAccount"/> is set), and the current user's permissions must cover
-    /// the target's permissions.
+    /// the target's: those of every organization the account works in, and those of each position here where that position
+    /// is (<see cref="GetAccountsHoldingMoreAsync"/>, review R2-C01).
     /// </summary>
     /// <param name="id">The user identifier.</param>
     /// <param name="scope">The administration scope of the operation's permission.</param>
@@ -645,7 +703,7 @@ internal sealed class UserDirectory(
         if (id != currentUser.Id)
         {
             var target = await GetPermissionsEverywhereAsync(id, cancellationToken);
-            if (target.Any(p => !currentUser.Has(p)))
+            if (target.Any(p => !currentUser.Has(p)) || (await GetAccountsHoldingMoreAsync([id], scope, cancellationToken)).Count > 0)
             {
                 return Error.Forbidden(Texts.T("Цей обліковий запис має більше прав, ніж Ви, тому Ви не можете ним керувати."));
             }
