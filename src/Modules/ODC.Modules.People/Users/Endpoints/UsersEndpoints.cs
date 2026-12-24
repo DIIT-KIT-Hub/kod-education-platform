@@ -1,4 +1,5 @@
 using ODC.Modules.People.Users.Commands.CreateUser;
+using ODC.Modules.People.Users.Commands.RemoveUserSignInLink;
 using ODC.Modules.People.Users.Commands.ResetUserAuthenticator;
 using ODC.Modules.People.Users.Commands.ResetUserPassword;
 using ODC.Modules.People.Users.Commands.RevokeUserSessions;
@@ -9,6 +10,7 @@ using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.ListUserRoles;
 using ODC.Modules.People.Users.Queries.ListUsers;
+using ODC.Modules.People.Users.Queries.ListUserSignInLinks;
 using ODC.Modules.People.Users.Queries.ListUserUnits;
 using ODC.Platform.Endpoints;
 using ODC.SharedKernel.Access;
@@ -40,5 +42,7 @@ internal static class UsersEndpoints
             .MapEndpoint<ResetUserPasswordEndpoint>()
             .MapEndpoint<ResetUserAuthenticatorEndpoint>()
             .MapEndpoint<RevokeUserSessionsEndpoint>()
-            .MapEndpoint<UnlockUserEndpoint>();
+            .MapEndpoint<UnlockUserEndpoint>()
+            .MapEndpoint<ListUserSignInLinksEndpoint>()
+            .MapEndpoint<RemoveUserSignInLinkEndpoint>();
 }

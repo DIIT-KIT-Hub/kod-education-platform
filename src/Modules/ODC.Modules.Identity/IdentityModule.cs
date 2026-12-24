@@ -1,3 +1,4 @@
+using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -8,10 +9,14 @@ using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Endpoints;
 using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Services;
+using ODC.Modules.Identity.Auth.Sso.Domain;
+using ODC.Modules.Identity.Auth.Sso.Endpoints;
+using ODC.Modules.Identity.Auth.Sso.Services;
 using ODC.Modules.Identity.Profile.Domain;
 using ODC.Modules.Identity.Profile.Endpoints;
 using ODC.Modules.Identity.Profile.Options;
 using ODC.Modules.Identity.Profile.Services;
+using ODC.Platform.Infrastructure.Net;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Identity;
@@ -28,7 +33,7 @@ public sealed class IdentityModule : IModule
 
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
-        [typeof(ActivationChallenge), typeof(UserPalette)],
+        [typeof(ActivationChallenge), typeof(UserPalette), typeof(IdentityProvider), typeof(IdentityProviderDomain)],
         []);
 
     /// <inheritdoc />
@@ -57,6 +62,7 @@ public sealed class IdentityModule : IModule
         services.AddScoped<AccountActivationService>();
         services.AddScoped<IActivationRequests, ActivationRequests>();
         services.AddHostedService<ActivationCleanupService>();
+        AddSso(services);
 
         // Activation codes: per address the database limits them; per client the host's general limits stop sweeps over many
         // addresses, the client first and the wider networks of an IPv6 one after it. The policy only marks the endpoint for
@@ -75,5 +81,44 @@ public sealed class IdentityModule : IModule
         endpoints.MapPasskeys();
         endpoints.MapSessions();
         endpoints.MapProfile();
+        endpoints.MapSso();
+        endpoints.MapSignInProviders();
+        endpoints.MapSignInLinks();
+    }
+
+    /// <summary>
+    /// Registers the sign-in at the providers of the organizations.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    private static void AddSso(IServiceCollection services)
+    {
+        services.AddSingleton<SsoSecrets>();
+        services.AddSingleton<SsoButtons>();
+        services.AddSingleton<SsoClient>();
+        services.AddSingleton<SsoDirectory>();
+        services.AddSingleton<SsoTokens>();
+        services.AddScoped<SsoCeremonies>();
+        services.AddScoped<SsoAccounts>();
+        services.AddScoped<SignInProviders>();
+
+        // An administrator types the issuer and the provider's documents name the other addresses: public ones only, no
+        // redirect to another, no cookies or proxy, a bound on the answer and one deadline.
+        services
+            .AddHttpClient(SsoClient.ClientName, static client =>
+            {
+                client.Timeout = SsoClient.Timeout;
+                client.MaxResponseContentBufferSize = SsoClient.MaxAnswer;
+            })
+            .RemoveAllLoggers()
+            .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                AutomaticDecompression = DecompressionMethods.None,
+                ConnectCallback = PublicAddresses.ConnectAsync,
+                MaxResponseHeadersLength = 16,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                UseCookies = false,
+                UseProxy = false,
+            });
     }
 }
