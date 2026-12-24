@@ -50,8 +50,8 @@ makes the same backups by itself, every backup is recorded, and the platform's a
 **One server at a time.** A round runs every minute, and at once when somebody asks for a backup. The server that has work
 takes the advisory lock `MasterLocks.BackupWork` of the master, so several servers never back up the same thing. The lock is
 one more session outside the pools while backups are made. The platform goes first (its database holds the keys of the others), then every active
-organization; a failure is logged as an error, audited, tried again up to three times in all for that day, and stops nothing
-else. A suspended organization is not on the schedule.
+organization; a failure is logged as an error and audited, waits for the next day (or for a request on the page), and stops
+nothing else. One a stopped server interrupted is made again, up to three attempts a day. A suspended organization is not on the schedule.
 
 **The record** is the master's table `backup_runs`: what, who began it (`Scheduled`, `Operator`, `Administrator`), when, the
 outcome (`Queued`, `Running`, `Succeeded`, `Failed`, `Interrupted`), the folder's name, the size, when it was read back and
