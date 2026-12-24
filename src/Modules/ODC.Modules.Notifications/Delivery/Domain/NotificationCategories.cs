@@ -1,0 +1,66 @@
+using ODC.Modules.Notifications.Notifications.Domain;
+
+namespace ODC.Modules.Notifications.Delivery.Domain;
+
+/// <summary>
+/// The one place that says which category a kind of notification belongs to. A new kind is written here (a test fails until it
+/// is); meanwhile it is put by its name, a document's request to do something among the actions, so nothing urgent waits for
+/// a digest by accident.
+/// </summary>
+internal static class NotificationCategories
+{
+    /// <summary>
+    /// The decisions.
+    /// </summary>
+    private static readonly Dictionary<NotificationKind, NotificationCategory> Decided = new()
+    {
+        [NotificationKind.DocumentToSign] = NotificationCategory.DocumentsAction,
+        [NotificationKind.DocumentSigned] = NotificationCategory.DocumentsProgress,
+        [NotificationKind.DocumentRejected] = NotificationCategory.DocumentsProgress,
+        [NotificationKind.ChatMessage] = NotificationCategory.Chats,
+        [NotificationKind.NewsReply] = NotificationCategory.News,
+        [NotificationKind.TicketCreated] = NotificationCategory.Requests,
+        [NotificationKind.TicketReply] = NotificationCategory.Requests,
+        [NotificationKind.TicketStatusChanged] = NotificationCategory.Requests,
+        [NotificationKind.TicketAssigned] = NotificationCategory.Requests,
+    };
+
+    /// <summary>
+    /// Gets the kinds somebody decided about.
+    /// </summary>
+    public static IReadOnlyCollection<NotificationKind> DecidedKinds => Decided.Keys;
+
+    /// <summary>
+    /// The category of a kind.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>Its category.</returns>
+    public static NotificationCategory Of(NotificationKind kind)
+        => Decided.TryGetValue(kind, out var category) ? category : ByName(kind.ToString());
+
+    /// <summary>
+    /// The category of a kind nobody decided about yet, by its name: <c>DocumentTo…</c> asks for something, every other
+    /// document kind (and whatever is unknown) tells of a progress.
+    /// </summary>
+    /// <param name="name">The name of the kind.</param>
+    /// <returns>The category.</returns>
+    internal static NotificationCategory ByName(string name)
+    {
+        ReadOnlySpan<(string Prefix, NotificationCategory Category)> prefixes =
+        [
+            ("DocumentTo", NotificationCategory.DocumentsAction),
+            ("Chat", NotificationCategory.Chats),
+            ("News", NotificationCategory.News),
+            ("Ticket", NotificationCategory.Requests),
+        ];
+        foreach (var (prefix, category) in prefixes)
+        {
+            if (name.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return category;
+            }
+        }
+
+        return NotificationCategory.DocumentsProgress;
+    }
+}

@@ -1,0 +1,48 @@
+using ODC.Modules.Notifications.Delivery.Domain;
+using ODC.Modules.Notifications.Notifications.Domain;
+using ODC.SharedKernel.Localization;
+
+namespace ODC.Modules.Notifications.Delivery.Services;
+
+/// <summary>
+/// The words of the e-mails, in the language of the recipient (<c>EmailLayout.InLanguage</c>): the titles say what the client's
+/// notifications say (<c>features/notifications/lib/display.ts</c>).
+/// </summary>
+internal static class NotificationTitles
+{
+    /// <summary>
+    /// What happened.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="count">How many events the notification stands for.</param>
+    /// <returns>The title; a general one for a kind that has none yet.</returns>
+    public static string Of(NotificationKind kind, int count) => kind switch
+    {
+        NotificationKind.NewsReply => Texts.T("Відповідь на Ваш коментар"),
+        NotificationKind.DocumentToSign => Texts.T("Документ очікує Вашого підпису"),
+        NotificationKind.DocumentSigned => Texts.T("Документ підписали всі підписанти"),
+        NotificationKind.DocumentRejected => Texts.T("Документ відхилено"),
+        NotificationKind.ChatMessage when count > 1 => Texts.T("Нові повідомлення: {0}", count),
+        NotificationKind.ChatMessage => Texts.T("Нове повідомлення"),
+        NotificationKind.TicketCreated => Texts.T("Нове звернення"),
+        NotificationKind.TicketReply => Texts.T("Нова відповідь у зверненні"),
+        NotificationKind.TicketAssigned => Texts.T("Вам призначено звернення"),
+        NotificationKind.TicketStatusChanged => Texts.T("Статус звернення змінено"),
+        _ when NotificationCategories.Of(kind) == NotificationCategory.DocumentsAction => Texts.T("Документ чекає на Вас"),
+        _ => Texts.T("Нове в документі"),
+    };
+
+    /// <summary>
+    /// The name of a category, as the settings call it.
+    /// </summary>
+    /// <param name="category">The category.</param>
+    /// <returns>The name.</returns>
+    public static string Of(NotificationCategory category) => category switch
+    {
+        NotificationCategory.DocumentsAction => Texts.T("Документи, що чекають на Вас"),
+        NotificationCategory.Chats => Texts.T("Чати"),
+        NotificationCategory.News => Texts.T("Відповіді в новинах"),
+        NotificationCategory.Requests => Texts.T("Звернення до підтримки"),
+        _ => Texts.T("Перебіг Ваших документів"),
+    };
+}
