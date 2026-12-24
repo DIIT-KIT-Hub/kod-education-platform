@@ -24,6 +24,15 @@ describe("saved routes", () => {
         expect(missingOf(route).map((signer) => signer.id)).toEqual(["b"]);
     });
 
+    it("keeps a signer whose name or address the server did not tell", () => {
+        const unnamed = { ...makeRouteSigner("c", "x"), fullName: null, email: null };
+        const route = makeRoute({ id: "9", name: "Накази", signers: [unnamed] });
+
+        expect(signersOf(route)).toEqual([{ id: "c", fullName: "", email: "", position: unnamed.position, photoId: unnamed.photoId }]);
+        expect(findRoutes([route], "накази").map((found) => found.id)).toEqual(["9"]);
+        expect(findRoutes([route], "коваль")).toEqual([]);
+    });
+
     it("signs a file in the saved format where the file allows it, else by its type", () => {
         expect(signatureFor(container, false)).toBe(container);
         expect(signatureFor(pades, true)).toBe(pades);

@@ -43,3 +43,26 @@ describe("findPath", () => {
         expect(findPath([makeComment()], "missing")).toEqual([]);
     });
 });
+
+describe("countLoadedReplies", () => {
+    it("leaves a deleted reply out and still counts what stands under it", () => {
+        const answer = makeComment({ depth: 2 });
+        const deleted = makeComment({ depth: 1, isDeleted: true, replies: [answer] });
+        const thread = makeComment({ replies: [deleted, makeComment({ depth: 1 })] });
+
+        expect(countLoadedReplies(thread)).toBe(2);
+        expect(countLoadedReplies(answer)).toBe(0);
+    });
+});
+
+describe("a reply whose parent is not loaded", () => {
+    it("stands under the start of the thread, and one without a parent too", () => {
+        const thread = makeComment({ replies: [], replyCount: 2, moreAfter: "place" });
+        const orphan = makeComment({ parentId: "not-loaded", depth: 2 });
+        const direct = makeComment({ parentId: null, depth: 1 });
+
+        const whole = addReplies(thread, [orphan, direct], null);
+
+        expect(whole.replies.map((reply) => reply.id)).toEqual([orphan.id, direct.id]);
+    });
+});

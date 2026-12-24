@@ -62,6 +62,15 @@ describe("stemOf", () => {
         },
     );
 
+    it("keeps an English word whose ending is most of it", () => {
+        // «being» is not «be» + ing for the search: what would be left is too short to be a stem.
+        expect(stemOf("being")).not.toBe("be");
+        expect(stemOf("using")).not.toBe("us");
+        expect(stemOf("news")).toBe("news");
+        expect(stemOf("notes")).toBe(stemOf("note"));
+        expect(stemOf("themes")).toBe(stemOf("theme"));
+    });
+
     it("leaves short words, codes and names alone", () => {
         expect(["чат", "2fa", "p7s", "dat"].map(stemOf)).toEqual(["чат", "2fa", "p7s", "dat"]);
     });
@@ -142,6 +151,13 @@ describe("mistakes", () => {
         expect(mistakesBetween("дакумент", "документ", 2)).toBe(1);
         expect(mistakesBetween("докумнет", "документ", 2)).toBe(1);
         expect(mistakesBetween("документ", "документ", 2)).toBe(0);
+    });
+
+    it("takes two words of very different lengths for different at once", () => {
+        expect(mistakesBetween("код", "кодування", 1)).toBe(2);
+        expect(mistakesBetween("", "", 2)).toBe(0);
+        expect(mistakesBetween("ab", "ba", 1)).toBe(1);
+        expect(allowedMistakes("код1234")).toBe(0);
     });
 
     it("stops above the limit", () => {
