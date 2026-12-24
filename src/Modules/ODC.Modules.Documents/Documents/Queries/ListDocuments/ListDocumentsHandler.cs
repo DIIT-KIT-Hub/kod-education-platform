@@ -1,6 +1,7 @@
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Register.Services;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Messaging;
@@ -18,7 +19,8 @@ namespace ODC.Modules.Documents.Documents.Queries.ListDocuments;
 /// </summary>
 /// <param name="currentUser">The current user.</param>
 /// <param name="register">The filters and the sorting of the register.</param>
-internal sealed class ListDocumentsHandler(ICurrentUser currentUser, DocumentRegister register) : IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>>
+/// <param name="visibility">What waits for the user, their own or as a substitute.</param>
+internal sealed class ListDocumentsHandler(ICurrentUser currentUser, DocumentRegister register, DocumentVisibility visibility) : IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>>
 {
     /// <inheritdoc />
     public async Task<Result<PagedResult<DocumentListItemDto>>> HandleAsync(ListDocumentsQuery request, CancellationToken cancellationToken)
@@ -36,6 +38,7 @@ internal sealed class ListDocumentsHandler(ICurrentUser currentUser, DocumentReg
         }
 
         var withheld = found.Value.Withheld;
+        var awaited = visibility.AwaitedStepsOf(me);
 
         // The counts of the participants, and the tags after them, are read for the page's rows only.
         var page = await found.Value.Documents.ToPagedResultAsync(
@@ -54,9 +57,10 @@ internal sealed class ListDocumentsHandler(ICurrentUser currentUser, DocumentReg
                 d.CreatedAt,
                 withheld.Contains(d.Id) ? d.SentVersion!.Signers.Count(static s => s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged) : d.Signers.Count(static s => s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged),
                 withheld.Contains(d.Id) ? d.SentVersion!.Signers.Count(static s => s.Role != ParticipantRole.Inform) : d.Signers.Count(static s => s.Role != ParticipantRole.Inform),
-                d.Signers
-                    .Where(s => d.Status == DocumentStatus.InSigning && s.UserId == me && s.Status == SignerStatus.Pending && s.Role != ParticipantRole.Inform
-                        && !d.Signers.Any(o => o.Status == SignerStatus.Pending && o.Role != ParticipantRole.Inform && o.Stage < s.Stage))
+                awaited
+                    .Where(s => s.DocumentId == d.Id)
+                    .OrderBy(s => s.UserId == me ? 0 : 1)
+                    .ThenBy(static s => s.Order)
                     .Select(static s => (ParticipantRole?)s.Role)
                     .FirstOrDefault(),
                 false,

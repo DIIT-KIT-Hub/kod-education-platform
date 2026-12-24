@@ -62,7 +62,7 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
                 e.Action,
                 e.OccurredAt,
                 e.UserId,
-                e.Action == AuditActions.DocumentCreated || e.Action == AuditActions.DocumentUpdated ? e.Changes : null))
+                HistoryTimeline.WithChanges.Contains(e.Action) ? e.Changes : null))
             .ToListAsync(cancellationToken);
         var isTruncated = entries.Count > MaxEntries;
         var deadlines = await db.DocumentDeadlineChanges.AsNoTracking()
@@ -73,7 +73,7 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
         var events = HistoryTimeline.Of(document, [.. entries.Take(MaxEntries)], reading.Since, deadlines);
 
         // The names come from the profiles, never from the entries: a person whose data was erased is not named here.
-        var actorIds = events.Where(static e => e.ActorId is not null).Select(static e => e.ActorId!.Value).Distinct().ToList();
+        var actorIds = events.SelectMany(static e => new[] { e.ActorId, e.OnBehalfOf, e.ReplacedBy }).OfType<Guid>().Distinct().ToList();
         var actors = await db.Members.AsNoTracking()
             .Where(m => actorIds.Contains(m.Id))
             .Select(static m => new UserRefDto(m.Id, m.LastName + " " + m.FirstName + (m.MiddleName != null ? " " + m.MiddleName : string.Empty), m.PhotoId))
@@ -95,7 +95,8 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
     private static DocumentHistoryEventDto ToDto(HistoryEvent happened, Dictionary<Guid, UserRefDto> actors, Dictionary<Guid, HeldPosition> positions)
     {
         var actor = happened.ActorId is { } id ? actors.GetValueOrDefault(id) : null;
+        string? NameOf(Guid? person) => person is { } named ? actors.GetValueOrDefault(named)?.FullName : null;
         var position = actor is null ? null : positions.GetValueOrDefault(actor.Id)?.InUnit;
-        return new DocumentHistoryEventDto(happened.Type, happened.Moment, actor, position, happened.Reason, happened.Count, happened.DueAt, happened.Note);
+        return new DocumentHistoryEventDto(happened.Type, happened.Moment, actor, position, happened.Reason, happened.Count, happened.DueAt, happened.Note, NameOf(happened.OnBehalfOf), NameOf(happened.ReplacedBy));
     }
 }

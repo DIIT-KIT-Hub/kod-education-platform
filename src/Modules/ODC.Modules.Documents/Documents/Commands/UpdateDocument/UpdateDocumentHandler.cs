@@ -22,6 +22,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
+/// <param name="addressing">The steps addressed to positions and groups.</param>
 /// <param name="types">The types of documents.</param>
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
 /// <param name="submissions">How often documents may be sent.</param>
@@ -32,6 +33,7 @@ internal sealed class UpdateDocumentHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
     DocumentService desk,
+    RouteAddressing addressing,
     DocumentTypeService types,
     DocumentFiles files,
     SubmissionLimits submissions,
@@ -86,6 +88,13 @@ internal sealed class UpdateDocumentHandler(
             return type.Error;
         }
 
+        var addressed = await addressing.DescribeAsync(command.Stages, cancellationToken);
+        if (!addressed.IsSuccess)
+        {
+            return addressed.Error;
+        }
+
+        command = command with { Stages = addressed.Value };
         var route = command.Stages.SelectMany(static s => s.Participants).ToList();
         if (await desk.CheckParticipantsAsync(route, cancellationToken) is { } invalidRoute)
         {
@@ -97,7 +106,7 @@ internal sealed class UpdateDocumentHandler(
             return Error.Validation(RouteRules.NobodyActsMessage());
         }
 
-        if (command.Submit && submissions.Count(me, document.Id, route.Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
+        if (command.Submit && submissions.Count(me, document.Id, route.Where(static p => p.Address is null).Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
         {
             return tooOften;
         }
@@ -177,6 +186,7 @@ internal sealed class UpdateDocumentHandler(
                 // Only who was newly put on the route (or whose admission stands) is let in: saving a draft that still
                 // names a person who left brings them back to nothing (review R2-Q02).
                 await desk.AdmitSignersAsync(document, cancellationToken);
+                _ = await addressing.OpenAsync(document, timeProvider.GetUtcNow(), cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
                 return Result.Success();
             });

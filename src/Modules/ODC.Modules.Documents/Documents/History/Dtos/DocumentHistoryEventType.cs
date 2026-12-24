@@ -49,4 +49,7 @@ public enum DocumentHistoryEventType
 
     /// <summary>The deadline of the current stage was moved (the reason and the new deadline tell how).</summary>
     DeadlineMoved = 14,
+
+    /// <summary>A person was put in place of another one on its route.</summary>
+    Reassigned = 15,
 }

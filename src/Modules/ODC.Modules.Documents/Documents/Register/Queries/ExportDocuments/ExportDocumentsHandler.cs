@@ -91,15 +91,15 @@ internal sealed class ExportDocumentsHandler(
         var routes = await db.DocumentSigners.AsNoTracking()
             .Where(s => current.Contains(s.DocumentId))
             .OrderBy(static s => s.Order)
-            .Select(static s => new { s.DocumentId, Name = s.User!.LastName + " " + s.User.FirstName, s.Status })
+            .Select(static s => new { s.DocumentId, Name = s.User!.LastName + " " + s.User.FirstName, s.Status, Actor = s.ActedBy != null ? s.ActedBy.LastName + " " + s.ActedBy.FirstName : null })
             .ToListAsync(cancellationToken);
         if (corrected.Count > 0)
         {
             routes.AddRange(await db.SentVersions.AsNoTracking()
                 .Where(v => corrected.Contains(v.DocumentId))
-                .SelectMany(static v => v.Signers, static (v, s) => new { v.DocumentId, s.Order, Name = s.User!.LastName + " " + s.User.FirstName, s.Status })
+                .SelectMany(static v => v.Signers, static (v, s) => new { v.DocumentId, s.Order, Name = s.User!.LastName + " " + s.User.FirstName, s.Status, Actor = s.ActedBy != null ? s.ActedBy.LastName + " " + s.ActedBy.FirstName : null })
                 .OrderBy(static s => s.Order)
-                .Select(static s => new { s.DocumentId, s.Name, s.Status })
+                .Select(static s => new { s.DocumentId, s.Name, s.Status, s.Actor })
                 .ToListAsync(cancellationToken));
         }
 
@@ -111,7 +111,7 @@ internal sealed class ExportDocumentsHandler(
                 .Select(static v => new { v.DocumentId, v.Fields })
                 .ToDictionaryAsync(static v => v.DocumentId, static v => v.Fields, cancellationToken);
         var tags = await register.GetTagsAsync(documents.ConvertAll(static d => d.Id), withheld, cancellationToken);
-        var participants = routes.ToLookup(static s => s.DocumentId, static s => $"{s.Name} — {NameOf(s.Status)}");
+        var participants = routes.ToLookup(static s => s.DocumentId, static s => s.Actor is null ? $"{s.Name} — {NameOf(s.Status)}" : $"{s.Name} — {NameOf(s.Status)} ({s.Actor})");
         string[] headers =
         [
             Texts.T("Номер"),
@@ -232,6 +232,7 @@ internal sealed class ExportDocumentsHandler(
         SignerStatus.Acknowledged => Texts.In("signer-status", "ознайомлено"),
         SignerStatus.Informed => Texts.In("signer-status", "копію надіслано"),
         SignerStatus.Rejected => Texts.In("signer-status", "відмова"),
+        SignerStatus.Superseded => Texts.In("signer-status", "виконано іншим учасником"),
         _ => Texts.In("signer-status", "очікується"),
     };
 }

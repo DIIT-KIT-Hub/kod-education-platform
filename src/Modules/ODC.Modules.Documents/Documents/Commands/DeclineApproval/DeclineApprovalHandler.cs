@@ -20,7 +20,7 @@ internal sealed class DeclineApprovalHandler(RouteDecisions decisions) : IReques
             request.Id,
             ParticipantRole.Approve,
             request.ShownSending,
-            (document, me, moment) => document.DeclineApproval(me, request.Reason, moment),
+            (document, me, actedFor, moment) => document.DeclineApproval(me, request.Reason, moment, actedFor),
             AuditActions.DocumentApprovalDeclined,
             cancellationToken);
     }

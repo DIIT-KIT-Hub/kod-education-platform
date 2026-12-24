@@ -58,4 +58,12 @@ public enum NotificationKind
 
     /// <summary>The deadline of a document that waits for the user, or of their own document, was moved.</summary>
     DocumentDeadlineMoved = 17,
+
+    /// <summary>Somebody else did what a document asked of the user: another member of a group, a substitute, or the person
+    /// they stand in for.</summary>
+    DocumentTaskDone = 18,
+
+    /// <summary>A step of a document is addressed to a position or a group nobody can act for (for the author and those who
+    /// manage the document).</summary>
+    DocumentStepUnfilled = 19,
 }

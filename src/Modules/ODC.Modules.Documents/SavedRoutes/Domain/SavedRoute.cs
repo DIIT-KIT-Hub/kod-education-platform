@@ -130,7 +130,7 @@ public sealed class SavedRoute : AuditableEntity
             throw new DomainException(RouteRules.NobodyActsMessage());
         }
 
-        if (_signers.OrderBy(static s => s.Order).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order, s.DaysLimit)).SequenceEqual(steps))
+        if (_signers.OrderBy(static s => s.Order).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order, s.DaysLimit, s.Address)).SequenceEqual(steps))
         {
             return;
         }

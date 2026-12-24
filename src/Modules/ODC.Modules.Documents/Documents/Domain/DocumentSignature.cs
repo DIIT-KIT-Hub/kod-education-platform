@@ -30,6 +30,7 @@ public sealed class DocumentSignature : Entity
     /// <param name="check">Who verified the signature when it was received.</param>
     /// <param name="baseSignatureId">The signature whose file this one was added to (cumulative formats).</param>
     /// <param name="signedFileSha256">The SHA-256 of the document file the signature was made on.</param>
+    /// <param name="actedForUserId">The participant in whose place a substitute signs, or <see langword="null"/>.</param>
     internal DocumentSignature(
         Guid documentId,
         Guid userId,
@@ -43,7 +44,8 @@ public sealed class DocumentSignature : Entity
         DateTimeOffset createdAt,
         SignatureCheck check,
         Guid? baseSignatureId,
-        string signedFileSha256)
+        string signedFileSha256,
+        Guid? actedForUserId = null)
     {
         DocumentId = documentId;
         UserId = userId;
@@ -58,6 +60,7 @@ public sealed class DocumentSignature : Entity
         Check = check;
         BaseSignatureId = baseSignatureId;
         SignedFileSha256 = signedFileSha256;
+        ActedForUserId = actedForUserId;
     }
 
     /// <summary>
@@ -82,7 +85,7 @@ public sealed class DocumentSignature : Entity
     public Guid DocumentId { get; private set; }
 
     /// <summary>
-    /// Gets the signer's user identifier.
+    /// Gets the signer's user identifier: whose key, certificate and taxpayer number the signature is of.
     /// </summary>
     public Guid UserId { get; private set; }
 
@@ -90,6 +93,18 @@ public sealed class DocumentSignature : Entity
     /// Gets the signer.
     /// </summary>
     public Member? User { get; private set; }
+
+    /// <summary>
+    /// Gets the participant of the route in whose place the signer signed as their substitute; <see langword="null"/> for
+    /// a signature on the signer's own step.
+    /// </summary>
+    public Guid? ActedForUserId { get; private set; }
+
+    /// <summary>
+    /// Gets the person of <see cref="ActedForUserId"/>.
+    /// </summary>
+    public Member? ActedForUser { get; private set; }
+
 
     /// <summary>
     /// Gets the signature format.
@@ -141,4 +156,9 @@ public sealed class DocumentSignature : Entity
     /// Gets the SHA-256 (hexadecimal) of the document file the signature was made on and verified against.
     /// </summary>
     public string SignedFileSha256 { get; private set; }
+
+    /// <summary>
+    /// Gets the participant whose step of the route the signature fulfils.
+    /// </summary>
+    internal Guid StepUserId => ActedForUserId ?? UserId;
 }

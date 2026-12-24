@@ -68,7 +68,7 @@ internal sealed class ChangeDocumentStatusHandler(DocumentService desk, Submissi
     /// <returns>The refusal when too much was sent, else <see langword="null"/>.</returns>
     private Error? CheckLimits(Document document)
     {
-        if (currentUser.Id is not { } me || !document.IsEditable || !document.Signers.Any(static s => RouteRules.IsBlocking(s.Role)))
+        if (currentUser.Id is not { } me || !document.IsEditable || !document.AsksSomebody)
         {
             return null;
         }

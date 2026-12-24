@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Documents.Documents.Domain;
+
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.SavedRoutes.Domain;
 using ODC.Modules.Documents.SavedRoutes.Persistence;
@@ -83,7 +83,7 @@ internal sealed class SavedRouteService(OrganizationDbContext db, ICurrentUser c
             return NameTaken();
         }
 
-        return await desk.CheckParticipantsAsync([.. route.Signers.Select(static s => new RouteParticipant(s.UserId, s.Role))], cancellationToken);
+        return await desk.CheckParticipantsAsync([.. route.Signers.Select(static s => s.Place)], cancellationToken);
     }
 
     /// <summary>

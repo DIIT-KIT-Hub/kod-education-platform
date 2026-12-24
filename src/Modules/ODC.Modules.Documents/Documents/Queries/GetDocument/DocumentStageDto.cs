@@ -10,4 +10,12 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// deadline.</param>
 /// <param name="DueAt">The deadline of the current stage, moved or not (<see langword="null"/> without one and for the
 /// other stages).</param>
-public sealed record DocumentStageDto(int Number, bool IsCurrent, IReadOnlyList<DocumentParticipantDto> Participants, int? DaysLimit, DateTimeOffset? DueAt);
+/// <param name="Addressees">The positions and groups the stage is addressed to; the people of those the route has reached
+/// are among the participants.</param>
+public sealed record DocumentStageDto(
+    int Number,
+    bool IsCurrent,
+    IReadOnlyList<DocumentParticipantDto> Participants,
+    int? DaysLimit,
+    DateTimeOffset? DueAt,
+    IReadOnlyList<StageAddresseeDto> Addressees);

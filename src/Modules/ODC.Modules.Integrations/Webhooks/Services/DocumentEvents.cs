@@ -49,6 +49,12 @@ internal static class DocumentEvents
             return finished ? [WebhookEvents.Submitted, WebhookEvents.Completed] : [WebhookEvents.Submitted];
         }
 
+        // Another person is asked now: no decision another system waits for.
+        if (step == DocumentProgressStep.HandedOver)
+        {
+            return finished ? [WebhookEvents.Completed] : [];
+        }
+
         if (completed && document.Stage == DocumentSigningStage.Rejected)
         {
             return [WebhookEvents.Refused];

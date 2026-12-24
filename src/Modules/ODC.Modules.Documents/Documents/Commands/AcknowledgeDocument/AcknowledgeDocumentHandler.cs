@@ -20,7 +20,7 @@ internal sealed class AcknowledgeDocumentHandler(RouteDecisions decisions) : IRe
             request.Id,
             ParticipantRole.Acknowledge,
             request.ShownSending,
-            static (document, me, moment) => document.Acknowledge(me, moment),
+            static (document, me, actedFor, moment) => document.Acknowledge(me, moment, actedFor),
             AuditActions.DocumentAcknowledged,
             cancellationToken);
     }

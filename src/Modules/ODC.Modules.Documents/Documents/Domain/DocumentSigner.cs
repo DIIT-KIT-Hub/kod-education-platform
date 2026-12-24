@@ -21,8 +21,10 @@ public sealed class DocumentSigner : Entity
     /// </summary>
     /// <param name="documentId">The document identifier.</param>
     /// <param name="step">The person, their role and their place on the route.</param>
-    /// <param name="admittedAt">When the author put the participant on the route.</param>
-    internal DocumentSigner(Guid documentId, RouteStep step, DateTimeOffset admittedAt)
+    /// <param name="admittedAt">When the author put the participant on the route, or the route reached the position or the
+    /// group they act for.</param>
+    /// <param name="addressId">The step they were found for, or <see langword="null"/> when the author chose them.</param>
+    internal DocumentSigner(Guid documentId, RouteStep step, DateTimeOffset admittedAt, Guid? addressId = null)
     {
         ArgumentNullException.ThrowIfNull(step);
         DocumentId = documentId;
@@ -32,6 +34,7 @@ public sealed class DocumentSigner : Entity
         Order = step.Order;
         DaysLimit = step.DaysLimit;
         AdmittedAt = admittedAt;
+        AddressId = addressId;
     }
 
     /// <summary>
@@ -114,6 +117,29 @@ public sealed class DocumentSigner : Entity
     public DateTimeOffset? DueAt { get; private set; }
 
     /// <summary>
+    /// Gets the step addressed to a position or a group the participant was found for, or <see langword="null"/> when the
+    /// author chose them by name.
+    /// </summary>
+    public Guid? AddressId { get; private set; }
+
+    /// <summary>
+    /// Gets who acted on the step when it was not the participant: their substitute during an absence, or, of a step that
+    /// is <see cref="SignerStatus.Superseded"/>, the member of the group who was first.
+    /// </summary>
+    public Guid? ActedById { get; private set; }
+
+    /// <summary>
+    /// Gets the person of <see cref="ActedById"/>.
+    /// </summary>
+    public Member? ActedBy { get; private set; }
+
+    /// <summary>
+    /// Gets the substitute who decided in the participant's place; <see langword="null"/> when the participant did or
+    /// nobody has yet.
+    /// </summary>
+    internal Guid? SubstituteId => Status == SignerStatus.Superseded ? null : ActedById;
+
+    /// <summary>
     /// Begins to wait for the participant, whose stage has opened: from now on the days of its limit run.
     /// </summary>
     /// <param name="moment">The current moment.</param>
@@ -136,6 +162,36 @@ public sealed class DocumentSigner : Entity
     {
         WaitingSince = null;
         DueAt = null;
+    }
+
+    /// <summary>
+    /// Remembers who decides on the step.
+    /// </summary>
+    /// <param name="userId">The participant themselves, or their substitute.</param>
+    internal void TakeActor(Guid userId) => ActedById = userId == UserId ? null : userId;
+
+    /// <summary>
+    /// Closes the step: another person it was addressed to acted.
+    /// </summary>
+    /// <param name="userId">Who did.</param>
+    /// <param name="moment">When.</param>
+    internal void Supersede(Guid userId, DateTimeOffset moment)
+    {
+        Status = SignerStatus.Superseded;
+        DecidedAt = moment;
+        ActedById = userId;
+        Close();
+    }
+
+    /// <summary>
+    /// Gives the pending step to another person: its role, stage and deadline stay.
+    /// </summary>
+    /// <param name="userId">Who is asked from now on.</param>
+    /// <param name="moment">The current moment: they are admitted from it.</param>
+    internal void Reassign(Guid userId, DateTimeOffset moment)
+    {
+        UserId = userId;
+        AdmittedAt = moment;
     }
 
     /// <summary>
@@ -200,6 +256,7 @@ public sealed class DocumentSigner : Entity
     {
         Status = SignerStatus.Pending;
         DecidedAt = null;
+        ActedById = null;
         Comment = null;
         Close();
     }

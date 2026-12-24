@@ -21,6 +21,7 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerifi
 /// <param name="SignedFileSha256">The SHA-256 of the file it was made on.</param>
 /// <param name="AnnulmentReason">Why it no longer counts, for an annulled one.</param>
 /// <param name="AnnulledAt">When it was annulled.</param>
+/// <param name="ActedFor">The absent participant in whose place the signer signed, with a key of their own.</param>
 public sealed record SignatureEvidenceDto(
     Guid Id,
     Guid UserId,
@@ -35,4 +36,5 @@ public sealed record SignatureEvidenceDto(
     SignatureCheck Check,
     string SignedFileSha256,
     AnnulmentReason? AnnulmentReason,
-    DateTimeOffset? AnnulledAt);
+    DateTimeOffset? AnnulledAt,
+    string? ActedFor);

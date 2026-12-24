@@ -224,6 +224,24 @@ public static class AuditActions
     /// <summary>Deadline of a document's stage moved.</summary>
     public const string DocumentDeadlineMoved = "documents.deadline-moved";
 
+    /// <summary>Participant a document waited for replaced by another person.</summary>
+    public const string DocumentReassigned = "documents.reassigned";
+
+    /// <summary>Absence of a person recorded with their substitute.</summary>
+    public const string AbsenceRecorded = "documents.absence-recorded";
+
+    /// <summary>Absence of a person ended early or called off.</summary>
+    public const string AbsenceEnded = "documents.absence-ended";
+
+    /// <summary>Group of signers added.</summary>
+    public const string SignerGroupCreated = "documents.signer-group-created";
+
+    /// <summary>Group of signers changed.</summary>
+    public const string SignerGroupUpdated = "documents.signer-group-updated";
+
+    /// <summary>Group of signers deleted.</summary>
+    public const string SignerGroupDeleted = "documents.signer-group-deleted";
+
     /// <summary>Type of documents added.</summary>
     public const string DocumentTypeCreated = "documents.type-created";
 

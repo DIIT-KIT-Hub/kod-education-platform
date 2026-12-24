@@ -38,7 +38,8 @@ public sealed class SentVersion : Entity
         SignaturePackaging = document.SignaturePackaging;
         SignatureLevel = document.SignatureLevel;
         File = document.File;
-        _signers.AddRange(document.Signers.Select(s => new SentVersionSigner(Id, s)));
+        var addresses = document.Addresses.ToDictionary(static a => a.Id, static a => a.Name);
+        _signers.AddRange(document.Signers.Select(s => new SentVersionSigner(Id, s, s.AddressId is { } address ? addresses.GetValueOrDefault(address) : null)));
         _tags.AddRange(document.Tags.Select(t => new SentVersionTag(Id, t.Tag)));
     }
 

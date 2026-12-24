@@ -18,9 +18,10 @@ namespace ODC.Modules.Documents.Documents.Commands.RejectDocument;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
+/// <param name="acting">Whose step the person decides.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IAuditLogger audit, TimeProvider timeProvider)
+internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, RouteActing acting, IAuditLogger audit, TimeProvider timeProvider)
     : IRequestHandler<RejectDocumentCommand, Result>
 {
     /// <inheritdoc />
@@ -43,8 +44,11 @@ internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUs
 
         return await DomainErrors.RunGuardedAsync(async () =>
         {
-            document.Reject(me, request.Reason, timeProvider.GetUtcNow());
-            audit.Add(AuditActions.DocumentRejected, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+            // Without a step of theirs the domain says that nothing is awaited of them.
+            var step = await acting.FindAsync(document, me, ParticipantRole.Sign, cancellationToken) ?? ActingStep.Own;
+            document.Reject(me, request.Reason, timeProvider.GetUtcNow(), step.ActedFor);
+            await acting.TellSubstitutesAsync(document, me, step, cancellationToken);
+            audit.Add(AuditActions.DocumentRejected, nameof(Document), document.Id.ToString(), step.Describe(document.RegistrationNumber));
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });

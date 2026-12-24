@@ -72,6 +72,13 @@ internal sealed class GetDocumentForEditHandler(
             .Select(u => new UnitOptionDto(u.Id, u.Name, u.Code, organizationTypes.Contains(u.TypeId), 0))
             .FirstAsync(cancellationToken);
 
+        // The people a position or a group led to are found anew when the document is sent: the author edits the address.
+        var places = document.Signers
+            .Where(s => s.AddressId is null && people.ContainsKey(s.UserId))
+            .Select(s => (s.Stage, s.Order, s.DaysLimit, Place: new RouteParticipantEditDto(people[s.UserId], s.Role, null)))
+            .Concat(document.Addresses.Select(static a => (a.Stage, a.Order, a.DaysLimit, Place: new RouteParticipantEditDto(null, a.Role, new RouteAddresseeDto(a.Kind, a.SourceId, a.RoleId, a.Name)))))
+            .OrderBy(static p => p.Order)
+            .GroupBy(static p => p.Stage);
         return new DocumentEditModelDto(
             document.Id,
             document.RegistrationNumber,
@@ -81,13 +88,7 @@ internal sealed class GetDocumentForEditHandler(
             document.Status,
             unit,
             SignatureProfileDto.Of(document),
-            [
-                .. document.Signers
-                    .Where(s => people.ContainsKey(s.UserId))
-                    .OrderBy(static s => s.Order)
-                    .GroupBy(static s => s.Stage)
-                    .Select(stage => new RouteStageEditDto([.. stage.Select(s => new RouteParticipantEditDto(people[s.UserId], s.Role))], stage.First().DaysLimit)),
-            ],
+            [.. places.Select(static stage => new RouteStageEditDto([.. stage.Select(static p => p.Place)], stage.First().DaysLimit))],
             new DocumentFileInfoDto(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
             [.. document.Signatures.Select(static s => s.UserId).Distinct()],
             DocumentFieldValueDto.Of(document.Fields),

@@ -14,6 +14,8 @@ namespace ODC.Modules.Documents.Documents.History.Dtos;
 /// <param name="SignaturesCount">How many signatures were annulled.</param>
 /// <param name="DueAt">The new deadline, when it was moved.</param>
 /// <param name="Note">Why the deadline was moved, in the words of whoever moved it.</param>
+/// <param name="OnBehalfOf">The absent participant the actor stood in for; of a replacement, who was replaced.</param>
+/// <param name="ReplacedBy">Who was put in their place.</param>
 public sealed record DocumentHistoryEventDto(
     DocumentHistoryEventType Type,
     DateTimeOffset Moment,
@@ -22,4 +24,6 @@ public sealed record DocumentHistoryEventDto(
     AnnulmentReason? Reason,
     int? SignaturesCount,
     DateTimeOffset? DueAt,
-    string? Note);
+    string? Note,
+    string? OnBehalfOf,
+    string? ReplacedBy);

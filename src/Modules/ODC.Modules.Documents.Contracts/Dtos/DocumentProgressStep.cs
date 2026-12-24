@@ -34,4 +34,10 @@ public enum DocumentProgressStep
     /// The author withdrew it.
     /// </summary>
     Withdrawn,
+
+    /// <summary>
+    /// Nobody decided anything, but it waits for other people now: a substitute stands in for an absent participant (or no
+    /// longer does), another person was put in place of one, or somebody was found for a position or a group.
+    /// </summary>
+    HandedOver,
 }

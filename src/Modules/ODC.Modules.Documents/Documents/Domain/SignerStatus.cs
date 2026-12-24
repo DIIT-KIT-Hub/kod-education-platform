@@ -22,4 +22,7 @@ public enum SignerStatus
 
     /// <summary>The document reached a participant who is only told of it.</summary>
     Informed = 5,
+
+    /// <summary>Another member of the group (or holder of the position) the step was addressed to acted first.</summary>
+    Superseded = 6,
 }

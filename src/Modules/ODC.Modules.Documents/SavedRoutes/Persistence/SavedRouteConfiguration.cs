@@ -52,8 +52,16 @@ internal sealed class SavedRouteConfiguration : IEntityTypeConfiguration<SavedRo
         {
             table.HasCheckConstraint("ck_saved_route_signers_stage", "stage >= 1");
             table.HasCheckConstraint("ck_saved_route_signers_days_limit", "days_limit BETWEEN 1 AND 365");
+            table.HasCheckConstraint(
+                "ck_saved_route_signers_source",
+                "(source_kind = 'Person' AND source_id IS NULL AND role_id IS NULL) OR (source_kind = 'Position' AND source_id IS NOT NULL AND role_id IS NOT NULL) OR (source_kind = 'Group' AND source_id IS NOT NULL AND role_id IS NULL)");
         });
         builder.HasIndex(static s => new { s.RouteId, s.Order }).IsUnique();
+        builder.Property(static s => s.SourceName).HasMaxLength(RouteAddress.NameMaxLength);
+        builder.Property(static s => s.SourceKind).HasDefaultValue(RouteSourceKind.Person);
+
+        // Whether a group is still named by a saved route.
+        builder.HasIndex(static s => s.SourceId).HasFilter("source_id IS NOT NULL").HasDatabaseName("ix_saved_route_signers_source_id");
         builder.Property(static s => s.UserId).HasComment("The participant's account; no foreign key: a person of another organization may have no copy in members yet.");
     }
 }

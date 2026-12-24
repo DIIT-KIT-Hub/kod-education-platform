@@ -2,11 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Comments.Persistence;
+using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Deadlines.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Persistence;
+using ODC.Modules.Documents.Substitution.Services;
 using ODC.Modules.Organizations.Contracts.Dtos;
 using ODC.Modules.Organizations.Contracts.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -18,7 +20,8 @@ namespace ODC.Modules.Documents.PublicApi;
 /// documents the organization has (the card of the organization).
 /// </summary>
 /// <param name="db">The organization's database.</param>
-internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, IOrganizationContent
+/// <param name="timeProvider">The clock.</param>
+internal sealed class DocumentFacts(OrganizationDbContext db, TimeProvider timeProvider) : IDocumentFacts, IOrganizationContent
 {
     /// <inheritdoc />
     public async Task<DocumentSigningFactsDto?> GetSigningAsync(Guid documentId, CancellationToken cancellationToken)
@@ -61,7 +64,8 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
             document.SubmittedAt,
             document.CompletedAt,
             rejection,
-            !departures.ContainsKey(document.AuthorId));
+            !departures.ContainsKey(document.AuthorId),
+            await GetSubstitutesAsync([.. present.Where(s => document.IsAwaiting(s.UserId, s.Role)).Select(static s => s.UserId)], cancellationToken));
     }
 
     /// <inheritdoc />
@@ -111,7 +115,7 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
             .Where(s => document.IsAwaiting(s.UserId, s.Role) && (!departures.TryGetValue(s.UserId, out var left) || s.AdmittedAt > left))
             .Select(static s => s.UserId)
             .ToList();
-        return new DocumentDeadlineFactsDto(document.RegistrationNumber, document.Title, document.AuthorId, !departures.ContainsKey(document.AuthorId), document.CurrentDueAt, waiting);
+        return new DocumentDeadlineFactsDto(document.RegistrationNumber, document.Title, document.AuthorId, !departures.ContainsKey(document.AuthorId), document.CurrentDueAt, waiting, await GetSubstitutesAsync(waiting, cancellationToken));
     }
 
     /// <inheritdoc />
@@ -137,6 +141,20 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
             new ContentCountDto(ContentKind.SignedFiles, signedFiles, null),
         ];
     }
+
+    /// <summary>
+    /// Who stands in today for the people a document waits for.
+    /// </summary>
+    /// <param name="waiting">The people.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The substitutes.</returns>
+    private async Task<List<DocumentSubstituteDto>> GetSubstitutesAsync(List<Guid> waiting, CancellationToken cancellationToken)
+        => waiting.Count == 0
+            ? []
+            : await ActiveAbsences.On(db, DeadlineRules.DayOf(timeProvider.GetUtcNow()))
+                .Where(a => waiting.Contains(a.MemberId))
+                .Select(static a => new DocumentSubstituteDto(a.MemberId, a.SubstituteId))
+                .ToListAsync(cancellationToken);
 
     /// <summary>
     /// The people among the given who left the organization and work here no more (no position), with the moment they

@@ -23,6 +23,7 @@ namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
+/// <param name="addressing">The steps addressed to positions and groups.</param>
 /// <param name="types">The types of documents.</param>
 /// <param name="submissions">How often documents may be sent.</param>
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
@@ -34,6 +35,7 @@ internal sealed class CreateDocumentHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
     DocumentService desk,
+    RouteAddressing addressing,
     DocumentTypeService types,
     SubmissionLimits submissions,
     DocumentFiles files,
@@ -97,6 +99,13 @@ internal sealed class CreateDocumentHandler(
             return filled.Error;
         }
 
+        var addressed = await addressing.DescribeAsync(command.Stages, cancellationToken);
+        if (!addressed.IsSuccess)
+        {
+            return addressed.Error;
+        }
+
+        command = command with { Stages = addressed.Value };
         var route = command.Stages.SelectMany(static s => s.Participants).ToList();
         if (await desk.CheckParticipantsAsync(route, cancellationToken) is { } invalidRoute)
         {
@@ -104,7 +113,7 @@ internal sealed class CreateDocumentHandler(
         }
 
         // A new document sent at once asks its participants like one sent again (review R4-C04).
-        if (command.Submit && route.Count > 0 && submissions.Count(me, document: null, route.Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
+        if (command.Submit && route.Count > 0 && submissions.Count(me, document: null, route.Where(static p => p.Address is null).Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
         {
             return tooOften.Error;
         }
@@ -173,6 +182,7 @@ internal sealed class CreateDocumentHandler(
 
                         again = true;
                         var document = build(await numbers.GetNextAsync(type, unitCode, ct));
+                        _ = await addressing.OpenAsync(document, timeProvider.GetUtcNow(), ct);
                         db.Documents.Add(document);
                         audit.Add(AuditActions.DocumentCreated, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber} «{document.Title}»");
                         await db.SaveChangesAsync(ct);

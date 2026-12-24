@@ -57,6 +57,11 @@ public sealed class Document : AuditableEntity
     private readonly List<DocumentRefusal> _refusals = [];
 
     /// <summary>
+    /// The steps of the route addressed to positions and groups.
+    /// </summary>
+    private readonly List<DocumentRouteAddress> _addresses = [];
+
+    /// <summary>
     /// The tags.
     /// </summary>
     private readonly List<DocumentTag> _tags = [];
@@ -207,6 +212,12 @@ public sealed class Document : AuditableEntity
     public IReadOnlyCollection<DocumentSigner> Signers => _signers;
 
     /// <summary>
+    /// Gets the steps of the route addressed to positions and groups. They are read with every document: a step nobody was
+    /// found for yet holds the route like a participant does.
+    /// </summary>
+    public IReadOnlyCollection<DocumentRouteAddress> Addresses => _addresses;
+
+    /// <summary>
     /// Gets the document as it was last sent to its signers, while the author corrects it: set by the first change of a
     /// document that came back from them, gone when it is sent again. <see langword="null"/> means that the signers were
     /// sent the document as it is (or were sent nothing yet).
@@ -288,9 +299,20 @@ public sealed class Document : AuditableEntity
     public int? CurrentStage => Status == DocumentStatus.InSigning ? FirstWaitingStage() : null;
 
     /// <summary>
+    /// Gets a value indicating whether the route asks somebody to act, a person, a position or a group.
+    /// </summary>
+    public bool AsksSomebody => _signers.Exists(static s => RouteRules.IsBlocking(s.Role)) || _addresses.Exists(static a => RouteRules.IsBlocking(a.Role));
+
+    /// <summary>
     /// Gets the deadline of those the document waits for now, or <see langword="null"/> without one.
     /// </summary>
     public DateTimeOffset? CurrentDueAt => CurrentStage is { } stage ? _signers.Where(s => s.Stage == stage && s.Status == SignerStatus.Pending).Max(static s => s.DueAt) : null;
+
+    /// <summary>
+    /// Gets the steps the route has reached whose people are not known yet (<see cref="Resolve"/>).
+    /// </summary>
+    internal IReadOnlyList<DocumentRouteAddress> ReachedAddresses
+        => IsSent ? [.. _addresses.Where(a => a.ResolvedAt is null && a.Stage <= (CurrentStage ?? a.Stage)).OrderBy(static a => a.Order)] : [];
 
     /// <summary>
     /// What a signer hears whose signature is of a file the document no longer has.
@@ -378,25 +400,20 @@ public sealed class Document : AuditableEntity
         var steps = RouteRules.Lay(stages);
         KeepSentVersion();
 
-        var current = _signers.OrderBy(static s => s.Order).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order, s.DaysLimit));
+        var current = _signers.Where(static s => s.AddressId is null).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order, s.DaysLimit))
+            .Concat(_addresses.Select(static a => new RouteStep(Guid.Empty, a.Role, a.Stage, a.Order, a.DaysLimit, a.Address)))
+            .OrderBy(static s => s.Order);
         if (!current.SequenceEqual(steps))
         {
-            // Whoever is taken off the route keeps no word of the document in what told them of it (audit OBJ-07).
-            var withheld = _signers.Select(static s => s.UserId).Except(steps.Select(static s => s.UserId)).Where(id => id != AuthorId).ToList();
-            if (withheld.Count > 0)
-            {
-                Raise(new ItemWithheld(Id, withheld));
-            }
-
             KeepRefusals();
-            var admitted = _signers.ToDictionary(static s => s.UserId, static s => s.AdmittedAt);
-            _signers.Clear();
-            _signers.AddRange(steps.Select(step => new DocumentSigner(Id, step, admitted.GetValueOrDefault(step.UserId, moment))));
+            var previous = _signers.ConvertAll(static s => s.UserId);
+            LayRoute(steps, moment);
+            Withhold(previous);
         }
 
         // Someone who stays on the route but is no longer asked to sign it has no place for a signature on it either.
-        var signing = steps.Where(static s => s.Role == ParticipantRole.Sign).Select(static s => s.UserId).ToHashSet();
-        var removed = _signatures.Where(s => !signing.Contains(s.UserId)).ToList();
+        var signing = _signers.Where(static s => s.Role == ParticipantRole.Sign).Select(static s => s.UserId).ToHashSet();
+        var removed = _signatures.Where(s => !signing.Contains(s.StepUserId)).ToList();
 
         // In a cumulative format every later signature file contains the removed signature, so the whole chain goes.
         if (removed.Count > 0 && FirstSignature is { } first && SignatureChain.IsCumulative(first.Format))
@@ -488,15 +505,16 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Надіслати на підпис можна лише чернетку або відхилений документ."));
         }
 
-        if (!_signers.Exists(static s => RouteRules.IsBlocking(s.Role)))
+        if (!AsksSomebody)
         {
             throw new DomainException(RouteRules.NobodyActsMessage());
         }
 
         KeepRefusals();
+        ForgetAddressees();
         foreach (var signer in _signers)
         {
-            var signature = signer.Role == ParticipantRole.Sign ? _signatures.Where(s => s.UserId == signer.UserId).MaxBy(static s => s.SignedAt) : null;
+            var signature = signer.Role == ParticipantRole.Sign ? _signatures.Where(s => s.StepUserId == signer.UserId).MaxBy(static s => s.SignedAt) : null;
             if (signature is null)
             {
                 signer.Reset();
@@ -504,6 +522,7 @@ public sealed class Document : AuditableEntity
             else
             {
                 signer.MarkSigned(signature.SignedAt);
+                signer.TakeActor(signature.UserId);
             }
         }
 
@@ -532,6 +551,9 @@ public sealed class Document : AuditableEntity
 
         EnsureNobodyElseSigns(userId, moment);
         ClearSigningTurn();
+        var previous = _signers.ConvertAll(static s => s.UserId);
+        ForgetAddressees();
+        Withhold(previous);
         _signers.ForEach(static s => s.Reset());
         Status = DocumentStatus.Draft;
         SubmittedAt = null;
@@ -574,10 +596,11 @@ public sealed class Document : AuditableEntity
     /// </summary>
     /// <param name="userId">The signer.</param>
     /// <param name="moment">The current moment.</param>
+    /// <param name="actedFor">The absent participant the signer stands in for, or <see langword="null"/>.</param>
     /// <returns>The moment the turn ends.</returns>
-    public DateTimeOffset BeginSigning(Guid userId, DateTimeOffset moment)
+    public DateTimeOffset BeginSigning(Guid userId, DateTimeOffset moment, Guid? actedFor = null)
     {
-        if (!IsAwaitingSignatureFrom(userId))
+        if (!IsAwaitingSignatureFrom(actedFor ?? userId))
         {
             throw new DomainException(Texts.T("Документ зараз не очікує Вашого підпису."));
         }
@@ -645,6 +668,8 @@ public sealed class Document : AuditableEntity
     /// <param name="check">Who verified the signature when it was received.</param>
     /// <param name="signedFileSha256">The SHA-256 of the document file the signature was verified against: a signature of
     /// a file the document no longer has is never attached.</param>
+    /// <param name="actedFor">The absent participant in whose place the signer signs, with a key of their own, or
+    /// <see langword="null"/>. Whether they may is the caller's rule (<c>RouteActing</c>).</param>
     /// <returns>The created signature.</returns>
     public DocumentSignature AddSignature(
         Guid userId,
@@ -658,12 +683,14 @@ public sealed class Document : AuditableEntity
         DateTimeOffset moment,
         Guid? baseSignatureId,
         SignatureCheck check,
-        string signedFileSha256)
+        string signedFileSha256,
+        Guid? actedFor = null)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(certificate);
 
-        if (!IsAwaitingSignatureFrom(userId))
+        var step = actedFor ?? userId;
+        if (!IsAwaitingSignatureFrom(step))
         {
             throw new DomainException(Texts.T("Документ зараз не очікує Вашого підпису."));
         }
@@ -697,13 +724,14 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Поки Ви підписували, документ підписав інший підписант. Підпишіть останню версію ще раз."));
         }
 
-        var signature = new DocumentSignature(Id, userId, format, packaging, level, keyMedia, file, certificate, signedAt, moment, check, baseSignatureId, File.Sha256);
+        var signature = new DocumentSignature(Id, userId, format, packaging, level, keyMedia, file, certificate, signedAt, moment, check, baseSignatureId, File.Sha256, step == userId ? null : step);
         _signatures.Add(signature);
         EndSigning(userId);
 
         // Touching the root makes concurrent signers collide on the optimistic concurrency token.
         UpdatedAt = moment;
-        StepOf(userId).MarkSigned(moment);
+        StepOf(step).MarkSigned(moment);
+        Settle(step, userId, moment);
         Advance(moment);
         Raise(new DocumentSigningProgressed(Id, userId, DocumentProgressStep.Signed));
         return signature;
@@ -715,14 +743,15 @@ public sealed class Document : AuditableEntity
     /// <param name="userId">The signer's user identifier.</param>
     /// <param name="reason">The reason of the rejection.</param>
     /// <param name="moment">The current moment.</param>
-    public void Reject(Guid userId, string reason, DateTimeOffset moment)
+    /// <param name="actedFor">The absent participant they stand in for, or <see langword="null"/>.</param>
+    public void Reject(Guid userId, string reason, DateTimeOffset moment, Guid? actedFor = null)
     {
-        if (!IsAwaitingSignatureFrom(userId))
+        if (!IsAwaitingSignatureFrom(actedFor ?? userId))
         {
             throw new DomainException(Texts.T("Документ зараз не очікує Вашого рішення."));
         }
 
-        Refuse(userId, reason, moment);
+        Refuse(userId, actedFor ?? userId, reason, moment);
     }
 
     /// <summary>
@@ -731,14 +760,17 @@ public sealed class Document : AuditableEntity
     /// <param name="userId">The approver.</param>
     /// <param name="comment">What they add, if anything.</param>
     /// <param name="moment">The current moment.</param>
-    public void Approve(Guid userId, string? comment, DateTimeOffset moment)
+    /// <param name="actedFor">The absent participant they stand in for, or <see langword="null"/>.</param>
+    public void Approve(Guid userId, string? comment, DateTimeOffset moment, Guid? actedFor = null)
     {
-        if (!IsAwaiting(userId, ParticipantRole.Approve))
+        var step = actedFor ?? userId;
+        if (!IsAwaiting(step, ParticipantRole.Approve))
         {
             throw new DomainException(Texts.T("Документ зараз не очікує Вашого погодження."));
         }
 
-        StepOf(userId).MarkApproved(comment, moment);
+        StepOf(step).MarkApproved(comment, moment);
+        Settle(step, userId, moment);
 
         // Touching the root makes concurrent decisions collide on the optimistic concurrency token, like signatures do.
         UpdatedAt = moment;
@@ -752,14 +784,15 @@ public sealed class Document : AuditableEntity
     /// <param name="userId">The approver.</param>
     /// <param name="reason">The reason.</param>
     /// <param name="moment">The current moment.</param>
-    public void DeclineApproval(Guid userId, string reason, DateTimeOffset moment)
+    /// <param name="actedFor">The absent participant they stand in for, or <see langword="null"/>.</param>
+    public void DeclineApproval(Guid userId, string reason, DateTimeOffset moment, Guid? actedFor = null)
     {
-        if (!IsAwaiting(userId, ParticipantRole.Approve))
+        if (!IsAwaiting(actedFor ?? userId, ParticipantRole.Approve))
         {
             throw new DomainException(Texts.T("Документ зараз не очікує Вашого погодження."));
         }
 
-        Refuse(userId, reason, moment);
+        Refuse(userId, actedFor ?? userId, reason, moment);
     }
 
     /// <summary>
@@ -767,17 +800,120 @@ public sealed class Document : AuditableEntity
     /// </summary>
     /// <param name="userId">The participant.</param>
     /// <param name="moment">The current moment.</param>
-    public void Acknowledge(Guid userId, DateTimeOffset moment)
+    /// <param name="actedFor">The absent participant they stand in for, or <see langword="null"/>.</param>
+    public void Acknowledge(Guid userId, DateTimeOffset moment, Guid? actedFor = null)
     {
-        if (!IsAwaiting(userId, ParticipantRole.Acknowledge))
+        var step = actedFor ?? userId;
+        if (!IsAwaiting(step, ParticipantRole.Acknowledge))
         {
             throw new DomainException(Texts.T("Документ зараз не очікує Вашого ознайомлення."));
         }
 
-        StepOf(userId).MarkAcknowledged(moment);
+        StepOf(step).MarkAcknowledged(moment);
+        Settle(step, userId, moment);
         UpdatedAt = moment;
         Advance(moment);
         Raise(new DocumentSigningProgressed(Id, userId, DocumentProgressStep.Acknowledged));
+    }
+
+    /// <summary>
+    /// Puts on the route the people a reached step addressed to a position or a group leads to; the first of them to act
+    /// does it for all. A person the route names already is not put on it twice: when they have done there what this step
+    /// asks, the step is done, too.
+    /// </summary>
+    /// <param name="addressId">The step (one of <see cref="ReachedAddresses"/>).</param>
+    /// <param name="people">Who holds the position or belongs to the group, and may act in the role.</param>
+    /// <param name="moment">The current moment.</param>
+    /// <returns><see langword="false"/> when nobody can act on the step: the route goes on waiting for it.</returns>
+    public bool Resolve(Guid addressId, IReadOnlyCollection<Guid> people, DateTimeOffset moment)
+    {
+        ArgumentNullException.ThrowIfNull(people);
+        var address = ReachedAddresses.FirstOrDefault(a => a.Id == addressId)
+            ?? throw new InvalidOperationException("The route has not reached this step, or its people are known.");
+        var done = _signers.Exists(s => people.Contains(s.UserId) && s.Role == address.Role && s.Status is SignerStatus.Signed or SignerStatus.Approved or SignerStatus.Acknowledged);
+        var added = done ? [] : people.Distinct().Where(id => !_signers.Exists(s => s.UserId == id)).ToList();
+        if (!done && added.Count == 0 && RouteRules.IsBlocking(address.Role))
+        {
+            return false;
+        }
+
+        address.Resolve(moment);
+        AddAddressees(address, added, moment);
+        UpdatedAt = moment;
+        Advance(moment);
+        return true;
+    }
+
+    /// <summary>
+    /// Tells the author and those who manage documents that nobody can act on a reached step, once until somebody can.
+    /// </summary>
+    /// <param name="addressId">The step.</param>
+    /// <param name="moment">The current moment.</param>
+    public void ReportUnfilled(Guid addressId, DateTimeOffset moment)
+    {
+        var address = _addresses.First(a => a.Id == addressId);
+        if (address.MarkUnfilled(moment))
+        {
+            Raise(new DocumentStepUnfilled(Id, address.Name));
+        }
+    }
+
+    /// <summary>
+    /// Announces that the document waits for other people than before though nobody decided anything.
+    /// </summary>
+    /// <param name="actorId">Who caused it (the author when it happened by itself).</param>
+    public void AnnounceHandover(Guid actorId) => Raise(new DocumentSigningProgressed(Id, actorId, DocumentProgressStep.HandedOver));
+
+    /// <summary>
+    /// Tells people who were asked to act that somebody else did.
+    /// </summary>
+    /// <param name="actorId">Who acted.</param>
+    /// <param name="people">Whom the task was of, too.</param>
+    public void AnnounceTaskDone(Guid actorId, IReadOnlyCollection<Guid> people)
+    {
+        List<Guid> others = [.. people.Where(id => id != actorId).Distinct()];
+        if (others.Count > 0)
+        {
+            Raise(new DocumentTaskTaken(Id, actorId, others));
+        }
+    }
+
+    /// <summary>
+    /// Whether a person's undecided step of a sent route may be given to another one now.
+    /// </summary>
+    /// <param name="fromId">The person asked now.</param>
+    /// <param name="toId">The person to ask instead.</param>
+    /// <param name="moment">The current moment.</param>
+    /// <returns><see langword="false"/> when nothing is awaited of the first, the second is on the route already, or
+    /// somebody is signing at this moment.</returns>
+    public bool CanReassign(Guid fromId, Guid toId, DateTimeOffset moment)
+        => Status == DocumentStatus.InSigning
+            && fromId != toId
+            && _signers.Exists(s => s.UserId == fromId && s.Status == SignerStatus.Pending && RouteRules.IsBlocking(s.Role))
+            && !_signers.Exists(s => s.UserId == toId)
+            && !(SigningTurnUserId is not null && SigningTurnExpiresAt > moment);
+
+    /// <summary>
+    /// Gives a person's undecided step of a sent route to another one. The stage, the role and the deadline stay, and
+    /// nobody who decided already is touched.
+    /// </summary>
+    /// <param name="fromId">The person asked now.</param>
+    /// <param name="toId">The person asked from now on.</param>
+    /// <param name="userId">Who replaces them.</param>
+    /// <param name="moment">The current moment.</param>
+    public void Reassign(Guid fromId, Guid toId, Guid userId, DateTimeOffset moment)
+    {
+        if (!CanReassign(fromId, toId, moment))
+        {
+            throw new DomainException(Texts.T("Цього учасника зараз не можна замінити в маршруті документа."));
+        }
+
+        _signers.First(s => s.UserId == fromId && s.Status == SignerStatus.Pending).Reassign(toId, moment);
+        Withhold([fromId]);
+
+        // Touching the root makes the replacement collide with a decision made at the same moment.
+        UpdatedAt = moment;
+        AnnounceHandover(userId);
     }
 
     /// <summary>
@@ -894,7 +1030,9 @@ public sealed class Document : AuditableEntity
     /// </summary>
     /// <returns>The stage, or <see langword="null"/> when everyone acted.</returns>
     private int? FirstWaitingStage()
-        => _signers.Where(static s => s.Status == SignerStatus.Pending && RouteRules.IsBlocking(s.Role)).Min(static s => (int?)s.Stage);
+        => _signers.Where(static s => s.Status == SignerStatus.Pending && RouteRules.IsBlocking(s.Role)).Select(static s => (int?)s.Stage)
+            .Concat(_addresses.Where(static a => a.ResolvedAt is null && RouteRules.IsBlocking(a.Role)).Select(static a => (int?)a.Stage))
+            .Min();
 
     /// <summary>
     /// The step of a participant the document waits for (a person is on a route once).
@@ -921,7 +1059,8 @@ public sealed class Document : AuditableEntity
             step.Open(moment);
         }
 
-        if (current is null)
+        // The people who are only told of the document may be found after the route has come to its end.
+        if (current is null && Status == DocumentStatus.InSigning)
         {
             Status = _signers.Exists(static s => s.Role == ParticipantRole.Sign) ? DocumentStatus.Signed : DocumentStatus.Approved;
             CompletedAt = moment;
@@ -929,14 +1068,113 @@ public sealed class Document : AuditableEntity
     }
 
     /// <summary>
+    /// Ends what others were asked besides whoever acted: the rest of a group, and the participant whose substitute did.
+    /// </summary>
+    /// <param name="stepUserId">The participant whose step is decided.</param>
+    /// <param name="actorId">Who decided it.</param>
+    /// <param name="moment">The current moment.</param>
+    private void Settle(Guid stepUserId, Guid actorId, DateTimeOffset moment)
+    {
+        var step = _signers.First(s => s.UserId == stepUserId);
+        step.TakeActor(actorId);
+        var others = step.AddressId is { } address ? _signers.Where(s => s.AddressId == address && s.Status == SignerStatus.Pending).ToList() : [];
+        others.ForEach(s => s.Supersede(actorId, moment));
+        AnnounceTaskDone(actorId, [stepUserId, .. others.Select(static s => s.UserId)]);
+    }
+
+    /// <summary>
+    /// Writes the steps of a new route. A signature made on a step the new route addresses to the same position or group
+    /// keeps its signer on it.
+    /// </summary>
+    /// <param name="steps">The steps.</param>
+    /// <param name="moment">The current moment.</param>
+    private void LayRoute(List<RouteStep> steps, DateTimeOffset moment)
+    {
+        var admitted = _signers.Where(static s => s.AddressId is null).ToDictionary(static s => s.UserId, static s => s.AdmittedAt);
+        var signed = _signers
+            .Where(s => s.AddressId is not null && s.Role == ParticipantRole.Sign && _signatures.Exists(x => x.StepUserId == s.UserId))
+            .Select(s => (s.UserId, _addresses.First(a => a.Id == s.AddressId).Address))
+            .ToList();
+        _signers.Clear();
+        _addresses.Clear();
+        foreach (var step in steps)
+        {
+            if (step.Address is null)
+            {
+                _signers.Add(new DocumentSigner(Id, step, admitted.GetValueOrDefault(step.UserId, moment)));
+            }
+            else
+            {
+                _addresses.Add(new DocumentRouteAddress(Id, step));
+            }
+        }
+
+        foreach (var address in _addresses.Where(static a => a.Role == ParticipantRole.Sign))
+        {
+            List<Guid> kept = [.. signed.Where(s => s.Address == address.Address && !_signers.Exists(x => x.UserId == s.UserId)).Select(static s => s.UserId)];
+            if (kept.Count > 0)
+            {
+                address.Resolve(moment);
+                AddAddressees(address, kept, moment);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Puts people on the route for a step addressed to a position or a group, after everybody it holds.
+    /// </summary>
+    /// <param name="address">The step.</param>
+    /// <param name="people">The people.</param>
+    /// <param name="moment">When they are admitted.</param>
+    private void AddAddressees(DocumentRouteAddress address, IEnumerable<Guid> people, DateTimeOffset moment)
+    {
+        var order = Math.Max(_signers.Max(static s => (int?)s.Order) ?? 0, _addresses.Max(static a => a.Order));
+        foreach (var person in people)
+        {
+            order++;
+            _signers.Add(new DocumentSigner(Id, new RouteStep(person, address.Role, address.Stage, order, address.DaysLimit), moment, address.Id));
+        }
+    }
+
+    /// <summary>
+    /// Takes off the route whoever a position or a group led to, but for those whose signatures stand: the next sending
+    /// finds the people anew.
+    /// </summary>
+    private void ForgetAddressees()
+    {
+        _signers.RemoveAll(s => s.AddressId is not null && !(s.Role == ParticipantRole.Sign && _signatures.Exists(x => x.StepUserId == s.UserId)));
+        foreach (var address in _addresses.Where(a => !_signers.Exists(s => s.AddressId == a.Id)))
+        {
+            address.Reset();
+        }
+    }
+
+    /// <summary>
+    /// Whoever is taken off the route keeps no word of the document in what told them of it (audit OBJ-07).
+    /// </summary>
+    /// <param name="previous">Who was on the route before the change.</param>
+    private void Withhold(IEnumerable<Guid> previous)
+    {
+        var withheld = previous.Except(_signers.Select(static s => s.UserId)).Where(id => id != AuthorId).ToList();
+        if (withheld.Count > 0)
+        {
+            Raise(new ItemWithheld(Id, withheld));
+        }
+    }
+
+    /// <summary>
     /// Stops the route on a participant's refusal.
     /// </summary>
     /// <param name="userId">Who refuses.</param>
+    /// <param name="stepUserId">The participant whose step it is.</param>
     /// <param name="reason">The reason.</param>
     /// <param name="moment">The current moment.</param>
-    private void Refuse(Guid userId, string reason, DateTimeOffset moment)
+    private void Refuse(Guid userId, Guid stepUserId, string reason, DateTimeOffset moment)
     {
-        StepOf(userId).MarkRejected(reason, moment);
+        var refused = StepOf(stepUserId);
+        refused.MarkRejected(reason, moment);
+        refused.TakeActor(userId);
+        AnnounceTaskDone(userId, [stepUserId, .. _signers.Where(s => refused.AddressId is not null && s.AddressId == refused.AddressId).Select(static s => s.UserId)]);
         EndSigning(userId);
         UpdatedAt = moment;
         Status = DocumentStatus.Rejected;

@@ -38,7 +38,8 @@ public static class RouteRules
             number++;
             foreach (var participant in stage.Participants)
             {
-                steps.Add(new RouteStep(participant.UserId, participant.Role, number, steps.Count + 1, stage.DaysLimit));
+                var person = participant.Address is null ? participant.UserId : Guid.Empty;
+                steps.Add(new RouteStep(person, participant.Role, number, steps.Count + 1, stage.DaysLimit, participant.Address));
             }
         }
 
@@ -57,11 +58,29 @@ public static class RouteRules
             throw new DomainException(Texts.T("Строк етапу має бути від 1 до {0} днів.", DeadlineRules.MaxDays));
         }
 
-        if (steps.DistinctBy(static s => s.UserId).Count() != steps.Count)
+        if (steps.Exists(static s => s.Address is { } address && !IsWhole(address)))
+        {
+            throw new DomainException(Texts.T("Оберіть посаду або групу для кожного етапу, який адресовано не людині."));
+        }
+
+        if (steps.DistinctBy(static s => (s.UserId, s.Address)).Count() != steps.Count)
         {
             throw new DomainException(Texts.T("Кожного учасника можна додати до маршруту лише один раз."));
         }
 
         return steps;
     }
+
+    /// <summary>
+    /// Whether an address names all it needs: a position its unit and role, a group itself.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns><see langword="true"/> when it does.</returns>
+    private static bool IsWhole(RouteAddress address)
+        => address.SourceId != Guid.Empty && address.Kind switch
+        {
+            RouteSourceKind.Position => address.RoleId is not null,
+            RouteSourceKind.Group => address.RoleId is null,
+            _ => false,
+        };
 }

@@ -207,15 +207,14 @@ internal sealed class DocumentRegister(
     /// <returns>The restricted query.</returns>
     private IQueryable<Document> InScope(IQueryable<Document> documents, ListDocumentsQuery request, Guid me)
     {
+        // What a substitute did in another's place is theirs here, and not the absent person's.
+        var awaited = visibility.AwaitedStepsOf(me).Select(static s => s.DocumentId);
         documents = request.Scope switch
         {
-            DocumentScope.AwaitingMe => documents.Where(d =>
-                d.Status == DocumentStatus.InSigning
-                && d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Pending && s.Role != ParticipantRole.Inform
-                    && !d.Signers.Any(o => o.Status == SignerStatus.Pending && o.Role != ParticipantRole.Inform && o.Stage < s.Stage))),
+            DocumentScope.AwaitingMe => documents.Where(d => awaited.Contains(d.Id)),
             DocumentScope.Authored => documents.Where(d => d.AuthorId == me),
-            DocumentScope.Involved => documents.Where(d => d.Signers.Any(s => s.UserId == me)),
-            DocumentScope.SignedByMe => documents.Where(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed)),
+            DocumentScope.Involved => documents.Where(d => d.Signers.Any(s => s.UserId == me || (s.ActedById == me && s.Status != SignerStatus.Superseded))),
+            DocumentScope.SignedByMe => documents.Where(d => d.Signers.Any(s => (s.ActedById ?? s.UserId) == me && s.Status == SignerStatus.Signed)),
             DocumentScope.Archive => documents.Where(static d => d.Status == DocumentStatus.Archived),
             _ => documents,
         };
@@ -235,7 +234,7 @@ internal sealed class DocumentRegister(
         if (request.SignedThisMonth == true)
         {
             var monthStart = KyivTime.StartOfMonth(timeProvider.GetUtcNow());
-            documents = documents.Where(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart));
+            documents = documents.Where(d => d.Signers.Any(s => (s.ActedById ?? s.UserId) == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart));
         }
 
         return documents;

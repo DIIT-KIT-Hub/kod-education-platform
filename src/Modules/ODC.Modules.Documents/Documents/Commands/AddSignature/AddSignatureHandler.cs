@@ -30,6 +30,8 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// <param name="files">What becomes of an unsaved signature file.</param>
 /// <param name="verifier">Verifies the signature file against the document.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
+/// <param name="acting">Whose step the person signs: the key, the certificate and the number are always their own.</param>
+/// <param name="addressing">Finds the people of the steps the route reaches.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="checks">The server's lane of the signatures.</param>
 /// <param name="taxNumbers">The taxpayer number the signer signs under (confirmed by this account).</param>
@@ -41,6 +43,8 @@ internal sealed class AddSignatureHandler(
     DocumentFiles files,
     ISignatureVerifier verifier,
     DocumentService desk,
+    RouteActing acting,
+    RouteAddressing addressing,
     IAuditLogger audit,
     DocumentSignatureChecks checks,
     SignerTaxNumbers taxNumbers,
@@ -85,7 +89,7 @@ internal sealed class AddSignatureHandler(
             return DocumentService.NotFound();
         }
 
-        if (!document.IsAwaitingSignatureFrom(me))
+        if (await acting.FindAsync(document, me, ParticipantRole.Sign, cancellationToken) is not { } step)
         {
             return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
         }
@@ -182,8 +186,10 @@ internal sealed class AddSignatureHandler(
                     try
                     {
                         var file = new StoredFile(SignedFileName.For(signedFile.FileName, command.Format), contentType, blob.Size, blob.Sha256, blob.StorageKey);
-                        var signature = document.AddSignature(me, command.Format, command.Packaging, level, command.KeyMedia, file, certificate, signedAt, now, command.BaseSignatureId, check, signedFile.Sha256);
-                        audit.Add(AuditActions.DocumentSigned, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {command.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}");
+                        var signature = document.AddSignature(me, command.Format, command.Packaging, level, command.KeyMedia, file, certificate, signedAt, now, command.BaseSignatureId, check, signedFile.Sha256, step.ActedFor);
+                        await acting.TellSubstitutesAsync(document, me, step, cancellationToken);
+                        _ = await addressing.OpenAsync(document, now, cancellationToken);
+                        audit.Add(AuditActions.DocumentSigned, nameof(Document), document.Id.ToString(), step.Describe($"{document.RegistrationNumber}: {command.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}"));
                         await db.SaveChangesAsync(cancellationToken);
                         return signature.Id;
                     }
@@ -205,6 +211,14 @@ internal sealed class AddSignatureHandler(
                     {
                         return refusal;
                     }
+
+                    // The absence may have ended, or the absent signer come to the document themselves.
+                    if (await acting.FindAsync(document, me, ParticipantRole.Sign, cancellationToken) is not { } again)
+                    {
+                        return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
+                    }
+
+                    step = again;
                 }
             });
 
