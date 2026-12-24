@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Paging;
+using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Results;
 
@@ -35,7 +36,7 @@ internal sealed class ListDocumentsHandler(ICurrentUser currentUser, DocumentReg
         var withheld = found.Value.Withheld;
 
         // The counts of the participants are read for the page's rows only.
-        return await found.Value.Documents.ToPagedResultAsync(
+        var page = await found.Value.Documents.ToPagedResultAsync(
             rows => rows.Select(d => new DocumentListItemDto(
                 d.Id,
                 d.RegistrationNumber,
@@ -52,9 +53,26 @@ internal sealed class ListDocumentsHandler(ICurrentUser currentUser, DocumentReg
                         && !d.Signers.Any(o => o.Status == SignerStatus.Pending && o.Role != ParticipantRole.Inform && o.Stage < s.Stage))
                     .Select(static s => (ParticipantRole?)s.Role)
                     .FirstOrDefault(),
+                false,
+                d.SubmittedAt,
                 d.Author.PhotoId,
                 d.ArchivedFrom)),
             request,
             cancellationToken);
+
+        // The permissions are those of the request, known without a query: the rows are completed in memory.
+        return page with { Items = [.. page.Items.Select(item => item with { CanAct = MayAct(item.AwaitedRole) })] };
     }
+
+    /// <summary>
+    /// Whether the current user holds the permission that what is asked of them needs (the same as the card's actions).
+    /// </summary>
+    /// <param name="awaited">What a document waits for from them, or <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when they may do it.</returns>
+    private bool MayAct(ParticipantRole? awaited) => awaited switch
+    {
+        ParticipantRole.Sign => currentUser.Has(Permissions.Documents.Sign),
+        ParticipantRole.Approve or ParticipantRole.Acknowledge => currentUser.Has(Permissions.Documents.View),
+        _ => false,
+    };
 }
