@@ -33,9 +33,15 @@ public sealed class AnonymousFailureTests : IAsyncLifetime
     private readonly ErrorLog _errors = new();
 
     /// <summary>
-    /// The client; it follows no redirect.
+    /// The client; it follows no redirect, and a request that asks before it sends its body waits for the answer far
+    /// longer than a loaded build server needs (the default second would send the body anyway).
     /// </summary>
-    private readonly HttpClient _client = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false });
+    private readonly HttpClient _client = new(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        UseProxy = false,
+        Expect100ContinueTimeout = TimeSpan.FromSeconds(30),
+    });
 
     /// <summary>
     /// The site.
@@ -109,8 +115,13 @@ public sealed class AnonymousFailureTests : IAsyncLifetime
     [InlineData(false)]
     public async Task A_report_that_is_too_large_is_refused_without_an_error(bool chunked)
     {
-        using var refused = await ReportAsync(new string('x', CspReports.MaxLength + 1), "application/csp-report", chunked);
-        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, refused.StatusCode);
+        var refused = await RefusedReportAsync(new string('x', CspReports.MaxLength + 1), "application/csp-report", chunked);
+        Assert.True(refused is null or HttpStatusCode.RequestEntityTooLarge, $"The answer was {refused}");
+        if (!chunked)
+        {
+            // Its length is told in advance and the client asked before sending, so nothing was cut off.
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, refused);
+        }
 
         using var accepted = await ReportAsync("[]", "application/reports+json", chunked);
         Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
@@ -145,6 +156,31 @@ public sealed class AnonymousFailureTests : IAsyncLifetime
         using var request = new HttpRequestMessage(HttpMethod.Post, SecurityHeadersMiddleware.ReportPath) { Content = new StringContent(body, Encoding.UTF8, mediaType) };
         request.Headers.TransferEncodingChunked = chunked;
         return await _client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Sends a report the server must refuse. The client asks before it sends the body (`Expect: 100-continue`): the
+    /// server refuses a body that is too large without reading it and ends the connection, and a client still sending
+    /// then may meet a connection that was reset instead of the answer (on Linux; a proxy in front lingers for it).
+    /// </summary>
+    /// <param name="body">The body.</param>
+    /// <param name="mediaType">Its media type.</param>
+    /// <param name="chunked">Whether its length is not told in advance.</param>
+    /// <returns>The status of the answer; null when the server ended the connection before the answer was read.</returns>
+    private async Task<HttpStatusCode?> RefusedReportAsync(string body, string mediaType, bool chunked)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, SecurityHeadersMiddleware.ReportPath) { Content = new StringContent(body, Encoding.UTF8, mediaType) };
+        request.Headers.TransferEncodingChunked = chunked;
+        request.Headers.ExpectContinue = true;
+        try
+        {
+            using var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+            return response.StatusCode;
+        }
+        catch (HttpRequestException) when (chunked)
+        {
+            return null;
+        }
     }
 
     /// <summary>
