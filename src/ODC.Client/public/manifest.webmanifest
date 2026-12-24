@@ -1,0 +1,19 @@
+{
+    "id": "/",
+    "name": "КОД — Кабінет організаційних документів",
+    "short_name": "КОД",
+    "lang": "uk",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "theme_color": "#f5f5f5",
+    "background_color": "#f5f5f5",
+    "icons": [
+        {
+            "src": "/favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}

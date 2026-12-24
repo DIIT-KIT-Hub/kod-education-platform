@@ -31,6 +31,24 @@ public sealed class ClientFilesTests(OdcApplication app)
     }
 
     /// <summary>
+    /// The manifest that lets a browser install the cabinet is served under its own type, and the policy of the site lets
+    /// the page load it.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task The_install_manifest_is_served_as_a_manifest()
+    {
+        app.RequireServer();
+        using var client = app.CreateApiClient();
+
+        using var manifest = await client.GetAsync("/manifest.webmanifest");
+
+        Assert.Equal(HttpStatusCode.OK, manifest.StatusCode);
+        Assert.Equal("application/manifest+json", manifest.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("manifest-src 'self'", Assert.Single(manifest.Headers.GetValues("Content-Security-Policy")), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The page itself keeps its policy: the viewer needs nothing of it.
     /// </summary>
     /// <returns>A task.</returns>
