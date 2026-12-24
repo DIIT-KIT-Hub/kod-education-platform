@@ -13,8 +13,9 @@ namespace ODC.Modules.Notifications.Delivery.Queries.GetNotificationSettings;
 /// </summary>
 /// <param name="accounts">The accounts with their preferences.</param>
 /// <param name="emails">Whether the server sends e-mails.</param>
+/// <param name="channels">Which other channels the server can use.</param>
 /// <param name="currentUser">The person.</param>
-internal sealed class GetNotificationSettingsHandler(DeliveryRecipients accounts, IEmailOutbox emails, ICurrentUser currentUser)
+internal sealed class GetNotificationSettingsHandler(DeliveryRecipients accounts, IEmailOutbox emails, IEnumerable<INotificationChannel> channels, ICurrentUser currentUser)
     : IRequestHandler<GetNotificationSettingsQuery, Result<NotificationSettingsDto>>
 {
     /// <inheritdoc />
@@ -35,6 +36,24 @@ internal sealed class GetNotificationSettingsHandler(DeliveryRecipients accounts
             chosen.EmailModeOf(NotificationCategory.News),
             chosen.EmailModeOf(NotificationCategory.Requests),
             account.EmailConfirmed,
-            emails.IsEnabled);
+            emails.IsEnabled,
+            Describe(NotificationChannel.Push, chosen.PushConnected, chosen.PushModeOf),
+            Describe(NotificationChannel.Telegram, chosen.TelegramConnected, chosen.TelegramModeOf));
     }
+
+    /// <summary>
+    /// Describes a channel other than e-mail.
+    /// </summary>
+    /// <param name="channel">The channel.</param>
+    /// <param name="connected">Whether the person connected it.</param>
+    /// <param name="modeOf">The chosen mode of a category.</param>
+    /// <returns>The settings of the channel.</returns>
+    private ChannelSettingsDto Describe(NotificationChannel channel, bool connected, Func<NotificationCategory, DeliveryMode> modeOf) => new(
+        channels.Any(c => c.Channel == channel && c.IsEnabled),
+        connected,
+        modeOf(NotificationCategory.DocumentsAction) == DeliveryMode.Immediately,
+        modeOf(NotificationCategory.DocumentsProgress) == DeliveryMode.Immediately,
+        modeOf(NotificationCategory.Chats) == DeliveryMode.Immediately,
+        modeOf(NotificationCategory.News) == DeliveryMode.Immediately,
+        modeOf(NotificationCategory.Requests) == DeliveryMode.Immediately);
 }

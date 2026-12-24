@@ -38,5 +38,10 @@ internal static class DeliveryData
         /// Gets the immediate e-mails queued lately.
         /// </summary>
         public DbSet<SentNotificationEmail> SentNotificationEmails => db.Set<SentNotificationEmail>();
+
+        /// <summary>
+        /// Gets the messages of the other channels sent lately.
+        /// </summary>
+        public DbSet<SentChannelMessage> SentChannelMessages => db.Set<SentChannelMessage>();
     }
 }

@@ -3,6 +3,7 @@ using ODC.Modules.Notifications.Notifications.Commands.DeleteReadNotifications;
 using ODC.Modules.Notifications.Notifications.Commands.MarkAllNotificationsRead;
 using ODC.Modules.Notifications.Notifications.Commands.MarkNotificationRead;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
+using ODC.Modules.Notifications.Notifications.Queries.GetNotification;
 using ODC.Modules.Notifications.Notifications.Queries.ListNotifications;
 using ODC.Platform.Endpoints;
 
@@ -22,6 +23,7 @@ internal static class NotificationsEndpoints
             .WithTags("Notifications")
             .MapEndpoint<ListNotificationsEndpoint>()
             .MapEndpoint<CountUnreadNotificationsEndpoint>()
+            .MapEndpoint<GetNotificationEndpoint>()
             .MapEndpoint<MarkNotificationReadEndpoint>()
             .MapEndpoint<MarkAllNotificationsReadEndpoint>()
             .MapEndpoint<DeleteNotificationEndpoint>()

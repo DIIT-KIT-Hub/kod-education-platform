@@ -5,7 +5,8 @@ namespace ODC.Modules.Notifications.Delivery.Services;
 
 /// <summary>
 /// Every <see cref="Period"/> sends the daily digests whose hour has come (<see cref="NotificationDigests"/>): a server that was
-/// down at that hour sends them when it is back the same day. It also deletes the old records of the immediate e-mails.
+/// down at that hour sends them when it is back the same day. It also deletes the old records of the immediate e-mails and
+/// of the messages of the other channels.
 /// </summary>
 /// <param name="scopes">Creates the scope of a round.</param>
 /// <param name="time">The clock.</param>
@@ -34,6 +35,7 @@ internal sealed partial class NotificationDigestService(IServiceScopeFactory sco
         var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
         var old = time.GetUtcNow() - EmailsKept;
         await master.SentNotificationEmails.Where(e => e.QueuedAt < old).OrderBy(static e => e.QueuedAt).ExecuteDeleteInBatchesAsync(BatchedDeletes.DefaultSize, cancellationToken);
+        await master.SentChannelMessages.Where(m => m.SentAt < old).OrderBy(static m => m.SentAt).ExecuteDeleteInBatchesAsync(BatchedDeletes.DefaultSize, cancellationToken);
         return await scope.ServiceProvider.GetRequiredService<NotificationDigests>().RunAsync(cancellationToken);
     }
 

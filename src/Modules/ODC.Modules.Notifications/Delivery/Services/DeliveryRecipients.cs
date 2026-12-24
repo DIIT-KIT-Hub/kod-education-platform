@@ -12,7 +12,7 @@ namespace ODC.Modules.Notifications.Delivery.Services;
 internal sealed class DeliveryRecipients(MasterDbContext master, DeliveryPreferenceStore preferences)
 {
     /// <summary>
-    /// Reads accounts (three reads, whatever their number).
+    /// Reads accounts (five reads, whatever their number).
     /// </summary>
     /// <param name="userIds">The accounts.</param>
     /// <param name="cancellationToken">The cancellation token.</param>

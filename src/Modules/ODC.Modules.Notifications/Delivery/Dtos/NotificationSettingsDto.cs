@@ -14,6 +14,8 @@ namespace ODC.Modules.Notifications.Delivery.Dtos;
 /// <param name="Requests">Requests to the support.</param>
 /// <param name="EmailConfirmed">Whether the owner proved the address: until then nothing is sent to it.</param>
 /// <param name="EmailAvailable">Whether the server sends e-mails.</param>
+/// <param name="Push">The notifications of the person's browsers.</param>
+/// <param name="Telegram">The messages of the cabinet's bot in Telegram.</param>
 public sealed record NotificationSettingsDto(
     bool EmailEnabled,
     int DigestHour,
@@ -23,4 +25,6 @@ public sealed record NotificationSettingsDto(
     DeliveryMode News,
     DeliveryMode Requests,
     bool EmailConfirmed,
-    bool EmailAvailable);
+    bool EmailAvailable,
+    ChannelSettingsDto Push,
+    ChannelSettingsDto Telegram);

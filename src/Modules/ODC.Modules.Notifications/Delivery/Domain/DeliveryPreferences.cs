@@ -2,7 +2,7 @@ namespace ODC.Modules.Notifications.Delivery.Domain;
 
 /// <summary>
 /// How a person wants to be told outside the cabinet, with the defaults in place of what they never chose. A further channel
-/// adds its switch and its modes here.
+/// adds its switch and its modes here: that of the push and of Telegram is whether the person connected them.
 /// </summary>
 internal sealed record DeliveryPreferences
 {
@@ -32,6 +32,26 @@ internal sealed record DeliveryPreferences
     public IReadOnlyDictionary<NotificationCategory, DeliveryMode> Email { get; init; } = new Dictionary<NotificationCategory, DeliveryMode>();
 
     /// <summary>
+    /// Gets a value indicating whether the person turned the notifications on in a browser.
+    /// </summary>
+    public bool PushConnected { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the person linked a Telegram chat.
+    /// </summary>
+    public bool TelegramConnected { get; init; }
+
+    /// <summary>
+    /// Gets what the person chose for the browsers; a category left out has its default.
+    /// </summary>
+    public IReadOnlyDictionary<NotificationCategory, DeliveryMode> Push { get; init; } = new Dictionary<NotificationCategory, DeliveryMode>();
+
+    /// <summary>
+    /// Gets what the person chose for Telegram; a category left out has its default.
+    /// </summary>
+    public IReadOnlyDictionary<NotificationCategory, DeliveryMode> Telegram { get; init; } = new Dictionary<NotificationCategory, DeliveryMode>();
+
+    /// <summary>
     /// The mode of a category until the person chooses one: what waits for them comes at once, what only informs them once a
     /// day, conversations not at all.
     /// </summary>
@@ -45,6 +65,15 @@ internal sealed record DeliveryPreferences
     };
 
     /// <summary>
+    /// The mode of a category for a connected channel other than e-mail until the person chooses one: what asks something of
+    /// them comes at once, the rest never (such a channel has no digest).
+    /// </summary>
+    /// <param name="category">The category.</param>
+    /// <returns>The mode.</returns>
+    public static DeliveryMode DefaultMessageModeOf(NotificationCategory category)
+        => category is NotificationCategory.DocumentsAction or NotificationCategory.Requests ? DeliveryMode.Immediately : DeliveryMode.Off;
+
+    /// <summary>
     /// The chosen mode of a category for the e-mails, whatever the master switch says.
     /// </summary>
     /// <param name="category">The category.</param>
@@ -53,11 +82,32 @@ internal sealed record DeliveryPreferences
         => Email.TryGetValue(category, out var mode) ? mode : DefaultModeOf(category);
 
     /// <summary>
+    /// The chosen mode of a category for the browsers, connected or not.
+    /// </summary>
+    /// <param name="category">The category.</param>
+    /// <returns>The mode.</returns>
+    public DeliveryMode PushModeOf(NotificationCategory category)
+        => Push.TryGetValue(category, out var mode) ? mode : DefaultMessageModeOf(category);
+
+    /// <summary>
+    /// The chosen mode of a category for Telegram, connected or not.
+    /// </summary>
+    /// <param name="category">The category.</param>
+    /// <returns>The mode.</returns>
+    public DeliveryMode TelegramModeOf(NotificationCategory category)
+        => Telegram.TryGetValue(category, out var mode) ? mode : DefaultMessageModeOf(category);
+
+    /// <summary>
     /// What a channel does with a category.
     /// </summary>
     /// <param name="channel">The channel.</param>
     /// <param name="category">The category.</param>
-    /// <returns>The mode; <see cref="DeliveryMode.Off"/> while the channel is switched off.</returns>
-    public DeliveryMode ModeOf(NotificationChannel channel, NotificationCategory category)
-        => channel == NotificationChannel.Email && EmailEnabled ? EmailModeOf(category) : DeliveryMode.Off;
+    /// <returns>The mode; <see cref="DeliveryMode.Off"/> while the channel is switched off or not connected.</returns>
+    public DeliveryMode ModeOf(NotificationChannel channel, NotificationCategory category) => channel switch
+    {
+        NotificationChannel.Email when EmailEnabled => EmailModeOf(category),
+        NotificationChannel.Push when PushConnected => PushModeOf(category),
+        NotificationChannel.Telegram when TelegramConnected => TelegramModeOf(category),
+        _ => DeliveryMode.Off,
+    };
 }
