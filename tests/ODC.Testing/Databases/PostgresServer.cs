@@ -158,6 +158,16 @@ public sealed class PostgresServer : IAsyncLifetime
     public sealed class Lease : IAsyncDisposable
     {
         /// <summary>
+        /// Brings the document types back to the built-in ones as the model seeds them: unlike the other seeded tables, an
+        /// organization adds rows of its own there and changes the seeded ones. The braces of the template are put in by the
+        /// server, since EF Core reads those of a statement as its parameters.
+        /// </summary>
+        private const string BuiltInTypesOnly =
+            "DELETE FROM document_types WHERE NOT is_built_in;"
+            + "UPDATE document_types SET description = NULL, is_active = TRUE, number_template = translate('(yyyy)/(n)', '()', chr(123) || chr(125)), has_own_numbers = FALSE, default_route_id = NULL, fields = '[]' "
+            + "WHERE NOT is_active OR has_own_numbers OR description IS NOT NULL OR number_template <> translate('(yyyy)/(n)', '()', chr(123) || chr(125)) OR default_route_id IS NOT NULL OR fields <> '[]';";
+
+        /// <summary>
         /// The session that holds the slot's lock (on the server's <c>postgres</c> database, outside every pool).
         /// </summary>
         private readonly NpgsqlConnection _lock;
@@ -185,7 +195,7 @@ public sealed class PostgresServer : IAsyncLifetime
             using var master = new MasterDbContext(MasterOptions);
             MasterReset = DeleteAll(DependantsFirst(master.GetService<IDesignTimeModel>().Model));
             using var organization = new OrganizationDbContext(OrganizationOptions);
-            OrganizationReset = DeleteAll(DependantsFirst(organization.GetService<IDesignTimeModel>().Model));
+            OrganizationReset = DeleteAll(DependantsFirst(organization.GetService<IDesignTimeModel>().Model)) + BuiltInTypesOnly;
         }
 
         /// <summary>

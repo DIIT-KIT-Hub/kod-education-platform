@@ -33,6 +33,10 @@ using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Comments.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Links.Domain;
+using ODC.Modules.Documents.Documents.Links.Dtos;
+using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.SavedRoutes.Dtos;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
 using ODC.Modules.Identity.Auth.Queries.GetAuthContext;
@@ -246,7 +250,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         await RefusedAsync("document", "POST", "/api/v1/documents", Refusal.Invalid(NotAuthorsUnit), () => director.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
-            [("Title", "Чужий підрозділ"), ("Kind", nameof(DocumentKind.Memo)), ("OrganizationUnitId", fund.UnitId.ToString()), ("Submit", "false")],
+            [("Title", "Чужий підрозділ"), ("TypeId", BuiltInDocumentTypes.Memo.ToString()), ("OrganizationUnitId", fund.UnitId.ToString()), ("Submit", "false")],
             UploadedFile.Text("file", "document.txt", "Текст")));
 
         // A unit placed under a unit of the fund.
@@ -322,7 +326,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         await RefusedAsync("guest: a document in a unit of the fund", clerk, "/o/FUND", "POST", "/api/v1/documents", Refusal.Invalid(NotAuthorsUnit), () => clerk.SendFormAsync(
             HttpMethod.Post,
             "/o/FUND/api/v1/documents",
-            [("Title", "Документ гостя"), ("Kind", nameof(DocumentKind.Memo)), ("OrganizationUnitId", fund.UnitId.ToString()), ("Submit", "false")],
+            [("Title", "Документ гостя"), ("TypeId", BuiltInDocumentTypes.Memo.ToString()), ("OrganizationUnitId", fund.UnitId.ToString()), ("Submit", "false")],
             UploadedFile.Text("file", "document.txt", "Текст")));
         await RefusedAsync("guest: a unit under a unit of the fund", clerk, "/o/FUND", "POST", "/api/v1/organization-units", Refusal.OutsideScope, () => clerk.PostAsync("/o/FUND/api/v1/organization-units", new UnitFormDto($"G{Guid.NewGuid():N}"[..8], "Гілка гостя", null, fund.UnitTypeId, fund.UnitId, 0, true)));
         await RefusedAsync("guest: the people of a unit of the fund", clerk, "/o/FUND", "GET", "/api/v1/users", Refusal.PermissionRequired, () => clerk.GetAsync($"/o/FUND/api/v1/users?UnitId={fund.UnitId}&PageSize=100"));
@@ -920,6 +924,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("documents", "id") => fund.DocumentId.ToString(),
             ("documents", "signatureId") => Guid.NewGuid().ToString(),
             ("documents", "commentId") => Guid.NewGuid().ToString(),
+            ("documents", "linkId") => fund.LinkId.ToString(),
+            ("document-types", "id") => fund.DocumentTypeId.ToString(),
             ("saved-routes", "id") => fund.SavedRouteId.ToString(),
             ("chats", "id") => fund.ChatId.ToString(),
             ("chats", "messageId") => fund.MessageId.ToString(),
@@ -969,7 +975,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         return (method, route) switch
         {
             ("PUT", "/api/v1/documents/{id}") => Form(
-                [("Title", Taken), ("Kind", nameof(DocumentKind.Order)), ("OrganizationUnitId", fund.UnitId.ToString()), ("Stages[0].Participants[0].UserId", fund.EmployeeId.ToString()), ("Stages[0].Participants[0].Role", nameof(ParticipantRole.Sign)), ("Submit", "true")],
+                [("Title", Taken), ("TypeId", BuiltInDocumentTypes.Order.ToString()), ("OrganizationUnitId", fund.UnitId.ToString()), ("Stages[0].Participants[0].UserId", fund.EmployeeId.ToString()), ("Stages[0].Participants[0].Role", nameof(ParticipantRole.Sign)), ("Submit", "true")],
                 new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
             ("PUT", "/api/v1/documents/{id}/status") => Json(new DocumentStatusRequestDto(DocumentStatus.Archived)),
             ("POST", "/api/v1/documents/{id}/rejections") => Json(new RejectionRequestDto(Taken)),
@@ -978,6 +984,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/documents/{id}/acknowledgement") => Json(new AcknowledgementRequestDto(DateTimeOffset.UnixEpoch)),
             ("POST", "/api/v1/documents/{id}/comments") => Json(new DocumentCommentRequestDto(Taken)),
             ("PUT", "/api/v1/documents/{id}/comments/{commentId}") => Json(new DocumentCommentRequestDto(Taken)),
+            ("POST", "/api/v1/documents/{id}/links") => Json(new DocumentLinkRequestDto(fund.DocumentId, DocumentLinkKind.Related)),
+            ("PUT", "/api/v1/document-types/{id}") => Json(new DocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null)),
             ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)])),
             ("POST", "/api/v1/documents/{id}/signatures") => Form(
                 [("Format", nameof(SignatureFormat.CAdES)), ("Packaging", nameof(SignaturePackaging.Detached)), ("KeyMedia", nameof(KeyMediaType.File))],
@@ -1107,7 +1115,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
     /// <summary>
     /// Creates the fund's work: a document of its head for its employee to sign (and with it the employee's
-    /// notification), a shared signing route, a chat of the two with a message, an
+    /// notification), a shared signing route, a document type of the fund's own, a link between two documents, a chat of the two with a message, an
     /// image of a news editor in no article yet, a request of the employee to the support, and finds a unit and the employee.
     /// </summary>
     /// <returns>The identifiers.</returns>
@@ -1119,6 +1127,13 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var employeeId = employee.Context!.User!.Id;
         var document = await DocumentRegistry.SubmitAsync(head, SecretDocument, SecretDocument, employeeId);
         var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto($"Маршрут фонду {Guid.NewGuid():N}", true, null, null, null, [SignedBy(employeeId)]));
+        var documentType = await head.PostAsync<CreatedIdDto>("/api/v1/document-types", new DocumentTypeRequestDto($"F{Guid.NewGuid():N}"[..12], $"Вид фонду {Guid.NewGuid():N}", null, 500, true, null, false, null, null));
+        using var drafted = await head.SendFormAsync(
+            HttpMethod.Post,
+            "/api/v1/documents",
+            [("Title", "Чернетка фонду"), ("TypeId", documentType.Id.ToString()), ("OrganizationUnitId", (await head.GetAsync<List<UnitOptionDto>>("/api/v1/documents/author-units"))[0].Id.ToString()), ("Submit", "false")],
+            UploadedFile.Text("file", "draft.txt", "Чернетка"));
+        var link = await head.PostAsync<CreatedIdDto>($"/api/v1/documents/{(await ApiClient.ReadAsync<CreatedIdDto>(drafted)).Id}/links", new DocumentLinkRequestDto(document, DocumentLinkKind.Related));
         var chat = await head.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(employeeId));
         using var sent = await head.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{chat.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{SecretMessage}</p>")]);
         var message = await ApiClient.ReadAsync<ChatMessageDto>(sent);
@@ -1171,7 +1186,9 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             signedFile,
             signedOriginal,
             savedRoute.Id,
-            webhook.Id);
+            webhook.Id,
+            documentType.Id,
+            link.Id);
     }
 
     /// <summary>
@@ -1246,6 +1263,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="SignedOriginalId">A signed file kept beside its detached signature.</param>
     /// <param name="SavedRouteId">A shared signing route of the fund.</param>
     /// <param name="WebhookId">A webhook of the fund, switched off.</param>
+    /// <param name="DocumentTypeId">A document type of the fund's own.</param>
+    /// <param name="LinkId">A link between two documents of the fund.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1261,5 +1280,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid SignedFileId,
         Guid SignedOriginalId,
         Guid SavedRouteId,
-        Guid WebhookId);
+        Guid WebhookId,
+        Guid DocumentTypeId,
+        Guid LinkId);
 }
