@@ -102,7 +102,7 @@ export function Content() {
                 Click <Ui>Change database passwords</Ui> if an outsider may have learned them. Employees' passwords stay the same, and the
                 cabinet keeps working.
             </p>
-            <Related topics={["structure-manage", "structure-organizations", "admin-audit"]} />
+            <Related topics={["admin-backups", "structure-manage", "structure-organizations", "admin-audit"]} />
         </>
     );
 }

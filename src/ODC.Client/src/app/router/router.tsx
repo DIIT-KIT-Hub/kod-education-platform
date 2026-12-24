@@ -419,6 +419,13 @@ const routes: RouteObject[] = [
                                                 }),
                                             },
                                             {
+                                                path: "backups",
+                                                loader: requirePermission(Permissions.administrationAll),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/admin/pages/BackupsPage")).BackupsPage,
+                                                }),
+                                            },
+                                            {
                                                 path: "roles",
                                                 loader: requirePermission(Permissions.rolesManage),
                                                 lazy: async () => ({

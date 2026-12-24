@@ -44,6 +44,13 @@ export function Content() {
                     <td>“Administer all organizations”</td>
                 </tr>
                 <tr>
+                    <th scope="row">Backups</th>
+                    <td>
+                        Show whether the platform and the organizations have <Ref to="admin-backups">fresh backups</Ref>.
+                    </td>
+                    <td>“Administer all organizations”</td>
+                </tr>
+                <tr>
                     <th scope="row">Organizations and units</th>
                     <td>
                         <Ref to="structure-manage">Create and change</Ref> organizations, divisions, branches, and other units.

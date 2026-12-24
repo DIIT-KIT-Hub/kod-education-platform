@@ -62,6 +62,7 @@ test.describe("smoke", () => {
             "/admin/users/new",
             "/admin/users/import",
             "/admin/organizations",
+            "/admin/backups",
             "/admin/roles",
             "/admin/roles/new",
             "/admin/units",

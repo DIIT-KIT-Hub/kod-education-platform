@@ -24,6 +24,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
 import { deletionWaits, organizationQuery } from "@/features/admin/api/adminApi";
 import { OrganizationActionButtons, useOrganizationActions } from "@/features/admin/components/OrganizationActions";
+import { OrganizationBackupCard } from "@/features/admin/components/OrganizationBackupCard";
 import { OrganizationStateBadge } from "@/features/admin/components/OrganizationStateBadge";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import { useListParams } from "@/features/admin/hooks/useListParams";
@@ -125,6 +126,7 @@ export function OrganizationPage() {
                     <FactsCard organization={organization} />
                 </div>
                 <StorageCard organization={organization} />
+                <OrganizationBackupCard organization={organization} />
                 <PeopleCard organization={organization} />
                 <div className={layout.split}>
                     <EventsCard organization={organization} />

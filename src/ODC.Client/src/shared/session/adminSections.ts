@@ -2,6 +2,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
     Building2,
+    DatabaseBackup,
     Files,
     FileSpreadsheet,
     History,
@@ -65,6 +66,13 @@ const sections: readonly AdminSection[] = [
         title: msg`Організації`,
         description: msg`Бази організацій: статус, призупинення, видалення, паролі.`,
         icon: Building2,
+        permissions: [Permissions.administrationAll],
+    },
+    {
+        to: "/admin/backups",
+        title: msg`Резервні копії`,
+        description: msg`Чи є свіжі копії платформи й організацій, коли їх створено.`,
+        icon: DatabaseBackup,
         permissions: [Permissions.administrationAll],
     },
     {

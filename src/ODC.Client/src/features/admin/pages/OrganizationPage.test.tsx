@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatDateTime } from "@/shared/i18n/format";
 import type { Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
@@ -106,11 +106,19 @@ function makeDetails(overrides: Partial<Schemas["OrganizationDetailsDto"]> = {})
     };
 }
 
+/** The answer about the backups: none is known yet. */
+let backupStatus: Schemas["BackupStatusDto"];
+
+beforeEach(() => {
+    backupStatus = { scheduleEnabled: true, scheduleHour: 2, warnAfterHours: 36, targets: [] };
+});
+
 /**
  * Renders the page of the organization.
  * @returns The rendered page.
  */
 function renderOrganization() {
+    mockApi("get", "/api/v1/backups/status", backupStatus);
     return renderPage(<OrganizationPage />, { path: "/admin/organizations/:code", url: "/admin/organizations/ORG" });
 }
 
@@ -479,5 +487,50 @@ describe("OrganizationPage — states and details", () => {
         await page.user.click(await screen.findByRole("button", { name: "Відновити" }));
 
         expect(await toastTone("База недоступна.")).toBe("error");
+    });
+});
+
+describe("OrganizationPage: the backup", () => {
+    it("shows the newest good backup and asks for another one", async () => {
+        const details = makeDetails();
+        const good: Schemas["BackupRunDto"] = {
+            id: "r-1",
+            organizationId: details.id,
+            code: details.code,
+            trigger: "Scheduled",
+            requestedBy: null,
+            startedAt: "2026-12-25T00:00:00Z",
+            finishedAt: "2026-12-25T00:05:00Z",
+            outcome: "Succeeded",
+            folder: "ORG-20261225-000000-scheduled",
+            sizeBytes: 2048,
+            verifiedAt: "2026-12-25T00:06:00Z",
+            problem: null,
+        };
+        backupStatus = {
+            ...backupStatus,
+            targets: [
+                { organizationId: details.id, code: details.code, name: details.name, needsAttention: false, newestGood: good, newest: good },
+            ],
+        };
+        mockApi("get", "/api/v1/organizations/{code}", details);
+        const asked = mockApi("post", "/api/v1/backups", () => json({ id: "r-2" }, 202));
+        const page = renderOrganization();
+
+        const card = await cardOf("Резервна копія");
+        expect(await within(card).findByText("Гаразд")).toBeInTheDocument();
+        expect(within(card).getByText(formatDateTime(good.startedAt))).toBeInTheDocument();
+        await page.user.click(within(card).getByRole("button", { name: "Створити резервну копію зараз" }));
+
+        await findToast("Резервну копію замовлено: сервер створить її у фоні");
+        expect(asked.map((call) => call.body)).toEqual([{ organizationId: details.id }]);
+    });
+
+    it("shows no backup of an organization being deleted", async () => {
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails({ state: "Deleting" }));
+        renderOrganization();
+
+        await cardOf("База даних і файли");
+        expect(screen.queryByRole("heading", { name: "Резервна копія" })).not.toBeInTheDocument();
     });
 });

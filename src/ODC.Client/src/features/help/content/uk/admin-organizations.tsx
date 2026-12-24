@@ -102,7 +102,7 @@ export function Content() {
                 Натисніть <Ui>Змінити паролі бази</Ui>, якщо їх міг дізнатися хтось сторонній. Паролі працівників лишаються ті самі, робота
                 кабінету не переривається.
             </p>
-            <Related topics={["structure-manage", "structure-organizations", "admin-audit"]} />
+            <Related topics={["admin-backups", "structure-manage", "structure-organizations", "admin-audit"]} />
         </>
     );
 }

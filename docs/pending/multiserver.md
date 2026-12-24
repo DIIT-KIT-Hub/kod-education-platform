@@ -32,3 +32,59 @@ database): this does not go through Redis.
 
 For the threat model: a new asset in transit (the texts of chats and notifications through Redis) and a new trust boundary
 (server ↔ Redis).
+
+## Part B. Scheduled backups and their state
+
+The operator's commands `backup CODE|platform|--all` stay as they were. Beside them a background service (`BackupService`)
+makes the same backups by itself, every backup is recorded, and the platform's administrators see the records.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `Organizations:Backups:Schedule:Enabled` | `false` | turns the daily backups on |
+| `Organizations:Backups:Schedule:Hour` | 2 | the hour in Kyiv time |
+| `Organizations:Backups:Schedule:KeepDaily` / `KeepWeekly` / `KeepMonthly` | 7 / 4 / 6 | how many days, weeks and months keep a scheduled backup |
+| `Organizations:Backups:Schedule:VerifyAfter` | `true` | reads each backup back whole after it is made |
+| `Organizations:Backups:WarnAfterHours` | 36 | the age at which the newest good backup is a warning |
+| `RateLimits:BackupRequests` | 10 | how many backups one administrator may ask for in an hour |
+
+**One server at a time.** A round runs every minute, and at once when somebody asks for a backup. The server that has work
+takes the advisory lock `MasterLocks.BackupWork` of the master, so several servers never back up the same thing. The lock is
+one more session outside the pools while backups are made. The platform goes first (its database holds the keys of the others), then every active
+organization; a failure is logged as an error, audited, tried again up to three times in all for that day, and stops nothing
+else. A suspended organization is not on the schedule.
+
+**The record** is the master's table `backup_runs`: what, who began it (`Scheduled`, `Operator`, `Administrator`), when, the
+outcome (`Queued`, `Running`, `Succeeded`, `Failed`, `Interrupted`), the folder's name, the size, when it was read back and
+the problem. The operator's commands write it too. Rows go after a year. A run a stopped server left is recorded as
+interrupted by the next server that takes the lock. The audit trail gets `organizations.backup-made`, `-failed`, `-requested` and
+`platform.backup-made`, `-failed`, `-requested`.
+
+**What is deleted.** Only folders whose name ends with `-scheduled`, whose manifest reads and names that very organization
+(or this platform's database). Backups made by hand or asked for on the page, those of another installation, links and folders
+still being written are never touched; a scheduled backup that did not read back is neither counted as kept nor deleted.
+
+**API** (all `administration.all`): `GET /api/v1/backups` (`OrganizationId`, `Platform`, `Page`, `PageSize`; newest first),
+`GET /api/v1/backups/status` (the newest good and the newest run of the platform and of each organization),
+`POST /api/v1/backups` (`{ "organizationId": … }`, null for the platform): a fresh confirmation by the second factor, 202, made
+by the background service also while the schedule is off; 409 `backup_in_progress`, 409 `backup_unavailable`.
+The pages are `/admin/backups` and the card «Резервна копія» of an organization.
+
+**No restore button, on purpose.** A restore replaces everything written since the backup and needs the organization
+suspended; the platform's needs an empty master and the certificate. It stays the operator's command (`restore`), run by a
+person who sees the server.
+
+**Readiness.** With the schedule on, `/health/ready` is degraded (`backups`) while the newest *scheduled* run of the platform or
+of an active organization failed, has a problem or is older than `WarnAfterHours`. Backups by hand do not quiet it: they do
+not show that the schedule works. The page counts every backup.
+
+**What the operator still has to do**
+
+- Copy `Organizations:BackupRoot` off the machine regularly: a backup beside the data does not survive the server. The
+  cabinet copies nothing anywhere.
+- Keep the Data Protection certificate (with its private key) apart from the backups: the platform's backup is encrypted for
+  it, and without it neither that backup nor, with the master lost, any organization's can be restored.
+- With several servers keep `BackupRoot` on storage they share, or the backups are spread over the servers and each deletes
+  only the old ones it sees.
+- Leave room for the kept backups: up to 17 of each target by default, each with all its files.
+- `pg_dump` of the server's major version must be reachable by the service, not only by the operator's account.
+- Try a restore on another machine from time to time: reading a backup back shows that it is whole, not that the procedure works.
