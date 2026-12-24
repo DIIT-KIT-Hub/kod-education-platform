@@ -1211,6 +1211,21 @@ describe("what makes pdf.js rebuild the cross-reference (R6-A01, R6-A02)", () =>
         expect(await replaced("<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "[ /Type /Pages /Kids [3 0 R] /Count 1   ]"), "an array").toBe(
             "unreadable",
         );
+        // The catalog, by the same rule (R6-B01).
+        const catalog = async (body: string) => {
+            const pdf = new PdfBuilder("").revise(
+                `1 0 obj\n${body}\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n`,
+            );
+            const file = await PdfFile.read(pdf.bytes, pdf.bytes.length, new PdfBudget());
+            return () => {
+                file.checkObjects();
+            };
+        };
+        expect(await catalog("<< /Type /Catalog /Pages 2 0 R >>"), "a catalog").not.toThrow();
+        expect(await catalog("[ /Type /Catalog /Pages 2 0 R ]"), "an array").toThrow(PdfStructureError);
+        expect(await catalog("<< /Type /Catalog >>"), "no page tree").toThrow(PdfStructureError);
+        expect(await catalog("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n)"), "a parenthesis after it").toThrow(PdfStructureError);
+
         // pdf.js reads the token after `endobj` with the object.
         const after = (token: string) => {
             const pdf = new PdfBuilder("");

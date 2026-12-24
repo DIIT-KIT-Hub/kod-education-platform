@@ -235,12 +235,74 @@ function freeRowDocument(generation: number | null): PdfBuilder {
     pdf.update(
         `4 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n${form40().replace("40 0 obj", "10 0 obj")}`,
     ).sign();
-    const row = `30 1\n0000000006 ${String(generation).padStart(5, "0")} f \n`;
-    const objects = storeObjects(pdf);
+    return updateWithRow(pdf, storeObjects(pdf), generation === null ? "" : freeRow(30, 6, generation));
+}
+
+/**
+ * A subsection of a table with one free row.
+ * @param number The number it frees.
+ * @param next The next free object it names.
+ * @param generation Its generation.
+ * @returns The subsection.
+ */
+const freeRow = (number: number, next: number, generation: number): string =>
+    `${number} 1\n${pad(next)} ${String(generation).padStart(5, "0")} f \n`;
+
+/**
+ * Adds an update whose table lists its objects where they stand, and more rows.
+ * @param pdf The builder.
+ * @param objects The objects.
+ * @param rows The rows as written.
+ * @returns The builder.
+ */
+function updateWithRow(pdf: PdfBuilder, objects: string, rows: string): PdfBuilder {
     return pdf.update(objects, {
         table: (start) =>
-            `xref\n${[...offsetsOf(objects, start)].map(([n, offset]) => `${n} 1\n${pad(offset)} 00000 n \n`).join("")}${generation === null ? "" : row}`,
+            `xref\n${[...offsetsOf(objects, start)].map(([n, offset]) => `${n} 1\n${pad(offset)} 00000 n \n`).join("")}${rows}`,
     });
+}
+
+/**
+ * A document whose catalog validation data write in an object stream, then the document information written again by a
+ * table that also frees the number 60.
+ * @param next The next free object its row names, given the object stream's number.
+ * @returns The builder.
+ */
+function freedAfterStoredCatalog(next: (container: number) => number): PdfBuilder {
+    const pdf = payDocument().sign().storedCatalog();
+    return updateWithRow(pdf, "5 0 obj\n<< /Producer (Word) >>\nendobj\n", freeRow(60, next(pdf.size - 2), 5));
+}
+
+/**
+ * A document whose object stream has a number of four digits, signed.
+ * @param container The number.
+ * @returns The builder.
+ */
+const numberedStream = (container: number): PdfBuilder => compressedDocument({ plain: true, container }).sign();
+
+/**
+ * The same document with the object stream's number being the length of the signed file, so the first object of the
+ * validation data stands at that offset. Numbers of four digits give files of one length.
+ * @returns The builder, with the validation data.
+ */
+function streamNumberedByTheLength(): PdfBuilder {
+    const { length } = numberedStream(5000).text;
+    const pdf = numberedStream(length);
+    if (pdf.text.length !== length) {
+        throw new Error("The number of the object stream changed the length of the file.");
+    }
+
+    return pdf.validationData();
+}
+
+/**
+ * A document whose catalog, wherever it is written, is an array of the same length.
+ * @returns The builder, signed, with validation data.
+ */
+function arrayCatalog(): PdfBuilder {
+    const pdf = payDocument().sign().validationData();
+    pdf.text = pdf.text.replace(/<< (\/Type \/Catalog [^\n]*) >>/g, "[  $1  ]");
+    return pdf;
 }
 
 /**
@@ -708,6 +770,211 @@ export const parityCases: readonly ParityCase[] = [
                     .storedCatalog({ entries: ` ${entries}`, encode: storedFlate }),
             "R6-A03",
         ),
+    ),
+    // Every other rule of the list, a file for each: the one it refuses, and a control where no case above is one.
+    refused(
+        "object-zero-in-a-stream",
+        "validation data whose certificate is the object 0, listed by a cross-reference stream",
+        () => {
+            const pdf = payDocument().sign();
+            return pdf.reviseWithStream(
+                storeObjects(pdf, " 0 0 R") + "0 0 obj\n<< /Length 4 >>\nstream\nCERT\nendstream\nendobj\n",
+                undefined,
+                { plain: true },
+            );
+        },
+        "R6-B01",
+    ),
+    refused(
+        "held-at-an-offset",
+        "the document's object stream has the number 9 and holds another content 4, which stands at the offset 9: pdf.js takes the one it holds",
+        () =>
+            compressedDocument({ plain: true, container: 9, more: [[4, "<< /A 1 >>"]] })
+                .sign()
+                .validationData(),
+        "R6-B01",
+    ),
+    accepted(
+        "held-at-an-offset-control",
+        "the same object stream holding a number no entry names (the control)",
+        () =>
+            compressedDocument({ plain: true, container: 9, more: [[30, "<< /A 1 >>"]] })
+                .sign()
+                .validationData(),
+        "R6-B01",
+    ),
+    ...([3, 2] as const).map((index) =>
+        (index === 3 ? refused : accepted)(
+            `free-row-of-the-document-${index}`,
+            `the document frees 30, the next free object being the object stream 6 that holds 30 at the index 3, under the generation ${index}${index === 3 ? ": pdf.js takes it for the number" : " (the control)"}`,
+            () =>
+                updateWithRow(compressedDocument({ plain: true, more: [[30, "<< /A 1 >>"]] }), "", freeRow(30, 6, index))
+                    .sign()
+                    .validationData(),
+            "R6-B01",
+        ),
+    ),
+    refused(
+        "free-row-of-an-updates-stream",
+        "validation data with the catalog in an object stream, then an update whose free row names that stream as the next free object",
+        () => freedAfterStoredCatalog((container) => container),
+        "R6-B01",
+    ),
+    accepted(
+        "free-row-of-an-updates-stream-control",
+        "the same update whose free row names no next free object (the control)",
+        () => freedAfterStoredCatalog(() => 0),
+        "R6-B01",
+    ),
+    refused(
+        "stream-number-used-again",
+        "validation data with the catalog in an object stream, then an update that writes the catalog in the file and another object under the stream's number",
+        () => {
+            const pdf = payDocument().sign().storedCatalog();
+            const container = pdf.size - 2;
+            return pdf.update(`${storeObjects(pdf)}${container} 0 obj\n${informationCopy}\nendobj\n`);
+        },
+        "R6-B01",
+    ),
+    refused(
+        "slot-of-another-object",
+        "an entry places 40 where the document's object stream holds 30",
+        () =>
+            compressedDocument({ plain: true, more: [[30, "<< /A 1 >>"]], placed: new Map<number, StreamEntry>([[40, [2, 6, 3]]]) })
+                .sign()
+                .validationData(),
+        "R6-B01",
+    ),
+    refused(
+        "slot-outside",
+        "an entry places 40 at an index the document's object stream does not have",
+        () =>
+            compressedDocument({ plain: true, placed: new Map<number, StreamEntry>([[40, [2, 6, 9]]]) })
+                .sign()
+                .validationData(),
+        "R6-B01",
+    ),
+    refused(
+        "slot-gap",
+        "the catalog's object stream with a parenthesis between its header and its first object, which pdf.js reads with the header",
+        () =>
+            payDocument()
+                .sign()
+                .storedCatalog({ encode: (data) => data.replace("1 0 ", "1 0)") }),
+        "R6-B01",
+    ),
+    refused("catalog-array", "the catalog is an array", arrayCatalog, "R6-B01"),
+    refused(
+        "page-tree-array",
+        "the root of the page tree is an array",
+        () => treeDocument("[ /Type /Pages /Kids [3 0 R] /Count 1 ]"),
+        "R6-B01",
+    ),
+    refused(
+        "page-tree-stream",
+        "the root of the page tree is a stream",
+        () => treeDocument("<< /Type /Pages /Kids [3 0 R] /Count 1 /Length 1 >>\nstream\nq\nendstream"),
+        "R6-B01",
+    ),
+    accepted("page-tree-control", "the same document with a dictionary there (the control)", () => treeDocument(wholeTree), "R6-B01"),
+    // The token pdf.js reads with an object, a cross-reference stream, a trailer.
+    refused(
+        "token-after-the-page-tree",
+        "a closing parenthesis after the root of the page tree: pdf.js gives it up",
+        () => treeDocument(wholeTree, ")\n"),
+        "R6-B01",
+    ),
+    refused(
+        "long-word-after-the-page-tree",
+        "a word of 129 characters after the root of the page tree",
+        () => treeDocument(wholeTree, `${"x".repeat(129)}\n`),
+        "R6-B01",
+    ),
+    accepted(
+        "long-word-control",
+        "a word of 128 characters there (the control)",
+        () => treeDocument(wholeTree, `${"x".repeat(128)}\n`),
+        "R6-B01",
+    ),
+    refused(
+        "token-after-an-object-stream",
+        "a closing parenthesis after the document's object stream",
+        () => compressedDocument({ plain: true, after: ")\n" }).sign().validationData(),
+        "R6-B01",
+    ),
+    refused(
+        "token-after-a-cross-reference-stream",
+        "a closing parenthesis after the document's cross-reference stream",
+        () => followed(compressedDocument({ plain: true }), ")"),
+        "R6-B01",
+    ),
+    refused(
+        "token-after-a-trailer",
+        "a closing parenthesis as the second token after the document's trailer",
+        () => followed(payDocument(), "null )"),
+        "R6-B01",
+    ),
+    accepted(
+        "token-after-a-trailer-control",
+        "a closing parenthesis as the third token there, which pdf.js does not read (the control)",
+        () => followed(payDocument(), "null null )"),
+        "R6-B01",
+    ),
+    refused(
+        "offset-of-the-documents-object-stream",
+        "the store stands at the offset that is the number of the signed document's object stream",
+        streamNumberedByTheLength,
+        "R6-B01",
+    ),
+    accepted(
+        "offset-of-the-documents-object-stream-control",
+        "the same document whose object stream has another number (the control)",
+        () => numberedStream(5000).validationData(),
+        "R6-B01",
+    ),
+    ...(
+        [
+            ["alias", "names another file's data with /F", " /F (other.bin)"],
+            ["parameters", "has its parameters under /DP", " /DP << /Predictor 12 /Columns 7 >>"],
+        ] as const
+    ).map(([name, what, trailer]) =>
+        refused(
+            `cross-reference-stream-${name}`,
+            `the document's cross-reference stream ${what}`,
+            () => compressedDocument({ plain: true, trailer }).sign().validationData(),
+            "R6-B01",
+        ),
+    ),
+    ...(
+        [
+            ["end", "the end of an object alone", "\nendobj\n"],
+            ["header-nul", "the header of an object with a NUL for white space", "\n4\u0000 0 obj\n"],
+            [
+                "trailer-after-a-table",
+                "the word trailer after xref, nothing but a comment behind it",
+                "\nxref 0 0 trailer%\n<< /Root 1 0 R >>\n",
+            ],
+            ["trailer-comment", "the word trailer before a comment and a dictionary", "\ntrailer\n% a comment\n<< /Root 1 0 R >>\n"],
+        ] as const
+    ).map(([name, what, certificate]) =>
+        refused(
+            `hidden-${name}`,
+            `validation data whose certificate hides ${what}`,
+            () => payDocument().sign().validationData("", certificate, false),
+            "R6-B01",
+        ),
+    ),
+    refused(
+        "hidden-type",
+        "validation data whose document information holds /XRef in a string: pdf.js takes the object for a cross-reference stream when it rebuilds the file",
+        () => payDocument().sign().validationData("5 0 obj\n<< /Producer (/XRef ) >>\nendobj\n"),
+        "R6-B01",
+    ),
+    accepted(
+        "hidden-type-control",
+        "the same with /XRefStm, another name (the control)",
+        () => payDocument().sign().validationData("5 0 obj\n<< /Producer (/XRefStm) >>\nendobj\n"),
+        "R6-B01",
     ),
     // The tokens pdf.js reads ahead, by its own idea of a number: a lone sign or point is 0 before white space.
     accepted(

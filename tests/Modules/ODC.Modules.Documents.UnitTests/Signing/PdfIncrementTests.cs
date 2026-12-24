@@ -917,7 +917,14 @@ public sealed class PdfIncrementTests
         static PdfCheck Holding(string body) => Check(Signature, basis: BasisOf([(2, body)]));
         Assert.Equal(PdfCheck.Accepted, Holding(Tree));
         Assert.Equal(PdfCheck.Malformed, Holding("[/Type /Pages]"));
+        Assert.Equal(PdfCheck.Malformed, Holding("<< /Type /Pages /Kids [3 0 R] /Count 1 /Length 1 >> stream\nq\nendstream"));
 
+        // The catalog, by the same rule (review R6-B01).
+        static PdfCheck Catalog(string body) => Check(Signature, basis: BasisOf([(1, body)]));
+        Assert.Equal(PdfCheck.Accepted, Catalog("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> >>"));
+        Assert.Equal(PdfCheck.Malformed, Catalog("[/Type /Catalog /Pages 2 0 R]"));
+        Assert.Equal(PdfCheck.Malformed, Catalog("<< /Type /Catalog >>"));
+        Assert.Equal(PdfCheck.Malformed, Catalog("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> >>\nendobj\n)"));
 
         // The number 0 for pdf.js: a sign or a point before a space, a tab, a line break, "(" or "<" (review R6-B03).
         string[] read =

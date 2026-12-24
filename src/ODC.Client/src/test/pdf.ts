@@ -468,8 +468,10 @@ export class PdfBuilder {
  * file, a table for the objects in the file whose trailer names a cross-reference stream for the compressed ones).
  * @param options Whether to write the stream's rows with the PNG predictor, whether to write a hybrid file, more
  * entries of its cross-reference stream and the numbers its table frees (with their generations), whether to write
- * without compression, more objects of the object stream that no entry names, and the entries of the page that name its
- * resources and content (a font and the content 4 by default).
+ * without compression, more objects of the object stream that no entry names, the entries of the page that name its
+ * resources and content (a font and the content 4 by default), and, for the structures pdf.js reads otherwise (review
+ * R6-B01), the number of the object stream (6 by default; the content 4 stands at the offset 9), entries of more numbers
+ * and the lines after the object stream's `endobj`.
  * @returns The builder, ready for the signers.
  */
 export function compressedDocument(
@@ -481,9 +483,13 @@ export function compressedDocument(
         plain?: boolean;
         more?: readonly (readonly [number, string])[];
         page?: string;
+        container?: number;
+        placed?: ReadonlyMap<number, StreamEntry>;
+        after?: string;
     } = {},
 ): PdfBuilder {
     const page = options.page ?? helvetica;
+    const container = options.container ?? 6;
     const pdf = new PdfBuilder("", "", page);
     const inner = [
         "<< /Type /Catalog /Pages 2 0 R >>",
@@ -503,15 +509,16 @@ export function compressedDocument(
     const content = "BT /F1 24 Tf 72 700 Td (order) Tj ET";
     const objects =
         `4 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n` +
-        `6 0 obj\n<< /Type /ObjStm /N ${held.length} /First ${header.length}${filter} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`;
+        `${container} 0 obj\n<< /Type /ObjStm /N ${held.length} /First ${header.length}${filter} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n${options.after ?? ""}`;
     const start = pdf.text.length;
     const inFile = offsetsOf(objects, start);
     const compressed = new Map<number, StreamEntry>([
-        [1, [2, 6, 0]],
-        [2, [2, 6, 1]],
-        [3, [2, 6, 2]],
+        [1, [2, container, 0]],
+        [2, [2, container, 1]],
+        [3, [2, container, 2]],
+        ...(options.placed ?? []),
     ]);
-    pdf.size = 7;
+    pdf.size = container + 1;
     if (!options.hybrid) {
         return pdf.reviseWithStream(
             objects,
@@ -522,7 +529,7 @@ export function compressedDocument(
 
     // A hybrid file: the table lists the objects in the file, the stream its trailer names the compressed ones.
     const at = start + objects.length;
-    pdf.size = 8;
-    const stream = pdf.xrefStream(7, at, compressed, options);
+    pdf.size = container + 2;
+    const stream = pdf.xrefStream(container + 1, at, compressed, options);
     return pdf.revise(objects + stream, { entries: inFile, trailer: ` /XRefStm ${at}`, ...(options.freed && { free: options.freed }) });
 }
