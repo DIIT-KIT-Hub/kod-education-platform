@@ -21,3 +21,13 @@
         transform: translateX(250%);
     }
 }
+
+/* Without motion the bar would stand still at 40 % and look like a measured progress: stripes over its whole width say that
+   something is under way. */
+@media (prefers-reduced-motion: reduce) {
+    .bar {
+        width: 100%;
+        background: repeating-linear-gradient(90deg, var(--ds-color-primary) 0 0.75rem, transparent 0.75rem 1.5rem);
+        animation: none;
+    }
+}

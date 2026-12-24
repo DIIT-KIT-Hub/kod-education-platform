@@ -28,7 +28,8 @@ import { documentKindNames, documentStatusNames, packagingNames } from "@/shared
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { viewTarget } from "@/shared/lib/viewParams";
 import { readCheckedPdf } from "@/shared/pdf/checkedPdf";
-import { PdfDialog } from "@/shared/pdf/PdfDialog";
+import { previewKind } from "@/shared/preview/fileContent";
+import { FilePreviewDialog } from "@/shared/preview/FilePreviewDialog";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import { signatureName } from "@/shared/signing/formats";
 import { SigningWizard } from "@/shared/signing/SigningWizard";
@@ -121,6 +122,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const queryClient = useQueryClient();
     useRecordedView(document.id, document.author.id === user.id);
     const [reading, setReading] = useState(false);
+    const viewable = previewKind(document.file.fileName, document.file.isPdf) !== null;
     const [signing, setSigning] = useState(false);
     const [signingBusy, setSigningBusy] = useState(false);
     const [signingRound, setSigningRound] = useState(0);
@@ -442,9 +444,14 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 <span className={[layout.textSm, layout.muted].join(" ")}>
                                     {formatFileSize(document.file.size)} · {fileKind(document.file.fileName)}
                                 </span>
+                                {!viewable && (
+                                    <span
+                                        className={[layout.textSm, layout.muted].join(" ")}
+                                    >{t`Перегляд цього формату недоступний — завантажте файл`}</span>
+                                )}
                             </span>
                             <span className={styles.fileActions}>
-                                {document.file.isPdf && (
+                                {viewable && (
                                     <Button variant="secondary" size="sm" icon={Eye} onClick={() => setReading(true)}>
                                         {t`Переглянути`}
                                     </Button>
@@ -454,10 +461,11 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 </ButtonLink>
                             </span>
                         </div>
-                        <PdfDialog
+                        <FilePreviewDialog
                             open={reading}
                             onClose={() => setReading(false)}
                             fileName={document.file.fileName}
+                            isPdf={document.file.isPdf}
                             downloadUrl={fileUrl}
                             load={(signal) => readCheckedPdf(fileUrl, document.file.sha256, signal)}
                         />

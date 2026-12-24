@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { scrollBehavior } from "./motion";
 
 /**
  * Brings the start of what an action has just shown into view, so nobody scrolls by hand to the answer of the button they
@@ -20,7 +21,7 @@ export function revealTop(element: HTMLElement | null | undefined): void {
     const starts = rect.top >= top;
     const fits = rect.bottom <= bottom || rect.top <= top + (bottom - top) / 3;
     if (!starts || !fits) {
-        element.scrollIntoView({ block: "start", behavior: "smooth" });
+        element.scrollIntoView({ block: "start", behavior: scrollBehavior() });
     }
 }
 

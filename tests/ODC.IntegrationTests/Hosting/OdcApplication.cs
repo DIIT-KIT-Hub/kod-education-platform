@@ -262,6 +262,7 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
 
         Directory.CreateDirectory(Path.Combine(_folder, "spa"));
         await File.WriteAllTextAsync(Path.Combine(_folder, "spa", "index.html"), "<!doctype html><title>ODC</title>", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(_folder, "spa", "manifest.webmanifest"), "{}", TestContext.Current.CancellationToken);
         Directory.CreateDirectory(Path.Combine(_folder, "spa", "assets", "pdf", "1.0.0"));
         await File.WriteAllBytesAsync(Path.Combine(_folder, "spa", "assets", "pdf", "1.0.0", "Adobe-Japan1-UCS2.bcmap"), [1, 2, 3], TestContext.Current.CancellationToken);
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);

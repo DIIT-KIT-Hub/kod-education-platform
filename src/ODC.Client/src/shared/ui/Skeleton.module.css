@@ -12,6 +12,13 @@
     animation-delay: 150ms;
 }
 
+/* The pause is no motion: without it a fast answer would flash the placeholder. */
+@media (prefers-reduced-motion: reduce) {
+    .skeleton {
+        animation-delay: 150ms !important;
+    }
+}
+
 .screen {
     max-width: 80rem;
     margin-inline: auto;

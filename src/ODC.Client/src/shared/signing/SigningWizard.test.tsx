@@ -368,7 +368,7 @@ describe("SigningWizard", () => {
             await waitFor(() => expect(screen.queryByRole("heading", { name: "order.pdf" })).not.toBeInTheDocument());
         });
 
-        it("shows nothing of a file with another checksum, and has no viewer for a file that is no PDF", async () => {
+        it("shows nothing of a file with another checksum, and offers only the download of a format the cabinet does not show", async () => {
             mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", "%PDF-1.7 інший"));
             const target = await documentTarget();
             const view = renderPage(<Host target={target} />);
@@ -379,6 +379,23 @@ describe("SigningWizard", () => {
             renderPage(<Host target={{ ...target, isPdf: false } as SigningTarget} />);
             expect(await screen.findByText(/Контрольна сума файлу не збігається/)).toBeInTheDocument();
             expect(screen.queryByRole("button", { name: "Переглянути" })).not.toBeInTheDocument();
+            expect(screen.getByText("Перегляд цього формату недоступний — завантажте файл")).toBeInTheDocument();
+            expect(screen.getByRole("link", { name: "Завантажити" })).toHaveAttribute("href", "/api/v1/documents/d1/file");
+        });
+
+        it("shows a text file that is signed", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.txt", documentText));
+            mockApi("post", "/api/v1/documents/{id}/signing-session", () =>
+                problem(409, "signing_turn", "Зараз підписує інший підписант."),
+            );
+            const target = await documentTarget();
+            const { user } = renderPage(<Host target={{ ...target, fileName: "order.txt", isPdf: false } as SigningTarget} />);
+            const view = await screen.findByRole("button", { name: "Переглянути" });
+            await waitFor(() => expect(view).toBeEnabled());
+
+            await user.click(view);
+
+            expect(await screen.findByText(documentText)).toBeInTheDocument();
         });
 
         it("binds the РНОКПП with the read key before the first signature, then signs (review R2-V01)", async () => {

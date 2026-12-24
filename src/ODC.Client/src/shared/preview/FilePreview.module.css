@@ -1,0 +1,95 @@
+/* The tools on top, the file in the rest of the window: the same frame as the PDF viewer's. */
+.viewer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ds-space-3);
+    min-width: 0;
+    min-height: 0;
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2) var(--ds-space-5);
+}
+
+.group {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-1);
+}
+
+/* As wide as "400%", so the buttons stay where they are. */
+.zoom {
+    min-width: 3rem;
+    font-size: var(--ds-fs-sm);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.download {
+    margin-inline-start: auto;
+}
+
+/* The file scrolls here. The gutter keeps the width while the scrollbar comes. */
+.stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+    padding: var(--ds-space-4);
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-3);
+}
+
+/* An image larger than the window scrolls from edge to edge; its transparent parts are paper in both themes. */
+.image {
+    max-width: none;
+    height: auto;
+    margin-inline: auto;
+    background: #fff;
+}
+
+.text {
+    margin: 0;
+    font-family: var(--ds-font-mono);
+    font-size: var(--ds-fs-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 4;
+}
+
+.table {
+    border-collapse: collapse;
+    background: var(--ds-color-surface);
+    font-size: var(--ds-fs-sm);
+}
+
+.table th,
+.table td {
+    max-width: 24rem;
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border: 1px solid var(--ds-color-border);
+    text-align: start;
+    vertical-align: top;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+.table th {
+    font-weight: 700;
+}
+
+/* A phone: more of its width for the file. */
+@media (max-width: 480px) {
+    .toolbar {
+        column-gap: var(--ds-space-2);
+    }
+
+    .stage {
+        padding: var(--ds-space-2);
+    }
+}

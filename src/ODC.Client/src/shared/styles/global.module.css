@@ -1,8 +1,8 @@
 /*
  * ODC design system: the global layer, imported once by the app entry.
  * Monochrome (white / black) design language inspired by the Diia visual style: large rounded surfaces, pill-shaped
- * controls, bold geometric typography and calm, always-on motion (animations ignore prefers-reduced-motion by product
- * decision). Everything else is styled by CSS Modules next to the components.
+ * controls, bold geometric typography and calm motion, which stops for a person whose system asks for less of it (the rule
+ * at the end of this file; scripts scroll by shared/lib/motion.ts). Everything else is styled by CSS Modules next to the components.
  *
  * Breakpoints (mobile-first): sm ≥ 480, md ≥ 768, lg ≥ 1024, xl ≥ 1280, 2xl ≥ 1536, wide ≥ 1600 (Material 3
  * "extra-large": more columns and wider side panels, not only bigger type).
@@ -534,6 +534,31 @@
 
 :global(.ProseMirror-hideselection *) {
     caret-color: transparent;
+}
+
+/*
+ * Less motion, when the person's system asks for it: nothing slides, spins or scrolls smoothly, and every state is shown at
+ * once. The durations are not zero, so the events that end a transition or an animation still come. The tokens reach what
+ * the selector does not: ::backdrop and ::details-content.
+ */
+@media (prefers-reduced-motion: reduce) {
+    :global(:root) {
+        --ds-duration-fast: 0.01ms;
+        --ds-duration-base: 0.01ms;
+        --ds-duration-slow: 0.01ms;
+        --ds-hover-duration: 0.01ms;
+    }
+
+    :global(*),
+    :global(*::before),
+    :global(*::after) {
+        animation-duration: 0.01ms !important;
+        animation-delay: 0s !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        transition-delay: 0s !important;
+        scroll-behavior: auto !important;
+    }
 }
 
 /* The application root. */

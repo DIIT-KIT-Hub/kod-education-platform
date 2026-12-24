@@ -85,6 +85,13 @@
     transition: background-color 9999s;
 }
 
+/* No motion but the way to keep the browser's colour off the field: it must outlast the page here too. */
+@media (prefers-reduced-motion: reduce) {
+    .input:-webkit-autofill {
+        transition-duration: 9999s !important;
+    }
+}
+
 @media (max-width: 479.98px) {
     .cells {
         gap: 0.375rem;
