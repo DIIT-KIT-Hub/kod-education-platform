@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Signing.Domain;
 using ODC.Modules.Documents.Signing.Persistence;
+using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
-using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -17,9 +17,9 @@ namespace ODC.Modules.Documents.Signing.Commands.DeleteSignedFile;
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
-/// <param name="fileStorage">The private file storage.</param>
+/// <param name="cleanup">Removes the stored files.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class DeleteSignedFileHandler(OrganizationDbContext db, ICurrentUser currentUser, IFileStorage fileStorage, IAuditLogger audit)
+internal sealed class DeleteSignedFileHandler(OrganizationDbContext db, ICurrentUser currentUser, SignedFileCleanup cleanup, IAuditLogger audit)
     : IRequestHandler<DeleteSignedFileCommand, Result>
 {
     /// <inheritdoc />
@@ -40,12 +40,11 @@ internal sealed class DeleteSignedFileHandler(OrganizationDbContext db, ICurrent
         var keys = file.StorageKeys().ToList();
         db.SignedFiles.Remove(file);
         audit.Add(AuditActions.SignedFileDeleted, nameof(SignedFile), file.Id.ToString(), $"Файлів: {file.FileCount}; {file.Format}");
-        await db.SaveChangesAsync(cancellationToken);
-        foreach (var key in keys)
-        {
-            await fileStorage.DeleteAsync(key, CancellationToken.None);
-        }
 
+        // Cancelled after the commit the row would be gone and its files left: the deletion goes on to its end.
+        cancellationToken.ThrowIfCancellationRequested();
+        await db.SaveChangesAsync(CancellationToken.None);
+        await cleanup.DeleteAsync(keys);
         return Result.Success();
     }
 }

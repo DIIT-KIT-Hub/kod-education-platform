@@ -474,6 +474,9 @@ internal sealed class DocumentWorld : IDisposable
         /// <summary>Gets the keys deleted so far.</summary>
         public List<string> Deleted { get; } = [];
 
+        /// <summary>Gets or sets which files the disk refuses to delete, by key.</summary>
+        public Func<string, bool>? RefusesToDelete { get; set; }
+
         /// <inheritdoc />
         public async Task<StoredBlob> SaveAsync(Stream content, string category, long maxSize, CancellationToken cancellationToken)
         {
@@ -500,6 +503,11 @@ internal sealed class DocumentWorld : IDisposable
         /// <inheritdoc />
         public Task DeleteAsync(string storageKey, CancellationToken cancellationToken)
         {
+            if (RefusesToDelete?.Invoke(storageKey) == true)
+            {
+                return Task.FromException(new IOException("The file is in use."));
+            }
+
             lock (Stored)
             {
                 Stored.Remove(storageKey);

@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Options;
@@ -490,6 +491,74 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     }
 
     [Fact]
+    public async Task A_save_whose_request_is_cut_off_or_fails_after_the_commit_keeps_the_row_with_its_files()
+    {
+        // Review R3-C04: the request was cancelled, or its connection failed, once the row was committed: the save looked
+        // failed, its files were deleted and the row stayed without them.
+        using var cut = new CancellationTokenSource();
+        await using var cancelled = World.OpenContext(new SaveHook(after: token =>
+        {
+            cut.Cancel();
+            token.ThrowIfCancellationRequested();
+        }));
+        await using var broken = World.OpenContext(new SaveHook(after: static _ => throw new IOException("The connection is gone.")));
+
+        var first = await World.As(World.ToolUser, cancelled).Get<IRequestHandler<SaveSignedFileCommand, Result<Guid>>>()
+            .HandleAsync(Command(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("a.txt", "a")), cut.Token);
+        var second = await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, World.ToolUser, broken, ("b.txt", "b"));
+
+        Assert.True(cut.IsCancellationRequested);
+        var rows = await World.Db.SignedFiles.AsNoTracking().Include(static f => f.Originals).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(new[] { first.Ok(), second.Ok() }.Order(), rows.Select(static r => r.Id).Order());
+        Assert.Equal(World.Files.Stored.Keys.Order(StringComparer.Ordinal), rows.SelectMany(static r => r.StorageKeys()).Order(StringComparer.Ordinal));
+        Assert.Equal(4, World.Files.Stored.Count);
+        Assert.Empty(World.Files.Deleted);
+        Assert.Equal(2, World.Audit.Entries.Count(static e => e.Action == AuditActions.FilesSigned));
+        Assert.Empty(World.Db.SignedFileReservations.AsNoTracking());
+    }
+
+    [Fact]
+    public async Task A_save_cut_off_or_failed_before_the_commit_keeps_nothing()
+    {
+        // Review R3-C04. The request is cut off while its signature is checked; then the save itself fails, and the disk refuses
+        // to delete one of the files: the others go, the space is given back and the failure of the save is what is told.
+        using var cut = new CancellationTokenSource();
+        World.Verifier.During = _ => cut.Cancel();
+        await using var other = World.OpenContext();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => World.As(World.ToolUser, other).Get<IRequestHandler<SaveSignedFileCommand, Result<Guid>>>()
+            .HandleAsync(Command(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("a.txt", "a")), cut.Token));
+        World.Verifier.During = null;
+        await NothingIsKeptAsync();
+        Assert.Empty(World.Files.Stored);
+
+        string? stuck = null;
+        World.Files.RefusesToDelete = key => (stuck ??= key) == key;
+        await using var failing = World.OpenContext(new SaveHook(before: static () => throw new TimeoutException("The database is busy.")));
+        await Assert.ThrowsAsync<TimeoutException>(() => SaveAsync(SignatureFormat.XAdES, SignaturePackaging.Detached, null, World.ToolUser, failing, ("a.txt", "a"), ("b.txt", "b")));
+        await NothingIsKeptAsync();
+        Assert.Equal(stuck, Assert.Single(World.Files.Stored).Key);
+        Assert.Equal(2, World.Files.Deleted.Count);
+
+        // The same space is free again and the next save is kept.
+        World.Files.RefusesToDelete = null;
+        Assert.True((await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("a.txt", "a"))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_file_the_disk_refuses_to_delete_stops_neither_the_deletion_nor_the_other_files()
+    {
+        var id = (await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("a.txt", "a"))).Ok();
+        string? stuck = null;
+        World.Files.RefusesToDelete = key => (stuck ??= key) == key;
+
+        Assert.True((await World.As(World.ToolUser).SendAsync(new DeleteSignedFileCommand(id))).IsSuccess);
+
+        Assert.Equal(stuck, Assert.Single(World.Files.Stored).Key);
+        Assert.Single(World.Files.Deleted);
+        Assert.Empty(await World.Db.SignedFiles.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task The_files_of_a_person_who_left_are_deleted_after_the_retention_and_audited()
     {
         World.Signing.SignedFiles.RetentionDaysAfterDeparture = 30;
@@ -573,6 +642,36 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
         Assert.Equal(ErrorType.Validation, (await SaveAsync((SignatureFormat)42, SignaturePackaging.Detached, null, ("a.txt", "a"))).Failure());
         Assert.Equal(ErrorType.Validation, (await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null)).Failure());
         Assert.Empty(World.Files.Stored);
+    }
+
+    /// <summary>
+    /// The command that keeps a signature of files.
+    /// </summary>
+    /// <param name="format">The format.</param>
+    /// <param name="packaging">The packaging.</param>
+    /// <param name="level">The level.</param>
+    /// <param name="files">The signed files (name and text).</param>
+    /// <returns>The command.</returns>
+    private static SaveSignedFileCommand Command(SignatureFormat format, SignaturePackaging packaging, string? level, params (string Name, string Text)[] files)
+    {
+        var signature = DocumentWorld.ScriptedSignatureVerifier.File("S1");
+        return new SaveSignedFileCommand(
+            format,
+            packaging,
+            level,
+            new FileUpload(new MemoryStream(signature), "signature.p7s", "application/octet-stream", signature.Length),
+            files.Select(static f => Upload(f.Name, f.Text)).ToList());
+    }
+
+    /// <summary>
+    /// Asserts that no signed file, reservation or audit entry of one is kept.
+    /// </summary>
+    /// <returns>A task.</returns>
+    private async Task NothingIsKeptAsync()
+    {
+        Assert.Empty(await World.Db.SignedFiles.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(await World.Db.SignedFileReservations.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
+        Assert.DoesNotContain(World.Audit.Entries, static e => e.Action == AuditActions.FilesSigned);
     }
 
     /// <summary>
@@ -665,14 +764,42 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     /// <param name="files">The signed files (name and text).</param>
     /// <returns>The result.</returns>
     private Task<Result<Guid>> SaveAsync(SignatureFormat format, SignaturePackaging packaging, string? level, User user, OrganizationDbContext? db, params (string Name, string Text)[] files)
+        => World.As(user, db).SendAsync(Command(format, packaging, level, files));
+
+    /// <summary>
+    /// Does something right before or after the save that keeps a signed file (after its commit).
+    /// </summary>
+    /// <param name="before">What to do before it.</param>
+    /// <param name="after">What to do after it, with the token of the save.</param>
+    private sealed class SaveHook(Action? before = null, Action<CancellationToken>? after = null) : SaveChangesInterceptor
     {
-        var signature = DocumentWorld.ScriptedSignatureVerifier.File("S1");
-        var uploads = files.Select(static f => Upload(f.Name, f.Text)).ToList();
-        return World.As(user, db).SendAsync(new SaveSignedFileCommand(
-            format,
-            packaging,
-            level,
-            new FileUpload(new MemoryStream(signature), "signature.p7s", "application/octet-stream", signature.Length),
-            uploads));
+        /// <inheritdoc />
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (KeepsSignedFile(eventData))
+            {
+                before?.Invoke();
+            }
+
+            return ValueTask.FromResult(result);
+        }
+
+        /// <inheritdoc />
+        public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
+            if (KeepsSignedFile(eventData))
+            {
+                after?.Invoke(cancellationToken);
+            }
+
+            return ValueTask.FromResult(result);
+        }
+
+        /// <summary>
+        /// Whether the save is that of a signed file (not of its reservation).
+        /// </summary>
+        /// <param name="eventData">The event.</param>
+        /// <returns>Whether it is.</returns>
+        private static bool KeepsSignedFile(DbContextEventData eventData) => eventData.Context!.ChangeTracker.Entries<SignedFile>().Any();
     }
 }

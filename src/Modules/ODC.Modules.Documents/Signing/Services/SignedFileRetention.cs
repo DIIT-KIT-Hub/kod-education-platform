@@ -6,7 +6,6 @@ using ODC.Modules.Documents.Signing.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
-using ODC.Platform.Shared.Files;
 
 namespace ODC.Modules.Documents.Signing.Services;
 
@@ -17,13 +16,13 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// keeps the files of a person who got a position there again.
 /// </summary>
 /// <param name="db">The organization's database.</param>
-/// <param name="fileStorage">The private file storage.</param>
+/// <param name="cleanup">Removes the stored files.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="options">The signing settings.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class SignedFileRetention(
     OrganizationDbContext db,
-    IFileStorage fileStorage,
+    SignedFileCleanup cleanup,
     IAuditLogger audit,
     IOptions<SigningOptions> options,
     TimeProvider timeProvider)
@@ -77,6 +76,8 @@ internal sealed class SignedFileRetention(
     /// <returns>How many files were deleted.</returns>
     public async Task<int> SweepAsync(CancellationToken cancellationToken)
     {
+        // Cancelled after the commit the rows would be gone and their files left: a sweep begun goes on to its end.
+        cancellationToken.ThrowIfCancellationRequested();
         var keys = new List<string>();
         var deleted = await ModelRules.InTransactionAsync(
             db,
@@ -119,13 +120,9 @@ internal sealed class SignedFileRetention(
                 await db.SaveChangesAsync(ct);
                 return due.Count;
             },
-            cancellationToken);
+            CancellationToken.None);
 
-        foreach (var key in keys)
-        {
-            await fileStorage.DeleteAsync(key, CancellationToken.None);
-        }
-
+        await cleanup.DeleteAsync(keys);
         return deleted;
     }
 }

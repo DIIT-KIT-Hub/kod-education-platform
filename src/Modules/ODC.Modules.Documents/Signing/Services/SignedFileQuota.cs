@@ -50,12 +50,12 @@ internal sealed class SignedFileQuota(OrganizationDbContext db, IOptions<Signing
     /// Gives the bytes of a save that did not end in a kept file back.
     /// </summary>
     /// <param name="reservation">The reservation.</param>
-    /// <returns>A task.</returns>
-    public async Task ReleaseAsync(SignedFileReservation reservation)
+    /// <returns>Whether the reservation still stood: a committed save has removed it.</returns>
+    public async Task<bool> ReleaseAsync(SignedFileReservation reservation)
     {
         ArgumentNullException.ThrowIfNull(reservation);
         db.Entry(reservation).State = EntityState.Detached;
-        await db.SignedFileReservations.Where(r => r.Id == reservation.Id).ExecuteDeleteAsync(CancellationToken.None);
+        return await db.SignedFileReservations.Where(r => r.Id == reservation.Id).ExecuteDeleteAsync(CancellationToken.None) > 0;
     }
 
     /// <summary>

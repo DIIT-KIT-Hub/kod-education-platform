@@ -93,6 +93,7 @@ public sealed class DocumentsModule : IModule
         });
         services.AddSingleton<SignedFileChecks>();
         services.AddScoped<SignedFileQuota>();
+        services.AddScoped<SignedFileCleanup>();
         services.AddScoped<SignerTaxNumbers>();
         services.AddSingleton<TaxNumberChallenges>();
 

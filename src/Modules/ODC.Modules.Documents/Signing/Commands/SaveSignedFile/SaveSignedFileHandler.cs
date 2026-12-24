@@ -25,7 +25,9 @@ namespace ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 /// in a turn of the server's lane (<see cref="SignedFileChecks"/>: a bounded number of saves holds files in memory at
 /// once), the signature and the files are read once, verified as the signer's (with low priority at the verifier of
 /// the national algorithms, so documents go first) and stored; the kept file replaces the reservation in one save.
-/// Only a signature the server verified is kept: anything else is refused and leaves nothing behind.
+/// Only a signature the server verified is kept: anything else is refused and leaves nothing behind. The row and its files stand
+/// or fall together (review R3-C04): a request cut off before the save keeps nothing, the save itself is not cut off, and
+/// one that failed is looked up before its files go (<see cref="SignedFileCleanup"/>).
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="taxNumbers">The taxpayer number the signer signs under (confirmed by this account).</param>
@@ -33,6 +35,7 @@ namespace ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="verifier">Verifies the signature against the signed files.</param>
 /// <param name="quota">Reserves the space.</param>
+/// <param name="cleanup">Takes back what a save that did not succeed left.</param>
 /// <param name="checks">The server's lane of the saves.</param>
 /// <param name="options">The signing settings.</param>
 /// <param name="audit">The audit logger.</param>
@@ -44,6 +47,7 @@ internal sealed class SaveSignedFileHandler(
     IFileStorage fileStorage,
     ISignatureVerifier verifier,
     SignedFileQuota quota,
+    SignedFileCleanup cleanup,
     SignedFileChecks checks,
     IOptions<SigningOptions> options,
     IAuditLogger audit,
@@ -97,7 +101,8 @@ internal sealed class SaveSignedFileHandler(
 
         var reservation = reserved.Value;
         var stored = new List<string>();
-        var saved = false;
+        Guid? attempted = null;
+        var settled = false;
         try
         {
             using var turn = await checks.EnterAsync(cancellationToken);
@@ -154,27 +159,40 @@ internal sealed class SaveSignedFileHandler(
             {
                 var signatureFile = new StoredFile(SignedFileName.For(names[0], request.Format), DocumentService.GetSignatureContentType(request.Format), signatureBlob.Size, signatureBlob.Sha256, signatureBlob.StorageKey);
                 var file = new SignedFile(me, request.Format, packaging, level, names, signatureFile, originals, SignedFileVerification.Verified(check.Certificate, check.SignedAt, check.Check), now);
+
+                // A request cut off by now keeps nothing. From here the save goes on to its end: cancelled after the commit it
+                // would look failed while its row stands.
+                cancellationToken.ThrowIfCancellationRequested();
                 db.SignedFiles.Add(file);
                 db.SignedFileReservations.Remove(reservation);
                 var parameters = level is null ? request.Format.ToString() : $"{request.Format} {level}";
                 audit.Add(AuditActions.FilesSigned, nameof(SignedFile), file.Id.ToString(), $"Файлів: {file.FileCount}; {parameters}, {check.Check}");
-                await db.SaveChangesAsync(cancellationToken);
+                attempted = file.Id;
+                try
+                {
+                    await db.SaveChangesAsync(CancellationToken.None);
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException)
+                {
+                    settled = true;
+                    if (!await cleanup.RevertAsync(reservation, attempted, stored))
+                    {
+                        audit.Discard();
+                        throw;
+                    }
+                }
+
                 return file.Id;
             });
-            saved = result.IsSuccess;
+            settled |= result.IsSuccess;
             return result;
         }
         finally
         {
-            if (!saved)
+            if (!settled)
             {
-                // A refused or failed save leaves nothing behind: its files go and its space is given back.
-                foreach (var key in stored)
-                {
-                    await fileStorage.DeleteAsync(key, CancellationToken.None);
-                }
-
-                await quota.ReleaseAsync(reservation);
+                // A refused or cut off save leaves nothing behind: its files go and its space is given back.
+                await cleanup.RevertAsync(reservation, attempted, stored);
             }
         }
     }
