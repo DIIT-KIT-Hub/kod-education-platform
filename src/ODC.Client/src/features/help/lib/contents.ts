@@ -285,6 +285,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: [],
             },
             {
+                id: "documents-sheet",
+                title: msg({ message: "Аркуш підписів і перевірка за QR-кодом", context: "help" }),
+                summary: msg({ message: "Як надрукувати відомості про підписи та як перевірити паперову копію.", context: "help" }),
+                permissions: [],
+            },
+            {
                 id: "documents-archive",
                 title: msg({ message: "Архівування та видалення", context: "help" }),
                 summary: msg({ message: "Що можна видалити, що — лише архівувати, і як повернути документ з архіву.", context: "help" }),

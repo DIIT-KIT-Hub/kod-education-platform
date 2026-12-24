@@ -41,6 +41,24 @@ const routes: RouteObject[] = [
                 ],
             },
             {
+                // The QR code of a printed copy: open to everybody, signed in or not. Without a code the page asks for it.
+                path: "verify",
+                children: [
+                    {
+                        index: true,
+                        lazy: async () => ({
+                            Component: (await import("@/features/documents/pages/VerifyDocumentPage")).VerifyDocumentPage,
+                        }),
+                    },
+                    {
+                        path: ":code",
+                        lazy: async () => ({
+                            Component: (await import("@/features/documents/pages/VerifyDocumentPage")).VerifyDocumentPage,
+                        }),
+                    },
+                ],
+            },
+            {
                 path: "account",
                 lazy: async () => ({ Component: (await import("@/features/auth/components/AuthLayout")).AuthLayout }),
                 children: [
@@ -160,6 +178,20 @@ const routes: RouteObject[] = [
                                                 loader: requirePermission(Permissions.documentsView),
                                                 lazy: async () => ({
                                                     Component: (await import("@/features/documents/pages/DocumentPage")).DocumentPage,
+                                                }),
+                                            },
+                                            {
+                                                path: ":id/sheet",
+                                                loader: requirePermission(Permissions.documentsView),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/DocumentSheetPage")).DocumentSheetPage,
+                                                }),
+                                            },
+                                            {
+                                                path: ":id/protocol",
+                                                loader: requirePermission(Permissions.documentsView),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/DocumentProtocolPage")).DocumentProtocolPage,
                                                 }),
                                             },
                                             {

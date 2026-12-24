@@ -138,6 +138,8 @@ describe("pages of the cabinet", () => {
         "/documents/routes/5/edit",
         "/documents/5",
         "/documents/5/edit",
+        "/documents/5/sheet",
+        "/documents/5/protocol",
         "/chats",
         "/chats/7",
         "/news",
@@ -224,6 +226,18 @@ describe("sign-in pages", () => {
         }
     });
 
+    it("opens the public verification of a document for a visitor and for a signed-in user", async () => {
+        for (const user of [null, makeUser({ photoId: null })]) {
+            signedIn(user);
+            for (const url of ["/verify", "/verify/ORG-0123"]) {
+                const router = await open(url);
+
+                expect(at(router)).toBe(url);
+                expect(leafOf(router).element).toBeTruthy();
+            }
+        }
+    });
+
     it("opens the activation for a visitor and leads a signed-in user on", async () => {
         signedIn(null);
         expect(at(await open("/account/activate"))).toBe("/account/activate");
@@ -287,6 +301,8 @@ describe("guards in the table", () => {
         "/documents/routes",
         "/documents/routes/new",
         "/documents/5/edit",
+        "/documents/5/sheet",
+        "/documents/5/protocol",
         "/chats",
         "/news/manage",
         "/signing",

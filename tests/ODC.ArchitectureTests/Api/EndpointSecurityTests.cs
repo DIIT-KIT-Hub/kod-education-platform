@@ -23,7 +23,8 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
     /// <summary>
     /// The endpoints open to anonymous visitors: the sign-in and the account activation, the client's page and its
     /// former addresses, the renewal of a sign-in bound to its device (its access cookie is over; the refresh cookie and a
-    /// signature with the device's key say who it is), the 404 of unknown API addresses and of any other address nothing answers at, the health status words and, in Development, the OpenAPI
+    /// signature with the device's key say who it is), the public facts of a document for whoever holds a copy with its code (160 random bits,
+    /// the same 404 for whatever leads nowhere), the 404 of unknown API addresses and of any other address nothing answers at, the health status words and, in Development, the OpenAPI
     /// document with its reference page.
     /// </summary>
     private static readonly HashSet<string> Anonymous =
@@ -63,6 +64,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "POST /api/v1/auth/activation/password",
         "GET /api/v1/notifications/unsubscribe",
         "POST /api/v1/notifications/unsubscribe",
+        "GET /api/v1/verification/{code}",
     ];
 
     /// <summary>

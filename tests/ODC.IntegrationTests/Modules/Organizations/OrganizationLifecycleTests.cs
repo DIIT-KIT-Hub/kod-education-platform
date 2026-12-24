@@ -286,6 +286,13 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         }
 
         await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
+        using (var verification = await admin.GetAsync($"/api/v1/verification/{code}-0123-4567-89AB-CDEF-GHJK-MNPQ-RSTV-WXYZ"))
+        {
+            // A visitor learns nothing of a suspended organization, not even that there is one.
+            Assert.Equal(HttpStatusCode.NotFound, verification.StatusCode);
+            Assert.Equal("verification_not_found", await ApiClient.ProblemCodeAsync(verification));
+        }
+
         using (var suspended = await admin.GetAsync($"/o/{code}/api/v1/organization-units"))
         {
             Assert.Equal(HttpStatusCode.NotFound, suspended.StatusCode);

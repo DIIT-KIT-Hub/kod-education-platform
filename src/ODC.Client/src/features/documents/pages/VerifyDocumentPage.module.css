@@ -1,0 +1,80 @@
+/* The public page: no menu, one column that fits a phone. */
+.page {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: var(--ds-space-6);
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: var(--ds-space-5) var(--ds-gutter) var(--ds-space-12);
+    background: var(--ds-color-bg);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    width: min(100%, 48rem);
+    margin-inline: auto;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.main {
+    display: grid;
+    align-content: start;
+    gap: var(--ds-space-6);
+    width: min(100%, 48rem);
+    min-width: 0;
+    margin-inline: auto;
+    animation: var(--ds-anim-fade-up);
+}
+
+.header {
+    display: grid;
+    gap: var(--ds-space-2);
+    overflow-wrap: anywhere;
+}
+
+.header h1 {
+    font-size: var(--ds-fs-2xl);
+}
+
+.form {
+    display: grid;
+    gap: var(--ds-space-4);
+    justify-items: start;
+}
+
+.form > :first-child {
+    width: 100%;
+}
+
+.signatures {
+    display: grid;
+    gap: var(--ds-space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.signature {
+    display: grid;
+    gap: var(--ds-space-3);
+    justify-items: start;
+    min-width: 0;
+}
+
+.signature + .signature {
+    padding-top: var(--ds-space-6);
+    border-top: 1px solid var(--ds-color-border);
+}
+
+.signature > dl {
+    width: 100%;
+}
+
+.signer {
+    font-size: var(--ds-fs-md);
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
