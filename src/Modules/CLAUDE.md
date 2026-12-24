@@ -39,7 +39,7 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   `Every_assembly_uses_only_what_its_layer_may_use`). The compiler refuses the rest; a new dependency on a module is a
   new `ProjectReference` to its `Contracts` (and an arrow in docs/ARCHITECTURE.md).
 - Imports `src/ODC.Server.props` (ASP.NET Core and the web SDK's global usings). Packages only it needs go into its
-  project (`ClosedXML` and `CsvHelper` in People, `QRCoder` in Identity; `AllowUnsafeBlocks` in Documents for the IIT
+  project (`ClosedXML` and `CsvHelper` in People, `QRCoder` in Identity and Documents; `AllowUnsafeBlocks` in Documents for the IIT
   library); the rest comes with the platform.
 - `<Module>Module : IModule` (public, the one type the host names:
   `ModuleArchitectureTests.The_host_takes_a_module_only_through_its_module_class`) registers its services, the
@@ -53,11 +53,14 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   cannot appear in a query's expression tree). Another module's entities cannot be named.
 - **A constant stands beside the only code that uses it** and goes up only when several at that level do: a limit of one use
   case in its slice (`ListChatsHandler.MaxChats`), of a feature in its `Domain` or `Services`
-  (`Attachments/Services/AttachmentRules`, `DocumentFileRules`, `Oids`), the length of a column on its entity
+  (`Attachments/Services/AttachmentRules`, `DocumentFileRules`, `DeadlineRules`, `NumberTemplates`, `Oids`), the length of a column on its entity
   (`…MaxLength`, used by the EF configuration and the contract), an error code several slices answer on what refuses
   (`TaxNumber.TakenCode`, `EmailCodeRefusal`). A closed set of values is an enum (`SignInStep`, `ContentKind`), stored and sent by
   its name; an open vocabulary or a name that is part of a contract — permissions, audit events, claim types, policies —
   stays a constant.
+- The module Documents has the sub-features `Register`, `History`, `Views`, `Comments`, `Deadlines`, `Links` and
+  `Verification` of `Documents/`, and `DocumentTypes/` beside it. What they promise: the root `CLAUDE.md`, "Security
+  invariants". A new read of a document's type, fields or tags asks what the reader was sent (`SentVersion`), like its texts.
 - Its internals are visible to the tests only (`ModuleArchitectureTests.Only_the_tests_see_the_internals_of_a_server_assembly`).
 
 ## A contract project

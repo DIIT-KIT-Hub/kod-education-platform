@@ -244,6 +244,36 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   `documents.routes` make and change them (`canEdit` of each route; `RouteScope` is the choice they get, nobody else is
   asked). `/documents/routes` has a tab for them and one for the person's own (`scope`: `base`, `own`), and its one button
   creates a route of the tab in sight (`scope=base` of the form); an author of an organization without base routes sees no tabs.
+- **Several documents at once** (tab «Очікують на мене» only; `useDocumentSelection`, `lib/selection.ts`): up to 50
+  (`maxSelected`), kept over the pages and filters of the visit. `SelectionBar` offers an action only when every chosen
+  document asks the same of the person (`askedOf`, `commonRole`). The browser takes them strictly one after another
+  (`lib/inTurn.ts`): a pause of at most 10 s after a `Retry-After`, no attempt repeated by itself, and an ended sign-in or a
+  lost connection ends the round; what failed is named with its reason and can be tried again.
+  - `SeveralSigning`: first the list to read and a check box, then the key, **read once into this window's worker** and
+    released when all are signed, on an unexpected failure, after 5 minutes of idleness (`keyIdleLimit`) and on leaving the
+    key's step, the window or the page; it stays only for «Підписати решту». `signDocument`
+    (`shared/signing/documentSignature.ts`) does for each what `SigningWizard` does for one — the turn, the same format,
+    packaging and level as reviewed, the SHA-256 of the file and of the previous version, the signature, its upload, the turn
+    given up: a check added to one goes into the other. The taxpayer number is confirmed once, before the first document. An
+    upload whose answer was lost may have been stored: the next try is refused then, and the register shows the truth.
+  - `SeveralDecisionsDialog` approves (one comment for all) or acknowledges, each document with its own row's `submittedAt`.
+- **Types and own fields** (`/admin/document-types`, a section of the administration for `documents.types`):
+  `TypeFieldsBuilder` edits the fields of a type, `DocumentTypeFields` draws them in the document's form
+  (`lib/documentFields.ts`); a value given under a field the type no longer has is shown on the card as it was given. The
+  default route of a type is offered like any base route. Braces in a Lingui message are placeholders: a token of a number
+  template (`{n}`) goes into a text as a value only.
+- **Deadlines**: `shared/lib/deadlines.ts` counts Kyiv days, `DeadlineBadge` (`shared/ui`) shows one, `StageDeadline` and
+  `MoveDeadline` stand on the card. The days belong to the stage: `RouteMember.daysLimit` changes only through `limitStage`,
+  so everybody of a stage has the same. `/documents/overview` is a menu entry of `documents.manage`.
+- **Sheet, protocol and the public page**: `/documents/:id/sheet` (a page to print with the file: signatures, decisions, the
+  QR code) and `/documents/:id/protocol` are drawn by `PaperPage`, which prints the sheet alone; its literal black and white
+  are deliberate, since paper has no theme. `/verify` and `/verify/:code` (`VerifyDocumentPage`) stand outside the shell for
+  anybody, signed in or not; the address bar shows `/verify` without the code. `LocalFileCheck` hashes a file in the browser
+  and sends nothing. A PDF that carries signatures inside is another file than the registered one, and the text says so.
+- **Viewing a file** (`shared/preview`): `FilePreviewDialog` opens a PDF in `PdfDialog` and the rest in `FilePreview` by
+  `previewKind`: PNG and JPEG as an `<img>` of a `blob:` URL (never SVG), TXT, XML and JSON as text, CSV as a table — the first
+  200 KB, 200 rows and 50 columns, and it says when it shows a part. The encoding is that of the byte order mark, else UTF-8,
+  else Windows-1251. The bytes pass the same SHA-256 check as a PDF, and a file is never inserted as HTML.
 - **Reading a PDF** (`shared/pdf`): `PdfDialog` (a `full` `Dialog`) → `PdfViewer` (page number, zoom, download, the pages
   one under another) → `PdfPage` (drawn only near the window). The caller's `load` gives checked bytes: the card's
   `readCheckedPdf` (download + SHA-256, `PdfError("changed")`), the signing window's own checked buffer. `pdfDocument.ts` is
@@ -527,6 +557,14 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   the browser's search in the page) with CSS motion only; another folding shape composes the same motion from
   `shared/styles/unfold.module.css` (the branches of `UnitTree`). Its tones are mixed from its own ink, so it stands on
   inverse surfaces too. In the manual a question of `<Faq>` is `<Question title>`.
+- **Less motion**: the rule at the end of `global.module.css` shortens every animation and transition to 0.01 ms under
+  `prefers-reduced-motion: reduce` — not to zero, since `AppShell` waits for `transitionend` —, and the duration tokens, for
+  `::backdrop` and `::details-content`, which a universal selector does not reach. `Progress` keeps still
+  stripes, `Skeleton` its pause before it shows, `OtpInput` the delay that holds the browser's autofill colour. A script that
+  scrolls takes `scrollBehavior()` of `shared/lib/motion.ts`, never `"smooth"`.
+- `public/manifest.webmanifest` lets a browser install the cabinet; there is no service worker, so nothing works or is kept
+  offline (`ClientFilesTests` of the integration tests hold how it is served). The page keeps a single `theme-color`, which the
+  theme and the person's colours rewrite.
 - **What an action shows comes into view**: a result, a next step or a missing field that appears above the pressed button
   is brought to the top with `revealTop(element)` or `useReveal(value)` (`shared/lib/reveal.ts`), which move nothing when
   it is already in sight; never a bare `scrollIntoView` for that. `Wizard`, `SigningResult`, `PhotoPicker` and

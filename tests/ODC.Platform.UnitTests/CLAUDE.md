@@ -133,6 +133,8 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   (`TestRunTests`);
 - the request log (`RequestLoggingTests`: the scope, no text of a request, the level of each outcome) and the lines anybody
   can cause (`LogThrottleTests`: RATE-06);
+- the addresses the server may call (`Infrastructure/Net/PublicAddressesTests`: only public ones, also after the name is
+  resolved);
 - the sanitizer, upload safety (content signatures, image limits, Markdown attributes, U+0000, the temporary-file sweep);
 - security (`RateLimitShareTests`: a server's share of the limits, RATE-N1; `SecurityTests`: headers, HSTS and CSP, the photo requirement, permission policies, the current user; `ClientAddressTests`: the
   networks a client is counted by and `Retry-After` — RATE-09, RATE-11 —; `PasskeySettingsTests`);

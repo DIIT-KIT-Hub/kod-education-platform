@@ -42,7 +42,7 @@ CQRS (розділ 6), запити мають детальний журнал, 
 | **Organizations** | адміністрування організацій: список, картка, призупинення, відновлення, видалення, ротація паролів | master | `IOrganizationContent` (лічильники вмісту; реалізують Documents і Communication) |
 | **People** | структура (підрозділи, типи), користувачі (+ імпорт і експорт), ролі, каталог дозволів, журнал аудиту, `UserDirectory` | master + org | `ListUnitOptionsQuery` (дерево підрозділів для фільтрів; поки що ним користуються лише кінцеві точки People); піднімає подію платформи `people.left-organization` (`LeftOrganization` у `ODC.Platform/Shared/Domain`) |
 | **Identity** | вхід, 2FA, активація (`ActivationChallenge`, `ActivationCleanupService`), мова, сесії, ключі доступу, повторне підтвердження (step-up), профіль, фото, коди відновлення, кольори інтерфейсу | master | — (поточний користувач — платформа; `Identity.Contracts` порожній, доки іншим щось не знадобиться) |
-| **Documents** | документи, маршрути з етапами й ролями та збережені маршрути, реєстр із фільтрами й вивантаженням, історія, перегляди й коментарі документа, перевірка підписів (`DocumentSignatureVerifier`, IIT), підписані файли інструмента підпису (з квотами), проксі EUSign, список довіри, підтвердження РНОКПП, головна сторінка | org + master (підтвердження списку довіри й РНОКПП) | `IDocumentFacts`, `ITrustListApproval` (список довіри, що чекає рішення; ним користується команда оператора `trust-list` хоста), події `documents.signing-progressed` і `documents.comment-posted` |
+| **Documents** | документи, їхні види з власними полями й нумерацією, теги, зв'язки, маршрути з етапами й ролями та збережені маршрути, строки етапів із нагадуваннями й огляд виконання, протокол і публічна перевірка паперових копій, реєстр із фільтрами й вивантаженням, історія, перегляди й коментарі документа, перевірка підписів (`DocumentSignatureVerifier`, IIT), підписані файли інструмента підпису (з квотами), проксі EUSign, список довіри, підтвердження РНОКПП, головна сторінка | org + master (підтвердження списку довіри й РНОКПП) | `IDocumentFacts`, `ITrustListApproval` (список довіри, що чекає рішення; ним користується команда оператора `trust-list` хоста), події `documents.signing-progressed`, `documents.comment-posted`, `documents.deadline-due` і `documents.deadline-moved` |
 | **Communication** | чати (+ `ChatOffboarding`), новини (+ обговорення, `NewsSeed`), звернення (+ `TicketMail`), зображення новин | org (чати) + master (новини, звернення) | `ICommunicationFacts` (чати), `INewsFacts`, `ITicketFacts`, `ListNewsQuery`, `GetChatMemberIdsQuery`, події `communication.*` |
 | **Notifications** | сповіщення, реакції на події, `Notifier`, `NotificationInbox`, живі повідомлення сповіщень; доставка поза кабінет (`Delivery`): налаштування людини, негайні листи й щоденний дайджест, відписка | org (сповіщення й черга доставки) + master (налаштування, дайджести, облік листів) | доменна подія `ItemSeen` (річ побачено), інтеграційні `ContentDeleted` і `ItemWithheld` (процитований текст стирається), `ItemDeleted` (річ видалено) |
 | **Integrations** | особисті ключі API (схема автентифікації `ApiKey`, перелік дозволених адрес) і вебхуки організації (черга доставок і відправник); [ADR 0008](adr/0008-integrations-and-api-keys.md), [INTEGRATIONS.md](INTEGRATIONS.md) | master (ключі) + org (вебхуки й доставки) | — (`Integrations.Contracts` порожній, доки іншим щось не знадобиться) |
@@ -75,7 +75,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    Documents -- "documents.signing-progressed<br/>documents.comment-posted<br/>notifications.content-deleted<br/>notifications.item-deleted<br/>notifications.item-withheld" --> OB[(outbox_messages)]
+    Documents -- "documents.signing-progressed<br/>documents.comment-posted<br/>documents.deadline-*<br/>notifications.content-deleted<br/>notifications.item-deleted<br/>notifications.item-withheld" --> OB[(outbox_messages)]
     Communication -- "communication.chat-messages-posted<br/>communication.chat-message-edited<br/>communication.news-comment-posted<br/>communication.news-comment-edited<br/>communication.ticket-*<br/>notifications.item-deleted<br/>notifications.content-deleted" --> OB
     People -- "people.left-organization" --> OB
     DP["платформа: Departures (запуск)"] -- "people.left-organization" --> OB
@@ -88,7 +88,8 @@ flowchart LR
     D --> GA["платформа: GuestAdmission"]
 ```
 
-Хто на що реагує: `Notifications` — на `documents.signing-progressed`, `documents.comment-posted`, `communication.chat-messages-posted`,
+Хто на що реагує: `Notifications` — на `documents.signing-progressed`, `documents.comment-posted`, `documents.deadline-due`
+(нагадування фонової служби) і `documents.deadline-moved`, `communication.chat-messages-posted`,
 `communication.chat-message-edited`, `communication.news-comment-posted`, `communication.news-comment-edited` (цитата
 оновлюється), `communication.ticket-*` (подано, коментар, стан, виконавець) і на власні події, які
 піднімають Documents і Communication: `notifications.item-deleted` (сповіщення про видалене зникають),

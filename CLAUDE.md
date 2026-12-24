@@ -82,8 +82,10 @@ A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database pe
 the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-24, and the
 migrations added since: the master's `NotificationDeliveryAndApiKeys`, the organizations'
 `RouteStagesDocumentCardAndWebhooks`, which turns every route into stages in SQL before it drops `signing_mode` — a
-sequential one a stage per person, a parallel one a single stage, everybody a signer); the start migrates
-the master (as its owner; the requests run as its application role `<master>_app`, created by the start) and every
+sequential one a stage per person, a parallel one a single stage, everybody a signer —, and
+`DocumentTypesDeadlinesAndVerification`, which gives every document and sent version the built-in type whose code is its
+former `kind` before it drops that column; the way back restores the kinds, an organization's own type becoming `Other`);
+the start migrates the master (as its owner; the requests run as its application role `<master>_app`, created by the start) and every
 organization's database. A database created
 before the squash of 2026-12-24 cannot be migrated: drop the master and every `<master>_org*` database and the roles
 `<master>_app` and `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
@@ -694,7 +696,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
     bookkeeping of notification e-mails (`notification_settings`, `notification_preferences`, `notification_digests`,
     `notification_emails`).
   - **Organization** (`OrganizationDbContext`): the structure, **members** with their positions and individual
-    permissions, documents with their comments and views (`document_comments`, `document_views`), chats, notifications
+    permissions, documents with their comments and views (`document_comments`, `document_views`), tags and links
+    (`document_tags`, `document_sent_version_tags`, `document_links`), the types of documents with their counters
+    (`document_types`, `document_type_counters`), the moved deadlines and the marks of the reminders
+    (`document_deadline_changes`, `document_deadline_notices`), the public verification codes
+    (`document_verification_codes`), chats, notifications
     with the e-mails planned for them (`notification_deliveries`), webhooks and their deliveries
     (`webhook_subscriptions`, `webhook_deliveries`), the organization's audit trail, the document number sequence.
 - `Member` (table `members`) is the organization's copy of an account's profile (name, e-mail, phone, photo, active,
@@ -877,7 +883,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   client's address alone, for every path but the files `UseSpaFiles` serves, before the sign-in is read (audit RATE-03):
   `AddressPerSecond` 100 with a burst of `AddressBurst` 2000, so an office behind one address never meets it. Then
   `GeneralRateLimits`, by the person (the address before the sign-in): `ApiAtOnce` 20 requests under way with a line of
-  five times as many — not the live connection nor an address with `WithLongAnswer` (downloads, the relay) —, `Api` 300 a
+  five times as many — not the live connection nor an address with `WithLongAnswer` (downloads, the relay) —, `Api` 400 a
   minute that come back a twelfth every 5 s, `Media` 1200, the policy `ExpensiveReads` (exports, that of the document register too, the audit log, the
   search by a taxpayer number: 60, two at once), and the POSTs to `/auth` and `/profile`: `Account` 20 of a signed-in
   person, `AnonymousAccount` 120 of an address for each step of the sign-in (audit RATE-08: guessing is stopped by the
@@ -1494,7 +1500,7 @@ when it was never activated, else the notice of the reset with its button; its w
   whoever a document stopped waiting for (signed by others, declined, withdrawn: `DocumentNotifications` after every
   `DocumentSigningProgressed`), and `ItemDeleted` (an integration event raised before the save that deletes a document, an
   article or a chat) deletes every notification about it (`DeletedItems`; of an article, which comes from the master's outbox, in
-  every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`), while `ContentDeleted` (a deleted message or comment: `Notification.SourceId`) and `ItemWithheld` (a signer taken off a route) erase only the text a notification quotes (audit OBJ-07); an edited message or comment (`ChatMessageEdited`, `NewsCommentEdited`: identifiers only) is quoted as it is now (`INotifier.RequoteAsync`; review R4-C03); `OnceSince` tells a participant once per submission. A participant is told by their role (`DocumentToSign`, `DocumentToApprove`, `DocumentToAcknowledge`, `DocumentForInformation`), the comments of one document are collected in one notification that never quotes them (`DocumentCommentNotifications`). Titles are
+  every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`), while `ContentDeleted` (a deleted message or comment: `Notification.SourceId`) and `ItemWithheld` (a signer taken off a route) erase only the text a notification quotes (audit OBJ-07); an edited message or comment (`ChatMessageEdited`, `NewsCommentEdited`: identifiers only) is quoted as it is now (`INotifier.RequoteAsync`; review R4-C03); `OnceSince` tells a participant once per submission. A participant is told by their role (`DocumentToSign`, `DocumentToApprove`, `DocumentToAcknowledge`, `DocumentForInformation`), the comments of one document are collected in one notification that never quotes them (`DocumentCommentNotifications`). Deadlines have kinds of their own (`DocumentDeadlineNotifications`: `DocumentDeadlineSoon`, `DocumentOverdue`, `DocumentDeadlineMoved`, `DocumentOverdueForAuthor`; `Code` is the Kyiv day of the deadline), at most one a day, settled once the person acted or the deadline moved. Titles are
   built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket
   state). Live: `LiveNotificationEvents` → `NotificationReceived(dto, unreadCount)` / `NotificationsChanged(unreadCount)`
   to the user; `NotificationSync` (shell) updates the badge, invalidates `["tickets"]`/`["documents"]` and toasts (not
@@ -1973,11 +1979,76 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   every approval and acknowledgement anew; a signature of a person who is no `Sign` participant any more is annulled (the
   whole cumulative chain). The entities keep their former names (`DocumentSigner`, `SavedRouteSigner`,
   `SentVersionSigner`) with `Role` and `Stage`.
+- **Types of documents** (`DocumentTypes/` of the module Documents, table `document_types` of the organization's database, so
+  nested organizations share them; there is no `DocumentKind`): a document has a `DocumentTypeId`, and the answers carry
+  `type` (`id`, `name`). `documents.types` keeps them (`/api/v1/document-types`, audited as `documents.type-created`,
+  `documents.type-updated`, `documents.type-deleted`; the predefined roles "head of the
+  organization" and "records clerk" have it in a new cabinet, while the seeding adds nothing to the roles of an existing
+  one); whoever sees documents reads the list, a guest only the names of the types of the documents they see. Twelve are
+  built in (`BuiltInDocumentTypes`: fixed identifiers, codes and names; `HasData` wrote them once and **no later migration
+  may write them again**, since the organization changes the rest of them): they are deactivated, never deleted, and their
+  names are translated on display (`DocumentTypeNames`). At most 100 per database (400 `document_type_limit`); a code is set
+  once; code and name are unique whatever the case (409 `document_type_taken`); one a document or a sent version has is not
+  deleted (409 `document_type_in_use`); an inactive one stays on its documents and is not chosen anew. The default route is
+  a base route the browser offers: the server never applies it.
+  - **Own fields** (`DocumentFields`, the one validator): at most 20 of a type — text (500), multiline text (4000), number,
+    date, choice (50 options), flag —, each with a key that never changes. A document keeps every value with the label and
+    the kind it was given under (`fields`, jsonb), so a later change of the type rewrites nothing; an unknown key is refused.
+  - **Numbers** (`NumberTemplates`, `DocumentNumberGenerator`): a template of `{n}` (exactly once, six digits at least),
+    `{yyyy}`, `{yy}`, `{mm}`, `{code}`, `{unit}`, `{yyyy}/{n}` by default. Types share the organization's sequence unless one
+    counts on its own (`document_type_counters`, per Kyiv year, so its template names the year): that counter moves in the
+    transaction that registers the document and leaves no gap, while the shared sequence may. A number already taken is
+    passed over. Two types whose templates read the same are refused as soon as either counts on its own (409
+    `document_type_template_taken`). A document keeps its number whatever becomes of its type.
+  - **Tags** (`DocumentTag`): at most 10 of 40 characters, compared without case; the register's filter asks for all of them,
+    and the suggestions (`GET /documents/tags`) come only from documents the person sees, none for a guest.
+  - Type, fields and tags are a part of `SentVersion`: the card, the register with its filters and the export show whoever
+    takes part what they were sent while the author corrects the document.
+  - **Links** (`Documents/Links`, `DocumentLinkKind`: related, replaces, annex to, answer to; at most 50 per document; 409
+    `document_link_exists`; audited as `documents.linked`, `documents.unlinked`):
+    they give no access and tell nothing — a linked document the reader does not see is neither listed nor counted. Only the
+    author adds or removes one, from the document that made it, while that document may be edited, and only to a document
+    they see. During a correction the participants keep the links they were sent; one added since waits for the next sending.
+- **Deadlines** (`Documents/Deadlines`): a stage may have 1 to 365 calendar days (`DaysLimit`, kept with the route, a saved
+  route and the sent version), counted from its opening; it ends with the last Kyiv day (`DeadlineRules`). Each participant
+  of the open stage has `WaitingSince` and `DueAt`, begun anew when the document is sent again; documents sent before the
+  migration have neither, so they are never overdue. **A deadline decides nothing**: it blocks, signs and refuses nothing.
+  `PUT /documents/{id}/deadline` (the author with `documents.create`, or whoever manages the document) moves that of the
+  current stage, or gives it one, with a reason: the request names the sending and the stage shown (409 `document_changed`),
+  the change is kept (`document_deadline_changes`, the reason masked in the audit trail), audited as
+  `documents.deadline-moved`, shown in the history to participants too and told to them and, when somebody else moved it, to
+  the author. `DeadlineReminderService` (`Documents:Deadlines:*`) reminds in every ready organization ahead, on the last day,
+  then daily up to a limit, never on the day the document reached the person or its deadline moved: a mark per participant,
+  deadline and day (`document_deadline_notices`, unique) is written in the save that raises `DocumentDeadlineDue`, so several
+  servers and a crash neither repeat nor lose one. The author is reminded only of the overdue. The overview
+  (`GET /documents/overview`, 30, 90 or 365 days) needs `documents.manage` and counts the units where a position grants it.
 - **Decisions without a signature** (`RouteDecisions`: `POST /api/v1/documents/{id}/approval`, `/approval-refusal`,
   `/acknowledgement`; `documents.view`): nothing binds them to the bytes of the file, so the request carries `submittedAt`,
   the sending the person was shown: another one is 409 `document_changed`, not awaited in that role 409, not seen 404. A
   refused approval returns the document like a refused signature. Audited as `documents.approved`,
   `documents.approval-declined`, `documents.acknowledged`.
+- **Several documents at once are the client's work** (up to 50 of the tab «Очікують на мене»): there is no bulk endpoint and
+  no shortcut on the server, each goes through the requests, checks, audit entries and limits of a single one, one after
+  another (`document-signatures` and `document-decisions` let one request of a person run at a time).
+  `DocumentListItemDto.CanAct` (the document waits for the person and they hold the permission of that role) and
+  `SubmittedAt` (the sending a decision names) serve it. `RateLimits:Api` (400) and `RateLimits:EuSignProxy` (480 a minute)
+  leave room for fifty signatures, each up to eight messages to the providers: `SeveralDocumentsTests` holds them to that.
+- **Verification of a document** (`Documents/Verification`): the protocol (`GET /documents/{id}/verification`) reads the
+  stored evidence of every signature, annulled ones apart, and **verifies nothing again**; where the evidence does not tell
+  the source of the signing time, it says so. The public code opens `{Email:SiteUrl}/verify/{ORG}-XXXX-…` (a QR code, drawn
+  on the server, on the sheet of signatures) to anybody. One code in force per document (a unique partial index): created by a
+  member who sees a signed document (409 `verification_unsigned` before any signature), never by a guest; revoked at once and for
+  good by the author or whoever manages the document. 160 random bits in Crockford's base 32: the database keeps the SHA-256
+  for the lookup and the code encrypted (Data Protection, `ODC.Documents.VerificationCode.v1`) for the sheet, both masked in
+  the audit trail (`documents.verification-code-created`, `documents.verification-code-revoked`).
+  `GET /api/v1/verification/{code}` is anonymous, writes nothing and answers `VerifiedDocumentDto` **and nothing else** — the
+  organization's name, the number, the day, the state, the file's size and SHA-256, the built-in type's name (null for an
+  organization's own type: its vocabulary is not told to strangers), the signatures' names, roles, times, certificates' issuer
+  and serial number, levels, and the number of annulled ones; `DocumentVerificationTests` pins the fields, a new one is a
+  decision. Whatever leads nowhere (an unknown or suspended organization, a wrong or revoked code, any other text) is the same
+  404 `verification_not_found`; an active organization that is not ready answers 503, since a 404 would call a genuine copy a
+  forgery. During a correction it shows the file and type last sent. The code is a secret of the paper: a new place that
+  writes addresses goes through `SecretPaths`.
 - **What stands around a document** (`Documents/Register`, `History`, `Views`, `Comments`): a read of it asks
   `DocumentAccess.FindAsync`, which answers the document and since when the person may read about it: the author and whoever
   sees it by a unit or an organization everything, a participant or a guest only from their `AdmittedAt`. `DocumentRegister`
@@ -2032,6 +2103,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - **What a person types as an address the server calls** (a webhook's) is https to a public DNS name on
   `Integrations:Webhooks:AllowedPorts`, connected through `PublicAddresses.ConnectAsync` without a proxy, redirects or
   cookies; only the status of the answer is kept and only the host is logged or audited (an address may carry a token).
+  `PublicAddresses` and `AddressRefusedException` are the platform's (`ODC.Platform/Infrastructure/Net`), shared by the
+  webhooks, the relay and the other calls of the module Documents: never copy the check into a module.
 - Private files (documents, signatures) live outside `wwwroot` (`App_Data/storage`) and are served only through the API
   after an access check.
 - Administration is scoped to the organizations of the administrator's positions (`AdministrationScope`); `roles.manage`
@@ -2089,7 +2162,9 @@ by it and a button under the address shows every entry of that request) and in e
 запиту для підтримки»). The request line is a canonical line (`UseRequestLogging`): the command or query that handled it,
 its error code, the number and time of its database commands (`RequestStatistics`, an `AsyncLocal` fed by
 `LoggingDecorator`, `DatabaseCommandCounter` — an interceptor of both contexts — and the problem answers), the route,
-the organization and the user agent. Reading the audit log is audited (`audit.viewed`, PCI DSS 10.2.1.3: in the platform's trail, and a read of one
+the organization and the user agent. The code of a printed copy never reaches the log, the traces or an error's line
+(`SecretPaths`: the last part of `/verify/…` and `/api/v1/verification/…` becomes `***`; `IncomingAddressRedactor` for the
+spans). Reading the audit log is audited (`audit.viewed`, PCI DSS 10.2.1.3: in the platform's trail, and a read of one
 organization's trail in that trail too, so its auditors see who read it — `ListAuditEntriesHandler.RecordReadAsync`; the filters,
 never the searched text; left out of an unfiltered list). **OpenTelemetry** (`src/ODC.Web/Telemetry`,
 `ODC.Platform/Infrastructure/Telemetry`): the activity source and meter `ODC` (`OdcTelemetry`, `OdcMetrics`: `odc.request.duration`,
