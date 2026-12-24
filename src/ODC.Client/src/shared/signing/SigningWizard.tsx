@@ -22,11 +22,12 @@ import type { SigningSessionDto } from "@/shared/api/schema";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { readFileBytes, saveBlob } from "@/shared/lib/download";
 import { revealTop } from "@/shared/lib/reveal";
-import { PdfDialog } from "@/shared/pdf/PdfDialog";
+import { previewKind } from "@/shared/preview/fileContent";
+import { FilePreviewDialog } from "@/shared/preview/FilePreviewDialog";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
-import { Button } from "@/shared/ui/Button";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { Disclosure } from "@/shared/ui/Disclosure";
@@ -934,6 +935,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         );
     }
 
+    const viewable = target.kind === "document" && previewKind(target.fileName, target.isPdf) !== null;
+    const fileUrl = target.kind === "document" ? apiUrl(`/api/v1/documents/${target.documentId}/file`) : "";
     const dataStep =
         target.kind === "document" ? (
             <div className={layout.stack}>
@@ -943,7 +946,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                             <Icon icon={FileText} />
                         </span>
                         <span className={styles.fileName}>{target.fileName}</span>
-                        {target.isPdf && (
+                        {viewable ? (
                             <Button
                                 className={styles.view}
                                 variant="secondary"
@@ -954,19 +957,23 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                             >
                                 {t`Переглянути`}
                             </Button>
+                        ) : (
+                            <ButtonLink className={styles.view} href={fileUrl} download="" variant="secondary" size="sm" icon={Download}>
+                                {t`Завантажити`}
+                            </ButtonLink>
                         )}
                     </li>
                 </ul>
-                {target.isPdf && (
-                    <PdfDialog
-                        open={viewing}
-                        onClose={() => setViewing(false)}
-                        fileName={target.fileName}
-                        downloadUrl={apiUrl(`/api/v1/documents/${target.documentId}/file`)}
-                        // The very bytes whose checksum was compared and which the key will sign.
-                        load={() => Promise.resolve(files[0]?.buffer ?? new ArrayBuffer(0))}
-                    />
-                )}
+                {!viewable && <p className={styles.fact}>{t`Перегляд цього формату недоступний — завантажте файл`}</p>}
+                <FilePreviewDialog
+                    open={viewing}
+                    onClose={() => setViewing(false)}
+                    fileName={target.fileName}
+                    isPdf={target.isPdf}
+                    downloadUrl={fileUrl}
+                    // The very bytes whose checksum was compared and which the key will sign.
+                    load={() => Promise.resolve(files[0]?.buffer ?? new ArrayBuffer(0))}
+                />
                 <div className={layout.stackSm} aria-live="polite">
                     {data.kind === "loading" && (
                         <>

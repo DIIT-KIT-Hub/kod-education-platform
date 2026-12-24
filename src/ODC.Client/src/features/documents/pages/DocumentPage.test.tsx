@@ -291,13 +291,31 @@ describe("DocumentPage", () => {
         expect(viewed).toEqual([]);
     });
 
-    it("offers only the download of a file that is no PDF", async () => {
+    it("shows a text file from the bytes whose checksum it compared", async () => {
+        const content = "Текст наказу";
+        const base = makeDocument();
+        mockDocument({
+            ...base,
+            file: { ...base.file, fileName: "order.txt", isPdf: false, sha256: await sha256(new TextEncoder().encode(content).buffer) },
+        });
+        mockApi("get", "/api/v1/documents/{id}/file", () => file("order.txt", content));
+        const { user } = renderDocument();
+        await loaded();
+
+        await user.click(screen.getByRole("button", { name: "Переглянути" }));
+
+        const viewer = await dialog("order.txt");
+        expect(await viewer.findByText(content)).toBeInTheDocument();
+    });
+
+    it("offers only the download of a file of another format", async () => {
         const base = makeDocument();
         mockDocument({ ...base, file: { ...base.file, fileName: "order.docx", isPdf: false } });
         renderDocument();
         await loaded();
 
         expect(screen.queryByRole("button", { name: "Переглянути" })).not.toBeInTheDocument();
+        expect(screen.getByText("Перегляд цього формату недоступний — завантажте файл")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Завантажити" })).toHaveAttribute("href", "/api/v1/documents/doc-1/file");
     });
 
