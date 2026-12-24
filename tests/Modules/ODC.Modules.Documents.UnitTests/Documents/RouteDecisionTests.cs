@@ -111,7 +111,7 @@ public sealed class RouteDecisionTests(PostgresDatabase database) : DocumentTest
     }
 
     [Fact]
-    public async Task Whoever_only_opens_documents_approves_but_does_not_sign()
+    public async Task Whoever_may_open_documents_may_be_asked_to_approve_and_nobody_else()
     {
         World.Db.Members.Include(static m => m.Positions).Single(m => m.Id == World.SignerA2.Id).SetPositions([]);
         await World.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
