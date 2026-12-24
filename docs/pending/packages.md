@@ -32,7 +32,7 @@ permission. The addresses are closed to API keys.
 
 ## Rules
 
-- **Everything that moves a document goes through `DocumentPackage`** (`DocumentPackages.FindAsync`): submit, withdraw, archive,
+- **Everything that moves a document goes through `DocumentPackage`** (`DocumentPackages.LoadAsync`): submit, withdraw, archive,
   restore, delete, approve, acknowledge and refuse act on the main document and every annex in one save. Code that
   calls `Document.Submit` or `Approve` on one document of a package leaves the others behind.
 - **Signatures stay per document.** The verifier, the worker, the signing turn and the chain are untouched. A stage advances

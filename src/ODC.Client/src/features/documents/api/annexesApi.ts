@@ -49,7 +49,7 @@ export const annexesApi = {
             await unwrap(
                 api.POST("/api/v1/documents/{id}/annexes", {
                     params: { path: { id: documentId } },
-                    body: { title, file },
+                    body: { title, fields: [], file },
                     bodySerializer: toFormData,
                 }),
             )
