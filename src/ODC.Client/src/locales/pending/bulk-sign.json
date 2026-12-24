@@ -1,0 +1,176 @@
+[
+    {
+        "uk": "Вибір",
+        "en": "Select"
+    },
+    {
+        "uk": "Підписуємо…",
+        "en": "Signing…"
+    },
+    {
+        "uk": "Погоджуємо…",
+        "en": "Approving…"
+    },
+    {
+        "uk": "Підтверджуємо…",
+        "en": "Confirming…"
+    },
+    {
+        "uk": "Не розпочато",
+        "en": "Not started"
+    },
+    {
+        "uk": "Вибрати документ «{title}»",
+        "en": "Select the document “{title}”"
+    },
+    {
+        "uk": "Дії з кількома документами",
+        "en": "Actions for several documents"
+    },
+    {
+        "uk": "Вибрати всі на сторінці",
+        "en": "Select all on this page"
+    },
+    {
+        "uk": "Вибрано: {count} з {most}",
+        "en": "Selected: {count} of {most}"
+    },
+    {
+        "uk": "Зняти вибір",
+        "en": "Clear the selection"
+    },
+    {
+        "uk": "Підписати вибрані",
+        "en": "Sign selected"
+    },
+    {
+        "uk": "Погодити вибрані",
+        "en": "Approve selected"
+    },
+    {
+        "uk": "Ознайомитися з вибраними",
+        "en": "Confirm reading selected"
+    },
+    {
+        "uk": "Вибрані документи потребують різних дій. Залиште ті, що чекають на одне: підпис, погодження або ознайомлення.",
+        "en": "The selected documents need different actions. Keep those that wait for the same thing: a signature, an approval or a confirmation of reading."
+    },
+    {
+        "uk": "Одночасно можна вибрати не більше {most} документів.",
+        "en": "You can select up to {most} documents at a time."
+    },
+    {
+        "uk": "Погоджено: {doneCount} з {total}",
+        "en": "Approved: {doneCount} of {total}"
+    },
+    {
+        "uk": "Ознайомлено: {doneCount} з {total}",
+        "en": "Read: {doneCount} of {total}"
+    },
+    {
+        "uk": "Погодити вибрані документи?",
+        "en": "Approve the selected documents?"
+    },
+    {
+        "uk": "Підтвердити ознайомлення з вибраними документами?",
+        "en": "Confirm that you have read the selected documents?"
+    },
+    {
+        "uk": "Автор кожного документа побачить, що Ви з ним ознайомилися. Скасувати підтвердження не можна.",
+        "en": "The author of each document will see that you have read it. You can't take the confirmation back."
+    },
+    {
+        "uk": "Погодити решту",
+        "en": "Approve the rest"
+    },
+    {
+        "uk": "Підтвердити решту",
+        "en": "Confirm the rest"
+    },
+    {
+        "uk": "Його буде додано до кожного документа.",
+        "en": "It will be added to every document."
+    },
+    {
+        "uk": "Ключ вивільнено, бо Ви довго нічого не робили. Щоб продовжити, зчитайте його ще раз.",
+        "en": "The key was released because you were inactive for a while. Read it again to go on."
+    },
+    {
+        "uk": "Ви не підписали заяву про РНОКПП, тому документи не підписано.",
+        "en": "You did not sign the taxpayer ID statement, so the documents were not signed."
+    },
+    {
+        "uk": "Підписання зупинено через неочікувану помилку, ключ вивільнено.",
+        "en": "Signing stopped because of an unexpected error, and the key was released."
+    },
+    {
+        "uk": "Підписання перервано.",
+        "en": "Signing was interrupted."
+    },
+    {
+        "uk": "Підписуємо документ {position} з {total}: {currentTitle}",
+        "en": "Signing document {position} of {total}: {currentTitle}"
+    },
+    {
+        "uk": "Підписано: {doneCount} з {total}",
+        "en": "Signed: {doneCount} of {total}"
+    },
+    {
+        "uk": "Зупиняємо після цього документа…",
+        "en": "Stopping after this document…"
+    },
+    {
+        "uk": "Зупинити",
+        "en": "Stop"
+    },
+    {
+        "uk": "Підписати решту",
+        "en": "Sign the rest"
+    },
+    {
+        "uk": "Переглянути решту й зчитати ключ",
+        "en": "Review the rest and read the key"
+    },
+    {
+        "uk": "Підписання кількох документів",
+        "en": "Sign several documents"
+    },
+    {
+        "uk": "Перелік документів",
+        "en": "List of documents"
+    },
+    {
+        "uk": "Документів до підписання: {count}. Кожен матиме окремий підпис у форматі, який задав його автор. Прочитайте документи, перш ніж підписувати.",
+        "en": "Documents to sign: {count}. Each gets a signature of its own in the format its author chose. Read the documents before you sign them."
+    },
+    {
+        "uk": "(відкриється в новій вкладці)",
+        "en": "(opens in a new tab)"
+    },
+    {
+        "uk": "Документ уже не очікує на Ваш підпис. Приберіть його з переліку.",
+        "en": "The document no longer awaits your signature. Remove it from the list."
+    },
+    {
+        "uk": "Прибрати {title}",
+        "en": "Remove {title}"
+    },
+    {
+        "uk": "Я переглянув(ла) перелік і підписую ці документи",
+        "en": "I have looked through the list and am signing these documents"
+    },
+    {
+        "uk": "Формат підпису змінили після того, як Ви переглянули перелік. Відкрийте документ і підпишіть його окремо.",
+        "en": "The signature format was changed after you looked through the list. Open the document and sign it separately."
+    },
+    {
+        "uk": "Підписання кількох документів",
+        "en": "Sign several documents",
+        "context": "help"
+    },
+    {
+        "uk": "Як підписати, погодити або прочитати до 50 документів за один раз.",
+        "en": "How to sign, approve or confirm reading up to 50 documents in one go.",
+        "context": "help"
+    }
+]

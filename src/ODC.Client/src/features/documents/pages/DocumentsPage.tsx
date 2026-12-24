@@ -24,6 +24,9 @@ import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { documentListQuery, type DocumentFilters } from "@/features/documents/api/documentsApi";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { RegisterFilters } from "@/features/documents/components/RegisterFilters";
+import { SelectDocument } from "@/features/documents/components/SelectDocument";
+import { SelectionBar } from "@/features/documents/components/SelectionBar";
+import { useDocumentSelection } from "@/features/documents/hooks/useDocumentSelection";
 import styles from "./documents.module.css";
 
 /** The sections of the registry. */
@@ -124,6 +127,8 @@ export function DocumentsPage() {
         descending: params.get("descending") === "true",
     };
     const result = useQuery(documentListQuery(filters));
+    const rows = result.data?.items ?? [];
+    const selection = useDocumentSelection(rows);
     const narrowed = [
         filters.status,
         filters.kind,
@@ -230,6 +235,11 @@ export function DocumentsPage() {
         });
     }
 
+    // Several documents are acted on together where all of them wait for the person.
+    if (scope === "AwaitingMe" && rows.some((item) => item.canAct)) {
+        columns.unshift({ key: "select", title: t`Вибір`, render: (item) => <SelectDocument item={item} selection={selection} /> });
+    }
+
     return (
         <>
             <PageHeader
@@ -321,6 +331,8 @@ export function DocumentsPage() {
             </div>
 
             <RegisterFilters filters={filters} onFilter={filter} />
+
+            {scope === "AwaitingMe" && <SelectionBar rows={rows} selection={selection} />}
 
             {result.isPending && <SkeletonTable rows={8} columns={3} />}
             {result.data && (

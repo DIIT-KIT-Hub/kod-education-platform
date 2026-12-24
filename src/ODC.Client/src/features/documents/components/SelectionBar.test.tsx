@@ -1,0 +1,127 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { Schemas } from "@/test/factories";
+import { renderPage } from "@/test/render";
+import { mockApi, problem } from "@/test/server";
+import { useDocumentSelection } from "@/features/documents/hooks/useDocumentSelection";
+import { makeAwaitingRow } from "@/features/documents/testing/helpers";
+import { SelectDocument } from "./SelectDocument";
+import { SelectionBar } from "./SelectionBar";
+
+/**
+ * A register of rows with their check boxes and the bar.
+ * @param props The props.
+ * @param props.rows The rows.
+ * @returns The register.
+ */
+function Register({ rows }: { readonly rows: Schemas["DocumentListItemDto"][] }) {
+    const selection = useDocumentSelection(rows);
+    return (
+        <>
+            <SelectionBar rows={rows} selection={selection} />
+            {rows.map((item) => (
+                <SelectDocument key={item.id} item={item} selection={selection} />
+            ))}
+        </>
+    );
+}
+
+/** Finds the check box of a document. */
+const box = (id: string) => screen.getByRole("checkbox", { name: `Вибрати документ «Наказ ${id}»` });
+
+describe("SelectionBar", () => {
+    it("offers the action every chosen document allows, and none for different ones", async () => {
+        const rows = [
+            makeAwaitingRow("a"),
+            makeAwaitingRow("b", { awaitedRole: "Approve" }),
+            makeAwaitingRow("c", { awaitedRole: "Acknowledge" }),
+            makeAwaitingRow("d", { canAct: false }),
+        ];
+        const { user } = renderPage(<Register rows={rows} />);
+        await screen.findByRole("checkbox", { name: "Вибрати всі на сторінці" });
+        expect(screen.queryByRole("checkbox", { name: /Наказ d/ })).not.toBeInTheDocument();
+
+        await user.click(box("a"));
+        expect(screen.getByText("Вибрано: 1 з 50")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Підписати вибрані" })).toBeInTheDocument();
+
+        await user.click(box("b"));
+        expect(screen.queryByRole("button", { name: /вибрані$/ })).not.toBeInTheDocument();
+        expect(screen.getByText(/Вибрані документи потребують різних дій/)).toBeInTheDocument();
+
+        await user.click(box("a"));
+        expect(screen.getByRole("button", { name: "Погодити вибрані" })).toBeInTheDocument();
+        await user.click(box("b"));
+        await user.click(box("c"));
+        expect(screen.getByRole("button", { name: "Ознайомитися з вибраними" })).toBeInTheDocument();
+    });
+
+    it("chooses the whole page from the keyboard and lets it go", async () => {
+        const { user } = renderPage(<Register rows={[makeAwaitingRow("a"), makeAwaitingRow("b")]} />);
+        const all = await screen.findByRole("checkbox", { name: "Вибрати всі на сторінці" });
+        all.focus();
+        await user.keyboard(" ");
+        expect(box("a")).toBeChecked();
+        expect(box("b")).toBeChecked();
+
+        await user.click(screen.getByRole("button", { name: "Зняти вибір" }));
+        expect(box("a")).not.toBeChecked();
+        expect(all).not.toBeChecked();
+    });
+
+    it("takes fifty documents at most", async () => {
+        const rows = Array.from({ length: 51 }, (_, index) => makeAwaitingRow(`n${index}`));
+        const { user } = renderPage(<Register rows={rows} />);
+        await user.click(await screen.findByRole("checkbox", { name: "Вибрати всі на сторінці" }));
+
+        expect(screen.getByText("Вибрано: 50 з 50")).toBeInTheDocument();
+        expect(box("n50")).toBeDisabled();
+        expect(box("n49")).toBeEnabled();
+    });
+
+    it("approves the chosen documents one by one under one comment and says which was refused", async () => {
+        const rows = ["a", "b", "c"].map((id) => makeAwaitingRow(id, { awaitedRole: "Approve", submittedAt: `2026-11-0${id === "a" ? 1 : 2}T08:00:00Z` }));
+        let refused = true;
+        const calls = mockApi("post", "/api/v1/documents/{id}/approval", (_, { id }) =>
+            id === "b" && refused ? problem(409, "document_changed", "Документ змінили й надіслали ще раз.") : new Response(null, { status: 204 }),
+        );
+        const { user } = renderPage(<Register rows={rows} />);
+        await user.click(await screen.findByRole("checkbox", { name: "Вибрати всі на сторінці" }));
+        await user.click(screen.getByRole("button", { name: "Погодити вибрані" }));
+        const heading = await screen.findByRole("heading", { name: "Погодити вибрані документи?" });
+        const dialog = within(heading.closest("dialog") as HTMLElement);
+        expect(dialog.getByText("Наказ c")).toBeInTheDocument();
+        expect(calls).toHaveLength(0);
+
+        await user.type(dialog.getByLabelText(/Коментар/), "Без зауважень");
+        await user.click(dialog.getByRole("button", { name: "Погодити" }));
+
+        expect(await dialog.findByText("Погоджено: 2 з 3")).toBeInTheDocument();
+        expect(dialog.getByText("Документ змінили й надіслали ще раз.")).toBeInTheDocument();
+        expect(calls.map((call) => call.body)).toEqual([
+            { submittedAt: "2026-11-01T08:00:00Z", comment: "Без зауважень" },
+            { submittedAt: "2026-11-02T08:00:00Z", comment: "Без зауважень" },
+            { submittedAt: "2026-11-02T08:00:00Z", comment: "Без зауважень" },
+        ]);
+
+        refused = false;
+        await user.click(await dialog.findByRole("button", { name: "Погодити решту" }));
+        expect(await dialog.findByText("Погоджено: 3 з 3")).toBeInTheDocument();
+        expect(calls).toHaveLength(4);
+        await waitFor(() => expect(dialog.queryByRole("button", { name: "Погодити решту" })).not.toBeInTheDocument());
+    });
+
+    it("acknowledges the chosen documents without asking for words", async () => {
+        const calls = mockApi("post", "/api/v1/documents/{id}/acknowledgement", 204);
+        const { user } = renderPage(<Register rows={[makeAwaitingRow("a", { awaitedRole: "Acknowledge" })]} />);
+        await user.click(await screen.findByRole("checkbox", { name: "Вибрати всі на сторінці" }));
+        await user.click(screen.getByRole("button", { name: "Ознайомитися з вибраними" }));
+        const heading = await screen.findByRole("heading", { name: "Підтвердити ознайомлення з вибраними документами?" });
+        const dialog = within(heading.closest("dialog") as HTMLElement);
+        expect(dialog.queryByLabelText(/Коментар/)).not.toBeInTheDocument();
+        await user.click(dialog.getByRole("button", { name: "Ознайомлений(а)" }));
+
+        expect(await dialog.findByText("Ознайомлено: 1 з 1")).toBeInTheDocument();
+        expect(calls[0]?.body).toEqual({ submittedAt: "2026-11-02T08:00:00Z" });
+    });
+});
