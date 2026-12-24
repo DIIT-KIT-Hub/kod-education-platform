@@ -1,0 +1,21 @@
+{
+  "Адреса підписки браузера": "Address of the browser's subscription",
+  "Ключ браузера": "Browser key",
+  "Секрет браузера": "Browser secret",
+  "Пробне сповіщення": "Test notification",
+  "Сповіщення на цьому пристрої працюють.": "Notifications work on this device.",
+  "Сповіщення в браузері на цьому сервері не налаштовано.": "Browser notifications are not set up on this server.",
+  "Кабінет не працює зі службою сповіщень цього браузера. Спробуйте інший браузер.": "The cabinet does not work with the notification service of this browser. Try another browser.",
+  "Браузер надіслав хибні ключі підписки. Оновіть сторінку та спробуйте ще раз.": "The browser sent invalid subscription keys. Reload the page and try again.",
+  "Сповіщення вже увімкнено на {0} пристроях — це найбільша кількість. Вимкніть їх на зайвому.": "Notifications are already on for {0} devices, which is the limit. Turn them off on one you do not need.",
+  "Сповіщення в Telegram на цьому сервері не налаштовано.": "Telegram notifications are not set up on this server.",
+  "Підключено Telegram": "Telegram connected",
+  "До Вашого облікового запису підключено чат у Telegram: бот кабінету надсилатиме туди сповіщення без назв документів, номерів та імен.": "A Telegram chat was connected to your account: the cabinet's bot will send notifications there without document titles, numbers or names.",
+  "Переглянути налаштування": "View the settings",
+  "Якщо це були не Ви, відключіть Telegram у профілі, змініть пароль і повідомте адміністратора.": "If this was not you, disconnect Telegram in your profile, change your password and tell the administrator.",
+  "Сповіщення вимкнено. Щоб знову їх отримувати, підключіть Telegram у профілі кабінету.": "Notifications are off. To receive them again, connect Telegram in your profile in the cabinet.",
+  "Цей бот надсилає сповіщення кабінету. Підключити його можна у профілі кабінету, вимкнути — командою /stop.": "This bot sends notifications of the cabinet. Connect it in your profile in the cabinet; turn it off with /stop.",
+  "Telegram підключено. Сюди надходитимуть сповіщення без назв, номерів та імен. Вимкнути їх можна командою /stop.": "Telegram is connected. Notifications without titles, numbers or names will come here. Turn them off with /stop.",
+  "Цей чат уже підключено до іншого облікового запису. Спершу надішліть /stop, а тоді відкрийте посилання з профілю ще раз.": "This chat is already connected to another account. Send /stop first, then open the link from the profile again.",
+  "Посилання вже не діє. Створіть нове у профілі кабінету.": "The link no longer works. Create a new one in your profile in the cabinet."
+}

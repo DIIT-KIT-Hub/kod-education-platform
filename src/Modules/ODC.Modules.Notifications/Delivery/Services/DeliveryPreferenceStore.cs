@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Notifications.Delivery.Domain;
 using ODC.Modules.Notifications.Delivery.Persistence;
+using ODC.Modules.Notifications.Push.Persistence;
+using ODC.Modules.Notifications.Telegram.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 
 namespace ODC.Modules.Notifications.Delivery.Services;
@@ -17,7 +19,7 @@ internal sealed class DeliveryPreferenceStore(MasterDbContext master)
     private const int Attempts = 3;
 
     /// <summary>
-    /// Reads the preferences of accounts (two reads, whatever their number).
+    /// Reads the preferences of accounts (four reads, whatever their number).
     /// </summary>
     /// <param name="userIds">The accounts.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -27,7 +29,9 @@ internal sealed class DeliveryPreferenceStore(MasterDbContext master)
         var ids = userIds.Distinct().ToList();
         var settings = await master.NotificationSettings.AsNoTracking().Where(s => ids.Contains(s.UserId)).ToDictionaryAsync(static s => s.UserId, cancellationToken);
         var modes = (await master.NotificationPreferences.AsNoTracking().Where(p => ids.Contains(p.UserId)).ToListAsync(cancellationToken)).ToLookup(static p => p.UserId);
-        return user => Of(settings.GetValueOrDefault(user), modes[user]);
+        var pushed = await master.PushSubscriptions.AsNoTracking().Where(s => ids.Contains(s.UserId)).Select(static s => s.UserId).Distinct().ToListAsync(cancellationToken);
+        var linked = await master.TelegramLinks.AsNoTracking().Where(l => ids.Contains(l.UserId)).Select(static l => l.UserId).ToListAsync(cancellationToken);
+        return user => Of(settings.GetValueOrDefault(user), modes[user]) with { PushConnected = pushed.Contains(user), TelegramConnected = linked.Contains(user) };
     }
 
     /// <summary>
@@ -68,17 +72,23 @@ internal sealed class DeliveryPreferenceStore(MasterDbContext master)
     }
 
     /// <summary>
-    /// Joins the rows of an account.
+    /// Joins the rows of an account, without what the person connected (<see cref="ReadAsync"/> adds it).
     /// </summary>
     /// <param name="settings">The settings, or <see langword="null"/> without a row.</param>
     /// <param name="modes">The modes chosen.</param>
     /// <returns>The preferences.</returns>
-    private static DeliveryPreferences Of(NotificationSettings? settings, IEnumerable<NotificationPreference> modes) => new()
+    private static DeliveryPreferences Of(NotificationSettings? settings, IEnumerable<NotificationPreference> modes)
     {
-        EmailEnabled = settings?.EmailEnabled ?? DeliveryPreferences.Default.EmailEnabled,
-        DigestHour = settings?.DigestHour ?? DeliveryPreferences.DefaultDigestHour,
-        Email = modes.ToDictionary(static p => p.Category, static p => p.Email),
-    };
+        var rows = modes.ToList();
+        return new DeliveryPreferences
+        {
+            EmailEnabled = settings?.EmailEnabled ?? DeliveryPreferences.Default.EmailEnabled,
+            DigestHour = settings?.DigestHour ?? DeliveryPreferences.DefaultDigestHour,
+            Email = rows.ToDictionary(static p => p.Category, static p => p.Email),
+            Push = rows.Where(static p => p.Push is not null).ToDictionary(static p => p.Category, static p => p.Push.GetValueOrDefault()),
+            Telegram = rows.Where(static p => p.Telegram is not null).ToDictionary(static p => p.Category, static p => p.Telegram.GetValueOrDefault()),
+        };
+    }
 
     /// <summary>
     /// Writes what differs into the tracked rows; a category that keeps its mode gets no row.
@@ -106,19 +116,29 @@ internal sealed class DeliveryPreferenceStore(MasterDbContext master)
 
         foreach (var category in Enum.GetValues<NotificationCategory>())
         {
-            var mode = wanted.EmailModeOf(category);
-            if (mode == current.EmailModeOf(category))
+            var (email, push, telegram) = (wanted.EmailModeOf(category), wanted.PushModeOf(category), wanted.TelegramModeOf(category));
+            if (email == current.EmailModeOf(category) && push == current.PushModeOf(category) && telegram == current.TelegramModeOf(category))
             {
                 continue;
             }
 
-            if (rows.Find(p => p.Category == category) is { } row)
+            var row = rows.Find(p => p.Category == category);
+            if (row is null)
             {
-                row.SetEmail(mode);
+                // The first choice of a category for any channel keeps the mode its e-mails have now.
+                row = new NotificationPreference(userId, category, email);
+                master.NotificationPreferences.Add(row);
             }
-            else
+
+            row.SetEmail(email);
+            if (push != current.PushModeOf(category))
             {
-                master.NotificationPreferences.Add(new NotificationPreference(userId, category, mode));
+                row.SetPush(push);
+            }
+
+            if (telegram != current.TelegramModeOf(category))
+            {
+                row.SetTelegram(telegram);
             }
 
             changed = true;

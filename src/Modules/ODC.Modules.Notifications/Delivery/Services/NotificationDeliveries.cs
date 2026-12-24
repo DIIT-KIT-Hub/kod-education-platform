@@ -128,6 +128,12 @@ internal sealed partial class NotificationDeliveries(
             try
             {
                 var outcome = await DecideAsync(delivery, notification, recipient, now, cancellationToken);
+                if (outcome == DeliveryOutcome.Retry)
+                {
+                    db.Entry(delivery).State = EntityState.Detached;
+                    continue;
+                }
+
                 await SettleAsync(delivery, outcome);
                 sent += outcome == DeliveryOutcome.Sent ? 1 : 0;
             }
@@ -163,7 +169,8 @@ internal sealed partial class NotificationDeliveries(
 
         if (now - delivery.CreatedAt > LongestWait)
         {
-            return DeliveryOutcome.Deferred;
+            // Only the e-mails have a digest that would still tell of it.
+            return delivery.Channel == NotificationChannel.Email ? DeliveryOutcome.Deferred : DeliveryOutcome.Skipped;
         }
 
         var content = new DeliverableNotification(notification.Id, notification.Kind, notification.EntityId, notification.Subject, notification.Link, notification.Count, notification.CreatedAt, organization.Require());

@@ -8,6 +8,10 @@ using ODC.Modules.Notifications.Delivery.Dtos;
 using ODC.Modules.Notifications.Delivery.Persistence;
 using ODC.Modules.Notifications.Delivery.Queries.GetNotificationSettings;
 using ODC.Modules.Notifications.Delivery.Services;
+using ODC.Modules.Notifications.Push.Domain;
+using ODC.Modules.Notifications.Push.Persistence;
+using ODC.Modules.Notifications.Telegram.Domain;
+using ODC.Modules.Notifications.Telegram.Persistence;
 using ODC.Platform.Shared.Domain.Audit;
 
 namespace ODC.Modules.Notifications.UnitTests.Delivery;
@@ -19,6 +23,11 @@ namespace ODC.Modules.Notifications.UnitTests.Delivery;
 public sealed class NotificationSettingsTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>
 {
     /// <summary>
+    /// A channel the server cannot use and nobody connected, with its defaults: what asks something of the person.
+    /// </summary>
+    private static readonly ChannelSettingsDto Untouched = new(false, false, true, false, false, false, true);
+
+    /// <summary>
     /// Gets the cancellation token of the test.
     /// </summary>
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -29,7 +38,7 @@ public sealed class NotificationSettingsTests(PostgresDatabase database) : IClas
         using var cabinet = new DeliveryCabinet(database);
         var defaults = (await cabinet.Services().SendAsync(new GetNotificationSettingsQuery())).Ok();
         Assert.Equal(
-            new NotificationSettingsDto(true, 9, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Off, DeliveryMode.Immediately, true, true),
+            new NotificationSettingsDto(true, 9, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Off, DeliveryMode.Immediately, true, true, Untouched, Untouched),
             defaults);
 
         var wanted = new NotificationSettingsRequestDto(true, 18, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Immediately);
@@ -37,7 +46,7 @@ public sealed class NotificationSettingsTests(PostgresDatabase database) : IClas
 
         var saved = (await cabinet.Services().SendAsync(new GetNotificationSettingsQuery())).Ok();
         Assert.Equal(
-            new NotificationSettingsDto(true, 18, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Immediately, true, true),
+            new NotificationSettingsDto(true, 18, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Immediately, true, true, Untouched, Untouched),
             saved);
         var entry = Assert.Single(cabinet.Audit.Entries);
         Assert.Equal((AuditActions.NotificationSettingsChanged, cabinet.Person.Id.ToString()), (entry.Action, entry.EntityId));
@@ -45,6 +54,24 @@ public sealed class NotificationSettingsTests(PostgresDatabase database) : IClas
         // The same choice again changes nothing, so nothing is recorded.
         Assert.True((await cabinet.Services().SendAsync(new UpdateNotificationSettingsCommand(wanted))).IsSuccess);
         Assert.Single(cabinet.Audit.Entries);
+    }
+
+    [Fact]
+    public async Task What_the_browsers_and_telegram_tell_of_is_chosen_apart_and_stays_when_left_out()
+    {
+        using var cabinet = new DeliveryCabinet(database);
+        var emails = new NotificationSettingsRequestDto(true, 9, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Off, DeliveryMode.Immediately);
+        var push = new ChannelCategoriesRequestDto(false, true, true, false, false);
+        Assert.True((await cabinet.Services().SendAsync(new UpdateNotificationSettingsCommand(emails with { Push = push }))).IsSuccess);
+        Assert.Single(cabinet.Audit.Entries);
+
+        // The form of the e-mails alone leaves the browsers as they were chosen.
+        Assert.True((await cabinet.Services().SendAsync(new UpdateNotificationSettingsCommand(emails with { Chats = DeliveryMode.Digest }))).IsSuccess);
+
+        var saved = (await cabinet.Services().SendAsync(new GetNotificationSettingsQuery())).Ok();
+        Assert.Equal(new ChannelSettingsDto(false, false, false, true, true, false, false), saved.Push);
+        Assert.Equal(Untouched, saved.Telegram);
+        Assert.Equal((DeliveryMode.Digest, DeliveryMode.Immediately), (saved.Chats, saved.DocumentsAction));
     }
 
     [Fact]
@@ -116,6 +143,10 @@ public sealed class NotificationSettingsTests(PostgresDatabase database) : IClas
         master.Add(new NotificationSettings(cabinet.Person.Id));
         master.Add(new NotificationDigest(cabinet.Person.Id));
         master.Add(new SentNotificationEmail(Guid.NewGuid(), cabinet.Person.Id, Guid.NewGuid(), cabinet.Clock.GetUtcNow()));
+        master.Add(new SentChannelMessage(Guid.NewGuid(), cabinet.Person.Id, NotificationChannel.Push, Guid.NewGuid(), cabinet.Clock.GetUtcNow()));
+        master.Add(new PushSubscription(cabinet.Person.Id, "https://push.example.com/1", "key", "secret", "Firefox, Linux", cabinet.Clock.GetUtcNow()));
+        master.Add(new TelegramLink(cabinet.Person.Id, 42, cabinet.Clock.GetUtcNow()));
+        master.Add(new TelegramLinkCode(cabinet.Person.Id, "hash", "stamp", cabinet.Clock.GetUtcNow()));
         await master.SaveChangesAsync(Token);
 
         await new DeliveryTraces(master).ForgetAsync(cabinet.Person.Id, Token);
@@ -125,6 +156,10 @@ public sealed class NotificationSettingsTests(PostgresDatabase database) : IClas
         Assert.False(await master.NotificationPreferences.AnyAsync(Token));
         Assert.False(await master.NotificationDigests.AnyAsync(Token));
         Assert.False(await master.SentNotificationEmails.AnyAsync(Token));
+        Assert.False(await master.SentChannelMessages.AnyAsync(Token));
+        Assert.False(await master.PushSubscriptions.AnyAsync(Token));
+        Assert.False(await master.TelegramLinks.AnyAsync(Token));
+        Assert.False(await master.TelegramLinkCodes.AnyAsync(Token));
     }
 
     /// <summary>

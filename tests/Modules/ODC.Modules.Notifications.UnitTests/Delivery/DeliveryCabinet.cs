@@ -8,6 +8,9 @@ using ODC.Modules.Notifications.Delivery.Options;
 using ODC.Modules.Notifications.Delivery.Persistence;
 using ODC.Modules.Notifications.Delivery.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
+using ODC.Modules.Notifications.Push.Options;
+using ODC.Modules.Notifications.Telegram.Options;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
@@ -49,6 +52,21 @@ internal sealed class DeliveryCabinet : IDisposable
     public NotificationEmailOptions Limits { get; init; } = new();
 
     /// <summary>
+    /// Gets the settings of the browsers' notifications (off unless a test names a contact).
+    /// </summary>
+    public PushOptions Push { get; init; } = new();
+
+    /// <summary>
+    /// Gets the settings of the bot (off unless a test names one).
+    /// </summary>
+    public TelegramOptions Telegram { get; init; } = new();
+
+    /// <summary>
+    /// Gets the servers outside the cabinet: the push services and Telegram.
+    /// </summary>
+    public OutsideServers Outside { get; } = new();
+
+    /// <summary>
     /// Gets the audit entries that were added.
     /// </summary>
     public RecordedAudit Audit { get; } = new();
@@ -68,18 +86,33 @@ internal sealed class DeliveryCabinet : IDisposable
     /// </summary>
     public IReadOnlyList<EmailMessage> Sent => World.Emails.Sent;
 
-    public void Dispose() => World.Dispose();
+    public void Dispose()
+    {
+        Outside.Dispose();
+        World.Dispose();
+    }
 
     /// <summary>
     /// The services of a request of the person.
     /// </summary>
     /// <returns>The services.</returns>
-    public TwoOrganizations.Services Services() => World.As(Person, services =>
+    public TwoOrganizations.Services Services() => Services(Person);
+
+    /// <summary>
+    /// The services of a request of somebody.
+    /// </summary>
+    /// <param name="user">Who.</param>
+    /// <returns>The services.</returns>
+    public TwoOrganizations.Services Services(User user) => World.As(user, services =>
     {
         services.AddSingleton<TimeProvider>(Clock);
         services.AddSingleton(Keys);
         services.AddSingleton<IAuditLogger>(Audit);
         services.AddSingleton(Options.Create(Limits));
+        services.AddSingleton(Options.Create(Push));
+        services.AddSingleton(Options.Create(Telegram));
+        services.AddSingleton<IHttpClientFactory>(Outside);
+        services.AddSingleton<LogThrottle>();
     });
 
     /// <summary>
@@ -124,6 +157,22 @@ internal sealed class DeliveryCabinet : IDisposable
             World.Db.Add(new NotificationDelivery(notification.Id, NotificationChannel.Email, notification.CreatedAt));
         }
 
+        World.Db.SaveChanges();
+        return notification;
+    }
+
+    /// <summary>
+    /// Adds a notification of now with a delivery through a channel other than e-mail.
+    /// </summary>
+    /// <param name="channel">The channel.</param>
+    /// <param name="kind">What it tells about.</param>
+    /// <param name="entityId">The item, or <see langword="null"/> for a new one.</param>
+    /// <param name="subject">The title of the item.</param>
+    /// <returns>The notification.</returns>
+    public Notification Plan(NotificationChannel channel, NotificationKind kind = NotificationKind.DocumentToSign, Guid? entityId = null, string subject = "Наказ № 5")
+    {
+        var notification = Add(kind, entityId, subject: subject, delivery: false);
+        World.Db.Add(new NotificationDelivery(notification.Id, channel, notification.CreatedAt));
         World.Db.SaveChanges();
         return notification;
     }

@@ -343,6 +343,13 @@ const routes: RouteObject[] = [
                                         }),
                                     },
                                     {
+                                        path: "notifications/open/:id",
+                                        lazy: async () => ({
+                                            Component: (await import("@/features/notifications/pages/OpenNotificationPage"))
+                                                .OpenNotificationPage,
+                                        }),
+                                    },
+                                    {
                                         path: "profile",
                                         children: [
                                             {

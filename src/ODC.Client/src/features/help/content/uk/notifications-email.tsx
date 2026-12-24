@@ -80,7 +80,7 @@ export function Content() {
                 Листи про безпеку облікового запису надходять завжди. Так само листи про нові звернення надходять усім, хто їх опрацьовує:
                 ці налаштування на них не впливають.
             </p>
-            <Related topics={["notifications-kinds", "notifications-panel", "profile-overview"]} />
+            <Related topics={["notifications-devices", "notifications-kinds", "notifications-panel"]} />
         </>
     );
 }

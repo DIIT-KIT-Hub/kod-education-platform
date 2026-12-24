@@ -4,7 +4,7 @@ using ODC.Modules.Notifications.Delivery.Domain;
 namespace ODC.Modules.Notifications.Delivery.Dtos;
 
 /// <summary>
-/// The new settings, all of them.
+/// The new settings of the e-mails, all of them, and of the other channels, which stay as they are when left out.
 /// </summary>
 /// <param name="EmailEnabled">Whether e-mails about notifications are sent (the master switch).</param>
 /// <param name="DigestHour">The hour of the digest, 0 to 23 in Kyiv.</param>
@@ -13,6 +13,8 @@ namespace ODC.Modules.Notifications.Delivery.Dtos;
 /// <param name="Chats">New messages.</param>
 /// <param name="News">Answers under the news.</param>
 /// <param name="Requests">Requests to the support.</param>
+/// <param name="Push">What the person's browsers tell of; left out, it does not change.</param>
+/// <param name="Telegram">What Telegram tells of; left out, it does not change.</param>
 public sealed record NotificationSettingsRequestDto(
     [Display(Name = "Листи про сповіщення"), Required] bool? EmailEnabled,
     [Display(Name = "Година зведення"), Required, Range(0, 23)] int? DigestHour,
@@ -20,13 +22,16 @@ public sealed record NotificationSettingsRequestDto(
     [Display(Name = "Перебіг Ваших документів"), Required] DeliveryMode? DocumentsProgress,
     [Display(Name = "Чати"), Required] DeliveryMode? Chats,
     [Display(Name = "Відповіді в новинах"), Required] DeliveryMode? News,
-    [Display(Name = "Звернення до підтримки"), Required] DeliveryMode? Requests)
+    [Display(Name = "Звернення до підтримки"), Required] DeliveryMode? Requests,
+    ChannelCategoriesRequestDto? Push = null,
+    ChannelCategoriesRequestDto? Telegram = null)
 {
     /// <summary>
     /// The preferences the settings stand for.
     /// </summary>
+    /// <param name="current">The current ones: what the request leaves out stays.</param>
     /// <returns>The preferences.</returns>
-    internal DeliveryPreferences ToPreferences() => new()
+    internal DeliveryPreferences ToPreferences(DeliveryPreferences current) => current with
     {
         EmailEnabled = EmailEnabled ?? DeliveryPreferences.Default.EmailEnabled,
         DigestHour = DigestHour ?? DeliveryPreferences.DefaultDigestHour,
@@ -38,5 +43,7 @@ public sealed record NotificationSettingsRequestDto(
             [NotificationCategory.News] = News ?? DeliveryPreferences.DefaultModeOf(NotificationCategory.News),
             [NotificationCategory.Requests] = Requests ?? DeliveryPreferences.DefaultModeOf(NotificationCategory.Requests),
         },
+        Push = Push?.ToModes() ?? current.Push,
+        Telegram = Telegram?.ToModes() ?? current.Telegram,
     };
 }

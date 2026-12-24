@@ -13,4 +13,7 @@ internal enum DeliveryOutcome
 
     /// <summary>The channel does not reach this person now.</summary>
     Skipped = 2,
+
+    /// <summary>The channel does not answer now: the delivery is tried again once its claim runs out, until it is too old.</summary>
+    Retry = 3,
 }

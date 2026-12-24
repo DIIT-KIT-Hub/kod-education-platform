@@ -10,6 +10,8 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { notificationSettingsQuery } from "@/features/profile/api/profileApi";
 import { NotificationSettingsCard } from "@/features/profile/components/NotificationSettingsCard";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
+import { PushCard } from "@/features/profile/components/PushCard";
+import { TelegramCard } from "@/features/profile/components/TelegramCard";
 
 /**
  * How the person is told of notifications outside the cabinet.
@@ -21,7 +23,7 @@ export function NotificationSettingsPage() {
 
     return (
         <>
-            <PageHeader title={t`Налаштування сповіщень`} subtitle={t`Про що надсилати Вам листи й коли.`} />
+            <PageHeader title={t`Налаштування сповіщень`} subtitle={t`Про що й де Вас сповіщати, коли кабінет закрито.`} />
             <ProfileTabs current="notifications" />
             {settings.isPending && <SkeletonPage variant="form" header={false} />}
             {settings.isError && !settings.data && (
@@ -36,7 +38,13 @@ export function NotificationSettingsPage() {
                     </div>
                 </Alert>
             )}
-            {settings.data && <NotificationSettingsCard settings={settings.data} />}
+            {settings.data && (
+                <div className={layout.stackLg}>
+                    <NotificationSettingsCard settings={settings.data} />
+                    <PushCard settings={settings.data} />
+                    <TelegramCard settings={settings.data} />
+                </div>
+            )}
         </>
     );
 }

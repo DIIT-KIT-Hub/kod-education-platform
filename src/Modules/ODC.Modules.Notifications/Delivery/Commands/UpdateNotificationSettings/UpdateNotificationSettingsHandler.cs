@@ -27,12 +27,11 @@ internal sealed class UpdateNotificationSettingsHandler(DeliveryPreferenceStore 
             return Error.Unauthorized();
         }
 
-        var wanted = request.Settings.ToPreferences();
         return await DomainErrors.RunGuardedAsync(async () =>
         {
             await preferences.ChangeAsync(
                 me,
-                _ => wanted,
+                request.Settings.ToPreferences,
                 () =>
                 {
                     audit.Discard();

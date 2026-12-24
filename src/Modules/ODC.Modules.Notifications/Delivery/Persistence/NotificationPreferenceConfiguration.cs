@@ -13,7 +13,12 @@ internal sealed class NotificationPreferenceConfiguration : IEntityTypeConfigura
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<NotificationPreference> builder)
     {
-        builder.ToTable("notification_preferences");
+        builder.ToTable("notification_preferences", static table =>
+        {
+            // Only the e-mails have a digest.
+            table.HasCheckConstraint("ck_notification_preferences_push_at_once", "push <> 'Digest'");
+            table.HasCheckConstraint("ck_notification_preferences_telegram_at_once", "telegram <> 'Digest'");
+        });
         builder.HasKey(static p => new { p.UserId, p.Category });
         builder.HasOne<User>().WithMany().HasForeignKey(static p => p.UserId).OnDelete(DeleteBehavior.Cascade);
     }

@@ -448,6 +448,30 @@ public static class AuditActions
     /// </summary>
     public const string NotificationsUnsubscribed = "notifications.unsubscribed";
 
+    /// <summary>The key the cabinet proves itself to the push services with was created (the platform's trail).</summary>
+    public const string PushKeyCreated = "notifications.push-key-created";
+
+    /// <summary>
+    /// A person turned the notifications on in a browser (the platform's trail; the details name the browser, never its
+    /// address or keys).
+    /// </summary>
+    public const string PushSubscribed = "notifications.push-subscribed";
+
+    /// <summary>
+    /// The notifications of a browser were turned off: by the person, by another account that turned them on there, or by the
+    /// cabinet, when the push service does not know the browser any more (the platform's trail).
+    /// </summary>
+    public const string PushUnsubscribed = "notifications.push-unsubscribed";
+
+    /// <summary>A person linked a Telegram chat to their account by a one-time code (the platform's trail).</summary>
+    public const string TelegramLinked = "notifications.telegram-linked";
+
+    /// <summary>
+    /// The Telegram chat of an account was disconnected: in the profile, by the bot's command or because the person blocked
+    /// the bot (the platform's trail).
+    /// </summary>
+    public const string TelegramUnlinked = "notifications.telegram-unlinked";
+
     /// <summary>
     /// A person created an API key of their own (the platform's trail, like the account; the details name the key, its
     /// first characters, the organization, the scopes and the end, never the secret).

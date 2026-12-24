@@ -50,6 +50,19 @@ export function notificationListQuery(filters: NotificationFilters) {
 }
 
 /**
+ * One notification of the user, whichever of their organizations keeps it.
+ * @param id The notification.
+ * @returns The query.
+ */
+export function notificationQuery(id: string) {
+    return queryOptions({
+        queryKey: [...notificationKeys.all, "one", id] as const,
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/notifications/{id}", { signal, params: { path: { id } } })),
+        meta: { loadErrors: "refusal-is-content" },
+    });
+}
+
+/**
  * Sets the unread count and reloads the lists.
  * @param queryClient The query client.
  * @param count The number of unread notifications.

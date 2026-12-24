@@ -74,7 +74,7 @@ internal sealed class NotificationEmailComposer(IOptions<EmailOptions> options, 
                     details,
                     null,
                     Texts.T("Відкрити в кабінеті"),
-                    LinkOf(notification),
+                    Site + NotificationLinks.PathOf(notification),
                     Texts.T("Ви отримали цей лист, бо в налаштуваннях сповіщень для таких подій увімкнено листи одразу. Лист надіслано автоматично, відповідати на нього не потрібно.")));
         });
     }
@@ -98,7 +98,7 @@ internal sealed class NotificationEmailComposer(IOptions<EmailOptions> options, 
                 .ThenBy(static g => g.Key.Category)
                 .Select(g => new EmailSection(
                     g.Key.Organization is { } organization ? $"{organization.Name} · {NotificationTitles.Of(g.Key.Category)}" : NotificationTitles.Of(g.Key.Category),
-                    [.. g.Select(n => new EmailLink(LineOf(NotificationTitles.Of(n.Kind, n.Count), n.Subject), LinkOf(n), MomentOf(n.CreatedAt)))]))
+                    [.. g.Select(n => new EmailLink(LineOf(NotificationTitles.Of(n.Kind, n.Count), n.Subject), Site + NotificationLinks.PathOf(n), MomentOf(n.CreatedAt)))]))
                 .ToList();
             var more = notifications.Count - limit;
             return Render(
@@ -139,16 +139,6 @@ internal sealed class NotificationEmailComposer(IOptions<EmailOptions> options, 
     /// <returns>The date and the time.</returns>
     private static string MomentOf(DateTimeOffset moment)
         => TimeZoneInfo.ConvertTime(moment, KyivTime.Zone).ToString("d MMMM yyyy, HH:mm", CultureInfo.CurrentCulture);
-
-    /// <summary>
-    /// The address of the item: in its organization, or the plain one of the cabinet's own news and requests.
-    /// </summary>
-    /// <param name="notification">The notification.</param>
-    /// <returns>The address.</returns>
-    private string LinkOf(DeliverableNotification notification)
-        => NotificationRecipients.IsAboutThePlatform(notification.Kind)
-            ? Site + notification.Link
-            : $"{Site}/o/{Uri.EscapeDataString(notification.Organization.Code)}{notification.Link}";
 
     /// <summary>
     /// Renders an e-mail with the ways to change and to stop such e-mails.
