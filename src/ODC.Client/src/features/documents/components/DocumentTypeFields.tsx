@@ -22,7 +22,7 @@ export interface DocumentTypeFieldsProps {
     /** Called with the values after a change. */
     readonly onChange: (values: FieldValues) => void;
     /** The class of a field that takes the whole width of the form. */
-    readonly wideClass: string;
+    readonly wideClass: string | undefined;
 }
 
 /**
@@ -62,7 +62,7 @@ export function DocumentTypeFields({ fields, values, checked, onChange, wideClas
                 label={field.label}
                 required={field.isRequired}
                 error={error}
-                className={field.kind === "Multiline" ? wideClass : ""}
+                className={field.kind === "Multiline" ? wideClass : undefined}
             >
                 {(ids) => control(field, value, set, ids)}
             </Field>

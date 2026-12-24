@@ -123,7 +123,13 @@ describe("DocumentTypeEditorPage", () => {
     it("moves the fields with the keyboard, keeps the focus and tells the new place", async () => {
         const saved = mockApi("put", "/api/v1/document-types/{id}", 204);
         const { user } = renderExisting(
-            makeManagedType({ fields: [makeField(), makeField({ key: "sum", label: "Сума", kind: "Number" }), makeField({ key: "note", label: "Примітка" })] }),
+            makeManagedType({
+                fields: [
+                    makeField(),
+                    makeField({ key: "sum", label: "Сума", kind: "Number" }),
+                    makeField({ key: "note", label: "Примітка" }),
+                ],
+            }),
         );
 
         const down = await screen.findByRole("button", { name: "Перемістити нижче: Контрагент" });

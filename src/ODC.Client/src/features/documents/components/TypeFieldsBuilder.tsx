@@ -12,7 +12,15 @@ import { Select } from "@/shared/ui/Select";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { longestText } from "@/features/documents/lib/documentFields";
-import { maxFields, maxLabelLength, maxOptions, moveField, problemsOf, type FieldDraft, type FieldDraftProblems } from "@/features/documents/lib/documentTypes";
+import {
+    maxFields,
+    maxLabelLength,
+    maxOptions,
+    moveField,
+    problemsOf,
+    type FieldDraft,
+    type FieldDraftProblems,
+} from "@/features/documents/lib/documentTypes";
 import styles from "./TypeFieldsBuilder.module.css";
 
 /**

@@ -22,6 +22,7 @@ export interface DocumentOwnDetailsProps {
  */
 export function DocumentOwnDetails({ fields, tags }: DocumentOwnDetailsProps) {
     const { t } = useLingui();
+    const english = formattingLocale().startsWith("en");
     if (fields.length === 0 && tags.length === 0) {
         return null;
     }
@@ -37,13 +38,13 @@ export function DocumentOwnDetails({ fields, tags }: DocumentOwnDetailsProps) {
                 return value === "true" ? t({ message: "Так", context: "document-field" }) : t({ message: "Ні", context: "document-field" });
             case "Date": {
                 const [year = "", month = "", day = ""] = value.split("-");
-                const separator = formattingLocale() === "en" ? "/" : ".";
+                const separator = english ? "/" : ".";
                 return [day, month, year].join(separator);
             }
 
             case "Number":
                 // Only the separator changes: a number may be longer than what a JavaScript number holds exactly.
-                return formattingLocale() === "en" ? value : value.replace(".", ",");
+                return english ? value : value.replace(".", ",");
             default:
                 return value;
         }
