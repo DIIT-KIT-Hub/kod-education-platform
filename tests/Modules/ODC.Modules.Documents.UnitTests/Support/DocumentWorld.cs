@@ -180,6 +180,9 @@ internal sealed class DocumentWorld : IDisposable
     /// <summary>Gets the quotas of the stored files.</summary>
     public StorageQuotaOptions StorageQuotas { get; } = new();
 
+    /// <summary>Gets the limits of sending documents for signing (each user's services count on their own).</summary>
+    public DocumentRateLimitOptions RateLimits { get; } = new();
+
     /// <summary>Gets the permissions of people who work only in an organization outside the tests' database.</summary>
     public Dictionary<Guid, IReadOnlySet<string>> PermissionsElsewhere { get; } = [];
 
@@ -356,7 +359,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<ISignatureVerifier>(Verifier);
         services.AddSingleton(DataProtection);
         services.AddSingleton(Options.Create(Signing));
-        services.AddSingleton(Options.Create(new DocumentRateLimitOptions()));
+        services.AddSingleton(Options.Create(RateLimits));
         services.AddSingleton<IDocumentNumberGenerator>(Numbers);
 
         // The request works in organization A; signers from elsewhere are admitted as in production.

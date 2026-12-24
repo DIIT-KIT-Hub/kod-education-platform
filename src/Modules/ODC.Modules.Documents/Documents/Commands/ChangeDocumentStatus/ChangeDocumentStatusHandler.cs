@@ -12,7 +12,7 @@ namespace ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 /// Applies the transition.
 /// </summary>
 /// <param name="desk">The shared document rules.</param>
-/// <param name="submissions">How often a document may be sent again.</param>
+/// <param name="submissions">How often documents may be sent.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class ChangeDocumentStatusHandler(DocumentService desk, SubmissionLimits submissions, ICurrentUser currentUser, TimeProvider timeProvider)
@@ -37,14 +37,27 @@ internal sealed class ChangeDocumentStatusHandler(DocumentService desk, Submissi
     /// <param name="id">The document.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    private async Task<Result> SubmitAsync(Guid id, CancellationToken cancellationToken)
+    private Task<Result> SubmitAsync(Guid id, CancellationToken cancellationToken)
+        => desk.UpdateAsAuthorAsync(
+            id,
+            document => document.Submit(timeProvider.GetUtcNow()),
+            AuditActions.DocumentSubmitted,
+            document => Task.FromResult(CheckLimits(document)),
+            cancellationToken);
+
+    /// <summary>
+    /// Counts the sending of a document that can be sent (the domain refuses another one, which reaches nobody).
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The refusal when too much was sent, else <see langword="null"/>.</returns>
+    private Error? CheckLimits(Document document)
     {
-        if (currentUser.Id is { } me && submissions.Count(me, id) is { IsSuccess: false } tooOften)
+        if (currentUser.Id is not { } me || !document.IsEditable || document.Signers.Count == 0)
         {
-            return tooOften;
+            return null;
         }
 
-        return await desk.UpdateAsAuthorAsync(id, document => document.Submit(timeProvider.GetUtcNow()), AuditActions.DocumentSubmitted, check: null, cancellationToken);
+        return submissions.Count(me, document.Id, document.Signers.Select(static s => s.UserId)).Error;
     }
 
     /// <summary>

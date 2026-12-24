@@ -459,6 +459,30 @@ public sealed class SettingsValidationTests
         AssertRefused<UserRateLimitOptions>(provider);
     }
 
+    [Theory]
+    [InlineData(nameof(DocumentRateLimitOptions.DocumentSubmissions))]
+    [InlineData(nameof(DocumentRateLimitOptions.Submissions))]
+    [InlineData(nameof(DocumentRateLimitOptions.SubmissionsPerDay))]
+    [InlineData(nameof(DocumentRateLimitOptions.SignatureRequests))]
+    [InlineData(nameof(DocumentRateLimitOptions.SignatureRequestsPerDay))]
+    public async Task Every_limit_of_sending_documents_keeps_its_own_range(string name)
+    {
+        // Review R4-C04: the test above sets every limit to nothing at once, so one without a range would go unnoticed.
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection([new KeyValuePair<string, string?>($"{RateLimitOptions.SectionName}:{name}", "0")])
+            .Build();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(configuration);
+        foreach (var module in ApplicationModules.All)
+        {
+            module.AddServices(services);
+        }
+
+        await using var provider = services.BuildServiceProvider();
+
+        AssertRefused<DocumentRateLimitOptions>(provider);
+    }
+
     [Fact]
     public void The_end_to_end_server_raises_the_limit_of_the_account_forms_by_settings_the_host_takes()
     {

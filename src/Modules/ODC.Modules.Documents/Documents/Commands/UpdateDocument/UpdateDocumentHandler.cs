@@ -21,7 +21,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
-/// <param name="submissions">How often a document may be sent again.</param>
+/// <param name="submissions">How often documents may be sent.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -86,7 +86,7 @@ internal sealed class UpdateDocumentHandler(
             return Error.Validation(Texts.T("Додайте щонайменше одного підписанта."));
         }
 
-        if (command.Submit && submissions.Count(me, document.Id) is { IsSuccess: false } tooOften)
+        if (command.Submit && submissions.Count(me, document.Id, signerIds) is { IsSuccess: false } tooOften)
         {
             return tooOften;
         }

@@ -20,6 +20,7 @@ namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
+/// <param name="submissions">How often documents may be sent.</param>
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="numbers">The registration number generator.</param>
@@ -29,6 +30,7 @@ internal sealed class CreateDocumentHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
     DocumentService desk,
+    SubmissionLimits submissions,
     DocumentFiles files,
     IFileStorage fileStorage,
     IDocumentNumberGenerator numbers,
@@ -71,6 +73,12 @@ internal sealed class CreateDocumentHandler(
         if (await desk.CheckSignersAsync(signerIds, cancellationToken) is { } invalidSigners)
         {
             return invalidSigners;
+        }
+
+        // A new document sent at once asks its signers like one sent again (review R4-C04).
+        if (command.Submit && signerIds.Count > 0 && submissions.Count(me, document: null, signerIds) is { IsSuccess: false } tooOften)
+        {
+            return tooOften.Error;
         }
 
         // The space of the file is held until the document is saved (audit RATE-01).
