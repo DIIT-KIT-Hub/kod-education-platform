@@ -383,6 +383,96 @@ public sealed class MasterRoleTests
     }
 
     [Fact]
+    public async Task What_the_masters_application_role_created_refuses_the_start_and_an_operators_repair()
+    {
+        Required.SkipWhen(PostgresServer.Configured is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
+
+        // Review R2-B01: a function or a schema the role made while it held CREATE stayed after the right was taken away
+        // and ran with the owner's rights at the next migration.
+        NpgsqlConnection.ClearAllPools();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var suffix = Guid.NewGuid().ToString("N")[..10];
+        var account = $"odc_t_mowner_{suffix}";
+        var administrator = $"odc_t_madmin_{suffix}";
+        var database = $"odc_t_m_{suffix}";
+        var app = MasterDatabase.ApplicationRoleOf(database);
+        var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
+        await using var setup = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = "postgres", Pooling = false, Timeout = 60, CommandTimeout = 300 }.ConnectionString);
+        await setup.OpenAsync(cancellationToken);
+        await ExecuteAsync(setup, $"CREATE ROLE \"{account}\" LOGIN NOSUPERUSER CREATEDB CREATEROLE PASSWORD '{OwnerPassword}'", cancellationToken);
+        await ExecuteAsync(setup, $"CREATE ROLE \"{administrator}\" LOGIN NOSUPERUSER CREATEDB CREATEROLE PASSWORD '{AdministratorPassword}'", cancellationToken);
+        var administration = new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = "postgres", Username = administrator, Password = AdministratorPassword, Pooling = false, Timeout = 60, CommandTimeout = 300 }.ConnectionString;
+        await using var asAdministrator = new NpgsqlConnection(administration);
+        await asAdministrator.OpenAsync(cancellationToken);
+        var master = Master(account, OwnerPassword, database);
+
+        try
+        {
+            var admin = new OrganizationDatabaseAdmin(new OrganizationDatabases(master.OwnerConnectionString, secrets, Options.Create(new OrganizationOptions()), administration), secrets);
+            await using (var owner = master.OwnerContext(TimeSpan.FromMinutes(10)))
+            {
+                await owner.Database.MigrateAsync(cancellationToken);
+            }
+
+            // Before the role exists (a new server's first start) there is nothing to refuse.
+            await admin.SecureMasterAsync(master, onlyAdd: false, cancellationToken);
+            await PrepareAsync(admin, master, cancellationToken);
+
+            await using var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Pooling = false }.ConnectionString);
+            await asOwner.OpenAsync(cancellationToken);
+            await using var asApp = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.ApplicationConnectionString) { Pooling = false }.ConnectionString);
+            await asApp.OpenAsync(cancellationToken);
+            Assert.Equal("public", await ScalarAsync<string>(asOwner, "SHOW search_path", cancellationToken));
+            await ExecuteAsync(asOwner, $"GRANT CREATE ON SCHEMA public TO \"{app}\"; GRANT CREATE ON DATABASE \"{database}\" TO \"{app}\"", cancellationToken);
+            await ExecuteAsync(asApp, $"CREATE FUNCTION public.odc_probe() RETURNS int LANGUAGE sql AS 'SELECT 1'; CREATE SCHEMA \"{account}\"", cancellationToken);
+
+            // The step before the migration takes the right back and refuses what was made with it; so do the grants after
+            // it, and an operator's repair, which takes nothing away.
+            var remedy = $"DROP ROUTINE IF EXISTS public.odc_probe(); DROP SCHEMA IF EXISTS {account};";
+            var refusals = new[]
+            {
+                await Assert.ThrowsAsync<InvalidOperationException>(() => admin.SecureMasterAsync(master, onlyAdd: false, cancellationToken)),
+                await Assert.ThrowsAsync<InvalidOperationException>(() => admin.SecureMasterAsync(master, onlyAdd: true, cancellationToken)),
+                await Assert.ThrowsAsync<InvalidOperationException>(() => admin.GrantMasterAsync(master, cancellationToken)),
+                await Assert.ThrowsAsync<InvalidOperationException>(() => admin.GrantMasterAsync(master, onlyAdd: true, cancellationToken)),
+            };
+            Assert.All(refusals, refusal =>
+            {
+                Assert.Contains("function public.odc_probe()", refusal.Message, StringComparison.Ordinal);
+                Assert.Contains($"schema {account}", refusal.Message, StringComparison.Ordinal);
+                Assert.Contains(remedy, refusal.Message, StringComparison.Ordinal);
+            });
+            Assert.False(await ScalarAsync<bool>(asOwner, "SELECT has_schema_privilege(@a::name, 'public', 'CREATE') OR has_database_privilege(@a::name, current_database(), 'CREATE')", cancellationToken, app));
+
+            await ExecuteAsync(asApp, remedy, cancellationToken);
+            await admin.SecureMasterAsync(master, onlyAdd: false, cancellationToken);
+            await PrepareAsync(admin, master, cancellationToken);
+
+            // Another schema open to PUBLIC: the start refuses it, an operator's repair refuses no privilege.
+            await ExecuteAsync(asOwner, "CREATE SCHEMA odc_extra; GRANT CREATE ON SCHEMA odc_extra TO PUBLIC", cancellationToken);
+            await admin.SecureMasterAsync(master, onlyAdd: true, cancellationToken);
+            var open = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.SecureMasterAsync(master, onlyAdd: false, cancellationToken));
+            Assert.Contains($"SET ROLE {account}; REVOKE CREATE ON SCHEMA odc_extra FROM PUBLIC; RESET ROLE;", open.Message, StringComparison.Ordinal);
+            await ExecuteAsync(asOwner, "REVOKE CREATE ON SCHEMA odc_extra FROM PUBLIC", cancellationToken);
+            await admin.SecureMasterAsync(master, onlyAdd: false, cancellationToken);
+        }
+        finally
+        {
+            NpgsqlConnection.ClearAllPools();
+            await using (var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Database = "postgres", Pooling = false, CommandTimeout = 300 }.ConnectionString))
+            {
+                await asOwner.OpenAsync(CancellationToken.None);
+                await TestDatabases.DropAsync(asOwner, database, CancellationToken.None);
+            }
+
+            await ExecuteAsync(asAdministrator, $"DROP ROLE IF EXISTS \"{app}\"", CancellationToken.None);
+            await asAdministrator.CloseAsync();
+            await ExecuteAsync(setup, $"DROP ROLE IF EXISTS \"{administrator}\"", CancellationToken.None);
+            await ExecuteAsync(setup, $"DROP ROLE IF EXISTS \"{account}\"", CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task An_operators_repair_grants_what_its_model_needs_and_leaves_a_newer_versions_tables_alone()
     {
         Required.SkipWhen(PostgresServer.Configured is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");

@@ -171,7 +171,9 @@ public sealed partial class DatabaseInitializer(
         await using var startLock = await TakeStartLockAsync(cancellationToken);
 
         // The master is migrated by its owner, then its application role gets its password and privileges, and only then
-        // does anything open the application's connection (review R5-Q05).
+        // does anything open the application's connection (review R5-Q05). What that role left in the master while it could
+        // create there would run with the owner's rights: it is refused before the migration (review R2-B01).
+        await admin.SecureMasterAsync(master, onlyAdd: false, cancellationToken);
         await using (var owner = master.OwnerContext(TimeSpan.FromSeconds(organizationOptions.Value.MigrationTimeoutSeconds)))
         {
             await KnownMigrations.EnsureAsync(owner.Database, owner.Database.GetDbConnection().Database, cancellationToken);
@@ -271,6 +273,7 @@ public sealed partial class DatabaseInitializer(
     public async Task RepairMasterRoleAsync(CancellationToken cancellationToken)
     {
         await using var startLock = await TakeStartLockAsync(cancellationToken);
+        await admin.SecureMasterAsync(master, onlyAdd: true, cancellationToken);
         await using (var owner = master.OwnerContext(TimeSpan.FromSeconds(organizationOptions.Value.MigrationTimeoutSeconds)))
         {
             await KnownMigrations.EnsureAsync(owner.Database, owner.Database.GetDbConnection().Database, cancellationToken);
@@ -289,6 +292,7 @@ public sealed partial class DatabaseInitializer(
     public async Task PrepareRestoredMasterAsync(MasterLock held, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(held);
+        await admin.SecureMasterAsync(master, onlyAdd: false, cancellationToken);
         await using (var owner = master.OwnerContext(TimeSpan.FromSeconds(organizationOptions.Value.MigrationTimeoutSeconds)))
         {
             await KnownMigrations.EnsureAsync(owner.Database, owner.Database.GetDbConnection().Database, cancellationToken);

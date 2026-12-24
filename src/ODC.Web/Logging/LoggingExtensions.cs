@@ -328,7 +328,10 @@ internal static partial class LoggingExtensions
         var pools = DatabaseOptions.Read(configuration);
         if (configuration.GetConnectionString("Logs") is { Length: > 0 } logs)
         {
-            return DatabaseOptions.Pooled(logs, pools.LogsMaxPoolSize, DatabaseOptions.LogSuffix);
+            // A log database of its own keeps the schemas its connection string names; in the master they are pinned
+            // like everywhere else (review R2-B01).
+            var inTheMaster = configuration.GetConnectionString("Database") is { Length: > 0 } database && DatabaseOptions.LogsInTheMaster(database, logs);
+            return DatabaseOptions.Pooled(logs, pools.LogsMaxPoolSize, DatabaseOptions.LogSuffix, keepSearchPath: !inTheMaster);
         }
 
         return configuration.GetConnectionString("Database") is { Length: > 0 } master ? DatabaseOptions.Pooled(master, pools.LogsMaxPoolSize, DatabaseOptions.LogSuffix) : null;

@@ -93,13 +93,15 @@ internal static class MasterLocks
     /// Npgsql's own <c>Keepalive</c> sends a message only between two commands — not while the session waits in
     /// <c>pg_advisory_lock</c> for another holder, which may take hours —, so the system's TCP keepalive
     /// (<c>TCP Keepalive</c> with its time and interval; Windows and Linux alike) covers that too. A Unix domain socket has
-    /// no TCP options (setting them fails) and nothing between its ends that could forget it.
+    /// no TCP options (setting them fails) and nothing between its ends that could forget it. The session asks nothing but
+    /// PostgreSQL's own functions, so it looks names up in <c>pg_catalog</c> alone: the start takes its lock before it has
+    /// checked what else stands in the database (review R2-B01).
     /// </summary>
     /// <param name="masterConnectionString">The master database's connection.</param>
     /// <returns>The connection string.</returns>
     public static string SessionOf(string masterConnectionString)
     {
-        var builder = new NpgsqlConnectionStringBuilder(masterConnectionString) { Pooling = false, KeepAlive = KeepAliveSeconds, ApplicationName = DatabaseOptions.LockApplicationName };
+        var builder = new NpgsqlConnectionStringBuilder(masterConnectionString) { Pooling = false, KeepAlive = KeepAliveSeconds, ApplicationName = DatabaseOptions.LockApplicationName, SearchPath = DatabaseOptions.CatalogSearchPath };
         if (!IsUnixSocket(builder.Host))
         {
             builder.TcpKeepAlive = true;

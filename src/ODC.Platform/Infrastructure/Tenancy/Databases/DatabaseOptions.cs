@@ -40,6 +40,23 @@ public sealed class DatabaseOptions
     public const string LockApplicationName = "odc-lock";
 
     /// <summary>
+    /// The schemas every session of the cabinet looks a bare name up in (review R2-B01): <c>public</c> alone, after
+    /// <c>pg_catalog</c>, which PostgreSQL always searches first when it is not named. The server's default,
+    /// <c>"$user", public</c>, begins with a schema named like the role: whoever could create one there put functions and
+    /// tables of their own in front of the cabinet's, and the owner's migrations ran them with the owner's rights. It is
+    /// sent as the session begins, which outranks what a role, a database or the server sets and is what a pooled
+    /// connection returns to.
+    /// </summary>
+    public const string SearchPath = "public";
+
+    /// <summary>
+    /// The schemas of a session that asks nothing but PostgreSQL itself (the locks, the check of what an application role
+    /// left behind: <see cref="ApplicationRoleObjects"/>): no function or operator somebody put into <c>public</c> takes
+    /// part in it.
+    /// </summary>
+    public const string CatalogSearchPath = "pg_catalog";
+
+    /// <summary>
     /// The configuration section name.
     /// </summary>
     public const string SectionName = "Database";
@@ -148,18 +165,26 @@ public sealed class DatabaseOptions
         => (string.IsNullOrEmpty(configured) ? ApplicationName : configured) + suffix;
 
     /// <summary>
-    /// Limits the pool of a connection string (a smaller minimum pool is lowered to fit). The same string and limit
-    /// always give the same text, so two users of one database share one pool.
+    /// Limits the pool of a connection string (a smaller minimum pool is lowered to fit) and pins its schemas
+    /// (<see cref="SearchPath"/>). The same string and limit always give the same text, so two users of one database
+    /// share one pool.
     /// </summary>
     /// <param name="connectionString">The connection string.</param>
     /// <param name="maxPoolSize">The largest pool.</param>
     /// <param name="nameSuffix">What the pool adds to the connections' name (<see cref="LogSuffix"/>), if anything.</param>
+    /// <param name="keepSearchPath">Whether the string's own schemas stay: only for a database that is not the cabinet's
+    /// (a log database of its own, whose table may stand in a schema of the operator's choice).</param>
     /// <returns>The connection string with the limit.</returns>
-    public static string Pooled(string connectionString, int maxPoolSize, string? nameSuffix = null)
+    public static string Pooled(string connectionString, int maxPoolSize, string? nameSuffix = null, bool keepSearchPath = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         var builder = new NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = maxPoolSize };
         builder.ApplicationName = NameOf(builder.ApplicationName, nameSuffix);
+
+        if (!keepSearchPath)
+        {
+            builder.SearchPath = SearchPath;
+        }
 
         if (builder.MinPoolSize > maxPoolSize)
         {

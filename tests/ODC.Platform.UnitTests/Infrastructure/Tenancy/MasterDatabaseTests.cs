@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Shared.Domain.Tenancy;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Tenancy;
 
@@ -57,6 +58,32 @@ public sealed class MasterDatabaseTests
         var owner = new NpgsqlConnectionStringBuilder(master.OwnerConnectionString);
         Assert.Equal(("odc", "owner-secret", 40), (owner.Username, owner.Password, owner.MaxPoolSize));
         Assert.Equal(DatabaseOptions.Pooled(Owner, 40), master.OwnerConnectionString);
+    }
+
+    [Fact]
+    public void Every_connection_of_the_cabinet_looks_bare_names_up_in_its_own_schema_alone()
+    {
+        // Review R2-B01: the server's default begins with a schema named like the role ("$user"). A path the operator's
+        // connection string names does not win either.
+        const string Configured = Owner + ";Search Path=odc,public";
+        var master = new MasterDatabase(Configured, new DatabaseOptions());
+        var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
+        var id = Guid.NewGuid();
+        var organization = new Organization(id, "ORG", "Organization", "odc_org_org");
+        organization.BeginCreation(secrets.ProtectPassword(id, "owner"), secrets.ProtectPassword(id, "app"), secrets.ProtectFileKey(OrganizationSecrets.OwnerOf(id), new byte[32]));
+        var databases = new OrganizationDatabases(master.OwnerConnectionString, secrets, Options.Create(new OrganizationOptions()), "Host=db.invalid;Database=postgres;Username=odc_admin;Password=x;Search Path=odc_admin");
+        var fallback = new OrganizationDatabases(Configured, secrets, Options.Create(new OrganizationOptions()));
+
+        string[] connectionStrings =
+        [
+            master.OwnerConnectionString, master.ApplicationConnectionString, databases.ConnectionStringOf(organization), databases.OwnerConnectionStringOf(organization),
+            databases.AdministrationConnectionString(), fallback.AdministrationConnectionString("odc_org_org"), fallback.OwnerConnectionStringOf(organization), DatabaseOptions.Pooled(Owner, 2, DatabaseOptions.LogSuffix),
+        ];
+        Assert.All(connectionStrings, static connectionString => Assert.Equal("public", new NpgsqlConnectionStringBuilder(connectionString).SearchPath));
+        Assert.Equal("pg_catalog", new NpgsqlConnectionStringBuilder(MasterLocks.SessionOf(Configured)).SearchPath);
+
+        // A log database of its own is not the cabinet's: its table may stand in a schema the operator chose.
+        Assert.Equal("logs", new NpgsqlConnectionStringBuilder(DatabaseOptions.Pooled("Host=logs.invalid;Database=logs;Search Path=logs", 2, keepSearchPath: true)).SearchPath);
     }
 
     [Fact]

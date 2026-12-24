@@ -209,6 +209,90 @@ public sealed class AdministrationAccountTests
     }
 
     [Fact]
+    public async Task What_an_application_role_created_while_it_could_refuses_the_organization_until_it_is_removed()
+    {
+        Required.SkipWhen(PostgresServer.Configured is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
+
+        // Review R2-B01: taking CREATE away left what the role had made with it — a function in public, a schema named like
+        // the owner, first in the owner's search path —, and the next migration ran it with the owner's rights.
+        // Connections of its own beside the slots' pools (see above).
+        NpgsqlConnection.ClearAllPools();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var setup = new Setup(PostgresServer.Configured!);
+        await setup.OpenAsync(cancellationToken);
+        var account = await setup.CreateAccountAsync(cancellationToken);
+        var (organization, admin, databases) = setup.Organization(account);
+        var database = organization.DatabaseName;
+        var (owner, app) = (OrganizationDatabases.OwnerRole(database), OrganizationDatabases.AppRole(database));
+
+        try
+        {
+            await admin.CreateAsync(organization, cancellationToken);
+            await admin.MigrateAsync(organization, cancellationToken);
+
+            await using var asOwner = new NpgsqlConnection(databases.OwnerConnectionStringOf(organization));
+            await asOwner.OpenAsync(cancellationToken);
+            await using var asApp = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(databases.ConnectionStringOf(organization)) { Pooling = false }.ConnectionString);
+            await asApp.OpenAsync(cancellationToken);
+
+            // The administration account is a member of both roles, so it removes what a superuser would.
+            await using var asAdministrator = new NpgsqlConnection(setup.ConnectionStringOf(account, database));
+            await asAdministrator.OpenAsync(cancellationToken);
+            Assert.Equal("public", await ScalarAsync<string>(asOwner, "SHOW search_path", cancellationToken));
+            Assert.Equal("public", await ScalarAsync<string>(asApp, "SHOW search_path", cancellationToken));
+
+            // The right, what was made with it, and the right taken away again.
+            await ExecuteAsync(asOwner, $"GRANT CREATE ON SCHEMA public TO \"{app}\"; GRANT CREATE ON DATABASE \"{database}\" TO \"{app}\"", cancellationToken);
+            await ExecuteAsync(
+                asApp,
+                $"""
+                CREATE FUNCTION public.odc_probe(value text) RETURNS text LANGUAGE sql AS 'SELECT value';
+                CREATE SCHEMA "{owner}";
+                CREATE TABLE "{owner}".members (id int);
+                """,
+                cancellationToken);
+            await ExecuteAsync(asOwner, $"REVOKE CREATE ON SCHEMA public FROM \"{app}\"; REVOKE CREATE ON DATABASE \"{database}\" FROM \"{app}\"", cancellationToken);
+
+            // Refused at the preparation and before a migration, with every object and its statement, the schema last.
+            var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.RepairAsync(organization, cancellationToken));
+            var migration = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.MigrateAsync(organization, cancellationToken));
+            var remedy = $"DROP TABLE IF EXISTS {owner}.members; DROP ROUTINE IF EXISTS public.odc_probe(text); DROP SCHEMA IF EXISTS {owner};";
+            foreach (var message in new[] { refusal.Message, migration.Message })
+            {
+                Assert.Contains($"{app} owns objects in the database {database} (3 in all", message, StringComparison.Ordinal);
+                Assert.Contains("function public.odc_probe(text)", message, StringComparison.Ordinal);
+                Assert.Contains($"schema {owner}", message, StringComparison.Ordinal);
+                Assert.Contains(remedy, message, StringComparison.Ordinal);
+            }
+
+            await ExecuteAsync(asAdministrator, remedy, cancellationToken);
+            await admin.RepairAsync(organization, cancellationToken);
+            await admin.MigrateAsync(organization, cancellationToken);
+
+            // What needs no CREATE at all is found too; a default privilege goes once it is the built-in one again.
+            await ExecuteAsync(asApp, "SELECT lo_create(0); ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO PUBLIC", cancellationToken);
+            refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.RepairAsync(organization, cancellationToken));
+            Assert.Contains("(2 in all", refusal.Message, StringComparison.Ordinal);
+            await ExecuteAsync(asAdministrator, StatementsOf(refusal.Message), cancellationToken);
+            await admin.RepairAsync(organization, cancellationToken);
+
+            // Another schema where the role may create, through PUBLIC: refused with the statement of its grantor.
+            await ExecuteAsync(asOwner, "CREATE SCHEMA odc_extra; GRANT CREATE ON SCHEMA odc_extra TO PUBLIC", cancellationToken);
+            refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.RepairAsync(organization, cancellationToken));
+            remedy = $"SET ROLE {owner}; REVOKE CREATE ON SCHEMA odc_extra FROM PUBLIC; RESET ROLE;";
+            Assert.Contains(remedy, refusal.Message, StringComparison.Ordinal);
+            await ExecuteAsync(asAdministrator, remedy, cancellationToken);
+            await admin.RepairAsync(organization, cancellationToken);
+            await admin.MigrateAsync(organization, cancellationToken);
+        }
+        finally
+        {
+            await admin.DropAsync(organization, CancellationToken.None);
+            await setup.DropAccountAsync(account);
+        }
+    }
+
+    [Fact]
     public async Task The_application_role_only_reads_the_history_and_a_suspension_empties_only_the_organizations_pools()
     {
         Required.SkipWhen(PostgresServer.Configured is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
@@ -255,7 +339,7 @@ public sealed class AdministrationAccountTests
             await setup.ExecuteAsync($"ALTER ROLE \"{role}\" IN DATABASE \"{organization.DatabaseName}\" SET idle_in_transaction_session_timeout = 0", cancellationToken);
             await admin.RepairAsync(organization, cancellationToken);
             Assert.Equal(
-                "idle_in_transaction_session_timeout=1min,statement_timeout=2min",
+                "idle_in_transaction_session_timeout=1min,search_path=public,statement_timeout=2min",
                 await setup.ScalarAsync<string>(
                     "SELECT string_agg(c, ',' ORDER BY c) FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole CROSS JOIN LATERAL unnest(s.setconfig) c WHERE r.rolname = @name",
                     cancellationToken,
@@ -321,6 +405,18 @@ public sealed class AdministrationAccountTests
 
             await admin.DropAsync(organization, CancellationToken.None);
         }
+    }
+
+    /// <summary>
+    /// The statements a refusal of an application role's objects names.
+    /// </summary>
+    /// <param name="message">The refusal.</param>
+    /// <returns>The statements.</returns>
+    private static string StatementsOf(string message)
+    {
+        const string Before = "when one still needs another): ";
+        var start = message.IndexOf(Before, StringComparison.Ordinal) + Before.Length;
+        return message[start..message.IndexOf(" Then start again", StringComparison.Ordinal)];
     }
 
     /// <summary>

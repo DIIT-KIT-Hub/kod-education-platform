@@ -15,7 +15,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <see cref="OrganizationOptions.SeparateRoles"/>, with roles of its own: <c>&lt;database&gt;_app</c> for the requests
 /// (data only) and <c>&lt;database&gt;_owner</c> for the migrations. Npgsql keeps one small pool per connection string
 /// (<see cref="OrganizationOptions.MaxPoolSize"/>); the connection strings are built once per organization and password,
-/// so a request decrypts nothing.
+/// so a request decrypts nothing. Every one pins the schemas a bare name is looked up in
+/// (<see cref="DatabaseOptions.SearchPath"/>, review R2-B01).
 /// </summary>
 /// <param name="masterConnectionString">The connection string of the master database.</param>
 /// <param name="secrets">Decrypts the passwords of the roles.</param>
@@ -71,7 +72,7 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
     /// Gets the connection string of the master database as its owner (no pool), for the registry a drop or a rename of a
     /// database asks first.
     /// </summary>
-    internal string MasterConnectionString => new NpgsqlConnectionStringBuilder(masterConnectionString) { Pooling = false }.ConnectionString;
+    internal string MasterConnectionString => new NpgsqlConnectionStringBuilder(masterConnectionString) { Pooling = false, SearchPath = DatabaseOptions.SearchPath }.ConnectionString;
 
     /// <summary>
     /// The role that owns an organization's database.
@@ -148,6 +149,7 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
                 Database = organization.DatabaseName,
                 MaxPoolSize = MaxPoolSize,
                 ConnectionIdleLifetime = 60,
+                SearchPath = DatabaseOptions.SearchPath,
             };
             builder.ApplicationName = DatabaseOptions.NameOf(builder.ApplicationName, DatabaseOptions.OrganizationSuffix);
             if (separate)
@@ -194,6 +196,7 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
         {
             Database = organization.DatabaseName,
             Pooling = false,
+            SearchPath = DatabaseOptions.SearchPath,
         };
         if (separate)
         {
@@ -215,12 +218,12 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
     {
         if (SeparateAdministration)
         {
-            var own = new NpgsqlConnectionStringBuilder(administrationConnectionString) { Pooling = false };
+            var own = new NpgsqlConnectionStringBuilder(administrationConnectionString) { Pooling = false, SearchPath = DatabaseOptions.SearchPath };
             own.Database = database ?? own.Database ?? MasterDatabase;
             return own.ConnectionString;
         }
 
-        return new NpgsqlConnectionStringBuilder(masterConnectionString) { Database = database ?? MasterDatabase, Pooling = false }.ConnectionString;
+        return new NpgsqlConnectionStringBuilder(masterConnectionString) { Database = database ?? MasterDatabase, Pooling = false, SearchPath = DatabaseOptions.SearchPath }.ConnectionString;
     }
 
     /// <summary>
