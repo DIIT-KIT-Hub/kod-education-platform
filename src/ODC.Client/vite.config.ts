@@ -71,12 +71,15 @@ export default defineConfig(({ mode }) => ({
         alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
     },
     plugins: [
-        // React Compiler first: it must see the original components before other transforms.
+        // Compiles the .po catalogs on import and transforms the Lingui macros natively; a production build fails on a
+        // message without an English translation. Before the React Compiler: the compiler renames a variable whose
+        // name another scope of the component uses (number_1) and hoists static elements, and a macro that ran after
+        // it made messages with other placeholders and so other identifiers than the catalog has — the page showed
+        // the identifier. What the macro leaves (a call of the hook's function, a Trans element) is plain React.
+        lingui({ macroTransform: true, failOnMissing: mode === "production", failOnCompileError: true }),
+        // The React Compiler before every other transform of the components.
         babel({ presets: [reactCompilerPreset()] }),
         react(),
-        // Compiles the .po catalogs on import and transforms the Lingui macros natively; a production build fails on a
-        // message without an English translation.
-        lingui({ macroTransform: true, failOnMissing: mode === "production", failOnCompileError: true }),
         pdfViewerFiles(),
     ],
     css: {

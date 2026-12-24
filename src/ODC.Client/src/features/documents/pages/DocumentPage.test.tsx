@@ -855,6 +855,7 @@ describe("DocumentPage", () => {
                     canArchive: true,
                     canRestore: true,
                     canDelete: true,
+                    canMoveDeadline: true,
                 },
             }),
         );

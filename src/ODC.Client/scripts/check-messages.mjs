@@ -1,9 +1,10 @@
 // Fails when a built script asks for a message the catalog does not have.
 //
-// The React Compiler runs before the Lingui macro and renames a variable whose name another one of the same component
-// has (number -> number_1). The macro then makes a message with another placeholder and so another identifier, the
-// catalog knows nothing of it, and the page shows the identifier ("ZXZBAV") instead of the text. Nothing else notices:
-// the extractor reads the sources, where the name is unchanged. Run after `vite build` (pnpm build does).
+// The Lingui macro must run before the React Compiler (vite.config.ts). The other way round the compiler renames a
+// variable whose name another scope of the same component uses (number -> number_1) and hoists static elements; the
+// macro then makes a message with another placeholder and so another identifier, the catalog knows nothing of it, and
+// the page shows the identifier ("ZXZBAV") instead of the text. Nothing else notices: the extractor reads the sources,
+// where the name is unchanged. Run after `vite build` (pnpm build does).
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -76,8 +77,8 @@ for (const name of readdirSync(assets).filter((file) => file.endsWith(".js"))) {
 }
 
 if (problems.length > 0) {
-    console.error("Messages the catalog does not have (a placeholder renamed by the React Compiler? Build the message");
-    console.error("in a function outside the component, see src/ODC.Client/CLAUDE.md):");
+    console.error("Messages the catalog does not have (does the Lingui macro still run before the React Compiler in");
+    console.error("vite.config.ts? See src/ODC.Client/CLAUDE.md):");
     for (const problem of [...new Set(problems)]) {
         console.error("  " + problem);
     }

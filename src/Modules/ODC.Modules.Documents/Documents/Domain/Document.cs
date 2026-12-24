@@ -320,7 +320,7 @@ public sealed class Document : AuditableEntity
     /// Sets the values of the type's own fields and the tags of a draft or a rejected document. Like the title, they are not
     /// part of the signed file, so existing signatures stay valid.
     /// </summary>
-    /// <param name="fields">The values, checked against the type (<see cref="DocumentFields.Read"/>).</param>
+    /// <param name="fields">The values, checked against the type (<see cref="DocumentFields.Read(IReadOnlyList{DocumentFieldDefinition}, IReadOnlyList{DocumentFieldInput})"/>).</param>
     /// <param name="tags">The tags (<see cref="DocumentTag.Read"/>).</param>
     public void FillIn(IReadOnlyList<DocumentFieldValue> fields, IReadOnlyList<string> tags)
     {

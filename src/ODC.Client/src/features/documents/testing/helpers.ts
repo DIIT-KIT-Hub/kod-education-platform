@@ -155,7 +155,7 @@ export function makeAwaitingRow(id: string, changes: Partial<Schemas["DocumentLi
         id,
         registrationNumber: `2026/${id}`,
         title: `Наказ ${id}`,
-        kind: "Order",
+        type: { id: "type-order", name: "Наказ" },
         status: "InSigning",
         authorName: "Коваленко Марія Андріївна",
         unitName: "Відділ кадрів",
@@ -167,6 +167,8 @@ export function makeAwaitingRow(id: string, changes: Partial<Schemas["DocumentLi
         submittedAt: "2026-11-02T08:00:00Z",
         authorPhotoId: null,
         archivedFrom: null,
+        dueAt: null,
+        tags: [],
         ...changes,
     };
 }

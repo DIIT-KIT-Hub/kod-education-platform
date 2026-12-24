@@ -52,7 +52,8 @@ internal static class HistoryTimeline
     [
         nameof(Document.Title),
         nameof(Document.Description),
-        nameof(Document.Kind),
+        nameof(Document.DocumentTypeId),
+        nameof(Document.Fields),
         nameof(Document.OrganizationUnitId),
         nameof(Document.SignatureFormat),
         nameof(Document.SignaturePackaging),

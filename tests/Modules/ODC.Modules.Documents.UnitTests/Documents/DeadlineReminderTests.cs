@@ -12,6 +12,7 @@ using ODC.Modules.Documents.Documents.Deadlines.Options;
 using ODC.Modules.Documents.Documents.Deadlines.Persistence;
 using ODC.Modules.Documents.Documents.Deadlines.Services;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.EventHandlers;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -182,7 +183,7 @@ public sealed class DeadlineReminderTests(PostgresDatabase database) : DocumentC
     private async Task<Guid> SendAsync(int days, params User[] people)
     {
         var stage = RouteOf.Stage([.. people.Select(static p => (p.Id, ParticipantRole.Approve))]) with { DaysLimit = days };
-        return (await Member(World.AuthorA).SendAsync(new CreateDocumentCommand("Наказ", null, DocumentKind.Order, World.World.AHr.Id, [stage], Cades, true, Upload()))).Ok();
+        return (await Member(World.AuthorA).SendAsync(new CreateDocumentCommand("Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, [stage], Cades, true, Upload()))).Ok();
     }
 
     /// <summary>

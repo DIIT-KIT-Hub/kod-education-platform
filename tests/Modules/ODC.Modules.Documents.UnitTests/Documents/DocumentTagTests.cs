@@ -7,7 +7,6 @@ using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Domain;
-using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.UnitTests.Documents;
 

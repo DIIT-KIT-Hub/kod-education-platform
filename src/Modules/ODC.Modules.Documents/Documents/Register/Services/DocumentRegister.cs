@@ -134,22 +134,6 @@ internal sealed class DocumentRegister(
     }
 
     /// <summary>
-    /// Sorts the documents by the deadline of those they wait for now. The ones without a deadline come last whatever the
-    /// direction, the newest first.
-    /// </summary>
-    /// <param name="documents">The documents.</param>
-    /// <param name="descending">Whether the latest deadline comes first.</param>
-    /// <returns>The sorted query.</returns>
-    private static IOrderedQueryable<Document> ByDeadline(IQueryable<Document> documents, bool descending)
-    {
-        var dated = documents.OrderBy(static d => d.Signers.Any(static s => s.Status == SignerStatus.Pending && s.DueAt != null) ? 0 : 1);
-        var sorted = descending
-            ? dated.ThenByDescending(static d => d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt))
-            : dated.ThenBy(static d => d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt));
-        return sorted.ThenByDescending(static d => d.CreatedAt);
-    }
-
-    /// <summary>
     /// Reads the tags of documents the register found, as the user sees each of them.
     /// </summary>
     /// <param name="documentIds">The documents of a page or a file.</param>
@@ -172,6 +156,22 @@ internal sealed class DocumentRegister(
             .SelectMany(static v => v.Tags, static (v, t) => new { v.DocumentId, t.Tag })
             .ToListAsync(cancellationToken));
         return tags.OrderBy(static t => t.Tag, StringComparer.CurrentCultureIgnoreCase).ToLookup(static t => t.DocumentId, static t => t.Tag);
+    }
+
+    /// <summary>
+    /// Sorts the documents by the deadline of those they wait for now. The ones without a deadline come last whatever the
+    /// direction, the newest first.
+    /// </summary>
+    /// <param name="documents">The documents.</param>
+    /// <param name="descending">Whether the latest deadline comes first.</param>
+    /// <returns>The sorted query.</returns>
+    private static IOrderedQueryable<Document> ByDeadline(IQueryable<Document> documents, bool descending)
+    {
+        var dated = documents.OrderBy(static d => d.Signers.Any(static s => s.Status == SignerStatus.Pending && s.DueAt != null) ? 0 : 1);
+        var sorted = descending
+            ? dated.ThenByDescending(static d => d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt))
+            : dated.ThenBy(static d => d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt));
+        return sorted.ThenByDescending(static d => d.CreatedAt);
     }
 
     /// <summary>

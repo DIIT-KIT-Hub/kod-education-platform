@@ -27,6 +27,7 @@ function makeParticipant(overrides: Partial<Schemas["DocumentParticipantDto"]> =
         decidedAt: "2026-11-03T10:00:00Z",
         comment: null,
         photoId: null,
+        waitingSince: null,
         ...overrides,
     };
 }
@@ -42,7 +43,9 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         registrationNumber: "2026/0001",
         title: "Про затвердження графіка відпусток",
         description: null,
-        kind: "Order",
+        type: { id: "type-order", name: "Наказ" },
+        fields: [],
+        tags: [],
         signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
         status: "Signed",
         archivedFrom: null,

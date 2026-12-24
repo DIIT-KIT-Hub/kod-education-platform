@@ -349,7 +349,7 @@ export function SeveralSigning({ items, onBusyChange, onDone, onClose }: Several
                     <h3 ref={heading} className={styles.heading} tabIndex={-1}>
                         {t`Підписано: ${doneCount} з ${total}`}
                     </h3>
-                    <ProgressList role="Sign" documents={documents} progress={progress} running={running && !stopAsked} />
+                    <ProgressList asked="Sign" documents={documents} progress={progress} running={running && !stopAsked} />
                     <DialogActions>
                         {running && (
                             <Button variant="secondary" icon={Square} disabled={stopAsked} onClick={stop}>

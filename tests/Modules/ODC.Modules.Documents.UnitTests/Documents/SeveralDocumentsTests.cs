@@ -10,6 +10,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Security;
@@ -149,5 +150,5 @@ public sealed class SeveralDocumentsTests(PostgresDatabase database) : DocumentT
     /// <param name="stages">The stages.</param>
     /// <returns>The identifier.</returns>
     private async Task<Guid> SendAsync(params RouteStage[] stages)
-        => (await World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Наказ", null, DocumentKind.Order, World.World.AHr.Id, stages, Cades, true, Upload()))).Ok();
+        => (await World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, stages, Cades, true, Upload()))).Ok();
 }

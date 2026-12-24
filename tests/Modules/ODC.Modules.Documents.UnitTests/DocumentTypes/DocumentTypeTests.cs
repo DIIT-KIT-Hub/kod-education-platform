@@ -216,7 +216,7 @@ public sealed class DocumentTypeTests(PostgresDatabase database) : DocumentCardT
     /// Reads a type as whoever keeps the types.
     /// </summary>
     /// <param name="id">The type.</param>
-    /// <returns>The type.</returns>
+    /// <returns>What is kept of it.</returns>
     private async Task<DocumentTypeDto> FindAsync(Guid id)
         => (await Keeper().SendAsync(new ListManagedDocumentTypesQuery())).Single(t => t.Id == id);
 }

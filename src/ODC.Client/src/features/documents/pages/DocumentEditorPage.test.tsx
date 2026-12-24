@@ -678,6 +678,7 @@ const committee = makeRoute({
                 makeRouteMember("u-5", "Савченко Іван"),
                 makeRouteMember("u-6", "Лисенко Марія", false),
             ],
+            daysLimit: null,
         },
     ],
 });

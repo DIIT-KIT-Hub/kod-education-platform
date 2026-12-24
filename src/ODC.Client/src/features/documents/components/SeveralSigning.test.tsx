@@ -22,6 +22,20 @@ const profiles: Record<string, Schemas["SignatureProfileDto"]> = {
     d3: { format: "AsicE", packaging: "Enveloped", level: "XL-CSK" },
 };
 
+/**
+ * The signature the route of a document asks for.
+ * @param id The document.
+ * @returns The signature.
+ */
+function profileOf(id: string): Schemas["SignatureProfileDto"] {
+    const profile = profiles[id];
+    if (!profile) {
+        throw new Error(`The test knows no document ${id}.`);
+    }
+
+    return profile;
+}
+
 /** The requests of the signing, in order: `POST d1/signing-session`. */
 let sent: string[] = [];
 
@@ -51,8 +65,10 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
         registrationNumber: `2026/${id}`,
         title: `Наказ ${id}`,
         description: null,
-        kind: "Order",
-        signature: profiles[id]!,
+        type: { id: "type-order", name: "Наказ" },
+        fields: [],
+        tags: [],
+        signature: profileOf(id),
         status: "InSigning",
         archivedFrom: null,
         author: makeUserRef(),
@@ -74,6 +90,7 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
             canArchive: false,
             canRestore: false,
             canDelete: false,
+            canMoveDeadline: false,
         },
         combinedSignatureId: null,
         annulledSignatures: [],
@@ -93,7 +110,7 @@ function mockServer(): void {
         return json({
             baseSignatureId: id === "d2" ? "s1" : null,
             baseSha256: id === "d2" ? await hashOf("signed d2") : null,
-            profile: profiles[id]!,
+            profile: profileOf(id),
             signatureCount: id === "d2" ? 1 : 0,
             turnExpiresAt: "2026-12-01T10:10:00Z",
         });

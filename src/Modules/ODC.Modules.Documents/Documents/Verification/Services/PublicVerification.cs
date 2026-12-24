@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Verification.Dtos;
 using ODC.Modules.Documents.Documents.Verification.Persistence;
 using ODC.Modules.Documents.Documents.Verification.Queries.VerifyDocument;
+using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 
@@ -42,7 +43,8 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
                 .Include(static d => d.Signers)
                 .Include(static d => d.Signatures).ThenInclude(static s => s.User)
                 .Include(static d => d.AnnulledSignatures)
-                .Include(static d => d.SentVersion),
+                .Include(static d => d.DocumentType)
+                .Include(static d => d.SentVersion).ThenInclude(static v => v!.DocumentType),
             d => d.Id == documentId,
             cancellationToken);
         return document is null ? null : Describe(document, organization.Require().Name);
@@ -77,6 +79,7 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
     private static VerifiedDocumentDto Describe(Document document, string organizationName)
     {
         var file = document.SentVersion?.File ?? document.File;
+        var type = document.SentVersion is { } sent ? sent.DocumentType : document.DocumentType;
         var signatures = document.Signatures
             .OrderBy(static s => s.SignedAt)
             .Select(signature => new PublicSignatureDto(
@@ -92,7 +95,7 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
             organizationName,
             document.RegistrationNumber,
             document.CreatedAt,
-            document.SentVersion?.Kind ?? document.Kind,
+            type is { IsBuiltIn: true } ? DocumentTypeNames.Display(type.Name, isBuiltIn: true) : null,
             StateOf(document),
             file.Sha256,
             file.Size,

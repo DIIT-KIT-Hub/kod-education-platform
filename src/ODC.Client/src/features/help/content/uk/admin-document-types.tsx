@@ -1,4 +1,4 @@
-import { Note, Ref, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
+import { Note, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-document-types" (Ukrainian).

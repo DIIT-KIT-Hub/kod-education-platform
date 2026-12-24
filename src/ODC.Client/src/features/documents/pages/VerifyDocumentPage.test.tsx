@@ -34,7 +34,7 @@ function makeVerified(overrides: Partial<Schemas["VerifiedDocumentDto"]> = {}): 
         organizationName: "Фонд розвитку",
         registrationNumber: "2026/0001",
         registeredAt: "2026-11-01T09:30:00Z",
-        kind: "Order",
+        typeName: "Наказ",
         state: "Signed",
         fileSha256: registered,
         fileSize: 4,

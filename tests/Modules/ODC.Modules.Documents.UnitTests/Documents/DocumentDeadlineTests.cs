@@ -10,6 +10,7 @@ using ODC.Modules.Documents.Documents.History.Queries.GetDocumentHistory;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.SavedRoutes.Commands.CreateSavedRoute;
 using ODC.Modules.Documents.SavedRoutes.Queries.ListSavedRoutes;
 using ODC.Modules.Notifications.Notifications.Domain;
@@ -173,7 +174,7 @@ public sealed class DocumentDeadlineTests(PostgresDatabase database) : DocumentC
     /// <param name="stages">The route.</param>
     /// <returns>The document.</returns>
     private async Task<Guid> SendAsync(string title, params RouteStage[] stages)
-        => (await Member(World.AuthorA).SendAsync(new CreateDocumentCommand(title, null, DocumentKind.Order, World.World.AHr.Id, stages, Cades, true, Upload()))).Ok();
+        => (await Member(World.AuthorA).SendAsync(new CreateDocumentCommand(title, null, BuiltInDocumentTypes.Order, World.World.AHr.Id, stages, Cades, true, Upload()))).Ok();
 
     /// <summary>
     /// Reads a card.

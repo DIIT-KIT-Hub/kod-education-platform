@@ -155,7 +155,7 @@ public sealed class DocumentVerificationCodeTests(PostgresDatabase database) : D
         var facts = await FindAsync(code);
 
         Assert.NotNull(facts);
-        Assert.Equal((World.World.A.Name, document.RegistrationNumber, DocumentKind.Order, VerifiedDocumentState.InSigning), (facts.OrganizationName, facts.RegistrationNumber, facts.Kind, facts.State));
+        Assert.Equal((World.World.A.Name, document.RegistrationNumber, "Наказ", VerifiedDocumentState.InSigning), (facts.OrganizationName, facts.RegistrationNumber, facts.TypeName, facts.State));
         Assert.Equal((document.File.Sha256, document.File.Size), (facts.FileSha256, facts.FileSize));
         var signature = Assert.Single(facts.Signatures);
         Assert.Equal((World.SignerA.FullName, ParticipantRole.Sign, true), (signature.SignerName, signature.Role, signature.VerifiedByServer));
@@ -176,14 +176,14 @@ public sealed class DocumentVerificationCodeTests(PostgresDatabase database) : D
         await RefuseAsync(id, World.SignerA2);
         Assert.Equal(VerifiedDocumentState.NotInForce, (await FindAsync(code))?.State);
 
-        // The draft has another kind and lost the first signer.
+        // The draft has another type and lost the first signer.
         await CorrectAsync(id, "Інша назва", submit: false, World.SignerA2);
         var corrected = await FindAsync(code);
-        Assert.Equal((VerifiedDocumentState.NotInForce, DocumentKind.Order, 0, 1), (corrected?.State, corrected?.Kind, corrected?.Signatures.Count, corrected?.AnnulledSignatures));
+        Assert.Equal((VerifiedDocumentState.NotInForce, "Наказ", 0, 1), (corrected?.State, corrected?.TypeName, corrected?.Signatures.Count, corrected?.AnnulledSignatures));
 
         await CorrectAsync(id, "Інша назва", submit: true, World.SignerA2);
         var sent = await FindAsync(code);
-        Assert.Equal((VerifiedDocumentState.SentAgain, DocumentKind.Memo), (sent?.State, sent?.Kind));
+        Assert.Equal((VerifiedDocumentState.SentAgain, "Службова записка"), (sent?.State, sent?.TypeName));
     }
 
     [Fact]

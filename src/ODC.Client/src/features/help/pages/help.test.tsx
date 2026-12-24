@@ -184,7 +184,7 @@ describe("HelpTopicPage", { timeout: 45_000 }, () => {
 
         const neighbours = within(screen.getByRole("navigation", { name: "Попередня й наступна сторінки" }));
         expect(neighbours.getByRole("link", { name: /^Назад/ })).toHaveAttribute("href", "/help/documents-lifecycle");
-        expect(neighbours.getByRole("link", { name: /^Далі/ })).toHaveAttribute("href", "/help/documents-route");
+        expect(neighbours.getByRole("link", { name: /^Далі/ })).toHaveAttribute("href", "/help/documents-fields");
         expect(screen.getByText("Не знайшли відповіді?")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Створити звернення" })).toHaveAttribute("href", "/requests/new");
     });

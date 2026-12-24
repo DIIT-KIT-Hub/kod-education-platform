@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import type { DocumentDetailsDto, DocumentParticipantDto, DocumentVerificationCodeDto } from "@/shared/api/schema";
 import {
-    documentKindNames,
     documentStatusNames,
     participantDecisionNames,
     participantRoleNames,
@@ -75,7 +74,7 @@ function Sheet({ document, code }: { readonly document: DocumentDetailsDto; read
                 facts={[
                     [t`Реєстраційний номер`, document.registrationNumber],
                     [t`Назва`, document.title],
-                    [t`Вид документа`, t(documentKindNames[document.kind])],
+                    [t`Вид документа`, document.type.name],
                     [t`Дата реєстрації`, formatDateTime(document.createdAt)],
                     [t`Статус`, t(documentStatusNames[document.status])],
                     [t`Файл`, document.file.fileName],

@@ -1,5 +1,6 @@
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Documents.UnitTests.Documents;
@@ -127,7 +128,7 @@ public sealed class DeadlineTests
     private static Document Create(params RouteStage[] stages)
     {
         var file = new StoredFile("order.pdf", "application/pdf", 1024, new string('a', 64), "documents/2026/10/" + new string('0', 32));
-        var document = new Document("2026/000001", "Наказ", null, DocumentKind.Order, Author, Guid.CreateVersion7(), file);
+        var document = new Document("2026/000001", "Наказ", null, BuiltInDocumentTypes.Order, Author, Guid.CreateVersion7(), file);
         document.SetRoute(stages, Now);
         return document;
     }

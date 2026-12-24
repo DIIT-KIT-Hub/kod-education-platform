@@ -241,7 +241,7 @@ public static partial class DocumentFields
     /// </summary>
     /// <param name="definition">The field.</param>
     /// <param name="text">The text.</param>
-    /// <returns>The text.</returns>
+    /// <returns>The text as it is kept.</returns>
     private static string ReadText(DocumentFieldDefinition definition, string text)
     {
         var normalized = text.ReplaceLineEndings("\n");

@@ -131,7 +131,7 @@ export function SeveralDecisionsDialog({ open, role, items, onDone, onClose }: S
                     {started && doneText}
                 </p>
                 {started ? (
-                    <ProgressList role={role} documents={items} progress={progress} running={running} />
+                    <ProgressList asked={role} documents={items} progress={progress} running={running} />
                 ) : (
                     <>
                         <ul className={styles.list}>

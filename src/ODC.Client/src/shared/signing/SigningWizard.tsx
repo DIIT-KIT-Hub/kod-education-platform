@@ -1,5 +1,3 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiUrl } from "@/shared/api/organization";
@@ -183,16 +181,6 @@ async function verifySigned(
     } catch {
         return null;
     }
-}
-
-/**
- * Names the button that takes a file off the list. Built outside the component: the React Compiler renames a variable
- * whose name another one of the component has, which changes the identifier of the message.
- * @param name The file.
- * @returns The text.
- */
-function removalOf(name: string): MessageDescriptor {
-    return msg`Прибрати ${name}`;
 }
 
 /**
@@ -1051,7 +1039,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                                     iconOnly
                                     onClick={(event) => removeFile(name, event.currentTarget)}
                                 >
-                                    {t(removalOf(name))}
+                                    {t`Прибрати ${name}`}
                                 </Button>
                             </li>
                         ))}

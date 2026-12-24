@@ -1,4 +1,3 @@
-using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Verification.Dtos;
 
 namespace ODC.Modules.Documents.Documents.Verification.Queries.VerifyDocument;
@@ -10,7 +9,8 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.VerifyDocument;
 /// <param name="OrganizationName">The organization the document belongs to.</param>
 /// <param name="RegistrationNumber">The registration number.</param>
 /// <param name="RegisteredAt">The moment of registration.</param>
-/// <param name="Kind">The kind of the document.</param>
+/// <param name="TypeName">The name of the document's type when it is one the cabinet brought; a type an organization made is
+/// its own vocabulary and is not named to strangers (<see langword="null"/>).</param>
 /// <param name="State">Its state.</param>
 /// <param name="FileSha256">The SHA-256 of the registered file.</param>
 /// <param name="FileSize">The size of the file in bytes.</param>
@@ -20,7 +20,7 @@ public sealed record VerifiedDocumentDto(
     string OrganizationName,
     string RegistrationNumber,
     DateTimeOffset RegisteredAt,
-    DocumentKind Kind,
+    string? TypeName,
     VerifiedDocumentState State,
     string FileSha256,
     long FileSize,

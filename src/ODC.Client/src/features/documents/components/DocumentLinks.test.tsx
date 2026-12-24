@@ -45,8 +45,11 @@ function makeFound(id: string, title: string): Schemas["DocumentListItemDto"] {
         signedCount: 1,
         signersCount: 1,
         awaitedRole: null,
+        canAct: false,
+        submittedAt: null,
         authorPhotoId: null,
         archivedFrom: null,
+        dueAt: null,
     };
 }
 

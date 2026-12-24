@@ -7,7 +7,7 @@ describe("the chosen documents", () => {
         const many = Array.from({ length: maxSelected + 5 }, (_, index) => makeAwaitingRow(`d${index}`));
 
         expect(withItems([], many)).toHaveLength(maxSelected);
-        expect(withItems([many[0]!], [many[0]!, many[1]!])).toHaveLength(2);
+        expect(withItems(many.slice(0, 1), many.slice(0, 2))).toHaveLength(2);
         expect(withItems([], [makeAwaitingRow("a", { canAct: false }), makeAwaitingRow("b", { awaitedRole: null })])).toEqual([]);
         expect(withoutItems(many.slice(0, 2), ["d0"])).toEqual([many[1]]);
     });

@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ApiError } from "@/shared/api/problem";
 import type { PublicSignatureDto, VerifiedDocumentDto } from "@/shared/api/schema";
-import { documentKindNames, participantRoleNames, signatureCheckNames } from "@/shared/i18n/display";
+import { participantRoleNames, signatureCheckNames } from "@/shared/i18n/display";
 import { formatDate, formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -222,7 +222,8 @@ function VerifiedDocument({ document }: { readonly document: VerifiedDocumentDto
                         [t`Організація`, document.organizationName],
                         [t`Реєстраційний номер`, number],
                         [t`Дата реєстрації`, formatDate(document.registeredAt)],
-                        [t`Вид документа`, t(documentKindNames[document.kind])],
+                        // A type the organization made itself is its own vocabulary: the server does not name it here.
+                        ...(document.typeName ? ([[t`Вид документа`, document.typeName]] as const) : []),
                         [t`Розмір файлу`, formatFileSize(document.fileSize)],
                         [
                             "SHA-256",

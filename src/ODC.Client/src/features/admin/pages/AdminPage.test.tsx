@@ -12,7 +12,6 @@ const allSections = [
     ["Організації та підрозділи", "/admin/units"],
     ["Типи підрозділів", "/admin/unit-types"],
     ["Види документів", "/admin/document-types"],
-    ["Види документів", "/admin/document-types"],
     ["Новини", "/news/manage"],
     ["Звернення до підтримки", "/admin/requests"],
     ["Журнал аудиту", "/admin/audit"],

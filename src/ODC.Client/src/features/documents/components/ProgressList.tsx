@@ -11,7 +11,7 @@ import styles from "./SeveralDocuments.module.css";
  */
 export interface ProgressListProps {
     /** What is done with the documents. */
-    readonly role: AskedRole;
+    readonly asked: AskedRole;
     /** The documents, in their order. */
     readonly documents: readonly { readonly id: string; readonly title: string; readonly registrationNumber: string }[];
     /** How far each one is; one without an entry waits. */
@@ -25,13 +25,13 @@ export interface ProgressListProps {
  * @param props The props.
  * @returns The list.
  */
-export function ProgressList({ role, documents, progress, running }: ProgressListProps) {
+export function ProgressList({ asked, documents, progress, running }: ProgressListProps) {
     const { t } = useLingui();
     const words = {
         Sign: { running: t`Підписуємо…`, done: t`Підписано`, refused: t`Не підписано` },
         Approve: { running: t`Погоджуємо…`, done: t`Погоджено`, refused: t`Не погоджено` },
         Acknowledge: { running: t`Підтверджуємо…`, done: t`Ознайомлено`, refused: t`Не підтверджено` },
-    }[role];
+    }[asked];
 
     return (
         <ol className={styles.list}>

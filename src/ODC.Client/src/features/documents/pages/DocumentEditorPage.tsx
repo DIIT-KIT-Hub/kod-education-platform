@@ -201,7 +201,7 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
             packaging: signature?.packaging ?? "Enveloped",
             level: signature?.level ?? null,
             typeId: existing?.type.id ?? type?.id ?? "",
-            fields: Object.fromEntries((existing?.fields ?? []).map(({ key, value }) => [key, value])) as FieldValues,
+            fields: Object.fromEntries((existing?.fields ?? []).map(({ key, value }) => [key, value])),
             tags: existing?.tags ?? [],
         };
     });

@@ -2158,9 +2158,10 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
   the OpenAPI document alike (`ConfigureJson` in `WebServiceCollectionExtensions`); otherwise the generated types say
   `number | string`. An optional
   filter of an `[AsParameters]` contract is nullable, a computed value is a get-only property or a method, and enum schemas stay free of `null` (`NonNullableEnumSchemaTransformer`).
-- **React Compiler runs before the Lingui macro** (`vite.config.ts`): a static element inside `<Trans>` (e.g.
-  `<strong>Microsoft Authenticator</strong>`) can be hoisted into a memoized value, so the runtime message id no longer
-  matches the catalog and the page shows an id like `OFoRj4`. Keep `<Trans>` children dynamic or use a plain `t`.
+- **The Lingui macro runs before the React Compiler** (`vite.config.ts`, the order of the plugins): the other way round the
+  compiler hoisted a static element inside `<Trans>` and renamed variables, the macro made messages with other identifiers
+  than the catalog has, and the page showed an id like `OFoRj4`. `pnpm build` ends with `scripts/check-messages.mjs`, which
+  fails on such a message.
 - **Bash heredocs** with Ukrainian text and backticks break in this shell (a TypeScript template literal is executed as
   a command substitution): write edit scripts with the Write tool and run them with `node`.
 - **Antiforgery tokens are bound to the `sub` claim and its `Issuer`.** Every identity of a signed-in user (validated
