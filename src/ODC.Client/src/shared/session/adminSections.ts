@@ -1,6 +1,18 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { Building2, FileSpreadsheet, History, Layers, LifeBuoy, Network, Newspaper, Shield, Users, type LucideIcon } from "lucide-react";
+import {
+    Building2,
+    Files,
+    FileSpreadsheet,
+    History,
+    Layers,
+    LifeBuoy,
+    Network,
+    Newspaper,
+    Shield,
+    Users,
+    type LucideIcon,
+} from "lucide-react";
 import { hasPermission, Permissions, type CurrentUser } from "./session";
 
 /**
@@ -68,6 +80,13 @@ const sections: readonly AdminSection[] = [
         description: msg`Назви рівнів структури: організація, департамент, відділ, сектор…`,
         icon: Layers,
         permissions: [Permissions.structureManage],
+    },
+    {
+        to: "/admin/document-types",
+        title: msg`Види документів`,
+        description: msg`Власні поля, нумерація та маршрути за замовчуванням для кожного виду документа.`,
+        icon: Files,
+        permissions: [Permissions.documentsTypes],
     },
     {
         to: "/news/manage",

@@ -3,7 +3,7 @@ import { api } from "@/shared/api/client";
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
-import type { DocumentKind, DocumentScope, DocumentStatus, ParticipantRole, SignatureProfileDto } from "@/shared/api/schema";
+import type { DocumentFieldInputDto, DocumentScope, DocumentStatus, ParticipantRole, SignatureProfileDto } from "@/shared/api/schema";
 import { stagesBody, type RouteStages } from "@/features/documents/lib/route";
 import type { RouteDraft } from "@/features/documents/lib/savedRoutes";
 
@@ -13,7 +13,10 @@ import type { RouteDraft } from "@/features/documents/lib/savedRoutes";
 export interface DocumentFilters {
     readonly scope: DocumentScope;
     readonly status?: DocumentStatus | undefined;
-    readonly kind?: DocumentKind | undefined;
+    /** The type of the documents. */
+    readonly typeId?: string | undefined;
+    /** The tags a document must have, all of them. */
+    readonly tags?: readonly string[] | undefined;
     readonly signedThisMonth?: true | undefined;
     /** The first Kyiv day of registration (`yyyy-MM-dd`). */
     readonly createdFrom?: string | undefined;
@@ -70,7 +73,8 @@ export function documentListQuery(filters: DocumentFilters) {
                         query: {
                             Scope: filters.scope,
                             Status: filters.status,
-                            Kind: filters.kind,
+                            TypeId: filters.typeId,
+                            Tags: filters.tags && [...filters.tags],
                             SignedThisMonth: filters.signedThisMonth,
                             CreatedFrom: filters.createdFrom,
                             CreatedTo: filters.createdTo,
@@ -200,7 +204,10 @@ export const savedRoutesApi = {
 export interface DocumentForm {
     readonly title: string;
     readonly description: string;
-    readonly kind: DocumentKind;
+    readonly typeId: string;
+    /** The values of the type's own fields. */
+    readonly fields: readonly DocumentFieldInputDto[];
+    readonly tags: readonly string[];
     readonly unitId: string;
     /** The stages of the route in order. */
     readonly stages: RouteStages;
@@ -221,7 +228,9 @@ function documentFields(form: DocumentForm) {
     return {
         title: form.title,
         description: form.description || null,
-        kind: form.kind,
+        typeId: form.typeId,
+        fields: form.fields.map(({ key, value }) => ({ key, value })),
+        tags: [...form.tags],
         organizationUnitId: form.unitId,
         stages: stagesBody(form.stages),
         signatureFormat: form.signature.format,

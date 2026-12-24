@@ -3,7 +3,8 @@ import type { MessageDescriptor } from "@lingui/core";
 import type {
     AnnulmentReason,
     AppModule,
-    DocumentKind,
+    DocumentFieldKind,
+    DocumentLinkKind,
     DocumentStatus,
     NotificationCategory,
     OrganizationCreationStep,
@@ -18,24 +19,6 @@ import type {
     TicketStatus,
     UserStatusFilter,
 } from "@/shared/api/schema";
-
-/**
- * The names of document kinds (the context separates "Довідка" = Certificate from "Довідка" = Help).
- */
-export const documentKindNames: Record<DocumentKind, MessageDescriptor> = {
-    Order: msg({ message: "Наказ", context: "document-kind" }),
-    Directive: msg({ message: "Розпорядження", context: "document-kind" }),
-    Memo: msg({ message: "Службова записка", context: "document-kind" }),
-    Application: msg({ message: "Заява", context: "document-kind" }),
-    Report: msg({ message: "Звіт", context: "document-kind" }),
-    Minutes: msg({ message: "Протокол", context: "document-kind" }),
-    Contract: msg({ message: "Договір", context: "document-kind" }),
-    Certificate: msg({ message: "Довідка", context: "document-kind" }),
-    Regulation: msg({ message: "Положення / інструкція", context: "document-kind" }),
-    Letter: msg({ message: "Лист", context: "document-kind" }),
-    Act: msg({ message: "Акт", context: "document-kind" }),
-    Other: msg({ message: "Інший документ", context: "document-kind" }),
-};
 
 /**
  * The names of the modules (groups of permissions).
@@ -94,6 +77,40 @@ export const ticketStatusNames: Record<TicketStatus, MessageDescriptor> = {
     WaitingForAuthor: msg`Очікує відповіді автора`,
     Resolved: msg`Вирішено`,
     Closed: msg({ message: "Закрито", context: "ticket-status" }),
+};
+
+/**
+ * The names of the kinds of a document type's own fields.
+ */
+export const documentFieldKindNames: Record<DocumentFieldKind, MessageDescriptor> = {
+    Text: msg({ message: "Рядок тексту", context: "document-field" }),
+    Multiline: msg({ message: "Кілька рядків тексту", context: "document-field" }),
+    Number: msg({ message: "Число", context: "document-field" }),
+    Date: msg({ message: "Дата", context: "document-field" }),
+    Choice: msg({ message: "Вибір зі списку", context: "document-field" }),
+    Flag: msg({ message: "Позначка «так» або «ні»", context: "document-field" }),
+};
+
+/**
+ * How a link between two documents reads on the card of the document it was added to, and on the card of the other one.
+ */
+export const documentLinkNames: Record<DocumentLinkKind, { readonly outgoing: MessageDescriptor; readonly incoming: MessageDescriptor }> = {
+    Related: {
+        outgoing: msg({ message: "Пов'язаний з", context: "document-link" }),
+        incoming: msg({ message: "Пов'язаний з", context: "document-link" }),
+    },
+    Replaces: {
+        outgoing: msg({ message: "Замінює", context: "document-link" }),
+        incoming: msg({ message: "Замінено документом", context: "document-link" }),
+    },
+    AnnexTo: {
+        outgoing: msg({ message: "Додаток до", context: "document-link" }),
+        incoming: msg({ message: "Має додаток", context: "document-link" }),
+    },
+    AnswerTo: {
+        outgoing: msg({ message: "Відповідь на", context: "document-link" }),
+        incoming: msg({ message: "Відповідь у документі", context: "document-link" }),
+    },
 };
 
 /**
@@ -292,6 +309,11 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.route-created": msg({ message: "Маршрут збережено", context: "audit" }),
     "documents.route-updated": msg({ message: "Збережений маршрут змінено", context: "audit" }),
     "documents.route-deleted": msg({ message: "Збережений маршрут видалено", context: "audit" }),
+    "documents.type-created": msg({ message: "Вид документа додано", context: "audit" }),
+    "documents.type-updated": msg({ message: "Вид документа змінено", context: "audit" }),
+    "documents.type-deleted": msg({ message: "Вид документа видалено", context: "audit" }),
+    "documents.linked": msg({ message: "Документи пов'язано", context: "audit" }),
+    "documents.unlinked": msg({ message: "Зв'язок документів видалено", context: "audit" }),
     "documents.exported": msg({ message: "Реєстр документів експортовано", context: "audit" }),
     "documents.downloaded": msg({ message: "Файл документа відкрито або завантажено", context: "audit" }),
     "documents.comment-added": msg({ message: "Коментар до документа додано", context: "audit" }),
