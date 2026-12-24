@@ -1,0 +1,17 @@
+{
+  "Додайте щонайменше одного учасника, який підписує, погоджує або ознайомлюється з документом.": "Add at least one participant who signs, approves or acknowledges the document.",
+  "Маршрут не може містити більше {0} учасників.": "A route cannot have more than {0} participants.",
+  "Оберіть роль кожного учасника маршруту.": "Choose the role of every participant of the route.",
+  "Кожного учасника можна додати до маршруту лише один раз.": "Each participant can be on the route only once.",
+  "Документ зараз не очікує Вашого погодження.": "The document is not awaiting your approval now.",
+  "Документ зараз не очікує Вашого ознайомлення.": "The document is not awaiting your acknowledgement now.",
+  "Архівувати можна лише підписаний, погоджений або відхилений документ.": "Only a signed, approved or rejected document can be archived.",
+  "Погоджений документ не можна видалити — його можна лише архівувати.": "An approved document cannot be deleted; it can only be archived.",
+  "Документ змінили й надіслали ще раз. Перегляньте його перед рішенням.": "The document was changed and sent again. Review it before you decide.",
+  "Деяких учасників маршруту заблоковано, вже немає в кабінеті або вони не мають потрібних прав. Приберіть їх із маршруту або змініть їхню роль.": "Some participants of the route are blocked, no longer in the cabinet or lack the permissions they need. Take them off the route or change their role.",
+  "Етапи маршруту": "Route stages",
+  "Учасники етапу": "Stage participants",
+  "Учасник маршруту": "Route participant",
+  "Роль учасника": "Participant's role",
+  "Час надсилання документа": "Time the document was sent"
+}

@@ -1,7 +1,7 @@
 namespace ODC.Modules.Documents.Contracts.Dtos;
 
 /// <summary>
-/// The stage of a document's signing, as other modules see it.
+/// Where a document's route stands, as other modules see it.
 /// </summary>
 public enum DocumentSigningStage
 {
@@ -11,17 +11,22 @@ public enum DocumentSigningStage
     Other,
 
     /// <summary>
-    /// Waiting for signatures.
+    /// On its route: waiting for somebody to sign, approve or acknowledge it.
     /// </summary>
     InSigning,
 
     /// <summary>
-    /// Signed by everyone.
+    /// Through its route and signed by every signer.
     /// </summary>
     Signed,
 
     /// <summary>
-    /// Rejected by a signer.
+    /// Rejected by a signer or an approver.
     /// </summary>
     Rejected,
+
+    /// <summary>
+    /// Through a route without signers: approved or acknowledged by everyone asked.
+    /// </summary>
+    Approved,
 }

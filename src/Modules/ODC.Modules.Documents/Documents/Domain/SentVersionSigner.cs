@@ -18,6 +18,8 @@ public sealed class SentVersionSigner : Entity
     {
         SentVersionId = sentVersionId;
         UserId = signer.UserId;
+        Role = signer.Role;
+        Stage = signer.Stage;
         Order = signer.Order;
         Status = signer.Status;
         DecidedAt = signer.DecidedAt;
@@ -37,14 +39,24 @@ public sealed class SentVersionSigner : Entity
     public Guid SentVersionId { get; private set; }
 
     /// <summary>
-    /// Gets the signer's user identifier.
+    /// Gets the participant's user identifier.
     /// </summary>
     public Guid UserId { get; private set; }
 
     /// <summary>
-    /// Gets the signer.
+    /// Gets the participant.
     /// </summary>
     public Member? User { get; private set; }
+
+    /// <summary>
+    /// Gets what the route asked of the participant.
+    /// </summary>
+    public ParticipantRole Role { get; private set; }
+
+    /// <summary>
+    /// Gets the 1-based stage.
+    /// </summary>
+    public int Stage { get; private set; }
 
     /// <summary>
     /// Gets the 1-based position in the route.
@@ -62,7 +74,7 @@ public sealed class SentVersionSigner : Entity
     public DateTimeOffset? DecidedAt { get; private set; }
 
     /// <summary>
-    /// Gets the signer's comment (the reason of a refusal).
+    /// Gets the participant's comment (the reason of a refusal).
     /// </summary>
     [AuditMask]
     public string? Comment { get; private set; }

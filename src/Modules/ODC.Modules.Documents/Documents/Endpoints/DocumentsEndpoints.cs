@@ -1,6 +1,9 @@
+using ODC.Modules.Documents.Documents.Commands.AcknowledgeDocument;
 using ODC.Modules.Documents.Documents.Commands.AddSignature;
+using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
+using ODC.Modules.Documents.Documents.Commands.DeclineApproval;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Commands.RestoreDocument;
@@ -43,6 +46,9 @@ internal static class DocumentsEndpoints
             .MapEndpoint<EndSigningTurnEndpoint>()
             .MapEndpoint<AddSignatureEndpoint>()
             .MapEndpoint<RejectDocumentEndpoint>()
+            .MapEndpoint<ApproveDocumentEndpoint>()
+            .MapEndpoint<DeclineApprovalEndpoint>()
+            .MapEndpoint<AcknowledgeDocumentEndpoint>()
             .MapEndpoint<DownloadAnnulledSignatureEndpoint>()
             .MapEndpoint<DownloadAnnulledVersionEndpoint>()
             .MapEndpoint<DownloadDocumentFileEndpoint>()

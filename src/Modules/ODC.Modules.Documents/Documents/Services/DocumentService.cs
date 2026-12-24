@@ -24,7 +24,7 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <param name="accessScope">The units of the user's positions.</param>
 /// <param name="visibility">Which documents the user sees.</param>
 /// <param name="audit">The audit logger.</param>
-/// <param name="participants">Admits signers from other organizations.</param>
+/// <param name="participants">Admits participants from other organizations.</param>
 internal sealed class DocumentService(
     OrganizationDbContext db,
     Catalog catalog,
@@ -55,6 +55,14 @@ internal sealed class DocumentService(
     /// </summary>
     /// <returns>The error.</returns>
     public static Error CannotSign() => Error.Forbidden(Texts.T("У Вас немає права підписувати документи."));
+
+    /// <summary>
+    /// The permission a participant of a role needs in an organization of theirs: signing for a signer, else only to open
+    /// the document.
+    /// </summary>
+    /// <param name="role">The role.</param>
+    /// <returns>The permission.</returns>
+    public static string PermissionOf(ParticipantRole role) => role == ParticipantRole.Sign ? Permissions.Documents.Sign : Permissions.Documents.View;
 
     /// <summary>
     /// Maps a signature format to the MIME type of its file (the name comes from <see cref="SignedFileName"/>).
@@ -129,41 +137,40 @@ internal sealed class DocumentService(
     }
 
     /// <summary>
-    /// Finds who among the given people a route may name now: active members of the organization (with a position here)
-    /// and people of other organizations who sign documents in their own (see <see cref="ExternalParticipants"/>;
-    /// nobody is admitted by asking).
+    /// Finds which of the given places on a route it may have now: signers who may sign (<see cref="GetPossibleSignersAsync"/>)
+    /// and other participants who may open documents (<see cref="GetPossibleReadersAsync"/>). Nobody is admitted by asking
+    /// (see <see cref="ExternalParticipants"/>).
     /// </summary>
-    /// <param name="signerIds">The people (distinct).</param>
+    /// <param name="route">The people with their roles.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Those a route may name.</returns>
-    public async Task<IReadOnlySet<Guid>> GetPossibleSignersAsync(List<Guid> signerIds, CancellationToken cancellationToken)
+    /// <returns>The places a route may have.</returns>
+    public async Task<IReadOnlySet<RouteParticipant>> GetPossibleParticipantsAsync(IReadOnlyCollection<RouteParticipant> route, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(signerIds);
-
-        // A profile copy without a position here (a person who left, a platform administrator) is no member: such a person
-        // signs only as anyone of another organization would.
-        var members = await db.Members.Where(u => signerIds.Contains(u.Id) && u.IsActive && u.Positions.Any()).Select(static u => u.Id).ToListAsync(cancellationToken);
-        var rest = signerIds.Except(members).Where(id => id != currentUser.Id).ToList();
-        var eligible = rest.Count == 0 ? [] : await participants.IsEligibleAsync(rest, Permissions.Documents.Sign, cancellationToken);
-        return members.Concat(eligible).ToHashSet();
+        ArgumentNullException.ThrowIfNull(route);
+        var signers = await GetPossibleSignersAsync([.. route.Where(static p => p.Role == ParticipantRole.Sign).Select(static p => p.UserId).Distinct()], cancellationToken);
+        var readers = await GetPossibleReadersAsync([.. route.Where(static p => p.Role != ParticipantRole.Sign).Select(static p => p.UserId).Distinct()], cancellationToken);
+        return route.Where(p => (p.Role == ParticipantRole.Sign ? signers : readers).Contains(p.UserId)).ToHashSet();
     }
 
     /// <summary>
-    /// Checks the signers of a route (<see cref="GetPossibleSignersAsync"/>).
+    /// Checks the participants of a route (<see cref="GetPossibleParticipantsAsync"/>).
     /// </summary>
-    /// <param name="signerIds">The signers (distinct).</param>
+    /// <param name="route">The people with their roles.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>An error, or <see langword="null"/> when every signer may sign.</returns>
-    public async Task<Error?> CheckSignersAsync(List<Guid> signerIds, CancellationToken cancellationToken)
+    /// <returns>An error, or <see langword="null"/> when everyone may take part in their role.</returns>
+    public async Task<Error?> CheckParticipantsAsync(IReadOnlyCollection<RouteParticipant> route, CancellationToken cancellationToken)
     {
-        var possible = await GetPossibleSignersAsync(signerIds, cancellationToken);
-        return possible.Count == signerIds.Count ? null : Error.Validation(Texts.T("Деяких підписантів заблоковано або вже немає в кабінеті. Приберіть їх із маршруту."));
+        ArgumentNullException.ThrowIfNull(route);
+        var possible = await GetPossibleParticipantsAsync(route, cancellationToken);
+        return route.All(possible.Contains)
+            ? null
+            : Error.Validation(Texts.T("Деяких учасників маршруту заблоковано, вже немає в кабінеті або вони не мають потрібних прав. Приберіть їх із маршруту або змініть їхню роль."));
     }
 
     /// <summary>
-    /// Admits the signers of other organizations (their participation and profile copies), once the document passed its
-    /// rules and right before it is saved with its signers told (<see cref="Document.IsSent"/>); a draft only gets the
-    /// profile copies its route points at and lets nobody in (audit finding OBJ-09). Nobody admits themselves. Only signers whose admission to this route stands
+    /// Admits the participants of other organizations (their participation and profile copies; whatever their role on the
+    /// route), once the document passed its rules and right before it is saved with its participants told (<see cref="Document.IsSent"/>); a draft only gets the
+    /// profile copies its route points at and lets nobody in (audit finding OBJ-09). Nobody admits themselves. Only participants whose admission to this route stands
     /// are admitted (again: a lost admission is repaired by the next save): a person who left the organization after
     /// the author put them on the route stays out (<see cref="DocumentSigner.AdmittedAt"/> not after
     /// <c>Member.LeftAt</c>, as <see cref="RouteParticipation"/> counts it), so saving a draft that still lists them
@@ -181,14 +188,17 @@ internal sealed class DocumentService(
             .Where(m => ids.Contains(m.Id) && m.LeftAt != null)
             .Select(static m => new { m.Id, m.LeftAt })
             .ToDictionaryAsync(static m => m.Id, static m => m.LeftAt!.Value, cancellationToken);
-        var standing = signers.Where(s => !left.TryGetValue(s.UserId, out var departure) || departure < s.AdmittedAt).Select(static s => s.UserId).ToList();
-        if (document.IsSent)
+        var standing = signers.Where(s => !left.TryGetValue(s.UserId, out var departure) || departure < s.AdmittedAt);
+        foreach (var group in standing.GroupBy(static s => PermissionOf(s.Role), static s => s.UserId))
         {
-            await participants.AdmitAsync(standing, Permissions.Documents.Sign, cancellationToken);
-        }
-        else
-        {
-            await participants.IntroduceAsync(standing, Permissions.Documents.Sign, cancellationToken);
+            if (document.IsSent)
+            {
+                await participants.AdmitAsync([.. group], group.Key, cancellationToken);
+            }
+            else
+            {
+                await participants.IntroduceAsync([.. group], group.Key, cancellationToken);
+            }
         }
     }
 
@@ -330,6 +340,60 @@ internal sealed class DocumentService(
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });
+    }
+
+    /// <summary>
+    /// Finds who among the given people may sign on a route: active members of the organization (with a position here)
+    /// and people of other organizations who sign documents in their own.
+    /// </summary>
+    /// <param name="ids">The people (distinct).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Those a route may name as signers.</returns>
+    private async Task<IReadOnlySet<Guid>> GetPossibleSignersAsync(List<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        // A profile copy without a position here (a person who left, a platform administrator) is no member: such a person
+        // signs only as anyone of another organization would.
+        var members = await db.Members.Where(u => ids.Contains(u.Id) && u.IsActive && u.Positions.Any()).Select(static u => u.Id).ToListAsync(cancellationToken);
+        return await WithEligibleAsync(ids, members, Permissions.Documents.Sign, cancellationToken);
+    }
+
+    /// <summary>
+    /// Finds who among the given people may approve or acknowledge a document, or be told of it: active members of the
+    /// organization who may open documents, and people of other organizations who may in their own.
+    /// </summary>
+    /// <param name="ids">The people (distinct).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Those a route may name in a role without a signature.</returns>
+    private async Task<IReadOnlySet<Guid>> GetPossibleReadersAsync(List<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var holders = await db.GetMembersWithAsync(catalog, Permissions.Documents.View, cancellationToken);
+        var members = await holders.Where(u => ids.Contains(u.Id) && u.Positions.Any()).Select(static u => u.Id).ToListAsync(cancellationToken);
+        return await WithEligibleAsync(ids, members, Permissions.Documents.View, cancellationToken);
+    }
+
+    /// <summary>
+    /// Adds the people of other organizations who could be admitted to the members found (nobody admits themselves).
+    /// </summary>
+    /// <param name="ids">The people.</param>
+    /// <param name="members">The members found among them.</param>
+    /// <param name="permission">The permission the others need in an organization of theirs.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Both.</returns>
+    private async Task<IReadOnlySet<Guid>> WithEligibleAsync(List<Guid> ids, List<Guid> members, string permission, CancellationToken cancellationToken)
+    {
+        var rest = ids.Except(members).Where(id => id != currentUser.Id).ToList();
+        var eligible = rest.Count == 0 ? [] : await participants.IsEligibleAsync(rest, permission, cancellationToken);
+        return members.Concat(eligible).ToHashSet();
     }
 
     /// <summary>

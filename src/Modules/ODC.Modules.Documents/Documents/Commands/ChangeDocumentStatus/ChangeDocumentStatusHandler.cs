@@ -33,7 +33,7 @@ internal sealed class ChangeDocumentStatusHandler(DocumentService desk, Submissi
     }
 
     /// <summary>
-    /// Sends a document for signing and tells the signers whose turn came.
+    /// Sends a document along its route and tells the participants whose stage opened.
     /// </summary>
     /// <param name="id">The document.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -68,7 +68,7 @@ internal sealed class ChangeDocumentStatusHandler(DocumentService desk, Submissi
     /// <returns>The refusal when too much was sent, else <see langword="null"/>.</returns>
     private Error? CheckLimits(Document document)
     {
-        if (currentUser.Id is not { } me || !document.IsEditable || document.Signers.Count == 0)
+        if (currentUser.Id is not { } me || !document.IsEditable || !document.Signers.Any(static s => RouteRules.IsBlocking(s.Role)))
         {
             return null;
         }

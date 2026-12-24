@@ -41,7 +41,7 @@ internal sealed class UpdateDocumentEndpoint : IEndpoint
         await using var content = file?.OpenReadStream();
         var upload = file is null ? null : new FileUpload(content!, file.FileName, file.ContentType, file.Length);
         return (await handler.HandleAsync(
-            new UpdateDocumentCommand(id, form.Title, form.Description, form.Kind!.Value, form.OrganizationUnitId, form.SigningMode!.Value, form.SignerIds ?? [], new SignatureChoiceDto(form.SignatureFormat, form.SignaturePackaging, form.SignatureLevel), form.Submit, upload),
+            new UpdateDocumentCommand(id, form.Title, form.Description, form.Kind!.Value, form.OrganizationUnitId, RouteStageInputDto.Read(form.Stages), new SignatureChoiceDto(form.SignatureFormat, form.SignaturePackaging, form.SignatureLevel), form.Submit, upload),
             cancellationToken)).ToNoContent();
     }
 }

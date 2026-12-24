@@ -30,6 +30,7 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
         {
             DocumentStatus.InSigning => DocumentSigningStage.InSigning,
             DocumentStatus.Signed => DocumentSigningStage.Signed,
+            DocumentStatus.Approved => DocumentSigningStage.Approved,
             DocumentStatus.Rejected => DocumentSigningStage.Rejected,
             _ => DocumentSigningStage.Other,
         };
@@ -38,10 +39,8 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
         // the routes a member put them on after they left (DocumentVisibility), never what they authored or signed as a
         // member.
         var departures = await GetDeparturesAsync([document.AuthorId, .. document.Signers.Select(static s => s.UserId)], cancellationToken);
-        var awaiting = document.Signers
-            .Where(s => document.IsAwaitingSignatureFrom(s.UserId) && (!departures.TryGetValue(s.UserId, out var left) || s.AdmittedAt > left))
-            .Select(static s => s.UserId)
-            .ToList();
+        var present = document.Signers.Where(s => !departures.TryGetValue(s.UserId, out var left) || s.AdmittedAt > left).ToList();
+        List<Guid> Awaiting(ParticipantRole role) => [.. present.Where(s => document.IsAwaiting(s.UserId, role)).Select(static s => s.UserId)];
         var rejection = document.Status == DocumentStatus.Rejected
             ? document.Signers.Where(static s => s.Status == SignerStatus.Rejected).MaxBy(static s => s.DecidedAt)?.Comment
             : null;
@@ -52,7 +51,10 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
             document.Description,
             stage,
             document.AuthorId,
-            awaiting,
+            Awaiting(ParticipantRole.Sign),
+            Awaiting(ParticipantRole.Approve),
+            Awaiting(ParticipantRole.Acknowledge),
+            [.. present.Where(static s => s.Status == SignerStatus.Informed).Select(static s => s.UserId)],
             document.SubmittedAt,
             document.CompletedAt,
             rejection,

@@ -15,7 +15,7 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 
 /// <summary>
-/// Reads the document when visible: as it was sent to a signer while the author corrects it (review R2-C02).
+/// Reads the document when visible: as it was sent to a participant while the author corrects it (review R2-C02).
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="directory">The positions of people.</param>
@@ -68,22 +68,29 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
         var isAuthor = document.AuthorId == me && currentUser.Has(Permissions.Documents.Create);
         var canManage = await desk.MayManageAsync(document, cancellationToken);
         var awaitingMe = document.IsAwaitingSignatureFrom(me) && currentUser.Has(Permissions.Documents.Sign);
+        var mayOpen = currentUser.Has(Permissions.Documents.View);
         var hasSignatures = document.Signatures.Count > 0;
         var actions = new DocumentActionsDto(
             CanEdit: isAuthor && document.IsEditable,
-            CanSubmit: isAuthor && document.IsEditable && document.Signers.Count > 0,
+            CanSubmit: isAuthor && document.IsEditable && document.Signers.Any(static s => RouteRules.IsBlocking(s.Role)),
             CanWithdraw: isAuthor && document.Status == DocumentStatus.InSigning && !hasSignatures,
             CanSign: awaitingMe,
             CanReject: awaitingMe,
+            CanApprove: mayOpen && document.IsAwaiting(me, ParticipantRole.Approve),
+            CanAcknowledge: mayOpen && document.IsAwaiting(me, ParticipantRole.Acknowledge),
             CanArchive: canManage && document.CanBeArchived,
             CanRestore: canManage && document.Status == DocumentStatus.Archived,
             CanDelete: canManage && document.CanBeDeleted);
 
         var file = sent?.File ?? document.File;
         var route = sent is null
-            ? document.Signers.Select(s => new DocumentSignerItemDto(s.UserId, s.User!.FullName, positions.GetValueOrDefault(s.UserId), s.Order, s.Status, s.DecidedAt, s.Comment, s.User.PhotoId))
-            : sent.Signers.Select(s => new DocumentSignerItemDto(s.UserId, s.User!.FullName, positions.GetValueOrDefault(s.UserId), s.Order, s.Status, s.DecidedAt, s.Comment, s.User.PhotoId));
-        var signers = route.OrderBy(static s => s.Order).ToList();
+            ? document.Signers.OrderBy(static s => s.Order).Select(s => (s.Stage, Participant: new DocumentParticipantDto(s.UserId, s.User!.FullName, positions.GetValueOrDefault(s.UserId), s.Role, s.Status, s.DecidedAt, s.Comment, s.User.PhotoId)))
+            : sent.Signers.OrderBy(static s => s.Order).Select(s => (s.Stage, Participant: new DocumentParticipantDto(s.UserId, s.User!.FullName, positions.GetValueOrDefault(s.UserId), s.Role, s.Status, s.DecidedAt, s.Comment, s.User.PhotoId)));
+        var stages = route
+            .GroupBy(static p => p.Stage, static p => p.Participant)
+            .OrderBy(static g => g.Key)
+            .Select(g => new DocumentStageDto(g.Key, sent is null && g.Key == document.CurrentStage, [.. g]))
+            .ToList();
 
         // A refusal the correction moved off the route still stands on the route as it was sent: it is not shown twice.
         var refusals = document.Refusals.Where(r => sent is null || !sent.Signers.Any(s => s.UserId == r.UserId && s.Status == SignerStatus.Rejected && s.DecidedAt == r.RefusedAt));
@@ -95,7 +102,6 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             sent is null ? document.Description : sent.Description,
             sent?.Kind ?? document.Kind,
             document.Status,
-            sent?.SigningMode ?? document.SigningMode,
             sent is null ? SignatureProfileDto.Of(document) : SignatureProfileDto.Of(sent),
             new UserRefDto(document.AuthorId, document.Author!.FullName, document.Author.PhotoId),
             sent is null
@@ -105,7 +111,7 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             document.CreatedAt,
             document.SubmittedAt,
             document.CompletedAt,
-            signers,
+            stages,
             document.Signatures
                 .OrderBy(static s => s.SignedAt)
                 .Select(s => new DocumentSignatureItemDto(s.Id, s.UserId, s.User!.FullName, s.Format, s.Packaging, s.Level, s.KeyMedia, SignerCertificateDto.From(s.Certificate), s.SignedAt, SignedFileName.For(file.FileName, s.Format), s.File.Size, s.Check))

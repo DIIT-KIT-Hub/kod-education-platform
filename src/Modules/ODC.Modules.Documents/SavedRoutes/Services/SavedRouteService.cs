@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.SavedRoutes.Domain;
 using ODC.Modules.Documents.SavedRoutes.Persistence;
@@ -16,7 +17,7 @@ namespace ODC.Modules.Documents.SavedRoutes.Services;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="currentUser">The current user.</param>
-/// <param name="desk">The shared document rules (who may sign).</param>
+/// <param name="desk">The shared document rules (who may take part).</param>
 /// <param name="audit">The audit logger.</param>
 internal sealed class SavedRouteService(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IAuditLogger audit)
 {
@@ -57,7 +58,7 @@ internal sealed class SavedRouteService(OrganizationDbContext db, ICurrentUser c
 
     /// <summary>
     /// Checks what a route needs of the others and of its people: a free name and room in its list — the owner's
-    /// personal routes or the shared ones —, and signers who may sign.
+    /// personal routes or the shared ones —, and participants who may do what it asks of them.
     /// </summary>
     /// <param name="route">The route as it is going to be saved.</param>
     /// <param name="joins">Whether it is new in its list (a new route, or one just shared or taken back).</param>
@@ -82,7 +83,7 @@ internal sealed class SavedRouteService(OrganizationDbContext db, ICurrentUser c
             return NameTaken();
         }
 
-        return await desk.CheckSignersAsync([.. route.Signers.Select(static s => s.UserId)], cancellationToken);
+        return await desk.CheckParticipantsAsync([.. route.Signers.Select(static s => new RouteParticipant(s.UserId, s.Role))], cancellationToken);
     }
 
     /// <summary>

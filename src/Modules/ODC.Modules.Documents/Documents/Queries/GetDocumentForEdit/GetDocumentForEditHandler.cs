@@ -22,7 +22,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 /// <param name="directory">The positions of people.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
-/// <param name="external">Describes the signers of other organizations.</param>
+/// <param name="external">Describes the participants of other organizations.</param>
 internal sealed class GetDocumentForEditHandler(
     OrganizationDbContext db,
     Catalog catalog,
@@ -57,9 +57,9 @@ internal sealed class GetDocumentForEditHandler(
             return Error.Conflict(Texts.T("Змінювати можна лише чернетку або відхилений документ."));
         }
 
-        var signerIds = document.Signers.OrderBy(static s => s.Order).Select(static s => s.UserId).ToList();
+        var signerIds = document.Signers.Select(static s => s.UserId).ToList();
 
-        // A signer of another organization is shown with their organization and without the e-mail, as the pickers show
+        // A participant of another organization is shown with their organization and without the e-mail, as the pickers show
         // them (audit finding OBJ-06).
         var known = await directory.FindAsync(db.Members.Where(u => signerIds.Contains(u.Id)), cancellationToken);
         var people = (await external.DescribeGuestsAsync(known, cancellationToken)).ToDictionary(static u => u.Id);
@@ -78,9 +78,14 @@ internal sealed class GetDocumentForEditHandler(
             document.Kind,
             document.Status,
             unit,
-            document.SigningMode,
             SignatureProfileDto.Of(document),
-            [.. signerIds.Where(people.ContainsKey).Select(signerId => people[signerId])],
+            [
+                .. document.Signers
+                    .Where(s => people.ContainsKey(s.UserId))
+                    .OrderBy(static s => s.Order)
+                    .GroupBy(static s => s.Stage)
+                    .Select(stage => new RouteStageEditDto([.. stage.Select(s => new RouteParticipantEditDto(people[s.UserId], s.Role))])),
+            ],
             new DocumentFileInfoDto(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
             [.. document.Signatures.Select(static s => s.UserId).Distinct()]);
     }

@@ -39,7 +39,7 @@ public sealed class DocumentsModule : IModule
         {
             builder.Properties<DocumentKind>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<DocumentStatus>().HaveConversion<string>().HaveMaxLength(32);
-            builder.Properties<SigningMode>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<ParticipantRole>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<SignerStatus>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<SignatureFormat>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<SignaturePackaging>().HaveConversion<string>().HaveMaxLength(32);
@@ -84,6 +84,11 @@ public sealed class DocumentsModule : IModule
         services.AddOptions<RateLimiterOptions>().Configure(static options =>
             options.AddPolicy(DocumentRateLimitPolicies.DocumentSignatures, static context => PersonRateLimits.AtOnce(context, DocumentRateLimitPolicies.DocumentSignatures, 1)));
         services.AddSingleton<DocumentSignatureChecks>();
+
+        // The decisions made without a signature (an approval, its refusal, an acknowledgement): one at a time per person.
+        services.AddOptions<RateLimiterOptions>().Configure(static options =>
+            options.AddPolicy(DocumentRateLimitPolicies.DocumentDecisions, static context => PersonRateLimits.AtOnce(context, DocumentRateLimitPolicies.DocumentDecisions, 1)));
+        services.AddScoped<RouteDecisions>();
 
         // The files the signing tool keeps: saves under way per person, the server's lane, the quotas, their life.
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<SigningOptions>>(static (options, settings) =>

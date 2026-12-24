@@ -5,8 +5,8 @@ using ODC.SharedKernel.Domain;
 namespace ODC.Modules.Documents.Documents.Domain;
 
 /// <summary>
-/// A document as it was last sent to its signers, kept from the author's first change of a returned document until it is
-/// sent again (review R2-C02): whoever sees the document only as its signer reads this version meanwhile, never the texts,
+/// A document as it was last sent to its participants, kept from the author's first change of a returned document until it is
+/// sent again (review R2-C02): whoever sees the document only as a participant of its route reads this version meanwhile, never the texts,
 /// the route or the file being corrected.
 /// </summary>
 public sealed class SentVersion : Entity
@@ -27,7 +27,6 @@ public sealed class SentVersion : Entity
         Description = document.Description;
         Kind = document.Kind;
         OrganizationUnitId = document.OrganizationUnitId;
-        SigningMode = document.SigningMode;
         SignatureFormat = document.SignatureFormat;
         SignaturePackaging = document.SignaturePackaging;
         SignatureLevel = document.SignatureLevel;
@@ -75,11 +74,6 @@ public sealed class SentVersion : Entity
     /// Gets the unit the document belonged to.
     /// </summary>
     public OrganizationUnit? OrganizationUnit { get; private set; }
-
-    /// <summary>
-    /// Gets the signing order.
-    /// </summary>
-    public SigningMode SigningMode { get; private set; }
 
     /// <summary>
     /// Gets the signature format of the route.

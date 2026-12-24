@@ -6,7 +6,7 @@ using ODC.SharedKernel.Localization;
 namespace ODC.Modules.Documents.SavedRoutes.Domain;
 
 /// <summary>
-/// A signing route kept under a name, so an author does not put the same people together for every document (aggregate
+/// A route kept under a name, so an author does not put the same people together for every document (aggregate
 /// root). It is a recipe, not a link: a document made with it gets a route of its own
 /// (<see cref="Document.SetRoute"/>), so a later change here changes no document. A personal route is its owner's
 /// alone; a shared one is seen by every author of the organization and kept by those who manage documents.
@@ -75,11 +75,6 @@ public sealed class SavedRoute : AuditableEntity
     public bool IsShared { get; private set; }
 
     /// <summary>
-    /// Gets the signing order.
-    /// </summary>
-    public SigningMode SigningMode { get; private set; }
-
-    /// <summary>
     /// Gets the signature format, or <see langword="null"/> when each document takes the one of its file
     /// (<see cref="SignatureChain.DefaultFormat"/>). The format, the packaging and the level are chosen together or not at all.
     /// </summary>
@@ -96,7 +91,7 @@ public sealed class SavedRoute : AuditableEntity
     public string? SignatureLevel { get; private set; }
 
     /// <summary>
-    /// Gets the people of the route (<see cref="SavedRouteSigner.Order"/> says in which order they sign).
+    /// Gets the people of the route (<see cref="SavedRouteSigner.Order"/> and <see cref="SavedRouteSigner.Stage"/> say when they act).
     /// </summary>
     public IReadOnlyCollection<SavedRouteSigner> Signers => _signers;
 
@@ -123,33 +118,25 @@ public sealed class SavedRoute : AuditableEntity
     }
 
     /// <summary>
-    /// Sets the people and the order they sign in, by the rules of a document's route (<see cref="Document.SetRoute"/>) —
-    /// but a saved route names at least one person.
+    /// Sets the stages with their people, by the rules of a document's route (<see cref="Document.SetRoute"/>) — but a
+    /// saved route always asks something of somebody.
     /// </summary>
-    /// <param name="signerIds">The signers in signing order.</param>
-    /// <param name="mode">The signing order mode.</param>
-    public void SetSigners(IReadOnlyList<Guid> signerIds, SigningMode mode)
+    /// <param name="stages">The stages in order.</param>
+    public void SetStages(IReadOnlyList<RouteStage> stages)
     {
-        ArgumentNullException.ThrowIfNull(signerIds);
-        var distinct = signerIds.Distinct().ToList();
-        if (distinct.Count == 0)
+        var steps = RouteRules.Lay(stages);
+        if (!steps.Exists(static s => RouteRules.IsBlocking(s.Role)))
         {
-            throw new DomainException(Texts.T("Додайте щонайменше одного підписанта."));
+            throw new DomainException(RouteRules.NobodyActsMessage());
         }
 
-        if (distinct.Count > Document.MaxSigners)
-        {
-            throw new DomainException(Texts.T("Маршрут не може містити більше {0} підписантів.", Document.MaxSigners));
-        }
-
-        SigningMode = mode;
-        if (_signers.OrderBy(static s => s.Order).Select(static s => s.UserId).SequenceEqual(distinct))
+        if (_signers.OrderBy(static s => s.Order).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order)).SequenceEqual(steps))
         {
             return;
         }
 
         _signers.Clear();
-        _signers.AddRange(distinct.Select((userId, index) => new SavedRouteSigner(Id, userId, index + 1)));
+        _signers.AddRange(steps.Select(step => new SavedRouteSigner(Id, step)));
     }
 
     /// <summary>

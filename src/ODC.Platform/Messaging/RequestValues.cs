@@ -6,7 +6,7 @@ namespace ODC.Platform.Messaging;
 
 /// <summary>
 /// The values of a request that may go into the log: identifiers, enums, numbers, flags and moments as they are, and the
-/// number of items of a list (<c>SignerIds.Count</c>). Text, files and nested objects are left out: they may hold
+/// number of items of a list (<c>Stages.Count</c>). Text, files and nested objects are left out: they may hold
 /// passwords, codes, personal data or a document.
 /// </summary>
 internal static class RequestValues

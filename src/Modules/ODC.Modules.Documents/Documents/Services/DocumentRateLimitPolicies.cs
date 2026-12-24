@@ -10,4 +10,9 @@ internal static class DocumentRateLimitPolicies
     /// read).
     /// </summary>
     public const string DocumentSignatures = "document-signatures";
+
+    /// <summary>
+    /// The decisions made without a signature: one person has one under way.
+    /// </summary>
+    public const string DocumentDecisions = "document-decisions";
 }

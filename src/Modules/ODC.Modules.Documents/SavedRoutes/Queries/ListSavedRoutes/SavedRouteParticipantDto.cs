@@ -1,3 +1,5 @@
+using ODC.Modules.Documents.Documents.Domain;
+
 namespace ODC.Modules.Documents.SavedRoutes.Queries.ListSavedRoutes;
 
 /// <summary>
@@ -8,5 +10,6 @@ namespace ODC.Modules.Documents.SavedRoutes.Queries.ListSavedRoutes;
 /// <param name="Email">The e-mail address of a person who works here, else null.</param>
 /// <param name="Position">The primary position; for a person of another organization, that organization.</param>
 /// <param name="PhotoId">The profile photo, if uploaded.</param>
-/// <param name="CanSign">Whether a document may name them now: a blocked person or one who left may not.</param>
-public sealed record SavedRouteSignerDto(Guid Id, string? FullName, string? Email, string? Position, Guid? PhotoId, bool CanSign);
+/// <param name="Role">What the route asks of them.</param>
+/// <param name="CanTakePart">Whether a document may name them in this role now: a blocked person or one who left may not.</param>
+public sealed record SavedRouteParticipantDto(Guid Id, string? FullName, string? Email, string? Position, Guid? PhotoId, ParticipantRole Role, bool CanTakePart);

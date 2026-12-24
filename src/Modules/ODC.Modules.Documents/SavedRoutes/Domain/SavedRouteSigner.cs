@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Documents.SavedRoutes.Domain;
@@ -12,13 +13,15 @@ public sealed class SavedRouteSigner : Entity
     /// Initializes a new instance of the <see cref="SavedRouteSigner"/> class.
     /// </summary>
     /// <param name="routeId">The saved route.</param>
-    /// <param name="userId">The person.</param>
-    /// <param name="order">The 1-based position in the route.</param>
-    internal SavedRouteSigner(Guid routeId, Guid userId, int order)
+    /// <param name="step">The person, their role and their place on the route.</param>
+    internal SavedRouteSigner(Guid routeId, RouteStep step)
     {
+        ArgumentNullException.ThrowIfNull(step);
         RouteId = routeId;
-        UserId = userId;
-        Order = order;
+        UserId = step.UserId;
+        Role = step.Role;
+        Stage = step.Stage;
+        Order = step.Order;
     }
 
     /// <summary>
@@ -37,6 +40,16 @@ public sealed class SavedRouteSigner : Entity
     /// Gets the identifier of the person's account (no foreign key, see the class).
     /// </summary>
     public Guid UserId { get; private set; }
+
+    /// <summary>
+    /// Gets what the route asks of the person.
+    /// </summary>
+    public ParticipantRole Role { get; private set; }
+
+    /// <summary>
+    /// Gets the 1-based stage.
+    /// </summary>
+    public int Stage { get; private set; }
 
     /// <summary>
     /// Gets the 1-based position in the route.

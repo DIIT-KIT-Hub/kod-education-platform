@@ -15,7 +15,7 @@ internal sealed class GetDocumentEndpoint : IEndpoint
         => group.MapGet("{id:guid}", HandleAsync);
 
     /// <summary>
-    /// Gets a document with its signing route and signatures.
+    /// Gets a document with its route and signatures.
     /// </summary>
     /// <param name="id">The document.</param>
     /// <param name="handler">The handler.</param>

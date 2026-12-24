@@ -1,0 +1,8 @@
+namespace ODC.Modules.Documents.Documents.Domain;
+
+/// <summary>
+/// A stage of a route as its author writes it: its participants act in parallel, and the next stage opens once everyone
+/// who has something to do on this one did it.
+/// </summary>
+/// <param name="Participants">The people of the stage.</param>
+public sealed record RouteStage(IReadOnlyList<RouteParticipant> Participants);

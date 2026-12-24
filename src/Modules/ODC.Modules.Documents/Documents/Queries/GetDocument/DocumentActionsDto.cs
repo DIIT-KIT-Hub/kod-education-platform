@@ -4,10 +4,12 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// The actions the current user may perform on a document.
 /// </summary>
 /// <param name="CanEdit">Change the details, the route or the file (author; draft or rejected).</param>
-/// <param name="CanSubmit">Send for signing.</param>
+/// <param name="CanSubmit">Send along the route.</param>
 /// <param name="CanWithdraw">Return to drafts.</param>
 /// <param name="CanSign">Sign now.</param>
 /// <param name="CanReject">Decline to sign now.</param>
+/// <param name="CanApprove">Approve, or decline to approve, now.</param>
+/// <param name="CanAcknowledge">Confirm now that they have read the document.</param>
 /// <param name="CanArchive">Move to the archive.</param>
 /// <param name="CanRestore">Take back from the archive.</param>
 /// <param name="CanDelete">Delete.</param>
@@ -17,6 +19,8 @@ public sealed record DocumentActionsDto(
     bool CanWithdraw,
     bool CanSign,
     bool CanReject,
+    bool CanApprove,
+    bool CanAcknowledge,
     bool CanArchive,
     bool CanRestore,
     bool CanDelete);

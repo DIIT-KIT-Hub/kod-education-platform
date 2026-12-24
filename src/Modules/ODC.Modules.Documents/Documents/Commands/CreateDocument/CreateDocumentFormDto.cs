@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
 
 namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 
@@ -38,13 +39,6 @@ public sealed class CreateDocumentFormDto
     public Guid OrganizationUnitId { get; set; }
 
     /// <summary>
-    /// Gets or sets the signing order.
-    /// </summary>
-    [Display(Name = "Порядок підписання")]
-    [Required]
-    public SigningMode? SigningMode { get; set; }
-
-    /// <summary>
     /// Gets or sets the signature format every signer signs with (none: PAdES for a PDF, else CAdES).
     /// </summary>
     public SignatureFormat? SignatureFormat { get; set; }
@@ -62,9 +56,11 @@ public sealed class CreateDocumentFormDto
     public string? SignatureLevel { get; set; }
 
     /// <summary>
-    /// Gets or sets the signers in signing order.
+    /// Gets or sets the stages of the route in order.
     /// </summary>
-    public List<Guid> SignerIds { get; set; } = [];
+    [Display(Name = "Етапи маршруту")]
+    [MaxLength(Document.MaxSigners)]
+    public List<RouteStageInputDto> Stages { get; set; } = [];
 
     /// <summary>
     /// Gets or sets a value indicating whether to send the document for signing immediately.

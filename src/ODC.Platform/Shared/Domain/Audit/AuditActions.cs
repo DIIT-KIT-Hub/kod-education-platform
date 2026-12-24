@@ -194,6 +194,15 @@ public static class AuditActions
     /// <summary>Signing declined.</summary>
     public const string DocumentRejected = "documents.rejected";
 
+    /// <summary>Document approved without a signature.</summary>
+    public const string DocumentApproved = "documents.approved";
+
+    /// <summary>Approval of a document declined.</summary>
+    public const string DocumentApprovalDeclined = "documents.approval-declined";
+
+    /// <summary>Document acknowledged as read.</summary>
+    public const string DocumentAcknowledged = "documents.acknowledged";
+
     /// <summary>Document archived.</summary>
     public const string DocumentArchived = "documents.archived";
 

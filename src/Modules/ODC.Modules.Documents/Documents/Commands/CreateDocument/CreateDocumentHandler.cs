@@ -14,7 +14,7 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 
 /// <summary>
-/// Validates the file, the unit and the signers, stores the file and saves the document. A stored file is deleted
+/// Validates the file, the unit and the route, stores the file and saves the document. A stored file is deleted
 /// again when the document could not be saved.
 /// </summary>
 /// <param name="db">The database context.</param>
@@ -69,14 +69,14 @@ internal sealed class CreateDocumentHandler(
             return Error.Validation(Texts.T("Оберіть підрозділ, до якого Ви належите."));
         }
 
-        var signerIds = command.SignerIds.Distinct().ToList();
-        if (await desk.CheckSignersAsync(signerIds, cancellationToken) is { } invalidSigners)
+        var route = command.Stages.SelectMany(static s => s.Participants).ToList();
+        if (await desk.CheckParticipantsAsync(route, cancellationToken) is { } invalidRoute)
         {
-            return invalidSigners;
+            return invalidRoute;
         }
 
-        // A new document sent at once asks its signers like one sent again (review R4-C04).
-        if (command.Submit && signerIds.Count > 0 && submissions.Count(me, document: null, signerIds) is { IsSuccess: false } tooOften)
+        // A new document sent at once asks its participants like one sent again (review R4-C04).
+        if (command.Submit && route.Count > 0 && submissions.Count(me, document: null, route.Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
         {
             return tooOften.Error;
         }
@@ -97,8 +97,8 @@ internal sealed class CreateDocumentHandler(
             {
                 var number = await numbers.GetNextAsync(cancellationToken);
                 var file = new StoredFile(command.File.FileName, contentType, blob.Size, blob.Sha256, blob.StorageKey);
-                var document = new Document(number, command.Title, command.Description, command.Kind, me, command.OrganizationUnitId, command.SigningMode, file);
-                document.SetRoute(signerIds, command.SigningMode, timeProvider.GetUtcNow());
+                var document = new Document(number, command.Title, command.Description, command.Kind, me, command.OrganizationUnitId, file);
+                document.SetRoute(command.Stages, timeProvider.GetUtcNow());
                 var format = command.Signature.Format ?? SignatureChain.DefaultFormat(file.IsPdf);
                 document.SetSignatureProfile(
                     format,

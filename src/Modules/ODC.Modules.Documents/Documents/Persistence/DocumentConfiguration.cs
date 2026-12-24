@@ -106,7 +106,7 @@ internal sealed class DocumentConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<SentVersionSigner> builder)
     {
-        builder.ToTable("document_sent_version_signers");
+        builder.ToTable("document_sent_version_signers", static table => table.HasCheckConstraint("ck_document_sent_version_signers_stage", "stage >= 1"));
         builder.Property(static s => s.Comment).HasMaxLength(DocumentSigner.CommentMaxLength);
         builder.HasIndex(static s => new { s.SentVersionId, s.Order }).IsUnique();
 
@@ -166,7 +166,7 @@ internal sealed class DocumentConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<DocumentSigner> builder)
     {
-        builder.ToTable("document_signers");
+        builder.ToTable("document_signers", static table => table.HasCheckConstraint("ck_document_signers_stage", "stage >= 1"));
         builder.Property(static s => s.Comment).HasMaxLength(DocumentSigner.CommentMaxLength);
         builder.HasIndex(static s => new { s.DocumentId, s.Order }).IsUnique();
         builder.HasIndex(static s => new { s.UserId, s.Status });

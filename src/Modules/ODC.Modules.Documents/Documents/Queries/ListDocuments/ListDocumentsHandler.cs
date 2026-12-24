@@ -44,9 +44,8 @@ internal sealed class ListDocumentsHandler(
         {
             DocumentScope.AwaitingMe => documents.Where(d =>
                 d.Status == DocumentStatus.InSigning
-                && d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Pending
-                    && (d.SigningMode == SigningMode.Parallel
-                        || !d.Signers.Any(o => o.Status == SignerStatus.Pending && o.Order < s.Order)))),
+                && d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Pending && s.Role != ParticipantRole.Inform
+                    && !d.Signers.Any(o => o.Status == SignerStatus.Pending && o.Role != ParticipantRole.Inform && o.Stage < s.Stage))),
             DocumentScope.Authored => documents.Where(d => d.AuthorId == me),
             DocumentScope.Involved => documents.Where(d => d.Signers.Any(s => s.UserId == me)),
             DocumentScope.SignedByMe => documents.Where(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed)),
@@ -96,7 +95,7 @@ internal sealed class ListDocumentsHandler(
             _ => documents.OrderByDescending(static d => d.CreatedAt),
         }).ThenById();
 
-        // The counts of the signers are read for the page's rows only.
+        // The counts of the participants are read for the page's rows only.
         return await documents.ToPagedResultAsync(
             rows => rows.Select(d => new DocumentListItemDto(
                 d.Id,
@@ -107,12 +106,13 @@ internal sealed class ListDocumentsHandler(
                 d.Author!.LastName + " " + d.Author.FirstName,
                 withheld.Contains(d.Id) ? d.SentVersion!.OrganizationUnit!.Name : d.OrganizationUnit!.Name,
                 d.CreatedAt,
-                withheld.Contains(d.Id) ? d.SentVersion!.Signers.Count(static s => s.Status == SignerStatus.Signed) : d.Signers.Count(static s => s.Status == SignerStatus.Signed),
-                withheld.Contains(d.Id) ? d.SentVersion!.Signers.Count : d.Signers.Count,
-                d.Status == DocumentStatus.InSigning
-                    && d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Pending
-                        && (d.SigningMode == SigningMode.Parallel
-                            || !d.Signers.Any(o => o.Status == SignerStatus.Pending && o.Order < s.Order))),
+                withheld.Contains(d.Id) ? d.SentVersion!.Signers.Count(static s => s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged) : d.Signers.Count(static s => s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged),
+                withheld.Contains(d.Id) ? d.SentVersion!.Signers.Count(static s => s.Role != ParticipantRole.Inform) : d.Signers.Count(static s => s.Role != ParticipantRole.Inform),
+                d.Signers
+                    .Where(s => d.Status == DocumentStatus.InSigning && s.UserId == me && s.Status == SignerStatus.Pending && s.Role != ParticipantRole.Inform
+                        && !d.Signers.Any(o => o.Status == SignerStatus.Pending && o.Role != ParticipantRole.Inform && o.Stage < s.Stage))
+                    .Select(static s => (ParticipantRole?)s.Role)
+                    .FirstOrDefault(),
                 d.Author.PhotoId,
                 d.ArchivedFrom)),
             request,

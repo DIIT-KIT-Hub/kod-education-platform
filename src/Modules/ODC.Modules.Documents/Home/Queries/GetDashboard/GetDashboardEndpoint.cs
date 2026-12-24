@@ -14,7 +14,7 @@ internal sealed class GetDashboardEndpoint : IEndpoint
         => group.MapGet(string.Empty, HandleAsync);
 
     /// <summary>
-    /// Gets the key figures, the documents waiting for the user's signature and the latest news (sections the user has
+    /// Gets the key figures, the documents waiting for the user and the latest news (sections the user has
     /// no access to are empty).
     /// </summary>
     /// <param name="handler">The handler.</param>

@@ -5,7 +5,8 @@ using ODC.SharedKernel.Domain;
 namespace ODC.Modules.Documents.Documents.Domain;
 
 /// <summary>
-/// A step of a document's signing route: a user who has to sign the document.
+/// A step of a document's route: a participant and what the route asks of them (<see cref="ParticipantRole"/>). The name is
+/// that of the first role a route had; a row is any participant.
 /// </summary>
 public sealed class DocumentSigner : Entity
 {
@@ -18,14 +19,16 @@ public sealed class DocumentSigner : Entity
     /// Initializes a new instance of the <see cref="DocumentSigner"/> class.
     /// </summary>
     /// <param name="documentId">The document identifier.</param>
-    /// <param name="userId">The signer's user identifier.</param>
-    /// <param name="order">The 1-based position in the route.</param>
-    /// <param name="admittedAt">When the author put the signer on the route.</param>
-    internal DocumentSigner(Guid documentId, Guid userId, int order, DateTimeOffset admittedAt)
+    /// <param name="step">The person, their role and their place on the route.</param>
+    /// <param name="admittedAt">When the author put the participant on the route.</param>
+    internal DocumentSigner(Guid documentId, RouteStep step, DateTimeOffset admittedAt)
     {
+        ArgumentNullException.ThrowIfNull(step);
         DocumentId = documentId;
-        UserId = userId;
-        Order = order;
+        UserId = step.UserId;
+        Role = step.Role;
+        Stage = step.Stage;
+        Order = step.Order;
         AdmittedAt = admittedAt;
     }
 
@@ -42,22 +45,32 @@ public sealed class DocumentSigner : Entity
     public Guid DocumentId { get; private set; }
 
     /// <summary>
-    /// Gets the signer's user identifier.
+    /// Gets the participant's user identifier.
     /// </summary>
     public Guid UserId { get; private set; }
 
     /// <summary>
-    /// Gets the signer.
+    /// Gets the participant.
     /// </summary>
     public Member? User { get; private set; }
 
     /// <summary>
-    /// Gets the 1-based position in the route.
+    /// Gets what the route asks of the participant.
+    /// </summary>
+    public ParticipantRole Role { get; private set; }
+
+    /// <summary>
+    /// Gets the 1-based stage: the participants of one stage act in parallel, the next one opens when all of them did.
+    /// </summary>
+    public int Stage { get; private set; }
+
+    /// <summary>
+    /// Gets the 1-based position on the whole route (stage by stage).
     /// </summary>
     public int Order { get; private set; }
 
     /// <summary>
-    /// Gets when the author put the signer on the route (saving a route that already names them keeps it: only taking
+    /// Gets when the author put the participant on the route (saving a route that already names them keeps it: only taking
     /// them off and putting them on again admits them anew, review R2-Q02). A person who no longer works in the
     /// organization sees the document as a guest only when this is later than their departure
     /// (<see cref="Member.LeftAt"/>): what they were put on as a member, or as a guest before they were hired, stays
@@ -71,12 +84,12 @@ public sealed class DocumentSigner : Entity
     public SignerStatus Status { get; private set; }
 
     /// <summary>
-    /// Gets the moment of the decision.
+    /// Gets the moment of the decision (of someone who is only told of the document: when they were).
     /// </summary>
     public DateTimeOffset? DecidedAt { get; private set; }
 
     /// <summary>
-    /// Gets the signer's comment (mandatory when rejecting).
+    /// Gets the participant's comment (mandatory when rejecting).
     /// </summary>
     [AuditMask]
     public string? Comment { get; private set; }
@@ -88,6 +101,38 @@ public sealed class DocumentSigner : Entity
     internal void MarkSigned(DateTimeOffset moment)
     {
         Status = SignerStatus.Signed;
+        DecidedAt = moment;
+    }
+
+    /// <summary>
+    /// Marks the step as approved.
+    /// </summary>
+    /// <param name="comment">What the approver adds, if anything.</param>
+    /// <param name="moment">The decision moment.</param>
+    internal void MarkApproved(string? comment, DateTimeOffset moment)
+    {
+        Comment = Guard.OptionalText(comment, CommentMaxLength, "Коментар");
+        Status = SignerStatus.Approved;
+        DecidedAt = moment;
+    }
+
+    /// <summary>
+    /// Marks the document as read by the participant.
+    /// </summary>
+    /// <param name="moment">The moment of the confirmation.</param>
+    internal void MarkAcknowledged(DateTimeOffset moment)
+    {
+        Status = SignerStatus.Acknowledged;
+        DecidedAt = moment;
+    }
+
+    /// <summary>
+    /// Marks that the document reached a participant who is only told of it.
+    /// </summary>
+    /// <param name="moment">When their stage opened.</param>
+    internal void MarkInformed(DateTimeOffset moment)
+    {
+        Status = SignerStatus.Informed;
         DecidedAt = moment;
     }
 
@@ -105,7 +150,7 @@ public sealed class DocumentSigner : Entity
     }
 
     /// <summary>
-    /// Resets the step to the pending state (used when a rejected document is resubmitted).
+    /// Resets the step to the pending state (used when a document is withdrawn or sent again).
     /// </summary>
     internal void Reset()
     {
