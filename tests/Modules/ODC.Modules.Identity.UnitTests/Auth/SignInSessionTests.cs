@@ -17,6 +17,8 @@ using ODC.Modules.Identity.Auth.Commands.CompleteSignIn;
 using ODC.Modules.Identity.Auth.Commands.ConfirmAuthenticatorCode;
 using ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
 using ODC.Modules.Identity.Auth.Commands.SendAuthenticatorCode;
+using ODC.Modules.Identity.Auth.Commands.SignIn;
+using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Queries.GetAuthenticatorKey;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Profile.Services;
@@ -146,6 +148,11 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         services.AddSingleton<IAccountPermissions>(new NoPermissions());
         services.AddScoped<KnownDevices>();
         services.AddScoped<SignInFlow>();
+        services.AddOptions<SignInThrottleOptions>();
+        services.AddSingleton(static _ => new PasswordLane(1, 1));
+        services.AddSingleton<SignInThrottle>();
+        services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddScoped<SignInHandler>();
         services.AddScoped<CompleteSignInWithAuthenticatorHandler>();
         services.AddScoped<CompleteSignInWithRecoveryCodeHandler>();
         services.AddScoped<EnrollAuthenticatorHandler>();
@@ -284,6 +291,38 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         var stored = await StoredAsync(id);
         Assert.Null(stored.LastSignInAt);
         Assert.Equal(0, stored.AccessFailedCount);
+    }
+
+    [Fact]
+    public async Task A_flood_of_strangers_keeps_nobody_from_signing_in_on_their_own_browser()
+    {
+        // Review R1-C06: every turn of the hashing is taken by anonymous sign-ins.
+        var id = await SignedInAsync();
+        var email = (await StoredAsync(id)).Email;
+        using var stranger = await _services.GetRequiredService<PasswordLane>().EnterAsync(Token);
+        Assert.NotNull(stranger);
+
+        Assert.True((await SignInAsync(email, Password)).IsSuccess);
+
+        // A browser the account does not know waits with the others.
+        _cookies.Clear();
+        Assert.Equal(PasswordLane.BusyCode, (await SignInAsync(email, Password)).Error!.Code);
+    }
+
+    [Fact]
+    public async Task A_device_that_guessed_too_often_loses_the_turns_kept_for_known_ones()
+    {
+        var id = await SignedInAsync();
+        var email = (await StoredAsync(id)).Email;
+        for (var i = 0; i < new SignInThrottleOptions().KnownDeviceLockThreshold; i++)
+        {
+            Assert.False((await SignInAsync(email, "Wrong-Password-" + i)).IsSuccess);
+        }
+
+        using var stranger = await _services.GetRequiredService<PasswordLane>().EnterAsync(Token);
+        Assert.NotNull(stranger);
+
+        Assert.Equal(PasswordLane.BusyCode, (await SignInAsync(email, Password)).Error!.Code);
     }
 
     [Fact]
@@ -1261,6 +1300,16 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         Assert.True((await services.GetRequiredService<SignInManager<User>>().PasswordSignInAsync(user, Password, isPersistent: false, lockoutOnFailure: false)).RequiresTwoFactor);
         return true;
     });
+
+    /// <summary>
+    /// Sends the first step of a sign-in, the address with the password.
+    /// </summary>
+    /// <param name="email">The address.</param>
+    /// <param name="password">The password.</param>
+    /// <param name="cancellationToken">The request's token, the test's by default.</param>
+    /// <returns>The result.</returns>
+    private Task<Result<ODC.Modules.Identity.Auth.Dtos.LoginResponseDto>> SignInAsync(string? email, string password, CancellationToken? cancellationToken = null)
+        => RequestAsync("POST", services => services.GetRequiredService<SignInHandler>().HandleAsync(new SignInCommand(email, password, false), cancellationToken ?? Token));
 
     /// <summary>
     /// Enters the code of the authenticator.

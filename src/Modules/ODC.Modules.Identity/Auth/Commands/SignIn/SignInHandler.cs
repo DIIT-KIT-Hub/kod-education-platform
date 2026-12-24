@@ -24,7 +24,8 @@ namespace ODC.Modules.Identity.Auth.Commands.SignIn;
 /// (<see cref="SignInThrottle"/>: typed address and client, a growing wait), then by the address in the shared guard.
 /// Guessing from everywhere locks the address for unknown devices only, so nobody can lock the owner out of their own
 /// browser (review L2). The right password takes the reservations back; a refused attempt answers like a wrong password.
-/// Only so many attempts at once hash a password (<see cref="PasswordLane"/>); one that gets no turn is not counted.
+/// Only so many attempts at once hash a password (<see cref="PasswordLane"/>), a part of them kept for the known devices, so
+/// a flood of strangers keeps no owner waiting (review R1-C06); one that gets no turn is not counted.
 /// </summary>
 /// <param name="signInManager">The sign-in manager.</param>
 /// <param name="userManager">The user manager.</param>
@@ -64,13 +65,13 @@ internal sealed class SignInHandler(
         var normalized = userManager.NormalizeEmail(email) ?? string.Empty;
         var addressKey = SignInGuardStore.AddressKey(normalized);
         var user = email.Length == 0 ? null : await userManager.FindByEmailAsync(email);
-        using var turn = await lane.EnterAsync(cancellationToken);
+        var (entered, reservation) = await EnterAsync(user is null ? null : devices.Find(user.Id), cancellationToken);
+        using var turn = entered;
         if (turn is null)
         {
             return PasswordLane.Busy();
         }
 
-        var reservation = await ReserveDeviceAsync(user, cancellationToken);
         if (reservation is null)
         {
             if (!throttle.TryReserve(addressKey, source, out var wait))
@@ -152,21 +153,44 @@ internal sealed class SignInHandler(
     }
 
     /// <summary>
-    /// Reserves the attempt of a browser known to the account by that device, while the device has allowance left.
+    /// Takes a turn of the hashing: a browser known to the account one of those kept for such browsers, with the attempt
+    /// reserved by that device while it has allowance left; any other, and a device that used its allowance up, one of
+    /// everybody's.
     /// </summary>
-    /// <param name="user">The account, when the address has one.</param>
+    /// <param name="nonce">What the browser holds for the account, or <see langword="null"/> when it is unknown.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The device's reservation, or <see langword="null"/> when the browser counts as unknown (no device cookie
-    /// for the account, or the device used up its allowance).</returns>
-    private async Task<SignInGuardReservation?> ReserveDeviceAsync(User? user, CancellationToken cancellationToken)
+    /// <returns>The turn, or <see langword="null"/> when none came free in time, and the device's reservation, or
+    /// <see langword="null"/> when the browser counts as unknown.</returns>
+    private async Task<(IDisposable? Turn, SignInGuardReservation? Device)> EnterAsync(string? nonce, CancellationToken cancellationToken)
     {
-        if (user is null || devices.Find(user.Id) is not { } nonce)
+        if (nonce is not null)
         {
-            return null;
+            var own = await lane.EnterKnownAsync(cancellationToken);
+            if (own is null)
+            {
+                return (null, null);
+            }
+
+            SignInGuardReservation device;
+            try
+            {
+                device = await guards.ReserveAsync(SignInGuardStore.DeviceKey(nonce), options.Value.DeviceLimits, cancellationToken);
+            }
+            catch
+            {
+                own.Dispose();
+                throw;
+            }
+
+            if (device.Allowed)
+            {
+                return (own, device);
+            }
+
+            own.Dispose();
         }
 
-        var device = await guards.ReserveAsync(SignInGuardStore.DeviceKey(nonce), options.Value.DeviceLimits, cancellationToken);
-        return device.Allowed ? device : null;
+        return (await lane.EnterAsync(cancellationToken), null);
     }
 
     /// <summary>
