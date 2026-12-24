@@ -61,6 +61,8 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "DELETE /api/v1/auth/activation",
         "POST /api/v1/auth/activation/code",
         "POST /api/v1/auth/activation/password",
+        "GET /api/v1/notifications/unsubscribe",
+        "POST /api/v1/notifications/unsubscribe",
     ];
 
     /// <summary>
@@ -81,6 +83,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "POST /csp-reports",
         "POST /api/v1/auth/session/binding",
         "POST /api/v1/auth/session/renewal",
+        "POST /api/v1/notifications/unsubscribe",
     ];
 
     /// <summary>
