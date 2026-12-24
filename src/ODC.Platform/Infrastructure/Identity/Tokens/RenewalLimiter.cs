@@ -21,6 +21,12 @@ internal sealed class RenewalLimiter(TimeProvider timeProvider)
     public const int MaxRepeats = 300;
 
     /// <summary>
+    /// The most proofs of the device's key one sign-in may have refused in a <see cref="Period"/>: a browser with the key
+    /// sends none that is wrong, and whoever only holds the cookie fills neither the audit trail nor the processor.
+    /// </summary>
+    public const int MaxRefusedProofs = 5;
+
+    /// <summary>
     /// The time a count lasts, from the first renewal in it.
     /// </summary>
     public static readonly TimeSpan Period = TimeSpan.FromMinutes(1);
@@ -68,12 +74,42 @@ internal sealed class RenewalLimiter(TimeProvider timeProvider)
     }
 
     /// <summary>
+    /// Tells how long a sign-in whose proofs were refused too often waits before another one is read.
+    /// </summary>
+    /// <param name="signInId">The sign-in.</param>
+    /// <returns>The pause, or <see langword="null"/> when a proof may be read.</returns>
+    public TimeSpan? FindProofPause(Guid signInId)
+    {
+        var now = timeProvider.GetUtcNow();
+        lock (_gate)
+        {
+            return _signIns.TryGetValue(signInId, out var renewals) && renewals.EndsAt > now && renewals.RefusedProofs >= MaxRefusedProofs
+                ? renewals.EndsAt - now
+                : null;
+        }
+    }
+
+    /// <summary>
+    /// Counts a refused proof of a sign-in.
+    /// </summary>
+    /// <param name="signInId">The sign-in.</param>
+    public void CountRefusedProof(Guid signInId) => Add(signInId, static renewals => renewals with { RefusedProofs = renewals.RefusedProofs + 1 });
+
+    /// <summary>
     /// Counts a renewal that happened. Rotations are counted once saved: of parallel requests with one token a single one
     /// rotates, and the others must not use up the share.
     /// </summary>
     /// <param name="signInId">The sign-in.</param>
     /// <param name="rotated">Whether the token was rotated, or the current one given to a parallel request.</param>
     public void Count(Guid signInId, bool rotated)
+        => Add(signInId, renewals => rotated ? renewals with { Rotations = renewals.Rotations + 1 } : renewals with { Repeats = renewals.Repeats + 1 });
+
+    /// <summary>
+    /// Adds to what is counted of a sign-in in the current period.
+    /// </summary>
+    /// <param name="signInId">The sign-in.</param>
+    /// <param name="add">Gives the new counts.</param>
+    private void Add(Guid signInId, Func<Renewals, Renewals> add)
     {
         var now = timeProvider.GetUtcNow();
         lock (_gate)
@@ -91,10 +127,10 @@ internal sealed class RenewalLimiter(TimeProvider timeProvider)
 
             if (!known || renewals.EndsAt <= now)
             {
-                renewals = new Renewals(now + Period, 0, 0);
+                renewals = new Renewals(now + Period, 0, 0, 0);
             }
 
-            _signIns[signInId] = rotated ? renewals with { Rotations = renewals.Rotations + 1 } : renewals with { Repeats = renewals.Repeats + 1 };
+            _signIns[signInId] = add(renewals);
         }
     }
 
@@ -120,5 +156,6 @@ internal sealed class RenewalLimiter(TimeProvider timeProvider)
     /// <param name="EndsAt">When the count is over.</param>
     /// <param name="Rotations">The rotations.</param>
     /// <param name="Repeats">The answers to the previous token.</param>
-    private readonly record struct Renewals(DateTimeOffset EndsAt, int Rotations, int Repeats);
+    /// <param name="RefusedProofs">The refused proofs of the device's key.</param>
+    private readonly record struct Renewals(DateTimeOffset EndsAt, int Rotations, int Repeats, int RefusedProofs);
 }

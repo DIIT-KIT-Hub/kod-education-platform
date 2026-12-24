@@ -397,6 +397,24 @@ public sealed class JwtTokenService
         };
 
     /// <summary>
+    /// Whether a failure to make a token is the key's own, whatever the token library wrapped it in.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <returns>The result.</returns>
+    private static bool IsOfTheKey(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is System.Security.Cryptography.CryptographicException)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Validates a token: its form, then its signature, times, audience, issuer and type by the library, then its claims.
     /// </summary>
     /// <param name="token">The compact token.</param>
@@ -486,7 +504,7 @@ public sealed class JwtTokenService
             registered[AppClaimTypes.AuthenticationMethod] = methods;
         }
 
-        return _handler.CreateToken(new SecurityTokenDescriptor
+        var descriptor = new SecurityTokenDescriptor
         {
             TokenType = type,
             Issuer = _options.Issuer,
@@ -497,6 +515,15 @@ public sealed class JwtTokenService
             Subject = new ClaimsIdentity(claims.Where(static c => c.Type != AppClaimTypes.AuthenticationMethod)),
             Claims = registered,
             SigningCredentials = _key.SigningCredentials,
-        });
+        };
+        try
+        {
+            return _handler.CreateToken(descriptor);
+        }
+        catch (Exception exception) when (IsOfTheKey(exception))
+        {
+            // Only a key in hardware gets here: it is busy, away or refused. The caller answers 503 and takes nothing back.
+            throw new SigningKeyUnavailableException("The signing key of the tokens made no signature.", exception);
+        }
     }
 }

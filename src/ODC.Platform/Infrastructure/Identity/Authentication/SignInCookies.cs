@@ -76,6 +76,23 @@ public sealed partial class SignInCookies(
     }
 
     /// <summary>
+    /// Has the response carry only the refresh token of a renewed sign-in whose access token could not be signed
+    /// (<see cref="SigningKeyUnavailableException"/>): the rotation is saved already, and a browser left with the token
+    /// before it would present that one again after the reuse interval and lose its sign-in as a copied one.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="family">The renewed sign-in with its new refresh token.</param>
+    public void Keep(HttpContext context, RefreshResult family)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(family);
+        if (family.Token is not null && !context.Response.HasStarted)
+        {
+            Decide(context, new PendingCookies(family, null, Begins: false));
+        }
+    }
+
+    /// <summary>
     /// Removes both token cookies.
     /// </summary>
     /// <param name="context">The request.</param>
@@ -133,7 +150,7 @@ public sealed partial class SignInCookies(
     private async Task WriteAsync(HttpResponse response)
     {
         response.Headers.CacheControl = "no-store";
-        if (_pending is not { Family: { } family, Access: { } access })
+        if (_pending is not { Family: { } family })
         {
             response.Cookies.Delete(JwtDefaults.AccessTokenCookie, CreateOptions());
             response.Cookies.Delete(JwtDefaults.RefreshTokenCookie, CreateOptions());
@@ -153,9 +170,13 @@ public sealed partial class SignInCookies(
             LogStandingUnknown(logger, exception);
         }
 
-        var accessOptions = CreateOptions();
-        accessOptions.MaxAge = LifeOf(access);
-        response.Cookies.Append(JwtDefaults.AccessTokenCookie, cookies.Protect(JwtDefaults.AccessTokenCookie, access.Token), accessOptions);
+        if (_pending.Access is { } access)
+        {
+            var accessOptions = CreateOptions();
+            accessOptions.MaxAge = LifeOf(access);
+            response.Cookies.Append(JwtDefaults.AccessTokenCookie, cookies.Protect(JwtDefaults.AccessTokenCookie, access.Token), accessOptions);
+        }
+
         if (family.Token is { } refreshToken)
         {
             var refreshOptions = CreateOptions();

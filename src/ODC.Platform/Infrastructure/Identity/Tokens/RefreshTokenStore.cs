@@ -229,6 +229,20 @@ public sealed partial class RefreshTokenStore(
     }
 
     /// <summary>
+    /// Tells how long a sign-in whose proofs of the device's key were refused too often
+    /// (<see cref="RenewalLimiter.MaxRefusedProofs"/> a minute, per server) waits before another one is read.
+    /// </summary>
+    /// <param name="signInId">The sign-in.</param>
+    /// <returns>The pause, or <see langword="null"/> when a proof may be read.</returns>
+    public TimeSpan? FindProofPause(Guid signInId) => _renewals.FindProofPause(signInId);
+
+    /// <summary>
+    /// Counts a proof of the device's key that was refused for a sign-in.
+    /// </summary>
+    /// <param name="signInId">The sign-in.</param>
+    public void CountRefusedProof(Guid signInId) => _renewals.CountRefusedProof(signInId);
+
+    /// <summary>
     /// Finds the key the sign-in of a refresh token is bound to, so a proof can be checked before anything is rotated. Any
     /// generation finds it: what an invalidated one means is <see cref="RefreshAsync"/>'s to say.
     /// </summary>

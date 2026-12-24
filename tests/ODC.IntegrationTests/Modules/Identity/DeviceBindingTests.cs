@@ -97,6 +97,7 @@ public sealed class DeviceBindingTests(OdcApplication app)
         using var browser = client;
         var (id, challenge) = await ConfirmAsync(client, device, offered);
         var before = await GenerationAsync(id);
+        var audited = await RefusedProofsAsync();
 
         foreach (var proof in new[] { other.Prove(challenge, withKey: false), device.Prove(challenge, withKey: true), "made.up.proof" })
         {
@@ -107,10 +108,41 @@ public sealed class DeviceBindingTests(OdcApplication app)
         }
 
         Assert.Equal(before, await GenerationAsync(id));
-        Assert.Equal(3, await app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().AuditEntries
-            .CountAsync(static e => e.Action == AuditActions.SessionAnomaly && EF.Functions.Like(e.Details!, "Продовження входу з доказом%"), TestContext.Current.CancellationToken)));
+        Assert.Equal(3, await RefusedProofsAsync() - audited);
         using var renewed = await RenewAsync(client, id, device.Prove(challenge, withKey: false));
         await ApiClient.ExpectAsync(renewed, HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Refused_proofs_of_one_sign_in_are_read_and_audited_only_a_few_times_a_minute()
+    {
+        using var device = new SoftwareDevice();
+        using var other = new SoftwareDevice();
+        var (client, offered) = await SignInAsync(Demo.Deputy);
+        using var browser = client;
+        var (id, challenge) = await ConfirmAsync(client, device, offered);
+        var before = await GenerationAsync(id);
+        var audited = await RefusedProofsAsync();
+
+        // Whoever holds only the cookie may send as many wrong proofs as the address's limit lets through.
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            using var refused = await RenewAsync(client, id, other.Prove(challenge, withKey: false));
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        }
+
+        foreach (var proof in new[] { other.Prove(challenge, withKey: false), device.Prove(challenge, withKey: false) })
+        {
+            using var paused = await RenewAsync(client, id, proof);
+            Assert.Equal(HttpStatusCode.TooManyRequests, paused.StatusCode);
+            Assert.Equal("too_many_requests", await ApiClient.ProblemCodeAsync(paused));
+            Assert.NotNull(paused.Headers.RetryAfter);
+            Assert.False(paused.Headers.Contains("Set-Cookie"));
+        }
+
+        // Nothing was renewed or ended, and the trail holds the five that were read, not the rest.
+        Assert.Equal(before, await GenerationAsync(id));
+        Assert.Equal(5, await RefusedProofsAsync() - audited);
     }
 
     [Fact]
@@ -382,6 +414,15 @@ public sealed class DeviceBindingTests(OdcApplication app)
         await client.RefreshContextAsync();
         return (client, offer.Split('"')[^2]);
     }
+
+    /// <summary>
+    /// Counts the refused proofs of renewals the platform's trail holds: the tests share one cabinet, so each looks at what
+    /// it added.
+    /// </summary>
+    /// <returns>The number of entries.</returns>
+    private Task<int> RefusedProofsAsync()
+        => app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().AuditEntries
+            .CountAsync(static e => e.Action == AuditActions.SessionAnomaly && EF.Functions.Like(e.Details!, "Продовження входу з доказом%"), TestContext.Current.CancellationToken));
 
     /// <summary>
     /// Reads how often the token of a sign-in was rotated.

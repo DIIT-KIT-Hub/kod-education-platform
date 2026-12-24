@@ -96,7 +96,19 @@ public sealed class SignInRenewal(
 
         saves.Authenticated(user.Id, signIn.Id);
         var principal = await claimsFactory.CreateAsync(user);
-        var issued = tokens.IssueAccessToken(principal.Claims, signIn, refreshed.ExpiresAt, timeProvider.GetUtcNow());
+        IssuedAccessToken issued;
+        try
+        {
+            issued = tokens.IssueAccessToken(principal.Claims, signIn, refreshed.ExpiresAt, timeProvider.GetUtcNow());
+        }
+        catch (SigningKeyUnavailableException)
+        {
+            // The refresh token is rotated already: the new one goes to the browser with the 503, or the one it has would
+            // end the sign-in as a reuse once the key signs again.
+            cookies.Keep(context, refreshed);
+            throw;
+        }
+
         cookies.Set(context, refreshed, issued);
         return new RenewedSignIn(refreshed, user, stamp, issued);
     }

@@ -287,10 +287,6 @@ public sealed partial class JwtAuthenticationHandler(
                 Context.Connection.RemoteIpAddress?.ToString(),
                 Request.Headers.UserAgent.ToString(),
                 Context.RequestAborted) ?? throw new SignInRefusedException();
-            if (currentSignIn is not null)
-            {
-                await refreshTokens.RevokeAsync(currentSignIn.Id);
-            }
         }
 
         var now = TimeProvider.GetUtcNow();
@@ -305,7 +301,25 @@ public sealed partial class JwtAuthenticationHandler(
             }
         }
 
-        cookies.Set(Context, family, tokens.IssueAccessToken(user.Claims, family.SignIn!, notAfter, now), begins);
+        IssuedAccessToken issued;
+        try
+        {
+            issued = tokens.IssueAccessToken(user.Claims, family.SignIn!, notAfter, now);
+        }
+        catch (SigningKeyUnavailableException) when (begins)
+        {
+            // No token for the sign-in that just began: it is taken back, and the one this browser had stands, so the
+            // person tries again instead of being left with neither.
+            await refreshTokens.RevokeAsync(family.SignIn!.Id);
+            throw;
+        }
+
+        if (begins && currentSignIn is not null)
+        {
+            await refreshTokens.RevokeAsync(currentSignIn.Id);
+        }
+
+        cookies.Set(Context, family, issued, begins);
     }
 
     /// <inheritdoc />

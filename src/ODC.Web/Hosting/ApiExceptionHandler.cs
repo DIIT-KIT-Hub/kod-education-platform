@@ -66,6 +66,7 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
             NoOrganizationException => (StatusCodes.Status409Conflict, Texts.T("Ви не працюєте в жодній організації. Попросіть адміністратора призначити Вам посаду."), "no_organization"),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, Error.Concurrency().Message, Error.Concurrency().Code),
             DbUpdateException update when DomainErrors.IsDuplicate(update) => (StatusCodes.Status409Conflict, Error.Duplicate().Message, Error.Duplicate().Code),
+            SigningKeyUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Сервер зараз не може підтвердити вхід. Спробуйте ще раз за кілька секунд."), "signing_unavailable"),
             OrganizationUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Одна з організацій зараз недоступна, тож зміну не перевірено в усіх. Спробуйте пізніше."), "organization_unavailable"),
             _ when IsDatabaseBusy(exception) => (StatusCodes.Status503ServiceUnavailable, Texts.T("База даних зараз перевантажена або недоступна. Спробуйте ще раз за кілька секунд."), "database_busy"),
             _ => (StatusCodes.Status500InternalServerError, Texts.T("Сталася помилка на сервері. Спробуйте пізніше."), "internal_error"),

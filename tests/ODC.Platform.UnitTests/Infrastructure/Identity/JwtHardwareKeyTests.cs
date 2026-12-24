@@ -85,6 +85,38 @@ public sealed class JwtHardwareKeyTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Hardware_that_does_not_answer_is_a_key_that_is_unavailable()
+    {
+        SoftwareKeyStore.SkipWithoutSupport();
+        using var key = NewKey(new JwtOptions { HardwareKey = _store.Create("P-256") });
+        var service = NewService(key);
+        using var taken = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+
+        // Another signature holds the device and never comes back within the wait of the next one.
+        var held = Task.Run(
+            () => JwtHardwareLane.Run(() =>
+            {
+                taken.Set();
+                release.Wait(TestContext.Current.CancellationToken);
+                return 0;
+            }),
+            TestContext.Current.CancellationToken);
+        taken.Wait(TestContext.Current.CancellationToken);
+        try
+        {
+            Assert.Throws<SigningKeyUnavailableException>(() => Issue(service));
+        }
+        finally
+        {
+            release.Set();
+            await held;
+        }
+
+        Assert.NotEmpty(Issue(service));
+    }
+
     [Theory]
     [InlineData("P-256")]
     [InlineData("2048")]

@@ -53,8 +53,16 @@ internal sealed class RenewSessionHandler(
         var proven = RefreshTokenStore.NoProof;
         if (request.HasProof)
         {
+            if (refreshTokens.FindProofPause(signInId) is { } pause)
+            {
+                // Too many proofs of this sign-in were refused: no more are read, nor audited, for a while. The browser
+                // keeps its session and tries later (the draft: a 429 ends nothing).
+                return TooManyRequests(pause);
+            }
+
             if (DeviceProof.Read(request.Proof) is not { Key: null } proof || !proof.IsMeantFor(context.Request.Host.Host) || !proof.IsSignedBy(key))
             {
+                refreshTokens.CountRefusedProof(signInId);
                 var owner = await userManager.FindByIdAsync(device.UserId.ToString());
                 await audit.WriteAsync(
                     AuditActions.SessionAnomaly,
@@ -76,7 +84,7 @@ internal sealed class RenewSessionHandler(
                 var challenge = challenges.Issue(DeviceChallengeKind.Refresh, signInId, renewed.Outcome.Generation);
                 return new RenewalAnswer(renewed.Outcome.Status == RefreshStatus.Refreshed, signInId, challenge);
             case RefreshStatus.Limited:
-                return new Error("too_many_requests", Texts.T("Забагато запитів. Спробуйте трохи пізніше."), ErrorType.TooManyRequests) { RetryAfter = renewed.Outcome.RetryAfter };
+                return TooManyRequests(renewed.Outcome.RetryAfter);
             default:
                 // The sign-in is over, as anywhere else its token is presented.
                 ClearSiteData.Write(context.Response);
@@ -84,6 +92,14 @@ internal sealed class RenewSessionHandler(
                 return Ended();
         }
     }
+
+    /// <summary>
+    /// The answer of a sign-in that renews, or sends wrong proofs, too often.
+    /// </summary>
+    /// <param name="retryAfter">When to try again.</param>
+    /// <returns>The error.</returns>
+    private static Error TooManyRequests(TimeSpan retryAfter)
+        => new("too_many_requests", Texts.T("Забагато запитів. Спробуйте трохи пізніше."), ErrorType.TooManyRequests) { RetryAfter = retryAfter };
 
     /// <summary>
     /// The answer of a sign-in that does not stand.
