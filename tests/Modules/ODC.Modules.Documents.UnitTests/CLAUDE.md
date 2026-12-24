@@ -49,6 +49,18 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   database has no copy of —, the list read with the same number of statements whatever its size;
   `SavedRouteDomainTests`). That another organization's route is out of reach is `IsolationMatrixTests`' matter: the unit
   tests keep both organizations in one database;
+- types of documents (`DocumentTypes/`: `DocumentTypeTests` — the built-in ones, unique codes, names and templates, a type in
+  use, what a signer and a guest read —, `DocumentFieldsTests`, `NumberTemplatesTests`, `DocumentNumberTests`: own numbers
+  without gaps, also under registrations at the same moment and after a rollback), tags and links (`DocumentTagTests`,
+  `DocumentLinkTests`: nothing of a document the reader does not see). `HasData` writes the built-in types only once, so
+  the reset between tests keeps those rows and puts them back as they were (`PostgresServer.BuiltInTypesOnly`);
+- deadlines (`DeadlineTests`: the rules of days and stages; `DocumentDeadlineTests`: who moves one, the register, the
+  overview; `DeadlineReminderTests`: ahead, on the day, daily up to the limit, a lost race for a mark, an organization that
+  fails);
+- several documents at once (`SeveralDocumentsTests`: what the list offers, fifty decisions one after another, the messages
+  to the providers for fifty signatures within the limits);
+- the verification protocol and the public code (`DocumentVerificationProtocolTests`, `DocumentVerificationCodeTests`: who
+  creates, reads and revokes it, one in force, the state shown to the public; `VerificationAddressTests`);
 - the files of documents (`DocumentFileRulesTests`: the accepted types, each with a known signature);
 - the domain (`DocumentTests`: routes, rejection, the signature chain); the server's signature check
   (`DocumentSignatureVerifierTests` with `TestAuthority`: the certificate must carry the account's taxpayer number,
@@ -131,8 +143,8 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   review R4-Y02; a body sent slowly holding no turn and refused at `Signing:ProxyReadTimeoutSeconds`, counted in the
   person's share, the memory all bodies share with a small message always fitting — R4-Z01 —, one log line a minute per
   kind of refusal — R4-Z04);
-- the relay's address check (`PublicAddressesTests`: only public addresses, also after the name is resolved) and
-  the hosts and ports it may contact (`SigningOptionsTests`);
+- the hosts and ports the relay may contact (`SigningOptionsTests`; the check of the address itself is the platform's:
+  `PublicAddressesTests` of `ODC.Platform.UnitTests`);
 - the files the signing tool keeps (`SignedFileTests`: nothing kept for a signer without a taxpayer number or with one
   they did not confirm — R7-W04 —, the index of the quotas carrying the sizes — R4-Q07 —, only verified signatures kept
   — several files outside XAdES and ASiC-E, a level of another format and refused checks leave nothing, XAdES of several

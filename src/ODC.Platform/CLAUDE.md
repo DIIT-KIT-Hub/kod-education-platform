@@ -35,6 +35,8 @@ Rules of this project:
   module that uses it. The host answers `ILiveMessages` (`Shared/Realtime`: a change pushed to the open pages over its SignalR
   hub; the chats and the notifications send through it) and `ILiveSignIns` (the connections of an ended sign-in closed;
   called by `SignInStandings`).
+- `Infrastructure/Net/PublicAddresses` connects only to public addresses, checked after the name is resolved
+  (`AddressRefusedException` otherwise): every call to an address that comes from outside goes through it.
 - **The start** (`Infrastructure/Persistence/Seeding/DatabaseInitializer`): refuses a server older than
   PostgreSQL 19 (`MasterLocks.TakeAsync`, by the version it tells on connecting, before any query: review R5-A01), migrates
   the master as its owner, then prepares the master's application role (`PrepareMasterRoleAsync`; the operator's commands run it too, under the start's lock `MasterLocks.Start`, only adding what is missing: `RepairMasterRoleAsync`, reviews R4-X03, R5-Z05) before anything
