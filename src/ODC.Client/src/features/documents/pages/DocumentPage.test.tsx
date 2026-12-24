@@ -188,6 +188,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         type: { id: "type-order", name: "Наказ" },
         fields: [],
         tags: [],
+        counterparties: [],
         signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
         status: "Draft",
         archivedFrom: null,

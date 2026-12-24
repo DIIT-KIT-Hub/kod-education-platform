@@ -68,6 +68,7 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
         type: { id: "type-order", name: "Наказ" },
         fields: [],
         tags: [],
+        counterparties: [],
         signature: profileOf(id),
         status: "InSigning",
         archivedFrom: null,

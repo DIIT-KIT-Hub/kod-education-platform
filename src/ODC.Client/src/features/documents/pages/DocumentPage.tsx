@@ -55,6 +55,7 @@ import { SignatureSheetLink } from "@/features/documents/components/DocumentPape
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { SigningRoute } from "@/features/documents/components/SigningRoute";
 import { DocumentComments } from "@/features/documents/components/DocumentComments";
+import { DocumentCounterparties } from "@/features/documents/components/DocumentCounterparties";
 import { DocumentHistory } from "@/features/documents/components/DocumentHistory";
 import { DocumentLinks } from "@/features/documents/components/DocumentLinks";
 import { DocumentOwnDetails } from "@/features/documents/components/DocumentOwnDetails";
@@ -531,6 +532,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             ]}
                         />
                         {document.description && <p className={styles.description}>{document.description}</p>}
+                        <DocumentCounterparties counterparties={document.counterparties} />
                         <DocumentOwnDetails fields={document.fields} tags={document.tags} />
                         <Disclosure title={t`Технічні відомості`}>
                             <DescriptionList

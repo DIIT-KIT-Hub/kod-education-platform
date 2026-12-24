@@ -1,0 +1,46 @@
+/* What the search found, under the field. */
+.results {
+    display: grid;
+    gap: var(--ds-space-1);
+    margin: 0;
+    padding: var(--ds-space-2);
+    list-style: none;
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
+    box-shadow: var(--ds-shadow-md);
+    animation: var(--ds-anim-fade-up-fast);
+}
+
+.results button {
+    display: grid;
+    width: 100%;
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border: 0;
+    border-radius: var(--ds-radius-sm);
+    background: transparent;
+    color: var(--ds-color-text);
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.results button:hover,
+.results button:focus-visible {
+    background: var(--ds-color-surface-3);
+}
+
+.results small {
+    color: var(--ds-color-text-muted);
+}
+
+.nothing {
+    margin: 0;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    animation: var(--ds-anim-fade-up-fast);
+}
