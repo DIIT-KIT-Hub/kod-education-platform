@@ -241,5 +241,9 @@
   "Місце для файлів документів організації вичерпано. Зверніться до адміністратора.": "The organization's space for document files is used up. Contact the administrator.",
   "Місце для файлів звернень вичерпано. Надішліть повідомлення без файлів.": "The space for request files is used up. Send the message without files.",
   "Не вдалося визначити, з якого місця продовжити список. Оновіть сторінку.": "Could not tell where to continue the list. Refresh the page.",
-  "Цей документ надто часто надсилали на підпис. Спробуйте пізніше.": "This document has been sent for signing too often. Try again later."
+  "Цей документ надто часто надсилали на підпис. Спробуйте пізніше.": "This document has been sent for signing too often. Try again later.",
+  "Підпис має рівень {0}, а документ підписують на рівні {1}: службу позначок часу надавача не визнано. Її сертифіката немає в Довірчому списку, його скасовано або він не призначений для позначок часу. Повторне підписання не допоможе: підпишіть ключем іншого надавача або зверніться до адміністратора.": "The signature is of level {0}, while the document is signed at level {1}: the provider's time-stamping service is not recognised. Its certificate is not in the Trust List, is revoked or is not meant for time-stamps. Signing again will not help: sign with a key of another provider or contact the administrator.",
+  "Не вдалося прочитати фото «{0}». Збережіть його ще раз як JPEG або PNG і додайте знову.": "The photo “{0}” could not be read. Save it again as JPEG or PNG and add it once more.",
+  "Ви надіслали на підпис забагато документів. Спробуйте пізніше.": "You have sent too many documents for signing. Try again later.",
+  "Одному з підписантів Ви надіслали забагато документів на підпис. Спробуйте пізніше.": "You have sent one of the signers too many documents to sign. Try again later."
 }

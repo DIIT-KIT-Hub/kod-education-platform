@@ -3397,6 +3397,10 @@ msgstr "C"
 msgid "Кабінет забуває ключ"
 msgstr "The cabinet forgets the key"
 
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Кабінет не зміг перевірити будову цього файлу, тому інші програми можуть показати його інакше. Перед підписанням завантажте файл і прочитайте його в іншій програмі."
+msgstr "The cabinet could not check the structure of this file, so other programs may show it differently. Before signing, download the file and read it in another program."
+
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Кабінет одразу почне користуватися новими паролями."
 msgstr "The cabinet starts using the new passwords at once."
@@ -4475,6 +4479,16 @@ msgstr "Grant"
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Надати або заборонити окремі дозволи поверх ролей посад."
 msgstr "Grant or deny specific permissions on top of position roles."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Надіслана версія документа"
+msgstr "Sent document version"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Надіслана на підпис версія документа"
+msgstr "Document version sent for signing"
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Надіслано на підпис"
@@ -6822,6 +6836,11 @@ msgstr "Signer"
 msgctxt "audit-entity"
 msgid "Підписант збереженого маршруту"
 msgstr "Signer of a saved route"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Підписант надісланої версії документа"
+msgstr "Signer of the sent document version"
 
 #: src/shared/i18n/display.ts
 msgid "підписанта прибрано з маршруту"
