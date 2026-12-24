@@ -51,7 +51,7 @@ export interface DrawnPage {
 export interface PdfDocument {
     /** The sizes of its pages, in order. */
     readonly pages: readonly PageSize[];
-    /** Whether the file holds scripts. They never run here, so another program may show it differently. */
+    /** Whether the file, a page or a form field of it holds scripts. They never run here, so another program may show it differently. */
     readonly scripted: boolean;
     /** Whether the file is an XFA form, whose content only some programs build. */
     readonly dynamicForm: boolean;
@@ -76,8 +76,8 @@ export const maxPages = 2000;
 /** The most pixels of one canvas: iOS draws nothing on a larger one. */
 const maxCanvasPixels = 16_777_216;
 
-/** How many pages are asked for their size at once. */
-const sizesAtOnce = 50;
+/** How many pages are asked for their size, or for their scripts, at once. */
+const pagesAtOnce = 50;
 
 /** How long the worker may take to let go of a file before it is stopped anyway, in milliseconds. */
 const farewell = 1000;
@@ -177,7 +177,7 @@ export async function openPdf(bytes: ArrayBuffer, signal: AbortSignal): Promise<
     }
 
     const [pages, scripted, dynamicForm, alike] = await Promise.race([
-        Promise.all([sizesOf(file), file.hasJSActions().catch(() => false), isDynamicForm(file), readsAlike(new Uint8Array(bytes))]),
+        Promise.all([sizesOf(file), isScripted(file), isDynamicForm(file), readsAlike(new Uint8Array(bytes))]),
         died,
     ]);
     signal.throwIfAborted();
@@ -252,6 +252,63 @@ async function isDynamicForm(file: PDFDocumentProxy): Promise<boolean> {
 }
 
 /**
+ * Tells whether a file holds scripts (review R6-C03): of the document (its opening, its other events, its named scripts),
+ * of a form field or of a page. pdf.js has an answer of its own (`hasJSActions`), but it takes every signature field for
+ * a script and does not look at the pages.
+ * @param file The file.
+ * @returns Whether it does; a part that cannot be read counts for none.
+ */
+async function isScripted(file: PDFDocumentProxy): Promise<boolean> {
+    if (hasActions(await file.getJSActions().catch(() => null))) {
+        return true;
+    }
+
+    const fields = await file.getFieldObjects().catch(() => null);
+    for (const widgets of fields?.values() ?? []) {
+        if (widgets.some((widget) => "actions" in widget && hasActions(widget.actions))) {
+            return true;
+        }
+    }
+
+    for (let from = 1; from <= file.numPages; from += pagesAtOnce) {
+        const found = await Promise.all(
+            pagesFrom(file, from).map(async (number) => {
+                try {
+                    return hasActions(await (await file.getPage(number)).getJSActions());
+                } catch {
+                    return false;
+                }
+            }),
+        );
+        if (found.includes(true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Tells whether pdf.js found scripts: it gives them by the event that runs them. A field without scripts has null, and a
+ * signature field nothing at all.
+ * @param actions What it gave.
+ * @returns Whether there is any.
+ */
+function hasActions(actions: unknown): boolean {
+    return actions instanceof Map && actions.size > 0;
+}
+
+/**
+ * The numbers of the pages asked for together.
+ * @param file The file.
+ * @param from The first of them.
+ * @returns At most {@link pagesAtOnce} numbers.
+ */
+function pagesFrom(file: PDFDocumentProxy, from: number): number[] {
+    return Array.from({ length: Math.min(pagesAtOnce, file.numPages - from + 1) }, (_, index) => from + index);
+}
+
+/**
  * Reads the sizes of all pages, so every page has its place before it is drawn. A page that cannot be read takes the size
  * of the one before it: its place then says that it cannot be shown.
  * @param file The file.
@@ -260,10 +317,9 @@ async function isDynamicForm(file: PDFDocumentProxy): Promise<boolean> {
 async function sizesOf(file: PDFDocumentProxy): Promise<PageSize[]> {
     const sizes: PageSize[] = [];
     let last: PageSize = { width: 595, height: 842 };
-    for (let from = 1; from <= file.numPages; from += sizesAtOnce) {
-        const numbers = Array.from({ length: Math.min(sizesAtOnce, file.numPages - from + 1) }, (_, index) => from + index);
+    for (let from = 1; from <= file.numPages; from += pagesAtOnce) {
         const found = await Promise.all(
-            numbers.map(async (number) => {
+            pagesFrom(file, from).map(async (number) => {
                 try {
                     const { width, height } = (await file.getPage(number)).getViewport({ scale: 1 });
                     return width > 0 && height > 0 ? { width, height } : null;
@@ -429,7 +485,9 @@ function drawnAnnotations(pdfjs: PdfJs, commands: readonly number[], args: reado
 
 /**
  * Tells whether an annotation was drawn as a signer must see it: a field with a value shows a text, a marked box its mark,
- * and anything with an appearance of its own that appearance. Empty fields and unmarked boxes have nothing to miss.
+ * and anything with an appearance of its own that appearance. Empty fields, unmarked boxes and signature fields nobody
+ * drew anything in have nothing to miss. A button without an appearance has: other programs may make one of its caption
+ * and colours, which are not shown here (review R6-C03).
  * @param pdfjs The library.
  * @param annotation The annotation.
  * @param drawn What was drawn of it.
@@ -453,5 +511,5 @@ function isDrawn(pdfjs: PdfJs, annotation: Annotation, drawn: Drawn | undefined)
         return typeof fieldValue !== "string" || fieldValue !== own || marks;
     }
 
-    return hasAppearance !== true || drawn !== undefined;
+    return hasAppearance === true ? drawn !== undefined : fieldType === "Sig";
 }

@@ -97,6 +97,7 @@ function makeDocument(overrides: Record<string, unknown> = {}, content: Content 
         getAnnotations: () => Promise.resolve(fields),
         streamTextContent: () => ({}),
         cleanup: vi.fn(),
+        getJSActions: (): Promise<unknown> => Promise.resolve(null),
         render: (options: Picture["options"]) => {
             let finish: () => void = () => undefined;
             let cancel: () => void = () => undefined;
@@ -111,7 +112,10 @@ function makeDocument(overrides: Record<string, unknown> = {}, content: Content 
     return {
         numPages: 2,
         getPage: () => Promise.resolve(page),
-        hasJSActions: () => Promise.resolve(false),
+        // What pdf.js answers of any file with a signature field: it is not asked.
+        hasJSActions: () => Promise.resolve(true),
+        getJSActions: () => Promise.resolve(null),
+        getFieldObjects: () => Promise.resolve(null),
         getMetadata: () => Promise.resolve({ info: { IsXFAPresent: false } }),
         annotationStorage: {
             setValue: (id: string, value: unknown) => {
@@ -173,16 +177,54 @@ describe("openPdf", () => {
         expect(given.buffer).not.toBe(bytes);
     });
 
-    it("tells of scripts and of a dynamic form", async () => {
-        pdf.opened = () =>
-            Promise.resolve(
-                makeDocument({
-                    hasJSActions: () => Promise.resolve(true),
-                    getMetadata: () => Promise.resolve({ info: { IsXFAPresent: true } }),
-                }),
-            );
+    it("tells of a dynamic form", async () => {
+        pdf.opened = () => Promise.resolve(makeDocument({ getMetadata: () => Promise.resolve({ info: { IsXFAPresent: true } }) }));
 
-        expect(await openPdf(new ArrayBuffer(1), new AbortController().signal)).toMatchObject({ scripted: true, dynamicForm: true });
+        expect(await openPdf(new ArrayBuffer(1), new AbortController().signal)).toMatchObject({ scripted: false, dynamicForm: true });
+    });
+
+    /** Scripts by the event that runs them, as pdf.js gives them. */
+    const actions = new Map([["OpenAction", ["app.alert('1');"]]]);
+
+    /**
+     * Gives a file one form field.
+     * @param widgets What pdf.js says of its places on the pages.
+     * @returns What differs from a plain file.
+     */
+    function withField(...widgets: Field[]): Record<string, unknown> {
+        return { getFieldObjects: () => Promise.resolve(new Map([["field", widgets]])) };
+    }
+
+    /**
+     * A file of sixty pages, whose last one alone has a script.
+     * @returns What differs from a plain file.
+     */
+    function withScriptedPage(): Record<string, unknown> {
+        const plain = makeDocument();
+        return {
+            numPages: 60,
+            getPage: async (number: number) => ({
+                ...(await plain.getPage()),
+                getJSActions: () => Promise.resolve(number === 60 ? actions : null),
+            }),
+        };
+    }
+
+    it.each<[string, boolean, Record<string, unknown>]>([
+        ["a script of the document", true, { getJSActions: () => Promise.resolve(actions) }],
+        ["a script of a form field", true, withField({ type: "text", actions: null }, { type: "text", actions })],
+        ["a script of the last page", true, withScriptedPage()],
+        ["a signature field", false, withField({ type: "signature", value: null })],
+        ["a field without scripts", false, withField({ type: "text", actions: null }, { type: "text", actions: new Map() })],
+        [
+            "scripts that cannot be read",
+            false,
+            { getJSActions: () => Promise.reject(new Error("broken")), getFieldObjects: () => Promise.reject(new Error("broken")) },
+        ],
+    ])("tells of scripts only where there are any: %s", async (_, scripted, overrides) => {
+        pdf.opened = () => Promise.resolve(makeDocument(overrides));
+
+        expect((await openPdf(new ArrayBuffer(1), new AbortController().signal)).scripted).toBe(scripted);
     });
 
     it("says that other programs may show a file differently when the cabinet's own reader refuses its structure", async () => {
@@ -207,7 +249,6 @@ describe("openPdf", () => {
                     const size = sizes[number - 1];
                     return size ? Promise.resolve({ getViewport: () => size }) : Promise.reject(new Error("broken page"));
                 },
-                hasJSActions: () => Promise.reject(new Error("broken")),
                 getMetadata: () => Promise.reject(new Error("broken")),
             });
 
@@ -493,6 +534,8 @@ describe("drawing a page", () => {
         ["two choices in a field of one", { fields: [{ ...choice, combo: true, fieldValue: ["а", "б"] }] }],
         ["a marked box without its mark", { fields: [{ ...box, fieldValue: "Yes" }] }],
         ["a chosen radio button without its mark", { fields: [{ ...radio, fieldValue: "1" }] }],
+        ["a button without an appearance", { fields: [{ ...box, checkBox: false, fieldValue: null }] }],
+        ["a field of an unknown kind without an appearance", { fields: [{ ...filled, fieldType: null }] }],
         ["a comment without an appearance", { fields: [note] }],
         ["the appearance of a comment that failed", { fields: [{ ...note, hasAppearance: true }] }],
         ["the appearance of a signature field that failed", { fields: [{ ...filled, fieldType: "Sig", hasAppearance: true }] }],
