@@ -561,6 +561,19 @@
             "server": "signature_unreadable"
         },
         {
+            "file": "r6-a01-hidden-trailer-nul.pdf",
+            "review": "R6-A01",
+            "description": "validation data whose certificate hides a trailer, a NUL between the word and its dictionary: white space for a PDF, not for a regular expression (the reviewer's file of R3-B01)",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
             "file": "r6-a01-hidden-in-a-comment.pdf",
             "review": "R6-A01",
             "description": "validation data with the header of an object in a comment after their last object",
@@ -741,6 +754,474 @@
             ],
             "client": "signed",
             "server": null
+        },
+        {
+            "file": "r6-b01-object-zero-in-a-stream.pdf",
+            "review": "R6-B01",
+            "description": "validation data whose certificate is the object 0, listed by a cross-reference stream",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-held-at-an-offset.pdf",
+            "review": "R6-B01",
+            "description": "the document's object stream has the number 9 and holds another content 4, which stands at the offset 9: pdf.js takes the one it holds",
+            "basisLength": 705,
+            "range": [
+                841,
+                863,
+                675
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-held-at-an-offset-control.pdf",
+            "review": "R6-B01",
+            "description": "the same object stream holding a number no entry names (the control)",
+            "basisLength": 706,
+            "range": [
+                842,
+                864,
+                675
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-b01-free-row-of-the-document-3.pdf",
+            "review": "R6-B01",
+            "description": "the document frees 30, the next free object being the object stream 6 that holds 30 at the index 3, under the generation 3: pdf.js takes it for the number",
+            "basisLength": 809,
+            "range": [
+                944,
+                966,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-free-row-of-the-document-2.pdf",
+            "review": "R6-B01",
+            "description": "the document frees 30, the next free object being the object stream 6 that holds 30 at the index 3, under the generation 2 (the control)",
+            "basisLength": 809,
+            "range": [
+                944,
+                966,
+                668
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-b01-free-row-of-an-updates-stream.pdf",
+            "review": "R6-B01",
+            "description": "validation data with the catalog in an object stream, then an update whose free row names that stream as the next free object",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-free-row-of-an-updates-stream-control.pdf",
+            "review": "R6-B01",
+            "description": "the same update whose free row names no next free object (the control)",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-b01-stream-number-used-again.pdf",
+            "review": "R6-B01",
+            "description": "validation data with the catalog in an object stream, then an update that writes the catalog in the file and another object under the stream's number",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-slot-of-another-object.pdf",
+            "review": "R6-B01",
+            "description": "an entry places 40 where the document's object stream holds 30",
+            "basisLength": 716,
+            "range": [
+                851,
+                873,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-slot-outside.pdf",
+            "review": "R6-B01",
+            "description": "an entry places 40 at an index the document's object stream does not have",
+            "basisLength": 698,
+            "range": [
+                833,
+                855,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-slot-gap.pdf",
+            "review": "R6-B01",
+            "description": "the catalog's object stream with a parenthesis between its header and its first object, which pdf.js reads with the header",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-catalog-array.pdf",
+            "review": "R6-B01",
+            "description": "the catalog is an array",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-page-tree-array.pdf",
+            "review": "R6-B01",
+            "description": "the root of the page tree is an array",
+            "basisLength": 629,
+            "range": [
+                764,
+                786,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-page-tree-stream.pdf",
+            "review": "R6-B01",
+            "description": "the root of the page tree is a stream",
+            "basisLength": 660,
+            "range": [
+                795,
+                817,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-page-tree-control.pdf",
+            "review": "R6-B01",
+            "description": "the same document with a dictionary there (the control)",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-b01-token-after-the-page-tree.pdf",
+            "review": "R6-B01",
+            "description": "a closing parenthesis after the root of the page tree: pdf.js gives it up",
+            "basisLength": 633,
+            "range": [
+                768,
+                790,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-long-word-after-the-page-tree.pdf",
+            "review": "R6-B01",
+            "description": "a word of 129 characters after the root of the page tree",
+            "basisLength": 761,
+            "range": [
+                896,
+                918,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-long-word-control.pdf",
+            "review": "R6-B01",
+            "description": "a word of 128 characters there (the control)",
+            "basisLength": 760,
+            "range": [
+                895,
+                917,
+                664
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-b01-token-after-an-object-stream.pdf",
+            "review": "R6-B01",
+            "description": "a closing parenthesis after the document's object stream",
+            "basisLength": 687,
+            "range": [
+                822,
+                844,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-token-after-a-cross-reference-stream.pdf",
+            "review": "R6-B01",
+            "description": "a closing parenthesis after the document's cross-reference stream",
+            "basisLength": 687,
+            "range": [
+                822,
+                844,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-token-after-a-trailer.pdf",
+            "review": "R6-B01",
+            "description": "a closing parenthesis as the second token after the document's trailer",
+            "basisLength": 638,
+            "range": [
+                773,
+                795,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-token-after-a-trailer-control.pdf",
+            "review": "R6-B01",
+            "description": "a closing parenthesis as the third token there, which pdf.js does not read (the control)",
+            "basisLength": 643,
+            "range": [
+                778,
+                800,
+                664
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-b01-offset-of-the-documents-object-stream.pdf",
+            "review": "R6-B01",
+            "description": "the store stands at the offset that is the number of the signed document's object stream",
+            "basisLength": 700,
+            "range": [
+                838,
+                860,
+                697
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-offset-of-the-documents-object-stream-control.pdf",
+            "review": "R6-B01",
+            "description": "the same document whose object stream has another number (the control)",
+            "basisLength": 700,
+            "range": [
+                838,
+                860,
+                697
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-b01-cross-reference-stream-alias.pdf",
+            "review": "R6-B01",
+            "description": "the document's cross-reference stream names another file's data with /F",
+            "basisLength": 700,
+            "range": [
+                835,
+                857,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-cross-reference-stream-parameters.pdf",
+            "review": "R6-B01",
+            "description": "the document's cross-reference stream has its parameters under /DP",
+            "basisLength": 720,
+            "range": [
+                855,
+                877,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-hidden-end.pdf",
+            "review": "R6-B01",
+            "description": "validation data whose certificate hides the end of an object alone",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-hidden-header-nul.pdf",
+            "review": "R6-B01",
+            "description": "validation data whose certificate hides the header of an object with a NUL for white space",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-hidden-trailer-after-a-table.pdf",
+            "review": "R6-B01",
+            "description": "validation data whose certificate hides the word trailer after xref, nothing but a comment behind it",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-hidden-trailer-comment.pdf",
+            "review": "R6-B01",
+            "description": "validation data whose certificate hides the word trailer before a comment and a dictionary",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-hidden-type.pdf",
+            "review": "R6-B01",
+            "description": "validation data whose document information holds /XRef in a string: pdf.js takes the object for a cross-reference stream when it rebuilds the file",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b01-hidden-type-control.pdf",
+            "review": "R6-B01",
+            "description": "the same with /XRefStm, another name (the control)",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-b03-lone-sign-after-a-trailer.pdf",
+            "review": "R6-B03",
+            "description": "a lone sign and a lone point after the document's trailer: pdf.js reads both as 0",
+            "basisLength": 635,
+            "range": [
+                770,
+                792,
+                664
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-b03-lone-point-after-the-page-tree.pdf",
+            "review": "R6-B03",
+            "description": "a lone point after the root of the page tree: pdf.js reads it as 0",
+            "basisLength": 633,
+            "range": [
+                768,
+                790,
+                664
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-b03-broken-number-after-a-trailer.pdf",
+            "review": "R6-B03",
+            "description": "a sign before a letter after the document's trailer: pdf.js gives up the trailer",
+            "basisLength": 634,
+            "range": [
+                769,
+                791,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-b03-second-point-after-a-trailer.pdf",
+            "review": "R6-B03",
+            "description": "1.2.x after the document's trailer: pdf.js reads 1.2 and gives up at .x, the second token",
+            "basisLength": 637,
+            "range": [
+                772,
+                794,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
         }
     ]
 }
