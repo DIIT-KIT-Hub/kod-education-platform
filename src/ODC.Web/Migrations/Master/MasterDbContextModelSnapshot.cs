@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223092806_InitialCreate";
+    public override string LastMigrationId => "20261224090204_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1205,6 +1205,24 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("authentication_method");
 
+                b.Property<DateTimeOffset?>("BindingConfirmedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("binding_confirmed_at");
+
+                b.Property<string>("BoundAlgorithm")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("bound_algorithm");
+
+                b.Property<DateTimeOffset?>("BoundAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("bound_at");
+
+                b.Property<byte[]>("BoundKey")
+                    .HasMaxLength(600)
+                    .HasColumnType("bytea")
+                    .HasColumnName("bound_key");
+
                 b.Property<DateTimeOffset?>("ConfirmedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("confirmed_at");
@@ -1270,7 +1288,12 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_refresh_token_families_user_id");
 
-                b.ToTable("refresh_token_families");
+                b.ToTable("refresh_token_families", t =>
+                    {
+                        t.HasCheckConstraint("ck_refresh_token_families_binding", "(bound_key IS NULL) = (bound_algorithm IS NULL) AND (bound_key IS NULL) = (bound_at IS NULL) AND (binding_confirmed_at IS NULL OR bound_key IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_refresh_token_families_bound_algorithm", "\"bound_algorithm\" IN ('Es256', 'Rs256')");
+                    });
 
                 b.HasAnnotation("Npgsql:StorageParameter:fillfactor", 85);
             });

@@ -13,7 +13,7 @@ namespace ODC.Web.Migrations.Organization;
 /// The trail's chain (<c>audit_links</c>, <c>audit_checkpoints</c>, <c>audit_links_quarantine</c>) is held the same way: a link
 /// takes only the next number, and only the owner's role writes the boundary of an archive or an acceptance.
 /// </summary>
-public partial class _20261223092840_InitialCreate : Migration
+public partial class _20261224090239_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

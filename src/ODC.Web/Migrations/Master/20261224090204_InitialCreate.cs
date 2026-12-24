@@ -17,7 +17,7 @@ namespace ODC.Web.Migrations.Master;
 /// The trail's chain (<c>audit_links</c>, <c>audit_checkpoints</c>, <c>audit_links_quarantine</c>) is held the same way: a link
 /// takes only the next number, and only the owner's role writes the boundary of an archive or an acceptance.
 /// </summary>
-public partial class _20261223092806_InitialCreate : Migration
+public partial class _20261224090204_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -570,11 +570,17 @@ public partial class _20261223092806_InitialCreate : Migration
                 expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 ip_address = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                 user_agent = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
-                anomaly_reported_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+                anomaly_reported_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                bound_key = table.Column<byte[]>(type: "bytea", maxLength: 600, nullable: true),
+                bound_algorithm = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                bound_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                binding_confirmed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },
             constraints: table =>
             {
                 table.PrimaryKey("pk_refresh_token_families", x => x.id);
+                table.CheckConstraint("ck_refresh_token_families_binding", "(bound_key IS NULL) = (bound_algorithm IS NULL) AND (bound_key IS NULL) = (bound_at IS NULL) AND (binding_confirmed_at IS NULL OR bound_key IS NOT NULL)");
+                table.CheckConstraint("ck_refresh_token_families_bound_algorithm", "\"bound_algorithm\" IN ('Es256', 'Rs256')");
                 table.ForeignKey(
                     name: "fk_refresh_token_families_users_user_id",
                     column: x => x.user_id,

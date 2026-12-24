@@ -12,8 +12,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Master;
 
 [DbContext(typeof(MasterDbContext))]
-[Migration("20261223092806_InitialCreate")]
-partial class _20261223092806_InitialCreate
+[Migration("20261224090204_InitialCreate")]
+partial class _20261224090204_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1203,6 +1203,24 @@ partial class _20261223092806_InitialCreate
                     .HasColumnType("character varying(32)")
                     .HasColumnName("authentication_method");
 
+                b.Property<DateTimeOffset?>("BindingConfirmedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("binding_confirmed_at");
+
+                b.Property<string>("BoundAlgorithm")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("bound_algorithm");
+
+                b.Property<DateTimeOffset?>("BoundAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("bound_at");
+
+                b.Property<byte[]>("BoundKey")
+                    .HasMaxLength(600)
+                    .HasColumnType("bytea")
+                    .HasColumnName("bound_key");
+
                 b.Property<DateTimeOffset?>("ConfirmedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("confirmed_at");
@@ -1268,7 +1286,12 @@ partial class _20261223092806_InitialCreate
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_refresh_token_families_user_id");
 
-                b.ToTable("refresh_token_families");
+                b.ToTable("refresh_token_families", t =>
+                    {
+                        t.HasCheckConstraint("ck_refresh_token_families_binding", "(bound_key IS NULL) = (bound_algorithm IS NULL) AND (bound_key IS NULL) = (bound_at IS NULL) AND (binding_confirmed_at IS NULL OR bound_key IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_refresh_token_families_bound_algorithm", "\"bound_algorithm\" IN ('Es256', 'Rs256')");
+                    });
 
                 b.HasAnnotation("Npgsql:StorageParameter:fillfactor", 85);
             });
