@@ -46,6 +46,7 @@ function renderSecurity(profile: Schemas["ProfileDto"] = makeProfile()) {
     mockApi("get", "/api/v1/profile", profile);
     mockApi("get", "/api/v1/profile/passkeys", []);
     mockApi("get", "/api/v1/profile/sessions", []);
+    mockApi("get", "/api/v1/profile/sign-in-links", []);
     return renderPage(<SecurityPage />, { path: "/profile/security" });
 }
 

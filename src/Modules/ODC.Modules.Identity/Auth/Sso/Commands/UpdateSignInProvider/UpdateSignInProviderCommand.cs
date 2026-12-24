@@ -1,0 +1,20 @@
+using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Messaging;
+using ODC.SharedKernel.Results;
+using ODC.SharedKernel.Security;
+
+namespace ODC.Modules.Identity.Auth.Sso.Commands.UpdateSignInProvider;
+
+/// <summary>
+/// Changes a provider; the links it no longer vouches for go with the change.
+/// </summary>
+/// <param name="Id">The provider.</param>
+/// <param name="Name">The name on the button of the sign-in page.</param>
+/// <param name="Issuer">The issuer.</param>
+/// <param name="ClientId">The identifier the provider gave the cabinet.</param>
+/// <param name="ClientSecret">A new secret, or nothing to keep the former one.</param>
+/// <param name="Domains">The e-mail domains.</param>
+/// <param name="IsEnabled">Whether people sign in with it.</param>
+[RequirePermission(Permissions.Administration.AllOrganizations)]
+[RequiresStepUp]
+public sealed record UpdateSignInProviderCommand(Guid Id, string Name, string Issuer, string ClientId, string? ClientSecret, IReadOnlyList<string> Domains, bool IsEnabled) : ICommand<Result<Guid>>;

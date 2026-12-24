@@ -1,0 +1,21 @@
+{
+  "Ідентифікатор клієнта": "Client identifier",
+  "Адреса повернення": "Return address",
+  "Адреса провайдера (issuer)": "Provider address (issuer)",
+  "Домени електронної пошти": "E-mail domains",
+  "Назва провайдера": "Provider name",
+  "Секрет клієнта": "Client secret",
+  "«{0}» не є доменом електронної пошти. Вкажіть, наприклад, company.ua — без «@» і адреси скриньки.": "“{0}” is not an e-mail domain. Enter, for example, company.ua, without “@” or a mailbox address.",
+  "Вкажіть адресу провайдера (issuer), що починається з https:// і містить доменне ім'я, доступне з інтернету, — точно так, як її подає провайдер, без параметрів.": "Enter the provider's address (issuer) that begins with https:// and has a domain name reachable from the internet, exactly as the provider gives it and without parameters.",
+  "Вкажіть від 1 до {0} доменів електронної пошти.": "Enter from 1 to {0} e-mail domains.",
+  "Вкажіть секрет клієнта. Після зміни адреси провайдера або ідентифікатора клієнта його потрібно ввести знову.": "Enter the client secret. After a change of the provider's address or the client identifier it must be entered again.",
+  "Можна мати не більше {0} провайдерів входу. Видаліть непотрібного.": "There can be at most {0} sign-in providers. Delete one you do not need.",
+  "Один із доменів уже належить іншому провайдеру: домен може мати лише одного.": "One of the domains already belongs to another provider: a domain can have only one.",
+  "Провайдер входу зараз не відповідає. Спробуйте пізніше або увійдіть із паролем.": "The sign-in provider is not answering now. Try again later or sign in with the password.",
+  "Провайдер не відповів або його документ OpenID Connect називає іншу адресу (issuer). Перевірте адресу; щоб зберегти налаштування без перевірки, вимкніть провайдера.": "The provider did not answer, or its OpenID Connect document names another address (issuer). Check the address; to save the settings without the check, turn the provider off.",
+  "Провайдер із такою назвою вже є. Оберіть іншу назву.": "There is already a provider with this name. Choose another one.",
+  "До облікового запису КОД під'єднано вхід через провайдера": "Sign-in through a provider was linked to your ODC account",
+  "Під'єднано вхід через провайдера": "Sign-in through a provider linked",
+  "Тепер до Вашого облікового запису можна входити через провайдера організації замість пароля. Код автентифікатора потрібен, як і раніше.": "Your account can now be signed in to through the organization's provider instead of the password. The authenticator code is still required.",
+  "Провайдер": "Provider"
+}

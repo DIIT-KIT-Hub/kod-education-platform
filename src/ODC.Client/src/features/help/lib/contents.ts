@@ -686,6 +686,15 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["administration.all"],
             },
             {
+                id: "admin-sign-in-providers",
+                title: msg({ message: "Вхід через провайдера організації", context: "help" }),
+                summary: msg({
+                    message: "Як під'єднати Entra ID, Google Workspace або Keycloak, щоб люди входили без пароля КОД.",
+                    context: "help",
+                }),
+                permissions: ["administration.all"],
+            },
+            {
                 id: "admin-document-types",
                 title: msg({ message: "Види документів", context: "help" }),
                 summary: msg({ message: "Як налаштувати поля, номер і маршрут для наказів, договорів та інших видів.", context: "help" }),

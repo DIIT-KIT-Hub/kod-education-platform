@@ -90,6 +90,21 @@ public static class AuditActions
     /// <summary>The generated signing key of the tokens could not be read, and the server made a new one.</summary>
     public const string SigningKeyReplaced = "auth.signing-key-replaced";
 
+    /// <summary>An account linked with a provider that signs its owner in instead of the password.</summary>
+    public const string SsoLinked = "auth.sso-linked";
+
+    /// <summary>An account detached from a provider by its owner or an administrator.</summary>
+    public const string SsoUnlinked = "auth.sso-unlinked";
+
+    /// <summary>A sign-in provider set up.</summary>
+    public const string SsoProviderCreated = "auth.sso-provider-created";
+
+    /// <summary>A sign-in provider changed.</summary>
+    public const string SsoProviderUpdated = "auth.sso-provider-updated";
+
+    /// <summary>A sign-in provider deleted with the links of the accounts to it.</summary>
+    public const string SsoProviderDeleted = "auth.sso-provider-deleted";
+
     /// <summary>User created.</summary>
     public const string UserCreated = "users.created";
 

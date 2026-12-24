@@ -7,6 +7,7 @@ import {
     History,
     Layers,
     LifeBuoy,
+    LogIn,
     Network,
     Newspaper,
     Shield,
@@ -65,6 +66,13 @@ const sections: readonly AdminSection[] = [
         title: msg`Організації`,
         description: msg`Бази організацій: статус, призупинення, видалення, паролі.`,
         icon: Building2,
+        permissions: [Permissions.administrationAll],
+    },
+    {
+        to: "/admin/sign-in-providers",
+        title: msg`Провайдери входу`,
+        description: msg`Вхід обліковим записом організації замість пароля: Entra ID, Google Workspace, Keycloak.`,
+        icon: LogIn,
         permissions: [Permissions.administrationAll],
     },
     {

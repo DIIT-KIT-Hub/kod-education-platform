@@ -33,6 +33,7 @@ function mockChoices() {
     mockApi("get", "/api/v1/users/units", makeUnitOptions());
     mockApi("get", "/api/v1/users/roles", makeRoleOptions());
     mockApi("get", "/api/v1/permissions", makeCatalog());
+    mockApi("get", "/api/v1/users/{id}/sign-in-links", []);
 }
 
 /**
@@ -193,6 +194,7 @@ describe("UserEditorPage — an existing account", () => {
         mockApi("get", "/api/v1/users/{id}", makeUserDetails());
         mockApi("get", "/api/v1/users/units", makeUnitOptions());
         mockApi("get", "/api/v1/users/roles", makeRoleOptions());
+        mockApi("get", "/api/v1/users/{id}/sign-in-links", []);
         renderPage(<UserEditorPage />, { path: "/admin/users/:id", url: `/admin/users/${ids.user}`, user: hr });
 
         await screen.findByRole("heading", { name: "Коваленко Марія Андріївна" });
@@ -475,6 +477,20 @@ describe("UserEditorPage — an existing account", () => {
         await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
         await findToast("Адреса вже використовується.");
+    });
+
+    it("shows the provider an account is linked with and detaches it after a confirmation", async () => {
+        const calls = mockApi("delete", "/api/v1/users/{id}/sign-in-links/{provider}");
+        const { user } = renderExisting(makeUserDetails(), hr);
+        const links = [{ provider: "p-1", name: "Компанія" }];
+        mockApi("get", "/api/v1/users/{id}/sign-in-links", () => json(calls.length === 0 ? links : []));
+
+        expect(await screen.findByText("Вхід через: Компанія")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Від'єднати" }));
+        expect(await answerConfirm(user, "Від'єднати")).toBe("Від'єднати вхід через «Компанія»?");
+
+        await waitFor(() => expect(screen.queryByText("Вхід через: Компанія")).not.toBeInTheDocument());
+        expect(calls[0]?.path).toBe(`/api/v1/users/${ids.user}/sign-in-links/p-1`);
     });
 
     it("says that an account that does not exist or is out of reach is not found", async () => {

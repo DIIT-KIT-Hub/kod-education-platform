@@ -1,0 +1,284 @@
+[
+    {
+        "uk": "Вхід через провайдера організації",
+        "en": "Sign-in through the organization's provider",
+        "context": "help"
+    },
+    {
+        "uk": "Як під'єднати Entra ID, Google Workspace або Keycloak, щоб люди входили без пароля КОД.",
+        "en": "How to connect Entra ID, Google Workspace or Keycloak so that people sign in without an ODC password.",
+        "context": "help"
+    },
+    {
+        "uk": "Провайдер входу",
+        "en": "Sign-in provider",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Домен провайдера входу",
+        "en": "Domain of a sign-in provider",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Ідентифікатор клієнта",
+        "en": "Client identifier",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Домен",
+        "en": "Domain",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Увімкнено",
+        "en": "Turned on",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Адреса провайдера (issuer)",
+        "en": "Provider address (issuer)",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Провайдер входу",
+        "en": "Sign-in provider",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Вхід через провайдера під'єднано",
+        "en": "Sign-in through a provider linked",
+        "context": "audit"
+    },
+    {
+        "uk": "Вхід через провайдера від'єднано",
+        "en": "Sign-in through a provider detached",
+        "context": "audit"
+    },
+    {
+        "uk": "Провайдера входу додано",
+        "en": "Sign-in provider added",
+        "context": "audit"
+    },
+    {
+        "uk": "Провайдера входу змінено",
+        "en": "Sign-in provider changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Провайдера входу видалено",
+        "en": "Sign-in provider deleted",
+        "context": "audit"
+    },
+    {
+        "uk": "Провайдери входу",
+        "en": "Sign-in providers"
+    },
+    {
+        "uk": "Вхід обліковим записом організації замість пароля: Entra ID, Google Workspace, Keycloak.",
+        "en": "Sign-in with the organization's account instead of a password: Entra ID, Google Workspace, Keycloak."
+    },
+    {
+        "uk": "Новий провайдер входу",
+        "en": "New sign-in provider"
+    },
+    {
+        "uk": "Змінити провайдера входу",
+        "en": "Change the sign-in provider"
+    },
+    {
+        "uk": "Вкажіть адресу, що починається з https:// і містить доменне ім'я, без параметрів.",
+        "en": "Enter an address that begins with https:// and has a domain name, without parameters."
+    },
+    {
+        "uk": "Вкажіть ідентифікатор клієнта.",
+        "en": "Enter the client identifier."
+    },
+    {
+        "uk": "Вкажіть від 1 до {maxDomains} доменів, наприклад company.ua.",
+        "en": "Enter from 1 to {maxDomains} domains, for example company.ua."
+    },
+    {
+        "uk": "Адресу або ідентифікатор змінено, тому введіть секрет ще раз.",
+        "en": "The address or the identifier has changed, so enter the secret again."
+    },
+    {
+        "uk": "Вкажіть секрет, який видав провайдер.",
+        "en": "Enter the secret the provider gave you."
+    },
+    {
+        "uk": "Провайдера входу збережено",
+        "en": "Sign-in provider saved"
+    },
+    {
+        "uk": "Не вдалося зберегти провайдера. Спробуйте ще раз.",
+        "en": "The provider could not be saved. Try again."
+    },
+    {
+        "uk": "Її видно на кнопці сторінки входу.",
+        "en": "It is shown on the button of the sign-in page."
+    },
+    {
+        "uk": "Адреса провайдера (issuer)",
+        "en": "Provider address (issuer)"
+    },
+    {
+        "uk": "Скопіюйте її з налаштувань провайдера точно, зі скісною рискою в кінці, якщо вона там є.",
+        "en": "Copy it from the provider's settings exactly, with the slash at the end if there is one."
+    },
+    {
+        "uk": "Ідентифікатор клієнта",
+        "en": "Client identifier"
+    },
+    {
+        "uk": "Секрет клієнта",
+        "en": "Client secret"
+    },
+    {
+        "uk": "Збережений секрет не показується. Залиште поле порожнім, щоб його не змінювати.",
+        "en": "The saved secret is not shown. Leave the field empty to keep it."
+    },
+    {
+        "uk": "Домени електронної пошти",
+        "en": "E-mail domains"
+    },
+    {
+        "uk": "Кожен з нового рядка. Через провайдера увійдуть лише люди з адресами в цих доменах.",
+        "en": "Each on a new line. Only people with addresses in these domains can sign in through the provider."
+    },
+    {
+        "uk": "Якщо вимкнути, кнопка зникне зі сторінки входу, а зв'язки з обліковими записами лишаться.",
+        "en": "If you turn it off, the button disappears from the sign-in page, and the links with accounts stay."
+    },
+    {
+        "uk": "Додати провайдера",
+        "en": "Add a provider"
+    },
+    {
+        "uk": "Від'єднати вхід через «{name}»?",
+        "en": "Detach the sign-in through “{name}”?"
+    },
+    {
+        "uk": "Щоб людина більше не входила цим способом, закрийте їй доступ також у провайдера: інакше наступний вхід під'єднає його знову.",
+        "en": "To stop the person from signing in this way, close their access at the provider too: otherwise the next sign-in links it again."
+    },
+    {
+        "uk": "Від'єднати",
+        "en": "Detach"
+    },
+    {
+        "uk": "Вхід через провайдера від'єднано",
+        "en": "Sign-in through the provider detached"
+    },
+    {
+        "uk": "Не вдалося від'єднати провайдера. Спробуйте ще раз.",
+        "en": "The provider could not be detached. Try again."
+    },
+    {
+        "uk": "Вхід через: {0}",
+        "en": "Sign-in through: {0}"
+    },
+    {
+        "uk": "Люди входять обліковим записом своєї організації замість пароля КОД. Код автентифікатора потрібен, як і раніше.",
+        "en": "People sign in with their organization's account instead of an ODC password. The authenticator code is still required."
+    },
+    {
+        "uk": "Це найбільша кількість провайдерів: {limit}. Щоб додати нового, видаліть непотрібного.",
+        "en": "This is the most providers there can be: {limit}. To add a new one, delete one you do not need."
+    },
+    {
+        "uk": "Провайдерів ще немає",
+        "en": "There are no providers yet"
+    },
+    {
+        "uk": "Підійде будь-який провайдер з OpenID Connect: Microsoft Entra ID, Google Workspace, Keycloak.",
+        "en": "Any provider with OpenID Connect will do: Microsoft Entra ID, Google Workspace, Keycloak."
+    },
+    {
+        "uk": "Адреса повернення",
+        "en": "Return address"
+    },
+    {
+        "uk": "Вкажіть її в налаштуваннях провайдера (redirect URI). Вона одна для всіх провайдерів.",
+        "en": "Enter it in the provider's settings (redirect URI). It is the same for every provider."
+    },
+    {
+        "uk": "Скопіювати адресу",
+        "en": "Copy the address"
+    },
+    {
+        "uk": "Провайдера входу видалено",
+        "en": "Sign-in provider deleted"
+    },
+    {
+        "uk": "Не вдалося видалити провайдера. Спробуйте ще раз.",
+        "en": "The provider could not be deleted. Try again."
+    },
+    {
+        "uk": "Видалити провайдера «{name}»?",
+        "en": "Delete the provider “{name}”?"
+    },
+    {
+        "uk": "Зв'язки з обліковими записами зникнуть. Хто активував обліковий запис через провайдера, не має пароля: скиньте його в картці користувача.",
+        "en": "The links with accounts will be removed. Anyone who activated their account through the provider has no password: reset it on the user's card."
+    },
+    {
+        "uk": "Видалити провайдера",
+        "en": "Delete the provider"
+    },
+    {
+        "uk": "Пов'язаних облікових записів",
+        "en": "Linked accounts"
+    },
+    {
+        "uk": "Додано",
+        "en": "Added"
+    },
+    {
+        "uk": "Змінити провайдера «{name}»",
+        "en": "Change the provider “{name}”"
+    },
+    {
+        "uk": "Видалити провайдера «{name}»",
+        "en": "Delete the provider “{name}”"
+    },
+    {
+        "uk": "Не вдалося відкрити сторінку провайдера. Спробуйте ще раз або увійдіть із паролем.",
+        "en": "The provider's page could not be opened. Try again or sign in with the password."
+    },
+    {
+        "uk": "Увійти через «{name}»",
+        "en": "Sign in through “{name}”"
+    },
+    {
+        "uk": "Спробуйте ще раз або увійдіть із паролем. Якщо це повторюється, зверніться до адміністратора.",
+        "en": "Try again or sign in with the password. If this repeats, contact the administrator."
+    },
+    {
+        "uk": "Для Вашої адреси немає облікового запису в КОД. Його створює адміністратор Вашої організації.",
+        "en": "There is no ODC account for your address. The administrator of your organization creates it."
+    },
+    {
+        "uk": "Провайдер входу зараз не відповідає. Спробуйте пізніше або увійдіть із паролем.",
+        "en": "The sign-in provider is not answering now. Try again later or sign in with the password."
+    },
+    {
+        "uk": "Не вдалося увійти через провайдера",
+        "en": "Could not sign in through the provider"
+    },
+    {
+        "uk": "Вхід через організацію",
+        "en": "Sign-in through the organization"
+    },
+    {
+        "uk": "Обліковий запис Вашої організації, яким Ви входите замість пароля КОД.",
+        "en": "Your organization's account that you sign in with instead of the ODC password."
+    },
+    {
+        "uk": "Переконайтеся, що знаєте пароль КОД або маєте ключ доступу. Наступний вхід через провайдера під'єднає його знову.",
+        "en": "Make sure you know your ODC password or have a passkey. The next sign-in through the provider links it again."
+    },
+    {
+        "uk": "Від'єднати «{name}»",
+        "en": "Detach “{name}”"
+    }
+]

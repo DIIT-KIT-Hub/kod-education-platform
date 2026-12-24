@@ -234,6 +234,13 @@ internal static class GeneralRateLimits
     private static string? StepOf(HttpContext context)
     {
         var path = context.Request.Path;
+
+        // The one GET of the sign-in that checks something: a provider sends the browser back with it.
+        if (HttpMethods.IsGet(context.Request.Method) && path.StartsWithSegments(Auth + "/sso/callback", StringComparison.OrdinalIgnoreCase))
+        {
+            return "sso";
+        }
+
         if (!HttpMethods.IsPost(context.Request.Method) || path.StartsWithSegments(Auth + "/logout", StringComparison.OrdinalIgnoreCase))
         {
             return null;
@@ -247,6 +254,7 @@ internal static class GeneralRateLimits
                 _ when rest.StartsWithSegments("/login", StringComparison.OrdinalIgnoreCase, out var second) => second.HasValue && second != "/" ? "code" : "password",
                 _ when rest.StartsWithSegments("/session/renewal", StringComparison.OrdinalIgnoreCase) => Renewal,
                 _ when rest.StartsWithSegments("/activation", StringComparison.OrdinalIgnoreCase) => "activation",
+                _ when rest.StartsWithSegments("/sso", StringComparison.OrdinalIgnoreCase) => "sso",
                 _ => "account",
             };
         }

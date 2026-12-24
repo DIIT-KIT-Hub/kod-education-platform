@@ -1,0 +1,31 @@
+/* An address is one long word: it breaks anywhere instead of widening the page. */
+.address {
+    display: block;
+    margin-block-end: var(--ds-space-3);
+    font-family: var(--ds-font-mono);
+    font-size: var(--ds-fs-sm);
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+.providers {
+    display: grid;
+    gap: var(--ds-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2) var(--ds-space-3);
+}
+
+.title {
+    min-width: 0;
+    font-size: var(--ds-fs-lg);
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}

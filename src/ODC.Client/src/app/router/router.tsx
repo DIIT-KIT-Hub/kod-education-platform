@@ -419,6 +419,13 @@ const routes: RouteObject[] = [
                                                 }),
                                             },
                                             {
+                                                path: "sign-in-providers",
+                                                loader: requirePermission(Permissions.administrationAll),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/admin/pages/SignInProvidersPage")).SignInProvidersPage,
+                                                }),
+                                            },
+                                            {
                                                 path: "roles",
                                                 loader: requirePermission(Permissions.rolesManage),
                                                 lazy: async () => ({

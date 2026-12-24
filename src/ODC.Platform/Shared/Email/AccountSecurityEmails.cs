@@ -54,6 +54,24 @@ public static class AccountSecurityEmails
             NotYou));
 
     /// <summary>
+    /// Builds the notice that the account was linked with a provider: whoever signs in there is let in without the password.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <param name="provider">The provider's name.</param>
+    /// <param name="siteUrl">The public address of the cabinet.</param>
+    /// <returns>The e-mail in the user's language.</returns>
+    public static EmailMessage SignInLinked(User user, string provider, string siteUrl)
+        => Notice(
+            user,
+            siteUrl,
+            static () => new NoticeText(
+                Texts.T("До облікового запису КОД під'єднано вхід через провайдера"),
+                Texts.T("Під'єднано вхід через провайдера"),
+                Texts.T("Тепер до Вашого облікового запису можна входити через провайдера організації замість пароля. Код автентифікатора потрібен, як і раніше."),
+                NotYou),
+            () => [new(Texts.T("Провайдер"), provider)]);
+
+    /// <summary>
     /// Builds the notice that a new set of recovery codes was made.
     /// </summary>
     /// <param name="user">The user.</param>

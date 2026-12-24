@@ -35,6 +35,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
     [
         ("Auth", "Вхід і сесія"),
         ("AccountActivation", "Активація облікового запису"),
+        ("SignInProviders", "Постачальники входу"),
         ("Dashboard", "Головна"),
         ("Documents", "Документи"),
         ("DocumentTypes", "Види документів"),
