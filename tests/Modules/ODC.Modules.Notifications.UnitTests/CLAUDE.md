@@ -15,3 +15,6 @@ dotnet test tests/Modules/ODC.Modules.Notifications.UnitTests -c Lead --no-build
 - only members and admitted guests told of an organization, anybody of the platform's requests and news; the discussion opened reads the notifications
   about its article;
 - the retention of read and unread notifications and its settings, its first round at the start (review R4-Q07).
+- the delivery outside the cabinet (`Delivery/`, on `DeliveryCabinet`: a still clock at noon in Kyiv): the category of every
+  kind and the defaults, the immediate e-mails (who gets one, folding, the limits, a delivery repeated after a crash), the
+  digest (its hour, one a day, another server's claim), the settings, the unsubscribe tokens and an erased account.
