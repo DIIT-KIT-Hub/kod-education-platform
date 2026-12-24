@@ -1,7 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { useLocation } from "react-router";
 import type { NotificationDto } from "@/shared/api/schema";
+import { renewPush } from "@/shared/push/pushDevice";
 import { useLiveEvent } from "@/shared/realtime/live";
 import { toast } from "@/shared/ui/Toast";
 import { applyUnreadCount, notificationKeys, unreadCountQuery } from "@/features/notifications/api/notificationsApi";
@@ -40,6 +42,9 @@ export function NotificationSync() {
 
     useLiveEvent("NotificationReceived", onReceived, () => void queryClient.invalidateQueries({ queryKey: notificationKeys.all }));
     useLiveEvent("NotificationsChanged", (unreadCount: number) => applyUnreadCount(queryClient, unreadCount));
+
+    // A sign-in that ended by itself took the notifications of this browser with it: they come back with the person.
+    useEffect(() => void renewPush(), []);
 
     return null;
 }

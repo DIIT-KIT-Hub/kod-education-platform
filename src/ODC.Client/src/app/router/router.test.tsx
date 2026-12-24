@@ -157,6 +157,7 @@ describe("pages of the cabinet", () => {
         "/requests/new",
         "/requests/4",
         "/notifications",
+        "/notifications/open/5",
         "/profile",
         "/profile/notifications",
         "/profile/security",

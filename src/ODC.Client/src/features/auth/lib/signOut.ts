@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { NavigateFunction } from "react-router";
 import { restoreTheme } from "@/shared/lib/theme";
+import { forgetPush } from "@/shared/push/pushDevice";
 import { disconnectLive } from "@/shared/realtime/live";
 import { forgetSignedOut, identityOf, reloadAuthContext } from "@/shared/session/session";
 import { forgetLocally } from "@/shared/session/signedOut";
@@ -57,6 +58,8 @@ export async function signOut(queryClient: QueryClient, navigate: NavigateFuncti
     let finished = false;
     // Before the request: the server closes the connection with the sign-in, and nobody is to ask it why.
     disconnectLive().catch(() => undefined);
+    // While the sign-in still stands: whoever uses this browser next sees none of the person's notifications.
+    await forgetPush();
     try {
         await authApi.logout();
         // The answer empties the browser's storage.

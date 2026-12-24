@@ -55,6 +55,8 @@ export interface ButtonLinkProps extends CommonProps {
     readonly href?: string;
     /** Downloads the `href` as a file with this name (an empty string keeps the server name). */
     readonly download?: string;
+    /** Opens the `href` in a new tab, which learns nothing of this page. */
+    readonly newTab?: boolean;
 }
 
 /**
@@ -126,7 +128,20 @@ export function Button({
  * @param props The props.
  * @returns The link.
  */
-export function ButtonLink({ to, href, download, variant, size, block, icon, iconEnd, iconOnly, children, className }: ButtonLinkProps) {
+export function ButtonLink({
+    to,
+    href,
+    download,
+    newTab,
+    variant,
+    size,
+    block,
+    icon,
+    iconEnd,
+    iconOnly,
+    children,
+    className,
+}: ButtonLinkProps) {
     const content = (
         <Content icon={icon} iconEnd={iconEnd} iconOnly={iconOnly}>
             {children}
@@ -143,7 +158,7 @@ export function ButtonLink({ to, href, download, variant, size, block, icon, ico
             {content}
         </Link>
     ) : (
-        <a href={href} download={download} {...props}>
+        <a href={href} download={download} {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})} {...props}>
             {content}
         </a>
     );

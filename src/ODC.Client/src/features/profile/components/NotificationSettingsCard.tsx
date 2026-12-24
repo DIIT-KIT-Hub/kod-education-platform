@@ -20,9 +20,10 @@ import { notificationSettingsQuery, profileApi } from "@/features/profile/api/pr
 import styles from "./NotificationSettingsCard.module.css";
 
 /**
- * What the person chooses: the settings without what the server says about the address.
+ * What the person chooses about the e-mails: the settings without what the server says about the address and without the
+ * other channels, which cards of their own change.
  */
-type Choice = Omit<NotificationSettingsDto, "emailConfirmed" | "emailAvailable">;
+type Choice = Omit<NotificationSettingsDto, "emailConfirmed" | "emailAvailable" | "push" | "telegram">;
 
 /**
  * A row of the table: a category, the field of the settings that keeps its choice and what belongs to it.
@@ -126,7 +127,8 @@ export function NotificationSettingsCard({ settings }: { readonly settings: Noti
             await profileApi.notifications(choice);
             // A read under way would bring the former settings back.
             await queryClient.cancelQueries({ queryKey: notificationSettingsQuery.queryKey });
-            queryClient.setQueryData(notificationSettingsQuery.queryKey, { ...settings, ...choice });
+            // The other channels may have been changed meanwhile.
+            queryClient.setQueryData(notificationSettingsQuery.queryKey, (current) => ({ ...settings, ...current, ...choice }));
             setDraft(null);
             toast(t`Налаштування сповіщень збережено`);
         } catch (failure) {

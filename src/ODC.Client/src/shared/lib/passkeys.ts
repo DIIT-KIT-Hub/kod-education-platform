@@ -156,7 +156,7 @@ function fromBase64Url(text: string): Uint8Array<ArrayBuffer> {
  * @param buffer The bytes.
  * @returns The text.
  */
-function toBase64Url(buffer: ArrayBuffer): string {
+export function toBase64Url(buffer: ArrayBuffer): string {
     const binary = Array.from(new Uint8Array(buffer), (byte) => String.fromCharCode(byte)).join("");
     return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
