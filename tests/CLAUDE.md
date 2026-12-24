@@ -54,7 +54,8 @@ answers `IAccountPermissions` from `Db` and `SingleOrganization` runs the work a
 `SqlRecorder` (an EF Core interceptor: the text and transaction isolation of every command a context ran — `new
 DbContextOptionsBuilder<…>(options).AddInterceptors(recorder)` — so a test shows the SQL and counts what a query
 reads), `ChatClient` (the chat slices as short calls), `ScriptedIdentity`, `ScriptedStepUp` (whether the second factor was confirmed lately: yes unless a test says no), `RecordingAudit`, `RealEmailOutbox` (the real outbox, recording what each save of the master writes), `RecordingLogger`, `EndpointParameters` (what an endpoint reads from the request), `ResultAssertions`,
-`PostgresServer` / `PostgresDatabase` (below), `Required`, `TemporaryFolder`, `RealPipeline` (the real
+`PostgresServer` / `PostgresDatabase` (below), `Required`, `TemporaryFolder`, `SoftwareKeyStore` (signing keys opened like those in
+hardware: OpenSSL's `default` provider or the software provider of Windows), `RealPipeline` (the real
 `UseWebPipeline` in Development with a client folder), `ServerAssemblies` (every server assembly and source folder:
 every scan uses it) and `TestTaxNumbers` (valid, unique taxpayer numbers: every person of `TwoOrganizations` has one,
 since nobody signs without it).

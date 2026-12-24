@@ -244,6 +244,35 @@ public sealed class SettingsValidationTests
         Assert.True(several.Validate(null, new JwtOptions { SigningKeyPath = "/etc/odc/jwt.pem" }).Succeeded);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void A_key_in_hardware_takes_the_place_of_the_file(int servers)
+    {
+        SoftwareKeyStore.SkipWithoutSupport();
+        using var store = new SoftwareKeyStore();
+        var validator = new SettingsValidation.JwtSettings(Host("Production"), Options.Create(new OrganizationOptions { Servers = servers }));
+
+        Assert.True(validator.Validate(null, new JwtOptions { HardwareKey = store.Create("P-256") }).Succeeded);
+        Assert.Contains(SoftwareKeyStore.Provider, validator.Validate(null, new JwtOptions { HardwareKey = store.Missing() }).FailureMessage, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("pkcs11", "pkcs11:object=jwt", "/etc/odc/jwt.pem")]
+    [InlineData("pkcs11", "", null)]
+    [InlineData(" ", "pkcs11:object=jwt", null)]
+    [InlineData("pkcs11", "pkcs11:object=jwt?pin-value=246813", null)]
+    public void Two_signing_keys_or_half_of_one_stop_the_start(string provider, string key, string? file)
+    {
+        var several = new SettingsValidation.JwtSettings(Host("Development"), Options.Create(new OrganizationOptions { Servers = 2 }));
+        var options = new JwtOptions { SigningKeyPath = file, HardwareKey = new JwtHardwareKeyOptions { Provider = provider, Key = key } };
+
+        var problem = Assert.Single(several.Validate(null, options).Failures!);
+
+        Assert.Contains("Authentication:Jwt:HardwareKey", problem, StringComparison.Ordinal);
+        Assert.DoesNotContain("246813", problem, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_key_the_tokens_cannot_be_signed_with_stops_the_start()
     {

@@ -17,7 +17,8 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
   is no version stops the start; CI's `runtime-gate.mjs` steps name `RuntimeVersion.Minimum` and `global.json` pins an
   SDK of its band — review R7-W08);
 - the readiness check (`DatabaseHealthCheckTests` on **PostgreSQL**: degraded while the outbox holds dead messages or an
-  e-mail died within the last day — review R4-Y05; `StorageHealthCheckTests`: degraded while the disk is almost full);
+  e-mail died within the last day — review R4-Y05; `StorageHealthCheckTests`: degraded while the disk is almost full;
+  `JwtKeyHealthCheckTests`: degraded while a signing key in hardware makes no signature);
 - a start with wrong settings, as a process of its own: exit 2 and the settings named (`StartRefusalTests`);
 - settings validation (`SettingsValidationTests`: what outside Development stops the start, the first administrator's
   address by the rule of every account — R4-Z03 —, a sender address with a name refused naming `Email:FromName` — R4-X06
