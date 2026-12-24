@@ -822,6 +822,8 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
             new TicketStatusChanged(Guid.NewGuid(), Guid.NewGuid(), TicketStatus.Resolved),
             new GuestsAdmitted(Guid.NewGuid(), [Guid.NewGuid(), Guid.NewGuid()]),
             new NewsCommentPosted(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null),
+            new ChatMessageEdited(Guid.NewGuid(), Guid.NewGuid()),
+            new NewsCommentEdited(Guid.NewGuid(), Guid.NewGuid()),
         ];
         foreach (var sample in samples)
         {

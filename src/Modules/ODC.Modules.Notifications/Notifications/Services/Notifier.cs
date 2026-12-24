@@ -177,16 +177,22 @@ internal sealed partial class Notifier(
     }
 
     /// <inheritdoc />
-    public async Task EraseContentAsync(Guid sourceId, CancellationToken cancellationToken)
+    public Task EraseContentAsync(Guid sourceId, CancellationToken cancellationToken)
+        => RequoteAsync(sourceId, null, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task RequoteAsync(Guid sourceId, string? preview, CancellationToken cancellationToken)
     {
+        // Only those that quote something else, so a second delivery changes and tells nothing.
+        var quotation = Notification.QuotationOf(preview);
         if (organization.Current is null)
         {
-            await ChangeEverywhereAsync(n => n.SourceId == sourceId && n.Preview != null, static (_, quoting) => quoting.ForEach(static n => n.ErasePreview()), cancellationToken);
+            await ChangeEverywhereAsync(n => n.SourceId == sourceId && n.Preview != quotation, (_, quoting) => quoting.ForEach(n => n.Requote(quotation)), cancellationToken);
             return;
         }
 
-        var quoting = await Db.Notifications.Where(n => n.SourceId == sourceId && n.Preview != null).ToListAsync(cancellationToken);
-        quoting.ForEach(static n => n.ErasePreview());
+        var quoting = await Db.Notifications.Where(n => n.SourceId == sourceId && n.Preview != quotation).ToListAsync(cancellationToken);
+        quoting.ForEach(n => n.Requote(quotation));
         await SaveForOwnersAsync(quoting, cancellationToken);
     }
 

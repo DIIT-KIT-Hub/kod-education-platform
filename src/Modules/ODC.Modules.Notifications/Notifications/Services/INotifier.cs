@@ -69,6 +69,16 @@ internal interface INotifier
     Task EraseContentAsync(Guid sourceId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Quotes the present text of an edited chat message or comment in the notifications about it, read ones too, where
+    /// <see cref="EraseContentAsync"/> would erase it. One that tells of a newer message already keeps its text.
+    /// </summary>
+    /// <param name="sourceId">The message or the comment.</param>
+    /// <param name="preview">Its text now; blank or <see langword="null"/> when nothing is left to quote.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when saved.</returns>
+    Task RequoteAsync(Guid sourceId, string? preview, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Erases what the notifications of people quote of something that no longer concerns them, read ones too, in the
     /// organization of the scope.
     /// </summary>

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using ODC.Modules.Communication.Contracts.Events;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
@@ -167,7 +168,8 @@ public sealed class ChatMessage : AuditableEntity
     public IReadOnlyCollection<ChatAttachment> Attachments => _attachments;
 
     /// <summary>
-    /// Replaces the text (the attachments stay).
+    /// Replaces the text (the attachments stay). Another visible text is announced: a notification may quote the former
+    /// one (review R4-C03).
     /// </summary>
     /// <param name="body">The sanitized HTML.</param>
     /// <param name="text">The visible text of <paramref name="body"/>.</param>
@@ -184,8 +186,13 @@ public sealed class ChatMessage : AuditableEntity
             throw new DomainException(Texts.T("Переслане повідомлення не можна змінити."));
         }
 
+        var former = Text;
         SetContent(body, text, _attachments.Count > 0);
         EditedAt = moment;
+        if (!string.Equals(former, Text, StringComparison.Ordinal))
+        {
+            Raise(new ChatMessageEdited(ChatId, Id));
+        }
     }
 
     /// <summary>

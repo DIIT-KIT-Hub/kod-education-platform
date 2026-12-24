@@ -1,3 +1,4 @@
+using ODC.Modules.Communication.Contracts.Events;
 using ODC.Modules.Communication.News.Domain;
 using ODC.SharedKernel.Domain;
 
@@ -50,6 +51,20 @@ public sealed class NewsCommentDomainTests
         var other = new NewsComment(Guid.CreateVersion7(), Author, null, "Інша стаття");
 
         Assert.Throws<DomainException>(() => new NewsComment(Article, Author, other, "Відповідь"));
+    }
+
+    [Fact]
+    public void An_edit_is_announced_without_its_text_and_only_when_the_text_changed()
+    {
+        // Review R4-C03: a notification may quote the former text.
+        var comment = new NewsComment(Article, Author, null, "Було");
+        comment.TakeIntegrationEvents();
+
+        comment.Edit(" Було ", DateTimeOffset.UnixEpoch);
+        Assert.Empty(comment.TakeIntegrationEvents());
+
+        comment.Edit("Стало", DateTimeOffset.UnixEpoch);
+        Assert.Equal(new NewsCommentEdited(Article, comment.Id), Assert.Single(comment.TakeIntegrationEvents()));
     }
 
     [Fact]

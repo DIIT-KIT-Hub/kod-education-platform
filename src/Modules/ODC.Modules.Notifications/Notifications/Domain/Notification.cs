@@ -56,7 +56,7 @@ public sealed class Notification : Entity
         ActorId = actorId;
         EntityId = entityId;
         Subject = Cut(subject, SubjectMaxLength) ?? string.Empty;
-        Preview = Cut(preview, PreviewMaxLength);
+        Preview = QuotationOf(preview);
         Code = Cut(code, CodeMaxLength);
         ArgumentException.ThrowIfNullOrEmpty(link);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(link.Length, LinkMaxLength, nameof(link));
@@ -146,6 +146,13 @@ public sealed class Notification : Entity
     public Guid? SourceId { get; private set; }
 
     /// <summary>
+    /// The part of a text a notification quotes.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>At most <see cref="PreviewMaxLength"/> characters, or <see langword="null"/> when blank.</returns>
+    public static string? QuotationOf(string? text) => Cut(text, PreviewMaxLength);
+
+    /// <summary>
     /// Adds another event to an unread notification (one more message of the same chat).
     /// </summary>
     /// <param name="actorId">Who did it.</param>
@@ -160,10 +167,16 @@ public sealed class Notification : Entity
         SourceId = sourceId;
         ActorId = actorId;
         Subject = Cut(subject, SubjectMaxLength) ?? string.Empty;
-        Preview = Cut(preview, PreviewMaxLength);
+        Preview = QuotationOf(preview);
         Count++;
         CreatedAt = moment;
     }
+
+    /// <summary>
+    /// Quotes the text of its source as it is now: the author changed it.
+    /// </summary>
+    /// <param name="preview">The present text; blank when nothing is left to quote.</param>
+    public void Requote(string? preview) => Preview = QuotationOf(preview);
 
     /// <summary>
     /// Forgets the quoted text: it was deleted, or is no longer meant for the recipient.

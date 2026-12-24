@@ -7,6 +7,7 @@ using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
 using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
 using ODC.Modules.Communication.News.Discussion.Commands.DeleteNewsComment;
+using ODC.Modules.Communication.News.Discussion.Commands.EditNewsComment;
 using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
 using ODC.Modules.Notifications.Contracts.Events;
@@ -158,6 +159,44 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
         Assert.Equal(2, after.Count);
         Assert.All(after, static n => Assert.Null(n.Preview));
         Assert.Contains(_world.NotificationEvents.Changed, c => c.UserId == _world.EmployeeB.Id);
+    }
+
+    [Fact]
+    public async Task An_edited_message_or_comment_is_quoted_as_it_is_now()
+    {
+        // Review R4-C03: the preview kept what the author had taken out of the text.
+        var a = _world.As(_world.EmployeeA);
+        var chat = (await a.Chats.OpenDirectAsync(_world.EmployeeB.Id, CancellationToken.None)).Ok();
+        var secret = (await a.Chats.SendAsync(chat, Text("Пароль 12345"), CancellationToken.None)).Ok();
+        var article = _world.News("Новина");
+        var root = (await _world.As(_world.EmployeeB).SendAsync(new CommentOnNewsCommand(article.Id, null, "Питання"))).Ok();
+        var reply = (await a.SendAsync(new CommentOnNewsCommand(article.Id, root, "Помилкова відповідь"))).Ok();
+
+        Assert.True((await a.Chats.EditAsync(chat, secret.Id, "Пароль надішлю окремо", CancellationToken.None)).IsSuccess);
+        Assert.True((await a.SendAsync(new EditNewsCommentCommand(article.Id, reply, "Правильна відповідь"))).IsSuccess);
+
+        var after = (await _world.As(_world.EmployeeB).SendAsync(new ListNotificationsQuery())).Items;
+        Assert.Equal(["Пароль надішлю окремо", "Правильна відповідь"], after.Select(static n => n.Preview!).Order(StringComparer.Ordinal));
+        Assert.All(after, static n => Assert.Equal(1, n.Count));
+        Assert.Contains(_world.NotificationEvents.Changed, c => c.UserId == _world.EmployeeB.Id);
+
+        // A second delivery finds nothing to change and tells nobody.
+        var told = _world.NotificationEvents.Changed.Count;
+        await a.Get<INotifier>().RequoteAsync(secret.Id, " Пароль надішлю окремо ", TestContext.Current.CancellationToken);
+        Assert.Equal(told, _world.NotificationEvents.Changed.Count);
+    }
+
+    [Fact]
+    public async Task An_older_message_edited_leaves_the_quotation_of_the_newest_one()
+    {
+        var a = _world.As(_world.EmployeeA).Chats;
+        var chat = (await a.OpenDirectAsync(_world.EmployeeB.Id, CancellationToken.None)).Ok();
+        var first = (await a.SendAsync(chat, Text("Перше"), CancellationToken.None)).Ok();
+        (await a.SendAsync(chat, Text("Друге"), CancellationToken.None)).Ok();
+
+        Assert.True((await a.EditAsync(chat, first.Id, "Інше", CancellationToken.None)).IsSuccess);
+
+        Assert.Equal("Друге", Assert.Single((await _world.As(_world.EmployeeB).SendAsync(new ListNotificationsQuery())).Items).Preview);
     }
 
     [Fact]

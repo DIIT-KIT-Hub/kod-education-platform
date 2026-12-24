@@ -113,7 +113,7 @@ public sealed class NewsComment : AuditableEntity
     public bool IsDeleted { get; private set; }
 
     /// <summary>
-    /// Replaces the text.
+    /// Replaces the text. Another text is announced: a notification may quote the former one (review R4-C03).
     /// </summary>
     /// <param name="body">The new text.</param>
     /// <param name="moment">The current moment.</param>
@@ -124,8 +124,13 @@ public sealed class NewsComment : AuditableEntity
             throw new DomainException(Texts.T("Коментар видалено."));
         }
 
+        var former = Body;
         Body = Guard.Text(body, BodyMaxLength, "Коментар");
         EditedAt = moment;
+        if (!string.Equals(former, Body, StringComparison.Ordinal))
+        {
+            Raise(new NewsCommentEdited(ArticleId, Id));
+        }
     }
 
     /// <summary>

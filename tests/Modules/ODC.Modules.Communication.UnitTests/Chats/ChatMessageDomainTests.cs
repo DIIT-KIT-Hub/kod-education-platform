@@ -1,4 +1,5 @@
 using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Contracts.Events;
 using ODC.Modules.Communication.Reactions.Domain;
 using ODC.SharedKernel.Domain;
 
@@ -76,6 +77,19 @@ public sealed class ChatMessageDomainTests
 
         Assert.Equal(("<p>Стало</p>", "Стало", (DateTimeOffset?)Moment), (message.Body, message.Text, message.EditedAt));
         Assert.Throws<DomainException>(() => message.Edit("<p></p>", string.Empty, Moment));
+    }
+
+    [Fact]
+    public void An_edit_is_announced_without_its_text_and_only_when_the_text_changed()
+    {
+        // Review R4-C03: a notification may quote the former text.
+        var message = Text("<p>Пароль 12345</p>", "Пароль 12345");
+
+        message.Edit("<p><b>Пароль 12345</b></p>", " Пароль 12345 ", Moment);
+        Assert.Empty(message.TakeIntegrationEvents());
+
+        message.Edit("<p>Нічого</p>", "Нічого", Moment);
+        Assert.Equal(new ChatMessageEdited(ChatId, message.Id), Assert.Single(message.TakeIntegrationEvents()));
     }
 
     [Fact]

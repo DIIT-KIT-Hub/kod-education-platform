@@ -21,7 +21,7 @@ internal sealed class CommunicationFacts(OrganizationDbContext db, ChatAudience 
     public async Task<ChatMessageFactsDto?> GetChatMessageAsync(Guid chatId, Guid authorId, Guid messageId, CancellationToken cancellationToken)
     {
         var chat = await db.Chats.Where(c => c.Id == chatId).Select(static c => new { c.Title }).FirstOrDefaultAsync(cancellationToken);
-        var text = await db.ChatMessages.Where(m => m.Id == messageId).Select(static m => m.Text).FirstOrDefaultAsync(cancellationToken);
+        var text = await GetChatMessageTextAsync(messageId, cancellationToken);
         if (chat is null || text is null)
         {
             return null;
@@ -40,6 +40,10 @@ internal sealed class CommunicationFacts(OrganizationDbContext db, ChatAudience 
 
         return new ChatMessageFactsDto(title, text, await audience.GetAsync(chatId, cancellationToken));
     }
+
+    /// <inheritdoc />
+    public Task<string?> GetChatMessageTextAsync(Guid messageId, CancellationToken cancellationToken)
+        => db.ChatMessages.Where(m => m.Id == messageId).Select(static m => m.Text).FirstOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ContentCountDto>> CountAsync(CancellationToken cancellationToken)

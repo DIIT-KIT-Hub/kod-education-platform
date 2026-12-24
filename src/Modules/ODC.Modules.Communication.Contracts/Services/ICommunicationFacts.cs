@@ -16,4 +16,12 @@ public interface ICommunicationFacts
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The facts, or <see langword="null"/> when the chat or the message is gone.</returns>
     Task<ChatMessageFactsDto?> GetChatMessageAsync(Guid chatId, Guid authorId, Guid messageId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads the text of a chat message as it is now, for the notifications that quote it.
+    /// </summary>
+    /// <param name="messageId">The message.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The visible text (empty of a deleted message or one of files alone), or <see langword="null"/> when the message is gone.</returns>
+    Task<string?> GetChatMessageTextAsync(Guid messageId, CancellationToken cancellationToken);
 }
