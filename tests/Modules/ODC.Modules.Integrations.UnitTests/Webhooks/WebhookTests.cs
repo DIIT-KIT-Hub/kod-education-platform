@@ -316,6 +316,14 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
         /// <inheritdoc />
         public Task<DocumentCommentFactsDto?> GetCommentAsync(Guid documentId, Guid commentId, CancellationToken cancellationToken)
             => Task.FromResult<DocumentCommentFactsDto?>(null);
+
+        /// <inheritdoc />
+        public Task<DocumentDeadlineFactsDto?> GetDeadlineAsync(Guid documentId, CancellationToken cancellationToken)
+            => Task.FromResult<DocumentDeadlineFactsDto?>(null);
+
+        /// <inheritdoc />
+        public Task<string?> GetDeadlineReasonAsync(Guid documentId, Guid changeId, CancellationToken cancellationToken)
+            => Task.FromResult<string?>(null);
     }
 
     /// <summary>

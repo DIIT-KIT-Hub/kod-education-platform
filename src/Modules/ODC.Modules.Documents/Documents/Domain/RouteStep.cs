@@ -7,4 +7,5 @@ namespace ODC.Modules.Documents.Documents.Domain;
 /// <param name="Role">What is asked of them.</param>
 /// <param name="Stage">The 1-based stage.</param>
 /// <param name="Order">The 1-based position on the whole route.</param>
-internal sealed record RouteStep(Guid UserId, ParticipantRole Role, int Stage, int Order);
+/// <param name="DaysLimit">The limit of the stage in calendar days (<see cref="RouteStage.DaysLimit"/>).</param>
+internal sealed record RouteStep(Guid UserId, ParticipantRole Role, int Stage, int Order, int? DaysLimit = null);

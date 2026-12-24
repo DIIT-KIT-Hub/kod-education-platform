@@ -59,4 +59,9 @@ public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult
     /// Gets the participant filter: the documents whose route names the person (not for guests).
     /// </summary>
     public Guid? ParticipantId { get; init; }
+
+    /// <summary>
+    /// Gets whether to list only the documents that wait for somebody whose deadline has passed.
+    /// </summary>
+    public bool? Overdue { get; init; }
 }

@@ -23,4 +23,21 @@ public interface IDocumentFacts
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The facts, or <see langword="null"/> when the comment or the document is gone.</returns>
     Task<DocumentCommentFactsDto?> GetCommentAsync(Guid documentId, Guid commentId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads whom a document waits for now and by when, for the reminders about it.
+    /// </summary>
+    /// <param name="documentId">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The facts, or <see langword="null"/> when the document is gone.</returns>
+    Task<DocumentDeadlineFactsDto?> GetDeadlineAsync(Guid documentId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads why a deadline was moved.
+    /// </summary>
+    /// <param name="documentId">The document.</param>
+    /// <param name="changeId">The change.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The reason, or <see langword="null"/> when the change is gone with its document.</returns>
+    Task<string?> GetDeadlineReasonAsync(Guid documentId, Guid changeId, CancellationToken cancellationToken);
 }

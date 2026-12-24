@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Comments.Persistence;
+using ODC.Modules.Documents.Documents.Deadlines.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
@@ -94,6 +95,31 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
             .ToList();
         return new DocumentCommentFactsDto(document.RegistrationNumber, document.Title, departures.ContainsKey(author) ? null : author, document.SentTitle, participants);
     }
+
+    /// <inheritdoc />
+    public async Task<DocumentDeadlineFactsDto?> GetDeadlineAsync(Guid documentId, CancellationToken cancellationToken)
+    {
+        var document = await db.Documents.AsNoTracking().Include(static d => d.Signers).FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
+        if (document is null)
+        {
+            return null;
+        }
+
+        // Only who sees the document is reminded of it, like in GetSigningAsync.
+        var departures = await GetDeparturesAsync([document.AuthorId, .. document.Signers.Select(static s => s.UserId)], cancellationToken);
+        var waiting = document.Signers
+            .Where(s => document.IsAwaiting(s.UserId, s.Role) && (!departures.TryGetValue(s.UserId, out var left) || s.AdmittedAt > left))
+            .Select(static s => s.UserId)
+            .ToList();
+        return new DocumentDeadlineFactsDto(document.RegistrationNumber, document.Title, document.AuthorId, !departures.ContainsKey(document.AuthorId), document.CurrentDueAt, waiting);
+    }
+
+    /// <inheritdoc />
+    public Task<string?> GetDeadlineReasonAsync(Guid documentId, Guid changeId, CancellationToken cancellationToken)
+        => db.DocumentDeadlineChanges.AsNoTracking()
+            .Where(c => c.Id == changeId && c.DocumentId == documentId)
+            .Select(static c => c.Reason)
+            .FirstOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ContentCountDto>> CountAsync(CancellationToken cancellationToken)

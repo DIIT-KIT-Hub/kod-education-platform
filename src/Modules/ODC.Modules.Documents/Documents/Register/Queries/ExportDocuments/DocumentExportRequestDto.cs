@@ -22,6 +22,7 @@ namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 /// <param name="Search">A part of the title or the number.</param>
 /// <param name="SortBy">The sort key of the register.</param>
 /// <param name="Descending">Whether the sorting is descending.</param>
+/// <param name="Overdue">Whether to take only the documents whose deadline has passed.</param>
 public sealed record DocumentExportRequestDto(
     [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
     DocumentScope? Scope = null,
@@ -35,7 +36,8 @@ public sealed record DocumentExportRequestDto(
     Guid? ParticipantId = null,
     [Display(Name = "Пошук")][MaxLength(256)] string? Search = null,
     [Display(Name = "Сортування")][MaxLength(32)] string? SortBy = null,
-    bool? Descending = null)
+    bool? Descending = null,
+    bool? Overdue = null)
 {
     /// <summary>
     /// The filters and the sorting as the register takes them.
@@ -55,5 +57,6 @@ public sealed record DocumentExportRequestDto(
         Search = Search,
         SortBy = SortBy,
         Descending = Descending,
+        Overdue = Overdue,
     };
 }

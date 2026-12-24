@@ -84,7 +84,7 @@ internal sealed class GetDocumentForEditHandler(
                     .Where(s => people.ContainsKey(s.UserId))
                     .OrderBy(static s => s.Order)
                     .GroupBy(static s => s.Stage)
-                    .Select(stage => new RouteStageEditDto([.. stage.Select(s => new RouteParticipantEditDto(people[s.UserId], s.Role))])),
+                    .Select(stage => new RouteStageEditDto([.. stage.Select(s => new RouteParticipantEditDto(people[s.UserId], s.Role))], stage.First().DaysLimit)),
             ],
             new DocumentFileInfoDto(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
             [.. document.Signatures.Select(static s => s.UserId).Distinct()]);

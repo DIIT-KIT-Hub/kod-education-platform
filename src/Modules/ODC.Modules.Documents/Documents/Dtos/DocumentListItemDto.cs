@@ -18,6 +18,8 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="AwaitedRole">What the document waits for from the current user now, or <see langword="null"/>.</param>
 /// <param name="AuthorPhotoId">The author's profile photo.</param>
 /// <param name="ArchivedFrom">The state an archived document had, else <see langword="null"/>.</param>
+/// <param name="DueAt">The deadline of those the document waits for now (<see langword="null"/> without one, and once the
+/// document is not on its route).</param>
 public sealed record DocumentListItemDto(
     Guid Id,
     string RegistrationNumber,
@@ -31,4 +33,5 @@ public sealed record DocumentListItemDto(
     int SignersCount,
     ParticipantRole? AwaitedRole,
     Guid? AuthorPhotoId,
-    DocumentStatus? ArchivedFrom);
+    DocumentStatus? ArchivedFrom,
+    DateTimeOffset? DueAt);

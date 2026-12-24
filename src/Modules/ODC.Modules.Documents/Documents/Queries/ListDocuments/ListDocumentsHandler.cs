@@ -53,7 +53,8 @@ internal sealed class ListDocumentsHandler(ICurrentUser currentUser, DocumentReg
                     .Select(static s => (ParticipantRole?)s.Role)
                     .FirstOrDefault(),
                 d.Author.PhotoId,
-                d.ArchivedFrom)),
+                d.ArchivedFrom,
+                d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt))),
             request,
             cancellationToken);
     }

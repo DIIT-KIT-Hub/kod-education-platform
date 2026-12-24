@@ -74,6 +74,7 @@ internal sealed class ExportDocumentsHandler(
                 d.CreatedAt,
                 d.SubmittedAt,
                 d.CompletedAt,
+                DueAt = d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt),
             })
             .ToListAsync(cancellationToken);
         if (documents.Count > MaxRows)
@@ -110,6 +111,7 @@ internal sealed class ExportDocumentsHandler(
             Texts.T("Створено"),
             Texts.T("Надіслано на підписання"),
             Texts.T("Завершено"),
+            Texts.T("Строк"),
             Texts.T("Учасники"),
         ];
         var rows = documents.Select(IReadOnlyList<string?> (d) =>
@@ -123,6 +125,7 @@ internal sealed class ExportDocumentsHandler(
             Moment(d.CreatedAt),
             Moment(d.SubmittedAt),
             Moment(d.CompletedAt),
+            Moment(d.DueAt),
             string.Join("; ", participants[d.Id]),
         ]);
 
@@ -156,6 +159,7 @@ internal sealed class ExportDocumentsHandler(
         Add("підрозділ", filter.UnitId);
         Add("учасник", filter.ParticipantId);
         Add("підписані мною цього місяця", filter.SignedThisMonth == true ? "так" : null);
+        Add("прострочені", filter.Overdue == true ? "так" : null);
         Add("пошук", filter.Search is null ? null : "так");
         return string.Join("; ", parts);
 

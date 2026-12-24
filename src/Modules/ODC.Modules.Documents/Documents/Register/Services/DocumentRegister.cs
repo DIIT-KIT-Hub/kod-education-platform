@@ -99,6 +99,12 @@ internal sealed class DocumentRegister(
             documents = documents.Where(d => (routes.Contains(d.Id) && !withheld.Contains(d.Id)) || (sent.Contains(d.Id) && withheld.Contains(d.Id)));
         }
 
+        if (request.Overdue == true)
+        {
+            var now = timeProvider.GetUtcNow();
+            documents = documents.Where(d => d.Status == DocumentStatus.InSigning && d.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt < now));
+        }
+
         if (request.Search is { } search)
         {
             var pattern = SearchPattern.Containing(search);
@@ -115,9 +121,26 @@ internal sealed class DocumentRegister(
             "title" => documents.OrderByDirection(d => withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title, request.IsDescending),
             "status" => documents.OrderByDirection(static d => d.Status, request.IsDescending),
             "created" => documents.OrderByDirection(static d => d.CreatedAt, request.IsDescending),
+            "due" => ByDeadline(documents, request.IsDescending),
             _ => documents.OrderByDescending(static d => d.CreatedAt),
         }).ThenById();
         return new DocumentRegisterRows(sorted, withheld);
+    }
+
+    /// <summary>
+    /// Sorts the documents by the deadline of those they wait for now. The ones without a deadline come last whatever the
+    /// direction, the newest first.
+    /// </summary>
+    /// <param name="documents">The documents.</param>
+    /// <param name="descending">Whether the latest deadline comes first.</param>
+    /// <returns>The sorted query.</returns>
+    private static IOrderedQueryable<Document> ByDeadline(IQueryable<Document> documents, bool descending)
+    {
+        var dated = documents.OrderBy(static d => d.Signers.Any(static s => s.Status == SignerStatus.Pending && s.DueAt != null) ? 0 : 1);
+        var sorted = descending
+            ? dated.ThenByDescending(static d => d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt))
+            : dated.ThenBy(static d => d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt));
+        return sorted.ThenByDescending(static d => d.CreatedAt);
     }
 
     /// <summary>

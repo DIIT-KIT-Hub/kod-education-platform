@@ -52,6 +52,9 @@ internal sealed class DocumentConfiguration :
         builder.HasIndex(static d => new { d.AuthorId, d.CreatedAt });
         builder.HasIndex(static d => new { d.OrganizationUnitId, d.CreatedAt });
 
+        // The documents finished within a period (the overview).
+        builder.HasIndex(static d => d.CompletedAt);
+
         builder.HasOne(static d => d.Author)
             .WithMany()
             .HasForeignKey(static d => d.AuthorId)
@@ -111,7 +114,11 @@ internal sealed class DocumentConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<SentVersionSigner> builder)
     {
-        builder.ToTable("document_sent_version_signers", static table => table.HasCheckConstraint("ck_document_sent_version_signers_stage", "stage >= 1"));
+        builder.ToTable("document_sent_version_signers", static table =>
+        {
+            table.HasCheckConstraint("ck_document_sent_version_signers_stage", "stage >= 1");
+            table.HasCheckConstraint("ck_document_sent_version_signers_days_limit", "days_limit BETWEEN 1 AND 365");
+        });
         builder.Property(static s => s.Comment).HasMaxLength(DocumentSigner.CommentMaxLength);
         builder.HasIndex(static s => new { s.SentVersionId, s.Order }).IsUnique();
 
@@ -171,10 +178,17 @@ internal sealed class DocumentConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<DocumentSigner> builder)
     {
-        builder.ToTable("document_signers", static table => table.HasCheckConstraint("ck_document_signers_stage", "stage >= 1"));
+        builder.ToTable("document_signers", static table =>
+        {
+            table.HasCheckConstraint("ck_document_signers_stage", "stage >= 1");
+            table.HasCheckConstraint("ck_document_signers_days_limit", "days_limit BETWEEN 1 AND 365");
+        });
         builder.Property(static s => s.Comment).HasMaxLength(DocumentSigner.CommentMaxLength);
         builder.HasIndex(static s => new { s.DocumentId, s.Order }).IsUnique();
         builder.HasIndex(static s => new { s.UserId, s.Status });
+
+        // Whoever is waited for by a deadline: the reminders, the overdue documents of the register and of the overview.
+        builder.HasIndex(static s => s.DueAt).HasFilter("status = 'Pending' AND due_at IS NOT NULL").HasDatabaseName("ix_document_signers_due_at_pending");
 
         builder.HasOne(static s => s.User)
             .WithMany()

@@ -80,16 +80,19 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             CanAcknowledge: mayOpen && document.IsAwaiting(me, ParticipantRole.Acknowledge),
             CanArchive: canManage && document.CanBeArchived,
             CanRestore: canManage && document.Status == DocumentStatus.Archived,
-            CanDelete: canManage && document.CanBeDeleted);
+            CanDelete: canManage && document.CanBeDeleted,
+            CanMoveDeadline: canManage && document.CurrentStage is not null);
 
         var file = sent?.File ?? document.File;
         var route = sent is null
-            ? document.Signers.OrderBy(static s => s.Order).Select(s => (s.Stage, Participant: new DocumentParticipantDto(s.UserId, s.User!.FullName, positions.GetValueOrDefault(s.UserId), s.Role, s.Status, s.DecidedAt, s.Comment, s.User.PhotoId)))
-            : sent.Signers.OrderBy(static s => s.Order).Select(s => (s.Stage, Participant: new DocumentParticipantDto(s.UserId, s.User!.FullName, positions.GetValueOrDefault(s.UserId), s.Role, s.Status, s.DecidedAt, s.Comment, s.User.PhotoId)));
+            ? document.Signers.OrderBy(static s => s.Order).Select(s => (s.Stage, s.DaysLimit, Participant: new DocumentParticipantDto(s.UserId, s.User!.FullName, positions.GetValueOrDefault(s.UserId), s.Role, s.Status, s.DecidedAt, s.Comment, s.User.PhotoId, s.Status == SignerStatus.Pending ? s.WaitingSince : null)))
+            : sent.Signers.OrderBy(static s => s.Order).Select(s => (s.Stage, s.DaysLimit, Participant: new DocumentParticipantDto(s.UserId, s.User!.FullName, positions.GetValueOrDefault(s.UserId), s.Role, s.Status, s.DecidedAt, s.Comment, s.User.PhotoId, null)));
+        var currentStage = sent is null ? document.CurrentStage : null;
+        var dueAt = document.CurrentDueAt;
         var stages = route
-            .GroupBy(static p => p.Stage, static p => p.Participant)
-            .OrderBy(static g => g.Key)
-            .Select(g => new DocumentStageDto(g.Key, sent is null && g.Key == document.CurrentStage, [.. g]))
+            .GroupBy(static p => (p.Stage, p.DaysLimit), static p => p.Participant)
+            .OrderBy(static g => g.Key.Stage)
+            .Select(g => new DocumentStageDto(g.Key.Stage, g.Key.Stage == currentStage, [.. g], g.Key.DaysLimit, g.Key.Stage == currentStage ? dueAt : null))
             .ToList();
 
         // A refusal the correction moved off the route still stands on the route as it was sent: it is not shown twice.

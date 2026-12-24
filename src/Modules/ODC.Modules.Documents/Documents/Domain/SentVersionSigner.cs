@@ -24,6 +24,7 @@ public sealed class SentVersionSigner : Entity
         Status = signer.Status;
         DecidedAt = signer.DecidedAt;
         Comment = signer.Comment;
+        DaysLimit = signer.DaysLimit;
     }
 
     /// <summary>
@@ -78,4 +79,9 @@ public sealed class SentVersionSigner : Entity
     /// </summary>
     [AuditMask]
     public string? Comment { get; private set; }
+
+    /// <summary>
+    /// Gets how many calendar days the stage had, if it had a deadline.
+    /// </summary>
+    public int? DaysLimit { get; private set; }
 }

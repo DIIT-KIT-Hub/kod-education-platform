@@ -12,10 +12,14 @@ namespace ODC.Modules.Documents.Documents.History.Dtos;
 /// <param name="Position">The primary position of the actor, if they hold one here.</param>
 /// <param name="Reason">Why signatures were annulled.</param>
 /// <param name="SignaturesCount">How many signatures were annulled.</param>
+/// <param name="DueAt">The new deadline, when it was moved.</param>
+/// <param name="Note">Why the deadline was moved, in the words of whoever moved it.</param>
 public sealed record DocumentHistoryEventDto(
     DocumentHistoryEventType Type,
     DateTimeOffset Moment,
     UserRefDto? Actor,
     string? Position,
     AnnulmentReason? Reason,
-    int? SignaturesCount);
+    int? SignaturesCount,
+    DateTimeOffset? DueAt,
+    string? Note);

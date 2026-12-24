@@ -22,6 +22,7 @@ public sealed class SavedRouteSigner : Entity
         Role = step.Role;
         Stage = step.Stage;
         Order = step.Order;
+        DaysLimit = step.DaysLimit;
     }
 
     /// <summary>
@@ -55,4 +56,10 @@ public sealed class SavedRouteSigner : Entity
     /// Gets the 1-based position in the route.
     /// </summary>
     public int Order { get; private set; }
+
+    /// <summary>
+    /// Gets how many calendar days the stage gives its participants, if it has a deadline (the rows of one stage hold the
+    /// same number).
+    /// </summary>
+    public int? DaysLimit { get; private set; }
 }

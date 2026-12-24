@@ -40,4 +40,7 @@ public enum DocumentHistoryEventType
 
     /// <summary>It was taken back from the archive.</summary>
     Restored = 11,
+
+    /// <summary>The deadline of the current stage was moved (the reason and the new deadline tell how).</summary>
+    DeadlineMoved = 12,
 }
