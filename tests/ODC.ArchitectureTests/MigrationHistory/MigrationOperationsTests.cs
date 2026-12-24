@@ -132,7 +132,7 @@ public sealed class MigrationOperationsTests
 
     [Fact]
     public void A_value_the_form_does_not_know_is_refused_not_left_out()
-        => Assert.Throws<InvalidOperationException>(static () => Fingerprint(new Sample(static b => b.Sql("SELECT 1").Annotation("x", new Version(1, 0)), static _ => { })));
+        => Assert.Throws<InvalidOperationException>(static () => Fingerprint(new Sample(static b => b.Sql("SELECT 1").Annotation("x", new StringBuilder("1")), static _ => { })));
 
     /// <summary>
     /// Compares the pinned fingerprints with the assembly's.
@@ -326,7 +326,7 @@ public sealed class MigrationOperationsTests
     /// <param name="characters">The text.</param>
     /// <returns>The escaped text.</returns>
     private static string Escaped(string characters)
-        => characters.ReplaceLineEndings("\n")
+        => characters.Replace("\r\n", "\n", StringComparison.Ordinal)
             .Replace("\\", "\\\\", StringComparison.Ordinal)
             .Replace("\"", "\\\"", StringComparison.Ordinal)
             .Replace("\n", "\\n", StringComparison.Ordinal);
