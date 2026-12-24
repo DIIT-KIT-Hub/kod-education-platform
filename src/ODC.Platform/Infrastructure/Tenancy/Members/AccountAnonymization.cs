@@ -116,7 +116,7 @@ public sealed class AccountAnonymization(
         };
         if (confirmed)
         {
-            await SaveAsync(master, user, copies, cancellationToken);
+            await SaveAsync(scope.ServiceProvider, user, copies, cancellationToken);
             try
             {
                 await ledger.RecordAsync([user.Id], cancellationToken);
@@ -148,7 +148,7 @@ public sealed class AccountAnonymization(
             var photo = user.PhotoId;
             user.Anonymize();
             user.SetActive(false);
-            await SaveAccountAsync(master, user, photo, cancellationToken);
+            await SaveAccountAsync(scope.ServiceProvider, user, photo, cancellationToken);
         }
 
         return users.Count;
@@ -175,12 +175,12 @@ public sealed class AccountAnonymization(
     /// Saves the erasure: the copies first, then the account with everything that signs in with it, and last the file of
     /// the photo.
     /// </summary>
-    /// <param name="master">The master database.</param>
+    /// <param name="services">The scope of the master database.</param>
     /// <param name="user">The account (tracked).</param>
     /// <param name="copies">The organizations that have a copy.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private async Task SaveAsync(MasterDbContext master, User user, List<Organization> copies, CancellationToken cancellationToken)
+    private async Task SaveAsync(IServiceProvider services, User user, List<Organization> copies, CancellationToken cancellationToken)
     {
         var photo = user.PhotoId;
         user.Anonymize();
@@ -189,9 +189,9 @@ public sealed class AccountAnonymization(
         {
             if (organization.IsActive)
             {
-                await organizations.RunAsync(organization, async services =>
+                await organizations.RunAsync(organization, async there =>
                 {
-                    var db = services.GetRequiredService<OrganizationDbContext>();
+                    var db = there.GetRequiredService<OrganizationDbContext>();
                     await CopyAsync(db, profile, cancellationToken);
                     db.AuditEntries.Add(EntryOf(user));
                     await db.SaveChangesAsync(cancellationToken);
@@ -207,19 +207,26 @@ public sealed class AccountAnonymization(
             }
         }
 
-        await SaveAccountAsync(master, user, photo, cancellationToken);
+        await SaveAccountAsync(services, user, photo, cancellationToken);
     }
 
     /// <summary>
-    /// Saves the erased account with the removal of everything that signs in with it, and deletes the file of the photo.
+    /// Saves the erased account with the removal of everything that signs in with it and of what the modules keep about it
+    /// (<see cref="IAccountTraces"/>), and deletes the file of the photo.
     /// </summary>
-    /// <param name="master">The master database.</param>
+    /// <param name="services">The scope of the master database.</param>
     /// <param name="user">The account (tracked, erased already).</param>
     /// <param name="photo">The photo it had.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private async Task SaveAccountAsync(MasterDbContext master, User user, Guid? photo, CancellationToken cancellationToken)
+    private async Task SaveAccountAsync(IServiceProvider services, User user, Guid? photo, CancellationToken cancellationToken)
     {
+        var master = services.GetRequiredService<MasterDbContext>();
+        foreach (var module in services.GetServices<IAccountTraces>())
+        {
+            await module.ForgetAsync(user.Id, cancellationToken);
+        }
+
         master.UserTokens.RemoveRange(await master.UserTokens.Where(t => t.UserId == user.Id).ToListAsync(cancellationToken));
         master.UserLogins.RemoveRange(await master.UserLogins.Where(l => l.UserId == user.Id).ToListAsync(cancellationToken));
         master.Passkeys.RemoveRange(await master.Passkeys.Where(p => p.UserId == user.Id).ToListAsync(cancellationToken));

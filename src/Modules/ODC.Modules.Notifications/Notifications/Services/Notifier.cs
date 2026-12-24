@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Notifications.Delivery.Domain;
+using ODC.Modules.Notifications.Delivery.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Persistence;
@@ -321,6 +323,7 @@ internal sealed partial class Notifier(
         var actor = draft.ActorId is { } actorId && await Db.Members.AnyAsync(m => m.Id == actorId, cancellationToken) ? draft.ActorId : null;
         var moment = timeProvider.GetUtcNow();
         var changed = new List<Guid>();
+        var created = new List<Notification>();
         foreach (var user in users)
         {
             if (collected.Find(n => n.UserId == user) is { } existing)
@@ -334,19 +337,29 @@ internal sealed partial class Notifier(
             var notification = new Notification(user, draft.Kind, actor, draft.EntityId, draft.Subject, draft.Preview, draft.Code, draft.Link, moment, origin, draft.SourceId);
             Db.Notifications.Add(notification);
             touched.Add(notification);
+            created.Add(notification);
             changed.Add(notification.Id);
         }
 
+        // What also goes outside the cabinet is saved with the notifications and delivered in the background; one that only
+        // repeats told its person already.
+        Db.Set<NotificationDelivery>().AddRange(await services.GetRequiredService<DeliveryPlanner>().PlanAsync(created, cancellationToken));
         await Db.SaveChangesAsync(cancellationToken);
         return changed;
     }
 
     /// <summary>
-    /// Drops the notifications a failed call added or changed, and nothing else of the context.
+    /// Drops the notifications a failed call added or changed with their deliveries, and nothing else of the context.
     /// </summary>
     /// <param name="touched">The notifications.</param>
     private void Forget(List<Notification> touched)
     {
+        var ids = touched.Select(static n => n.Id).ToHashSet();
+        foreach (var delivery in Db.ChangeTracker.Entries<NotificationDelivery>().Where(e => ids.Contains(e.Entity.NotificationId)).ToList())
+        {
+            delivery.State = EntityState.Detached;
+        }
+
         foreach (var notification in touched)
         {
             Db.Entry(notification).State = EntityState.Detached;

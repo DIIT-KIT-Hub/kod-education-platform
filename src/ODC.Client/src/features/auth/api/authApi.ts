@@ -25,6 +25,12 @@ async function authenticatorKey(signal?: AbortSignal): Promise<AuthenticatorSetu
  * The calls of the sign-in flow and the account pages.
  */
 export const authApi = {
+    /**
+     * Stops the e-mails an unsubscribe link was made for; the token is the only right it uses.
+     * @param token The token of the link.
+     * @returns What was stopped.
+     */
+    unsubscribe: (token: string) => unwrap(api.POST("/api/v1/notifications/unsubscribe", { params: { query: { Token: token } } })),
     login: (email: string, password: string, rememberMe: boolean) =>
         unwrap(api.POST("/api/v1/auth/login", { body: { email, password, rememberMe } })),
     pending: (signal?: AbortSignal) => unwrap(api.GET("/api/v1/auth/login/pending", { signal })),

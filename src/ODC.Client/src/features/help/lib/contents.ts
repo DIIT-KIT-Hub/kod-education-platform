@@ -457,6 +457,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 summary: msg({ message: "Як прочитати, позначити прочитаними та видалити сповіщення.", context: "help" }),
                 permissions: [],
             },
+            {
+                id: "notifications-email",
+                title: msg({ message: "Листи про сповіщення", context: "help" }),
+                summary: msg({ message: "Які сповіщення надходять на пошту, коли саме та як від них відмовитися.", context: "help" }),
+                permissions: [],
+            },
         ],
     },
     {

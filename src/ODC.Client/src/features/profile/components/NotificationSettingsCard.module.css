@@ -1,0 +1,70 @@
+/* A row per category, a column per choice: the choices keep one width, the names take the rest and wrap. */
+.table {
+    width: 100%;
+    max-width: 48rem;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.table th,
+.table td {
+    padding: var(--ds-space-2) var(--ds-space-1);
+    border-bottom: 1px solid var(--ds-color-border);
+    text-align: center;
+    vertical-align: middle;
+}
+
+.table thead th {
+    width: 4.25rem;
+    border-bottom-color: var(--ds-color-text);
+    font-size: var(--ds-fs-xs);
+    font-weight: 700;
+    line-height: 1.25;
+    vertical-align: bottom;
+}
+
+.table thead th:first-child {
+    width: auto;
+}
+
+.table th:first-child {
+    padding-left: 0;
+    text-align: left;
+}
+
+.table tbody th {
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.table small {
+    display: block;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+    font-weight: 500;
+}
+
+/* The whole cell is the target of the pointer, not the circle alone. */
+.table .choice {
+    display: flex;
+    gap: 0;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+}
+
+.hour {
+    max-width: 24rem;
+}
+
+@media (min-width: 768px) {
+    .table th,
+    .table td {
+        padding: var(--ds-space-2) var(--ds-space-3);
+    }
+
+    .table thead th {
+        width: 8rem;
+        font-size: var(--ds-fs-sm);
+    }
+}

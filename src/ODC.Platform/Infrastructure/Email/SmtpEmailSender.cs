@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
 using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
@@ -151,6 +152,16 @@ internal sealed partial class SmtpEmailSender(
 
         // RFC 3834: an automatic message, so mail programs do not send out-of-office answers to it.
         mime.Headers.Add("Auto-Submitted", "auto-generated");
+        if (message.UnsubscribeUrl is { } url && Uri.TryCreate(url, UriKind.Absolute, out var unsubscribe))
+        {
+            // RFC 2369 and RFC 8058: the mail program's own "unsubscribe" posts to the address. Written as it is: folded in
+            // the middle of its token, some programs would read another address.
+            var list = new Header("List-Unsubscribe", string.Empty);
+            list.SetRawValue(Encoding.ASCII.GetBytes($" <{unsubscribe.AbsoluteUri}>\r\n"));
+            mime.Headers.Add(list);
+            mime.Headers.Add("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+        }
+
         mime.Body = new BodyBuilder { HtmlBody = message.Html, TextBody = message.Text }.ToMessageBody();
         return mime;
     }

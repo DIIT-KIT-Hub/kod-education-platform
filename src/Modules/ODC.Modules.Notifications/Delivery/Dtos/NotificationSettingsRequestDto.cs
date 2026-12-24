@@ -1,0 +1,42 @@
+using System.ComponentModel.DataAnnotations;
+using ODC.Modules.Notifications.Delivery.Domain;
+
+namespace ODC.Modules.Notifications.Delivery.Dtos;
+
+/// <summary>
+/// The new settings, all of them.
+/// </summary>
+/// <param name="EmailEnabled">Whether e-mails about notifications are sent (the master switch).</param>
+/// <param name="DigestHour">The hour of the digest, 0 to 23 in Kyiv.</param>
+/// <param name="DocumentsAction">Documents that wait for the person.</param>
+/// <param name="DocumentsProgress">What happens to the person's documents.</param>
+/// <param name="Chats">New messages.</param>
+/// <param name="News">Answers under the news.</param>
+/// <param name="Requests">Requests to the support.</param>
+public sealed record NotificationSettingsRequestDto(
+    [Display(Name = "Листи про сповіщення"), Required] bool? EmailEnabled,
+    [Display(Name = "Година зведення"), Required, Range(0, 23)] int? DigestHour,
+    [Display(Name = "Документи, що чекають на Вас"), Required] DeliveryMode? DocumentsAction,
+    [Display(Name = "Перебіг Ваших документів"), Required] DeliveryMode? DocumentsProgress,
+    [Display(Name = "Чати"), Required] DeliveryMode? Chats,
+    [Display(Name = "Відповіді в новинах"), Required] DeliveryMode? News,
+    [Display(Name = "Звернення до підтримки"), Required] DeliveryMode? Requests)
+{
+    /// <summary>
+    /// The preferences the settings stand for.
+    /// </summary>
+    /// <returns>The preferences.</returns>
+    internal DeliveryPreferences ToPreferences() => new()
+    {
+        EmailEnabled = EmailEnabled ?? DeliveryPreferences.Default.EmailEnabled,
+        DigestHour = DigestHour ?? DeliveryPreferences.DefaultDigestHour,
+        Email = new Dictionary<NotificationCategory, DeliveryMode>
+        {
+            [NotificationCategory.DocumentsAction] = DocumentsAction ?? DeliveryPreferences.DefaultModeOf(NotificationCategory.DocumentsAction),
+            [NotificationCategory.DocumentsProgress] = DocumentsProgress ?? DeliveryPreferences.DefaultModeOf(NotificationCategory.DocumentsProgress),
+            [NotificationCategory.Chats] = Chats ?? DeliveryPreferences.DefaultModeOf(NotificationCategory.Chats),
+            [NotificationCategory.News] = News ?? DeliveryPreferences.DefaultModeOf(NotificationCategory.News),
+            [NotificationCategory.Requests] = Requests ?? DeliveryPreferences.DefaultModeOf(NotificationCategory.Requests),
+        },
+    };
+}

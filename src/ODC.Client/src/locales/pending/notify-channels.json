@@ -1,0 +1,198 @@
+[
+    {
+        "uk": "Документи, що чекають на Вас",
+        "en": "Documents waiting for you"
+    },
+    {
+        "uk": "Перебіг Ваших документів",
+        "en": "Progress of your documents"
+    },
+    {
+        "uk": "Відповіді в новинах",
+        "en": "Replies in the news"
+    },
+    {
+        "uk": "Налаштування сповіщень змінено",
+        "en": "Notification settings changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Листи про сповіщення вимкнено за посиланням",
+        "en": "E-mails about notifications turned off by a link",
+        "context": "audit"
+    },
+    {
+        "uk": "Налаштування сповіщень",
+        "en": "Notification settings",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Надсилання сповіщень",
+        "en": "Delivery of notifications",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Листи про сповіщення",
+        "en": "E-mails about notifications",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Година зведення",
+        "en": "Hour of the digest",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Налаштування сповіщень",
+        "en": "Notification settings"
+    },
+    {
+        "uk": "Про що надсилати Вам листи й коли.",
+        "en": "What to send you e-mails about, and when."
+    },
+    {
+        "uk": "Не вдалося завантажити налаштування",
+        "en": "The settings could not be loaded"
+    },
+    {
+        "uk": "Спробуйте ще раз.",
+        "en": "Please try again."
+    },
+    {
+        "uk": "Настала Ваша черга підписати",
+        "en": "It is your turn to sign"
+    },
+    {
+        "uk": "Ваш документ підписали або відхилили",
+        "en": "Your document was signed or declined"
+    },
+    {
+        "uk": "Нові повідомлення, без їхнього тексту",
+        "en": "New messages, without their text"
+    },
+    {
+        "uk": "Відповіді на Ваші коментарі",
+        "en": "Replies to your comments"
+    },
+    {
+        "uk": "Відповіді, статус, призначення виконавця",
+        "en": "Replies, status, assignment"
+    },
+    {
+        "uk": "Не надсилати",
+        "en": "Don't send"
+    },
+    {
+        "uk": "Одразу",
+        "en": "Immediately"
+    },
+    {
+        "uk": "У зведенні",
+        "en": "In the digest"
+    },
+    {
+        "uk": "Налаштування сповіщень збережено",
+        "en": "Notification settings saved"
+    },
+    {
+        "uk": "Не вдалося зберегти налаштування сповіщень.",
+        "en": "The notification settings could not be saved."
+    },
+    {
+        "uk": "Кабінет зараз не надсилає листів",
+        "en": "The cabinet sends no e-mails at the moment"
+    },
+    {
+        "uk": "Надсилання листів на сервері не налаштовано. Ваш вибір збережеться й почне діяти, щойно його увімкнуть.",
+        "en": "Sending e-mails is not set up on the server. Your choice is kept and takes effect as soon as it is turned on."
+    },
+    {
+        "uk": "Підтвердьте електронну пошту",
+        "en": "Confirm your e-mail address"
+    },
+    {
+        "uk": "Листи про сповіщення надходять лише на підтверджену адресу. Отримайте код підтвердження в профілі.",
+        "en": "E-mails about notifications are sent only to a confirmed address. Get a confirmation code in your profile."
+    },
+    {
+        "uk": "Перейти до профілю",
+        "en": "Go to the profile"
+    },
+    {
+        "uk": "Листи про сповіщення",
+        "en": "E-mails about notifications"
+    },
+    {
+        "uk": "Усі сповіщення й далі з'являтимуться в кабінеті, хоч би що Ви обрали тут.",
+        "en": "Every notification still appears in the cabinet, whatever you choose here."
+    },
+    {
+        "uk": "Вимкніть, щоб не отримувати жодного листа про сповіщення.",
+        "en": "Turn it off to get no e-mails about notifications at all."
+    },
+    {
+        "uk": "Надсилати листи про сповіщення",
+        "en": "Send e-mails about notifications"
+    },
+    {
+        "uk": "Коли надсилати листи про кожен вид сповіщень",
+        "en": "When to send e-mails about every kind of notification"
+    },
+    {
+        "uk": "Вид сповіщень",
+        "en": "Kind of notification"
+    },
+    {
+        "uk": "Година зведення",
+        "en": "Hour of the digest"
+    },
+    {
+        "uk": "За київським часом. Зведення — один лист на день із непрочитаними сповіщеннями; якщо нових немає, лист не надходить.",
+        "en": "Kyiv time. The digest is one e-mail a day with the unread notifications; when there are no new ones, no e-mail comes."
+    },
+    {
+        "uk": "Не вдалося вимкнути листи. Спробуйте ще раз.",
+        "en": "The e-mails could not be turned off. Please try again."
+    },
+    {
+        "uk": "Листи вимкнено",
+        "en": "The e-mails are turned off"
+    },
+    {
+        "uk": "Листи про сповіщення «{category}» більше не надходитимуть. У кабінеті ці сповіщення залишаться.",
+        "en": "E-mails about notifications of the kind “{category}” will no longer come. The notifications stay in the cabinet."
+    },
+    {
+        "uk": "Листи про сповіщення більше не надходитимуть. У кабінеті сповіщення залишаться.",
+        "en": "E-mails about notifications will no longer come. The notifications stay in the cabinet."
+    },
+    {
+        "uk": "Посилання неповне",
+        "en": "The link is incomplete"
+    },
+    {
+        "uk": "Відкрийте посилання з листа ще раз або змініть налаштування сповіщень у профілі.",
+        "en": "Open the link in the e-mail again, or change the notification settings in your profile."
+    },
+    {
+        "uk": "Вимкнути листи про сповіщення?",
+        "en": "Turn off e-mails about notifications?"
+    },
+    {
+        "uk": "Кабінет перестане надсилати листи, від яких відписує це посилання. Листи про безпеку облікового запису надходитимуть і далі.",
+        "en": "The cabinet will stop sending the e-mails this link unsubscribes from. E-mails about the security of your account will still come."
+    },
+    {
+        "uk": "Вимкнути листи",
+        "en": "Turn the e-mails off"
+    },
+    {
+        "uk": "Листи про сповіщення",
+        "en": "E-mails about notifications",
+        "context": "help"
+    },
+    {
+        "uk": "Які сповіщення надходять на пошту, коли саме та як від них відмовитися.",
+        "en": "Which notifications come by e-mail, when, and how to stop them.",
+        "context": "help"
+    }
+]
