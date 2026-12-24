@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { twoSums } from "@/test/pdfViewerFiles";
 import { maxPages, openPdf, PdfError } from "./pdfDocument";
 
 /** A form field, as pdf.js describes it. */
@@ -182,6 +183,17 @@ describe("openPdf", () => {
             );
 
         expect(await openPdf(new ArrayBuffer(1), new AbortController().signal)).toMatchObject({ scripted: true, dynamicForm: true });
+    });
+
+    it("says that other programs may show a file differently when the cabinet's own reader refuses its structure", async () => {
+        const damaged = twoSums(true);
+        const whole = twoSums(false);
+        const { signal } = new AbortController();
+
+        expect((await openPdf(damaged.buffer, signal)).doubtful).toBe(true);
+        expect((await openPdf(whole.buffer, signal)).doubtful).toBe(false);
+        // The bytes are still the caller's: they are signed after they were read.
+        expect(damaged).toEqual(twoSums(true));
     });
 
     it("opens a file whose description and one page cannot be read, that page as large as the one before it", async () => {

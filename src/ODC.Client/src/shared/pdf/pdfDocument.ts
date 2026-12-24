@@ -1,5 +1,6 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import type { PDFObjects } from "pdfjs-dist/types/src/display/pdf_objects";
+import { readsAlike } from "./pdfAgreement";
 
 /**
  * Why a file cannot be shown: its bytes are not the registered ones (`changed`), it needs a password, it cannot be read
@@ -54,6 +55,11 @@ export interface PdfDocument {
     readonly scripted: boolean;
     /** Whether the file is an XFA form, whose content only some programs build. */
     readonly dynamicForm: boolean;
+    /**
+     * Whether nothing vouches that other programs read the same document in the file (`readsAlike`): its structure is
+     * damaged, encrypted or beyond what the cabinet checks.
+     */
+    readonly doubtful: boolean;
     /**
      * Draws a page.
      * @param number The page number, from 1.
@@ -118,7 +124,9 @@ const noView = 32;
  *
  * Left to itself, pdf.js skips what it cannot read and says nothing, but a signer must know of it. So the file is read
  * strictly (`stopAtErrors`), and a page that fails so, or lacks something (`isComplete`), is drawn once more from a
- * tolerant reading, which shows what can be shown, and is reported as incomplete.
+ * tolerant reading, which shows what can be shown, and is reported as incomplete. Neither does pdf.js tell that it
+ * rebuilt a damaged file, and may show another document than the programs others open it with: the structure is read by
+ * the cabinet's strict reader too, once per file, and a file that one refuses is reported as doubtful (review R6-C01).
  * @param bytes The file; the caller keeps its bytes (the worker gets a copy).
  * @param signal Closes the file: its worker is stopped and its memory is given back.
  * @returns The open file.
@@ -168,10 +176,11 @@ export async function openPdf(bytes: ArrayBuffer, signal: AbortSignal): Promise<
         throw new PdfError("long");
     }
 
-    const [pages, scripted, dynamicForm] = await Promise.race([
-        Promise.all([sizesOf(file), file.hasJSActions().catch(() => false), isDynamicForm(file)]),
+    const [pages, scripted, dynamicForm, alike] = await Promise.race([
+        Promise.all([sizesOf(file), file.hasJSActions().catch(() => false), isDynamicForm(file), readsAlike(new Uint8Array(bytes))]),
         died,
     ]);
+    signal.throwIfAborted();
 
     /** The pages the strict reading did not draw whole. */
     const damaged = new Set<number>();
@@ -190,7 +199,13 @@ export async function openPdf(bytes: ArrayBuffer, signal: AbortSignal): Promise<
         tolerant ??= read(false);
         return { ...(await drawPage(pdfjs, await tolerant, number, width, stop)), complete: false };
     };
-    return { pages, scripted, dynamicForm, draw: (number, width, stop) => Promise.race([draw(number, width, stop), died]) };
+    return {
+        pages,
+        scripted,
+        dynamicForm,
+        doubtful: !alike,
+        draw: (number, width, stop) => Promise.race([draw(number, width, stop), died]),
+    };
 }
 
 /**

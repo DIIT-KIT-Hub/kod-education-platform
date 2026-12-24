@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { accounts, callApi } from "./support/accounts";
 import { expect, signInPage, test } from "./support/fixtures";
-import { damagedPdf, readingField, readingPages, readingPdf } from "./support/pdf";
+import { damagedPdf, readingField, readingPages, readingPdf, twoSumsPdf } from "./support/pdf";
 import { expectPlace, placeOf } from "./support/places";
 
 /**
@@ -351,6 +351,34 @@ test.describe.serial("documents", () => {
         await viewer.getByRole("button", { name: "Наступна сторінка" }).click();
         await expect(viewer.getByText("Last page")).toBeVisible();
         await expect(viewer.getByRole("alert")).toContainText("Сторінки: 2.");
+    });
+
+    test("the viewer warns of a file that other programs show with another sum, and not of its control", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.clerk);
+        for (const [name, damaged, shown] of [
+            ["Дві суми", true, "Pay 100 UAH"],
+            ["Одна сума", false, "Pay 900 UAH"],
+        ] as const) {
+            await test.step(name, async () => {
+                const sums = `E2E ${name} ${suffix}`;
+                await createDocument(page, {
+                    title: sums,
+                    signers: [accounts.director],
+                    submit: false,
+                    parallel: false,
+                    content: twoSumsPdf(damaged),
+                });
+                await page.getByRole("button", { name: "Переглянути" }).click();
+                const viewer = page.getByRole("dialog", { name: `${sums}.pdf` });
+                await expect(viewer.getByText(shown)).toBeVisible();
+
+                const warning = viewer.getByRole("alert");
+                await (damaged
+                    ? expect(warning).toContainText("інші програми можуть показати його інакше")
+                    : expect(warning).toBeHidden());
+            });
+        }
     });
 
     test("the head of finance rejects it with a reason and the clerk sees it", async ({ page, pageAs, problems }) => {

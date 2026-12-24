@@ -261,6 +261,11 @@ export function PdfViewer({ fileName, load, downloadUrl }: PdfViewerProps) {
             <p className={layout.visuallyHidden} aria-live="polite">
                 {announcement}
             </p>
+            {file?.doubtful && (
+                <Alert tone="danger">
+                    {t`Кабінет не зміг перевірити будову цього файлу, тому інші програми можуть показати його інакше. Перед підписанням завантажте файл і прочитайте його в іншій програмі.`}
+                </Alert>
+            )}
             {file?.scripted && (
                 <Alert>{t`У файлі є сценарії. Кабінет їх не виконує, тому в іншій програмі файл може виглядати інакше.`}</Alert>
             )}

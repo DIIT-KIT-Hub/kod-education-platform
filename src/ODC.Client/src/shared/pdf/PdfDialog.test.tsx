@@ -51,6 +51,7 @@ function makeFile(count: number, overrides: Partial<PdfDocument> = {}): PdfDocum
         pages: Array.from({ length: count }, () => ({ width: 600, height: 800 })),
         scripted: false,
         dynamicForm: false,
+        doubtful: false,
         draw: (number, width, signal) => {
             drawings.push([number, width, signal]);
             return Promise.resolve(drawn(`Текст сторінки ${number}`));
@@ -287,6 +288,23 @@ describe("PdfDialog", () => {
 
         expect(await screen.findByText(/У файлі є сценарії. Кабінет їх не виконує/)).toBeInTheDocument();
         expect(screen.getByText(/динамічну форму \(XFA\)/)).toBeInTheDocument();
+    });
+
+    it("warns before signing of a file other programs may show differently, and still shows its pages", async () => {
+        show(makeFile(1, { doubtful: true }));
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(/інші програми можуть показати його інакше\. Перед підписанням/);
+        await report(true, 1);
+        expect(await screen.findByText("Текст сторінки 1")).toBeInTheDocument();
+    });
+
+    it("warns of nothing in a plain file", async () => {
+        show(makeFile(1));
+        await report(true, 1);
+
+        expect(await screen.findByText("Текст сторінки 1")).toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByText(/сценарії/)).not.toBeInTheDocument();
     });
 
     it.each<[PdfProblem, RegExp]>([

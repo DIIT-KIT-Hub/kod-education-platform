@@ -63,6 +63,30 @@ export function damagedPdf(): Buffer {
 }
 
 /**
+ * A PDF that holds two sums (review R6-C01): its cross-reference names the page with "Pay 900 UAH", and the raw bytes hold
+ * another definition of the same content with "Pay 100 UAH" after it. The twin of `twoSums` in `src/test/pdfViewerFiles.ts`,
+ * whose module belongs to Vitest.
+ * @param damaged Whether object 0 is listed in use: pdf.js then rebuilds the file from its raw bytes and shows 100, while
+ * other programs show 900. Else every program shows 900.
+ * @returns The file.
+ */
+export function twoSumsPdf(damaged: boolean): Buffer {
+    const content = (sum: string) => {
+        const text = `BT /F1 24 Tf 60 700 Td (${sum}) Tj ET`;
+        return `<< /Length ${text.length} >>\nstream\n${text}\nendstream`;
+    };
+    const file = writePdf([
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 5 0 R /Resources << /Font << /F1 4 0 R >> >> >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        // The hidden object ends with the `endobj` that writePdf adds; the cross-reference lists only the first of the two.
+        `${content("Pay 900 UAH")}\nendobj\n5 0 obj\n${content("Pay 100 UAH")}`,
+    ]).toString("latin1");
+    return Buffer.from(damaged ? file.replace("0000000000 65535 f ", "0000000009 00000 n ") : file, "latin1");
+}
+
+/**
  * A PDF to read in the cabinet: twelve A4 pages ("Page 3 of 12" and the mark on each); a script that shows an alert as the
  * file opens; and on the first page a form field with a Ukrainian value but without a drawn appearance, which the reader must
  * see too (its font has no Cyrillic letters).
