@@ -1,0 +1,91 @@
+# The cabinet in a container on a server (docs/CONTAINERS.md; everything else: docs/DEPLOYMENT.md). A file of its own, not
+# an addition to compose.yaml: nothing of the trial may get in here. PostgreSQL and the proxy are not in it — the database
+# is a server of its own reached over verified TLS, the proxy is the host's nginx with deploy/nginx/odc.conf as it is.
+#
+#   docker compose -f compose.production.yaml run --rm odc migrate
+#   docker compose -f compose.production.yaml up --detach --wait
+#
+# Required, in a file .env beside this one: ODC_IMAGE (the image with its digest) and ODC_HOST (the name of the site).
+# On the host, owned by UID 1654 (the account inside the image) with the mode 0400:
+#   /etc/odc/credentials/        ConnectionStrings__Database, ConnectionStrings__Administration,
+#                                DataProtection__CertificatePassword, Email__Password: one value in each file
+#   /etc/odc/                    dataprotection.pfx, jwt-signing-key.pem, postgres-ca.pem, appsettings.Production.json
+# and, owned by UID 1654 with the mode 0700, three folders, the backups on another disk or a network storage:
+#   /var/lib/odc, /var/backups/odc, /var/log/odc
+name: odc
+
+services:
+  odc:
+    image: ${ODC_IMAGE:?name the image, with its digest}
+    platform: linux/amd64
+    environment:
+      CREDENTIALS_DIRECTORY: /run/secrets
+      ODC_HEALTH_HOST: ${ODC_HOST:?name the site}
+      DataProtection__CertificatePath: /etc/odc/dataprotection.pfx
+      Authentication__Jwt__SigningKeyPath: /etc/odc/jwt-signing-key.pem
+      # The host's nginx comes from the gateway of this network.
+      ReverseProxy__KnownProxies__0: ${ODC_NETWORK:-172.30.88}.1
+    secrets:
+      - ConnectionStrings__Database
+      - ConnectionStrings__Administration
+      - DataProtection__CertificatePassword
+      - Email__Password
+      - source: dataprotection_certificate
+        target: /etc/odc/dataprotection.pfx
+      - source: jwt_signing_key
+        target: /etc/odc/jwt-signing-key.pem
+      - source: postgres_ca
+        target: /etc/odc/postgres-ca.pem
+    volumes:
+      - type: bind
+        source: /etc/odc/appsettings.Production.json
+        target: /app/appsettings.Production.json
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: /var/lib/odc
+        target: /var/lib/odc
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${ODC_BACKUPS:-/var/backups/odc}
+        target: /var/backups/odc
+        bind: { create_host_path: false }
+      - type: bind
+        source: /var/log/odc
+        target: /var/log/odc
+        bind: { create_host_path: false }
+    # Uploads wait here. It counts towards the memory limit.
+    tmpfs: ["/tmp:mode=1777,size=1g"]
+    ports:
+      # For the host's nginx alone. Docker's own firewall rules pass by ufw: never publish this port on another address.
+      - "127.0.0.1:5000:8080"
+    networks: [cabinet]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # The commands of the operator (docker compose run) have the same limits.
+    mem_limit: ${ODC_MEMORY:-4g}
+    pids_limit: 1024
+    ulimits: { core: 0, nofile: 65536 }
+    logging:
+      driver: json-file
+      options: { max-size: 50m, max-file: "10" }
+    stop_grace_period: 60s
+    # Unlike systemd, Docker cannot leave exit code 2 (refused settings) alone: it tries again with growing pauses.
+    restart: unless-stopped
+
+networks:
+  cabinet:
+    ipam:
+      config:
+        - subnet: ${ODC_NETWORK:-172.30.88}.0/24
+          gateway: ${ODC_NETWORK:-172.30.88}.1
+
+secrets:
+  ConnectionStrings__Database: { file: /etc/odc/credentials/ConnectionStrings__Database }
+  ConnectionStrings__Administration: { file: /etc/odc/credentials/ConnectionStrings__Administration }
+  DataProtection__CertificatePassword: { file: /etc/odc/credentials/DataProtection__CertificatePassword }
+  Email__Password: { file: /etc/odc/credentials/Email__Password }
+  dataprotection_certificate: { file: /etc/odc/dataprotection.pfx }
+  jwt_signing_key: { file: /etc/odc/jwt-signing-key.pem }
+  postgres_ca: { file: /etc/odc/postgres-ca.pem }

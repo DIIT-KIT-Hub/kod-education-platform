@@ -1,0 +1,40 @@
+# What a build of deploy/container/Dockerfile may see: only what is named here, so a new folder — or somebody's secret
+# beside the sources — stays out until it is added on purpose.
+*
+!LICENSE
+!THIRD-PARTY-NOTICES.md
+!licenses
+!global.json
+!nuget.config
+!.editorconfig
+!Directory.Build.props
+!Directory.Packages.props
+!src
+!deploy
+deploy/*
+!deploy/container
+deploy/container/*
+!deploy/container/healthcheck.sh
+
+# Results of builds, tests and runs on the machine: the image builds its own.
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/coverage
+**/TestResults
+**/App_Data
+**/*.log
+**/*.eml
+
+# Secrets and local settings.
+**/*.pfx
+**/*.p12
+**/*.pem
+**/*.key
+**/.env
+**/.env.*
+**/secrets.json
+**/appsettings.Production.json
+**/appsettings.Staging.json
+**/*.local.json

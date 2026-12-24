@@ -1,0 +1,186 @@
+# A trial of the cabinet on one machine (docs/CONTAINERS.md): PostgreSQL, the cabinet and nginx. It is NOT for production —
+# compose.production.yaml is a file of its own, so nothing marked "trial only" below can get into it.
+#
+#   docker compose build
+#   docker compose run --rm setup
+#   docker compose up --detach --wait
+#
+# (in deploy/container). The variables, from the shell or a file .env beside this one (ignored by git):
+#   ODC_HOST         the name of the site (cabinet.example.org); point it to 127.0.0.1 in the hosts file
+#   ODC_ADMIN_EMAIL  the first administrator (admin@example.org); the e-mails stay in the trial
+#   ODC_BIND         the address the site listens on (127.0.0.1: this machine alone)
+#   ODC_NETWORK      the first three numbers of the trial's network (172.30.87), when they are taken
+#
+# The cabinet runs with every check of Production: https, its own host names, a certificate for Data Protection, separate
+# accounts of the database.
+name: odc-trial
+
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+x-odc-image: &odc-image
+  image: odc:trial
+  # Never looked up in a registry: somebody else's image could have the name.
+  pull_policy: never
+  platform: linux/amd64
+  build:
+    context: ../..
+    dockerfile: deploy/container/Dockerfile
+
+services:
+  # Makes the passwords and certificates in ./trial, once: docker compose run --rm setup
+  setup:
+    <<: [*hardening, *odc-image]
+    profiles: [setup]
+    entrypoint: ["/bin/sh", "/work/trial-setup.sh"]
+    # Root, without a network: the files are given to the accounts of the other containers.
+    user: "0:0"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    network_mode: none
+    environment:
+      ODC_HOST: ${ODC_HOST:-cabinet.example.org}
+      HOME: /tmp
+    tmpfs: ["/tmp:mode=1777"]
+    volumes:
+      - .:/work
+
+  db:
+    <<: *hardening
+    image: postgres:19.0-bookworm@sha256:4883da92f5782327992f60b6ce96c4f20040c73bad8486cf8c40f9ed4c0b578b
+    user: "999:999"
+    # Trial only: the database has no network at all. The cabinet reaches it through its socket, in a volume of the two, so
+    # no password crosses a network and no check of TLS is turned off. A database elsewhere needs SSL Mode=VerifyFull.
+    network_mode: none
+    command: ["postgres", "-c", "listen_addresses=", "-c", "max_connections=200"]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_superuser_password
+      # Ukrainian letters sort and fold by ICU: the image has no Ukrainian locale of the system.
+      POSTGRES_INITDB_ARGS: >-
+        --encoding=UTF8 --locale=en_US.utf8 --locale-provider=icu --icu-locale=uk-UA
+        --auth-local=scram-sha-256 --auth-host=scram-sha-256
+    secrets: [db_superuser_password, db_owner_password, db_admin_password]
+    shm_size: 256m
+    tmpfs: ["/tmp:mode=1777"]
+    volumes:
+      - db-data:/var/lib/postgresql
+      - db-socket:/run/postgresql
+      - type: bind
+        source: ./db-accounts.sh
+        target: /docker-entrypoint-initdb.d/10-accounts.sh
+        read_only: true
+        bind: { create_host_path: false }
+    healthcheck:
+      # While it is being initialized a temporary server answers at the same socket, under the image's script: only the
+      # server that is the container's first process counts.
+      test: ["CMD-SHELL", "test \"$$(cat /proc/1/comm)\" = postgres && pg_isready --quiet --username postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+  odc:
+    <<: [*hardening, *odc-image]
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      # Every file of this folder is a setting of its name (Hosting/ServiceCredentials), as with systemd's credentials.
+      CREDENTIALS_DIRECTORY: /run/secrets
+      AllowedHosts: ${ODC_HOST:-cabinet.example.org}
+      Email__SiteUrl: https://${ODC_HOST:-cabinet.example.org}
+      # Trial only: e-mails, the activation codes among them, are written into this folder and sent to nobody.
+      Email__PickupDirectory: /var/lib/odc/mail
+      Seed__AdminEmail: ${ODC_ADMIN_EMAIL:-admin@example.org}
+      Seed__DemoData: "false"
+      DataProtection__CertificatePath: /etc/odc/dataprotection.pfx
+      ReverseProxy__KnownProxies__0: ${ODC_NETWORK:-172.30.87}.10
+    secrets:
+      - ConnectionStrings__Database
+      - ConnectionStrings__Administration
+      - DataProtection__CertificatePassword
+      # Outside /run/secrets, where it would be read as a setting.
+      - source: dataprotection_certificate
+        target: /etc/odc/dataprotection.pfx
+    tmpfs: ["/tmp:mode=1777"]
+    volumes:
+      - odc-data:/var/lib/odc
+      - odc-backups:/var/backups/odc
+      - odc-logs:/var/log/odc
+      - type: volume
+        source: db-socket
+        target: /run/postgresql
+        read_only: true
+        volume: { nocopy: true }
+    networks: [front]
+    pids_limit: 1024
+    ulimits: { core: 0, nofile: 65536 }
+    stop_grace_period: 60s
+    # A setting the start refuses (exit code 2) stays wrong: five attempts, then the container stays stopped.
+    restart: on-failure:5
+
+  proxy:
+    <<: *hardening
+    image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    command: ["/bin/sh", "/etc/odc/proxy-start.sh"]
+    depends_on:
+      odc: { condition: service_healthy }
+    environment:
+      ODC_HOST: ${ODC_HOST:-cabinet.example.org}
+    # The master process opens the ports and starts the workers as the account nginx.
+    cap_add: [CHOWN, NET_BIND_SERVICE, SETGID, SETUID]
+    ports:
+      - "${ODC_BIND:-127.0.0.1}:80:80"
+      - "${ODC_BIND:-127.0.0.1}:443:443"
+    tmpfs: [/etc/nginx/conf.d, /run, /tmp, /var/cache/nginx]
+    volumes:
+      - type: bind
+        source: ../nginx/odc.conf
+        target: /etc/odc/odc.conf.sample
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ./proxy-start.sh
+        target: /etc/odc/proxy-start.sh
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ./trial/proxy
+        target: /etc/ssl/odc
+        read_only: true
+        bind: { create_host_path: false }
+    networks:
+      front:
+        ipv4_address: ${ODC_NETWORK:-172.30.87}.10
+    restart: unless-stopped
+
+networks:
+  front:
+    ipam:
+      config:
+        # The cabinet trusts the forwarded address of the proxy alone, so the proxy has a fixed address and the others get
+        # theirs from the upper half.
+        - subnet: ${ODC_NETWORK:-172.30.87}.0/24
+          gateway: ${ODC_NETWORK:-172.30.87}.1
+          ip_range: ${ODC_NETWORK:-172.30.87}.128/25
+
+volumes:
+  db-data:
+  db-socket:
+  odc-data:
+  odc-backups:
+  odc-logs:
+
+secrets:
+  db_superuser_password: { file: ./trial/db/superuser_password }
+  db_owner_password: { file: ./trial/db/owner_password }
+  db_admin_password: { file: ./trial/db/admin_password }
+  ConnectionStrings__Database: { file: ./trial/odc/ConnectionStrings__Database }
+  ConnectionStrings__Administration: { file: ./trial/odc/ConnectionStrings__Administration }
+  DataProtection__CertificatePassword: { file: ./trial/odc/DataProtection__CertificatePassword }
+  dataprotection_certificate: { file: ./trial/odc/dataprotection.pfx }
