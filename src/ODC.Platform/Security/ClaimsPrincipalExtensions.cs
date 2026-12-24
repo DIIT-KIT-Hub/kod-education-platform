@@ -23,6 +23,13 @@ public static class ClaimsPrincipalExtensions
         public Guid? SignInId => Guid.TryParse(principal.FindFirstValue(AppClaimTypes.SessionId), out var id) ? id : null;
 
         /// <summary>
+        /// Gets the API key the request was authenticated with, or <see langword="null"/> for a person signed in with a
+        /// browser. Only the identity of the key's own scheme counts, whatever claims another one carries.
+        /// </summary>
+        public Guid? ApiKeyId => principal.Identity?.AuthenticationType == ApiKeyDefaults.AuthenticationScheme
+            && Guid.TryParse(principal.FindFirstValue(ApiKeyDefaults.KeyClaim), out var id) ? id : null;
+
+        /// <summary>
         /// Gets the full name of the user.
         /// </summary>
         public string FullName => principal.FindFirstValue(AppClaimTypes.FullName) ?? principal.Identity?.Name ?? string.Empty;

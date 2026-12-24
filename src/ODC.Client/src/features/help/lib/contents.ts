@@ -15,6 +15,7 @@ import {
     Signature,
     Sparkles,
     User,
+    Webhook,
     type LucideIcon,
 } from "lucide-react";
 
@@ -534,6 +535,27 @@ export const helpChapters: readonly HelpChapter[] = [
                 title: msg({ message: "Вихід на інших пристроях", context: "help" }),
                 summary: msg({ message: "Як завершити вхід на всіх інших пристроях.", context: "help" }),
                 permissions: [],
+            },
+        ],
+    },
+    {
+        id: "integrations",
+        title: msg({ message: "Інтеграції", context: "help" }),
+        icon: Webhook,
+        summary: msg({ message: "Як з'єднати кабінет з іншими програмами організації.", context: "help" }),
+        permissions: ["integrations.use", "integrations.manage"],
+        topics: [
+            {
+                id: "integrations-keys",
+                title: msg({ message: "Ключі API", context: "help" }),
+                summary: msg({ message: "Як дати програмі доступ до документів від свого імені й вчасно його забрати.", context: "help" }),
+                permissions: ["integrations.use"],
+            },
+            {
+                id: "integrations-webhooks",
+                title: msg({ message: "Вебхуки", context: "help" }),
+                summary: msg({ message: "Як повідомляти іншу систему про події з документами організації.", context: "help" }),
+                permissions: ["integrations.manage"],
             },
         ],
     },

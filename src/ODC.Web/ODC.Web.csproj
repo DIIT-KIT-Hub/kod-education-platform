@@ -58,6 +58,7 @@
     <ProjectReference Include="..\Modules\ODC.Modules.Communication\ODC.Modules.Communication.csproj" />
     <ProjectReference Include="..\Modules\ODC.Modules.Documents\ODC.Modules.Documents.csproj" />
     <ProjectReference Include="..\Modules\ODC.Modules.Identity\ODC.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\ODC.Modules.Integrations\ODC.Modules.Integrations.csproj" />
     <ProjectReference Include="..\Modules\ODC.Modules.Notifications\ODC.Modules.Notifications.csproj" />
     <ProjectReference Include="..\Modules\ODC.Modules.Organizations\ODC.Modules.Organizations.csproj" />
     <ProjectReference Include="..\Modules\ODC.Modules.People\ODC.Modules.People.csproj" />

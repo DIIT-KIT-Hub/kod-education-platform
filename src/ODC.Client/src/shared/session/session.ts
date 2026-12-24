@@ -148,4 +148,6 @@ export const Permissions = {
     administrationAll: "administration.all",
     chatsUse: "chats.use",
     ticketsManage: "tickets.manage",
+    integrationsUse: "integrations.use",
+    integrationsManage: "integrations.manage",
 } as const;

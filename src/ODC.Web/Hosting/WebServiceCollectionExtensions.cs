@@ -147,12 +147,14 @@ internal static class WebServiceCollectionExtensions
 
         /// <summary>
         /// Configures stateless JWT authentication: <see cref="JwtAuthenticationHandler"/> for signed-in users and
-        /// <see cref="TwoFactorJwtHandler"/> for the step between the password and the second factor.
+        /// <see cref="TwoFactorJwtHandler"/> for the step between the password and the second factor. A request that presents
+        /// an API key is handed to the key's scheme, which the module Integrations registers.
         /// </summary>
         private void AddJwtAuthentication()
         {
             services.AddAuthentication(JwtDefaults.AuthenticationScheme)
-                .AddScheme<JwtAuthenticationOptions, JwtAuthenticationHandler>(JwtDefaults.AuthenticationScheme, static _ => { })
+                .AddScheme<JwtAuthenticationOptions, JwtAuthenticationHandler>(JwtDefaults.AuthenticationScheme, static options =>
+                    options.ForwardDefaultSelector = static context => ApiKeyDefaults.IsPresented(context.Request) ? ApiKeyDefaults.AuthenticationScheme : null)
                 .AddScheme<AuthenticationSchemeOptions, TwoFactorJwtHandler>(IdentityConstants.TwoFactorUserIdScheme, static _ => { });
         }
 

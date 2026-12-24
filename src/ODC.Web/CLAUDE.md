@@ -17,7 +17,7 @@ through their public `IModule` and the platform's public types.
 | Project / folder | What lives there |
 | --- | --- |
 | **this project** `Program.cs` | the start: logging, `ModuleCatalog.Use(ApplicationModules.All)`, `AddApplication` → `AddInfrastructure` → `AddWebServices`, the settings check, the operator commands |
-| `Composition/ApplicationModules.cs` | the six modules in the order of their dependencies (services and seeds go in this order) |
+| `Composition/ApplicationModules.cs` | the seven modules in the order of their dependencies (services and seeds go in this order) |
 | `Hosting/` | `WebServiceCollectionExtensions` (JSON, OpenAPI, the general rate limits — a module adds its own policies and its own health checks, tagged `HealthCheckTags.Ready` —, auth, SignalR), `WebApplicationExtensions` (pipeline order and mapping: `MapModules(…)`), `ApiExceptionHandler`, `DatabaseHealthCheck`, `ReadinessReport` (`/health/ready`, kept 5 s), `RuntimeVersion` (outside Development the start and the operator commands exit 2 on a runtime older than 11.0.1; `Runtime:MinimumVersion` only raises it), `SettingsValidation`, `ServiceCredentials` (systemd's secrets), `DataFolders` (the folders' account), `StorageHealthCheck`, `JwtKeyHealthCheck` (a signing key in hardware), `OperatorCommands` |
 | `Limits/` | the rate limits of the host: `AddressRateLimitMiddleware` (by the address, before the sign-in), `GeneralRateLimits` (by the person; the activation's limit too, whose policy only marks the endpoint), `TooManyRequests` (the answer), `UntrustedProxyMiddleware` (the warning of an unconfigured proxy) |
 | `Reports/` | `CspReports`: `POST /csp-reports` |

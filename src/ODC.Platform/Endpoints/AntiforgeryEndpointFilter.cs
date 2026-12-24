@@ -10,7 +10,9 @@ namespace ODC.Platform.Endpoints;
 /// every address of the modules (<see cref="ApiEndpoints.MapModules"/>), so an endpoint cannot forget it. A request the browser
 /// itself marks as sent by a page of another origin (<c>Sec-Fetch-Site</c>, which no page can forge) is refused whatever
 /// token it carries: the cabinet's API has no other client in a browser. Only an address the browser itself calls goes
-/// without (<see cref="WithoutAntiforgeryAttribute"/>).
+/// without (<see cref="WithoutAntiforgeryAttribute"/>), and a request signed in with an API key (<see cref="ApiKeyDefaults"/>):
+/// the token guards against a page that uses the cookies a browser adds by itself, and such a request is authenticated by
+/// its own header alone, never by a cookie.
 /// </summary>
 /// <param name="antiforgery">The antiforgery service.</param>
 internal sealed class AntiforgeryEndpointFilter(IAntiforgery antiforgery) : IEndpointFilter
@@ -23,7 +25,8 @@ internal sealed class AntiforgeryEndpointFilter(IAntiforgery antiforgery) : IEnd
 
         var method = context.HttpContext.Request.Method;
         if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method) || HttpMethods.IsTrace(method)
-            || context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<WithoutAntiforgeryAttribute>() is not null)
+            || context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<WithoutAntiforgeryAttribute>() is not null
+            || context.HttpContext.User.ApiKeyId is not null)
         {
             return await next(context);
         }

@@ -1,0 +1,343 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
+using ODC.Modules.Documents.Contracts.Dtos;
+using ODC.Modules.Documents.Contracts.Events;
+using ODC.Modules.Documents.Contracts.Services;
+using ODC.Modules.Integrations.Webhooks.Commands.CreateWebhook;
+using ODC.Modules.Integrations.Webhooks.Commands.DeleteWebhook;
+using ODC.Modules.Integrations.Webhooks.Commands.RetryWebhookDelivery;
+using ODC.Modules.Integrations.Webhooks.Commands.RotateWebhookSecret;
+using ODC.Modules.Integrations.Webhooks.Commands.TestWebhook;
+using ODC.Modules.Integrations.Webhooks.Commands.UpdateWebhook;
+using ODC.Modules.Integrations.Webhooks.Domain;
+using ODC.Modules.Integrations.Webhooks.EventHandlers;
+using ODC.Modules.Integrations.Webhooks.Queries.ListWebhookDeliveries;
+using ODC.Modules.Integrations.Webhooks.Queries.ListWebhooks;
+using ODC.Modules.Integrations.Webhooks.Services;
+using ODC.Platform.Infrastructure.Outbox;
+using ODC.Platform.Infrastructure.Telemetry;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Paging;
+using ODC.SharedKernel.Results;
+
+namespace ODC.Modules.Integrations.UnitTests.Webhooks;
+
+/// <summary>
+/// The webhooks of an organization on PostgreSQL: their slices, the queue the events fill and the sender that empties it.
+/// </summary>
+public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
+{
+    /// <summary>
+    /// The address of the other system.
+    /// </summary>
+    private const string Address = "https://hooks.example.com/odc?token=t0p";
+
+    /// <summary>
+    /// The clock.
+    /// </summary>
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 9, 0, 0, TimeSpan.Zero));
+
+    /// <summary>
+    /// The audit trail.
+    /// </summary>
+    private readonly RecordingAudit _audit = new();
+
+    /// <summary>
+    /// The other system.
+    /// </summary>
+    private readonly Receiver _receiver = new();
+
+    /// <summary>
+    /// The keys of Data Protection.
+    /// </summary>
+    private readonly EphemeralDataProtectionProvider _protection = new();
+
+    /// <summary>
+    /// The organizations and people.
+    /// </summary>
+    private readonly TwoOrganizations _cabinet;
+
+    /// <summary>
+    /// The services of whoever keeps the webhooks.
+    /// </summary>
+    private readonly TwoOrganizations.Services _keeper;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="WebhookTests"/> class.
+    /// </summary>
+    /// <param name="database">The databases.</param>
+    public WebhookTests(PostgresDatabase database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        database.Reset();
+        _cabinet = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
+        _keeper = _cabinet.As(_cabinet.HrA, [Permissions.Integrations.Manage], Configure);
+    }
+
+    /// <summary>
+    /// Gets the cancellation token of the test.
+    /// </summary>
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _receiver.Dispose();
+        _cabinet.Dispose();
+    }
+
+    [Fact]
+    public async Task The_secret_is_shown_once_and_kept_protected_and_the_trail_names_the_host_alone()
+    {
+        var created = await CreateAsync("Облік");
+
+        var kept = await _cabinet.Db.Set<WebhookSubscription>().AsNoTracking().SingleAsync(Token);
+        Assert.StartsWith(WebhookSecrets.Beginning, created.Secret, StringComparison.Ordinal);
+        Assert.DoesNotContain(created.Secret, kept.Secret, StringComparison.Ordinal);
+        Assert.Equal(created.Secret, new WebhookSecrets(_protection).Read(kept.Id, kept.Secret));
+        Assert.Null(new WebhookSecrets(_protection).Read(Guid.NewGuid(), kept.Secret));
+        Assert.Contains("hooks.example.com", _audit.Entries[0].Details, StringComparison.Ordinal);
+        Assert.DoesNotContain("t0p", _audit.Entries[0].Details, StringComparison.Ordinal);
+
+        var rotated = (await _keeper.SendAsync(new RotateWebhookSecretCommand(created.Id))).Ok();
+        Assert.NotEqual(created.Secret, rotated.Secret);
+        Assert.Equal([AuditActions.WebhookCreated, AuditActions.WebhookSecretRotated], _audit.Actions());
+    }
+
+    [Fact]
+    public async Task A_name_is_taken_once_and_an_organization_has_ten_webhooks()
+    {
+        await CreateAsync("Облік");
+        Assert.Equal(WebhookService.NameTakenCode, (await _keeper.SendAsync(Creation("облік"))).Error?.Code);
+        _cabinet.Db.DiscardChanges();
+        for (var i = 1; i < 10; i++)
+        {
+            await CreateAsync($"Облік {i}");
+        }
+
+        Assert.Equal(CreateWebhookHandler.LimitCode, (await _keeper.SendAsync(Creation("Зайвий"))).Error?.Code);
+        Assert.Equal(10, (await _keeper.SendAsync(new ListWebhooksQuery())).Count);
+    }
+
+    [Fact]
+    public async Task Only_a_holder_of_the_permission_reads_and_changes_them()
+    {
+        var created = await CreateAsync("Облік");
+        var employee = _cabinet.As(_cabinet.EmployeeA, [Permissions.Documents.View, Permissions.Integrations.Use], Configure);
+
+        Assert.Equal(ErrorType.Forbidden, (await employee.SendAsync(Creation("Інший"))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await employee.SendAsync(new DeleteWebhookCommand(created.Id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await _keeper.SendAsync(new DeleteWebhookCommand(Guid.NewGuid()))).Failure());
+        Assert.Equal(ErrorType.Validation, (await _keeper.SendAsync(new UpdateWebhookCommand(created.Id, "Облік", "https://10.0.0.1/", [WebhookEvents.Signed], true))).Failure());
+    }
+
+    [Fact]
+    public async Task An_event_is_queued_once_for_every_webhook_that_asked_for_it()
+    {
+        var created = await CreateAsync("Облік");
+        await CreateAsync("Відмови", WebhookEvents.Refused);
+        await CreateAsync("Вимкнений", isActive: false);
+        var document = new DocumentSigningFactsDto(Guid.NewGuid(), "17-2026", "Таємна назва", "Таємний опис", DocumentSigningStage.InSigning, _cabinet.HrA.Id, [_cabinet.EmployeeA.Id], _time.GetUtcNow().AddHours(-1), null, null, true);
+        var message = Guid.CreateVersion7();
+
+        await ReactAsync(message, document);
+        await ReactAsync(message, document);
+
+        var delivery = await _cabinet.Db.Set<WebhookDelivery>().AsNoTracking().SingleAsync(Token);
+        Assert.Equal((created.Id, WebhookEvents.Signed, message), (delivery.SubscriptionId, delivery.EventType, delivery.EventId));
+        Assert.DoesNotContain("Таємн", JsonDocument.Parse(delivery.Payload).RootElement.GetProperty("data").ToString(), StringComparison.Ordinal);
+        var body = JsonDocument.Parse(delivery.Payload).RootElement;
+        Assert.Equal(delivery.Id, body.GetProperty("id").GetGuid());
+        Assert.Equal(_cabinet.A.Code, body.GetProperty("organization").GetProperty("code").GetString());
+        Assert.Equal((document.Id, "17-2026", "InSigning"), (body.GetProperty("data").GetProperty("documentId").GetGuid(), body.GetProperty("data").GetProperty("number").GetString(), body.GetProperty("data").GetProperty("status").GetString()));
+    }
+
+    [Fact]
+    public async Task A_delivery_is_signed_and_logged()
+    {
+        var created = await CreateAsync("Облік");
+        Assert.True((await _keeper.SendAsync(new TestWebhookCommand(created.Id))).IsSuccess);
+
+        Assert.Equal(1, await VisitAsync());
+
+        var request = Assert.Single(_receiver.Requests);
+        var time = _time.GetUtcNow().ToUnixTimeSeconds();
+        Assert.Equal(Address, request.Address);
+        Assert.Equal(WebhookSignature.Sign(created.Secret, time, request.Body), request.Headers["ODC-Signature"]);
+        Assert.Equal((WebhookEvents.Ping, "ODC-Webhooks"), (request.Headers["ODC-Event"], request.Headers["User-Agent"]));
+        var logged = Assert.Single((await _keeper.SendAsync(new ListWebhookDeliveriesQuery(created.Id, new PageRequest()))).Ok().Items);
+        Assert.Equal((WebhookDeliveryStatus.Delivered, 1, (int?)200, request.Headers["ODC-Delivery"]), (logged.Status, logged.Attempts, logged.LastStatusCode, logged.Id.ToString()));
+
+        // Nothing is due any more; a person sends it again by hand.
+        Assert.Equal(0, await VisitAsync());
+        Assert.True((await _keeper.SendAsync(new RetryWebhookDeliveryCommand(created.Id, logged.Id))).IsSuccess);
+        Assert.Equal(1, await VisitAsync());
+    }
+
+    [Fact]
+    public async Task A_failure_is_tried_again_after_its_pause_and_a_gone_address_switches_the_webhook_off()
+    {
+        var created = await CreateAsync("Облік");
+        await _keeper.SendAsync(new TestWebhookCommand(created.Id));
+        _receiver.Answer = HttpStatusCode.Redirect;
+        Assert.Equal(1, await VisitAsync());
+        Assert.Equal(0, await VisitAsync());
+
+        _time.Advance(WebhookDelivery.FirstPause);
+        _receiver.Answer = HttpStatusCode.Gone;
+        Assert.Equal(1, await VisitAsync());
+
+        var webhook = Assert.Single(await _keeper.SendAsync(new ListWebhooksQuery()));
+        Assert.Equal((false, (WebhookDisabling?)WebhookDisabling.Gone), (webhook.IsActive, webhook.DisabledReason));
+        Assert.Contains(AuditActions.WebhookDisabled, _audit.Actions());
+
+        // One that is off sends nothing, not even a test.
+        _time.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(0, await VisitAsync());
+        _cabinet.Db.DiscardChanges();
+        Assert.Equal(WebhookService.InactiveCode, (await _keeper.SendAsync(new TestWebhookCommand(created.Id))).Error?.Code);
+    }
+
+    [Fact]
+    public async Task A_claimed_delivery_is_nobody_elses_until_its_lease_ends()
+    {
+        var created = await CreateAsync("Облік");
+        await _keeper.SendAsync(new TestWebhookCommand(created.Id));
+        var sender = _keeper.Get<WebhookSender>();
+
+        Assert.Single(await sender.ClaimAsync(_cabinet.Db, Token));
+        Assert.Empty(await sender.ClaimAsync(_cabinet.Db, Token));
+
+        _time.Advance(WebhookSender.Lease);
+        Assert.Single(await sender.ClaimAsync(_cabinet.Db, Token));
+    }
+
+    [Fact]
+    public async Task Delivered_events_go_after_two_weeks_and_undelivered_ones_after_a_month()
+    {
+        var created = await CreateAsync("Облік");
+        var delivered = new WebhookDelivery(Guid.NewGuid(), created.Id, Guid.NewGuid(), WebhookEvents.Signed, "{}", _time.GetUtcNow());
+        delivered.Succeeded(200, _time.GetUtcNow());
+        var dead = new WebhookDelivery(Guid.NewGuid(), created.Id, Guid.NewGuid(), WebhookEvents.Signed, "{}", _time.GetUtcNow());
+        for (var i = 0; i < WebhookDelivery.MaxAttempts; i++)
+        {
+            dead.Failed(WebhookFailure.Timeout, null, _time.GetUtcNow());
+        }
+
+        _cabinet.Db.AddRange(delivered, dead);
+        await _cabinet.Db.SaveChangesAsync(Token);
+        _cabinet.Db.DiscardChanges();
+        var sender = _keeper.Get<WebhookSender>();
+
+        _time.Advance(TimeSpan.FromDays(15));
+        Assert.Equal(1, await sender.PruneAsync(_cabinet.Db, Token));
+        _time.Advance(TimeSpan.FromDays(16));
+        Assert.Equal(1, await sender.PruneAsync(_cabinet.Db, Token));
+    }
+
+    /// <summary>
+    /// The command that sets up a webhook.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="type">The event.</param>
+    /// <param name="isActive">Whether it is on.</param>
+    /// <returns>The command.</returns>
+    private static CreateWebhookCommand Creation(string name, string type = WebhookEvents.Signed, bool isActive = true) => new(name, Address, [type], isActive);
+
+    /// <summary>
+    /// Sets up a webhook.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="type">The event.</param>
+    /// <param name="isActive">Whether it is on.</param>
+    /// <returns>The webhook with its secret.</returns>
+    private async Task<(Guid Id, string Secret)> CreateAsync(string name, string type = WebhookEvents.Signed, bool isActive = true)
+    {
+        var created = (await _keeper.SendAsync(Creation(name, type, isActive))).Ok();
+        return (created.Id, created.Secret);
+    }
+
+    /// <summary>
+    /// Delivers a message of the outbox to the reaction, in a context of its own.
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <param name="document">Where the document stands.</param>
+    /// <returns>A task.</returns>
+    private async Task ReactAsync(Guid message, DocumentSigningFactsDto document)
+    {
+        var reaction = new DocumentWebhooks(_cabinet.Db, new Facts(document), new DeliveredMessage { Id = message }, _keeper.Get<OrganizationContext>(), new WebhookSchedule(), _time);
+        await reaction.HandleAsync(new DocumentSigningProgressed(document.Id, _cabinet.EmployeeA.Id), Token);
+        _cabinet.Db.DiscardChanges();
+    }
+
+    /// <summary>
+    /// Visits the organization's queue once.
+    /// </summary>
+    /// <returns>The number of attempts.</returns>
+    private async Task<int> VisitAsync()
+    {
+        _cabinet.Db.DiscardChanges();
+        return await _keeper.Get<WebhookSender>().VisitAsync(_keeper.Get<IServiceProvider>(), _keeper.Get<OrganizationContext>().Require(), Token);
+    }
+
+    /// <summary>
+    /// The clock, the audit trail, the keys, empty settings and the scripted other system.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    private void Configure(IServiceCollection services)
+    {
+        services.AddMetrics();
+        services.TryAddSingleton<OdcMetrics>();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddSingleton<TimeProvider>(_time);
+        services.AddSingleton<IDataProtectionProvider>(_protection);
+        services.AddSingleton<IHttpClientFactory>(_receiver);
+        _audit.Register(services);
+    }
+
+    /// <summary>
+    /// The facts of one document.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    private sealed class Facts(DocumentSigningFactsDto document) : IDocumentFacts
+    {
+        /// <inheritdoc />
+        public Task<DocumentSigningFactsDto?> GetSigningAsync(Guid documentId, CancellationToken cancellationToken)
+            => Task.FromResult(documentId == document.Id ? document : null);
+    }
+
+    /// <summary>
+    /// The other system: records what it got and gives the scripted answer.
+    /// </summary>
+    private sealed class Receiver : HttpMessageHandler, IHttpClientFactory
+    {
+        /// <summary>
+        /// Gets what came.
+        /// </summary>
+        public List<(string Address, Dictionary<string, string> Headers, string Body)> Requests { get; } = [];
+
+        /// <summary>
+        /// Gets or sets the answer.
+        /// </summary>
+        public HttpStatusCode Answer { get; set; } = HttpStatusCode.OK;
+
+        /// <inheritdoc />
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+        /// <inheritdoc />
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var headers = request.Headers.ToDictionary(static h => h.Key, static h => string.Join(' ', h.Value), StringComparer.OrdinalIgnoreCase);
+            Requests.Add((request.RequestUri!.AbsoluteUri, headers, await request.Content!.ReadAsStringAsync(cancellationToken)));
+            return new HttpResponseMessage(Answer) { Content = new StringContent("ok") };
+        }
+    }
+}

@@ -1,4 +1,4 @@
-import { FileText, History, LifeBuoy, MessagesSquare, Network, Newspaper, Shield, Signature, Users } from "lucide-react";
+import { FileText, History, LifeBuoy, MessagesSquare, Network, Newspaper, Shield, Signature, Users, Webhook } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import { moduleIcons } from "./moduleIcons";
 
@@ -14,6 +14,7 @@ describe("moduleIcons", () => {
             Audit: History,
             Chats: MessagesSquare,
             Tickets: LifeBuoy,
+            Integrations: Webhook,
         });
     });
 });

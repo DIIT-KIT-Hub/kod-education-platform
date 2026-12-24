@@ -36,6 +36,8 @@ using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.SavedRoutes.Dtos;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
 using ODC.Modules.Identity.Auth.Queries.GetAuthContext;
+using ODC.Modules.Integrations.Webhooks.Domain;
+using ODC.Modules.Integrations.Webhooks.Dtos;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.People.Roles.Dtos;
@@ -136,6 +138,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         ["/api/v1/news/{articleId}/reactions/{kind}"] = CabinetNews,
         ["/api/v1/news/{articleId}/comments/{commentId}/reactions/{kind}"] = CabinetNews,
         ["/api/v1/profile/passkeys/{id}"] = "the person's own account, the same in every organization (PasskeyTests: nobody removes another's)",
+        ["/api/v1/integrations/api-keys/{id}"] = "the person's own keys, the same in every organization (IntegrationTests: nobody revokes another's)",
         ["/api/v1/profile/sessions/{id}"] = "the person's own sign-ins, the same in every organization (SessionTests: nobody ends another's)",
     };
 
@@ -934,6 +937,10 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("signing", "id") => fund.SignedFileId.ToString(),
             ("signing", "originalId") => fund.SignedOriginalId.ToString(),
             ("signing", "userId") => fund.EmployeeId.ToString(),
+
+            // The fund has no API key here (IntegrationTests revokes a real one from the other organization).
+            ("integrations", "id") => route.Contains("/webhooks/", StringComparison.Ordinal) ? fund.WebhookId.ToString() : Guid.NewGuid().ToString(),
+            ("integrations", "deliveryId") => Guid.NewGuid().ToString(),
             _ => null,
         };
     }
@@ -988,6 +995,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("PUT", "/api/v1/tickets/{id}/status") => Json(new TicketStatusRequestDto(TicketStatus.Closed)),
             ("PUT", "/api/v1/tickets/{id}/classification") => Json(new TicketClassificationRequestDto(TicketCategory.Other, TicketPriority.Low)),
             ("POST", "/api/v1/tickets/{id}/messages") => Form([("Body", Taken)]),
+            ("PUT", "/api/v1/integrations/webhooks/{id}") => Json(new WebhookRequestDto(Taken, "https://hooks.example.test/taken", [WebhookEvents.Signed], true)),
             _ => null,
         };
     }
@@ -1131,6 +1139,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             [("Category", nameof(TicketCategory.Access)), ("Priority", nameof(TicketPriority.Normal)), ("Subject", "Доступ до кошторису"), ("Description", SecretDocument)]);
         var ticket = (await ApiClient.ReadAsync<TicketIdResponseDto>(submitted)).Id;
 
+        var webhook = await admin.PostAsync<WebhookSecretDto>("/o/FUND/api/v1/integrations/webhooks", new WebhookRequestDto($"Вебхук фонду {Guid.NewGuid():N}", "https://hooks.example.test/fund", [WebhookEvents.Signed], IsActive: false));
+
         // A file the employee signed with the signing tool and kept in the cabinet with its copy (a detached signature).
         var now = app.Clock.GetUtcNow();
         using var key = app.Authority.Issue(TestAuthority.Person("Руденко", "Віктор Андрійович", "3000144437"), now.AddDays(-1), now.AddYears(1));
@@ -1160,7 +1170,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ticket,
             signedFile,
             signedOriginal,
-            savedRoute.Id);
+            savedRoute.Id,
+            webhook.Id);
     }
 
     /// <summary>
@@ -1234,6 +1245,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="SignedFileId">A file the employee signed with the signing tool.</param>
     /// <param name="SignedOriginalId">A signed file kept beside its detached signature.</param>
     /// <param name="SavedRouteId">A shared signing route of the fund.</param>
+    /// <param name="WebhookId">A webhook of the fund, switched off.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1248,5 +1260,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid TicketId,
         Guid SignedFileId,
         Guid SignedOriginalId,
-        Guid SavedRouteId);
+        Guid SavedRouteId,
+        Guid WebhookId);
 }

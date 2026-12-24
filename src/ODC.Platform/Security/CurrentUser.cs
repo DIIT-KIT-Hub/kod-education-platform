@@ -39,7 +39,13 @@ public sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : ICur
     public string? IpAddress => httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 
     /// <inheritdoc />
-    public string? UserAgent => httpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString() is { Length: > 0 } agent ? agent : null;
+    /// <remarks>
+    /// A request of an API key names the key first (<see cref="ApiKeyDefaults.DescribeClient"/>): the audit trail keeps it
+    /// in the column its chain covers.
+    /// </remarks>
+    public string? UserAgent => httpContextAccessor.HttpContext is { } context
+        ? ApiKeyDefaults.DescribeClient(context.User, context.Request.Headers.UserAgent.ToString())
+        : null;
 
     /// <inheritdoc />
     public IReadOnlySet<string> Permissions

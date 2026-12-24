@@ -396,4 +396,42 @@ public static class AuditActions
     /// the entry names the account the link belongs to and no author, since nobody proved who they are. The platform's trail.
     /// </summary>
     public const string NotificationsUnsubscribed = "notifications.unsubscribed";
+
+    /// A person created an API key of their own (the platform's trail, like the account; the details name the key, its
+    /// first characters, the organization, the scopes and the end, never the secret).
+    /// </summary>
+    public const string ApiKeyCreated = "integrations.api-key-created";
+
+    /// <summary>An API key was revoked by its owner or by an administrator of the organization (the platform's trail).</summary>
+    public const string ApiKeyRevoked = "integrations.api-key-revoked";
+
+    /// <summary>
+    /// An API key ended by itself (the platform's trail): its time ran out, or the security of its owner's account changed
+    /// (a new password, a reset, a block, ended sessions).
+    /// </summary>
+    public const string ApiKeyExpired = "integrations.api-key-expired";
+
+    /// <summary>A webhook of the organization was created; the details name it, its server and its events.</summary>
+    public const string WebhookCreated = "integrations.webhook-created";
+
+    /// <summary>A webhook of the organization was changed.</summary>
+    public const string WebhookUpdated = "integrations.webhook-updated";
+
+    /// <summary>A webhook of the organization was deleted with its deliveries.</summary>
+    public const string WebhookDeleted = "integrations.webhook-deleted";
+
+    /// <summary>A webhook got a new signing secret (never named).</summary>
+    public const string WebhookSecretRotated = "integrations.webhook-secret-rotated";
+
+    /// <summary>A delivery of a webhook was put into the queue again by a person.</summary>
+    public const string WebhookRedelivered = "integrations.webhook-redelivered";
+
+    /// <summary>A test delivery of a webhook was asked for.</summary>
+    public const string WebhookTested = "integrations.webhook-tested";
+
+    /// <summary>
+    /// The cabinet switched a webhook off by itself: too many failures in a row, or the server answered that the address is
+    /// gone (410).
+    /// </summary>
+    public const string WebhookDisabled = "integrations.webhook-disabled";
 }

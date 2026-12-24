@@ -1,0 +1,99 @@
+/* A group of check boxes under one name. */
+.group {
+    display: grid;
+    gap: var(--ds-space-3);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.legend {
+    padding: 0;
+    margin-block-end: var(--ds-space-2);
+    font-weight: 700;
+    font-size: var(--ds-fs-sm);
+}
+
+.error {
+    color: var(--ds-color-danger);
+    font-size: var(--ds-fs-sm);
+    font-weight: 600;
+    animation: var(--ds-anim-fade-in);
+}
+
+/* A key or an address is one long word: it breaks anywhere instead of widening the page. */
+.code {
+    color: var(--ds-color-text-muted);
+    font-family: var(--ds-font-mono);
+    font-size: var(--ds-fs-sm);
+    overflow-wrap: anywhere;
+}
+
+.name {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.lines {
+    display: grid;
+    gap: var(--ds-space-1);
+    justify-items: start;
+    min-width: 0;
+}
+
+/* The secret itself: whole, whatever the width of the screen. */
+.secret {
+    display: block;
+    padding: var(--ds-space-4);
+    border: 1px solid var(--ds-color-border-field);
+    border-radius: var(--ds-radius-md);
+    font-family: var(--ds-font-mono);
+    font-size: var(--ds-fs-sm);
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+.webhooks {
+    display: grid;
+    gap: var(--ds-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.webhook {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-4);
+}
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2) var(--ds-space-3);
+}
+
+.title {
+    min-width: 0;
+    font-size: var(--ds-fs-lg);
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
+.events {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2);
+}

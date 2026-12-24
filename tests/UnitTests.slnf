@@ -8,6 +8,7 @@
       "tests/Modules/ODC.Modules.Communication.UnitTests/ODC.Modules.Communication.UnitTests.csproj",
       "tests/Modules/ODC.Modules.Documents.UnitTests/ODC.Modules.Documents.UnitTests.csproj",
       "tests/Modules/ODC.Modules.Identity.UnitTests/ODC.Modules.Identity.UnitTests.csproj",
+      "tests/Modules/ODC.Modules.Integrations.UnitTests/ODC.Modules.Integrations.UnitTests.csproj",
       "tests/Modules/ODC.Modules.Notifications.UnitTests/ODC.Modules.Notifications.UnitTests.csproj",
       "tests/Modules/ODC.Modules.Organizations.UnitTests/ODC.Modules.Organizations.UnitTests.csproj",
       "tests/Modules/ODC.Modules.People.UnitTests/ODC.Modules.People.UnitTests.csproj"

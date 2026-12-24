@@ -14,6 +14,7 @@ import {
     Shield,
     Signature,
     User,
+    Webhook,
     type LucideIcon,
 } from "lucide-react";
 import { hasPermission, Permissions, type CurrentUser } from "@/shared/session/session";
@@ -114,6 +115,13 @@ const groups: readonly NavigationGroup[] = [
         icon: Building2,
         items: [
             { to: "/structure", text: msg`Структура`, icon: Network, permissions: [Permissions.structureView], tabBar: false },
+            {
+                to: "/integrations",
+                text: msg`Інтеграції`,
+                icon: Webhook,
+                permissions: [Permissions.integrationsUse, Permissions.integrationsManage],
+                tabBar: false,
+            },
             { to: "/admin", text: msg`Адміністрування`, icon: Shield, permissions: adminPermissions, tabBar: false },
         ],
     },

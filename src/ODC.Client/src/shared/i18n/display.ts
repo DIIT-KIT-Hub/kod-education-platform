@@ -50,6 +50,7 @@ export const moduleNames: Record<AppModule, MessageDescriptor> = {
     Audit: msg`Аудит`,
     Chats: msg`Чати`,
     Tickets: msg`Звернення до підтримки`,
+    Integrations: msg`Інтеграції`,
 };
 
 /**
@@ -323,5 +324,15 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "storage.file-key-retired": msg({ message: "Попередній ключ файлів вилучено", context: "audit" }),
     "notifications.settings-changed": msg({ message: "Налаштування сповіщень змінено", context: "audit" }),
     "notifications.unsubscribed": msg({ message: "Листи про сповіщення вимкнено за посиланням", context: "audit" }),
+    "integrations.api-key-created": msg({ message: "Ключ API створено", context: "audit" }),
+    "integrations.api-key-revoked": msg({ message: "Ключ API відкликано", context: "audit" }),
+    "integrations.api-key-expired": msg({ message: "Строк дії ключа API минув", context: "audit" }),
+    "integrations.webhook-created": msg({ message: "Вебхук створено", context: "audit" }),
+    "integrations.webhook-updated": msg({ message: "Вебхук змінено", context: "audit" }),
+    "integrations.webhook-deleted": msg({ message: "Вебхук видалено", context: "audit" }),
+    "integrations.webhook-secret-rotated": msg({ message: "Секрет вебхука змінено", context: "audit" }),
+    "integrations.webhook-redelivered": msg({ message: "Подію вебхука надіслано ще раз", context: "audit" }),
+    "integrations.webhook-tested": msg({ message: "Вебхук перевірено", context: "audit" }),
+    "integrations.webhook-disabled": msg({ message: "Вебхук вимкнено кабінетом", context: "audit" }),
     "data.changed": msg({ message: "Дані змінено", context: "audit" }),
 };

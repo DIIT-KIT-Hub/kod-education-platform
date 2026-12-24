@@ -48,7 +48,7 @@ public sealed class ApiContractTests
 
         // The scan must see the contracts of the modules at all: that is what went unchecked before.
         var modules = fields.Select(static f => ServerAssemblies.ModuleOf(f.Property.DeclaringType!)).Distinct().Order(StringComparer.Ordinal);
-        Assert.Equal(["Communication", "Documents", "Identity", "Notifications", "People"], modules);
+        Assert.Equal(["Communication", "Documents", "Identity", "Integrations", "Notifications", "People"], modules);
 
         Assert.Empty(fields.Where(static f => !HasName(f.Property)).Select(Describe));
         Assert.Empty(fields.Where(static f => !f.Rules.All(RequestContracts.IsSupported)).Select(Describe));
