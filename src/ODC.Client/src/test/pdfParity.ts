@@ -258,7 +258,40 @@ const freedHybrid = (
 ): PdfBuilder => compressedDocument({ plain: true, hybrid: true, freed, more }).sign().validationData("", certificate, false);
 
 /**
- * A case of reviews R6-Z01 and R6-A01 to R6-A03 both readers refuse to read.
+ * Puts tokens after the only cross-reference section of a document: after its trailer, where pdf.js reads two of them with
+ * the dictionary, or after its cross-reference stream, where it reads one (review R6-A01).
+ * @param pdf The document, not signed yet.
+ * @param tokens The tokens.
+ * @returns The builder, signed, with validation data.
+ */
+function followed(pdf: PdfBuilder, tokens: string): PdfBuilder {
+    pdf.text = pdf.text.replace("\nstartxref\n", `\n${tokens}\nstartxref\n`);
+    return pdf.sign().validationData();
+}
+
+/**
+ * A document whose root of the page tree is written as given.
+ * @param tree The object 2.
+ * @param after What stands after its `endobj`.
+ * @returns The builder, signed, with validation data.
+ */
+function treeDocument(tree: string, after = ""): PdfBuilder {
+    return new PdfBuilder("", "", helvetica)
+        .revise(
+            `1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n${tree}\nendobj\n${after}` +
+                `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]${helvetica} /Contents 4 0 R >>\nendobj\n` +
+                `4 0 obj\n<< /Length ${pay100.length} >>\nstream\n${pay100}\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n`,
+        )
+        .sign()
+        .validationData();
+}
+
+/** The root of the page tree as {@link treeDocument} takes it, whole. */
+const wholeTree = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
+
+/**
+ * A case of the reviews of the structures that send pdf.js to rebuild a file (R6-Z01, R6-A01 to R6-A03, R6-B01, R6-B03)
+ * both readers refuse to read.
  * @param name What the file's name adds to the review item.
  * @param description What the file holds.
  * @param build Writes the file.
@@ -675,5 +708,30 @@ export const parityCases: readonly ParityCase[] = [
                     .storedCatalog({ entries: ` ${entries}`, encode: storedFlate }),
             "R6-A03",
         ),
+    ),
+    // The tokens pdf.js reads ahead, by its own idea of a number: a lone sign or point is 0 before white space.
+    accepted(
+        "lone-sign-after-a-trailer",
+        "a lone sign and a lone point after the document's trailer: pdf.js reads both as 0",
+        () => followed(payDocument(), "- ."),
+        "R6-B03",
+    ),
+    accepted(
+        "lone-point-after-the-page-tree",
+        "a lone point after the root of the page tree: pdf.js reads it as 0",
+        () => treeDocument(wholeTree, ".\n"),
+        "R6-B03",
+    ),
+    refused(
+        "broken-number-after-a-trailer",
+        "a sign before a letter after the document's trailer: pdf.js gives up the trailer",
+        () => followed(payDocument(), "-x"),
+        "R6-B03",
+    ),
+    refused(
+        "second-point-after-a-trailer",
+        "1.2.x after the document's trailer: pdf.js reads 1.2 and gives up at .x, the second token",
+        () => followed(payDocument(), "1.2.x"),
+        "R6-B03",
     ),
 ];

@@ -402,9 +402,10 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
     /// <summary>
     /// Checks the next tokens as pdf.js reads them ahead (review R6-A01): its parser holds two tokens, so it reads what
     /// follows a trailer or the <c>endobj</c> of an object together with it, and a token it cannot read there — a closing
-    /// parenthesis nothing opened, a sign or a point without a digit, a word of more than 128 characters — makes it give
-    /// up what it was reading: with the catalog, the page tree or a cross-reference section, the whole cross-reference.
-    /// The position stays.
+    /// parenthesis nothing opened, a sign or a point before anything it does not take for the number 0
+    /// (<see cref="ReadNumberAhead"/>), a word of more than 128 characters — makes it give up what it was reading: with the
+    /// catalog, the page tree or a cross-reference section, the whole cross-reference. The tokens end where its lexer ends
+    /// them, which is not always where this parser does (review R6-B03). The position stays.
     /// </summary>
     /// <param name="tokens">How many tokens it reads ahead.</param>
     public void CheckReadAhead(int tokens)
@@ -557,6 +558,9 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
             case var delimiter when IsDelimiter(delimiter):
                 Position++;
                 break;
+            case (byte)'+' or (byte)'-' or (byte)'.' or (>= (byte)'0' and <= (byte)'9'):
+                ReadNumberAhead();
+                break;
             default:
                 ReadWordAhead();
                 break;
@@ -564,29 +568,65 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
     }
 
     /// <summary>
-    /// Moves past a number or a word as pdf.js reads it (<see cref="CheckReadAhead"/>).
+    /// Moves past a word as pdf.js reads it (<see cref="CheckReadAhead"/>): a control or non-ASCII byte before a printable
+    /// one is a word of its own.
     /// </summary>
     private void ReadWordAhead()
     {
         var from = Position;
-        SkipRegular();
-        var word = data.AsSpan(from, Position - from);
-        if (word.Length > MaxWordLength)
+        var alone = data[from] is < 0x20 or > 0x7f;
+        if (alone && from + 1 < end && data[from + 1] is >= 0x20 and <= 0x7f)
         {
-            throw PdfStructureException.Malformed("A word too long follows an object or a trailer: pdf.js gives up what it was reading.");
-        }
-
-        if (word[0] is not ((byte)'+' or (byte)'-' or (byte)'.'))
-        {
+            Position++;
             return;
         }
 
-        // A number: "+", "-" or "--", a point, then a digit.
-        word = word.StartsWith("--"u8) ? word[2..] : word[0] == '.' ? word : word[1..];
-        word = word.StartsWith("."u8) ? word[1..] : word;
-        if (word.IsEmpty || !char.IsAsciiDigit((char)word[0]))
+        SkipRegular();
+        if (Position - from > MaxWordLength)
         {
-            throw PdfStructureException.Malformed("A broken number follows an object or a trailer: pdf.js gives up what it was reading.");
+            throw PdfStructureException.Malformed("A word too long follows an object or a trailer: pdf.js gives up what it was reading.");
+        }
+    }
+
+    /// <summary>
+    /// Moves past a number as <c>Lexer.getNumber</c> of pdf.js 6.5 reads it (<see cref="CheckReadAhead"/>, review R6-B03):
+    /// a sign (<c>-</c>, <c>--</c> or <c>+</c>), line breaks after it, a point, then a digit. Without the digit it reads 0
+    /// before a space, a tab, a line break, <c>(</c>, <c>&lt;</c> or the end of the file, and gives up before anything
+    /// else, a NUL, a form feed and the other delimiters included. After the digit it passes over digits, minus signs and
+    /// one point; whatever stands there is the next token (<c>1.2.x</c> is <c>1.2</c> and a broken <c>.x</c>).
+    /// </summary>
+    private void ReadNumberAhead()
+    {
+        if (data[Position] is (byte)'+' or (byte)'-')
+        {
+            var doubled = data[Position] == '-' && Position + 1 < end && data[Position + 1] == '-';
+            Position += doubled ? 2 : 1;
+            while (Position < end && data[Position] is (byte)'\n' or (byte)'\r')
+            {
+                Position++;
+            }
+        }
+
+        var point = Position < end && data[Position] == '.';
+        Position += point ? 1 : 0;
+        if (Position >= end || !char.IsAsciiDigit((char)data[Position]))
+        {
+            // A part read that ends before the file does says nothing of what a viewer finds next: refused.
+            var zero = Position < end
+                ? data[Position] is (byte)' ' or (byte)'\t' or (byte)'\n' or (byte)'\r' or (byte)'(' or (byte)'<'
+                : end == data.Length;
+            if (!zero)
+            {
+                throw PdfStructureException.Malformed("A broken number follows an object or a trailer: pdf.js gives up what it was reading.");
+            }
+
+            return;
+        }
+
+        while (Position < end && (char.IsAsciiDigit((char)data[Position]) || data[Position] == '-' || (data[Position] == '.' && !point)))
+        {
+            point |= data[Position] == '.';
+            Position++;
         }
     }
 

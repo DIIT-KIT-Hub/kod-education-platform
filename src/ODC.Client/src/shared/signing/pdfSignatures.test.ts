@@ -20,6 +20,7 @@ import {
     PdfBudget,
     PdfFile,
     type PdfLimits,
+    PdfParser,
     PdfStructureError,
     type PdfValue,
     collectReferences,
@@ -1224,9 +1225,49 @@ describe("what makes pdf.js rebuild the cross-reference (R6-A01, R6-A02)", () =>
         expect(await after("% a comment"), "a comment").toBe("signed");
         expect(await after("(a string with \\) and (pairs))"), "a string").toBe("signed");
         expect(await after("x".repeat(128)), "a long word").toBe("signed");
-        expect(await after("-1 .5"), "numbers").toBe("signed");
-        for (const broken of [")", "+", "-x", ".", "x".repeat(129)]) {
-            expect(await after(broken), `the token ${broken.slice(0, 5)}`).toBe("unreadable");
+        // The number 0 for pdf.js: a sign or a point before a space, a tab, a line break, `(` or `<` (R6-B03). After a
+        // sign it passes over line breaks: here the number of the next object follows them.
+        for (const read of [
+            "-1 .5",
+            "+",
+            "-",
+            "- x",
+            "+\tx",
+            ". x",
+            ".",
+            "-(a)",
+            "+<41>",
+            ".<<",
+            "--5",
+            "-.5",
+            "-\r\n5",
+            "1.2.x",
+            "5abc",
+            `\u0001${"x".repeat(129)}`,
+            `\u00e9${"x".repeat(129)}`,
+        ]) {
+            expect(await after(read), `the token ${JSON.stringify(read.slice(0, 5))}`).toBe("signed");
+        }
+
+        // What makes it give up: a NUL and a form feed are no white space there.
+        for (const broken of [
+            ")",
+            "-x",
+            "-\nx",
+            "..5",
+            "-+5",
+            "--- 1",
+            "-\u0000 5",
+            ".\f5",
+            "+/a",
+            "-[",
+            ".)",
+            "->",
+            "-% a comment",
+            "x".repeat(129),
+            `\u0001\u0001${"x".repeat(127)}`,
+        ]) {
+            expect(await after(broken), `the token ${JSON.stringify(broken.slice(0, 5))}`).toBe("unreadable");
         }
 
         // It reads two tokens after a trailer's dictionary with it.
@@ -1240,6 +1281,23 @@ describe("what makes pdf.js rebuild the cross-reference (R6-A01, R6-A02)", () =>
         expect(await trailed(")"), "the first token after a trailer").toBe("unreadable");
         expect(await trailed("null )"), "the second").toBe("unreadable");
         expect(await trailed("null null )"), "the third").toBe("signed");
+
+        // A token ends where pdf.js ends it: the second one of `1.2.x` is the broken `.x`.
+        expect(await trailed("- ."), "two zeros").toBe("signed");
+        expect(await trailed("1.2 x"), "a number and a word").toBe("signed");
+        expect(await trailed("1.2.x"), "a number and a broken one").toBe("unreadable");
+        expect(await trailed("- -"), "a sign before startxref").toBe("unreadable");
+        expect(await trailed(`\u0001${"x".repeat(129)}`), "a control byte and a long word").toBe("unreadable");
+    });
+
+    it("takes a sign at the end for a number only at the end of the file (R6-B03)", () => {
+        const ahead = (text: string, end: number) => {
+            new PdfParser(bytes(text), 0, end, new PdfBudget()).checkReadAhead(1);
+        };
+        for (const text of ["-", "+", ".", "-.", "-\n"]) {
+            expect(() => ahead(text, text.length), JSON.stringify(text)).not.toThrow();
+            expect(() => ahead(`${text}5`, text.length), `${JSON.stringify(text)} before another byte`).toThrow(PdfStructureError);
+        }
     });
 
     it("refuses an update that hides an object or a trailer, wherever it stands", async () => {

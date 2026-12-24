@@ -917,14 +917,29 @@ public sealed class PdfIncrementTests
         static PdfCheck Holding(string body) => Check(Signature, basis: BasisOf([(2, body)]));
         Assert.Equal(PdfCheck.Accepted, Holding(Tree));
         Assert.Equal(PdfCheck.Malformed, Holding("[/Type /Pages]"));
-        foreach (var token in (string[])["% a comment", "(a string with \\) and (pairs))", new('x', 128), "-1 .5"])
+
+
+        // The number 0 for pdf.js: a sign or a point before a space, a tab, a line break, "(" or "<" (review R6-B03).
+        string[] read =
+        [
+            "% a comment", "(a string with \\) and (pairs))", new('x', 128), "-1 .5", "- x", "+\tx", ". x", ".", "-(a)", "+<41>", ".<<", "--5", "-.5",
+            "-\r\n5", "1.2.x", "5abc", "\u0001" + new string('x', 129), "\u00e9" + new string('x', 129),
+        ];
+        foreach (var token in read)
         {
-            Assert.True(Holding($"{Tree}\nendobj\n{token}") == PdfCheck.Accepted, $"the token {token}");
+            Assert.True(Holding($"{Tree}\nendobj\n{token}") == PdfCheck.Accepted, $"the token {Uri.EscapeDataString(token)}");
         }
 
-        foreach (var token in (string[])[")", "+", "-x", ".", new('x', 129)])
+        // What makes pdf.js give up: the line breaks after a sign are passed over, those after a point are not, and a
+        // NUL or a form feed is no white space there.
+        string[] broken =
+        [
+            ")", "+", "-", "-x", "-\nx", "..5", "-+5", "--- 1", "-\u0000 5", ".\f5", "+/a", "-[", ".)", "->", "-% a comment", new('x', 129),
+            "\u0001\u0001" + new string('x', 127),
+        ];
+        foreach (var token in broken)
         {
-            Assert.True(Holding($"{Tree}\nendobj\n{token}") == PdfCheck.Malformed, $"the token {token}");
+            Assert.True(Holding($"{Tree}\nendobj\n{token}") == PdfCheck.Malformed, $"the token {Uri.EscapeDataString(token)}");
         }
 
         // It reads two tokens after a trailer's dictionary with it.
@@ -933,6 +948,27 @@ public sealed class PdfIncrementTests
         Assert.Equal(PdfCheck.Malformed, Followed(")"));
         Assert.Equal(PdfCheck.Malformed, Followed("null )"));
         Assert.Equal(PdfCheck.Accepted, Followed("null null )"));
+
+        // A token ends where pdf.js ends it: the second one of "1.2.x" is the broken ".x".
+        Assert.Equal(PdfCheck.Accepted, Followed("- ."));
+        Assert.Equal(PdfCheck.Accepted, Followed("1.2 x"));
+        Assert.Equal(PdfCheck.Malformed, Followed("1.2.x"));
+        Assert.Equal(PdfCheck.Malformed, Followed("- -"));
+        Assert.Equal(PdfCheck.Malformed, Followed("\u0001" + new string('x', 129)));
+    }
+
+    [Fact]
+    public void A_sign_at_the_end_is_a_number_only_at_the_end_of_the_file()
+    {
+        // For pdf.js "-" before the end of the file is 0 (review R6-B03); a part read that ends before the file does says
+        // nothing of the byte after it.
+        static void Ahead(string text, int end) =>
+            new PdfParser(Encoding.Latin1.GetBytes(text), 0, end, new PdfBudget(PdfLimits.Default)).CheckReadAhead(1);
+        foreach (var text in (string[])["-", "+", ".", "-.", "-\n"])
+        {
+            Ahead(text, text.Length);
+            Assert.Throws<PdfStructureException>(() => Ahead(text + "5", text.Length));
+        }
     }
 
     [Fact]

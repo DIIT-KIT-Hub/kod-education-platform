@@ -862,9 +862,10 @@ export class PdfParser {
     /**
      * Checks the next tokens as pdf.js reads them ahead (review R6-A01): its parser holds two tokens, so it reads what
      * follows a trailer or the `endobj` of an object together with it, and a token it cannot read there — a closing
-     * parenthesis nothing opened, a sign or a point without a digit, a word of more than 128 characters — makes it give
-     * up what it was reading: with the catalog, the page tree or a cross-reference section, the whole cross-reference.
-     * The position stays.
+     * parenthesis nothing opened, a sign or a point before anything it does not take for the number 0
+     * ({@link PdfParser.readNumberAhead}), a word of more than 128 characters — makes it give up what it was reading: with
+     * the catalog, the page tree or a cross-reference section, the whole cross-reference. The tokens end where its lexer
+     * ends them, which is not always where this parser does (review R6-B03). The position stays.
      * @param tokens How many tokens it reads ahead.
      */
     checkReadAhead(tokens: number): void {
@@ -907,25 +908,71 @@ export class PdfParser {
             if (b === 0x2f) {
                 this.skipRegular();
             }
+        } else if (b === 0x2b || b === 0x2d || b === 0x2e || isDigit(b)) {
+            this.readNumberAhead(b);
         } else {
             this.readWordAhead(b);
         }
     }
 
     /**
-     * Moves past a number or a word as pdf.js reads it ({@link PdfParser.checkReadAhead}).
+     * Moves past a number as `Lexer.getNumber` of pdf.js 6.5 reads it ({@link PdfParser.checkReadAhead}, review R6-B03; the
+     * server's `PdfParser.ReadNumberAhead`): a sign (`-`, `--` or `+`), line breaks after it, a point, then a digit.
+     * Without the digit it reads 0 before a space, a tab, a line break, `(`, `<` or the end of the file, and gives up
+     * before anything else, a NUL, a form feed and the other delimiters included. After the digit it passes over digits,
+     * minus signs and one point; whatever stands there is the next token (`1.2.x` is `1.2` and a broken `.x`).
+     * @param first Its first byte.
+     */
+    private readNumberAhead(first: number): void {
+        /**
+         * The byte at the position.
+         * @returns The byte, or -1 at the end of the data read.
+         */
+        const next = () => (this.position < this.end ? this.byte(this.position) : -1);
+        if (first === 0x2b || first === 0x2d) {
+            this.position++;
+            if (first === 0x2d && next() === 0x2d) {
+                this.position++;
+            }
+
+            while (next() === 0x0a || next() === 0x0d) {
+                this.position++;
+            }
+        }
+
+        let point = next() === 0x2e;
+        this.position += point ? 1 : 0;
+        const digit = next();
+        if (!isDigit(digit)) {
+            // A part read that ends before the file does says nothing of what a viewer finds next: refused.
+            const zero = digit < 0 ? this.end === this.data.length : [0x20, 0x09, 0x0a, 0x0d, 0x28, 0x3c].includes(digit);
+            if (!zero) {
+                throw malformed("A broken number follows an object or a trailer: pdf.js gives up what it was reading.");
+            }
+
+            return;
+        }
+
+        for (let b = digit; isDigit(b) || b === 0x2d || (b === 0x2e && !point); b = next()) {
+            point ||= b === 0x2e;
+            this.position++;
+        }
+    }
+
+    /**
+     * Moves past a word as pdf.js reads it ({@link PdfParser.checkReadAhead}): a control or non-ASCII byte before a
+     * printable one is a word of its own.
      * @param first Its first byte.
      */
     private readWordAhead(first: number): void {
         const start = this.position;
-        this.skipRegular();
-        if (
-            (first === 0x2b || first === 0x2d || first === 0x2e) &&
-            !/^(?:--?|\+)?\.?\d/.test(latin1(this.data.subarray(start, Math.min(this.position, start + 4))))
-        ) {
-            throw malformed("A broken number follows an object or a trailer: pdf.js gives up what it was reading.");
+        const second = start + 1 < this.end ? this.byte(start + 1) : -1;
+        if ((first < 0x20 || first > 0x7f) && second >= 0x20 && second <= 0x7f) {
+            this.position++;
+            return;
         }
 
+        this.skipRegular();
         if (this.position - start > maxWordLength) {
             throw malformed("A word too long follows an object or a trailer: pdf.js gives up what it was reading.");
         }
