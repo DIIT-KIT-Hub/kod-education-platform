@@ -264,6 +264,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.view"],
             },
             {
+                id: "documents-several",
+                title: msg({ message: "Підписання кількох документів", context: "help" }),
+                summary: msg({ message: "Як підписати, погодити або прочитати до 50 документів за один раз.", context: "help" }),
+                permissions: ["documents.view"],
+            },
+            {
                 id: "documents-author",
                 title: msg({ message: "Надсилання та відкликання", context: "help" }),
                 summary: msg({
