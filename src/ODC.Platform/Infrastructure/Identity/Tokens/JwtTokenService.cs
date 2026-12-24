@@ -191,6 +191,8 @@ public sealed class JwtTokenService
     /// <param name="notAfter">The end of the sign-in (the expiry of its refresh token): the token never outlives it.</param>
     /// <param name="now">The current moment.</param>
     /// <returns>The token and the identity it carries.</returns>
+    /// <exception cref="SignInEndedException">The sign-in ends within the current second, the resolution of a token's
+    /// times, or has ended (review R1-C03).</exception>
     public IssuedAccessToken IssueAccessToken(IEnumerable<Claim> userClaims, SignInContext signIn, DateTimeOffset notAfter, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(userClaims);
@@ -206,7 +208,7 @@ public sealed class JwtTokenService
 
         if (expires <= issuedAt)
         {
-            throw new InvalidOperationException("The sign-in has ended.");
+            throw new SignInEndedException("The sign-in ends within this second: no token of it can be issued.");
         }
 
         List<Claim> claims =

@@ -226,7 +226,10 @@ public sealed class JwtTokenTests : IDisposable
         var now = _clock.GetUtcNow();
         var late = _tokens.IssueAccessToken(Claims(), SignIn(now), now.AddMinutes(2), now);
         Assert.True(late.ExpiresAt <= now.AddMinutes(2));
-        Assert.Throws<InvalidOperationException>(() => _tokens.IssueAccessToken(Claims(), SignIn(now), now.AddSeconds(-1), now));
+        Assert.Throws<SignInEndedException>(() => _tokens.IssueAccessToken(Claims(), SignIn(now), now.AddSeconds(-1), now));
+
+        // The times of a token are whole seconds: a sign-in that ends within this one gets none (review R1-C03).
+        Assert.Throws<SignInEndedException>(() => _tokens.IssueAccessToken(Claims(), SignIn(now), now.AddMilliseconds(500), now));
     }
 
     [Fact]

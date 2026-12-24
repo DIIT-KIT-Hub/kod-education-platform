@@ -108,6 +108,14 @@ public sealed class SignInRenewal(
             cookies.Keep(context, refreshed);
             throw;
         }
+        catch (SignInEndedException)
+        {
+            // Its last second, or its end came while the account was read: it is over, like one that ended a second ago
+            // (review R1-C03: the request was answered 500).
+            await refreshTokens.RevokeAsync(signIn.Id);
+            cookies.Delete(context);
+            return new RenewedSignIn(refreshed with { Status = RefreshStatus.Invalid });
+        }
 
         cookies.Set(context, refreshed, issued);
         return new RenewedSignIn(refreshed, user, stamp, issued);

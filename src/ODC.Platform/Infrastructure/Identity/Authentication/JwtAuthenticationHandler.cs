@@ -294,11 +294,13 @@ public sealed partial class JwtAuthenticationHandler(
         if (!begins && family.NeedsDeviceProof && current.Properties?.ExpiresUtc is { } presented && presented < notAfter)
         {
             notAfter = presented;
-            if (notAfter.ToUnixTimeSeconds() <= now.ToUnixTimeSeconds())
-            {
-                // Its last second: the browser renews with its key, and the renewal reads the account afresh.
-                return;
-            }
+        }
+
+        if (!begins && notAfter.ToUnixTimeSeconds() <= now.ToUnixTimeSeconds())
+        {
+            // The last second of the sign-in, or of the token a device's key renews: the change of the request is saved, so
+            // it is answered as usual, and the next request is told whether the sign-in still stands (review R1-C03).
+            return;
         }
 
         IssuedAccessToken issued;

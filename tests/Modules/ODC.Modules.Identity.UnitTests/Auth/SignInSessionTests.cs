@@ -32,6 +32,7 @@ using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
@@ -909,6 +910,47 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         Assert.True(await IsSignedInAsync());
     }
 
+    [Fact]
+    public async Task A_request_in_the_last_second_of_a_sign_in_is_refused_like_one_after_its_end()
+    {
+        // Review R1-C03: the times of a token are whole seconds, so no access token fits in what is left; the request was
+        // answered 500.
+        await SignedInAsync();
+        await EndInAsync(TimeSpan.FromHours(1) + TimeSpan.FromMilliseconds(500));
+        _clock.Advance(TimeSpan.FromHours(1) + TimeSpan.FromMilliseconds(200));
+
+        var answer = await RequestAsync("GET", static async services =>
+        {
+            var context = services.GetRequiredService<IHttpContextAccessor>().HttpContext!;
+            Assert.False((await context.AuthenticateAsync(JwtDefaults.AuthenticationScheme)).Succeeded);
+            await context.ChallengeAsync(JwtDefaults.AuthenticationScheme);
+            return context.Response;
+        });
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, answer.StatusCode);
+        Assert.Equal(ClearSiteData.Value, answer.Headers[ClearSiteData.Header].ToString());
+        Assert.False(_cookies.ContainsKey(JwtDefaults.RefreshTokenCookie));
+        Assert.Empty(await FamiliesAsync());
+    }
+
+    [Fact]
+    public async Task A_change_in_the_last_second_of_a_sign_in_is_kept_and_continues_nothing()
+    {
+        // Its access token is still good, so the request is let in; only the new tokens do not fit (review R1-C03).
+        var id = await SignedInAsync();
+        await EndInAsync(TimeSpan.FromMinutes(2) + TimeSpan.FromMilliseconds(500));
+        _clock.Advance(TimeSpan.FromMinutes(2) + TimeSpan.FromMilliseconds(200));
+        var before = new Dictionary<string, string>(_cookies);
+        var stamp = (await StoredAsync(id)).SecurityStamp;
+
+        await ContinueAsync(id, static (identity, user) => identity.EndOtherSessionsAsync(user));
+
+        Assert.NotEqual(stamp, (await StoredAsync(id)).SecurityStamp);
+        Assert.Equal(before, _cookies);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.False(await IsSignedInAsync());
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -1338,6 +1380,18 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         method,
         static async services => (await services.GetRequiredService<IHttpContextAccessor>().HttpContext!.AuthenticateAsync(JwtDefaults.AuthenticationScheme)).Succeeded,
         userAgent);
+
+    /// <summary>
+    /// Has the only sign-in end at a moment, as an activity between two seconds does.
+    /// </summary>
+    /// <param name="left">The time it has left.</param>
+    /// <returns>A task.</returns>
+    private async Task EndInAsync(TimeSpan left)
+    {
+        var end = _clock.GetUtcNow() + left;
+        await using var scope = _services.CreateAsyncScope();
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<MasterDbContext>().RefreshTokenFamilies.ExecuteUpdateAsync(s => s.SetProperty(static f => f.ExpiresAt, end), Token));
+    }
 
     /// <summary>
     /// When the access token of the browser ends.

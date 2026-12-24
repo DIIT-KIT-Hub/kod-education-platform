@@ -5,7 +5,7 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// profile, the taxpayer number — while the sign-in it was authenticated with no longer stands (review R1-A02): an
 /// administrator ended the sessions, reset the password or blocked the account, or the browser signed out, since the
 /// request was let in. Nothing is saved; the API answers 401 <c>unauthenticated</c>, as it answers every request of an
-/// ended sign-in.
+/// ended sign-in. The same exception refuses an access token to a sign-in in its last second (review R1-C03).
 /// </summary>
 public sealed class SignInEndedException : InvalidOperationException
 {
