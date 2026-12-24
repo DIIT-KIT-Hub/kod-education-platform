@@ -32,8 +32,10 @@ public sealed class ModuleArchitectureTests
     [
         "CancelOrganizationDeletionCommand",
         "ChangePasswordCommand",
+        "CreateApiKeyCommand",
         "CreateRoleCommand",
         "CreateUserCommand",
+        "CreateWebhookCommand",
         "DeleteOrganizationCommand",
         "DeleteRoleCommand",
         "EndSessionCommand",
@@ -43,11 +45,13 @@ public sealed class ModuleArchitectureTests
         "ResetUserPasswordCommand",
         "ResumeOrganizationCommand",
         "RotateOrganizationPasswordsCommand",
+        "RotateWebhookSecretCommand",
         "SetUserStatusCommand",
         "SuspendOrganizationCommand",
         "UnlockUserCommand",
         "UpdateRoleCommand",
         "UpdateUserCommand",
+        "UpdateWebhookCommand",
     ];
 
     /// <summary>

@@ -55,6 +55,8 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         ("Permissions", "Дозволи"),
         ("Profile", "Профіль"),
         ("AuditEntries", "Журнал аудиту"),
+        ("ApiKeys", "Ключі доступу до API"),
+        ("Webhooks", "Вебхуки"),
     ];
 
     /// <summary>
