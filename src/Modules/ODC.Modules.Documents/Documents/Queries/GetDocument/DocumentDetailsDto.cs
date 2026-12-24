@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Counterparties.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
@@ -31,6 +32,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="ArchivedFrom">The state an archived document had, else <see langword="null"/>.</param>
 /// <param name="Fields">The values of the type's own fields in their order.</param>
 /// <param name="Tags">The tags in the alphabetical order.</param>
+/// <param name="Counterparties">The counterparties in the alphabetical order; a person of another organization is told none.</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
     string RegistrationNumber,
@@ -53,4 +55,5 @@ public sealed record DocumentDetailsDto(
     IReadOnlyList<DocumentRefusalItemDto> Refusals,
     DocumentStatus? ArchivedFrom,
     IReadOnlyList<DocumentFieldValueDto> Fields,
-    IReadOnlyList<string> Tags);
+    IReadOnlyList<string> Tags,
+    IReadOnlyList<CounterpartyRefDto> Counterparties);

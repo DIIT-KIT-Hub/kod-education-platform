@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Counterparties.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -62,9 +63,9 @@ internal sealed class DocumentRegister(
             return Error.Unauthorized();
         }
 
-        // The people and the units of the organization are nothing a guest may ask about, not even by the number of rows an
+        // The people, the units and the counterparties of the organization are nothing a guest may ask about, not even by the number of rows an
         // identifier leaves.
-        if (visibility.IsGuest && (request.AuthorId is not null || request.UnitId is not null || request.ParticipantId is not null))
+        if (visibility.IsGuest && (request.AuthorId is not null || request.UnitId is not null || request.ParticipantId is not null || request.CounterpartyId is not null))
         {
             return NotForGuests();
         }
@@ -84,6 +85,12 @@ internal sealed class DocumentRegister(
         foreach (var tag in (request.Tags ?? []).Where(static t => !string.IsNullOrWhiteSpace(t)).Select(static t => t.Trim()).Take(DocumentTag.MaxPerDocument))
         {
             documents = documents.Where(d => (d.Tags.Any(t => t.Tag == tag) && !withheld.Contains(d.Id)) || (d.SentVersion!.Tags.Any(t => t.Tag == tag) && withheld.Contains(d.Id)));
+        }
+
+        if (request.CounterpartyId is { } counterparty)
+        {
+            documents = documents.Where(d => (d.Counterparties.Any(c => c.CounterpartyId == counterparty) && !withheld.Contains(d.Id))
+                || (d.SentVersion!.Counterparties.Any(c => c.CounterpartyId == counterparty) && withheld.Contains(d.Id)));
         }
 
         if (request.AuthorId is { } author)
@@ -156,6 +163,32 @@ internal sealed class DocumentRegister(
             .SelectMany(static v => v.Tags, static (v, t) => new { v.DocumentId, t.Tag })
             .ToListAsync(cancellationToken));
         return tags.OrderBy(static t => t.Tag, StringComparer.CurrentCultureIgnoreCase).ToLookup(static t => t.DocumentId, static t => t.Tag);
+    }
+
+    /// <summary>
+    /// Reads the names of the counterparties of documents the register found, as the user sees each of them (never asked for
+    /// a guest).
+    /// </summary>
+    /// <param name="documentIds">The documents of a file.</param>
+    /// <param name="withheld">The documents shown as they were last sent.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The names of each document's counterparties in the alphabetical order.</returns>
+    public async Task<ILookup<Guid, string>> GetCounterpartiesAsync(IReadOnlyCollection<Guid> documentIds, IQueryable<Guid> withheld, CancellationToken cancellationToken)
+    {
+        if (documentIds.Count == 0 || visibility.IsGuest)
+        {
+            return Array.Empty<(Guid Id, string Name)>().ToLookup(static c => c.Id, static c => c.Name);
+        }
+
+        var names = await db.DocumentCounterparties.AsNoTracking()
+            .Where(c => documentIds.Contains(c.DocumentId) && !withheld.Contains(c.DocumentId))
+            .Select(static c => new { c.DocumentId, c.Counterparty!.Name })
+            .ToListAsync(cancellationToken);
+        names.AddRange(await db.SentVersions.AsNoTracking()
+            .Where(v => documentIds.Contains(v.DocumentId) && withheld.Contains(v.DocumentId))
+            .SelectMany(static v => v.Counterparties, static (v, c) => new { v.DocumentId, c.Counterparty!.Name })
+            .ToListAsync(cancellationToken));
+        return names.OrderBy(static c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToLookup(static c => c.DocumentId, static c => c.Name);
     }
 
     /// <summary>

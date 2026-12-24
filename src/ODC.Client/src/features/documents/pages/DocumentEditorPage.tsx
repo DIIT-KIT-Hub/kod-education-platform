@@ -8,7 +8,14 @@ import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
-import type { DocumentEditModelDto, DocumentTypeOptionDto, SavedRouteDto, SignatureProfileDto, UnitOptionDto } from "@/shared/api/schema";
+import type {
+    CounterpartyRefDto,
+    DocumentEditModelDto,
+    DocumentTypeOptionDto,
+    SavedRouteDto,
+    SignatureProfileDto,
+    UnitOptionDto,
+} from "@/shared/api/schema";
 import { formatFileSize } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
 import { revealTop } from "@/shared/lib/reveal";
@@ -59,6 +66,7 @@ import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
 import { DocumentTypeFields } from "@/features/documents/components/DocumentTypeFields";
 import { RouteField } from "@/features/documents/components/RouteField";
 import { AppliedRoute, SavedRouteChoice, SaveRouteDialog } from "@/features/documents/components/SavedRoutes";
+import { CounterpartiesField } from "@/features/documents/components/CounterpartiesField";
 import { TagsField } from "@/features/documents/components/TagsField";
 import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
 import { memoTypeId } from "@/features/documents/lib/documentTypes";
@@ -203,10 +211,12 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
             typeId: existing?.type.id ?? type?.id ?? "",
             fields: Object.fromEntries((existing?.fields ?? []).map(({ key, value }) => [key, value])),
             tags: existing?.tags ?? [],
+            counterparties: existing?.counterparties ?? [],
         };
     });
     const [fieldValues, setFieldValues] = useState<FieldValues>(start.fields);
     const [tags, setTags] = useState<readonly string[]>(start.tags);
+    const [counterparties, setCounterparties] = useState<readonly CounterpartyRefDto[]>(start.counterparties);
     // What is wrong with the type's own fields shows once the person tried to save.
     const [checked, setChecked] = useState(false);
     const detailsCard = useRef<HTMLElement>(null);
@@ -300,7 +310,8 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
         packaging !== start.packaging ||
         chosenLevel !== start.level ||
         fieldValues !== start.fields ||
-        tags !== start.tags;
+        tags !== start.tags ||
+        counterparties !== start.counterparties;
     useUnsavedChanges(() => dirty && !saved.current);
 
     /**
@@ -471,6 +482,7 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
             typeId: values.typeId,
             fields: fieldsToSend(typeFields, fieldValues),
             tags,
+            counterpartyIds: counterparties.map((item) => item.id),
             unitId: values.unitId,
             stages,
             signature,
@@ -699,6 +711,7 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
                                 onChange={setFieldValues}
                                 wideClass={styles.full}
                             />
+                            <CounterpartiesField counterparties={counterparties} onChange={setCounterparties} className={styles.full} />
                             <TagsField
                                 label={t`Теги`}
                                 hint={t`Слова, за якими документ легко знайти в реєстрі. Після кожного натисніть Enter.`}

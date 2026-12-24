@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using CsvHelper;
 using ODC.Modules.People.Users.Dtos;
+using ODC.Platform.Infrastructure.Spreadsheets;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Modules.People.Users.Services;

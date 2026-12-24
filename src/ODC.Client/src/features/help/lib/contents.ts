@@ -216,6 +216,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: [],
             },
             {
+                id: "documents-counterparties",
+                title: msg({ message: "Контрагенти", context: "help" }),
+                summary: msg({ message: "Як указати, з ким пов'язаний документ, і знайти всі документи з ним.", context: "help" }),
+                permissions: ["documents.create", "counterparties.manage"],
+            },
+            {
                 id: "documents-route",
                 title: msg({ message: "Маршрут документа", context: "help" }),
                 summary: msg({ message: "Хто погоджує, підписує й читає документ і в якій послідовності.", context: "help" }),
@@ -610,6 +616,7 @@ export const helpChapters: readonly HelpChapter[] = [
             "roles.manage",
             "structure.manage",
             "documents.types",
+            "counterparties.manage",
             "news.manage",
             "audit.view",
             "tickets.manage",
@@ -705,6 +712,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 title: msg({ message: "Види документів", context: "help" }),
                 summary: msg({ message: "Як налаштувати поля, номер і маршрут для наказів, договорів та інших видів.", context: "help" }),
                 permissions: ["documents.types"],
+            },
+            {
+                id: "admin-counterparties",
+                title: msg({ message: "Довідник контрагентів", context: "help" }),
+                summary: msg({ message: "Як додавати, змінювати й імпортувати організації та людей із файлу XLSX.", context: "help" }),
+                permissions: ["counterparties.manage"],
             },
             {
                 id: "admin-requests",

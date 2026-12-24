@@ -5,6 +5,7 @@ using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Scanning;
+using ODC.Platform.Infrastructure.Spreadsheets;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;

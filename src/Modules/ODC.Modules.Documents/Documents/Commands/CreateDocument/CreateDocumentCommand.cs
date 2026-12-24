@@ -22,6 +22,7 @@ namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 /// <param name="File">The document file.</param>
 /// <param name="Fields">The values of the type's own fields.</param>
 /// <param name="Tags">The tags.</param>
+/// <param name="CounterpartyIds">The counterparties the document names.</param>
 [RequirePermission(Permissions.Documents.Create)]
 public sealed record CreateDocumentCommand(
     string Title,
@@ -33,4 +34,5 @@ public sealed record CreateDocumentCommand(
     bool Submit,
     FileUpload File,
     IReadOnlyList<DocumentFieldInput>? Fields = null,
-    IReadOnlyList<string>? Tags = null) : ICommand<Result<Guid>>;
+    IReadOnlyList<string>? Tags = null,
+    IReadOnlyList<Guid>? CounterpartyIds = null) : ICommand<Result<Guid>>;

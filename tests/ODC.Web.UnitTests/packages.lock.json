@@ -825,6 +825,7 @@
       "odc.platform": {
         "type": "Project",
         "dependencies": {
+          "ClosedXML": "[0.105.1, )",
           "EFCore.NamingConventions": "[11.0.0, )",
           "HtmlSanitizer": "[11.0.90, )",
           "MailKit": "[5.2.0, )",

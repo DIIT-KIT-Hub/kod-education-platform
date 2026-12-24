@@ -124,6 +124,7 @@ export function DocumentsPage() {
         authorId: params.get("author") ?? undefined,
         unitId: params.get("unit") ?? undefined,
         participantId: params.get("participant") ?? undefined,
+        counterpartyId: params.get("counterparty") ?? undefined,
         overdue: (!archive && params.get("overdue") === "true") || undefined,
         search: params.get("search") ?? undefined,
         page: positive(params.get("page"), 1),
@@ -145,6 +146,7 @@ export function DocumentsPage() {
         filters.authorId,
         filters.unitId,
         filters.participantId,
+        filters.counterpartyId,
         filters.overdue,
     ].some(Boolean);
     const unfiltered = !filters.search && !narrowed;

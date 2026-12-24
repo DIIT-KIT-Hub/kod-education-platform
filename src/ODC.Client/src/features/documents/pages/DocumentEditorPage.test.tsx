@@ -41,6 +41,7 @@ const rejected: Schemas["DocumentEditModelDto"] = {
     type: { id: typeIds.order, name: "Наказ" },
     fields: [],
     tags: [],
+    counterparties: [],
     status: "Rejected",
     unit,
     signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
@@ -218,6 +219,18 @@ describe("DocumentEditorPage", () => {
         expect(screen.getByRole("textbox", { name: "Контрагент" })).toHaveValue("ТОВ «Приклад»");
         expect(screen.getByRole("button", { name: "Прибрати тег «кадри»" })).toBeInTheDocument();
         expect(await optionsOf(page.user, "Вид документа")).toEqual(["Наказ", "Службова записка"]);
+    });
+
+    it("keeps the counterparties of a document and sends them", async () => {
+        const saved = mockApi("put", "/api/v1/documents/{id}", 204);
+        const page = renderExisting({ ...rejected, counterparties: [{ id: "cp-1", name: "ТОВ «Приклад»" }] });
+        expect(await screen.findByRole("button", { name: "Прибрати контрагента: ТОВ «Приклад»" })).toBeInTheDocument();
+
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+
+        await waitFor(() => expect(saved).toHaveLength(1));
+        const sent = [...(saved[0]?.body as FormData).entries()].filter(([key]) => key.startsWith("counterpartyIds"));
+        expect(sent.map(([, value]) => value)).toEqual(["cp-1"]);
     });
 
     it("says when the search of signers finds nobody or only people already on the route", async () => {

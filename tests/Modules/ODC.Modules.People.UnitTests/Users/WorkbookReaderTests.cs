@@ -5,6 +5,7 @@ using System.Text;
 using ClosedXML.Excel;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Services;
+using ODC.Platform.Infrastructure.Spreadsheets;
 
 namespace ODC.Modules.People.UnitTests.Users;
 

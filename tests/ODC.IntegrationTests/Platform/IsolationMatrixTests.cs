@@ -25,6 +25,9 @@ using ODC.Modules.Communication.Tickets.Commands.ChangeTicketStatus;
 using ODC.Modules.Communication.Tickets.Commands.ClassifyTicket;
 using ODC.Modules.Communication.Tickets.Commands.SubmitTicket;
 using ODC.Modules.Communication.Tickets.Domain;
+using ODC.Modules.Documents.Counterparties.Commands.SetCounterpartyStatus;
+using ODC.Modules.Documents.Counterparties.Domain;
+using ODC.Modules.Documents.Counterparties.Dtos;
 using ODC.Modules.Documents.Documents.Commands.AcknowledgeDocument;
 using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
@@ -931,6 +934,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("documents", "commentId") => Guid.NewGuid().ToString(),
             ("documents", "linkId") => fund.LinkId.ToString(),
             ("document-types", "id") => fund.DocumentTypeId.ToString(),
+            ("counterparties", "id") => fund.CounterpartyId.ToString(),
             ("saved-routes", "id") => fund.SavedRouteId.ToString(),
             ("chats", "id") => fund.ChatId.ToString(),
             ("chats", "messageId") => fund.MessageId.ToString(),
@@ -993,6 +997,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("PUT", "/api/v1/documents/{id}/deadline") => Json(new DeadlineRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7), Taken, DateTimeOffset.UnixEpoch, 1)),
             ("POST", "/api/v1/documents/{id}/links") => Json(new DocumentLinkRequestDto(fund.DocumentId, DocumentLinkKind.Related)),
             ("PUT", "/api/v1/document-types/{id}") => Json(new DocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null)),
+            ("PUT", "/api/v1/counterparties/{id}") => Json(new CounterpartyRequestDto(CounterpartyKind.Individual, Taken, null, null, null, null, null)),
+            ("PUT", "/api/v1/counterparties/{id}/status") => Json(new CounterpartyStatusRequestDto(false)),
             ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)])),
             ("POST", "/api/v1/documents/{id}/signatures") => Form(
                 [("Format", nameof(SignatureFormat.CAdES)), ("Packaging", nameof(SignaturePackaging.Detached)), ("KeyMedia", nameof(KeyMediaType.File))],
@@ -1122,7 +1128,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
     /// <summary>
     /// Creates the fund's work: a document of its head for its employee to sign (and with it the employee's
-    /// notification), a shared signing route, a document type of the fund's own, a link between two documents, a chat of the two with a message, an
+    /// notification), a shared signing route, a document type of the fund's own, a counterparty, a link between two documents, a chat of the two with a message, an
     /// image of a news editor in no article yet, a request of the employee to the support, and finds a unit and the employee.
     /// </summary>
     /// <returns>The identifiers.</returns>
@@ -1135,6 +1141,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var document = await DocumentRegistry.SubmitAsync(head, SecretDocument, SecretDocument, employeeId);
         var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto($"Маршрут фонду {Guid.NewGuid():N}", true, null, null, null, [SignedBy(employeeId)]));
         var documentType = await head.PostAsync<CreatedIdDto>("/api/v1/document-types", new DocumentTypeRequestDto($"F{Guid.NewGuid():N}"[..12], $"Вид фонду {Guid.NewGuid():N}", null, 500, true, null, false, null, null));
+        var counterparty = await head.PostAsync<CreatedIdDto>("/api/v1/counterparties", new CounterpartyRequestDto(CounterpartyKind.Individual, "Контрагент фонду", null, null, null, null, null));
         using var drafted = await head.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
@@ -1195,7 +1202,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             savedRoute.Id,
             webhook.Id,
             documentType.Id,
-            link.Id);
+            link.Id,
+            counterparty.Id);
     }
 
     /// <summary>
@@ -1272,6 +1280,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="WebhookId">A webhook of the fund, switched off.</param>
     /// <param name="DocumentTypeId">A document type of the fund's own.</param>
     /// <param name="LinkId">A link between two documents of the fund.</param>
+    /// <param name="CounterpartyId">A counterparty of the fund's directory.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1289,5 +1298,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid SavedRouteId,
         Guid WebhookId,
         Guid DocumentTypeId,
-        Guid LinkId);
+        Guid LinkId,
+        Guid CounterpartyId);
 }

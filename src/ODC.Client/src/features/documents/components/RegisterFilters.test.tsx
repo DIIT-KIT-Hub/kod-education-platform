@@ -68,6 +68,22 @@ describe("RegisterFilters", () => {
         expect(onFilter).toHaveBeenCalledWith("author", "u-7");
     });
 
+    it("filters by a counterparty and names it in the chip", async () => {
+        mockApi("get", "/api/v1/counterparties/options", [
+            { id: "cp-1", kind: "LegalEntity", name: "ТОВ «Приклад»", shortName: null, code: "12345678" },
+        ]);
+        mockApi("get", "/api/v1/counterparties/{id}", { id: "cp-2", name: "ФОП Коваль" });
+        const { user, onFilter } = renderFilters({ counterpartyId: "cp-2" });
+        await user.click(await screen.findByRole("button", { name: "Прибрати фільтр: Контрагент: ФОП Коваль" }));
+        expect(onFilter).toHaveBeenCalledWith("counterparty", "");
+
+        await user.click(screen.getByRole("button", { name: "Більше фільтрів" }));
+        await user.type(screen.getByRole("searchbox", { name: "Контрагент: назва або код ЄДРПОУ" }), "при");
+        await user.click(await screen.findByRole("button", { name: /ТОВ «Приклад»/ }));
+
+        expect(onFilter).toHaveBeenCalledWith("counterparty", "cp-1");
+    });
+
     it("says when nobody is found", async () => {
         mockApi("get", "/api/v1/documents/filter-people", []);
         const { user } = renderFilters();

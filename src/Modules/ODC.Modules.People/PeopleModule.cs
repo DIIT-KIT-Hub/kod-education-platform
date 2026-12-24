@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ODC.Modules.People.Audit.Endpoints;
 using ODC.Modules.People.Audit.Services;
@@ -9,6 +10,7 @@ using ODC.Modules.People.Structure.UnitTypes.Endpoints;
 using ODC.Modules.People.Users.Endpoints;
 using ODC.Modules.People.Users.Options;
 using ODC.Modules.People.Users.Services;
+using ODC.Platform.Infrastructure.Spreadsheets;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
 
@@ -29,7 +31,7 @@ public sealed class PeopleModule : IModule
         services.AddScoped<AuditPeople>();
         services.AddScoped<UserDirectory>();
         services.AddSingleton<IUserSpreadsheet, UserSpreadsheet>();
-        services.AddSingleton<SpreadsheetLane>();
+        services.TryAddSingleton<SpreadsheetLane>();
 
         // The import and its trial run: per person (else per client), so the accounts are not walked file by file.
         services.AddOptions<UserRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();

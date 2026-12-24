@@ -43,6 +43,7 @@ function makeDocument(current: Partial<Schemas["DocumentStageDto"]> = {}, canMov
         type: { id: "type-order", name: "Наказ" },
         fields: [],
         tags: [],
+        counterparties: [],
         signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
         status: "InSigning",
         archivedFrom: null,

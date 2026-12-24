@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Counterparties.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
@@ -21,6 +22,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 /// <param name="SignedBy">The signers whose signatures on the current file are kept while the file is not replaced.</param>
 /// <param name="Fields">The values of the type's own fields.</param>
 /// <param name="Tags">The tags in the alphabetical order.</param>
+/// <param name="Counterparties">The counterparties in the alphabetical order (shown even when they are offered no more).</param>
 public sealed record DocumentEditModelDto(
     Guid Id,
     string RegistrationNumber,
@@ -34,4 +36,5 @@ public sealed record DocumentEditModelDto(
     DocumentFileInfoDto File,
     IReadOnlyList<Guid> SignedBy,
     IReadOnlyList<DocumentFieldValueDto> Fields,
-    IReadOnlyList<string> Tags);
+    IReadOnlyList<string> Tags,
+    IReadOnlyList<CounterpartyRefDto> Counterparties);

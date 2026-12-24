@@ -1,4 +1,4 @@
-namespace ODC.Modules.People.Users.Services;
+namespace ODC.Platform.Infrastructure.Spreadsheets;
 
 /// <summary>
 /// The lane of the server in which uploaded spreadsheets are read (audit WEB-01): few at once whatever the number of
@@ -7,7 +7,7 @@ namespace ODC.Modules.People.Users.Services;
 /// </summary>
 /// <param name="places">How many files are read at once.</param>
 /// <param name="wait">How long an import waits for its turn.</param>
-internal sealed class SpreadsheetLane(int places, TimeSpan wait) : IDisposable
+public sealed class SpreadsheetLane(int places, TimeSpan wait) : IDisposable
 {
     /// <summary>
     /// The turns.

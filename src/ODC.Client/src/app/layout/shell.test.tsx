@@ -56,6 +56,10 @@ describe("navigationFor", () => {
         expect(menuOf(Permissions.documentsView, Permissions.documentsManage)).toContain("/documents/overview");
     });
 
+    it.each([Permissions.documentsCreate, Permissions.counterpartiesManage])("adds the counterparties with %s", (permission) => {
+        expect(menuOf(permission)).toContain("/counterparties");
+    });
+
     it("drops a section with no items for the user", () => {
         const groups = navigationFor(makeUser({ permissions: [] })).groups.map((group) => group.id);
 

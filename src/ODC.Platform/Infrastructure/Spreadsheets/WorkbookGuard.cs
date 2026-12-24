@@ -1,13 +1,13 @@
 using System.IO.Compression;
 using ODC.SharedKernel.Localization;
 
-namespace ODC.Modules.People.Users.Services;
+namespace ODC.Platform.Infrastructure.Spreadsheets;
 
 /// <summary>
 /// Checks the package of an uploaded XLSX before anything reads it: a workbook is a ZIP, and a few kilobytes can unpack
 /// into gigabytes. What its sheet may hold is bounded by <see cref="WorkbookReader"/>.
 /// </summary>
-internal static class WorkbookGuard
+public static class WorkbookGuard
 {
     /// <summary>
     /// The most bytes the parts of a workbook may unpack into.

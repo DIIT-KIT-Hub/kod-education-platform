@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
@@ -25,6 +26,7 @@ namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="types">The types of documents.</param>
+/// <param name="counterparties">The directory of counterparties.</param>
 /// <param name="submissions">How often documents may be sent.</param>
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
 /// <param name="fileStorage">The private file storage.</param>
@@ -37,6 +39,7 @@ internal sealed class CreateDocumentHandler(
     ICurrentUser currentUser,
     DocumentService desk,
     DocumentTypeService types,
+    CounterpartyDesk counterparties,
     SubmissionLimits submissions,
     DocumentFiles files,
     IFileStorage fileStorage,
@@ -86,6 +89,11 @@ internal sealed class CreateDocumentHandler(
         if (!type.IsSuccess)
         {
             return type.Error;
+        }
+
+        if (await counterparties.CheckForDocumentAsync(command.CounterpartyIds ?? [], [], cancellationToken) is { } unknownCounterparty)
+        {
+            return unknownCounterparty;
         }
 
         // A mistake in the fields or the tags is told before the file is stored and the sending is counted.
@@ -217,6 +225,7 @@ internal sealed class CreateDocumentHandler(
     {
         var document = new Document(number, command.Title, command.Description, type.Id, author, command.OrganizationUnitId, file);
         document.FillIn(DocumentFields.Read(type.Fields, command.Fields ?? []), command.Tags ?? []);
+        document.SetCounterparties(command.CounterpartyIds ?? []);
         document.SetRoute(command.Stages, timeProvider.GetUtcNow());
         var format = command.Signature.Format ?? SignatureChain.DefaultFormat(file.IsPdf);
         document.SetSignatureProfile(

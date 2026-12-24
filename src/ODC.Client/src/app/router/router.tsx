@@ -213,6 +213,46 @@ const routes: RouteObject[] = [
                                         ],
                                     },
                                     {
+                                        path: "counterparties",
+                                        children: [
+                                            {
+                                                index: true,
+                                                loader: requirePermission(Permissions.documentsCreate, Permissions.counterpartiesManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/counterparties/pages/CounterpartiesPage")).CounterpartiesPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "new",
+                                                loader: requirePermission(Permissions.counterpartiesManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/counterparties/pages/CounterpartyEditorPage")).CounterpartyEditorPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "import",
+                                                loader: requirePermission(Permissions.counterpartiesManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/counterparties/pages/CounterpartiesImportPage")).CounterpartiesImportPage,
+                                                }),
+                                            },
+                                            {
+                                                path: ":id",
+                                                loader: requirePermission(Permissions.documentsCreate, Permissions.counterpartiesManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/counterparties/pages/CounterpartyPage")).CounterpartyPage,
+                                                }),
+                                            },
+                                            {
+                                                path: ":id/edit",
+                                                loader: requirePermission(Permissions.counterpartiesManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/counterparties/pages/CounterpartyEditorPage")).CounterpartyEditorPage,
+                                                }),
+                                            },
+                                        ],
+                                    },
+                                    {
                                         path: "chats",
                                         loader: requirePermission(Permissions.chatsUse),
                                         children: [

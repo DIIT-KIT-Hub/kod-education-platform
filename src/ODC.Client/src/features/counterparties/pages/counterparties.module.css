@@ -1,0 +1,97 @@
+/* The search, the filters and the small actions of the directory. */
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-3);
+    align-items: center;
+    margin-bottom: var(--ds-space-4);
+}
+
+.toolbar > :first-child {
+    flex: 1 1 16rem;
+}
+
+/* The filter keeps its width whatever it shows, so choosing a value never moves the toolbar. */
+.filter {
+    width: 11rem;
+    max-width: 100%;
+}
+
+.toolbar .filter > button {
+    width: 100%;
+    min-width: 0;
+}
+
+.toolActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+    align-items: center;
+    margin-inline-start: auto;
+}
+
+@media (max-width: 479.98px) {
+    .toolbar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .toolbar > :first-child,
+    .toolActions {
+        grid-column: 1 / -1;
+    }
+
+    .toolActions {
+        margin-inline-start: 0;
+    }
+
+    .filter {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+/* The fields of the form, in two columns when the card is wide enough. */
+.formGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--ds-space-5);
+}
+
+.full {
+    grid-column: 1 / -1;
+}
+
+/* The save button stays in sight beside a long form. */
+@media (min-width: 1280px) and (min-height: 700px) {
+    .side {
+        position: sticky;
+        top: var(--ds-space-6);
+    }
+}
+
+.text {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+/* The people of a counterparty on its card. */
+.contacts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: var(--ds-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.contact {
+    display: grid;
+    gap: var(--ds-space-1);
+    align-content: start;
+    min-width: 0;
+    padding: var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+    overflow-wrap: anywhere;
+}

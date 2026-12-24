@@ -254,6 +254,27 @@ public static class AuditActions
     /// <summary>Link between documents removed.</summary>
     public const string DocumentUnlinked = "documents.unlinked";
 
+    /// <summary>Counterparty added to the directory.</summary>
+    public const string CounterpartyCreated = "counterparties.created";
+
+    /// <summary>Counterparty changed.</summary>
+    public const string CounterpartyUpdated = "counterparties.updated";
+
+    /// <summary>Counterparty offered to authors no more.</summary>
+    public const string CounterpartyDeactivated = "counterparties.deactivated";
+
+    /// <summary>Counterparty offered to authors again.</summary>
+    public const string CounterpartyActivated = "counterparties.activated";
+
+    /// <summary>Counterparty deleted.</summary>
+    public const string CounterpartyDeleted = "counterparties.deleted";
+
+    /// <summary>Counterparties imported from a file.</summary>
+    public const string CounterpartiesImported = "counterparties.imported";
+
+    /// <summary>Directory of counterparties exported to a file.</summary>
+    public const string CounterpartiesExported = "counterparties.exported";
+
     /// <summary>Document register exported to a file.</summary>
     public const string DocumentsExported = "documents.exported";
 

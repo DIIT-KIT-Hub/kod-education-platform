@@ -28,6 +28,8 @@ export interface DocumentFilters {
     readonly unitId?: string | undefined;
     /** A person on the route. */
     readonly participantId?: string | undefined;
+    /** A counterparty the document names. */
+    readonly counterpartyId?: string | undefined;
     /** Only the documents that wait for somebody whose deadline has passed. */
     readonly overdue?: true | undefined;
     readonly search?: string | undefined;
@@ -83,6 +85,7 @@ export function documentListQuery(filters: DocumentFilters) {
                             AuthorId: filters.authorId,
                             UnitId: filters.unitId,
                             ParticipantId: filters.participantId,
+                            CounterpartyId: filters.counterpartyId,
                             Overdue: filters.overdue,
                             Search: filters.search,
                             Page: filters.page,
@@ -211,6 +214,8 @@ export interface DocumentForm {
     /** The values of the type's own fields. */
     readonly fields: readonly DocumentFieldInputDto[];
     readonly tags: readonly string[];
+    /** The identifiers of the counterparties. */
+    readonly counterpartyIds: readonly string[];
     readonly unitId: string;
     /** The stages of the route in order. */
     readonly stages: RouteStages;
@@ -234,6 +239,7 @@ function documentFields(form: DocumentForm) {
         typeId: form.typeId,
         fields: form.fields.map(({ key, value }) => ({ key, value })),
         tags: [...form.tags],
+        counterpartyIds: [...form.counterpartyIds],
         organizationUnitId: form.unitId,
         stages: stagesBody(form.stages),
         signatureFormat: form.signature.format,
