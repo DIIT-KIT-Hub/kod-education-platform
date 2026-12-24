@@ -17,12 +17,15 @@ import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { authApi } from "@/features/auth/api/authApi";
 import { AuthHeader } from "@/features/auth/components/AuthHeader";
+import { SsoButtons } from "@/features/auth/components/SsoButtons";
+import { SsoRefusal } from "@/features/auth/components/SsoRefusal";
 import { completeSignIn, flowUrl, forgetSignInSteps, useReturnUrl } from "@/features/auth/lib/flow";
 import styles from "./auth.module.css";
 
 /**
  * The first step of signing in: e-mail and password. Then the authenticator code, or the authenticator setup for a
- * new account. A passkey signs in at once, without both.
+ * new account. A passkey signs in at once, without both; a provider of the person's organization takes the place of the
+ * password alone.
  * @returns The page.
  */
 export function LoginPage() {
@@ -101,6 +104,8 @@ export function LoginPage() {
         <>
             <AuthHeader title={t`Вхід до кабінету`} pageTitle={t`Вхід`} text={t`Обліковий запис видає адміністратор Вашої організації.`} />
 
+            <SsoRefusal />
+
             <form className={styles.form} noValidate onSubmit={handleSubmit(signIn)}>
                 <Field label={t`Електронна пошта`} error={formState.errors.email?.message}>
                     {(control) => (
@@ -137,6 +142,11 @@ export function LoginPage() {
                         {t`Увійти з ключем доступу`}
                     </Button>
                 )}
+                <SsoButtons
+                    returnUrl={returnUrl}
+                    rememberMe={() => getValues("rememberMe")}
+                    disabled={formState.isSubmitting || askingPasskey}
+                />
             </form>
 
             <div className={styles.firstTime}>

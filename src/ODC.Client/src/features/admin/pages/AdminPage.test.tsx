@@ -9,6 +9,7 @@ const allSections = [
     ["Користувачі", "/admin/users"],
     ["Ролі та дозволи", "/admin/roles"],
     ["Організації", "/admin/organizations"],
+    ["Провайдери входу", "/admin/sign-in-providers"],
     ["Організації та підрозділи", "/admin/units"],
     ["Типи підрозділів", "/admin/unit-types"],
     ["Види документів", "/admin/document-types"],
@@ -45,6 +46,7 @@ describe("AdminPage", () => {
     it.each([
         [["structure.manage"], ["Організації та підрозділи", "Типи підрозділів"]],
         [["users.manage", "users.security"], []],
+        [["administration.all"], ["Організації", "Провайдери входу"]],
         [
             ["users.view", "users.import", "users.export", "audit.view"],
             ["Користувачі", "Журнал аудиту"],
@@ -66,7 +68,6 @@ describe("AdminPage", () => {
         [["users.import"], "/admin/users/import"],
         [["users.import", "users.export"], "/admin/users/import"],
         [["roles.manage"], "/admin/roles"],
-        [["administration.all"], "/admin/organizations"],
         [["documents.types"], "/admin/document-types"],
         [["documents.types"], "/admin/document-types"],
         [["news.manage"], "/news/manage"],

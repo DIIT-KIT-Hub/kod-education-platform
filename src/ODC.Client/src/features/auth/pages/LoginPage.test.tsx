@@ -1,6 +1,6 @@
-import { screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import { makeAuthContext, makeUser } from "@/test/factories";
+import { screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { makeAuthContext, makeUser, type Schemas } from "@/test/factories";
 import { forgetPasskeys, mockPasskeys } from "@/test/passkeys";
 import { mockApi, problem } from "@/test/server";
 import { navigatedTo, renderPage } from "@/test/render";
@@ -9,9 +9,11 @@ import { LoginPage } from "./LoginPage";
 /**
  * Renders the sign-in page for a visitor.
  * @param url The address (with a return address).
+ * @param providers The organizations' own sign-in providers.
  * @returns The rendered page.
  */
-function renderLogin(url = "/account/login") {
+function renderLogin(url = "/account/login", providers: readonly Schemas["SsoProviderDto"][] = []) {
+    mockApi("get", "/api/v1/auth/sso/providers", [...providers]);
     return renderPage(<LoginPage />, { path: "/account/login", url, user: null });
 }
 
@@ -158,6 +160,47 @@ describe("LoginPage", () => {
         await user.click(screen.getByRole("button", { name: "Продовжити" }));
 
         expect(await screen.findByText(/Не вдалося зв'язатися з сервером/)).toBeInTheDocument();
+    });
+
+    it("leads to the provider of the organization with the wanted page and the choice to stay signed in", async () => {
+        const assign = vi.spyOn(window.location, "assign").mockImplementation(() => undefined);
+        const calls = mockApi("post", "/api/v1/auth/sso/{id}/start", { authorizationUrl: "https://login.idp.example/authorize?state=1" });
+        const { user } = renderLogin("/account/login?returnUrl=%2Fdocuments", [{ id: "p-1", name: "Компанія" }]);
+
+        await user.click(await screen.findByRole("checkbox"));
+        await user.click(await screen.findByRole("button", { name: "Увійти через «Компанія»" }));
+
+        await waitFor(() => expect(assign).toHaveBeenCalledWith("https://login.idp.example/authorize?state=1"));
+        expect(calls[0]?.path).toBe("/api/v1/auth/sso/p-1/start");
+        expect(calls[0]?.body).toEqual({ returnUrl: "/documents", rememberMe: true });
+        assign.mockRestore();
+    });
+
+    it("says that the provider does not answer and lets the person sign in otherwise", async () => {
+        mockApi("post", "/api/v1/auth/sso/{id}/start", () => problem(503, "sso_unavailable", "Провайдер входу зараз не відповідає."));
+        const { user } = renderLogin("/account/login", [{ id: "p-1", name: "Компанія" }]);
+
+        await user.click(await screen.findByRole("button", { name: "Увійти через «Компанія»" }));
+
+        expect(await screen.findByText(/Провайдер входу зараз не відповідає/)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Продовжити" })).toBeEnabled();
+    });
+
+    it.each([
+        ["sso_failed", /Спробуйте ще раз або увійдіть із паролем/],
+        ["sso_no_account", /немає облікового запису в КОД/],
+        ["sso_unavailable", /зараз не відповідає/],
+    ])("explains the refusal %s", async (code, text) => {
+        renderLogin(`/account/login?sso=${code}`);
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    });
+
+    it("shows nothing of an unknown code in the address", async () => {
+        renderLogin("/account/login?sso=anything");
+
+        expect(await screen.findByRole("button", { name: "Продовжити" })).toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     it("links to the account activation, for a new account and a reset password alike", async () => {

@@ -1,3 +1,4 @@
+import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
 import { ApiError, unwrap } from "@/shared/api/problem";
@@ -22,6 +23,15 @@ async function authenticatorKey(signal?: AbortSignal): Promise<AuthenticatorSetu
 }
 
 /**
+ * The organizations' own sign-in providers. A failure says nothing: the password form works without them.
+ */
+export const ssoProvidersQuery = queryOptions({
+    queryKey: ["auth", "sso-providers"] as const,
+    queryFn: ({ signal }) => unwrap(api.GET("/api/v1/auth/sso/providers", { signal })),
+    meta: { loadErrors: "quiet" },
+});
+
+/**
  * The calls of the sign-in flow and the account pages.
  */
 export const authApi = {
@@ -33,6 +43,8 @@ export const authApi = {
     unsubscribe: (token: string) => unwrap(api.POST("/api/v1/notifications/unsubscribe", { params: { query: { Token: token } } })),
     login: (email: string, password: string, rememberMe: boolean) =>
         unwrap(api.POST("/api/v1/auth/login", { body: { email, password, rememberMe } })),
+    startSso: (id: string, returnUrl: string, rememberMe: boolean) =>
+        unwrap(api.POST("/api/v1/auth/sso/{id}/start", { params: { path: { id } }, body: { returnUrl, rememberMe } })),
     pending: (signal?: AbortSignal) => unwrap(api.GET("/api/v1/auth/login/pending", { signal })),
     twoFactor: (code: string, rememberMe: boolean) => unwrap(api.POST("/api/v1/auth/login/two-factor", { body: { code, rememberMe } })),
     recovery: (code: string) => unwrap(api.POST("/api/v1/auth/login/recovery", { body: { code, rememberMe: false } })),

@@ -55,6 +55,7 @@ import { toast } from "@/shared/ui/Toast";
 import { adminApi, adminKeys, permissionsQuery, userQuery, userRolesQuery, userUnitsQuery } from "@/features/admin/api/adminApi";
 import { PermissionModules } from "@/features/admin/components/PermissionModules";
 import { hasTaxNumberCard, TaxNumberCard } from "@/features/admin/components/TaxNumberCard";
+import { UserSignInLinks } from "@/features/admin/components/UserSignInLinks";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import styles from "./admin.module.css";
 
@@ -945,6 +946,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                             : []),
                                     ]}
                                 />
+                                {canSecurity && existing.canManageSecurity && <UserSignInLinks userId={existing.id} />}
                             </Card>
                         )}
                     </div>

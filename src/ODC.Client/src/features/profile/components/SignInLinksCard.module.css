@@ -1,0 +1,4 @@
+/* The whole width of the page, like the passkeys above it. */
+.card {
+    grid-column: 1 / -1;
+}

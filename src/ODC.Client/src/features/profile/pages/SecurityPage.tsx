@@ -21,6 +21,7 @@ import { ActiveSessionsCard } from "@/features/profile/components/ActiveSessions
 import { AuthenticatorCard } from "@/features/profile/components/AuthenticatorCard";
 import { PasskeysCard } from "@/features/profile/components/PasskeysCard";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
+import { SignInLinksCard } from "@/features/profile/components/SignInLinksCard";
 import styles from "./profile.module.css";
 
 /**
@@ -54,6 +55,7 @@ export function SecurityPage() {
 
                     <AuthenticatorCard twoFactorEnabled={profile.data.twoFactorEnabled} onReplaced={setCodes} />
                     <PasskeysCard twoFactorEnabled={profile.data.twoFactorEnabled} />
+                    <SignInLinksCard />
                     <RecoveryCodes profile={profile.data} codes={codes} onCreated={setCodes} />
                     <ActiveSessionsCard />
                     <OtherDevices />

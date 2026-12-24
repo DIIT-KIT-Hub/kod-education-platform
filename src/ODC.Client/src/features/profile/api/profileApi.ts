@@ -24,6 +24,14 @@ export const notificationSettingsQuery = queryOptions({
 });
 
 /**
+ * The providers the person signs in through instead of the password.
+ */
+export const signInLinksQuery = queryOptions({
+    queryKey: [...profileKeys.all, "sign-in-links"] as const,
+    queryFn: ({ signal }) => unwrap(api.GET("/api/v1/profile/sign-in-links", { signal })),
+});
+
+/**
  * Changes of the profile.
  */
 export const profileApi = {
@@ -37,6 +45,8 @@ export const profileApi = {
     passkeyOptions: (code: string) => unwrap(api.POST("/api/v1/profile/passkeys/options", { body: { code } })),
     addPasskey: (credential: string, name: string) => unwrap(api.POST("/api/v1/profile/passkeys", { body: { credential, name } })),
     removePasskey: (id: string) => unwrap(api.DELETE("/api/v1/profile/passkeys/{id}", { params: { path: { id } } })),
+    removeSignInLink: (provider: string) =>
+        unwrap(api.DELETE("/api/v1/profile/sign-in-links/{provider}", { params: { path: { provider } } })),
     endSession: (id: string) => unwrap(api.DELETE("/api/v1/profile/sessions/{id}", { params: { path: { id } } })),
     signOutEverywhere: () => unwrap(api.POST("/api/v1/profile/sign-out-everywhere")),
     taxNumber: (taxNumber: string | null) => unwrap(api.PUT("/api/v1/profile/tax-number", { body: { taxNumber } })),
