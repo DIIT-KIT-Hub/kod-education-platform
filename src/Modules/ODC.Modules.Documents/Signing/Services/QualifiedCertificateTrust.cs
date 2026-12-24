@@ -56,6 +56,9 @@ internal sealed class QualifiedCertificateTrust(TrustListStore store, IOptions<S
     /// <inheritdoc />
     public bool MayBeCarried(X509Certificate2 certificate) => Listed().MayBeCarried(certificate);
 
+    /// <inheritdoc />
+    public bool IsListed(X509Certificate2 certificate) => Listed().Contains(certificate);
+
     /// <summary>
     /// Reads the additional anchors (PEM or DER files).
     /// </summary>

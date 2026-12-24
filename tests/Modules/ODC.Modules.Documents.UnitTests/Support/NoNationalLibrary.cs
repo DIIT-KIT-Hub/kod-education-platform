@@ -13,6 +13,11 @@ internal sealed class NoNationalLibrary : INationalSignatures
     /// </summary>
     public List<string> Calls { get; } = [];
 
+    /// <summary>
+    /// Gets what the library answers when it is asked for a digest (nothing by default).
+    /// </summary>
+    public Func<string, byte[], byte[]?> Hash { get; init; } = static (_, _) => null;
+
     /// <inheritdoc />
     public Task<NationalSignatureResult> VerifyAsync(byte[] signature, byte[] document, X509Certificate2 signer, NationalSignaturePriority priority, CancellationToken cancellationToken)
         => Record(nameof(VerifyAsync));
@@ -35,6 +40,13 @@ internal sealed class NoNationalLibrary : INationalSignatures
     /// <inheritdoc />
     public Task<NationalSignatureResult> VerifyXmlAsync(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority, CancellationToken cancellationToken)
         => Record(nameof(VerifyXmlAsync));
+
+    /// <inheritdoc />
+    public Task<byte[]?> HashAsync(string algorithm, byte[] data, NationalSignaturePriority priority, CancellationToken cancellationToken)
+    {
+        Calls.Add(nameof(HashAsync));
+        return Task.FromResult(Hash(algorithm, data));
+    }
 
     /// <inheritdoc />
     public Task<NationalSignatureState> DescribeAsync(CancellationToken cancellationToken) => throw new NotSupportedException();

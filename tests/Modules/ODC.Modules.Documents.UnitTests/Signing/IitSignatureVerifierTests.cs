@@ -107,6 +107,7 @@ public sealed class IitSignatureVerifierTests : IDisposable
         Assert.Equal(NationalSignatureResult.Unavailable, await verifier.VerifyAsicAsync([1, 2, 3], listed, [listed], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
         Assert.Equal(NationalSignatureResult.Unavailable, await verifier.VerifyXmlAsync([1, 2, 3], 0, [], listed, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
         Assert.Null(await verifier.XmlSignerAsync([1, 2, 3], 0, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Null(await verifier.HashAsync(Oids.Gost34311, [1, 2, 3], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
         Assert.Equal(new NationalSignatureState(false, "Signing:Iit:Enabled is off"), await verifier.DescribeAsync(TestContext.Current.CancellationToken));
         Assert.Equal((false, false, "Signing:Iit:Enabled is off"), await verifier.StateAsync(TestContext.Current.CancellationToken));
     }
@@ -150,6 +151,24 @@ public sealed class IitSignatureVerifierTests : IDisposable
         Assert.Null(TimeStampTokens.Detach(bare, []));
         Assert.Equal(service.Thumbprint, TimeStampTokens.Detach(bare, [_authority.Root, service])!.Value.Authority.Thumbprint);
         Assert.Null(TimeStampTokens.Detach([1, 2, 3], []));
+    }
+
+    [Theory]
+    [InlineData(Oids.Gost34311, 32)]
+    [InlineData(Oids.Kupyna256, 32)]
+    [InlineData(Oids.Kupyna384, 48)]
+    [InlineData(Oids.Kupyna512, 64)]
+    public async Task The_library_computes_the_national_digests(string algorithm, int length)
+    {
+        // Review R3-C03: the digest of a certificate in the signed attributes is compared with one the library computes.
+        var verifier = Verifier(new IitOptions());
+
+        var digest = await verifier.HashAsync(algorithm, _authority.Root.RawData, NationalSignaturePriority.High, TestContext.Current.CancellationToken);
+        var other = await verifier.HashAsync(algorithm, Document, NationalSignaturePriority.High, TestContext.Current.CancellationToken);
+
+        Assert.Equal(length, digest?.Length);
+        Assert.NotEqual(digest, other);
+        Assert.Null(await verifier.HashAsync("1.2.3.4", Document, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
     }
 
     [Fact]

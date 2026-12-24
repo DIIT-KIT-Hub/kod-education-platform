@@ -382,6 +382,9 @@ public sealed partial class SignatureSampleTests : IDisposable
 
         /// <inheritdoc />
         public bool MayBeCarried(X509Certificate2 certificate) => ListedCertificates.Of(list).MayBeCarried(certificate);
+
+        /// <inheritdoc />
+        public bool IsListed(X509Certificate2 certificate) => ListedCertificates.Of(list).Contains(certificate);
     }
 
     /// <summary>

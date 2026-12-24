@@ -533,6 +533,73 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
+    public void A_listed_time_stamping_service_is_recognised_however_its_usage_is_written()
+    {
+        // Review R3-C01: the certificates of accredited services name a second usage or leave the extension uncritical.
+        using var service = TimeStamps.Service(_authority, Now, critical: false, TimeStamps.TimeStamping, TimeStamps.OcspSigning);
+        using var several = TimeStamps.Service(_authority, Now, critical: true, TimeStamps.OcspSigning, TimeStamps.TimeStamping);
+        using var none = TimeStamps.Service(_authority, Now, critical: true, TimeStamps.OcspSigning);
+        var listing = new DocumentSignatureVerifier(_authority.TrustListing(service, none), new NoNationalLibrary(), _pdf, _xml);
+        SignatureEvidence Stamped(X509Certificate2 by, byte[]? imprint = null) => Evidence(SignatureFormat.CAdES, Stamp(Cades(Document, _signer), by, Now.AddMinutes(-5), imprint)) with { Level = "T" };
+
+        var verified = listing.Verify(Stamped(service));
+        Assert.True(verified.IsSuccess, verified.Error?.Message);
+        Assert.Equal("T", verified.Value.Level);
+        Assert.Equal(Now.AddMinutes(-5).ToUnixTimeSeconds(), verified.Value.SignedAt.ToUnixTimeSeconds());
+        Assert.True(Verifier().Verify(Stamped(several)).IsSuccess);
+
+        // The list does not hold it, or it is not for time-stamps: signing again changes nothing, and the refusal says so.
+        foreach (var refused in new[] { Verifier().Verify(Stamped(service)), listing.Verify(Stamped(none)) })
+        {
+            Assert.Equal("signature_level", Code(refused));
+            Assert.Contains("службу позначок часу надавача не визнано", refused.Error!.Message, StringComparison.Ordinal);
+        }
+
+        // A stamp of other bytes is broken: signing again may help.
+        var broken = listing.Verify(Stamped(service, Garbage));
+        Assert.Equal("signature_level", Code(broken));
+        Assert.Contains("Підпишіть ще раз", broken.Error!.Message, StringComparison.Ordinal);
+
+        // A document time-stamp of a PDF is judged the same way.
+        var pdf = Encoding.Latin1.GetBytes(PdfBasis);
+        var archived = LongTerm(Pdf(pdf, _signer), 4, service);
+        Assert.Null(Code(listing.Verify(Evidence(SignatureFormat.PAdES, archived, document: pdf))));
+        Assert.Equal("signature_timestamp_untrusted", Code(Verifier().Verify(Evidence(SignatureFormat.PAdES, archived, document: pdf))));
+    }
+
+    [Fact]
+    public void A_national_digest_of_the_certificate_is_compared_by_the_library()
+    {
+        // Review R3-C03: with an ECDSA key nobody compared it, so the attribute could name any certificate.
+        const string Gost = "1.2.804.2.1.1.1.1.2.1";
+        byte[] Naming(byte[] digest, string algorithm)
+        {
+            var signer = new CmsSigner(_signer) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = X509IncludeOption.EndCertOnly };
+            signer.SignedAttributes.Add(new AsnEncodedData("1.2.840.113549.1.9.16.2.47", TimeStamps.SigningCertificate(digest, algorithm)));
+            signer.SignedAttributes.Add(new Pkcs9SigningTime(Now.UtcDateTime));
+            var cms = new SignedCms(new ContentInfo(Document), detached: true);
+            cms.ComputeSignature(signer);
+            return cms.Encode();
+        }
+
+        // The library's answer is scripted: a digest of the certificate tells one certificate from another.
+        var library = new NoNationalLibrary { Hash = static (algorithm, data) => SHA256.HashData([.. Encoding.ASCII.GetBytes(algorithm), .. data]) };
+        var verifier = new DocumentSignatureVerifier(_authority.Trust, library, _pdf, _xml);
+        var right = library.Hash(Gost, _signer.RawData)!;
+        var other = library.Hash(Gost, _authority.Root.RawData)!;
+
+        Assert.Null(Code(verifier.Verify(Evidence(SignatureFormat.CAdES, Naming(right, Gost)))));
+        Assert.Equal("HashAsync", Assert.Single(library.Calls));
+        Assert.Equal("signature_invalid", Code(verifier.Verify(Evidence(SignatureFormat.CAdES, Naming(other, Gost)))));
+
+        // Without the library nobody can tell; an unknown national algorithm is refused without asking it.
+        Assert.Equal("signature_unverifiable", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Naming(right, Gost)))));
+        library.Calls.Clear();
+        Assert.Equal("signature_algorithm", Code(verifier.Verify(Evidence(SignatureFormat.CAdES, Naming(right, "1.2.804.2.1.1.1.1.2.9")))));
+        Assert.Empty(library.Calls);
+    }
+
+    [Fact]
     public void The_level_is_the_one_the_signature_really_has()
     {
         // Audit SIG-02: the level came from the request, so a bare signature was kept as one with a time-stamp and the

@@ -278,7 +278,8 @@ internal sealed partial class IitSignatureVerifier(
         }
 
         // The authority's certificate of the trust list itself (as the IIT tokens name it) may name the central
-        // certification body's servers; one the token brings must name the providers' only.
+        // certification body's servers; one the token brings must name the providers' only. Beside the time-stamping usage it may
+        // have others, critical or not, as the providers write it (review R3-C01).
         var authority = parts.Authority;
         if (!TimeStampTokens.IsTimeStamping(authority) || !SignatureAlgorithms.IsDigest(info.HashAlgorithmId.Value) || !SignatureAlgorithms.IsKey(authority) || !IssuedByListed(authority, list) || (!listed.Contains(authority) && !NamesProviderServers(authority, list))
             || !CarriesOnlyListed(CarriedCertificates.OfCms(parts.Detached), list))
@@ -294,6 +295,21 @@ internal sealed partial class IitSignatureVerifier(
                 : NationalSignatureResult.Invalid,
             cancellationToken);
         return checkedToken == NationalSignatureResult.Verified ? await StatusOfAsync(priority, list, authority, cancellationToken) : checkedToken;
+    }
+
+    /// <inheritdoc />
+    public async Task<byte[]?> HashAsync(string algorithm, byte[] data, NationalSignaturePriority priority, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        byte[]? digest = null;
+        NationalSignatureResult Step(IitLibrary library)
+        {
+            digest = ImprintOf(library, algorithm, data);
+            return digest is null ? NationalSignatureResult.Unavailable : NationalSignatureResult.Verified;
+        }
+
+        await InTurnAsync(priority, store.Current, Step, cancellationToken);
+        return digest;
     }
 
     /// <summary>

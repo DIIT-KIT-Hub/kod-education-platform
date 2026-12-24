@@ -26,4 +26,12 @@ internal interface ICertificateTrust
     /// <param name="certificate">The certificate.</param>
     /// <returns>Whether it may.</returns>
     bool MayBeCarried(X509Certificate2 certificate);
+
+    /// <summary>
+    /// Whether the trust list holds this very certificate, byte for byte (a time-stamping authority's:
+    /// <see cref="TimeStampTokens.MayStamp"/>).
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>Whether it does.</returns>
+    bool IsListed(X509Certificate2 certificate);
 }

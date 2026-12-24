@@ -81,6 +81,16 @@ internal interface INationalSignatures
     Task<NationalSignatureResult> VerifyTimeStampAsync(byte[] token, byte[]? data, NationalSignaturePriority priority, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Computes a digest of the national algorithms (ГОСТ 34.311, ДСТУ 7564), offline.
+    /// </summary>
+    /// <param name="algorithm">The digest's identifier.</param>
+    /// <param name="data">The data.</param>
+    /// <param name="priority">Whose turn comes first while the verifier is busy.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The digest, or <see langword="null"/> when the library does not work, stays busy or does not know the algorithm.</returns>
+    Task<byte[]?> HashAsync(string algorithm, byte[] data, NationalSignaturePriority priority, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Tells whether the verifier works (the readiness check: the signatures of the national algorithms are refused
     /// while it does not).
     /// </summary>

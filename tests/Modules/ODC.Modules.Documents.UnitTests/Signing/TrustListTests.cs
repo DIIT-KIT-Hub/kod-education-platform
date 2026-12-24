@@ -25,6 +25,25 @@ public sealed class TrustListTests
     }
 
     [Fact]
+    public void Every_time_stamping_service_of_the_bundled_list_is_recognised()
+    {
+        // Review R3-C01: 23 services in force (monobank, ПРАВЕКС БАНК, СЕНС БАНК and others) name a second usage or leave the
+        // extension uncritical, and the valid signatures of their clients were refused.
+        Assert.True(TrustList.TryCreate(Bundled("CAs.json"), Bundled("CACertificates.p7b"), Now, out var list, out var error), error);
+        var listed = ListedCertificates.Of(list!);
+        byte[] timeStamping = [0x06, 0x08, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x08];
+        var services = listed.All
+            .Where(static c => c.NotBefore.ToUniversalTime() <= Now.UtcDateTime && c.NotAfter.ToUniversalTime() >= Now.UtcDateTime)
+            .Where(c => c.Extensions["2.5.29.37"] is { } usages && usages.RawData.AsSpan().IndexOf(timeStamping) >= 0)
+            .ToList();
+
+        Assert.True(services.Count > 100, $"{services.Count} services");
+        Assert.Contains(services, static c => !c.Extensions["2.5.29.37"]!.Critical);
+        Assert.Contains(services, static c => c.Extensions.OfType<X509EnhancedKeyUsageExtension>().Single().EnhancedKeyUsages.Count > 1);
+        Assert.All(services, c => Assert.True(TimeStampTokens.IsTimeStamping(c) && TimeStampTokens.MayStamp(c, listed.Contains(c)), c.Subject));
+    }
+
+    [Fact]
     public void Truncated_or_substituted_files_are_rejected()
     {
         var certificates = Bundled("CACertificates.p7b");

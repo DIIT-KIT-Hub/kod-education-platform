@@ -53,7 +53,7 @@ internal sealed class TestAuthority : IDisposable
     /// <summary>
     /// Gets a trust that knows only this root (no revocation check).
     /// </summary>
-    public ICertificateTrust Trust => new RootTrust(Root);
+    public ICertificateTrust Trust => TrustListing();
 
     /// <summary>
     /// The name of a person as the providers write it: surname, given names, the tax number and the organization.
@@ -143,6 +143,13 @@ internal sealed class TestAuthority : IDisposable
     }
 
     /// <summary>
+    /// The trust that knows this root and lists further certificates by themselves (time-stamping services).
+    /// </summary>
+    /// <param name="listed">The certificates.</param>
+    /// <returns>The trust.</returns>
+    public ICertificateTrust TrustListing(params X509Certificate2[] listed) => new RootTrust(Root, listed);
+
+    /// <summary>
     /// An authority with a key of its own that takes this one's name and key identifier: what tells them apart is only
     /// the certificate itself (audit SIG-04).
     /// </summary>
@@ -167,7 +174,8 @@ internal sealed class TestAuthority : IDisposable
     /// The trust of one root.
     /// </summary>
     /// <param name="root">The root.</param>
-    private sealed class RootTrust(X509Certificate2 root) : ICertificateTrust
+    /// <param name="listed">The other certificates listed.</param>
+    private sealed class RootTrust(X509Certificate2 root, X509Certificate2[] listed) : ICertificateTrust
     {
         /// <inheritdoc />
         public Task<CertificateTrustResult> CheckAsync(X509Certificate2 certificate, X509Certificate2Collection extra, DateTimeOffset at, CancellationToken cancellationToken)
@@ -175,5 +183,8 @@ internal sealed class TestAuthority : IDisposable
 
         /// <inheritdoc />
         public bool MayBeCarried(X509Certificate2 certificate) => new ListedCertificates([root]).MayBeCarried(certificate);
+
+        /// <inheritdoc />
+        public bool IsListed(X509Certificate2 certificate) => new ListedCertificates([root, .. listed]).Contains(certificate);
     }
 }

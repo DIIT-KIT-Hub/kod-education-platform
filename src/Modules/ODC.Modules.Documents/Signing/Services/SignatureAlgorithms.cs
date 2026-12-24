@@ -35,7 +35,7 @@ internal static class SignatureAlgorithms
     private static readonly string[] Curves = ["1.2.840.10045.3.1.7", "1.3.132.0.34", "1.3.132.0.35"];
 
     /// <summary>
-    /// The digests accepted by their identifiers.
+    /// The digests of SHA-2, by their identifiers.
     /// </summary>
     private static readonly string[] Digests = [Oids.Sha256, Oids.Sha384, Oids.Sha512];
 
@@ -44,7 +44,14 @@ internal static class SignatureAlgorithms
     /// </summary>
     /// <param name="oid">The digest's identifier.</param>
     /// <returns>Whether it is.</returns>
-    public static bool IsDigest(string? oid) => Array.IndexOf(Digests, oid) >= 0 || IsNational(oid);
+    public static bool IsDigest(string? oid) => IsSha2(oid) || IsNational(oid);
+
+    /// <summary>
+    /// Whether a digest is one of SHA-2, which the server computes itself.
+    /// </summary>
+    /// <param name="oid">The digest's identifier.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsSha2(string? oid) => Array.IndexOf(Digests, oid) >= 0;
 
     /// <summary>
     /// Whether an identifier is of the national algorithms.

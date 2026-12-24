@@ -586,33 +586,9 @@ internal sealed class XadesSignature
     /// signature's value. A token of the national algorithms is left out here: <see cref="NationalStampHere"/> hands it
     /// to the provider's library (review L12).
     /// </summary>
-    /// <returns>The time, the authority's certificate and the certificates the token carries; or <see langword="null"/>.</returns>
+    /// <returns>The time-stamp, whose authority is judged apart; or <see langword="null"/>.</returns>
     /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
-    public (DateTimeOffset At, X509Certificate2 Authority, X509Certificate2Collection Extra)? StampHere()
-    {
-        if (StampParts() is not { } parts)
-        {
-            return null;
-        }
-
-        var (token, covered) = parts;
-        try
-        {
-            if (Rfc3161TimestampToken.TryDecode(token, out var decoded, out _)
-                && decoded.VerifySignatureForData(covered, out var authority)
-                && authority is not null
-                && TimeStampTokens.IsStrong(decoded, authority))
-            {
-                return (decoded.TokenInfo.Timestamp, authority, decoded.AsSignedCms().Certificates);
-            }
-        }
-        catch (CryptographicException)
-        {
-            // An algorithm .NET does not know: the token stays unverified.
-        }
-
-        return null;
-    }
+    public TimeStamp? StampHere() => StampParts() is { } parts ? TimeStampTokens.Verify(parts.Token, parts.Covered) : null;
 
     /// <summary>
     /// The signature time-stamp of the national algorithms (ДСТУ 4145 with ГОСТ 34.311 or ДСТУ 7564), which .NET cannot

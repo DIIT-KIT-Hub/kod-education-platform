@@ -7,9 +7,9 @@ using System.Security.Cryptography.Xml;
 namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
-/// Reads RFC 3161 time-stamp tokens apart for a verifier that knows only detached signatures (the IIT library): the
-/// token is a CMS SignedData whose content is the <c>TSTInfo</c>; without the content it is a detached signature of
-/// those bytes, made by the time-stamping authority.
+/// Verifies RFC 3161 time-stamp tokens of SHA-2 (<see cref="Verify"/>), and reads those of the national algorithms apart for a
+/// verifier that knows only detached signatures (the IIT library): the token is a CMS SignedData whose content is the
+/// <c>TSTInfo</c>; without the content it is a detached signature of those bytes, made by the time-stamping authority.
 /// </summary>
 internal static class TimeStampTokens
 {
@@ -114,32 +114,103 @@ internal static class TimeStampTokens
     }
 
     /// <summary>
-    /// Tells whether a certificate may issue time-stamps: the extended key usage of a time-stamping authority, and only
-    /// that one (RFC 3161 §2.3).
+    /// Verifies a token of SHA-2 with an RSA or ECDSA key (RFC 3161 §2.4.2, RFC 5816): one signer with its certificate, which the
+    /// signed attributes name; the token's own signature; digests and a key the server accepts
+    /// (<see cref="SignatureAlgorithms"/>); a time within the validity of that certificate; and its imprint over the bytes it
+    /// stamps. It does what <see cref="Rfc3161TimestampToken"/> does but for one thing: .NET also refuses a token whose
+    /// authority's extended key usage is not marked critical, and so the time-stamps of providers whose certificates stand in the
+    /// trust list exactly so (review R3-C01). Whether the certificate may issue time-stamps at all is
+    /// <see cref="MayStamp"/>'s to tell, once the trust list is at hand.
     /// </summary>
-    /// <param name="certificate">The certificate.</param>
-    /// <returns>Whether it may.</returns>
-    public static bool IsTimeStamping(X509Certificate2 certificate)
+    /// <param name="token">The token.</param>
+    /// <param name="covered">The bytes it must stamp, or <see langword="null"/> when the caller cannot rebuild them (an archive
+    /// time-stamp): the token's own signature is verified then, not what it stamps.</param>
+    /// <returns>The time-stamp, or <see langword="null"/> when the token is no valid one of those bytes.</returns>
+    public static TimeStamp? Verify(byte[] token, byte[]? covered)
     {
-        ArgumentNullException.ThrowIfNull(certificate);
-        return certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().FirstOrDefault() is { } usage
-            && usage.EnhancedKeyUsages.Count == 1 && usage.EnhancedKeyUsages[0].Value == TimeStampingUsageOid;
+        ArgumentNullException.ThrowIfNull(token);
+        try
+        {
+            var cms = new SignedCms();
+            cms.Decode(token);
+            if (cms.ContentInfo.ContentType.Value != TstInfoOid || cms.SignerInfos.Count != 1
+                || !Rfc3161TimestampTokenInfo.TryDecode(cms.ContentInfo.Content, out var info, out _))
+            {
+                return null;
+            }
+
+            var signer = cms.SignerInfos[0];
+            if (signer.Certificate is not { } authority
+                || info.Timestamp < new DateTimeOffset(authority.NotBefore) || info.Timestamp > new DateTimeOffset(authority.NotAfter)
+                || !SignatureAlgorithms.IsSha2(signer.DigestAlgorithm.Value) || !SignatureAlgorithms.IsSha2(info.HashAlgorithmId.Value)
+                || !SignatureAlgorithms.IsKey(authority)
+                || !CmsSignedAttributes.NameAuthority(signer, authority)
+                || (covered is not null && !CryptographicOperations.FixedTimeEquals(ImprintOf(info.HashAlgorithmId.Value, covered), info.GetMessageHash().Span)))
+            {
+                return null;
+            }
+
+            signer.CheckSignature(verifySignatureOnly: true);
+            return new TimeStamp(info.Timestamp, authority, cms.Certificates);
+        }
+        catch (CryptographicException)
+        {
+            // No token, a signature that does not match, or an algorithm .NET does not know.
+            return null;
+        }
     }
 
     /// <summary>
-    /// Tells whether a token .NET verified was made with the digests and a key the server accepts
-    /// (<see cref="SignatureAlgorithms"/>).
+    /// Tells whether a certificate is one of a time-stamping authority: its extended key usages hold that of time-stamping
+    /// (<c>id-kp-timeStamping</c>). RFC 3161 §2.3 wants it to be the only one, but accredited providers have certificates of
+    /// the trust list that name another beside it (review R3-C01).
     /// </summary>
-    /// <param name="token">The token.</param>
-    /// <param name="authority">The authority's certificate.</param>
-    /// <returns>Whether it was.</returns>
-    public static bool IsStrong(Rfc3161TimestampToken token, X509Certificate2 authority)
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsTimeStamping(X509Certificate2 certificate) => UsagesOf(certificate) is { } usages && IsTimeStamping(usages);
+
+    /// <summary>
+    /// Tells whether the authority of a token the server verified (<see cref="Verify"/>) may issue time-stamps: a time-stamping
+    /// certificate that stands in the trust list itself, byte for byte — the list then vouches for its purpose, however the
+    /// provider wrote the extension —, or one a listed authority issued whose extended key usage is critical, as RFC 3161
+    /// §2.3 asks (review R3-C01).
+    /// </summary>
+    /// <param name="authority">The certificate that signed the token.</param>
+    /// <param name="listed">Whether the trust list holds that very certificate.</param>
+    /// <returns>Whether it may.</returns>
+    public static bool MayStamp(X509Certificate2 authority, bool listed) => UsagesOf(authority) is { } usages && IsTimeStamping(usages) && (listed || usages.Critical);
+
+    /// <summary>
+    /// The extended key usages of a certificate.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>The extension, or <see langword="null"/> when there is none or more than one (RFC 5280 §4.2 allows one).</returns>
+    private static X509EnhancedKeyUsageExtension? UsagesOf(X509Certificate2 certificate)
     {
-        ArgumentNullException.ThrowIfNull(token);
-        return SignatureAlgorithms.IsDigest(token.TokenInfo.HashAlgorithmId.Value)
-            && SignatureAlgorithms.IsDigest(token.AsSignedCms().SignerInfos[0].DigestAlgorithm.Value)
-            && SignatureAlgorithms.IsKey(authority);
+        ArgumentNullException.ThrowIfNull(certificate);
+        return certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().ToList() is [var only] ? only : null;
     }
+
+    /// <summary>
+    /// Whether extended key usages hold that of time-stamping.
+    /// </summary>
+    /// <param name="usages">The usages.</param>
+    /// <returns>Whether they do.</returns>
+    private static bool IsTimeStamping(X509EnhancedKeyUsageExtension usages) => usages.EnhancedKeyUsages.Cast<Oid>().Any(static u => u.Value == TimeStampingUsageOid);
+
+    /// <summary>
+    /// The SHA-2 digest of the bytes a token stamps.
+    /// </summary>
+    /// <param name="oid">The digest's identifier.</param>
+    /// <param name="data">The bytes.</param>
+    /// <returns>The digest, or nothing for another algorithm.</returns>
+    private static byte[] ImprintOf(string? oid, byte[] data) => oid switch
+    {
+        Oids.Sha256 => SHA256.HashData(data),
+        Oids.Sha384 => SHA384.HashData(data),
+        Oids.Sha512 => SHA512.HashData(data),
+        _ => [],
+    };
 
     /// <summary>
     /// Tells whether a signer identifier names a certificate.

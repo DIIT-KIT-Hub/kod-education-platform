@@ -1,0 +1,3 @@
+{
+  "Підпис має рівень {0}, а документ підписують на рівні {1}: службу позначок часу надавача не визнано. Її сертифіката немає в Довірчому списку, його скасовано або він не призначений для позначок часу. Повторне підписання не допоможе: підпишіть ключем іншого надавача або зверніться до адміністратора.": "The signature is of level {0}, while the document is signed at level {1}: the provider's time-stamping service is not recognised. Its certificate is not in the Trust List, is revoked or is not meant for time-stamps. Signing again will not help: sign with a key of another provider or contact the administrator."
+}

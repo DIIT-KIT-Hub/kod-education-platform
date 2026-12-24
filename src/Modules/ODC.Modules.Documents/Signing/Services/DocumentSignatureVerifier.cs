@@ -625,7 +625,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("signature_invalid", Texts.T("Підпис недійсний: він не відповідає документу або ключу сертифіката."));
         }
 
-        var stamp = signature.StampHere() is { } stamped ? new TimeStamp(stamped.At, stamped.Authority, stamped.Extra) : null;
+        var stamp = signature.StampHere();
         var nationalStamp = stamp is null && signature.NationalStampHere() is { } token ? new NationalStamp(token.Token, token.Covered) : null;
         return new Reading(null, new XmlRead(signature, binding, file, stamp)
         {
@@ -716,16 +716,16 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("signature_certificate", Texts.T("Підпис не містить сертифіката підписанта."));
         }
 
-        if (!CmsSignedAttributes.AreSound(signer, certificate))
+        if (!CmsSignedAttributes.AreSound(signer, certificate, out var named))
         {
-            return Refused("signature_invalid", Texts.T("Підпис зроблено не за стандартом CAdES: його підписані атрибути відсутні, повторюються або називають інший сертифікат."));
+            return Misnamed();
         }
 
         var attributes = signer.SignedAttributes.Cast<CryptographicAttributeObject>().ToList();
         var digest = attributes.FirstOrDefault(static a => a.Oid.Value == CmsSignedAttributes.MessageDigestOid)?.Values.Cast<AsnEncodedData>().Select(static v => DigestOf(v)).FirstOrDefault();
         var time = attributes.FirstOrDefault(static a => a.Oid.Value == CmsSignedAttributes.SigningTimeOid)?.Values.Cast<AsnEncodedData>().Select(static v => new Pkcs9SigningTime(v.RawData).SigningTime).FirstOrDefault();
         DateTimeOffset? signingTime = time is { } moment ? new DateTimeOffset(DateTime.SpecifyKind(moment.ToUniversalTime(), DateTimeKind.Utc)) : null;
-        return new Found(certificate, single.Certificates, signingTime, new SignedBytes(reduced, data, signer.DigestAlgorithm.Value ?? string.Empty, digest, dataChecked))
+        return new Found(certificate, single.Certificates, signingTime, new SignedBytes(reduced, data, signer.DigestAlgorithm.Value ?? string.Empty, digest, dataChecked, named))
         {
             Stamp = StampOf(signer),
             NationalStamp = NationalStampOf(signer),
@@ -735,14 +735,17 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     }
 
     /// <summary>
-    /// Reads the signature time-stamp (RFC 3161 token in the unsigned attribute <c>signature-time-stamp</c>) when .NET
-    /// can verify it: the token's own signature and that it covers this signer's signature value. A token of the
-    /// national algorithms cannot be verified here: <see cref="NationalStampOf"/> keeps it for the provider's library.
+    /// Reads the signature time-stamp (RFC 3161 token in the unsigned attribute <c>signature-time-stamp</c>) the server can
+    /// verify itself: the token's own signature and that it covers this signer's signature value
+    /// (<see cref="TimeStampTokens.Verify"/>); of several, the first one of a time-stamping authority. Whether the authority
+    /// is recognised is told later (<see cref="StampedAsync"/>). A token of the national algorithms cannot be verified
+    /// here: <see cref="NationalStampOf"/> keeps it for the provider's library.
     /// </summary>
     /// <param name="signer">The signer.</param>
     /// <returns>The time-stamp, or <see langword="null"/>.</returns>
     private static TimeStamp? StampOf(SignerInfo signer)
     {
+        TimeStamp? other = null;
         foreach (var attribute in signer.UnsignedAttributes)
         {
             if (attribute.Oid.Value != Oids.SignatureTimeStamp)
@@ -752,51 +755,21 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
             foreach (var value in attribute.Values)
             {
-                try
+                if (TimeStampTokens.Verify(value.RawData, signer.GetSignature()) is not { } stamp)
                 {
-                    if (Rfc3161TimestampToken.TryDecode(value.RawData, out var token, out _)
-                        && token.VerifySignatureForSignerInfo(signer, out var authority)
-                        && authority is not null
-                        && TimeStampTokens.IsStrong(token, authority))
-                    {
-                        return new TimeStamp(token.TokenInfo.Timestamp, authority, token.AsSignedCms().Certificates);
-                    }
+                    continue;
                 }
-                catch (CryptographicException)
+
+                if (TimeStampTokens.IsTimeStamping(stamp.Authority))
                 {
-                    // An algorithm .NET does not know: the token stays unverified.
+                    return stamp;
                 }
+
+                other ??= stamp;
             }
         }
 
-        return null;
-    }
-
-    /// <summary>
-    /// Reads an archive time-stamp .NET can verify: the token's own signature, by a time-stamping authority with a key and
-    /// digests the server accepts.
-    /// </summary>
-    /// <param name="token">The token.</param>
-    /// <returns>The time-stamp, or <see langword="null"/>.</returns>
-    private static TimeStamp? OwnStamp(byte[] token)
-    {
-        try
-        {
-            if (Rfc3161TimestampToken.TryDecode(token, out var decoded, out _)
-                && decoded.VerifySignatureForHash(decoded.TokenInfo.GetMessageHash().Span, decoded.TokenInfo.HashAlgorithmId, out var authority)
-                && authority is not null
-                && TimeStampTokens.IsTimeStamping(authority)
-                && TimeStampTokens.IsStrong(decoded, authority))
-            {
-                return new TimeStamp(decoded.TokenInfo.Timestamp, authority, decoded.AsSignedCms().Certificates);
-            }
-
-            return null;
-        }
-        catch (CryptographicException)
-        {
-            return null;
-        }
+        return other;
     }
 
     /// <summary>
@@ -1098,6 +1071,12 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     private static Error WeakAlgorithm() => Refused("signature_algorithm", Texts.T("Алгоритм або довжина ключа не підходять для підпису: потрібен ключ ДСТУ 4145, ECDSA (P-256, P-384, P-521) або RSA від 2048 бітів."));
 
     /// <summary>
+    /// The refusal of a signature whose signed attributes are not those of the standard or name another certificate.
+    /// </summary>
+    /// <returns>The error.</returns>
+    private static Error Misnamed() => Refused("signature_invalid", Texts.T("Підпис зроблено не за стандартом CAdES: його підписані атрибути відсутні, повторюються або називають інший сертифікат."));
+
+    /// <summary>
     /// The refusal of a revoked certificate.
     /// </summary>
     /// <returns>The error.</returns>
@@ -1321,29 +1300,30 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             };
         }
 
-        try
-        {
-            if (!Rfc3161TimestampToken.TryDecode(token, out var decoded, out _)
-                || !decoded.VerifySignatureForData(covered, out var authority)
-                || authority is null
-                || !TimeStampTokens.IsTimeStamping(authority)
-                || !TimeStampTokens.IsStrong(decoded, authority))
-            {
-                return broken;
-            }
-
-            return await trust.CheckAsync(authority, decoded.AsSignedCms().Certificates, decoded.TokenInfo.Timestamp, cancellationToken) switch
-            {
-                CertificateTrustResult.Trusted => null,
-                CertificateTrustResult.RevocationUnknown => StatusUnknown(),
-                _ => untrusted,
-            };
-        }
-        catch (CryptographicException)
+        if (TimeStampTokens.Verify(token, covered) is not { } stamp || !TimeStampTokens.IsTimeStamping(stamp.Authority))
         {
             return broken;
         }
+
+        return await TrustOfAsync(stamp, cancellationToken) switch
+        {
+            CertificateTrustResult.Trusted => null,
+            CertificateTrustResult.RevocationUnknown => StatusUnknown(),
+            _ => untrusted,
+        };
     }
+
+    /// <summary>
+    /// Whether the authority of a time-stamp the server verified is recognised: its certificate may issue time-stamps
+    /// (<see cref="TimeStampTokens.MayStamp"/>) and chains to the trust list at the time it states.
+    /// </summary>
+    /// <param name="stamp">The time-stamp.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The outcome (<see cref="CertificateTrustResult.Untrusted"/> for a certificate that may not).</returns>
+    private async Task<CertificateTrustResult> TrustOfAsync(TimeStamp stamp, CancellationToken cancellationToken)
+        => TimeStampTokens.MayStamp(stamp.Authority, trust.IsListed(stamp.Authority))
+            ? await trust.CheckAsync(stamp.Authority, stamp.Extra, stamp.At, cancellationToken)
+            : CertificateTrustResult.Untrusted;
 
     /// <summary>
     /// Checks the signature found: the certificates it carries, the signer's (qualified, for signing, the signer's, in
@@ -1387,7 +1367,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         // the trust list does not name, decides nothing.
         // A statement of a taxpayer number is judged at its receipt (review R2-W03: its challenge bounds when it was
         // signed, so the browser's clock decides nothing).
-        var (stampedAt, stampProblem) = evidence.AtReceipt ? (null, null) : await StampedAsync(found, evidence.Priority, cancellationToken);
+        var (stampedAt, stampProblem, unrecognised) = evidence.AtReceipt ? new Stamping(null) : await StampedAsync(found, evidence.Priority, cancellationToken);
         var signedAt = evidence.AtReceipt ? evidence.Now : stampedAt ?? found.SigningTime ?? evidence.Now;
 
         if (!evidence.AtReceipt && (signedAt < evidence.NotBefore || signedAt > evidence.NotAfter))
@@ -1405,12 +1385,18 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return refusal;
         }
 
-        var level = await LevelOfAsync(found, evidence, stampedAt is not null, cancellationToken);
+        var (level, archiveUnrecognised) = await LevelOfAsync(found, evidence, stampedAt is not null, cancellationToken);
         if (evidence.Level is { } required && !SignatureChain.IsAtLeast(level, required))
         {
             // A stamp whose authority did not answer is no low signature: the same file may pass in a minute.
-            return stampedAt is null && stampProblem is { } unknown
-                ? unknown
+            if (stampedAt is null && stampProblem is { } unknown)
+            {
+                return unknown;
+            }
+
+            // A valid stamp of a service nobody recognises stays so however often the person signs (review R3-C01).
+            return unrecognised || archiveUnrecognised
+                ? Refused("signature_level", Texts.T("Підпис має рівень {0}, а документ підписують на рівні {1}: службу позначок часу надавача не визнано. Її сертифіката немає в Довірчому списку, його скасовано або він не призначений для позначок часу. Повторне підписання не допоможе: підпишіть ключем іншого надавача або зверніться до адміністратора.", level, required))
                 : Refused("signature_level", Texts.T("Підпис має рівень {0}, а документ підписують на рівні {1}. Підпишіть ще раз: сервер позначок часу або статусу сертифіката надавача міг не відповісти.", level, required));
         }
 
@@ -1447,6 +1433,13 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Unverified();
         }
 
+        // A signature of a national key names its certificate to the library that verifies it; of any other key nobody but the
+        // server would compare a national digest of the certificate (review R3-C03).
+        if (signature.Named is { } named && !IsNational(certificate) && await CheckNameAsync(named, certificate, evidence.Priority, cancellationToken) is { } misnamed)
+        {
+            return misnamed;
+        }
+
         if (Sha2.TryGetValue(signature.DigestAlgorithm, out var hash))
         {
             if (signature.MessageDigest is null || !CryptographicOperations.FixedTimeEquals(hash(signature.Data), signature.MessageDigest))
@@ -1476,6 +1469,30 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         }
 
         return RefusalOf(await national.VerifyAsync(signature.Detached, signature.Data, certificate, evidence.Priority, cancellationToken)) ?? (signature.DataChecked ? null : Unverified());
+    }
+
+    /// <summary>
+    /// Compares the digest of the national algorithms by which a signature names its certificate, computed by the provider's
+    /// library (review R3-C03).
+    /// </summary>
+    /// <param name="named">The digest the signature gives.</param>
+    /// <param name="certificate">The signer's certificate.</param>
+    /// <param name="priority">Whose turn comes first at the library.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The refusal, or <see langword="null"/> when it is the certificate's.</returns>
+    private async Task<Error?> CheckNameAsync(CertificateDigest named, X509Certificate2 certificate, NationalSignaturePriority priority, CancellationToken cancellationToken)
+    {
+        if (!National.Contains(named.Algorithm))
+        {
+            return Refused("signature_algorithm", Texts.T("Невідомий алгоритм гешування підпису."));
+        }
+
+        if (await national.HashAsync(named.Algorithm, certificate.RawData, priority, cancellationToken) is not { } digest)
+        {
+            return Unverified();
+        }
+
+        return CryptographicOperations.FixedTimeEquals(digest, named.Value) ? null : Misnamed();
     }
 
     /// <summary>
@@ -1512,27 +1529,31 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <param name="found">The signature found.</param>
     /// <param name="priority">Whose turn comes first for the provider's library (the signature's).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The time, or <see langword="null"/> without a trusted stamp; then, for a stamp that could not be judged now
-    /// (the authority or the library did not answer), what to tell the signer.</returns>
-    private async Task<(DateTimeOffset? At, Error? Problem)> StampedAsync(Found found, NationalSignaturePriority priority, CancellationToken cancellationToken)
+    /// <returns>What the time-stamp says.</returns>
+    private async Task<Stamping> StampedAsync(Found found, NationalSignaturePriority priority, CancellationToken cancellationToken)
     {
         if (found.Stamp is { } stamp)
         {
-            var result = await trust.CheckAsync(stamp.Authority, stamp.Extra, stamp.At, cancellationToken);
-            return result == CertificateTrustResult.Trusted ? (stamp.At, null) : (null, result == CertificateTrustResult.RevocationUnknown ? StatusUnknown() : null);
+            return await TrustOfAsync(stamp, cancellationToken) switch
+            {
+                CertificateTrustResult.Trusted => new Stamping(stamp.At),
+                CertificateTrustResult.RevocationUnknown => new Stamping(null, StatusUnknown()),
+                _ => new Stamping(null, Unrecognised: true),
+            };
         }
 
         if (found.NationalStamp is not { } token)
         {
-            return (null, null);
+            return new Stamping(null);
         }
 
         return await national.VerifyTimeStampAsync(token.Token, token.Covered, priority, cancellationToken) switch
         {
-            NationalSignatureResult.Verified => (TimeStampTokens.TimeOf(token.Token), null),
-            NationalSignatureResult.RevocationUnknown => (null, StatusUnknown()),
-            NationalSignatureResult.Unavailable => (null, Unverified()),
-            _ => (null, null),
+            NationalSignatureResult.Verified => new Stamping(TimeStampTokens.TimeOf(token.Token)),
+            NationalSignatureResult.RevocationUnknown => new Stamping(null, StatusUnknown()),
+            NationalSignatureResult.Unavailable => new Stamping(null, Unverified()),
+            NationalSignatureResult.Untrusted or NationalSignatureResult.Revoked => new Stamping(null, Unrecognised: true),
+            _ => new Stamping(null),
         };
     }
 
@@ -1543,16 +1564,22 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <param name="evidence">The evidence.</param>
     /// <param name="stamped">Whether a trusted time-stamp stands on it.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The level.</returns>
-    private async Task<string> LevelOfAsync(Found found, SignatureEvidence evidence, bool stamped, CancellationToken cancellationToken)
+    /// <returns>The level, and whether it would be higher had the service of an archive time-stamp been recognised.</returns>
+    private async Task<(string Level, bool Unrecognised)> LevelOfAsync(Found found, SignatureEvidence evidence, bool stamped, CancellationToken cancellationToken)
     {
         if (found.Xml is null && evidence.Format != SignatureFormat.PAdES)
         {
-            return SignatureLevels.Cades(stamped, found.Validation, found.Certificate);
+            return (SignatureLevels.Cades(stamped, found.Validation, found.Certificate), false);
         }
 
         var longTerm = stamped && (found.Xml is null || found.Validation.HasCertificates) && found.Validation.Covers(found.Certificate);
-        return SignatureLevels.Baseline(stamped, longTerm, longTerm && (found.DocumentStamped || await IsArchivedAsync(found.Validation.ArchiveStamps, evidence.Priority, cancellationToken)));
+        var (archived, unrecognised) = (found.DocumentStamped, false);
+        if (longTerm && !archived)
+        {
+            (archived, unrecognised) = await IsArchivedAsync(found.Validation.ArchiveStamps, evidence.Priority, cancellationToken);
+        }
+
+        return (SignatureLevels.Baseline(stamped, longTerm, longTerm && archived), unrecognised);
     }
 
     /// <summary>
@@ -1563,9 +1590,10 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <param name="tokens">The archive time-stamps.</param>
     /// <param name="priority">Whose turn comes first for the provider's library.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Whether one is.</returns>
-    private async Task<bool> IsArchivedAsync(IReadOnlyList<byte[]> tokens, NationalSignaturePriority priority, CancellationToken cancellationToken)
+    /// <returns>Whether one is; and, when none is, whether one was valid but of an authority that is not recognised.</returns>
+    private async Task<(bool Archived, bool Unrecognised)> IsArchivedAsync(IReadOnlyList<byte[]> tokens, NationalSignaturePriority priority, CancellationToken cancellationToken)
     {
+        var unrecognised = false;
         foreach (var token in tokens)
         {
             if (TimeStampTokens.IsNational(token) is not { } isNational)
@@ -1575,21 +1603,31 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
             if (isNational)
             {
-                if (await national.VerifyTimeStampAsync(token, null, priority, cancellationToken) == NationalSignatureResult.Verified)
+                var answer = await national.VerifyTimeStampAsync(token, null, priority, cancellationToken);
+                if (answer == NationalSignatureResult.Verified)
                 {
-                    return true;
+                    return (true, false);
                 }
 
+                unrecognised |= answer is NationalSignatureResult.Untrusted or NationalSignatureResult.Revoked;
                 continue;
             }
 
-            if (OwnStamp(token) is { } stamp && await trust.CheckAsync(stamp.Authority, stamp.Extra, stamp.At, cancellationToken) == CertificateTrustResult.Trusted)
+            if (TimeStampTokens.Verify(token, null) is not { } stamp)
             {
-                return true;
+                continue;
             }
+
+            var result = await TrustOfAsync(stamp, cancellationToken);
+            if (result == CertificateTrustResult.Trusted)
+            {
+                return (true, false);
+            }
+
+            unrecognised |= result is CertificateTrustResult.Untrusted or CertificateTrustResult.Revoked;
         }
 
-        return false;
+        return (false, unrecognised);
     }
 
     /// <summary>
@@ -1636,7 +1674,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     private sealed record Found(X509Certificate2 Certificate, X509Certificate2Collection Extra, DateTimeOffset? SigningTime, SignedBytes? Signature)
     {
         /// <summary>
-        /// Gets the verified signature time-stamp, if the signature carries one .NET can verify.
+        /// Gets the signature time-stamp the server verified itself, if the signature carries one (its authority is not judged yet).
         /// </summary>
         public TimeStamp? Stamp { get; init; }
 
@@ -1696,7 +1734,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <param name="Signature">The signature.</param>
     /// <param name="Binding">What its references stand for; <see langword="null"/> when it signs other files.</param>
     /// <param name="File">The XML file that holds it.</param>
-    /// <param name="Stamp">Its signature time-stamp, when .NET verified one.</param>
+    /// <param name="Stamp">Its signature time-stamp, when the server verified one itself.</param>
     private sealed record XmlRead(XadesSignature Signature, XadesSignature.Binding? Binding, byte[] File, TimeStamp? Stamp)
     {
         /// <summary>
@@ -1716,12 +1754,14 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     }
 
     /// <summary>
-    /// A verified signature time-stamp.
+    /// What the signature time-stamp of a signature says.
     /// </summary>
-    /// <param name="At">The time it certifies.</param>
-    /// <param name="Authority">The time-stamping authority's certificate.</param>
-    /// <param name="Extra">The certificates the token carries.</param>
-    private sealed record TimeStamp(DateTimeOffset At, X509Certificate2 Authority, X509Certificate2Collection Extra);
+    /// <param name="At">The time a trusted time-stamp certifies, or <see langword="null"/> without one.</param>
+    /// <param name="Problem">What to tell the signer of a stamp that could not be judged now (the authority or the library did not
+    /// answer).</param>
+    /// <param name="Unrecognised">Whether the stamp is one of a service that is not recognised: its certificate is not of the
+    /// trust list, is revoked or is not for time-stamps.</param>
+    private sealed record Stamping(DateTimeOffset? At, Error? Problem = null, bool Unrecognised = false);
 
     /// <summary>
     /// A signature time-stamp of the national algorithms, not verified yet.
@@ -1739,7 +1779,8 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <param name="DigestAlgorithm">The digest algorithm.</param>
     /// <param name="MessageDigest">The signed digest of the bytes.</param>
     /// <param name="DataChecked">Whether the bytes are known to stand for the document.</param>
-    private sealed record SignedBytes(byte[] Detached, byte[] Data, string DigestAlgorithm, byte[]? MessageDigest, bool DataChecked);
+    /// <param name="Named">The digest of the signer's certificate nobody compared yet (of the national algorithms), or <see langword="null"/>.</param>
+    private sealed record SignedBytes(byte[] Detached, byte[] Data, string DigestAlgorithm, byte[]? MessageDigest, bool DataChecked, CertificateDigest? Named);
 
     /// <summary>
     /// An ASiC manifest.
