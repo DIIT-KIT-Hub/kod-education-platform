@@ -1,0 +1,8 @@
+{
+  "Код перевірки": "Verification code",
+  "Код перевірки можна створити лише для документа, який хтось уже підписав.": "A verification code can be created only for a document somebody has already signed.",
+  "Код перевірки створюють працівники організації, якій належить документ.": "The verification code is created by the people of the organization the document belongs to.",
+  "Відкликати код перевірки можуть лише автор документа та ті, хто керує документами.": "Only the document's author and those who manage documents may revoke the verification code.",
+  "Документ не має коду перевірки.": "The document has no verification code.",
+  "За цією адресою немає документа. Можливо, код введено з помилкою або його відкликали.": "There is no document at this address. The code may have been mistyped or revoked."
+}

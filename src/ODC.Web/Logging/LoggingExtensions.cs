@@ -196,6 +196,10 @@ internal static partial class LoggingExtensions
             app.UseSerilogRequestLogging(static options =>
             {
                 options.MessageTemplate = "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0} ms ({Handler} {ErrorCode}; {DbCommands} database commands, {DbMilliseconds:0.0} ms)";
+
+                // The code of a printed copy opens the facts of its document: the log keeps the address without it.
+                var values = options.GetMessageTemplateProperties;
+                options.GetMessageTemplateProperties = (context, path, elapsed, status) => values(context, SecretPaths.Hide(path), elapsed, status);
                 options.GetLevel = static (context, elapsed, exception) => LevelOf(context, elapsed, exception);
                 options.EnrichDiagnosticContext = static (diagnostics, context) =>
                 {

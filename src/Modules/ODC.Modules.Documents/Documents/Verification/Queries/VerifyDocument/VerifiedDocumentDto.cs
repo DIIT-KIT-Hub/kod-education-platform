@@ -1,0 +1,28 @@
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Verification.Dtos;
+
+namespace ODC.Modules.Documents.Documents.Verification.Queries.VerifyDocument;
+
+/// <summary>
+/// What the public page tells of a document. Every field here is read by strangers: a new one needs a reason in
+/// <c>docs/threat-model.md</c>.
+/// </summary>
+/// <param name="OrganizationName">The organization the document belongs to.</param>
+/// <param name="RegistrationNumber">The registration number.</param>
+/// <param name="RegisteredAt">The moment of registration.</param>
+/// <param name="Kind">The kind of the document.</param>
+/// <param name="State">Its state.</param>
+/// <param name="FileSha256">The SHA-256 of the registered file.</param>
+/// <param name="FileSize">The size of the file in bytes.</param>
+/// <param name="Signatures">The signatures that count, the earliest first.</param>
+/// <param name="AnnulledSignatures">How many signatures were annulled.</param>
+public sealed record VerifiedDocumentDto(
+    string OrganizationName,
+    string RegistrationNumber,
+    DateTimeOffset RegisteredAt,
+    DocumentKind Kind,
+    VerifiedDocumentState State,
+    string FileSha256,
+    long FileSize,
+    IReadOnlyList<PublicSignatureDto> Signatures,
+    int AnnulledSignatures);

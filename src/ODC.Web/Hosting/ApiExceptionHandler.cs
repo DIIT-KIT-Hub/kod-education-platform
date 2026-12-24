@@ -12,6 +12,7 @@ using ODC.Platform.Shared.Errors;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
+using ODC.Web.Logging;
 
 namespace ODC.Web.Hosting;
 
@@ -47,7 +48,7 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
 
             if (throttle.Count("unreadable-request") is { } count)
             {
-                var path = httpContext.Request.Path.Value ?? string.Empty;
+                var path = SecretPaths.Hide(httpContext.Request.Path.Value ?? string.Empty);
                 LogUnreadable(logger, path, unreadable.StatusCode, count);
             }
         }
@@ -74,7 +75,8 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
 
         if (status >= StatusCodes.Status500InternalServerError && exception is not OrganizationUnavailableException)
         {
-            LogUnhandled(logger, httpContext.Request.Path, exception);
+            var path = SecretPaths.Hide(httpContext.Request.Path.Value ?? string.Empty);
+            LogUnhandled(logger, path, exception);
         }
 
         var problem = new ProblemDetails { Status = status, Detail = detail };

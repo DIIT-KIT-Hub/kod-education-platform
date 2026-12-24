@@ -236,6 +236,12 @@ public static class AuditActions
     /// <summary>Comment to a document deleted.</summary>
     public const string DocumentCommentDeleted = "documents.comment-deleted";
 
+    /// <summary>Public verification code of a document created.</summary>
+    public const string DocumentVerificationCodeCreated = "documents.verification-code-created";
+
+    /// <summary>Public verification code of a document revoked.</summary>
+    public const string DocumentVerificationCodeRevoked = "documents.verification-code-revoked";
+
     /// <summary>News article created, changed or published.</summary>
     public const string NewsChanged = "news.changed";
 

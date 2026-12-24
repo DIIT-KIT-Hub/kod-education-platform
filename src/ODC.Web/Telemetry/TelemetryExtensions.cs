@@ -45,7 +45,8 @@ internal static class TelemetryExtensions
                     .AddHttpClientInstrumentation()
                     .AddNpgsql()
                     .AddProcessor(new SecretStatementRedactor())
-                    .AddProcessor(new OutgoingAddressRedactor()));
+                    .AddProcessor(new OutgoingAddressRedactor())
+                    .AddProcessor(new IncomingAddressRedactor()));
 
             if (OtlpSettings.Read(builder.Configuration) is not null)
             {

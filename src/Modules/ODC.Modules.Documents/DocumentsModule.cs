@@ -8,6 +8,9 @@ using ODC.Modules.Documents.Documents.Endpoints;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Register.Endpoints;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Documents.Verification.Domain;
+using ODC.Modules.Documents.Documents.Verification.Endpoints;
+using ODC.Modules.Documents.Documents.Verification.Services;
 using ODC.Modules.Documents.Documents.Views.Domain;
 using ODC.Modules.Documents.Home.Endpoints;
 using ODC.Modules.Documents.PublicApi;
@@ -37,7 +40,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment)],
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode)],
         static builder =>
         {
             builder.Properties<DocumentKind>().HaveConversion<string>().HaveMaxLength(32);
@@ -171,6 +174,7 @@ public sealed class DocumentsModule : IModule
         services.AddScoped<IOrganizationContent>(static provider => provider.GetRequiredService<DocumentFacts>());
 
         services.AddDocumentCard();
+        services.AddDocumentVerification();
     }
 
     /// <inheritdoc />
@@ -183,5 +187,6 @@ public sealed class DocumentsModule : IModule
         endpoints.MapSigning();
         endpoints.MapDocumentRegister();
         endpoints.MapDocumentCard();
+        endpoints.MapDocumentVerification();
     }
 }
