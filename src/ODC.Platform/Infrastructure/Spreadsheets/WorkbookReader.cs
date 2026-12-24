@@ -7,7 +7,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using ODC.SharedKernel.Localization;
 
-namespace ODC.Modules.People.Users.Services;
+namespace ODC.Platform.Infrastructure.Spreadsheets;
 
 /// <summary>
 /// Reads the first sheet of an uploaded workbook as text without evaluating anything of it (audit WEB-01). ClosedXML
@@ -18,7 +18,7 @@ namespace ODC.Modules.People.Users.Services;
 /// workbook built anew — nothing else of the file reaches it. The size of the sheet, the characters read and the time
 /// are bounded.
 /// </summary>
-internal static class WorkbookReader
+public static class WorkbookReader
 {
     /// <summary>
     /// The most characters the cells of a sheet may hold together (a long text many cells share counts for each).
@@ -144,7 +144,7 @@ internal static class WorkbookReader
     private static string TextOf(RstType element)
     {
         var runs = element.Elements<Run>().ToList();
-        var text = runs.Count > 0 ? string.Concat(runs.Select(static run => run.Text?.Text)) : element.GetFirstChild<Text>()?.Text;
+        var text = runs.Count > 0 ? string.Concat(runs.Select(static run => run.Text?.Text)) : element.GetFirstChild<DocumentFormat.OpenXml.Spreadsheet.Text>()?.Text;
 
         // Characters XML cannot hold are written as _x000D_.
         return string.IsNullOrEmpty(text) ? string.Empty : XmlConvert.DecodeName(text);

@@ -6,6 +6,8 @@
   <Import Project="../ODC.Server.props" />
 
   <ItemGroup>
+    <!-- The numbers and dates of an uploaded workbook as text (Infrastructure/Spreadsheets/WorkbookReader). -->
+    <PackageReference Include="ClosedXML" />
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="HtmlSanitizer" />
     <PackageReference Include="MailKit" />
