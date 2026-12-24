@@ -35,6 +35,20 @@ public sealed class OrganizationDatabaseTests
     }
 
     [Fact]
+    public void A_backup_of_a_schema_this_version_does_not_know_is_refused_with_both_causes()
+    {
+        string[] known = ["20261224000000_InitialCreate", "20261225000000_Later"];
+
+        KnownMigrations.EnsureRestorable(null, known, "FUND");
+        KnownMigrations.EnsureRestorable("20261224000000_InitialCreate", known, "FUND");
+
+        var refused = Assert.Throws<InvalidOperationException>(() => KnownMigrations.EnsureRestorable("20261206000000_Squashed", known, "FUND"));
+        Assert.Contains("20261206000000_Squashed", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("newer version", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("«Бази, створені до зведення»", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Only_a_suspended_organization_is_deleted()
     {
         var active = New();
