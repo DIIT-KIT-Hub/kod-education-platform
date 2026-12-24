@@ -70,6 +70,7 @@ export const adminPermissions: readonly string[] = [
     Permissions.usersExport,
     Permissions.rolesManage,
     Permissions.structureManage,
+    Permissions.documentsTypes,
     Permissions.newsManage,
     Permissions.auditView,
     Permissions.ticketsManage,

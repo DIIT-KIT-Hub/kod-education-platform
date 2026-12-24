@@ -21,7 +21,8 @@ const person = { id: "u-7", fullName: "Бондар Богдан", position: "І
  */
 function renderFilters(filters: Partial<DocumentFilters> = {}) {
     const onFilter = vi.fn();
-    return { onFilter, ...renderPage(<RegisterFilters filters={{ ...base, ...filters }} onFilter={onFilter} />) };
+    const onTags = vi.fn();
+    return { onFilter, onTags, ...renderPage(<RegisterFilters filters={{ ...base, ...filters }} onFilter={onFilter} onTags={onTags} />) };
 }
 
 beforeEach(() => {
@@ -92,6 +93,19 @@ describe("RegisterFilters", () => {
         await user.click(chips.getByRole("button", { name: "Прибрати фільтр: Автор: Бондар Богдан" }));
 
         expect(onFilter).toHaveBeenCalledWith("author", "");
+    });
+
+    it("adds a tag offered by its beginning and takes one off", async () => {
+        mockApi("get", "/api/v1/documents/tags", ["Закупівлі", "Закони"]);
+        const { user, onTags } = renderFilters({ tags: ["кадри"] });
+        await user.click(screen.getByRole("button", { name: "Більше фільтрів (1)" }));
+
+        await user.type(screen.getByRole("textbox", { name: "Теги" }), "зак");
+        await user.click(await screen.findByRole("button", { name: "Закупівлі" }));
+        expect(onTags).toHaveBeenLastCalledWith(["кадри", "Закупівлі"]);
+
+        await user.click(screen.getByRole("button", { name: "Прибрати фільтр: Тег: кадри" }));
+        expect(onTags).toHaveBeenLastCalledWith([]);
     });
 
     it("exports what the filters find", async () => {

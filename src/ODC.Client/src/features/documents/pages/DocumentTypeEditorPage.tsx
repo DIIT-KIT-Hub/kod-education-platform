@@ -1,0 +1,440 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useLingui } from "@lingui/react/macro";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Files, Save, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { useNavigate, useParams } from "react-router";
+import { z } from "zod";
+import { describeError } from "@/shared/api/problem";
+import type { DocumentTypeDto } from "@/shared/api/schema";
+import { kyivDay } from "@/shared/i18n/format";
+import { insideQuotes } from "@/shared/lib/quotes";
+import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
+import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
+import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
+import layout from "@/shared/styles/layout.module.css";
+import { Badge } from "@/shared/ui/Badge";
+import { Button, ButtonLink } from "@/shared/ui/Button";
+import { Card } from "@/shared/ui/Card";
+import { Checkbox } from "@/shared/ui/Checkbox";
+import { confirm } from "@/shared/ui/ConfirmHost";
+import { EmptyState } from "@/shared/ui/EmptyState";
+import { Field } from "@/shared/ui/Field";
+import { PageHeader } from "@/shared/ui/PageHeader";
+import { Select } from "@/shared/ui/Select";
+import { SkeletonPage } from "@/shared/ui/Skeleton";
+import { Textarea } from "@/shared/ui/Textarea";
+import { TextInput } from "@/shared/ui/TextInput";
+import { toast } from "@/shared/ui/Toast";
+import { savedRoutesQuery } from "@/features/documents/api/documentsApi";
+import { documentTypesApi, managedTypesQuery, refreshDocumentTypes } from "@/features/documents/api/documentTypesApi";
+import { TypeFieldsBuilder } from "@/features/documents/components/TypeFieldsBuilder";
+import {
+    defaultTemplate,
+    definitionsOf,
+    draftsOf,
+    maxTemplateLength,
+    numberOf,
+    problemsOf,
+    templateProblem,
+    templateTokens,
+} from "@/features/documents/lib/documentTypes";
+import styles from "./DocumentTypeEditorPage.module.css";
+import grid from "./documents.module.css";
+
+/** The address of the list. */
+const listAddress = "/admin/document-types";
+
+/**
+ * Creates or changes a type of documents.
+ * @returns The page.
+ */
+export function DocumentTypeEditorPage() {
+    const { t } = useLingui();
+    const { id } = useParams();
+    const hub = useAdminCrumbs();
+    const types = useQuery({ ...managedTypesQuery, enabled: id !== undefined });
+
+    if (id !== undefined && types.isPending) {
+        return <SkeletonPage variant="form" />;
+    }
+
+    const existing = types.data?.find((type) => type.id === id) ?? null;
+    if (id !== undefined && existing === null) {
+        // A type that is gone is the page's own state; the reason of a failed load is a toast.
+        return (
+            <>
+                <PageHeader title={t`Вид документа`} breadcrumbs={[...hub, { text: t`Види документів`, to: listAddress }]} />
+                {types.data && (
+                    <Card>
+                        <EmptyState icon={Files} title={t`Вид документа не знайдено`} text={t`Можливо, його вже видалено.`}>
+                            <ButtonLink to={listAddress} icon={ArrowLeft}>
+                                {t`До видів документів`}
+                            </ButtonLink>
+                        </EmptyState>
+                    </Card>
+                )}
+            </>
+        );
+    }
+
+    return <DocumentTypeForm key={id ?? "new"} existing={existing} />;
+}
+
+/**
+ * The form of a type.
+ * @param props The type being changed, or null for a new one.
+ * @returns The form.
+ */
+function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | null }) {
+    const { t } = useLingui();
+    const navigate = useNavigate();
+    const queryClient = useQueryClient();
+    const hub = useAdminCrumbs();
+    // The base routes are read by whoever creates documents; without that right the chosen one only stays as it is.
+    const readsRoutes = hasPermission(useCurrentUser(), Permissions.documentsCreate);
+    const routes = useQuery({ ...savedRoutesQuery, enabled: readsRoutes });
+    const form = useRef<HTMLFormElement>(null);
+    const leaving = useRef(false);
+    const [deleting, setDeleting] = useState(false);
+    const [checked, setChecked] = useState(false);
+    const [start] = useState(() => draftsOf(existing?.fields ?? []));
+    const [fields, setFields] = useState<ReturnType<typeof draftsOf>>(start);
+    const builtIn = existing?.isBuiltIn ?? false;
+    const day = kyivDay(new Date());
+    const unit = t({ message: "ПІДРОЗДІЛ", context: "document-number" });
+    const newCode = t({ message: "КОД", context: "document-number" });
+
+    /**
+     * What an example of a number is made for.
+     * @param code The code as typed.
+     * @returns The example.
+     */
+    const exampleOf = (code: string) => ({ code: existing?.code ?? (code.trim().toUpperCase() || newCode), unit, day });
+
+    const schema = z
+        .object({
+            name: z
+                .string()
+                .trim()
+                .min(1, t`Вкажіть назву.`)
+                .max(100),
+            code: z
+                .string()
+                .trim()
+                .min(1, t`Вкажіть код.`)
+                .max(32)
+                .regex(/^[A-Za-z0-9_-]+$/u, t`Лише латинські літери, цифри, «-» та «_».`),
+            description: z.string().trim().max(500),
+            sortOrder: z
+                .number({ error: t`Вкажіть число.` })
+                .int(t`Вкажіть ціле число.`)
+                .min(0, t`Вкажіть число від 0 до 10 000.`)
+                .max(10_000, t`Вкажіть число від 0 до 10 000.`),
+            isActive: z.boolean(),
+            numberTemplate: z.string().trim().max(maxTemplateLength),
+            hasOwnNumbers: z.boolean(),
+            defaultRouteId: z.string(),
+        })
+        .superRefine((values, context) => {
+            const problem = templateProblem(values.numberTemplate, values.hasOwnNumbers, exampleOf(values.code));
+            if (problem) {
+                context.addIssue({ code: "custom", path: ["numberTemplate"], message: t(problem) });
+            }
+        });
+
+    const { register, control, handleSubmit, formState } = useForm({
+        resolver: zodResolver(schema),
+        defaultValues: {
+            name: existing?.name ?? "",
+            code: existing?.code ?? "",
+            description: existing?.description ?? "",
+            sortOrder: existing?.sortOrder ?? 200,
+            isActive: existing?.isActive ?? true,
+            numberTemplate: existing?.numberTemplate ?? defaultTemplate,
+            hasOwnNumbers: existing?.hasOwnNumbers ?? false,
+            defaultRouteId: existing?.defaultRouteId ?? "",
+        },
+    });
+    const [code, numberTemplate, hasOwnNumbers] = useWatch({ control, name: ["code", "numberTemplate", "hasOwnNumbers"] });
+    const example = exampleOf(code);
+    const wrongTemplate = templateProblem(numberTemplate, hasOwnNumbers, example);
+    const { isDirty, isSubmitting } = formState;
+    const changed = isDirty || JSON.stringify(fields) !== JSON.stringify(start);
+    useUnsavedChanges(() => !leaving.current && changed);
+
+    const baseRoutes = (routes.data ?? []).filter((route) => route.isShared);
+    const chosenRouteId = existing?.defaultRouteId;
+    const routeOptions = [
+        { value: "", label: t`Без маршруту` },
+        // The chosen route stays on offer while its name is not known here.
+        ...(chosenRouteId && !baseRoutes.some((route) => route.id === chosenRouteId)
+            ? [{ value: chosenRouteId, label: t`Обраний маршрут` }]
+            : []),
+        ...baseRoutes.map((route) => ({ value: route.id, label: route.name })),
+    ];
+
+    /**
+     * Shows what is wrong with the fields and leads to the first of them.
+     */
+    function showProblems(): void {
+        setChecked(true);
+        requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+    }
+
+    /**
+     * Saves the type.
+     * @param values The form values.
+     */
+    async function save(values: z.infer<typeof schema>): Promise<void> {
+        if (fields.some((field) => Object.keys(problemsOf(field, fields)).length > 0)) {
+            showProblems();
+            return;
+        }
+
+        const body = {
+            ...values,
+            description: values.description || null,
+            defaultRouteId: values.defaultRouteId || null,
+            fields: definitionsOf(fields),
+        };
+        try {
+            await (existing ? documentTypesApi.update(existing.id, body) : documentTypesApi.create(body));
+            leaving.current = true;
+            await refreshDocumentTypes(queryClient);
+            toast(t`Вид документа збережено`);
+            await navigate(listAddress, { replace: true });
+        } catch (failure) {
+            toast(describeError(failure, t`Не вдалося зберегти вид документа. Спробуйте ще раз.`), { tone: "error" });
+        }
+    }
+
+    /**
+     * Deletes the type after a confirmation.
+     */
+    async function remove(): Promise<void> {
+        if (!existing) {
+            return;
+        }
+
+        const name = insideQuotes(existing.name);
+        const agreed = await confirm({
+            title: t`Видалити вид документа?`,
+            text: t`Вид «${name}» зникне з переліку для всіх авторів організації.`,
+            confirmText: t`Видалити`,
+            danger: true,
+        });
+        if (!agreed) {
+            return;
+        }
+
+        setDeleting(true);
+        try {
+            await documentTypesApi.remove(existing.id);
+            leaving.current = true;
+            await refreshDocumentTypes(queryClient);
+            toast(t`Вид документа видалено`);
+            await navigate(listAddress, { replace: true });
+        } catch (failure) {
+            toast(describeError(failure, t`Не вдалося видалити вид документа. Спробуйте ще раз.`), { tone: "error" });
+        } finally {
+            setDeleting(false);
+        }
+    }
+
+    return (
+        <>
+            <PageHeader
+                title={existing?.name ?? t`Новий вид документа`}
+                breadcrumbs={[
+                    ...hub,
+                    { text: t`Види документів`, to: listAddress },
+                    { text: existing ? t`Редагування` : t`Новий вид документа` },
+                ]}
+            >
+                {existing && (
+                    <div className={layout.cluster}>
+                        <Badge tone="dashed">
+                            <span className={layout.mono}>{existing.code}</span>
+                        </Badge>
+                        {builtIn && <Badge tone="outline">{t`Вбудований`}</Badge>}
+                        <Badge>{t`Документів: ${existing.documentsCount}`}</Badge>
+                    </div>
+                )}
+            </PageHeader>
+
+            <form ref={form} className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save, () => setChecked(true))(event)}>
+                <div className={layout.stackLg}>
+                    <Card title={t`Основне`}>
+                        <div className={grid.formGrid}>
+                            <Field
+                                label={t`Назва`}
+                                required
+                                hint={builtIn ? t`Назва й код вбудованого виду не змінюються.` : t`Її бачать автори та читачі документів.`}
+                                error={formState.errors.name?.message}
+                            >
+                                {(ids) => <TextInput {...ids} {...register("name")} maxLength={100} readOnly={builtIn} />}
+                            </Field>
+                            <Field
+                                label={t`Код`}
+                                required
+                                hint={
+                                    existing
+                                        ? t`Код задають лише під час створення.`
+                                        : t`Латиниця, цифри, «-», «_». Пізніше змінити його не можна.`
+                                }
+                                error={formState.errors.code?.message}
+                            >
+                                {(ids) => (
+                                    <TextInput
+                                        {...ids}
+                                        {...register("code")}
+                                        className={layout.mono}
+                                        maxLength={32}
+                                        placeholder="INVOICE"
+                                        readOnly={existing !== null}
+                                    />
+                                )}
+                            </Field>
+                            <Field
+                                label={t`Опис`}
+                                hint={t`Підказка авторові під час вибору виду.`}
+                                error={formState.errors.description?.message}
+                                className={grid.full}
+                            >
+                                {(ids) => <Textarea {...ids} {...register("description")} maxLength={500} rows={2} />}
+                            </Field>
+                            <Field
+                                label={t`Порядок у списках`}
+                                hint={t`Менше число — вище в переліку.`}
+                                error={formState.errors.sortOrder?.message}
+                            >
+                                {(ids) => (
+                                    <TextInput
+                                        {...ids}
+                                        {...register("sortOrder", { valueAsNumber: true })}
+                                        type="number"
+                                        min={0}
+                                        max={10_000}
+                                    />
+                                )}
+                            </Field>
+                            <Field
+                                label={t`Маршрут за замовчуванням`}
+                                hint={
+                                    readsRoutes
+                                        ? t`Базовий маршрут організації, з якого починається новий документ. Автор може його змінити.`
+                                        : t`Щоб обрати інший маршрут, потрібен дозвіл на створення документів.`
+                                }
+                            >
+                                {(ids) => (
+                                    <Controller
+                                        control={control}
+                                        name="defaultRouteId"
+                                        render={({ field }) => (
+                                            <Select
+                                                {...ids}
+                                                ref={field.ref}
+                                                value={field.value}
+                                                onChange={field.onChange}
+                                                onBlur={field.onBlur}
+                                                disabled={!readsRoutes}
+                                                options={routeOptions}
+                                            />
+                                        )}
+                                    />
+                                )}
+                            </Field>
+                            <div className={grid.full}>
+                                <Checkbox
+                                    {...register("isActive")}
+                                    hint={t`Неактивний вид не можна обрати для нового документа. Наявні документи його зберігають.`}
+                                >
+                                    {t`Активний`}
+                                </Checkbox>
+                            </div>
+                        </div>
+                    </Card>
+
+                    <Card
+                        title={t`Нумерація`}
+                        subtitle={t`Як виглядає реєстраційний номер нового документа. Уже видані номери не змінюються.`}
+                    >
+                        <div className={layout.stack}>
+                            <Field label={t`Шаблон номера`} required error={wrongTemplate ? t(wrongTemplate) : undefined}>
+                                {(ids) => (
+                                    <TextInput
+                                        {...ids}
+                                        {...register("numberTemplate")}
+                                        className={layout.mono}
+                                        maxLength={maxTemplateLength}
+                                        placeholder={defaultTemplate}
+                                        spellCheck={false}
+                                        autoComplete="off"
+                                    />
+                                )}
+                            </Field>
+                            {!wrongTemplate && (
+                                <div className={styles.example} role="status">
+                                    <span className={[layout.textSm, layout.muted].join(" ")}>{t`Приклад номера`}</span>
+                                    <span className={styles.number}>{numberOf(numberTemplate.trim() || defaultTemplate, example)}</span>
+                                </div>
+                            )}
+                            <dl className={styles.tokens}>
+                                {templateTokens.map(({ token, meaning }) => (
+                                    <div key={token}>
+                                        <dt>{token}</dt>
+                                        <dd>{t(meaning)}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                            <Checkbox
+                                {...register("hasOwnNumbers")}
+                                hint={t`Щороку з одиниці, без пропусків. Інакше номери спільні для всіх видів без власної нумерації.`}
+                            >
+                                {t`Власна нумерація цього виду`}
+                            </Checkbox>
+                        </div>
+                    </Card>
+
+                    <Card
+                        title={t`Власні поля`}
+                        subtitle={t`Автор заповнює їх у документі, а картка й експорт реєстру показують. Зміни не торкаються вже збережених значень.`}
+                    >
+                        <TypeFieldsBuilder fields={fields} checked={checked} onChange={(next) => setFields([...next])} />
+                    </Card>
+                </div>
+
+                <div className={styles.side}>
+                    <Card>
+                        <div className={layout.stack}>
+                            <Button type="submit" block icon={Save} busy={isSubmitting} disabled={deleting}>
+                                {t`Зберегти`}
+                            </Button>
+                            {existing && !builtIn && (
+                                <Button
+                                    variant="dangerQuiet"
+                                    block
+                                    icon={Trash2}
+                                    busy={deleting}
+                                    disabled={isSubmitting || !existing.canDelete}
+                                    onClick={() => void remove()}
+                                >
+                                    {t`Видалити вид`}
+                                </Button>
+                            )}
+                            {existing && !existing.canDelete && (
+                                <span className={[layout.textSm, layout.muted].join(" ")}>
+                                    {builtIn
+                                        ? t`Вбудований вид не видаляють. Зробіть його неактивним, якщо він не потрібен.`
+                                        : t`Цей вид мають документи, тому видалити його не можна. Зробіть його неактивним, якщо він більше не потрібен.`}
+                                </span>
+                            )}
+                        </div>
+                    </Card>
+                </div>
+            </form>
+        </>
+    );
+}

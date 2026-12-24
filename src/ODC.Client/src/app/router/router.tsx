@@ -444,6 +444,30 @@ const routes: RouteObject[] = [
                                                 }),
                                             },
                                             {
+                                                path: "document-types",
+                                                loader: requirePermission(Permissions.documentsTypes),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/DocumentTypesPage"))
+                                                        .DocumentTypesPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "document-types/new",
+                                                loader: requirePermission(Permissions.documentsTypes),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/DocumentTypeEditorPage"))
+                                                        .DocumentTypeEditorPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "document-types/:id",
+                                                loader: requirePermission(Permissions.documentsTypes),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/DocumentTypeEditorPage"))
+                                                        .DocumentTypeEditorPage,
+                                                }),
+                                            },
+                                            {
                                                 path: "requests",
                                                 loader: requirePermission(Permissions.ticketsManage),
                                                 lazy: async () => ({

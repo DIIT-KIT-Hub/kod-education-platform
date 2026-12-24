@@ -1,0 +1,51 @@
+/* The own fields of a type, in the order their document shows them. */
+.fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-4);
+    padding: var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+    animation: var(--ds-anim-scale-in);
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    min-width: 0;
+}
+
+.title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--ds-fs-md);
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
+.tools {
+    display: flex;
+    flex: none;
+}
+
+/* The parts of one field, side by side while they fit. */
+.parts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--ds-space-4);
+}
+
+.whole {
+    grid-column: 1 / -1;
+}

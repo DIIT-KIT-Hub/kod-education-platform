@@ -12,6 +12,7 @@ import { filterPersonQuery, filterUnitsQuery } from "@/features/documents/api/do
 import type { DocumentFilters } from "@/features/documents/api/documentsApi";
 import { PersonFilter } from "./PersonFilter";
 import { RegisterExport } from "./RegisterExport";
+import { TagsField } from "./TagsField";
 import styles from "./RegisterFilters.module.css";
 
 /**
@@ -22,16 +23,19 @@ export interface RegisterFiltersProps {
     readonly filters: DocumentFilters;
     /** Changes a filter (a parameter of the view state; an empty value takes it off). */
     readonly onFilter: (key: string, value: string) => void;
+    /** Changes the tags the documents must have, all of them. */
+    readonly onTags: (tags: readonly string[]) => void;
 }
 
 /**
  * The further filters of the register — the days of registration, the author, the unit with those under it, a person on
  * the route —, the ones that are on, and the export of what the register shows. A guest filters by the days alone: the
- * people and the units of the organization are not theirs to look through, and the server refuses it too.
+ * people and the units of the organization are not theirs to look through, and the server refuses it too; nor does it
+ * suggest them any tags.
  * @param props The props.
  * @returns The row, the panel and the chips.
  */
-export function RegisterFilters({ filters, onFilter }: RegisterFiltersProps) {
+export function RegisterFilters({ filters, onFilter, onTags }: RegisterFiltersProps) {
     const { t } = useLingui();
     const panel = useId();
     const [open, setOpen] = useState(false);
@@ -39,7 +43,7 @@ export function RegisterFilters({ filters, onFilter }: RegisterFiltersProps) {
     const units = useQuery({ ...filterUnitsQuery, enabled: !guest && (open || filters.unitId !== undefined) });
     const author = useQuery(filterPersonQuery(guest ? undefined : filters.authorId)).data;
     const participant = useQuery(filterPersonQuery(guest ? undefined : filters.participantId)).data;
-    const { createdFrom, createdTo, authorId, unitId, participantId } = filters;
+    const { createdFrom, createdTo, authorId, unitId, participantId, tags = [] } = filters;
 
     const from = formatDay(createdFrom);
     const to = formatDay(createdTo);
@@ -53,7 +57,8 @@ export function RegisterFilters({ filters, onFilter }: RegisterFiltersProps) {
         unitId && { key: "unit", label: t`Підрозділ: ${unitName}` },
         participantId && { key: "participant", label: t`У маршруті: ${participantName}` },
     ].filter((chip) => typeof chip === "object");
-    const count = chips.length;
+    const tagChips = tags.map((tag) => ({ tag, label: t`Тег: ${tag}` }));
+    const count = chips.length + tags.length;
 
     return (
         <>
@@ -125,6 +130,12 @@ export function RegisterFilters({ filters, onFilter }: RegisterFiltersProps) {
                                     person={participantId ? participant : null}
                                     onPerson={(id) => onFilter("participant", id)}
                                 />
+                                <TagsField
+                                    label={t`Теги`}
+                                    hint={t`Документи, які мають усі вказані теги`}
+                                    tags={tags}
+                                    onChange={onTags}
+                                />
                             </>
                         )}
                     </div>
@@ -149,6 +160,19 @@ export function RegisterFilters({ filters, onFilter }: RegisterFiltersProps) {
                             </li>
                         );
                     })}
+                    {tagChips.map(({ tag, label }) => (
+                        <li key={`tag-${tag}`}>
+                            <button
+                                type="button"
+                                className={styles.chip}
+                                aria-label={t`Прибрати фільтр: ${label}`}
+                                onClick={() => onTags(tags.filter((item) => item !== tag))}
+                            >
+                                {label}
+                                <X aria-hidden="true" />
+                            </button>
+                        </li>
+                    ))}
                 </ul>
             )}
         </>

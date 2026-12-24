@@ -1,0 +1,132 @@
+import { useLingui } from "@lingui/react/macro";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link2, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router";
+import { describeError } from "@/shared/api/problem";
+import type { DocumentLinkDto } from "@/shared/api/schema";
+import { documentLinkNames } from "@/shared/i18n/display";
+import { insideQuotes } from "@/shared/lib/quotes";
+import layout from "@/shared/styles/layout.module.css";
+import { Button } from "@/shared/ui/Button";
+import { Card } from "@/shared/ui/Card";
+import { confirm } from "@/shared/ui/ConfirmHost";
+import { SkeletonList } from "@/shared/ui/Skeleton";
+import { toast } from "@/shared/ui/Toast";
+import { documentKeys } from "@/features/documents/api/documentsApi";
+import { documentLinksApi, documentLinksQuery } from "@/features/documents/api/documentTypesApi";
+import { AddLinkDialog } from "./AddLinkDialog";
+import styles from "./DocumentLinks.module.css";
+import { DocumentStatusBadge } from "./DocumentStatusBadge";
+
+/**
+ * The documents a document is linked to, in both directions: what it replaces, belongs to or answers, and what replaces
+ * it, is its annex or answers it. Only the documents the reader sees are here; whoever may change the document adds and
+ * removes the links it makes.
+ * @param props The document.
+ * @returns The card; nothing without links for whoever may not add one.
+ */
+export function DocumentLinks({ documentId }: { readonly documentId: string }) {
+    const { t } = useLingui();
+    const queryClient = useQueryClient();
+    const links = useQuery(documentLinksQuery(documentId));
+    const [adding, setAdding] = useState(false);
+    const [removing, setRemoving] = useState<string | null>(null);
+
+    if (links.isPending) {
+        return (
+            <Card title={t`Пов'язані документи`}>
+                <SkeletonList rows={2} />
+            </Card>
+        );
+    }
+
+    if (links.isError || (links.data.items.length === 0 && !links.data.canEdit)) {
+        // The reason of a failure is a toast (the query cache).
+        return null;
+    }
+
+    const { items, canEdit } = links.data;
+
+    /**
+     * Removes a link once the person confirms it.
+     * @param link The link.
+     */
+    async function remove(link: DocumentLinkDto): Promise<void> {
+        const title = insideQuotes(link.title);
+        const agreed = await confirm({
+            title: t`Прибрати зв'язок?`,
+            text: t`Зв'язок із документом «${title}» зникне з обох карток. Самі документи не зміняться.`,
+            confirmText: t`Прибрати зв'язок`,
+            danger: true,
+        });
+        if (!agreed) {
+            return;
+        }
+
+        setRemoving(link.id);
+        try {
+            await documentLinksApi.remove(documentId, link.id);
+            toast(t`Зв'язок прибрано`);
+        } catch (failure) {
+            toast(describeError(failure, t`Не вдалося прибрати зв'язок. Спробуйте ще раз.`), { tone: "error" });
+        }
+
+        await queryClient.invalidateQueries({ queryKey: documentKeys.all });
+        setRemoving(null);
+    }
+
+    return (
+        <Card
+            title={t`Пов'язані документи`}
+            actions={
+                canEdit && (
+                    <Button variant="secondary" size="sm" icon={Link2} onClick={() => setAdding(true)}>
+                        {t`Пов'язати документ`}
+                    </Button>
+                )
+            }
+        >
+            {items.length === 0 ? (
+                <p className={[layout.textSm, layout.muted].join(" ")}>
+                    {t`Зв'язків ще немає. Вкажіть, що цей документ замінює, до чого він додаток або на що відповідає.`}
+                </p>
+            ) : (
+                <ul className={styles.links}>
+                    {items.map((link) => {
+                        const names = documentLinkNames[link.kind];
+                        const { title, registrationNumber } = link;
+                        return (
+                            <li key={link.id} className={styles.link}>
+                                <span className={styles.text}>
+                                    <span className={[layout.textSm, layout.muted].join(" ")}>
+                                        {t(link.isIncoming ? names.incoming : names.outgoing)}
+                                    </span>
+                                    <Link className={layout.link} to={`/documents/${link.documentId}`}>
+                                        {title}
+                                    </Link>
+                                    <span className={[layout.textSm, layout.muted].join(" ")}>{t`№ ${registrationNumber}`}</span>
+                                </span>
+                                <DocumentStatusBadge status={link.status} />
+                                {canEdit && !link.isIncoming && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        iconOnly
+                                        icon={Trash2}
+                                        busy={removing === link.id}
+                                        disabled={removing !== null}
+                                        onClick={() => void remove(link)}
+                                    >
+                                        {t`Прибрати зв'язок: ${title}`}
+                                    </Button>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+            {canEdit && <AddLinkDialog documentId={documentId} open={adding} onClose={() => setAdding(false)} />}
+        </Card>
+    );
+}

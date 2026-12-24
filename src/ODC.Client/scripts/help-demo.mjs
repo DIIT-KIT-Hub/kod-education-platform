@@ -86,16 +86,16 @@ async function setPortrait(context, [background, hair, clothes]) {
  * Creates a document of the signed-in person with one signer.
  * @param request The request context of the author.
  * @param title The title.
- * @param kind The kind of the document.
+ * @param typeId The type of the document (a built-in one: its identifier is the same in every organization).
  * @param signerId The signer, or null for a draft without a route.
  */
-async function createDocument(request, title, kind, signerId) {
+async function createDocument(request, title, typeId, signerId) {
     const units = accepted(await callApi(request, "GET", "/api/v1/documents/author-units"), "The units");
     const pdf =
         "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF";
     const form = {
         Title: title,
-        Kind: kind,
+        TypeId: typeId,
         OrganizationUnitId: units[0].id,
         Submit: String(signerId !== null),
         File: { name: "document.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf) },
@@ -148,8 +148,8 @@ async function fill(browser) {
     );
     accepted(await callApi(engineer.request, "POST", `${address}/reactions/Like`), "A reaction");
 
-    await createDocument(deputy.request, markedDocument, "Contract", me.id);
-    await createDocument(admin.request, "Про проведення інвентаризації", "Order", null);
+    await createDocument(deputy.request, markedDocument, "d0c70000-0000-7000-8000-000000000007", me.id);
+    await createDocument(admin.request, "Про проведення інвентаризації", "d0c70000-0000-7000-8000-000000000001", null);
 
     const chat = accepted(await callApi(deputy.request, "POST", "/api/v1/chats/direct", { userId: me.id }), "The chat");
     accepted(

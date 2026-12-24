@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { makeTypeOptions, typeIds } from "@/features/documents/testing/helpers";
 import { makePage, makeUser, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem, type RecordedRequest } from "@/test/server";
@@ -15,7 +16,8 @@ function makeItem(overrides: Partial<Schemas["DocumentListItemDto"]> = {}): Sche
         id: "doc-1",
         registrationNumber: "2026/0001",
         title: "Про затвердження графіка відпусток",
-        kind: "Order",
+        type: { id: typeIds.order, name: "Наказ" },
+        tags: [],
         status: "InSigning",
         authorName: "Коваленко Марія Андріївна",
         unitName: "Відділ кадрів",
@@ -102,6 +104,10 @@ function renderList(
 function lastQuery(calls: RecordedRequest[]): Record<string, string> {
     return Object.fromEntries(calls.at(-1)?.query ?? []);
 }
+
+beforeEach(() => {
+    mockApi("get", "/api/v1/document-types", makeTypeOptions());
+});
 
 describe("DocumentsPage", () => {
     it("opens the documents awaiting my signature on the first page by default", async () => {
@@ -247,14 +253,14 @@ describe("DocumentsPage", () => {
     it("restores the view from the history state", async () => {
         const calls = mockList();
         renderList({
-            state: { view: "scope=Authored&status=Draft&kind=Memo&search=графік&page=2&pageSize=50&sortBy=title&descending=true" },
+            state: { view: `scope=Authored&status=Draft&type=${typeIds.memo}&search=графік&page=2&pageSize=50&sortBy=title&descending=true` },
         });
 
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         expect(lastQuery(calls)).toEqual({
             Scope: "Authored",
             Status: "Draft",
-            Kind: "Memo",
+            TypeId: typeIds.memo,
             Search: "графік",
             Page: "2",
             PageSize: "50",
@@ -333,7 +339,7 @@ describe("DocumentsPage", () => {
 
     it("ignores unknown or invalid values of the view", async () => {
         const calls = mockList();
-        renderList({ state: { view: "scope=Everything&status=Lost&kind=Poem&page=-2&pageSize=abc" } });
+        renderList({ state: { view: "scope=Everything&status=Lost&page=-2&pageSize=abc" } });
 
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         expect(lastQuery(calls)).toEqual({ Scope: "AwaitingMe", Page: "1", PageSize: "10", Descending: "false" });
@@ -399,7 +405,7 @@ describe("DocumentsPage", () => {
 
     it("resets the filters above the list with one button", async () => {
         const calls = mockList();
-        const { user, router } = renderList({ state: { view: "scope=Authored&status=Draft&kind=Memo&page=2" } });
+        const { user, router } = renderList({ state: { view: `scope=Authored&status=Draft&type=${typeIds.memo}&tag=кадри&page=2` } });
 
         await user.click(await screen.findByRole("button", { name: "Скинути фільтри" }));
 
@@ -408,16 +414,16 @@ describe("DocumentsPage", () => {
         expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
     });
 
-    it("filters by kind", async () => {
+    it("filters by type", async () => {
         const calls = mockList();
         const { user } = renderList();
 
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         await user.click(screen.getByRole("combobox", { name: "Вид документа" }));
-        expect(screen.getAllByRole("option")).toHaveLength(13);
+        expect(await screen.findAllByRole("option")).toHaveLength(5);
         await user.click(screen.getByRole("option", { name: "Договір" }));
 
-        await waitFor(() => expect(lastQuery(calls).Kind).toBe("Contract"));
+        await waitFor(() => expect(lastQuery(calls).TypeId).toBe(typeIds.contract));
     });
 
     it("sends the further filters to the server and resets them with the others", async () => {
@@ -456,6 +462,19 @@ describe("DocumentsPage", () => {
         expect(lastQuery(calls)).toMatchObject({ CreatedTo: "2026-11-05", Page: "1" });
     });
 
+    it("shows the tags of a document, asks for all the chosen ones and takes one off", async () => {
+        const calls = mockList([makeItem({ tags: ["закупівлі"] })]);
+        const { user } = renderList({ state: { view: "tag=кадри&tag=2026&page=3" } });
+
+        expect(await screen.findByText("закупівлі")).toBeInTheDocument();
+        expect(calls.at(-1)?.query.getAll("Tags")).toEqual(["кадри", "2026"]);
+
+        await user.click(screen.getByRole("button", { name: "Прибрати фільтр: Тег: кадри" }));
+
+        await waitFor(() => expect(calls.at(-1)?.query.getAll("Tags")).toEqual(["2026"]));
+        expect(lastQuery(calls).Page).toBe("1");
+    });
+
     it("ignores a day that is no day", async () => {
         const calls = mockList();
         renderList({ state: { view: "from=yesterday" } });
@@ -464,15 +483,15 @@ describe("DocumentsPage", () => {
         expect(lastQuery(calls).CreatedFrom).toBeUndefined();
     });
 
-    it("removes the kind filter with «Усі види»", async () => {
+    it("removes the type filter with «Усі види»", async () => {
         const calls = mockList();
-        const { user } = renderList({ state: { view: "kind=Act" } });
+        const { user } = renderList({ state: { view: `type=${typeIds.act}` } });
 
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         await user.click(screen.getByRole("combobox", { name: "Вид документа" }));
         await user.click(screen.getByRole("option", { name: "Усі види" }));
 
-        await waitFor(() => expect(lastQuery(calls).Kind).toBeUndefined());
+        await waitFor(() => expect(lastQuery(calls).TypeId).toBeUndefined());
     });
 
     it("sorts by a column, ascending first, then descending", async () => {
