@@ -1,0 +1,95 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.History.Dtos;
+using ODC.Modules.Documents.Documents.History.Services;
+using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Services;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.SharedKernel.Dtos;
+using ODC.SharedKernel.Results;
+
+namespace ODC.Modules.Documents.Documents.History.Queries.GetDocumentHistory;
+
+/// <summary>
+/// Reads the document with the audit entries about it and names the actors by their profiles as they are now.
+/// </summary>
+/// <param name="db">The organization's database.</param>
+/// <param name="directory">The positions of people.</param>
+/// <param name="access">How much of the document the user reads.</param>
+internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, PositionDirectory directory, DocumentAccess access)
+    : IRequestHandler<GetDocumentHistoryQuery, Result<DocumentHistoryDto>>
+{
+    /// <summary>
+    /// How many audit entries are read, the newest first (each may carry a record of up to 64 KB).
+    /// </summary>
+    private const int MaxEntries = 200;
+
+    /// <inheritdoc />
+    public async Task<Result<DocumentHistoryDto>> HandleAsync(GetDocumentHistoryQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var id = request.Id;
+        if (await access.FindAsync(id, cancellationToken) is not { } reading)
+        {
+            return DocumentService.NotFound();
+        }
+
+        var document = await db.FirstOrDefaultSplitAsync(
+            db.Documents
+                .AsNoTracking()
+                .Include(static d => d.Signers)
+                .Include(static d => d.Signatures)
+                .Include(static d => d.AnnulledSignatures)
+                .Include(static d => d.Refusals),
+            d => d.Id == id,
+            cancellationToken);
+        if (document is null)
+        {
+            return DocumentService.NotFound();
+        }
+
+        var entityId = id.ToString();
+        var entries = await db.AuditEntries.AsNoTracking()
+            .Where(e => e.EntityType == nameof(Document) && e.EntityId == entityId && HistoryTimeline.Actions.Contains(e.Action))
+            .OrderByDescending(static e => e.OccurredAt)
+            .ThenByDescending(static e => e.Id)
+            .Take(MaxEntries + 1)
+            .Select(static e => new HistoryEntry(
+                e.Action,
+                e.OccurredAt,
+                e.UserId,
+                e.Action == AuditActions.DocumentCreated || e.Action == AuditActions.DocumentUpdated ? e.Changes : null))
+            .ToListAsync(cancellationToken);
+        var isTruncated = entries.Count > MaxEntries;
+        var events = HistoryTimeline.Of(document, [.. entries.Take(MaxEntries)], reading.Since);
+
+        // The names come from the profiles, never from the entries: a person whose data was erased is not named here.
+        var actorIds = events.Where(static e => e.ActorId is not null).Select(static e => e.ActorId!.Value).Distinct().ToList();
+        var actors = await db.Members.AsNoTracking()
+            .Where(m => actorIds.Contains(m.Id))
+            .Select(static m => new UserRefDto(m.Id, m.LastName + " " + m.FirstName + (m.MiddleName != null ? " " + m.MiddleName : string.Empty), m.PhotoId))
+            .ToDictionaryAsync(static m => m.Id, cancellationToken);
+        var positions = await directory.GetPrimaryAsync(actorIds, cancellationToken);
+        return new DocumentHistoryDto(
+            [.. events.Select(e => ToDto(e, actors, positions))],
+            reading.IsWhole,
+            isTruncated && reading.IsWhole);
+    }
+
+    /// <summary>
+    /// Names the actor of an event.
+    /// </summary>
+    /// <param name="happened">The event.</param>
+    /// <param name="actors">The people by their identifiers.</param>
+    /// <param name="positions">Their positions.</param>
+    /// <returns>The event as it is shown.</returns>
+    private static DocumentHistoryEventDto ToDto(HistoryEvent happened, Dictionary<Guid, UserRefDto> actors, Dictionary<Guid, HeldPosition> positions)
+    {
+        var actor = happened.ActorId is { } id ? actors.GetValueOrDefault(id) : null;
+        var position = actor is null ? null : positions.GetValueOrDefault(actor.Id)?.InUnit;
+        return new DocumentHistoryEventDto(happened.Type, happened.Moment, actor, position, happened.Reason, happened.Count);
+    }
+}

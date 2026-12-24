@@ -1,0 +1,43 @@
+namespace ODC.Modules.Documents.Documents.History.Dtos;
+
+/// <summary>
+/// What happened to a document, in the order things that share a moment are told.
+/// </summary>
+public enum DocumentHistoryEventType
+{
+    /// <summary>It was registered.</summary>
+    Created = 0,
+
+    /// <summary>The author changed its details or the kind of its signatures.</summary>
+    DetailsChanged = 1,
+
+    /// <summary>The author replaced its file.</summary>
+    FileReplaced = 2,
+
+    /// <summary>The author changed its route.</summary>
+    RouteChanged = 3,
+
+    /// <summary>Signatures stopped counting (the reason tells why).</summary>
+    SignaturesAnnulled = 4,
+
+    /// <summary>It was sent to the people of its route.</summary>
+    Sent = 5,
+
+    /// <summary>A person signed it.</summary>
+    Signed = 6,
+
+    /// <summary>A person refused it.</summary>
+    Refused = 7,
+
+    /// <summary>The author withdrew it.</summary>
+    Withdrawn = 8,
+
+    /// <summary>Everyone on its route signed it.</summary>
+    Completed = 9,
+
+    /// <summary>It was moved to the archive.</summary>
+    Archived = 10,
+
+    /// <summary>It was taken back from the archive.</summary>
+    Restored = 11,
+}

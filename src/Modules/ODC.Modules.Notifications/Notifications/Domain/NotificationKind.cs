@@ -31,4 +31,7 @@ public enum NotificationKind
 
     /// <summary>A request was assigned to the user.</summary>
     TicketAssigned = 8,
+
+    /// <summary>New comments to a document (one notification per document until it is read).</summary>
+    DocumentComment = 9,
 }

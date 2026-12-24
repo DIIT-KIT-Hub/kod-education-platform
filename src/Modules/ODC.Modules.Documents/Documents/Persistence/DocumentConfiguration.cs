@@ -43,9 +43,14 @@ internal sealed class DocumentConfiguration :
         // The search of the list (the title or the number contains the term) reads these, not the table.
         builder.HasIndex(static d => d.Title, "ix_documents_title_trgm").HasDatabaseName("ix_documents_title_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
         builder.HasIndex(static d => d.RegistrationNumber, "ix_documents_registration_number_trgm").HasDatabaseName("ix_documents_registration_number_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
-        builder.HasIndex(static d => d.AuthorId);
-        builder.HasIndex(static d => d.OrganizationUnitId);
         builder.HasIndex(static d => new { d.Status, d.CreatedAt });
+
+        // The filters of the register, each with the newest first: the days of registration, the author, the unit (these two
+        // serve the foreign keys too). The participant is found by document_signers (user_id, status) and
+        // document_sent_version_signers (user_id).
+        builder.HasIndex(static d => d.CreatedAt);
+        builder.HasIndex(static d => new { d.AuthorId, d.CreatedAt });
+        builder.HasIndex(static d => new { d.OrganizationUnitId, d.CreatedAt });
 
         builder.HasOne(static d => d.Author)
             .WithMany()

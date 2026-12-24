@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Services;
+using ODC.Modules.Documents.Documents.Comments.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Persistence;
 using ODC.Modules.Organizations.Contracts.Dtos;
 using ODC.Modules.Organizations.Contracts.Services;
@@ -57,6 +59,38 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
             document.CompletedAt,
             rejection,
             !departures.ContainsKey(document.AuthorId));
+    }
+
+    /// <inheritdoc />
+    public async Task<DocumentCommentFactsDto?> GetCommentAsync(Guid documentId, Guid commentId, CancellationToken cancellationToken)
+    {
+        var written = await db.DocumentComments.AsNoTracking()
+            .Where(c => c.Id == commentId && c.DocumentId == documentId && c.DeletedAt == null)
+            .Select(static c => (DateTimeOffset?)c.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        var document = await db.Documents.AsNoTracking()
+            .Where(d => d.Id == documentId)
+            .Select(static d => new { d.RegistrationNumber, d.Title, d.AuthorId, SentTitle = d.SentVersion != null ? d.SentVersion.Title : d.Title })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (written is not { } moment || document is null)
+        {
+            return null;
+        }
+
+        // Those the document reached (DocumentVisibility) who also read this comment: it was written since they were put on
+        // the route, and one who left the organization was put on it after that.
+        var author = document.AuthorId;
+        var addressees = await DocumentVisibility.SentRoutes(db)
+            .Where(s => s.DocumentId == documentId && s.UserId != author && s.AdmittedAt <= moment)
+            .Select(static s => new { s.UserId, s.AdmittedAt })
+            .ToListAsync(cancellationToken);
+        var departures = await GetDeparturesAsync([author, .. addressees.Select(static s => s.UserId)], cancellationToken);
+        var participants = addressees
+            .Where(s => !departures.TryGetValue(s.UserId, out var left) || s.AdmittedAt > left)
+            .Select(static s => s.UserId)
+            .Distinct()
+            .ToList();
+        return new DocumentCommentFactsDto(document.RegistrationNumber, document.Title, departures.ContainsKey(author) ? null : author, document.SentTitle, participants);
     }
 
     /// <inheritdoc />

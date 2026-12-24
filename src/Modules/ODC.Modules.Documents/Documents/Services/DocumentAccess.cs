@@ -1,0 +1,53 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Shared.Identity;
+
+namespace ODC.Modules.Documents.Documents.Services;
+
+/// <summary>
+/// Whether the current user reads everything around a document or only what happened since they were put on its route
+/// (scoped). Its author and whoever sees the documents of its unit (who read drafts too) read everything; a person who
+/// sees it only because it was sent to them, and every guest, begins at their admission.
+/// </summary>
+/// <param name="db">The organization's database.</param>
+/// <param name="currentUser">The current user.</param>
+/// <param name="desk">The shared document rules (who sees a document).</param>
+/// <param name="visibility">Which documents the user sees and why.</param>
+internal sealed class DocumentAccess(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, DocumentVisibility visibility)
+{
+    /// <summary>
+    /// Finds a document the current user may open.
+    /// </summary>
+    /// <param name="id">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>What of it they read, or <see langword="null"/> when they do not see it.</returns>
+    public async Task<DocumentReading?> FindAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (currentUser.Id is not { } me || !await desk.IsVisibleAsync(id, cancellationToken))
+        {
+            return null;
+        }
+
+        var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        if (document is null)
+        {
+            return null;
+        }
+
+        if (!visibility.IsGuest)
+        {
+            var units = await visibility.GetUnitScopeAsync(cancellationToken);
+            if (document.AuthorId == me || units is null || units.Contains(document.OrganizationUnitId))
+            {
+                return new DocumentReading(document, null);
+            }
+        }
+
+        // The latest admission when the route names the person more than once: the narrower reading.
+        var admitted = await db.DocumentSigners.AsNoTracking()
+            .Where(s => s.DocumentId == id && s.UserId == me)
+            .MaxAsync(static s => (DateTimeOffset?)s.AdmittedAt, cancellationToken);
+        return admitted is { } since ? new DocumentReading(document, since) : null;
+    }
+}
