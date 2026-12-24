@@ -1,12 +1,14 @@
 using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using NetVips;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Media;
 using ODC.Platform.Infrastructure.Text;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Files;
+using ODC.Platform.Shared.Media;
 
 namespace ODC.Platform.UnitTests.Security;
 
@@ -48,13 +50,14 @@ public sealed class UploadSafetyTests
     [Fact]
     public async Task A_large_image_that_is_decoded_in_full_is_refused_before_decoding()
     {
-        using var processor = new VipsImageProcessor(NullLogger<VipsImageProcessor>.Instance);
+        using var processor = new VipsImageProcessor(Options.Create(new ImageProcessingOptions()), NullLogger<VipsImageProcessor>.Instance);
         using var black = Image.Black(6000, 5000);
-        var png = black.PngsaveBuffer(compression: 9);
+        using var png = new MemoryStream(black.PngsaveBuffer(compression: 9));
 
-        var result = await processor.ProcessAsync(png, MediaPurpose.Chat, null, TestContext.Current.CancellationToken);
+        var refused = await Assert.ThrowsAsync<ImageProcessingException>(() => processor.ProcessAsync(png, png.Length, MediaPurpose.Chat, null, TestContext.Current.CancellationToken));
 
-        Assert.Null(result);
+        // Too large is another answer than "no photo" (review R3-C05): the person can shrink it.
+        Assert.Equal("image_too_complex", refused.ToError().Code);
     }
 
     [Fact]

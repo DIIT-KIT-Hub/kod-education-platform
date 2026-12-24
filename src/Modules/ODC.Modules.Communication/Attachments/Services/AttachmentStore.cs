@@ -9,7 +9,9 @@ namespace ODC.Modules.Communication.Attachments.Services;
 /// <summary>
 /// Checks and stores the files of a chat or request message in the private storage: photos are optimized to AVIF with a
 /// thumbnail (metadata stripped), other files of the allow-list (<see cref="AttachmentRules.FileTypes"/>) are stored as
-/// they are and always downloaded. The content of every file must match its extension (<see cref="FileSignatures"/>).
+/// they are and always downloaded. The content of every file must match its extension (<see cref="FileSignatures"/>). A
+/// photo the server cannot encode again is refused, never kept as it came: it would tell every reader where it was taken
+/// (review R3-C05).
 /// </summary>
 /// <param name="images">Optimizes photos.</param>
 /// <param name="files">The private file storage.</param>
@@ -75,33 +77,27 @@ internal sealed class AttachmentStore(IImageProcessor images, IFileStorage files
             // A photo of any size a message takes is encoded again, which also drops where and when it was taken (audit WEB-10).
             if (AttachmentRules.PhotoExtensions.Contains(Path.GetExtension(upload.FileName)))
             {
-                using var buffer = new MemoryStream();
-                await upload.Content.CopyToAsync(buffer, cancellationToken);
+                // The processor reads the photo once it holds its place in the queue, never before (review R4-C01).
                 ProcessedImage? photo;
                 try
                 {
-                    photo = await images.ProcessAsync(buffer.ToArray(), MediaPurpose.Chat, crop: null, cancellationToken);
+                    photo = await images.ProcessAsync(upload.Content, upload.Length, MediaPurpose.Chat, crop: null, cancellationToken);
                 }
                 catch (ImageProcessingException exception)
                 {
                     return exception.ToError();
                 }
 
-                if (photo is not null)
+                if (photo is null)
                 {
-                    var main = await files.SaveAsync(new MemoryStream(photo.Main), category, AttachmentRules.MaxFileSize, cancellationToken);
-                    stored.Add(main.StorageKey);
-                    var small = await files.SaveAsync(new MemoryStream(photo.Thumbnail), category, AttachmentRules.MaxFileSize, cancellationToken);
-                    stored.Add(small.StorageKey);
-                    attachments.Add(new StoredAttachment(upload.FileName, "image/avif", main.Size, main.StorageKey, small.StorageKey, photo.Width, photo.Height));
-                    continue;
+                    return Error.Validation(Texts.T("Не вдалося прочитати фото «{0}». Збережіть його ще раз як JPEG або PNG і додайте знову.", upload.FileName), "photo_unreadable");
                 }
 
-                // Not a readable photo after all (or one of too many pixels): it is kept as the file it is.
-                buffer.Position = 0;
-                var original = await files.SaveAsync(buffer, category, AttachmentRules.MaxFileSize, cancellationToken);
-                stored.Add(original.StorageKey);
-                attachments.Add(new StoredAttachment(upload.FileName, type, original.Size, original.StorageKey, null, null, null));
+                var main = await files.SaveAsync(new MemoryStream(photo.Main), category, AttachmentRules.MaxFileSize, cancellationToken);
+                stored.Add(main.StorageKey);
+                var small = await files.SaveAsync(new MemoryStream(photo.Thumbnail), category, AttachmentRules.MaxFileSize, cancellationToken);
+                stored.Add(small.StorageKey);
+                attachments.Add(new StoredAttachment(upload.FileName, "image/avif", main.Size, main.StorageKey, small.StorageKey, photo.Width, photo.Height));
                 continue;
             }
 

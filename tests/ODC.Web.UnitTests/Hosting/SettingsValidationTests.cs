@@ -17,6 +17,7 @@ using ODC.Modules.Identity.Profile.Options;
 using ODC.Modules.People.Users.Options;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Media;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Security;
@@ -384,6 +385,24 @@ public sealed class SettingsValidationTests
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => provider.ValidateSettingsAsync(TestContext.Current.CancellationToken));
 
         Assert.Contains("Authentication:Session:IdleTimeout", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_places_of_the_images_keep_their_ranges()
+    {
+        // Review R4-C01: they bound the memory of the uploads.
+        var services = new ServiceCollection();
+        services.Configure<ImageProcessingOptions>(static options =>
+        {
+            options.Concurrent = 257;
+            options.WaitingPerPerson = -1;
+        });
+        services.AddSettingsValidation();
+        using var provider = services.BuildServiceProvider();
+
+        var failure = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<ImageProcessingOptions>>().Value);
+
+        Assert.Equal(2, failure.Failures.Count());
     }
 
     [Fact]

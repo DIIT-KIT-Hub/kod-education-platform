@@ -849,12 +849,17 @@ internal sealed class TwoOrganizations : IDisposable
     private sealed class FakeImageProcessor : IImageProcessor
     {
         /// <inheritdoc />
-        public Task<ProcessedImage?> ProcessAsync(ReadOnlyMemory<byte> source, MediaPurpose purpose, ImageCrop? crop, CancellationToken cancellationToken) => (source.Length > 0 ? source.Span[0] : 0) switch
+        public async Task<ProcessedImage?> ProcessAsync(Stream source, long length, MediaPurpose purpose, ImageCrop? crop, CancellationToken cancellationToken)
         {
-            0 => Task.FromResult<ProcessedImage?>(null),
-            0xBB => throw new ImageProcessingException("The image queue is full.") { Busy = true },
-            0xCC => throw new ImageProcessingException("The image took longer than its deadline.", new OperationCanceledException()),
-            _ => Task.FromResult<ProcessedImage?>(new ProcessedImage([1, 2, 3], [1], 100, 100)),
-        };
+            var first = new byte[1];
+            var read = await source.ReadAsync(first, cancellationToken);
+            return (read > 0 ? first[0] : 0) switch
+            {
+                0 => null,
+                0xBB => throw new ImageProcessingException("The image queue is full.") { Busy = true },
+                0xCC => throw new ImageProcessingException("The image took longer than its deadline.", new OperationCanceledException()),
+                _ => new ProcessedImage([1, 2, 3], [1], 100, 100),
+            };
+        }
     }
 }

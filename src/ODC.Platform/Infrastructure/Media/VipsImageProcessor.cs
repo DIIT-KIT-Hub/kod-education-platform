@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using Microsoft.Extensions.Options;
 using NetVips;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Media;
@@ -12,7 +13,9 @@ namespace ODC.Platform.Infrastructure.Media;
 /// <see cref="MaxEncodes"/> encodings. Semaphores bound how many images are encoded at once — profile photos have a queue
 /// of their own, so a burst of chat and news images never holds up the setup of an account — and an image that waits
 /// longer than <see cref="QueueWait"/> for its turn or works longer than <see cref="Deadline"/> is refused
-/// (<see cref="ImageProcessingException"/>); the deadline is checked between the steps of the work.
+/// (<see cref="ImageProcessingException"/>); the deadline is checked between the steps of the work. An upload is read once
+/// it has its turn, straight into one buffer of its length, so the semaphores bound the memory of the uploads as well as
+/// the work (review R4-C01).
 /// </summary>
 internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
 {
@@ -85,12 +88,12 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
     /// <summary>
     /// Limits concurrent encodings of news and chat images.
     /// </summary>
-    private readonly SemaphoreSlim _gate = new(Math.Max(1, Environment.ProcessorCount / 2));
+    private readonly SemaphoreSlim _gate;
 
     /// <summary>
     /// Limits concurrent encodings of profile photos (small and needed to finish the setup of an account).
     /// </summary>
-    private readonly SemaphoreSlim _photoGate = new(Math.Max(1, Environment.ProcessorCount / 4));
+    private readonly SemaphoreSlim _photoGate;
 
     /// <summary>
     /// The logger.
@@ -100,10 +103,14 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
     /// <summary>
     /// Initializes a new instance of the <see cref="VipsImageProcessor"/> class.
     /// </summary>
+    /// <param name="options">How many images are processed at once.</param>
     /// <param name="logger">The logger.</param>
-    public VipsImageProcessor(ILogger<VipsImageProcessor> logger)
+    public VipsImageProcessor(IOptions<ImageProcessingOptions> options, ILogger<VipsImageProcessor> logger)
     {
+        ArgumentNullException.ThrowIfNull(options);
         _logger = logger;
+        _gate = new SemaphoreSlim(options.Value.ImagePlaces());
+        _photoGate = new SemaphoreSlim(options.Value.ProfilePhotoPlaces());
 
         // Loaders libvips marks as untrusted (e.g. through ImageMagick) are never used for uploads.
         global::NetVips.NetVips.BlockUntrusted = true;
@@ -115,8 +122,9 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
     }
 
     /// <inheritdoc />
-    public async Task<ProcessedImage?> ProcessAsync(ReadOnlyMemory<byte> source, MediaPurpose purpose, ImageCrop? crop, CancellationToken cancellationToken)
+    public async Task<ProcessedImage?> ProcessAsync(Stream source, long length, MediaPurpose purpose, ImageCrop? crop, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(source);
         var gate = purpose == MediaPurpose.Avatar ? _photoGate : _gate;
         if (!await gate.WaitAsync(QueueWait, cancellationToken))
         {
@@ -128,9 +136,13 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             deadline.CancelAfter(Deadline);
-            var data = source.ToArray();
             try
             {
+                if (await ReadAsync(source, length, deadline.Token) is not { } data)
+                {
+                    return null;
+                }
+
                 return await Task.Run(() => Process(data, Presets[purpose], crop, deadline.Token), deadline.Token);
             }
             catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
@@ -158,6 +170,29 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
     }
 
     /// <summary>
+    /// Reads an upload once, into a buffer of its length.
+    /// </summary>
+    /// <param name="source">The upload.</param>
+    /// <param name="length">Its length.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The bytes, or <see langword="null"/> when it is empty or not as long as it was said to be.</returns>
+    private static async Task<byte[]?> ReadAsync(Stream source, long length, CancellationToken cancellationToken)
+    {
+        if (length <= 0 || length > Array.MaxLength)
+        {
+            return null;
+        }
+
+        var data = new byte[length];
+        if (await source.ReadAtLeastAsync(data, data.Length, throwOnEndOfStream: false, cancellationToken) < data.Length)
+        {
+            return null;
+        }
+
+        return await source.ReadAsync(new byte[1], cancellationToken) == 0 ? data : null;
+    }
+
+    /// <summary>
     /// Produces the renditions.
     /// </summary>
     /// <param name="data">The uploaded file.</param>
@@ -165,6 +200,7 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
     /// <param name="crop">The part chosen by the user.</param>
     /// <param name="deadline">Cancelled when the image took too long (checked between the steps).</param>
     /// <returns>The renditions, or <see langword="null"/> when the file is not an accepted image.</returns>
+    /// <exception cref="ImageProcessingException">The image has too many pixels.</exception>
     private static ProcessedImage? Process(byte[] data, Preset preset, ImageCrop? crop, CancellationToken deadline)
     {
         var loader = Image.FindLoadBuffer(data);
@@ -177,7 +213,8 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
         {
             if ((long)header.Width * header.Height > (ShrinkableLoaders.Contains(loader) ? MaxShrinkablePixels : MaxDecodedPixels))
             {
-                return null;
+                // Not "no image": the person can shrink it, and nobody may keep it as it is (review R3-C05).
+                throw new ImageProcessingException("The image has too many pixels.");
             }
         }
 

@@ -1,10 +1,13 @@
+using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
 using ODC.Modules.Communication.News.Commands.CreateNewsArticle;
 using ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
 using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Services;
+using ODC.Modules.Communication.UnitTests.Support;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
+using ODC.Platform.Shared.Media;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.UnitTests.News;
@@ -66,6 +69,20 @@ public sealed class NewsImageTests : IClassFixture<PostgresDatabase>, IDisposabl
         Assert.Equal(("image_busy", ErrorType.Unavailable), (busy.Error?.Code, busy.Failure()));
         Assert.Equal(("image_too_complex", ErrorType.Validation), (slow.Error?.Code, slow.Failure()));
         Assert.Empty(_world.Storage.Stored);
+    }
+
+    [Fact]
+    public async Task An_image_is_handed_to_the_processor_as_it_came()
+    {
+        // Review R4-C01: the media library (news, covers, profile photos) read the whole image before its turn.
+        var images = new RecordingImageProcessor(static () => throw new ImageProcessingException("The image queue is full.") { Busy = true });
+        var upload = Image();
+
+        var refused = await _world.As(_world.StewardA, services => services.AddSingleton<IImageProcessor>(images)).SendAsync(new UploadNewsImageCommand(upload));
+
+        Assert.Equal("image_busy", refused.Error?.Code);
+        Assert.Equal((upload.Content, 0L, upload.Length), Assert.Single(images.Received));
+        Assert.Equal(0, upload.Content.Position);
     }
 
     [Fact]

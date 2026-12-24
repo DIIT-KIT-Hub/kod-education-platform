@@ -4,8 +4,8 @@ using ODC.SharedKernel.Results;
 namespace ODC.Platform.Shared.Media;
 
 /// <summary>
-/// An image that could not be processed in time: the queue of encodings stayed full (<see cref="Busy"/>), or the image
-/// took longer than the deadline of one image (a picture too complex for the server).
+/// An image the server did not process: the queue of encodings stayed full (<see cref="Busy"/>), or the image has more
+/// pixels than the server decodes or took longer than the deadline of one image (a picture too large or too complex).
 /// </summary>
 public sealed class ImageProcessingException : Exception
 {
@@ -36,8 +36,8 @@ public sealed class ImageProcessingException : Exception
     }
 
     /// <summary>
-    /// Gets a value indicating whether the image waited too long for its turn (try again later), rather than taking too
-    /// long itself.
+    /// Gets a value indicating whether the image waited too long for its turn (try again later), rather than being
+    /// too large or taking too long itself.
     /// </summary>
     public bool Busy { get; init; }
 

@@ -36,9 +36,12 @@ public sealed class FairImageProcessorTests : IDisposable
         var second = Start(person, MediaPurpose.News);
         var third = Start(person, MediaPurpose.News);
 
-        // The line of the person is full (two waiting): the next image is refused without waiting for the shared queue.
-        var refused = await Assert.ThrowsAsync<ImageProcessingException>(() => Process(person, MediaPurpose.News));
+        // The line of the person is full (two waiting): the next image is refused without waiting for the shared queue, and
+        // before a byte of it is read (review R4-C01).
+        using var upload = new MemoryStream([1, 2, 3]);
+        var refused = await Assert.ThrowsAsync<ImageProcessingException>(() => Process(person, MediaPurpose.News, upload));
         Assert.True(refused.Busy);
+        Assert.Equal(0, upload.Position);
         Assert.Equal(1, _inner.Running);
 
         _inner.ReleaseAll();
@@ -124,9 +127,13 @@ public sealed class FairImageProcessorTests : IDisposable
     /// </summary>
     /// <param name="person">The person.</param>
     /// <param name="purpose">The purpose.</param>
+    /// <param name="upload">The upload; none for one byte.</param>
     /// <returns>The task.</returns>
-    private Task<ProcessedImage?> Process(Guid? person, MediaPurpose purpose)
-        => new FairImageProcessor(_inner, new Person(person), _fairness).ProcessAsync(new byte[] { 1 }, purpose, null, TestContext.Current.CancellationToken);
+    private Task<ProcessedImage?> Process(Guid? person, MediaPurpose purpose, Stream? upload = null)
+    {
+        var source = upload ?? new MemoryStream([1]);
+        return new FairImageProcessor(_inner, new Person(person), _fairness).ProcessAsync(source, source.Length, purpose, null, TestContext.Current.CancellationToken);
+    }
 
     /// <summary>
     /// A processor that keeps every image until the test releases them.
@@ -192,7 +199,7 @@ public sealed class FairImageProcessorTests : IDisposable
         public void ReleaseAll() => _release.TrySetResult();
 
         /// <inheritdoc />
-        public async Task<ProcessedImage?> ProcessAsync(ReadOnlyMemory<byte> source, MediaPurpose purpose, ImageCrop? crop, CancellationToken cancellationToken)
+        public async Task<ProcessedImage?> ProcessAsync(Stream source, long length, MediaPurpose purpose, ImageCrop? crop, CancellationToken cancellationToken)
         {
             if (Fail)
             {

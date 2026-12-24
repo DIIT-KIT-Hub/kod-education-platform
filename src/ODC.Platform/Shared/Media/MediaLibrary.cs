@@ -44,8 +44,8 @@ public sealed class MediaLibrary(MasterDbContext db, IImageProcessor processor, 
     {
         ArgumentNullException.ThrowIfNull(file);
 
-        var data = file.Length <= FileRules.MaxImageSize ? await ReadAsync(file.Content, cancellationToken) : null;
-        if (data is null)
+        // The processor reads the upload once it holds its place in the queue, never before (review R4-C01).
+        if (file.Length > FileRules.MaxImageSize)
         {
             return Error.Validation(Texts.T("Зображення не може бути більшим за {0} МБ.", FileRules.MaxImageSize / 1024 / 1024));
         }
@@ -53,7 +53,7 @@ public sealed class MediaLibrary(MasterDbContext db, IImageProcessor processor, 
         ProcessedImage? image;
         try
         {
-            image = await processor.ProcessAsync(data, purpose, crop is { IsValid: true } ? crop : null, cancellationToken);
+            image = await processor.ProcessAsync(file.Content, file.Length, purpose, crop is { IsValid: true } ? crop : null, cancellationToken);
         }
         catch (ImageProcessingException exception)
         {
@@ -105,29 +105,5 @@ public sealed class MediaLibrary(MasterDbContext db, IImageProcessor processor, 
         _removed.ForEach(storage.Delete);
         _removed.Clear();
         _added.Clear();
-    }
-
-    /// <summary>
-    /// Reads an upload into memory, refusing content larger than <see cref="FileRules.MaxImageSize"/>.
-    /// </summary>
-    /// <param name="content">The upload stream.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The bytes, or <see langword="null"/> when too large.</returns>
-    private static async Task<byte[]?> ReadAsync(Stream content, CancellationToken cancellationToken)
-    {
-        using var buffer = new MemoryStream();
-        var chunk = new byte[81920];
-        int read;
-        while ((read = await content.ReadAsync(chunk, cancellationToken)) > 0)
-        {
-            if (buffer.Length + read > FileRules.MaxImageSize)
-            {
-                return null;
-            }
-
-            await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken);
-        }
-
-        return buffer.Length == 0 ? null : buffer.ToArray();
     }
 }

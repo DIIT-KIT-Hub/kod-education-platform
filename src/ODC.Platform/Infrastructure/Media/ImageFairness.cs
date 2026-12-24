@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Microsoft.Extensions.Options;
 using ODC.Platform.Shared.Media;
 
 namespace ODC.Platform.Infrastructure.Media;
@@ -10,11 +11,6 @@ namespace ODC.Platform.Infrastructure.Media;
 internal sealed class ImageFairness : IDisposable
 {
     /// <summary>
-    /// How many images of one person wait in their own line behind the ones being processed.
-    /// </summary>
-    public const int PersonQueue = 4;
-
-    /// <summary>
     /// How long an image waits in its person's line before the server answers "busy".
     /// </summary>
     public static readonly TimeSpan PersonWait = TimeSpan.FromSeconds(30);
@@ -25,11 +21,12 @@ internal sealed class ImageFairness : IDisposable
     private readonly PartitionedRateLimiter<(Guid Person, bool Photo)> _limiter;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ImageFairness"/> class with the shares of this machine: a person
-    /// holds at most half the slots of the shared queue (at least one) and one profile photo.
+    /// Initializes a new instance of the <see cref="ImageFairness"/> class with the configured shares: by default a
+    /// person holds at most half the slots of the shared queue (at least one), and always one profile photo.
     /// </summary>
-    public ImageFairness()
-        : this(Math.Max(1, Environment.ProcessorCount / 4), 1, PersonQueue)
+    /// <param name="options">The settings.</param>
+    public ImageFairness(IOptions<ImageProcessingOptions> options)
+        : this(options.Value.PersonPlaces(), 1, options.Value.WaitingPerPerson)
     {
     }
 

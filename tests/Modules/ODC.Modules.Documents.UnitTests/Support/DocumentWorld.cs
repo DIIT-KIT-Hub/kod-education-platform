@@ -694,10 +694,12 @@ internal sealed class DocumentWorld : IDisposable
         public List<ImageCrop?> Crops { get; } = [];
 
         /// <inheritdoc />
-        public Task<ProcessedImage?> ProcessAsync(ReadOnlyMemory<byte> source, MediaPurpose purpose, ImageCrop? crop, CancellationToken cancellationToken)
+        public async Task<ProcessedImage?> ProcessAsync(Stream source, long length, MediaPurpose purpose, ImageCrop? crop, CancellationToken cancellationToken)
         {
             Crops.Add(crop);
-            return Task.FromResult(source.Span[0] == 0 ? null : new ProcessedImage([1, 2, 3, 4], [5, 6], 100, 80));
+            var first = new byte[1];
+            await source.ReadExactlyAsync(first, cancellationToken);
+            return first[0] == 0 ? null : new ProcessedImage([1, 2, 3, 4], [5, 6], 100, 80);
         }
     }
 

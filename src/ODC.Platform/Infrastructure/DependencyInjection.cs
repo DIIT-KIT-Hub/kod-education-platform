@@ -188,6 +188,7 @@ public static class DependencyInjection
             services.Configure<DeviceBindingOptions>(configuration.GetSection(DeviceBindingOptions.SectionName));
             services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
             services.Configure<StorageQuotaOptions>(configuration.GetSection(StorageQuotaOptions.SectionName));
+            services.Configure<ImageProcessingOptions>(configuration.GetSection(ImageProcessingOptions.SectionName));
             services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
             services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
 
