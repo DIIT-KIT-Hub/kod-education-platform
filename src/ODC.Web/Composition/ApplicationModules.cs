@@ -1,6 +1,7 @@
 using ODC.Modules.Communication;
 using ODC.Modules.Documents;
 using ODC.Modules.Identity;
+using ODC.Modules.Integrations;
 using ODC.Modules.Notifications;
 using ODC.Modules.Organizations;
 using ODC.Modules.People;
@@ -25,5 +26,6 @@ public static class ApplicationModules
         new CommunicationModule(),
         new DocumentsModule(),
         new NotificationsModule(),
+        new IntegrationsModule(),
     ];
 }

@@ -33,6 +33,8 @@
     <Project Path="src/Modules/ODC.Modules.Documents.Contracts/ODC.Modules.Documents.Contracts.csproj" />
     <Project Path="src/Modules/ODC.Modules.Notifications/ODC.Modules.Notifications.csproj" />
     <Project Path="src/Modules/ODC.Modules.Notifications.Contracts/ODC.Modules.Notifications.Contracts.csproj" />
+    <Project Path="src/Modules/ODC.Modules.Integrations/ODC.Modules.Integrations.csproj" />
+    <Project Path="src/Modules/ODC.Modules.Integrations.Contracts/ODC.Modules.Integrations.Contracts.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <File Path="tests/CLAUDE.md" />
@@ -48,6 +50,7 @@
     <Project Path="tests/Modules/ODC.Modules.Communication.UnitTests/ODC.Modules.Communication.UnitTests.csproj" />
     <Project Path="tests/Modules/ODC.Modules.Documents.UnitTests/ODC.Modules.Documents.UnitTests.csproj" />
     <Project Path="tests/Modules/ODC.Modules.Identity.UnitTests/ODC.Modules.Identity.UnitTests.csproj" />
+    <Project Path="tests/Modules/ODC.Modules.Integrations.UnitTests/ODC.Modules.Integrations.UnitTests.csproj" />
     <Project Path="tests/Modules/ODC.Modules.Notifications.UnitTests/ODC.Modules.Notifications.UnitTests.csproj" />
     <Project Path="tests/Modules/ODC.Modules.Organizations.UnitTests/ODC.Modules.Organizations.UnitTests.csproj" />
     <Project Path="tests/Modules/ODC.Modules.People.UnitTests/ODC.Modules.People.UnitTests.csproj" />
