@@ -695,6 +695,18 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
 
         await Assert.ThrowsAnyAsync<Exception>(() => backups.RestoreAsync(organization, damaged, withoutTrail: false, null, TestContext.Current.CancellationToken));
 
+        // One of a schema this version does not know (a newer version, or before a squash) too, with the cause (R5-B01).
+        var unknown = folder + "-unknown";
+        CopyFolder(folder, unknown);
+        foreach (var file in Directory.EnumerateFiles(unknown, "manifest.*").ToList())
+        {
+            File.Delete(file);
+        }
+
+        await OrganizationBackups.WriteManifestAsync(unknown, written with { SchemaVersion = "20200101000000_Squashed" }, app.Services.GetRequiredService<FileKeys>().Of(organization), TestContext.Current.CancellationToken);
+        var squashed = await Assert.ThrowsAsync<InvalidOperationException>(() => backups.RestoreAsync(organization, unknown, withoutTrail: false, null, TestContext.Current.CancellationToken));
+        Assert.Contains("20200101000000_Squashed", squashed.Message, StringComparison.Ordinal);
+
         // A backup of another organization is refused before anything changes.
         var foreign = await backups.BackupAsync((await registry.FindByCodeAsync("FUND", TestContext.Current.CancellationToken))!, null, TestContext.Current.CancellationToken);
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => backups.RestoreAsync(organization, foreign, withoutTrail: false, null, TestContext.Current.CancellationToken));

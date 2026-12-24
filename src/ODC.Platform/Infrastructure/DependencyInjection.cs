@@ -84,6 +84,7 @@ public static class DependencyInjection
             services.AddSingleton<PostgresTools>();
             services.AddSingleton<RestoredTrails>();
             services.AddSingleton<OrganizationBackups>();
+            services.AddSingleton<PlatformRestoreCompletion>();
             services.AddSingleton<PlatformBackups>();
             services.AddSingleton<AuditArchives>();
             services.AddSingleton<OrganizationRegistry>();
@@ -96,6 +97,11 @@ public static class DependencyInjection
             services.AddSingleton<PlatformAdministrators>();
             services.AddSingleton<AdministratorGrants>();
             services.AddSingleton<AccountAnonymization>();
+            services.AddSingleton(static provider => new ErasureLedger(
+                Path.Combine(AuditArchives.FolderOf(provider.GetRequiredService<IOptions<OrganizationOptions>>().Value, provider.GetRequiredService<IHostEnvironment>()), ErasureLedger.FileName),
+                provider.GetRequiredService<AuditChainKeys>(),
+                provider.GetRequiredService<IServiceScopeFactory>(),
+                provider.GetRequiredService<TimeProvider>()));
             services.AddScoped<OrganizationContext>();
             services.AddScoped<Memberships>();
             services.AddScoped<ExternalParticipants>();

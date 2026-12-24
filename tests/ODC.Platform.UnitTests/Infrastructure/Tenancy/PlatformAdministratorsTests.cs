@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
@@ -28,7 +29,7 @@ namespace ODC.Platform.UnitTests.Infrastructure.Tenancy;
 /// </summary>
 /// <param name="database">The test databases of the class: the master on PostgreSQL (the locks are taken there); the
 /// organizations' databases stay in memory, one per organization, as in <see cref="ResilienceTests"/>.</param>
-public sealed class PlatformAdministratorsTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>
+public sealed class PlatformAdministratorsTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>, IDisposable
 {
     /// <summary>
     /// A fixed moment.
@@ -36,9 +37,17 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
     private static readonly DateTimeOffset Now = new(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
 
     /// <summary>
+    /// The folder of the record of the erased accounts.
+    /// </summary>
+    private readonly TemporaryFolder _folder = new();
+
+    /// <summary>
     /// Gets the cancellation token of the test.
     /// </summary>
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    /// <inheritdoc />
+    public void Dispose() => _folder.Dispose();
 
     [Fact]
     public async Task The_last_administrator_is_kept_and_one_of_two_may_go()
@@ -327,6 +336,10 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
         var entry = await saved.AuditEntries.SingleAsync(static e => e.Action == AuditActions.AccountAnonymized, Token);
         Assert.Equal(id.ToString(), entry.EntityId);
         Assert.DoesNotContain("gone@", entry.Details + entry.Changes, StringComparison.Ordinal);
+
+        // A backup of before the erasure does not know of it: the record outside the database does (review R5-C03).
+        Assert.Equal([id], (await world.GetRequiredService<ErasureLedger>().ReadAsync(Token)).Accounts);
+        Assert.Equal(0, await erasure.EraseAgainAsync([id], Token));
         Assert.StartsWith("No account has this address", (await erasure.AnonymizeAsync("gone@odc.test", confirmed: true, Token)).Refusal, StringComparison.Ordinal);
     }
 
@@ -584,8 +597,16 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
             .AddSingleton<AdministratorGrants>()
             .AddSingleton<Images>()
             .AddSingleton<IMediaStorage>(static provider => provider.GetRequiredService<Images>())
+            .AddSingleton(new AuditAnchors(Path.Combine(_folder.Path, "chain")))
+            .AddSingleton<AuditChainKeys>()
+            .AddSingleton(provider => new ErasureLedger(
+                Path.Combine(_folder.Path, ErasureLedger.FileName),
+                provider.GetRequiredService<AuditChainKeys>(),
+                provider.GetRequiredService<IServiceScopeFactory>(),
+                TimeProvider.System))
             .AddSingleton<AccountAnonymization>()
             .BuildServiceProvider();
+        services.GetRequiredService<AuditChainKeys>().Use(new AuditChainKey(new byte[32]));
         await using (var scope = services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();

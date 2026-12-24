@@ -183,6 +183,14 @@ public sealed partial class DatabaseInitializer(
 
         await startLock.EnsureHeldAsync(cancellationToken);
         await PrepareMasterRoleAsync(cancellationToken);
+
+        // A restore of the platform cut off after its dump got in: the copy's sign-ins, its decided deletions and the
+        // accounts erased since go before anything reads or serves them (reviews R5-C02, R5-C03, R5-C06).
+        await using (var restores = scopeFactory.CreateAsyncScope())
+        {
+            await restores.ServiceProvider.GetRequiredService<PlatformRestoreCompletion>().SettleAsync(startLock, cancellationToken);
+        }
+
         await ReportServerVersionAsync(cancellationToken);
         await ReportPowersAsync(cancellationToken);
         await ReportConnectionBudgetAsync(cancellationToken);
@@ -219,6 +227,14 @@ public sealed partial class DatabaseInitializer(
         {
             await using var chains = scopeFactory.CreateAsyncScope();
             await chains.ServiceProvider.GetRequiredService<AuditTrails>().BeginAllAsync(cancellationToken);
+        });
+
+        // The record of the erased accounts a restore of an older backup reads: those an earlier version erased, or a
+        // command that ended before it wrote its line (review R5-C03).
+        await TryInitializeAsync("record of erased accounts", async () =>
+        {
+            await using var erasures = scopeFactory.CreateAsyncScope();
+            await erasures.ServiceProvider.GetRequiredService<ErasureLedger>().CompleteAsync(cancellationToken);
         });
 
         // The addresses of accounts made before the cabinet's rule of addresses (review R1-Z04): after the organizations,

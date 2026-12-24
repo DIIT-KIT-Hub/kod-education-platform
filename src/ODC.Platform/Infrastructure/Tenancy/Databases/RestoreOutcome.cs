@@ -9,4 +9,6 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// accepts it (<c>audit-verify accept</c>) once it is explained. <see langword="null"/>: it does.</param>
 /// <param name="EarlierKey">Whether the backup was encrypted with a key of the files the organization no longer uses.</param>
 /// <param name="UnreadableFiles">The files of the backup no key opens (restored as they were).</param>
-public sealed record RestoreOutcome(BackupManifest Backup, ReplacedTrail Replaced, string? TrailProblems, bool EarlierKey, IReadOnlyList<string> UnreadableFiles);
+/// <param name="ErasedAgain">How many copies of accounts erased since the backup held the person's data and were erased
+/// again (review R5-C03).</param>
+public sealed record RestoreOutcome(BackupManifest Backup, ReplacedTrail Replaced, string? TrailProblems, bool EarlierKey, IReadOnlyList<string> UnreadableFiles, int ErasedAgain);

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 
 namespace ODC.Platform.Infrastructure.Auditing;
 
@@ -43,6 +44,11 @@ public sealed class AuditChainKey
     /// the anchors without revealing it.
     /// </summary>
     public string Id { get; }
+
+    /// <summary>
+    /// Gets the key of the seals in the record of the erased accounts (<see cref="ErasureLedger"/>).
+    /// </summary>
+    internal byte[] Erasures => Derive(_secret, "erasures", string.Empty);
 
     /// <summary>
     /// The key of a trail's links.

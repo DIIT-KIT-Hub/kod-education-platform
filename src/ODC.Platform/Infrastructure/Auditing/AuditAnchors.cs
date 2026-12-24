@@ -21,16 +21,6 @@ public sealed class AuditAnchors(string folder)
     private const string Extension = ".jsonl";
 
     /// <summary>
-    /// How often a file another server is writing is tried again, with <see cref="BusyPause"/> in between.
-    /// </summary>
-    private const int BusyAttempts = 100;
-
-    /// <summary>
-    /// The pause before a file another server is writing is tried again.
-    /// </summary>
-    private static readonly TimeSpan BusyPause = TimeSpan.FromMilliseconds(50);
-
-    /// <summary>
     /// Gets the folder of the files.
     /// </summary>
     public string Folder { get; } = folder;
@@ -91,7 +81,7 @@ public sealed class AuditAnchors(string folder)
             return new AuditAnchorBook([], others, others, null);
         }
 
-        var lines = WhenFree(() => File.ReadAllText(file, Encoding.UTF8)).Split('\n');
+        var lines = DurableLines.Read(file);
         List<AuditCheckpoint> checkpoints = [];
         for (var i = 0; i < lines.Length; i++)
         {
@@ -145,23 +135,16 @@ public sealed class AuditAnchors(string folder)
         }
 
         var written = 0;
-
-        DurableMoves.CreatePrivateFolder(Folder);
         foreach (var group in checkpoints.GroupBy(static c => c.KeyId, StringComparer.Ordinal))
         {
-            var file = FileOf(trail, group.Key);
-            var created = !File.Exists(file);
-
-            // Nobody else has the file open meanwhile: an unfinished line is a crash's, never another server's write under way.
-            using (var stream = WhenFree(() => new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)))
-            {
-                written += AppendTo(stream, group);
-            }
-
-            if (created)
-            {
-                DurableMoves.Sync(Folder);
-            }
+            written += DurableLines.Append(
+                FileOf(trail, group.Key),
+                static line => Parse(line) is not null,
+                lines =>
+                {
+                    var held = lines.Select(Parse).OfType<AuditCheckpoint>().Select(static c => c.Id).ToHashSet();
+                    return [.. group.Where(c => held.Add(c.Id)).Select(Format)];
+                });
         }
 
         return written;
@@ -179,7 +162,7 @@ public sealed class AuditAnchors(string folder)
     {
         var file = FileOf(trail, keyId);
         var aside = $"{file}.damaged-{acceptance:N}";
-        WhenFree(() =>
+        DurableLines.WhenFree(() =>
         {
             DurableMoves.MoveFile(file, aside);
             return true;
@@ -194,67 +177,6 @@ public sealed class AuditAnchors(string folder)
     /// <param name="keyId">The key's fingerprint.</param>
     /// <returns>The path.</returns>
     public string FileOf(string trail, string keyId) => Path.Combine(Folder, $"{trail}-{keyId}{Extension}");
-
-    /// <summary>
-    /// Appends the checkpoints an open file does not hold yet, after its last whole line, and writes them to the disk.
-    /// </summary>
-    /// <param name="stream">The file, open for this server alone.</param>
-    /// <param name="checkpoints">The checkpoints.</param>
-    /// <returns>How many were written.</returns>
-    private static int AppendTo(FileStream stream, IEnumerable<AuditCheckpoint> checkpoints)
-    {
-        var content = new byte[stream.Length];
-        stream.ReadExactly(content);
-        var end = content.AsSpan().LastIndexOf((byte)'\n') + 1;
-        var text = new StringBuilder();
-        if (end < content.Length)
-        {
-            if (Parse(Encoding.UTF8.GetString(content.AsSpan(end))) is null)
-            {
-                stream.SetLength(end);
-            }
-            else
-            {
-                // Whole but for its line end: an anchor the reading counts, so it stays.
-                end = content.Length;
-                text.Append('\n');
-            }
-        }
-
-        var held = Encoding.UTF8.GetString(content.AsSpan(0, end)).Split('\n').Select(Parse).OfType<AuditCheckpoint>().Select(static c => c.Id).ToHashSet();
-        var written = 0;
-        foreach (var checkpoint in checkpoints.Where(c => held.Add(c.Id)))
-        {
-            text.Append(Format(checkpoint)).Append('\n');
-            written++;
-        }
-
-        stream.Seek(0, SeekOrigin.End);
-        stream.Write(Encoding.UTF8.GetBytes(text.ToString()));
-        stream.Flush(flushToDisk: true);
-        return written;
-    }
-
-    /// <summary>
-    /// Does something with a file, again after a pause while another server (or another command) has it open.
-    /// </summary>
-    /// <typeparam name="T">What the work returns.</typeparam>
-    /// <param name="work">The work.</param>
-    /// <returns>Its result.</returns>
-    private static T WhenFree<T>(Func<T> work)
-    {
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                return work();
-            }
-            catch (IOException exception) when (attempt < BusyAttempts && exception is not (FileNotFoundException or DirectoryNotFoundException))
-            {
-                Thread.Sleep(BusyPause);
-            }
-        }
-    }
 
     /// <summary>
     /// Reads the line of a checkpoint.

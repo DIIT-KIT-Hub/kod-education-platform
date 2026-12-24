@@ -5,6 +5,8 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
 
@@ -39,6 +41,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <param name="options">The settings (the backup folder).</param>
 /// <param name="storage">The storage settings.</param>
 /// <param name="environment">The host environment.</param>
+/// <param name="scopes">Creates the scope of the master database.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="timeProvider">The clock.</param>
 public sealed partial class OrganizationBackups(
@@ -51,6 +54,7 @@ public sealed partial class OrganizationBackups(
     IOptions<OrganizationOptions> options,
     IOptions<StorageOptions> storage,
     IHostEnvironment environment,
+    IServiceScopeFactory scopes,
     ILogger<OrganizationBackups> logger,
     TimeProvider timeProvider)
 {
@@ -227,7 +231,9 @@ public sealed partial class OrganizationBackups(
     /// organization as it was. The replacement is marked on the disk first and the
     /// mark removed after it (review R5-N08): a replacement the process did not finish is finished by the next start,
     /// restore or resumption (<see cref="SettleInterruptedRestoreAsync"/>). The organization's lifecycle lock is confirmed
-    /// before each step that cannot be undone (review R5-W02).
+    /// before each step that cannot be undone (review R5-W02). A backup whose schema this version does not know is refused
+    /// before anything is touched (review R5-B01), and whoever was erased since the backup is erased in the restored
+    /// database again before it takes its place (review R5-C03).
     /// </summary>
     /// <param name="organization">The organization: suspended, or active when its database is gone (a lost server: nobody
     /// can work in it, and nobody could suspend it) and <paramref name="withoutTrail"/> says so.</param>
@@ -270,6 +276,11 @@ public sealed partial class OrganizationBackups(
         var ring = keys.RingOf(organization);
         await using var backup = await OpenBackup.OpenAsync(folder, organization.Id, organization.Code, manifest => [.. ring.Keys, .. KeysIn(manifest)], cancellationToken);
 
+        await using (var known = admin.OwnerContext(organization))
+        {
+            KnownMigrations.EnsureRestorable(backup.Manifest.SchemaVersion, known.Database.GetMigrations(), organization.Code);
+        }
+
         // Said before the long work: without its database the organization has no trail to keep. A server restored from
         // the backups has not even its roles.
         if (gone)
@@ -296,6 +307,7 @@ public sealed partial class OrganizationBackups(
 
             // A backup of an older schema is brought up to date before it is put in place (the registry names the latest).
             await admin.MigrateAsync(organization, database, cancellationToken);
+            var erased = await EraseAgainAsync(organization, database, cancellationToken);
             try
             {
                 await admin.AnalyzeAsync(organization, database, cancellationToken);
@@ -324,9 +336,9 @@ public sealed partial class OrganizationBackups(
 
             // Last, so nothing written to the current trail while the backup was unpacked is missing from its archive.
             var replaced = await KeepTrailAsync(organization, withoutTrail, held, cancellationToken);
-            var (restore, details, problems) = await trails.RecordAsync(organization, database, backup.Manifest, replaced, cancellationToken);
+            var (restore, details, problems) = await trails.RecordAsync(organization, database, backup.Manifest, replaced, erased, cancellationToken);
             marker = new RestoreMarker(organization.Id, Path.GetFullPath(folder), timeProvider.GetUtcNow(), restore, details);
-            outcome = new RestoreOutcome(backup.Manifest, replaced, problems, !CryptographicOperations.FixedTimeEquals(backup.Keys.Current, ring.Current), unreadable);
+            outcome = new RestoreOutcome(backup.Manifest, replaced, problems, !CryptographicOperations.FixedTimeEquals(backup.Keys.Current, ring.Current), unreadable, erased);
         }
         catch
         {
@@ -499,6 +511,21 @@ public sealed partial class OrganizationBackups(
 
             yield return key;
         }
+    }
+
+    /// <summary>
+    /// Erases in the restored database whoever was erased since the backup.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="database">The restored database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many copies held data.</returns>
+    private async Task<int> EraseAgainAsync(Organization organization, string database, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var erased = await ErasedAccounts.ReadAsync(scope.ServiceProvider.GetRequiredService<MasterDbContext>(), cancellationToken);
+        await using var restored = admin.OwnerContext(organization, database);
+        return await ErasedAccounts.ApplyAsync(restored, erased, cancellationToken);
     }
 
     /// <summary>

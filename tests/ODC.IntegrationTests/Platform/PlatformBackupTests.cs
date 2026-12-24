@@ -33,10 +33,33 @@ public sealed class PlatformBackupTests(OdcApplication app)
         var organization = Assert.Single(await registry.GetAllAsync(token));
         var files = StorageOptions.PlatformFolder(StorageOptions.RootOf(lost.Services.GetRequiredService<IOptions<StorageOptions>>().Value, lost.Services.GetRequiredService<IHostEnvironment>()));
         Directory.CreateDirectory(files);
-        await File.WriteAllTextAsync(Path.Combine(files, "kept.bin"), "encrypted with the platform's key", token);
+        await using (var kept = File.Create(Path.Combine(files, "kept.bin")))
+        {
+            await EncryptedFile.EncryptAsync(new MemoryStream([1, 2, 3]), kept, await lost.Services.GetRequiredService<FileKeys>().GetPlatformKeyAsync(token), "kept.bin", token);
+        }
+
+        // A file no key in the backup opens is named, and the command fails (review R5-C04).
+        var stray = Path.Combine(files, "stray.bin");
+        await File.WriteAllTextAsync(stray, "no encrypted file", token);
+        var incomplete = await RunAsync(lost, "backup", "platform");
+        Assert.Equal(1, incomplete.Code);
+        Assert.Contains(stray, incomplete.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("kept.bin", incomplete.Error, StringComparison.Ordinal);
+        File.Delete(stray);
 
         var own = await RunAsync(lost, "backup", organization.Code);
-        var platform = await RunAsync(lost, "backup", "platform");
+
+        // The backup waits for a change of the platform's key under way.
+        (int Code, string Output, string Error) platform;
+        await using (var rotation = await MasterLocks.TakeAsync(master.OwnerConnectionString, MasterLocks.PlatformFiles, wait: true, token))
+        {
+            var waiting = RunAsync(lost, "backup", "platform");
+            await Task.Delay(TimeSpan.FromMilliseconds(500), token);
+            Assert.False(waiting.IsCompleted);
+            await rotation!.DisposeAsync();
+            platform = await waiting.WaitAsync(TimeSpan.FromMinutes(2), token);
+        }
+
         Assert.True(own.Code == 0 && platform.Code == 0, own.Error + platform.Error);
         var ownFolder = own.Output.Trim()[$"{organization.Code}: ".Length..];
         var platformFolder = platform.Output["platform: ".Length..platform.Output.IndexOf(" (it opens", StringComparison.Ordinal)];
@@ -71,6 +94,7 @@ public sealed class PlatformBackupTests(OdcApplication app)
 
         var restored = await RunAsync(lost, "restore", "platform", platformFolder);
         Assert.True(restored.Code == 0, restored.Error);
+        Assert.False(lost.Services.GetRequiredService<PlatformRestoreCompletion>().IsPending());
         registry.Invalidate();
         await ForgetTypesAsync(master.ApplicationConnectionString, master.OwnerConnectionString);
         var organizationRestored = await RunAsync(lost, "restore", organization.Code, ownFolder, "--without-trail");
@@ -83,6 +107,7 @@ public sealed class PlatformBackupTests(OdcApplication app)
         Assert.True(File.Exists(Path.Combine(files, "kept.bin")));
         Assert.Equal(1, await lost.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().AuditEntries.CountAsync(static e => e.Action == AuditActions.PlatformRestored, token)));
         Assert.Equal(1, await lost.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().Users.CountAsync(token)));
+        Assert.False(await lost.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().RefreshTokenFamilies.AnyAsync(token)));
         await using var data = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(databases.ConnectionStringOf(organization)) { Pooling = false }.ConnectionString);
         await data.OpenAsync(token);
         await using var units = new NpgsqlCommand("SELECT count(*) FROM organization_units", data);

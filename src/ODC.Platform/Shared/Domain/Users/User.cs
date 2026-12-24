@@ -36,6 +36,11 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     public const string ConfirmedTaxNumberIndex = "ix_users_confirmed_tax_number";
 
     /// <summary>
+    /// The end of the address of an erased account (<see cref="Anonymize"/>): a domain no mail reaches (RFC 6761).
+    /// </summary>
+    public const string AnonymizedDomain = "@anonymized.invalid";
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="User"/> class.
     /// </summary>
     /// <param name="email">The e-mail address, also used as the login.</param>
@@ -98,6 +103,11 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     /// a password; nobody else ever knows it.
     /// </summary>
     public bool AwaitsActivation => PasswordHash is null;
+
+    /// <summary>
+    /// Gets a value indicating whether the personal data was erased (<see cref="Anonymize"/>).
+    /// </summary>
+    public bool IsAnonymized => string.Equals(Email, $"{Id:N}{AnonymizedDomain}", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Gets the moment of the last successful sign-in (the sign-in is audited as an event of its own).
@@ -302,7 +312,7 @@ public sealed class User : IdentityUser<Guid>, IAuditable
         PhotoId = null;
         SetTaxNumber(null);
         TaxNumberConfirmedAt = null;
-        var address = $"{Id:N}@anonymized.invalid";
+        var address = $"{Id:N}{AnonymizedDomain}";
         RewriteEmail(address, address.ToUpperInvariant());
         EmailConfirmed = false;
         PasswordHash = null;

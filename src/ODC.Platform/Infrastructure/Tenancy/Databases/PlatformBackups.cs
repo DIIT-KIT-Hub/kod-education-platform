@@ -7,10 +7,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
-using ODC.Platform.Shared.Auditing;
-using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 
 #pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): backs up and restores the platform's folder
 
@@ -34,7 +34,10 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <param name="master">The master database's accounts.</param>
 /// <param name="admin">Creates the master database when it is missing.</param>
 /// <param name="tools">Runs <c>pg_dump</c> and <c>pg_restore</c>.</param>
-/// <param name="scopes">Creates the scopes of the restored platform.</param>
+/// <param name="scopes">Creates the scopes of the master database.</param>
+/// <param name="completion">Finishes a restore.</param>
+/// <param name="keys">The keys of the platform's files.</param>
+/// <param name="ledger">The record of the erased accounts.</param>
 /// <param name="options">The settings (the backup folder).</param>
 /// <param name="storage">The storage settings.</param>
 /// <param name="configuration">The configuration (the certificates, the log's table).</param>
@@ -45,6 +48,9 @@ public sealed class PlatformBackups(
     OrganizationDatabaseAdmin admin,
     PostgresTools tools,
     IServiceScopeFactory scopes,
+    PlatformRestoreCompletion completion,
+    FileKeys keys,
+    ErasureLedger ledger,
     IOptions<OrganizationOptions> options,
     IOptions<StorageOptions> storage,
     IConfiguration configuration,
@@ -69,16 +75,28 @@ public sealed class PlatformBackups(
     /// <summary>
     /// Backs up the master database and the platform's files into a new folder
     /// (<c>Organizations:BackupRoot/platform-&lt;moment&gt;</c>), whole under its name or left as <c>….tmp</c>. The log's
-    /// table is left out: it is not data of the cabinet.
+    /// table is left out: it is not data of the cabinet; so are the rows of the sign-ins, which a restore ends anyway
+    /// (review R5-C06). It holds the lock of the platform's file key all the while (review R5-C04): a change of that key
+    /// beginning after the dump would leave files in the backup that no key in the dump opens. That every packed file reads
+    /// with one the dump carries is checked at the end; the backup is kept with those that do not, since they may be damaged
+    /// for good, and they are named.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The folder of the backup.</returns>
+    /// <returns>The folder of the backup and the files in it that do not read.</returns>
     /// <exception cref="InvalidOperationException">When no certificate is configured, or a tool failed.</exception>
-    public async Task<string> BackupAsync(CancellationToken cancellationToken)
+    public async Task<PlatformBackupOutcome> BackupAsync(CancellationToken cancellationToken)
     {
         var certificate = KeyProtectionCertificates.Load(configuration, environment).Current ?? throw new InvalidOperationException(
             "A backup of the platform is encrypted for the certificate of DataProtection:CertificatePath, and none is configured: the backup could not be opened on another server (docs/DEPLOYMENT.md).");
         await tools.CheckAsync("pg_dump", cancellationToken);
+
+        // Waits for a change of the platform's file key under way, as rotate-file-key platform waits for this backup.
+        await using var work = await MasterLocks.TakeAsync(master.OwnerConnectionString, MasterLocks.PlatformFiles, Timeout.InfiniteTimeSpan, cancellationToken);
+        keys.ForgetPlatformKeys();
+        var ring = await keys.GetPlatformRingAsync(cancellationToken);
+
+        // Whoever was erased up to now is in the record a restore of an older backup reads (review R5-C03).
+        await ledger.CompleteAsync(cancellationToken);
         var now = timeProvider.GetUtcNow();
         var folder = Path.Combine(
             Path.GetFullPath(Path.Combine(environment.ContentRootPath, options.Value.BackupRoot)),
@@ -100,9 +118,11 @@ public sealed class PlatformBackups(
         {
             var id = Guid.NewGuid();
             string? schema;
+            string signIns;
             await using (var owner = master.OwnerContext(TimeSpan.FromSeconds(options.Value.MigrationTimeoutSeconds)))
             {
                 schema = (await owner.Database.GetAppliedMigrationsAsync(cancellationToken)).LastOrDefault();
+                signIns = owner.Model.FindEntityType(typeof(RefreshTokenFamily))?.GetTableName() ?? throw new InvalidOperationException("The sign-ins have no table.");
             }
 
             await using (var target = new FileStream(Path.Combine(temporary, OrganizationBackups.DumpFile), FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
@@ -110,14 +130,16 @@ public sealed class PlatformBackups(
                 await tools.DumpAsync(
                     master.OwnerConnectionString,
                     "the master database",
-                    [$"--exclude-table=public.\"{LogTable()}\""],
+                    [$"--exclude-table=public.\"{LogTable()}\"", $"--exclude-table-data=public.\"{signIns}\""],
                     dump => EncryptedFile.EncryptAsync(dump, target, key, BackupFolder.DumpBinding(id), cancellationToken),
                     cancellationToken);
                 await target.FlushAsync(cancellationToken);
                 target.Flush(flushToDisk: true);
             }
 
-            await BackupFolder.PackAsync(StorageOptions.PlatformFolder(StorageOptions.RootOf(storage.Value, environment)), Path.Combine(temporary, OrganizationBackups.FilesFile), cancellationToken);
+            var platform = StorageOptions.PlatformFolder(StorageOptions.RootOf(storage.Value, environment));
+            await BackupFolder.PackAsync(platform, Path.Combine(temporary, OrganizationBackups.FilesFile), cancellationToken);
+            var unreadable = await FileKeyRotation.FindUnreadableAsync(platform, ring, cancellationToken);
             await WriteManifestAsync(
                 temporary,
                 new PlatformBackupManifest(
@@ -132,8 +154,11 @@ public sealed class PlatformBackups(
                 certificate,
                 cancellationToken);
             DurableMoves.Sync(temporary);
+
+            // A lost lock may have let a change of the key in: the dump and the files need not belong together then.
+            await work!.EnsureHeldAsync(cancellationToken);
             DurableMoves.MoveFolder(temporary, folder);
-            return folder;
+            return new PlatformBackupOutcome(folder, unreadable);
         }
         catch
         {
@@ -155,15 +180,17 @@ public sealed class PlatformBackups(
     /// created) or holds nothing yet but the log, never over a cabinet that has data. The whole backup is read and checked
     /// first. The platform's files take their place before the dump is restored in one transaction, so a failure leaves the
     /// master empty and the command may run again; a folder of files already there is moved aside, not deleted. Then the
-    /// master is migrated to this version, its application role prepared, every sign-in of the backup ended (one revoked
-    /// since would work again), and the restore recorded in the platform's trail.
+    /// master is migrated to this version, its application role prepared, and what the copy must not bring back undone
+    /// (<see cref="PlatformRestoreCompletion"/>: sign-ins, erased accounts, decided deletions), which a marker written
+    /// before the dump goes in remembers: run again after a cut, the command goes on from there (review R5-C06). A backup
+    /// whose schema this version does not know is refused before anything is touched (review R5-B01).
     /// </summary>
     /// <param name="folder">The backup folder.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The backup's manifest, and where an existing folder of platform files was moved (none: there was none).</returns>
+    /// <returns>What was done.</returns>
     /// <exception cref="InvalidOperationException">When the backup is not one whole backup of this installation, or the
     /// master holds data.</exception>
-    public async Task<(PlatformBackupManifest Backup, string? Aside)> RestoreAsync(string folder, CancellationToken cancellationToken)
+    public async Task<PlatformRestoreOutcome> RestoreAsync(string folder, CancellationToken cancellationToken)
     {
         var certificates = KeyProtectionCertificates.Load(configuration, environment);
         await tools.CheckAsync("pg_restore", cancellationToken);
@@ -175,11 +202,35 @@ public sealed class PlatformBackups(
             throw new InvalidOperationException($"The backup is of the master database {manifest.DatabaseName}, and ConnectionStrings:Database names {master.DatabaseName}: restore it under its own name.");
         }
 
+        await using (var known = master.OwnerContext(TimeSpan.FromSeconds(options.Value.MigrationTimeoutSeconds)))
+        {
+            KnownMigrations.EnsureRestorable(manifest.SchemaVersion, known.Database.GetMigrations(), "the platform");
+        }
+
         await admin.EnsureMasterDatabaseAsync(master, cancellationToken);
         await using var scope = scopes.CreateAsyncScope();
         var initializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
         await using var start = await initializer.HoldStartLockAsync(cancellationToken);
-        await EnsureEmptyAsync(cancellationToken);
+        var holdsTables = await HoldsTablesAsync(cancellationToken);
+        if (holdsTables && await completion.ReadAsync(cancellationToken) is { } unfinished)
+        {
+            // Cut off after the dump got in: the files took their place before it.
+            if (unfinished.BackupId != manifest.BackupId)
+            {
+                throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture, $"A restore of another backup ({unfinished.BackupId:N} of {unfinished.BackupCreatedAt:u}) is not finished here: run the command with that backup's folder, or start the cabinet, which finishes it."));
+            }
+
+            await initializer.PrepareRestoredMasterAsync(start, cancellationToken);
+            if (await completion.FinishAsync(unfinished, start, cancellationToken) is { } finished)
+            {
+                return finished;
+            }
+        }
+
+        if (holdsTables)
+        {
+            throw new InvalidOperationException($"The database {master.DatabaseName} holds tables already. A backup of the platform is restored only on a server that lost it: nothing is replaced. If this database is not needed (a new server the cabinet was started on by mistake), drop it first (docs/DEPLOYMENT.md).");
+        }
 
         var target = StorageOptions.PlatformFolder(StorageOptions.RootOf(storage.Value, environment));
         var staged = target + ".restore";
@@ -199,7 +250,9 @@ public sealed class PlatformBackups(
         }
 
         DurableMoves.MoveFolder(staged, target);
+        var marker = new PlatformRestoreMarker(Guid.CreateVersion7(), manifest.BackupId, manifest.CreatedAt, manifest.Parts.Single(static part => part.Name == OrganizationBackups.DumpFile).Sha256, aside);
         await start.EnsureHeldAsync(cancellationToken);
+        await completion.WriteAsync(marker, cancellationToken);
         await using (var dump = BackupFolder.OpenDump(folder, key, manifest.BackupId))
         {
             await tools.RestoreAsync(master.OwnerConnectionString, "the master database", ["--single-transaction"], dump, cancellationToken);
@@ -208,17 +261,8 @@ public sealed class PlatformBackups(
         await initializer.PrepareRestoredMasterAsync(start, cancellationToken);
 
         // From here on the restored key ring is there: nothing in this process asked for a key before.
-        await using var restored = scopes.CreateAsyncScope();
-        var context = restored.ServiceProvider.GetRequiredService<MasterDbContext>();
-        await context.RefreshTokenFamilies.ExecuteDeleteAsync(cancellationToken);
-        restored.ServiceProvider.GetRequiredService<IAuditLogger>().Add(
-            AuditActions.PlatformRestored,
-            null,
-            null,
-            string.Create(CultureInfo.InvariantCulture, $"Головну базу і файли платформи відновлено з резервної копії {manifest.BackupId:N} від {manifest.CreatedAt.ToUniversalTime():O} (SHA-256 дампа {manifest.Parts.Single(static part => part.Name == OrganizationBackups.DumpFile).Sha256}); усі сеанси завершено"),
-            AuditTrail.Platform);
-        await context.SaveChangesAsync(cancellationToken);
-        return (manifest, aside);
+        return await completion.FinishAsync(marker, start, cancellationToken)
+            ?? throw new InvalidOperationException("The restored master database holds no account: the backup is not one of a cabinet that worked.");
     }
 
     /// <summary>
@@ -321,20 +365,16 @@ public sealed class PlatformBackups(
     private string LogTable() => configuration["Logs:DatabaseTable"] is { Length: > 0 } table ? table : "logs";
 
     /// <summary>
-    /// Refuses a master that holds anything but the log's table.
+    /// Whether the master holds anything but the log's table.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    /// <exception cref="InvalidOperationException">When it holds a table.</exception>
-    private async Task EnsureEmptyAsync(CancellationToken cancellationToken)
+    /// <returns>The result.</returns>
+    private async Task<bool> HoldsTablesAsync(CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Pooling = false }.ConnectionString);
         await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> @log", connection);
         command.Parameters.AddWithValue("log", LogTable());
-        if (await command.ExecuteScalarAsync(cancellationToken) is not 0L)
-        {
-            throw new InvalidOperationException($"The database {master.DatabaseName} holds tables already. A backup of the platform is restored only on a server that lost it: nothing is replaced. If this database is not needed (a new server the cabinet was started on by mistake), drop it first (docs/DEPLOYMENT.md).");
-        }
+        return await command.ExecuteScalarAsync(cancellationToken) is not 0L;
     }
 }

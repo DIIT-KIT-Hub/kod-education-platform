@@ -325,6 +325,13 @@ internal static partial class OperatorCommands
         var platform = command.Length > 1 && string.Equals(command[1], AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase);
         if (name is not ("migrate" or "") && !(name == "restore" && platform) && services.GetService<DatabaseInitializer>() is { } initializer)
         {
+            // A master a cut-off restore left holds the copy's sign-ins and decisions still (review R5-C06).
+            if (services.GetRequiredService<PlatformRestoreCompletion>().IsPending())
+            {
+                await error.WriteLineAsync("A restore of the platform is not finished: run it again with the same folder (restore platform FOLDER), or run migrate or start the cabinet, which finish it. Nothing was done.".AsMemory(), cancellationToken);
+                return 1;
+            }
+
             await initializer.RepairMasterRoleAsync(cancellationToken);
         }
 
@@ -361,8 +368,19 @@ internal static partial class OperatorCommands
 
             case "backup" when command.Length == 2 && platform:
                 {
-                    var folder = await services.GetRequiredService<PlatformBackups>().BackupAsync(cancellationToken);
-                    await output.WriteLineAsync($"platform: {folder} (it opens with the certificate of DataProtection:CertificatePath: keep that certificate and its password apart from the backups)".AsMemory(), cancellationToken);
+                    var written = await services.GetRequiredService<PlatformBackups>().BackupAsync(cancellationToken);
+                    await output.WriteLineAsync($"platform: {written.Folder} (it opens with the certificate of DataProtection:CertificatePath: keep that certificate and its password apart from the backups)".AsMemory(), cancellationToken);
+                    foreach (var unreadable in written.UnreadableFiles)
+                    {
+                        await error.WriteLineAsync($"platform: no key in the backup opens the file {unreadable}; it is in the backup as it is.".AsMemory(), cancellationToken);
+                    }
+
+                    if (written.UnreadableFiles.Count > 0)
+                    {
+                        await error.WriteLineAsync("The backup is kept, but the files above would not read after a restore: bring them back from an earlier backup or move them away, then make a new backup.".AsMemory(), cancellationToken);
+                        return 1;
+                    }
+
                     return 0;
                 }
 
@@ -385,12 +403,8 @@ internal static partial class OperatorCommands
 
             case "restore" when command.Length == 3 && platform:
                 {
-                    var (backup, aside) = await services.GetRequiredService<PlatformBackups>().RestoreAsync(command[2], cancellationToken);
-                    await output.WriteLineAsync($"platform: restored the backup of {backup.CreatedAt:u}; every sign-in was ended.".AsMemory(), cancellationToken);
-                    if (aside is not null)
-                    {
-                        await output.WriteLineAsync($"The platform's files that were here are in {aside}.".AsMemory(), cancellationToken);
-                    }
+                    var restored = await services.GetRequiredService<PlatformBackups>().RestoreAsync(command[2], cancellationToken);
+                    await ReportPlatformRestoreAsync(restored, services.GetRequiredService<ErasureLedger>().File, output, error, cancellationToken);
 
                     // The copies of the checkpoints outside the database may know a longer trail than the backup's: the
                     // operator sees it now, and accepts it as explained by this restore.
@@ -600,6 +614,11 @@ internal static partial class OperatorCommands
             await output.WriteLineAsync($"{code}: the backup was made with an earlier key of the files; its files have the current one now. If that key was changed because somebody else had it, make sure of where this backup comes from.".AsMemory(), cancellationToken);
         }
 
+        if (outcome.ErasedAgain > 0)
+        {
+            await output.WriteLineAsync($"{code}: {outcome.ErasedAgain} accounts erased since the backup held their data again; they were erased again. The backup folder itself still holds it: delete the folder when its retention ends.".AsMemory(), cancellationToken);
+        }
+
         foreach (var unreadable in outcome.UnreadableFiles)
         {
             await error.WriteLineAsync($"{code}: no key of the organization opens the file {unreadable} of the backup; it was restored as it was.".AsMemory(), cancellationToken);
@@ -607,8 +626,48 @@ internal static partial class OperatorCommands
     }
 
     /// <summary>
+    /// Says what a restore of the platform did beyond the data, and what a copy cannot know (reviews R5-C02, R5-C03).
+    /// </summary>
+    /// <param name="outcome">What the restore did.</param>
+    /// <param name="ledger">The record of the erased accounts.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where the warnings go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private static async Task ReportPlatformRestoreAsync(PlatformRestoreOutcome outcome, string ledger, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        await output.WriteLineAsync($"platform: restored the backup of {outcome.BackupCreatedAt:u}; every sign-in was ended.".AsMemory(), cancellationToken);
+        if (outcome.Aside is { } aside)
+        {
+            await output.WriteLineAsync($"The platform's files that were here are in {aside}.".AsMemory(), cancellationToken);
+        }
+
+        if (outcome.DeletionsCancelled.Count > 0)
+        {
+            await output.WriteLineAsync($"The backup held decided deletions of {string.Join(", ", outcome.DeletionsCancelled)}: they were cancelled and the organizations are suspended. Resume them, or delete them again (one deleted after the backup has no database any more).".AsMemory(), cancellationToken);
+        }
+
+        if (outcome.ErasuresKnown)
+        {
+            await output.WriteLineAsync($"Accounts erased again by the record {ledger}: {outcome.ErasedAgain}.".AsMemory(), cancellationToken);
+        }
+        else
+        {
+            await error.WriteLineAsync($"There is no record of erased accounts ({ledger}), and the backup does not know who was erased after {outcome.BackupCreatedAt:u}. If anybody was, their data is back: block those accounts and run anonymize-account for each of them again.".AsMemory(), cancellationToken);
+        }
+
+        if (outcome.ErasuresRefused > 0)
+        {
+            await error.WriteLineAsync($"{outcome.ErasuresRefused} lines of {ledger} are damaged or not sealed by this installation and erased nobody: compare them with your own list of erasures.".AsMemory(), cancellationToken);
+        }
+
+        await output.WriteLineAsync($"What else happened after {outcome.BackupCreatedAt:u} the backup does not know: accounts blocked, passwords reset and permissions taken away since are as they were then. Check them before the servers start.".AsMemory(), cancellationToken);
+    }
+
+    /// <summary>
     /// Runs <c>rotate-file-key</c> (audit finding DB-12): every owner's files are encrypted again first, then — after one
-    /// pause for the running servers to take the new keys — every previous key nothing needs any more is removed.
+    /// pause for the running servers to take the new keys — every previous key nothing needs any more is removed. The keys
+    /// live in the master alone, so it ends with the word that new backups are needed (review R5-C05).
     /// </summary>
     /// <param name="services">The services.</param>
     /// <param name="choice">The organization's code, <c>platform</c> or <c>--all</c>.</param>
@@ -637,6 +696,7 @@ internal static partial class OperatorCommands
 
         var rotation = services.GetRequiredService<FileKeyRotation>();
         List<(string Name, Guid? Id)> begun = [];
+        List<string> changed = [];
         var failed = 0;
         foreach (var owner in owners)
         {
@@ -671,6 +731,11 @@ internal static partial class OperatorCommands
                 if (report.Completed)
                 {
                     await output.WriteLineAsync($"{name}: every file reads with the new key; the previous one is removed".AsMemory(), cancellationToken);
+                    if (id is not null)
+                    {
+                        changed.Add(name);
+                    }
+
                     continue;
                 }
 
@@ -682,6 +747,16 @@ internal static partial class OperatorCommands
                 failed++;
                 await error.WriteLineAsync($"{name}: FAILED: {exception.Message}".AsMemory(), cancellationToken);
             }
+        }
+
+        if (begun.Count > 0)
+        {
+            await output.WriteLineAsync("Make a new backup of the platform now: backup platform. The master database alone holds the new keys, and an earlier backup of it opens no file written since.".AsMemory(), cancellationToken);
+        }
+
+        if (changed.Count > 0)
+        {
+            await output.WriteLineAsync($"Then back up {string.Join(", ", changed)} too (backup CODE): the earlier backups are encrypted with the key that was removed.".AsMemory(), cancellationToken);
         }
 
         return failed == 0 ? 0 : 1;
@@ -1153,7 +1228,7 @@ internal static partial class OperatorCommands
             return 1;
         }
 
-        await output.WriteLineAsync("Done (audited). The data remains in the backups made before until they are deleted.".AsMemory(), cancellationToken);
+        await output.WriteLineAsync($"Done (audited). The data remains in the backups made before until they are deleted; a restore of one erases the account again by the master database or by the record {services.GetRequiredService<ErasureLedger>().File}: keep that file with the backups.".AsMemory(), cancellationToken);
         return 0;
     }
 

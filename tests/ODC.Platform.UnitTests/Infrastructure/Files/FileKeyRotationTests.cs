@@ -167,6 +167,34 @@ public sealed class FileKeyRotationTests(PostgresDatabase database) : IClassFixt
     }
 
     [Fact]
+    public async Task Files_no_key_opens_are_found_and_those_of_both_keys_are_not()
+    {
+        var organization = await AddOrganizationAsync();
+        var old = await Storage(organization).SaveAsync(new MemoryStream([1]), "documents", 10, Token);
+        await Rotation.BeginAsync(organization.Id, Token);
+        var changed = await ReadAsync(organization.Id);
+        await Storage(changed).SaveAsync(new MemoryStream([2]), "documents", 10, Token);
+        var folder = FolderOf(organization);
+        var ring = Keys.RingOf(changed);
+        Assert.Empty(await FileKeyRotation.FindUnreadableAsync(folder, ring, Token));
+
+        // One of a key nobody has, one that is no encrypted file, and one still being written, which is none yet.
+        var foreign = Path.Combine(folder, "documents", "foreign");
+        await using (var target = File.Create(foreign))
+        {
+            await EncryptedFile.EncryptAsync(new MemoryStream([3]), target, EncryptedFile.NewKey(), "documents/foreign", Token);
+        }
+
+        var plain = Path.Combine(folder, "documents", "plain");
+        await File.WriteAllTextAsync(plain, "plain", Token);
+        await File.WriteAllTextAsync(Path.Combine(folder, "documents", "upload.tmp"), "half", Token);
+
+        Assert.Equal([foreign, plain], (await FileKeyRotation.FindUnreadableAsync(folder, ring, Token)).Order(StringComparer.Ordinal));
+        Assert.True(File.Exists(Path.Combine(folder, old.StorageKey)));
+        Assert.Empty(await FileKeyRotation.FindUnreadableAsync(Path.Combine(folder, "none"), ring, Token));
+    }
+
+    [Fact]
     public async Task A_file_still_being_written_with_the_previous_key_keeps_it()
     {
         var organization = await AddOrganizationAsync();

@@ -57,6 +57,12 @@ public sealed class FileKeyRotation(
     internal static readonly TimeSpan Settle = TimeSpan.FromMinutes(3);
 
     /// <summary>
+    /// What the entry of a finished change adds (review R5-C05): the keys live in the master alone, so an earlier backup of
+    /// it opens no file written since.
+    /// </summary>
+    private const string BackupAdvice = "Попередні резервні копії платформи нового ключа не мають: потрібна нова";
+
+    /// <summary>
     /// The end of the name of a file's copy with the new key.
     /// </summary>
     private const string CopySuffix = ".rekey.tmp";
@@ -175,12 +181,12 @@ public sealed class FileKeyRotation(
         if (stored is not null)
         {
             stored.CompleteFileKeyChange();
-            audit.Add(AuditActions.FileKeyRetired, nameof(Organization), stored.Id.ToString(), $"Усі файли організації {stored.Code} «{stored.Name}» читаються новим ключем; попередній ключ вилучено", AuditTrail.Platform);
+            audit.Add(AuditActions.FileKeyRetired, nameof(Organization), stored.Id.ToString(), $"Усі файли організації {stored.Code} «{stored.Name}» читаються новим ключем; попередній ключ вилучено. {BackupAdvice}", AuditTrail.Platform);
         }
         else
         {
             context.PlatformSecrets.Remove(previous!);
-            audit.Add(AuditActions.FileKeyRetired, nameof(PlatformSecret), PlatformSecret.FileKeysName, "Усі файли платформи читаються новим ключем; попередній ключ вилучено", AuditTrail.Platform);
+            audit.Add(AuditActions.FileKeyRetired, nameof(PlatformSecret), PlatformSecret.FileKeysName, $"Усі файли платформи читаються новим ключем; попередній ключ вилучено. {BackupAdvice}", AuditTrail.Platform);
         }
 
         await master.SaveAsOwnerAsync(context, cancellationToken);
@@ -282,6 +288,38 @@ public sealed class FileKeyRotation(
         {
             File.Delete(temporary);
         }
+    }
+
+    /// <summary>
+    /// The files of an owner that none of its keys opens (review R5-C04): the beginning of each is read, which only the
+    /// right key does.
+    /// </summary>
+    /// <param name="folder">The owner's folder (it may not exist).</param>
+    /// <param name="ring">The owner's keys.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Their paths.</returns>
+    internal static async Task<List<string>> FindUnreadableAsync(string folder, FileKeyRing ring, CancellationToken cancellationToken)
+    {
+        List<string> unreadable = [];
+        foreach (var path in FilesIn(folder, "*", SearchOption.AllDirectories).Where(static file => !file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                await using var content = EncryptedFile.Read(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 4096, FileOptions.Asynchronous), ring, BindingOf(folder, path));
+                _ = await content.ReadAsync(new byte[1].AsMemory(), cancellationToken);
+            }
+            catch (Exception exception) when (exception is CryptographicException or IOException or UnauthorizedAccessException)
+            {
+                // One deleted meanwhile is no failure.
+                if (File.Exists(path))
+                {
+                    unreadable.Add(path);
+                }
+            }
+        }
+
+        return unreadable;
     }
 
     /// <summary>

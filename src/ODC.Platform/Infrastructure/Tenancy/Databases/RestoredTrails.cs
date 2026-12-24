@@ -82,10 +82,11 @@ public sealed class RestoredTrails(
     /// <param name="database">The restored database.</param>
     /// <param name="backup">The backup's manifest.</param>
     /// <param name="replaced">What became of the trail that goes.</param>
+    /// <param name="erased">How many copies of erased accounts were erased again.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The identifier of the restore, the text of its entries, and why the chain does not go on by itself, if it
     /// does not.</returns>
-    internal async Task<(Guid Restore, string Details, string? Problems)> RecordAsync(Organization organization, string database, BackupManifest backup, ReplacedTrail replaced, CancellationToken cancellationToken)
+    internal async Task<(Guid Restore, string Details, string? Problems)> RecordAsync(Organization organization, string database, BackupManifest backup, ReplacedTrail replaced, int erased, CancellationToken cancellationToken)
     {
         var key = await keys.GetAsync(cancellationToken);
         var trail = AuditChain.TrailOf(organization.Id);
@@ -111,7 +112,7 @@ public sealed class RestoredTrails(
             problems.Add($"порушення ланцюжка в резервній копії: {Describe(report)}");
         }
 
-        var details = Describe(organization, backup, restore, replaced, report.HeadSequence, problems);
+        var details = Describe(organization, backup, restore, replaced, report.HeadSequence, erased, problems);
         var now = timeProvider.GetUtcNow();
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var entry = Guid.CreateVersion7();
@@ -179,9 +180,10 @@ public sealed class RestoredTrails(
     /// <param name="restore">The identifier of the restore.</param>
     /// <param name="replaced">What became of the trail that goes.</param>
     /// <param name="restoredLink">The last link of the restored trail.</param>
+    /// <param name="erased">How many copies of erased accounts were erased again.</param>
     /// <param name="problems">What the restore does not explain.</param>
     /// <returns>The text.</returns>
-    private static string Describe(Organization organization, BackupManifest backup, Guid restore, ReplacedTrail replaced, long restoredLink, List<string> problems)
+    private static string Describe(Organization organization, BackupManifest backup, Guid restore, ReplacedTrail replaced, long restoredLink, int erased, List<string> problems)
     {
         var dump = backup.Parts.FirstOrDefault(static part => part.Name == OrganizationBackups.DumpFile)?.Sha256;
         var text = string.Create(CultureInfo.InvariantCulture, $"Організацію {organization.Code} «{organization.Name}» відновлено з резервної копії {backup.BackupId:N} від {backup.CreatedAt.ToUniversalTime():O} (SHA-256 дампа {dump}); відновлення {restore:N}. ");
@@ -189,6 +191,11 @@ public sealed class RestoredTrails(
             ? string.Create(CultureInfo.InvariantCulture, $"Попередній журнал аудиту збережено: {Path.GetFileName(file)}, рядків {archive.Count}, SHA-256 {archive.Sha256}. ")
             : "Попереднього журналу аудиту не збережено. ";
         text += string.Create(CultureInfo.InvariantCulture, $"Остання ланка до відновлення: {replaced.LastLink}, у резервній копії: {restoredLink}. ");
+        if (erased > 0)
+        {
+            text += string.Create(CultureInfo.InvariantCulture, $"Повторно знеособлено облікових записів: {erased}. ");
+        }
+
         text += problems.Count == 0 ? "Ланцюжок продовжено від цього запису" : $"Ланцюжок не прийнято: {string.Join("; ", problems)}";
         return text.Length <= DetailsLength ? text : text[..(DetailsLength - 1)] + "…";
     }

@@ -376,6 +376,11 @@ public sealed partial class OrganizationProvisioning(
             await connection.ReloadTypesAsync(cancellationToken);
         }
 
+        // An account erased while a restore was under way was erased in the database that went (review R5-C03): the restored
+        // one follows before its positions make a member of the person again.
+        var erased = await ErasedAccounts.ReadAsync(master, cancellationToken);
+        await scopes.RunAsync(organization, services => ErasedAccounts.ApplyAsync(services.GetRequiredService<OrganizationDbContext>(), erased, cancellationToken));
+
         // A restored backup may hold other positions than the memberships say.
         await Departures.ReconcileAsync(scopes, memberships, organization, timeProvider, cancellationToken);
 

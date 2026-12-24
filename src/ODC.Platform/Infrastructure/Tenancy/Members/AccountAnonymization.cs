@@ -32,6 +32,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Members;
 /// <param name="administrators">The rule that somebody can always administer the platform.</param>
 /// <param name="images">The files of the photos.</param>
 /// <param name="cache">The access cache.</param>
+/// <param name="ledger">The record of the erasures outside the master.</param>
 /// <param name="time">The clock.</param>
 public sealed class AccountAnonymization(
     IServiceScopeFactory scopes,
@@ -41,6 +42,7 @@ public sealed class AccountAnonymization(
     PlatformAdministrators administrators,
     IMediaStorage images,
     AccessCache cache,
+    ErasureLedger ledger,
     TimeProvider time)
 {
     /// <summary>
@@ -115,9 +117,41 @@ public sealed class AccountAnonymization(
         if (confirmed)
         {
             await SaveAsync(master, user, copies, cancellationToken);
+            try
+            {
+                await ledger.RecordAsync([user.Id], cancellationToken);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                throw new InvalidOperationException($"The account was erased, but not recorded in {ledger.File}: a backup of the platform made before would bring its data back unnoticed. Repair the access to the folder; the next start or backup of the platform records it. {exception.Message}", exception);
+            }
         }
 
         return new AccountAnonymized(null, steps);
+    }
+
+    /// <summary>
+    /// Erases accounts again in a master restored from a backup of before their erasure (review R5-C03). Nothing is asked: the
+    /// erasure was decided and done once. The copies in the organizations were erased then; a database restored from a
+    /// backup is erased by its own restore (<see cref="ErasedAccounts"/>).
+    /// </summary>
+    /// <param name="accounts">The erased accounts.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many held data again.</returns>
+    internal async Task<int> EraseAgainAsync(IReadOnlyCollection<Guid> accounts, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var users = (await master.Users.Where(u => accounts.Contains(u.Id)).ToListAsync(cancellationToken)).FindAll(static u => !u.IsAnonymized);
+        foreach (var user in users)
+        {
+            var photo = user.PhotoId;
+            user.Anonymize();
+            user.SetActive(false);
+            await SaveAccountAsync(master, user, photo, cancellationToken);
+        }
+
+        return users.Count;
     }
 
     /// <summary>
@@ -173,6 +207,19 @@ public sealed class AccountAnonymization(
             }
         }
 
+        await SaveAccountAsync(master, user, photo, cancellationToken);
+    }
+
+    /// <summary>
+    /// Saves the erased account with the removal of everything that signs in with it, and deletes the file of the photo.
+    /// </summary>
+    /// <param name="master">The master database.</param>
+    /// <param name="user">The account (tracked, erased already).</param>
+    /// <param name="photo">The photo it had.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task SaveAccountAsync(MasterDbContext master, User user, Guid? photo, CancellationToken cancellationToken)
+    {
         master.UserTokens.RemoveRange(await master.UserTokens.Where(t => t.UserId == user.Id).ToListAsync(cancellationToken));
         master.UserLogins.RemoveRange(await master.UserLogins.Where(l => l.UserId == user.Id).ToListAsync(cancellationToken));
         master.Passkeys.RemoveRange(await master.Passkeys.Where(p => p.UserId == user.Id).ToListAsync(cancellationToken));
