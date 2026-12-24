@@ -38,6 +38,12 @@ internal static class MasterLocks
     public const string PlatformFiles = "odc.platform-files";
 
     /// <summary>
+    /// The name of the lock of the backups the servers make themselves (<see cref="Backups.BackupService"/>): one server at a
+    /// time works on the schedule and the queue. Taken before the locks of what is backed up, by nobody else.
+    /// </summary>
+    public const string BackupWork = "odc.backups";
+
+    /// <summary>
     /// The seconds a lock's session may stay silent before the system (and, between two commands, Npgsql) probes it, and
     /// the seconds between the probes (reviews R5-W02, R5-Z02): a firewall or NAT that forgets an idle connection sees
     /// traffic, and a peer that is gone is noticed.

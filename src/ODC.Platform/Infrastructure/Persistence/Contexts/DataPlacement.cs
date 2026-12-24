@@ -55,6 +55,7 @@ public static class DataPlacement
         typeof(Membership),
         typeof(Participation),
         typeof(PlatformSecret),
+        typeof(BackupRun),
         typeof(OutboxEmail),
         typeof(OutboxMessage),
         typeof(InboxMessage),

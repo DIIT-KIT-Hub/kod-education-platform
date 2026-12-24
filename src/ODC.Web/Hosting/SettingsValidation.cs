@@ -12,6 +12,7 @@ using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Media;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
+using ODC.Platform.Infrastructure.Tenancy.Backups;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Text;
@@ -55,6 +56,7 @@ public static class SettingsValidation
         services.AddOptions<SeedOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SessionLifetimeOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<OrganizationOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<BackupOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<DatabaseOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<PasswordSecurityOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<AccountLockoutOptions>().ValidateDataAnnotations().ValidateOnStart();

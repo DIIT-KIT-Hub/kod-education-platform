@@ -75,7 +75,8 @@ internal static class WebServiceCollectionExtensions
             services.AddHealthChecks()
                 .AddCheck<DatabaseHealthCheck>("databases", tags: [HealthCheckTags.Ready])
                 .AddCheck<StorageHealthCheck>("storage", tags: [HealthCheckTags.Ready])
-                .AddCheck<JwtKeyHealthCheck>("jwt-key", tags: [HealthCheckTags.Ready]);
+                .AddCheck<JwtKeyHealthCheck>("jwt-key", tags: [HealthCheckTags.Ready])
+                .AddCheck<BackupHealthCheck>("backups", tags: [HealthCheckTags.Ready]);
 
             services.AddExceptionHandler<ApiExceptionHandler>();
             services.AddOpenApi(static options =>

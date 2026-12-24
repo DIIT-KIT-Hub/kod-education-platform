@@ -8,6 +8,7 @@ using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
+using ODC.Platform.Infrastructure.Tenancy.Backups;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Infrastructure.Tenancy.Members;
@@ -368,7 +369,7 @@ internal static partial class OperatorCommands
 
             case "backup" when command.Length == 2 && platform:
                 {
-                    var written = await services.GetRequiredService<PlatformBackups>().BackupAsync(cancellationToken);
+                    var written = await services.GetRequiredService<BackupRunner>().RunAsync(BackupTarget.Platform, BackupTrigger.Operator, cancellationToken);
                     await output.WriteLineAsync($"platform: {written.Folder} (it opens with the certificate of DataProtection:CertificatePath: keep that certificate and its password apart from the backups)".AsMemory(), cancellationToken);
                     foreach (var unreadable in written.UnreadableFiles)
                     {
@@ -395,9 +396,8 @@ internal static partial class OperatorCommands
                     // deletion under way finishes first, and the organization is read again.
                     return await RunForEachAsync(organizations, error, async organization =>
                     {
-                        await using var own = services.CreateAsyncScope();
-                        var folder = await own.ServiceProvider.GetRequiredService<OrganizationProvisioning>().BackupAsync(organization.Id, cancellationToken);
-                        await output.WriteLineAsync($"{organization.Code}: {folder}".AsMemory(), cancellationToken);
+                        var made = await services.GetRequiredService<BackupRunner>().RunAsync(new BackupTarget(organization.Id, organization.Code), BackupTrigger.Operator, cancellationToken);
+                        await output.WriteLineAsync($"{organization.Code}: {made.Folder}".AsMemory(), cancellationToken);
                     });
                 }
 

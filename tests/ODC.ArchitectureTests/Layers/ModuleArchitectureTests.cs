@@ -41,6 +41,7 @@ public sealed class ModuleArchitectureTests
         "EndSessionCommand",
         "ImportUsersCommand",
         "RemovePasskeyCommand",
+        "RequestBackupCommand",
         "ResetUserAuthenticatorCommand",
         "ResetUserPasswordCommand",
         "ResumeOrganizationCommand",

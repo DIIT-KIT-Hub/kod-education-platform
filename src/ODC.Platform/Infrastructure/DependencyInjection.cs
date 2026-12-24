@@ -22,6 +22,7 @@ using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
+using ODC.Platform.Infrastructure.Tenancy.Backups;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Infrastructure.Tenancy.Members;
@@ -112,6 +113,15 @@ public static class DependencyInjection
             services.AddSingleton<OrganizationCreationQueue>();
             services.AddSingleton<OrganizationCreationService>();
             services.AddHostedService(static provider => provider.GetRequiredService<OrganizationCreationService>());
+
+            // Backups: by the schedule, on request and by the operator's command, all recorded.
+            services.Configure<BackupOptions>(configuration.GetSection(BackupOptions.SectionName));
+            services.AddSingleton<IBackupWork, BackupWork>();
+            services.AddSingleton<BackupRunner>();
+            services.AddSingleton<BackupPruning>();
+            services.AddSingleton<BackupQueue>();
+            services.AddScoped<BackupStatusReader>();
+            services.AddHostedService<BackupService>();
 
             // The cabinet's own metrics and the database commands of a request (its log line, OpenTelemetry).
             services.AddMetrics();

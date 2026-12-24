@@ -159,6 +159,24 @@ public static class AuditActions
     /// <summary>The master database and the platform's files restored from a backup on a server that lost them.</summary>
     public const string PlatformRestored = "platform.restored";
 
+    /// <summary>A backup of an organization made (by the schedule, on request or by the operator's command).</summary>
+    public const string OrganizationBackupMade = "organizations.backup-made";
+
+    /// <summary>A backup of an organization that was not made, or does not read.</summary>
+    public const string OrganizationBackupFailed = "organizations.backup-failed";
+
+    /// <summary>A platform administrator asked for a backup of an organization.</summary>
+    public const string OrganizationBackupRequested = "organizations.backup-requested";
+
+    /// <summary>A backup of the platform made.</summary>
+    public const string PlatformBackupMade = "platform.backup-made";
+
+    /// <summary>A backup of the platform that was not made, or does not read.</summary>
+    public const string PlatformBackupFailed = "platform.backup-failed";
+
+    /// <summary>A platform administrator asked for a backup of the platform.</summary>
+    public const string PlatformBackupRequested = "platform.backup-requested";
+
     /// <summary>The audit trail of an organization exported before its database was deleted.</summary>
     public const string OrganizationTrailExported = "organizations.trail-exported";
 

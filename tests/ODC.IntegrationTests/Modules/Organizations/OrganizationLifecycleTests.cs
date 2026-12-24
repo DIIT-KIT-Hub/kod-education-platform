@@ -673,7 +673,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         // own time.
         Assert.True((await app.Services.GetRequiredService<AuditTrails>().VerifyAsync(organization, full: true, byOperator: false, TestContext.Current.CancellationToken)).IsWhole);
         var backups = app.Services.GetRequiredService<OrganizationBackups>();
-        var folder = await backups.BackupAsync(organization, null, TestContext.Current.CancellationToken);
+        var folder = await backups.BackupAsync(organization, scheduled: false, null, TestContext.Current.CancellationToken);
         Assert.True(File.Exists(Path.Combine(folder, OrganizationBackups.DumpFile)));
         Assert.Equal("ODC3"u8.ToArray(), (await File.ReadAllBytesAsync(Path.Combine(folder, OrganizationBackups.DumpFile), TestContext.Current.CancellationToken))[..4]);
 
@@ -715,7 +715,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         Assert.Contains("20200101000000_Squashed", squashed.Message, StringComparison.Ordinal);
 
         // A backup of another organization is refused before anything changes.
-        var foreign = await backups.BackupAsync((await registry.FindByCodeAsync("FUND", TestContext.Current.CancellationToken))!, null, TestContext.Current.CancellationToken);
+        var foreign = await backups.BackupAsync((await registry.FindByCodeAsync("FUND", TestContext.Current.CancellationToken))!, scheduled: false, null, TestContext.Current.CancellationToken);
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => backups.RestoreAsync(organization, foreign, withoutTrail: false, null, TestContext.Current.CancellationToken));
         Assert.Equal($"The backup is of the organization FUND, not of {code}.", refused.Message);
 
@@ -751,7 +751,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         var registry = app.Services.GetRequiredService<OrganizationRegistry>();
         registry.Invalidate();
         var backups = app.Services.GetRequiredService<OrganizationBackups>();
-        var folder = await backups.BackupAsync((await registry.FindAsync(id, TestContext.Current.CancellationToken))!, null, TestContext.Current.CancellationToken);
+        var folder = await backups.BackupAsync((await registry.FindAsync(id, TestContext.Current.CancellationToken))!, scheduled: false, null, TestContext.Current.CancellationToken);
         await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
         registry.Invalidate();
         var organization = (await registry.FindAsync(id, TestContext.Current.CancellationToken))!;
