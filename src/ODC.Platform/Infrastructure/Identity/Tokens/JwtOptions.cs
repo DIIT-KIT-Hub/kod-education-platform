@@ -56,8 +56,8 @@ public sealed class JwtOptions
     /// Gets or sets the PEM file with the private key that signs the tokens: ECDSA P-256 (ES256) or RSA of at least 2048
     /// bits (RS256); PKCS#8, optionally encrypted, SEC1 or PKCS#1. On Unix only its owner, the service's account, may read
     /// or write it, else the start is refused (<see cref="JwtKeyFile"/>). When empty, a P-256 key is generated on first start and kept in <c>App_Data/keys</c> encrypted with
-    /// Data Protection; several servers must share a file (<c>Organizations:Servers</c> above 1 without one stops the
-    /// start). Replacing the key: <see cref="VerificationKeyPaths"/>.
+    /// Data Protection; several servers must share a file or a <see cref="HardwareKey"/>
+    /// (<c>Organizations:Servers</c> above 1 without either stops the start). Replacing the key: <see cref="VerificationKeyPaths"/>.
     /// </summary>
     public string? SigningKeyPath { get; set; }
 
@@ -67,16 +67,22 @@ public sealed class JwtOptions
     public string? SigningKeyPassword { get; set; }
 
     /// <summary>
+    /// Gets or sets the signing key kept in an HSM, a TPM or a cloud's key service instead of a file: either this or
+    /// <see cref="SigningKeyPath"/>, never both (the start is refused).
+    /// </summary>
+    public JwtHardwareKeyOptions HardwareKey { get; set; } = new();
+
+    /// <summary>
     /// Gets or sets the PEM files with further public keys (ECDSA P-256 or RSA of at least 2048 bits) whose tokens are accepted, chosen by the token's
     /// <c>kid</c>, while the signing key is being replaced: the new key's public half goes here on every server first, then
-    /// the new key becomes <see cref="SigningKeyPath"/> and the former one's public half takes its place here, and once the
+    /// the new key becomes <see cref="SigningKeyPath"/> or <see cref="HardwareKey"/> and the former one's public half takes its place here, and once the
     /// tokens signed with it are over (<see cref="TwoFactorTokenLifetime"/>, the longest one) it is removed
     /// (<c>docs/DEPLOYMENT.md</c>). A private key is read too, but needs not be there.
     /// </summary>
     public IList<string> VerificationKeyPaths { get; set; } = [];
 
     /// <summary>
-    /// Gets or sets the longest age of the signing key's file; a start with an older one warns (<see cref="JwtKeyMonitor"/>)
+    /// Gets or sets the longest age of the signing key's file (a key in hardware has none); a start with an older one warns (<see cref="JwtKeyMonitor"/>)
     /// and the operator replaces it (<c>docs/DEPLOYMENT.md</c>).
     /// </summary>
     public TimeSpan SigningKeyLongestAge { get; set; } = TimeSpan.FromDays(365);

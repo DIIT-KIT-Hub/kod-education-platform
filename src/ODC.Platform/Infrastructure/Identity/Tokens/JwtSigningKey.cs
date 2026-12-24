@@ -7,8 +7,9 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 
 /// <summary>
 /// The private key that signs the tokens: ECDSA P-256 (ES256) or RSA of at least 2048 bits (RS256). It comes from the PEM
-/// file in <see cref="JwtOptions.SigningKeyPath"/> or, without one, a P-256 key is generated once and stored encrypted with
-/// Data Protection (whose keys are themselves encrypted at rest). The key identifier (<c>kid</c>) is its RFC 7638 JWK
+/// file in <see cref="JwtOptions.SigningKeyPath"/>, stays in its hardware (<see cref="JwtOptions.HardwareKey"/>, opened once
+/// for the life of the server) or, without either, a P-256 key is generated once and stored encrypted with Data Protection
+/// (whose keys are themselves encrypted at rest). The key identifier (<c>kid</c>) is its RFC 7638 JWK
 /// thumbprint. While the key is being replaced, the tokens of further keys are accepted too
 /// (<see cref="JwtOptions.VerificationKeyPaths"/>, RFC 7517 §4.5). Every key has exactly one algorithm
 /// (<see cref="AlgorithmOf"/>, RFC 8725 §3.1).
@@ -26,9 +27,19 @@ public sealed partial class JwtSigningKey : IDisposable
     private const string ProtectorPurpose = "ODC.Authentication.JwtSigningKey.v1";
 
     /// <summary>
-    /// The keys, the signing one first.
+    /// The keys the tokens are checked with, the signing one first (of a key in hardware its public half).
     /// </summary>
     private readonly List<AsymmetricAlgorithm> _keys = [];
+
+    /// <summary>
+    /// The signing key in hardware, when it is configured.
+    /// </summary>
+    private readonly AsymmetricAlgorithm? _hardware;
+
+    /// <summary>
+    /// The logger.
+    /// </summary>
+    private readonly ILogger<JwtSigningKey> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JwtSigningKey"/> class.
@@ -43,15 +54,23 @@ public sealed partial class JwtSigningKey : IDisposable
         ArgumentNullException.ThrowIfNull(environment);
         ArgumentNullException.ThrowIfNull(dataProtection);
 
+        _logger = logger;
         var settings = options.Value;
-        IsConfigured = !string.IsNullOrWhiteSpace(settings.SigningKeyPath);
-        FilePath = Path.GetFullPath(IsConfigured ? settings.SigningKeyPath! : GeneratedKeyFile, environment.ContentRootPath);
-        if (IsConfigured)
+        if (JwtHardwareKey.IsConfigured(settings))
         {
+            IsConfigured = true;
+            (_hardware, var publicHalf) = JwtHardwareKey.Open(settings);
+            _keys.Add(publicHalf);
+        }
+        else if (!string.IsNullOrWhiteSpace(settings.SigningKeyPath))
+        {
+            IsConfigured = true;
+            FilePath = Path.GetFullPath(settings.SigningKeyPath, environment.ContentRootPath);
             _keys.Add(JwtKeyFile.LoadSigningKey(FilePath, settings.SigningKeyPassword));
         }
         else
         {
+            FilePath = Path.GetFullPath(GeneratedKeyFile, environment.ContentRootPath);
             var (generated, replaced) = LoadOrGenerate(FilePath, dataProtection.CreateProtector(ProtectorPurpose), logger);
             _keys.Add(generated);
             ReplacedUnreadable = replaced;
@@ -63,6 +82,18 @@ public sealed partial class JwtSigningKey : IDisposable
 
         VerificationKeys = [.. _keys.Select(JwtKeyFile.WithId)];
         SecurityKey = VerificationKeys[0];
+        if (_hardware is not null)
+        {
+            // The token library keeps what signs and checks by the key's thumbprint, which both halves share: with a factory
+            // of its own the hardware never gets a token to check, nor the public half one to sign.
+            var signing = JwtKeyFile.AsSecurityKey(_hardware);
+            signing.KeyId = SecurityKey.KeyId;
+            signing.CryptoProviderFactory = new CryptoProviderFactory();
+            SecurityKey.CryptoProviderFactory = new CryptoProviderFactory();
+            SecurityKey = signing;
+            LogHardwareKey(logger, settings.HardwareKey.Provider, AlgorithmOf(signing), signing.KeyId);
+        }
+
         SigningCredentials = new SigningCredentials(SecurityKey, AlgorithmOf(SecurityKey));
     }
 
@@ -82,14 +113,15 @@ public sealed partial class JwtSigningKey : IDisposable
     public SigningCredentials SigningCredentials { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the operator named the key's file (otherwise the cabinet generated the key).
+    /// Gets a value indicating whether the operator named the key, a file or one in hardware (otherwise the
+    /// cabinet generated it).
     /// </summary>
     public bool IsConfigured { get; }
 
     /// <summary>
-    /// Gets the file of the signing key.
+    /// Gets the file of the signing key; a key in hardware has none.
     /// </summary>
-    public string FilePath { get; }
+    public string? FilePath { get; }
 
     /// <summary>
     /// Gets a value indicating whether the generated key could not be read and a new one took its place just now.
@@ -108,9 +140,33 @@ public sealed partial class JwtSigningKey : IDisposable
         _ => null,
     };
 
+    /// <summary>
+    /// Tells whether the signing key still signs. Only hardware can stop: it makes a signature, which takes as long as the
+    /// hardware does; a key in memory is not asked.
+    /// </summary>
+    /// <returns><see langword="true"/> when it does.</returns>
+    public bool CanSign()
+    {
+        if (_hardware is null)
+        {
+            return true;
+        }
+
+        try
+        {
+            return JwtHardwareKey.Signs(_hardware, _keys[0]);
+        }
+        catch (Exception exception) when (exception is CryptographicException or ObjectDisposedException)
+        {
+            LogHardwareFailed(_logger, exception);
+            return false;
+        }
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {
+        _hardware?.Dispose();
         foreach (var key in _keys)
         {
             key.Dispose();
@@ -185,6 +241,24 @@ public sealed partial class JwtSigningKey : IDisposable
     /// <param name="path">The key file.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Generated a new JWT signing key (ES256) in {Path}")]
     private static partial void LogKeyGenerated(ILogger logger, string path);
+
+    /// <summary>
+    /// Logs the key in hardware the tokens are signed with.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="provider">The provider.</param>
+    /// <param name="algorithm">The algorithm.</param>
+    /// <param name="keyId">The key's identifier.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "The tokens are signed in hardware through the provider {Provider} ({Algorithm}, kid {KeyId})")]
+    private static partial void LogHardwareKey(ILogger logger, string? provider, string? algorithm, string keyId);
+
+    /// <summary>
+    /// Logs a key in hardware that does not sign.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The exception.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The hardware of the JWT signing key made no signature: nobody can sign in and no session is renewed until it works. After the hardware was restarted this server may need a restart too (docs/DEPLOYMENT.md)")]
+    private static partial void LogHardwareFailed(ILogger logger, Exception exception);
 
     /// <summary>
     /// Logs a generated key that cannot be decrypted.

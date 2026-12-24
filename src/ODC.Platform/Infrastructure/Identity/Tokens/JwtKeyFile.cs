@@ -115,16 +115,23 @@ public static class JwtKeyFile
     {
         using var loaded = Load(path, password: null);
         EnsureAccepted(loaded, path);
-        return loaded is RSA rsa
-            ? RSA.Create(rsa.ExportParameters(includePrivateParameters: false))
-            : ECDsa.Create(((ECDsa)loaded).ExportParameters(includePrivateParameters: false));
+        return PublicHalfOf(loaded);
     }
+
+    /// <summary>
+    /// Copies the public half of a key into memory.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <returns>A new key without private parameters.</returns>
+    internal static AsymmetricAlgorithm PublicHalfOf(AsymmetricAlgorithm key) => key is RSA rsa
+        ? RSA.Create(rsa.ExportParameters(includePrivateParameters: false))
+        : ECDsa.Create(((ECDsa)key).ExportParameters(includePrivateParameters: false));
 
     /// <summary>
     /// Refuses a key that is neither ECDSA P-256 nor RSA of at least <see cref="MinimumRsaBits"/> bits.
     /// </summary>
     /// <param name="key">The key.</param>
-    /// <param name="source">The file the key came from.</param>
+    /// <param name="source">The file or the hardware the key came from.</param>
     internal static void EnsureAccepted(AsymmetricAlgorithm key, string source)
     {
         var accepted = key switch
@@ -146,10 +153,18 @@ public static class JwtKeyFile
     /// <returns>The key with its <c>kid</c>.</returns>
     internal static SecurityKey WithId(AsymmetricAlgorithm key)
     {
-        SecurityKey named = key is RSA rsa ? new RsaSecurityKey(rsa) : new ECDsaSecurityKey((ECDsa)key);
+        var named = AsSecurityKey(key);
         named.KeyId = Base64UrlEncoder.Encode(named.ComputeJwkThumbprint());
         return named;
     }
+
+    /// <summary>
+    /// Gives a key the form the token library takes.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <returns>The key, without a <c>kid</c>.</returns>
+    internal static SecurityKey AsSecurityKey(AsymmetricAlgorithm key)
+        => key is RSA rsa ? new RsaSecurityKey(rsa) : new ECDsaSecurityKey((ECDsa)key);
 
     /// <summary>
     /// Reads a PEM file as an ECDSA key, else as an RSA key.

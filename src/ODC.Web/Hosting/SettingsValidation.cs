@@ -311,7 +311,8 @@ public static class SettingsValidation
     /// The tokens: lifetimes that make sense, outside Development short ones (what is ended or taken away must reach every
     /// token soon). Several servers need one signing key in every environment: each would generate its own, and a token of
     /// one would be renewed by every other at each request. A key file must hold a key the tokens can be signed with, and on
-    /// Unix nobody but its owner may read or write the private one (JWT-N2).
+    /// Unix nobody but its owner may read or write the private one (JWT-N2); a key in hardware takes the file's place and must
+    /// sign once.
     /// </summary>
     /// <param name="environment">The host environment.</param>
     /// <param name="organizations">The number of servers.</param>
@@ -358,9 +359,14 @@ public static class SettingsValidation
                 failures.Add(problem);
             }
 
-            if (organizations.Value.Servers > 1 && string.IsNullOrWhiteSpace(options.SigningKeyPath))
+            if (JwtHardwareKey.FindProblem(options) is { } hardwareProblem)
             {
-                failures.Add("Authentication:Jwt:SigningKeyPath is not set while Organizations:Servers is above 1: give every server the same key file (docs/DEPLOYMENT.md), or each would sign with a key of its own that the others do not accept.");
+                failures.Add(hardwareProblem);
+            }
+
+            if (organizations.Value.Servers > 1 && string.IsNullOrWhiteSpace(options.SigningKeyPath) && !JwtHardwareKey.IsConfigured(options))
+            {
+                failures.Add("Authentication:Jwt:SigningKeyPath is not set while Organizations:Servers is above 1: give every server the same key file or the same key in hardware (docs/DEPLOYMENT.md), or each would sign with a key of its own that the others do not accept.");
             }
 
             return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

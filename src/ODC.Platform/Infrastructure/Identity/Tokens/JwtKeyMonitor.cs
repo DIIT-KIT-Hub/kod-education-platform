@@ -7,7 +7,8 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// <summary>
 /// Tells the operator at every start what is wrong with the signing key of the tokens (JWT-N2): a generated key that could
 /// not be read and was replaced (an entry of the platform's trail beside the critical line of <see cref="JwtSigningKey"/>),
-/// a key older than <see cref="JwtOptions.SigningKeyLongestAge"/>, and outside Development a key nobody configured.
+/// a key file older than <see cref="JwtOptions.SigningKeyLongestAge"/>, and outside Development a key nobody configured. A
+/// key in hardware has no file whose age could be told: when to replace it is for the operator's calendar.
 /// </summary>
 /// <param name="services">Gives the key and a scope for the audit entry.</param>
 /// <param name="options">The token options.</param>
@@ -33,15 +34,9 @@ internal sealed partial class JwtKeyMonitor(
         {
             await using var scope = services.CreateAsyncScope();
             var key = scope.ServiceProvider.GetRequiredService<JwtSigningKey>();
-            if (!key.IsConfigured && !environment.IsDevelopment())
+            if (key.FilePath is { } path)
             {
-                LogNotConfigured(logger, key.FilePath);
-            }
-
-            var age = timeProvider.GetUtcNow() - new DateTimeOffset(File.GetLastWriteTimeUtc(key.FilePath), TimeSpan.Zero);
-            if (age > options.Value.SigningKeyLongestAge)
-            {
-                LogOld(logger, key.FilePath, (int)age.TotalDays, (int)options.Value.SigningKeyLongestAge.TotalDays);
+                CheckFile(path, key.IsConfigured);
             }
 
             if (key.ReplacedUnreadable)
@@ -65,7 +60,7 @@ internal sealed partial class JwtKeyMonitor(
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="path">The key file.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Authentication:Jwt:SigningKeyPath is not set: the tokens are signed with the key this server generated in {Path}. Name a key file of your own (docs/DEPLOYMENT.md)")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Authentication:Jwt:SigningKeyPath is not set: the tokens are signed with the key this server generated in {Path}. Name a key file of your own or a key in hardware (docs/DEPLOYMENT.md)")]
     private static partial void LogNotConfigured(ILogger logger, string path);
 
     /// <summary>
@@ -85,4 +80,23 @@ internal sealed partial class JwtKeyMonitor(
     /// <param name="exception">The exception.</param>
     [LoggerMessage(Level = LogLevel.Error, Message = "The check of the JWT signing key failed")]
     private static partial void LogFailed(ILogger logger, Exception exception);
+
+    /// <summary>
+    /// Warns of a file nobody configured and of an old one.
+    /// </summary>
+    /// <param name="path">The key file.</param>
+    /// <param name="isConfigured">Whether the operator named it.</param>
+    private void CheckFile(string path, bool isConfigured)
+    {
+        if (!isConfigured && !environment.IsDevelopment())
+        {
+            LogNotConfigured(logger, path);
+        }
+
+        var age = timeProvider.GetUtcNow() - new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
+        if (age > options.Value.SigningKeyLongestAge)
+        {
+            LogOld(logger, path, (int)age.TotalDays, (int)options.Value.SigningKeyLongestAge.TotalDays);
+        }
+    }
 }

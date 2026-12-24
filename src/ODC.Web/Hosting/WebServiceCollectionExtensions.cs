@@ -69,11 +69,13 @@ internal static class WebServiceCollectionExtensions
             });
 
             // /health/live (the process answers) and /health/ready (the master database, organizations unavailable, the
-            // room for files; a module adds its own checks, tagged HealthCheckTags.Ready).
+            // room for files, a signing key in hardware; a module adds its own checks, tagged HealthCheckTags.Ready).
             services.AddSingleton<ReadinessReport>();
+            services.AddSingleton<JwtKeyHealthCheck>();
             services.AddHealthChecks()
                 .AddCheck<DatabaseHealthCheck>("databases", tags: [HealthCheckTags.Ready])
-                .AddCheck<StorageHealthCheck>("storage", tags: [HealthCheckTags.Ready]);
+                .AddCheck<StorageHealthCheck>("storage", tags: [HealthCheckTags.Ready])
+                .AddCheck<JwtKeyHealthCheck>("jwt-key", tags: [HealthCheckTags.Ready]);
 
             services.AddExceptionHandler<ApiExceptionHandler>();
             services.AddOpenApi(static options =>
