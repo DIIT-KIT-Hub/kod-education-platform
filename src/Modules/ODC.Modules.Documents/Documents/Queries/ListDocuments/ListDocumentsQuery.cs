@@ -74,6 +74,11 @@ public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult
     public Guid? CounterpartyId { get; init; }
 
     /// <summary>
+    /// Gets the case filter: the documents filed into it, the archived ones too (not for guests).
+    /// </summary>
+    public Guid? CaseFileId { get; init; }
+
+    /// <summary>
     /// Gets whether to list only the documents that wait for somebody whose deadline has passed.
     /// </summary>
     public bool? Overdue { get; init; }

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.DocumentTypes.Domain;
@@ -46,7 +47,8 @@ internal sealed class DocumentNumberGenerator(OrganizationDbContext db, TimeProv
         for (var attempt = 1; attempt <= Attempts; attempt++)
         {
             var number = $"{prefix}{NumberTemplates.Write(next)}{suffix}";
-            if (!await db.Documents.AnyAsync(d => d.RegistrationNumber == number, cancellationToken))
+            if (!await db.Documents.AnyAsync(d => d.RegistrationNumber == number, cancellationToken)
+                && !await db.DestroyedDocuments.AnyAsync(d => d.RegistrationNumber == number, cancellationToken))
             {
                 return number;
             }
@@ -98,7 +100,7 @@ internal sealed class DocumentNumberGenerator(OrganizationDbContext db, TimeProv
     }
 
     /// <summary>
-    /// Finds the greatest number of the documents whose numbers have the same text around it.
+    /// Finds the greatest number of the documents, the destroyed ones too, whose numbers have the same text around it.
     /// </summary>
     /// <param name="prefix">The text before it.</param>
     /// <param name="suffix">The text after it.</param>
@@ -111,7 +113,7 @@ internal sealed class DocumentNumberGenerator(OrganizationDbContext db, TimeProv
                 SELECT COALESCE(max(CASE WHEN found.number ~ '^[0-9]{6,18}$' THEN found.number::bigint END), 0) AS "Value"
                 FROM (
                     SELECT substr(registration_number, {{prefix.Length + 1}}, GREATEST(length(registration_number) - {{prefix.Length + suffix.Length}}, 0)) AS number
-                    FROM documents
+                    FROM (SELECT registration_number FROM documents UNION ALL SELECT registration_number FROM destroyed_documents) AS every
                     WHERE starts_with(registration_number, {{prefix}}) AND right(registration_number, {{suffix.Length}}) = {{suffix}}
                 ) AS found
                 """)

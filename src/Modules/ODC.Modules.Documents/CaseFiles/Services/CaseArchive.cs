@@ -94,7 +94,9 @@ internal sealed class CaseArchive(
         var ids = await InOrder(db.Documents.AsNoTracking().Where(d => d.CaseFileId == caseFileId)).Select(static d => d.Id).ToListAsync(cancellationToken);
         List<ArchiveEntryDto> entries = [];
         List<ArchiveDocumentDto> documents = [];
-        await using var zip = await ZipArchive.CreateAsync(output, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, cancellationToken);
+
+        // Not disposed when something fails: the end of the package (its central directory) is written only for a whole one.
+        var zip = await ZipArchive.CreateAsync(output, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, cancellationToken);
         for (var position = 1; position <= ids.Count; position++)
         {
             documents.Add(await WriteDocumentAsync(zip, entries, ids[position - 1], position, cancellationToken));
@@ -116,6 +118,7 @@ internal sealed class CaseArchive(
         // The manifest comes last and names everything before it.
         var manifest = new ArchiveManifestDto(FormatVersion, time.GetUtcNow(), described, documents.Count, [.. entries]);
         await WriteTextAsync(zip, entries, "manifest.json", JsonSerializer.SerializeToUtf8Bytes(manifest, Json), cancellationToken);
+        await zip.DisposeAsync();
     }
 
     /// <summary>

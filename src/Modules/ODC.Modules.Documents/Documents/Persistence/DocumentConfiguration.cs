@@ -4,6 +4,7 @@ using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.DocumentTypes.Persistence;
 using ODC.Modules.Documents.Templates.Domain;
+using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.Modules.Documents.Documents.Persistence;
 

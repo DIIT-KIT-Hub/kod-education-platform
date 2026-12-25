@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Persistence;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Access;
@@ -30,6 +32,11 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
     public const string IndexTakenCode = "casefile_index_taken";
 
     /// <summary>
+    /// The error code of a case with a document whose work is not over.
+    /// </summary>
+    public const string UnfinishedCode = "casefile_unfinished";
+
+    /// <summary>
     /// Gets the Kyiv day.
     /// </summary>
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), KyivTime.Zone).DateTime);
@@ -39,6 +46,14 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
     /// </summary>
     /// <returns>The error.</returns>
     public static Error NotFound() => Error.NotFound(Texts.T("Справу не знайдено."));
+
+    /// <summary>
+    /// The refusal of a case with a document whose work is not over.
+    /// </summary>
+    /// <param name="number">The registration number of the document.</param>
+    /// <returns>The error.</returns>
+    public static Error Unfinished(string number)
+        => Error.Conflict(Texts.T("Роботу з документом {0} ще не завершено. Спершу завершіть її.", number), UnfinishedCode);
 
     /// <summary>
     /// Restricts cases to those of a scope.
@@ -109,6 +124,21 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
             ? null
             : Error.Validation(Texts.T("Оберіть підрозділ своєї організації."));
     }
+
+    /// <summary>
+    /// Finds a document of the cases whose work is not over (the rule of <see cref="Document.CanBeFiled"/>).
+    /// </summary>
+    /// <param name="caseIds">The cases.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Its registration number, or <see langword="null"/>.</returns>
+    public Task<string?> FindUnfinishedAsync(IReadOnlyCollection<Guid> caseIds, CancellationToken cancellationToken)
+        => db.Documents.AsNoTracking()
+            .Where(d => d.CaseFileId != null && caseIds.Contains(d.CaseFileId.Value))
+            .Where(static d => d.Status != DocumentStatus.Signed
+                && d.Status != DocumentStatus.Approved
+                && !(d.Status == DocumentStatus.Archived && (d.ArchivedFrom == DocumentStatus.Signed || d.ArchivedFrom == DocumentStatus.Approved)))
+            .Select(static d => (string?)d.RegistrationNumber)
+            .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>
     /// Records an action on a case.

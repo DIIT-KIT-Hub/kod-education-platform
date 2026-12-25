@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.CaseFiles.Options;
+using ODC.Platform.Modules;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.CaseFiles.Services;

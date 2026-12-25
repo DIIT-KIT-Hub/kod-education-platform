@@ -74,7 +74,7 @@ public sealed class DestructionAct : Entity
     /// <summary>
     /// Gets the number as people write it, <c>2026/3</c>; it is typed to carry the act out.
     /// </summary>
-    public string Name => string.Create(CultureInfo.InvariantCulture, $"{Year}/{Number}");
+    public string Name => NameOf(Year, Number);
 
     /// <summary>
     /// Gets the state.
@@ -185,6 +185,14 @@ public sealed class DestructionAct : Entity
     /// Gets the moment after which the approved act can no longer be carried out.
     /// </summary>
     public DateTimeOffset? ExpiresAt => ApprovedAt?.AddDays(ExecutionDays);
+
+    /// <summary>
+    /// The number of an act as people read and type it.
+    /// </summary>
+    /// <param name="year">The year.</param>
+    /// <param name="number">The number within the year.</param>
+    /// <returns>The number, for example <c>2026/3</c>.</returns>
+    public static string NameOf(int year, int number) => string.Create(CultureInfo.InvariantCulture, $"{year}/{number}");
 
     /// <summary>
     /// The refusal of a second part played by one person.

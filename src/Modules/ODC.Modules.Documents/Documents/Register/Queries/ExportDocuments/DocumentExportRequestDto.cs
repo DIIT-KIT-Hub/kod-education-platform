@@ -27,6 +27,7 @@ namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 /// <param name="CounterpartyId">The counterparty every document must name.</param>
 /// <param name="ShowAnnexes">Whether annexes have rows of their own.</param>
 /// <param name="Content">Whether the search looks into the texts of the files too.</param>
+/// <param name="CaseFileId">The case every document must lie in.</param>
 public sealed record DocumentExportRequestDto(
     [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
     DocumentScope? Scope = null,
@@ -45,7 +46,8 @@ public sealed record DocumentExportRequestDto(
     [Display(Name = "Теги")][MaxLength(DocumentTag.MaxPerDocument)] IReadOnlyList<string>? Tags = null,
     Guid? CounterpartyId = null,
     bool? ShowAnnexes = null,
-    bool? Content = null)
+    bool? Content = null,
+    Guid? CaseFileId = null)
 {
     /// <summary>
     /// The filters and the sorting as the register takes them.
@@ -64,6 +66,7 @@ public sealed record DocumentExportRequestDto(
         UnitId = UnitId,
         ParticipantId = ParticipantId,
         CounterpartyId = CounterpartyId,
+        CaseFileId = CaseFileId,
         Search = Search,
         SortBy = SortBy,
         Descending = Descending,

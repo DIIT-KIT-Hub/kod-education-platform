@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Persistence;
-using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Access;
@@ -101,19 +100,12 @@ internal sealed class DestructionActDesk(OrganizationDbContext db, CaseFileDesk 
             return held;
         }
 
-        var documents = db.Documents.AsNoTracking();
-        var filed = documents.Where(d => d.CaseFileId != null && caseIds.Contains(d.CaseFileId.Value));
-        var unfinished = await filed
-            .Where(static d => d.Status != DocumentStatus.Signed
-                && d.Status != DocumentStatus.Approved
-                && !(d.Status == DocumentStatus.Archived && (d.ArchivedFrom == DocumentStatus.Signed || d.ArchivedFrom == DocumentStatus.Approved)))
-            .Select(static d => d.RegistrationNumber)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (unfinished is not null)
+        if (await desk.FindUnfinishedAsync(caseIds, cancellationToken) is { } unfinished)
         {
-            return Error.Conflict(Texts.T("Роботу з документом {0} ще не завершено, тому його справу не можна знищити.", unfinished), ChangedCode);
+            return CaseFileDesk.Unfinished(unfinished);
         }
 
+        var documents = db.Documents.AsNoTracking();
         var isSplit = await documents.AnyAsync(
             a => a.PackageId != null
                 && documents.Any(m => m.Id == a.PackageId
@@ -124,6 +116,20 @@ internal sealed class DestructionActDesk(OrganizationDbContext db, CaseFileDesk 
             .Where(c => caseIds.Contains(c.Id))
             .AllAsync(c => documents.Count(d => d.CaseFileId == c.Id) == c.DocumentCount, cancellationToken);
         return isSplit || !counted ? Changed() : null;
+    }
+
+    /// <summary>
+    /// Takes the cases out of an act that was refused or cancelled, so another act may name them (saved by the caller).
+    /// </summary>
+    /// <param name="act">The act with its cases.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when the cases are changed.</returns>
+    public async Task FreeCasesAsync(DestructionAct act, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(act);
+        var ids = act.Cases.Select(static c => c.CaseFileId).ToList();
+        var cases = await db.CaseFiles.Where(c => ids.Contains(c.Id)).ToListAsync(cancellationToken);
+        cases.ForEach(c => c.TakeOut(act.Id));
     }
 
     /// <summary>

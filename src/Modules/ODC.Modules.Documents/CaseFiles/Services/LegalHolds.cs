@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Dtos;
 using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.Documents.Persistence;
