@@ -73,6 +73,18 @@ describe("saved routes", () => {
         expect(signatureToSave(signatureFor(pades, false), false, route)).toEqual(pades);
     });
 
+    it("keeps a route for recipients in the EU one for files of any type", () => {
+        const abroad: SignatureProfileDto = { ...pades, level: "B-LTA", international: true };
+        expect(signatureFor(abroad, true)).toBe(abroad);
+        expect(signatureFor(abroad, false)).toEqual({ format: "AsicE", packaging: "Enveloped", level: "B-LTA", international: true });
+        // The format is the usual one of a PDF, but the choice is not.
+        expect(signatureToSave({ ...pades, international: true }, true, null)).toEqual({ ...pades, international: true });
+
+        const route = makeRoute({ signature: { ...pades, international: true } });
+        expect(followsRoute(route, stagesOf(route), { ...pades, international: true }, true)).toBe(true);
+        expect(followsRoute(route, stagesOf(route), pades, true)).toBe(false);
+    });
+
     it("notices every difference between a form and its route", () => {
         const route = makeRoute({ stages: inTurn(makeRouteMember("a", "Коваль Ірина"), makeRouteMember("b", "Шевчук Петро")) });
         const stages = stagesOf(route);

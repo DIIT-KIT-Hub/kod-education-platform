@@ -192,6 +192,7 @@ function savedRouteBody(form: SavedRouteForm) {
         signatureFormat: form.signature?.format ?? null,
         signaturePackaging: form.signature?.packaging ?? null,
         signatureLevel: form.signature?.level ?? null,
+        signatureInternational: form.signature?.international ?? false,
         stages: stagesBody(form.stages),
     };
 }
@@ -248,6 +249,7 @@ function documentFields(form: DocumentForm) {
         signatureFormat: form.signature.format,
         signaturePackaging: form.signature.packaging,
         signatureLevel: form.signature.level,
+        signatureInternational: form.signature.international ?? false,
         submit: form.submit,
     };
 }

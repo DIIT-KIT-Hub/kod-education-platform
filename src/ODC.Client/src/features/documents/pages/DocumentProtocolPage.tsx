@@ -62,6 +62,7 @@ function Protocol({ documentId, protocol }: { readonly documentId: string; reado
                     [t`Реєстраційний номер`, protocol.registrationNumber],
                     [t`Назва`, protocol.title],
                     [t`Додаток до документа №`, protocol.mainDocumentNumber],
+                    [t`Профіль`, protocol.international ? t`для ЄС` : null],
                     [t`Файл`, protocol.file.fileName],
                     [t`Розмір файлу`, formatFileSize(protocol.file.size)],
                     ["SHA-256", protocol.file.sha256, true],

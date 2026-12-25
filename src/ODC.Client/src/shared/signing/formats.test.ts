@@ -5,6 +5,7 @@ import {
     availableFormats,
     breaksChain,
     defaultLevel,
+    defaultRouteFormat,
     effectivePackaging,
     formats,
     isXmlFile,
@@ -160,6 +161,13 @@ describe("the chain of a route", () => {
         ).toBe(true);
     });
 
+    it("annuls them when the document begins to go to the EU, and keeps them afterwards", () => {
+        const usual = { format: "PAdES", packaging: "Enveloped", level: "B-LT" } as const;
+        expect(breaksChain(usual, { ...usual, international: true })).toBe(true);
+        expect(breaksChain({ ...usual, international: true }, { ...usual, level: "B-LTA", international: true })).toBe(false);
+        expect(breaksChain({ ...usual, international: true }, usual)).toBe(false);
+    });
+
     it("keeps them for another level of the same kind", () => {
         expect(
             breaksChain({ format: "CAdES", packaging: "Detached", level: "XL" }, { format: "CAdES", packaging: "Detached", level: "T" }),
@@ -176,6 +184,21 @@ describe("the chain of a route", () => {
                 { format: "PAdES", packaging: "Enveloped", level: "B-LTA" },
             ),
         ).toBe(false);
+    });
+});
+
+describe("a route for recipients in the EU", () => {
+    it("takes PAdES and ASiC-E alone, whatever the route had", () => {
+        expect(routeFormats(true, "XAdES", true)).toEqual(["PAdES", "AsicE"]);
+        expect(routeFormats(false, "CAdES", true)).toEqual(["AsicE"]);
+        expect([defaultRouteFormat(true, true), defaultRouteFormat(false, true), defaultRouteFormat(false)]).toEqual(["PAdES", "AsicE", "CAdES"]);
+    });
+
+    it("takes only the levels with the data for long-term validation", () => {
+        expect(levelsOf("PAdES", "B-LT", true).map((item) => item.id)).toEqual(["B-LTA", "B-LT"]);
+        expect(asLevel("AsicE", "B-LTA", true)).toBe("B-LTA");
+        expect(asLevel("AsicE", "XL-CSK", true)).toBe("B-LT");
+        expect(asLevel("PAdES", "B-T", true)).toBe("B-LT");
     });
 });
 

@@ -52,10 +52,10 @@ export function SigningReview({ documents, agreed, onAgree, onRemove }: SigningR
     /**
      * Names the signature of a route.
      * @param signature The signature.
-     * @returns The format, its level and, for CAdES, where the signature is kept.
+     * @returns The format, its level, for CAdES where the signature is kept, and whether it is for recipients in the EU.
      */
-    function describeSignature({ format, packaging, level }: SignatureProfileDto): string {
-        const name = signatureName(format, level);
+    function describeSignature({ format, packaging, level, international }: SignatureProfileDto): string {
+        const name = signatureName(format, level) + (international ? ` · ${t`для ЄС`}` : "");
         return format === "CAdES" ? `${name} · ${t(packagingNames[packaging])}` : name;
     }
 

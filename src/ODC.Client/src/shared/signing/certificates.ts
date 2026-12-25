@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { keyUsage, type KeyCertificate, type KeyType } from "./client";
+import { keyUsage, type KeyCertificate, type KeyOwner, type KeyType } from "./client";
 
 /**
  * The name of a key type as Дія writes it: «ДСТУ 4145», «RSA», «ECDSA».
@@ -55,6 +55,18 @@ export function usageLabels(usage: number, keyType: KeyType | null | undefined):
 export function certificateFileName(certificate: Pick<KeyCertificate, "serial">): string {
     const serial = certificate.serial.replace(/[^0-9A-Za-z]/g, "");
     return `EU-${serial || "certificate"}.cer`;
+}
+
+/**
+ * The certificate a key signs with for recipients in the EU: the first ECDSA or RSA one for signatures. A key without one
+ * signs by the national algorithm alone, which European software does not read, and the server refuses such a signature.
+ * @param owner The owner of the key read.
+ * @returns The certificate, or null when the key has none.
+ */
+export function internationalCertificate(owner: KeyOwner): KeyCertificate | null {
+    const suits = ({ keyType, usage }: KeyCertificate) =>
+        (keyType === "ECDSA" || keyType === "RSA") && (usage & keyUsage.digitalSignature) !== 0;
+    return owner.certificates?.find(suits) ?? null;
 }
 
 /**

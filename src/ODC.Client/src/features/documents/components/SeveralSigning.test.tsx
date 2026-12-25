@@ -20,6 +20,7 @@ const profiles: Record<string, Schemas["SignatureProfileDto"]> = {
     d1: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
     d2: { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
     d3: { format: "AsicE", packaging: "Enveloped", level: "XL-CSK" },
+    d4: { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: true },
 };
 
 /**
@@ -335,6 +336,16 @@ describe("SeveralSigning", () => {
         unmount();
 
         expect(signingCommands().slice(-2)).toEqual(["reset", "dispose"]);
+        expect(sent).toEqual([]);
+    });
+
+    it("signs nothing with a national key while a document for recipients in the EU is in the list", async () => {
+        const { user } = show("d1", "d4");
+        expect(await screen.findByText(/d4\.pdf · PAdES-B-LT · для ЄС/)).toBeInTheDocument();
+        await readKey(user);
+
+        expect(screen.getByText(/Серед обраних документів є призначені для отримувачів у ЄС/)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Підписати" })).toBeDisabled();
         expect(sent).toEqual([]);
     });
 
