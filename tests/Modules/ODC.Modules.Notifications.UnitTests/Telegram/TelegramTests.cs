@@ -2,7 +2,6 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Notifications.Delivery.Domain;
-using ODC.Modules.Notifications.Delivery.Persistence;
 using ODC.Modules.Notifications.Telegram.Commands.CreateTelegramInvitation;
 using ODC.Modules.Notifications.Telegram.Commands.UnlinkTelegram;
 using ODC.Modules.Notifications.Telegram.Options;

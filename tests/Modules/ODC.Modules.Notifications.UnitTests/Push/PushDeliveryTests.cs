@@ -1,7 +1,6 @@
 using System.Buffers.Text;
 using System.Net;
 using System.Text.Json;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Notifications.Delivery.Domain;
 using ODC.Modules.Notifications.Delivery.Persistence;

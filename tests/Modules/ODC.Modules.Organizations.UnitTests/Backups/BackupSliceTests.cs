@@ -110,13 +110,13 @@ public sealed class BackupSliceTests : IClassFixture<PostgresDatabase>, IDisposa
         }
 
         var admin = As(_world.Admin);
-        var all = (await admin.SendAsync(new ListBackupsQuery())).Value;
+        var all = (await admin.SendAsync(new ListBackupsQuery())).Ok();
         Assert.Equal([_world.B.Id, null], all.Items.Select(static r => r.OrganizationId));
         Assert.Equal(_world.Admin.FullName, all.Items[1].RequestedBy);
-        Assert.Equal("platform-1", Assert.Single((await admin.SendAsync(new ListBackupsQuery { Platform = true })).Value.Items).Folder);
-        Assert.Equal("disk full", Assert.Single((await admin.SendAsync(new ListBackupsQuery { OrganizationId = _world.B.Id })).Value.Items).Problem);
+        Assert.Equal("platform-1", Assert.Single((await admin.SendAsync(new ListBackupsQuery { Platform = true })).Ok().Items).Folder);
+        Assert.Equal("disk full", Assert.Single((await admin.SendAsync(new ListBackupsQuery { OrganizationId = _world.B.Id })).Ok().Items).Problem);
 
-        var status = (await admin.SendAsync(new GetBackupStatusQuery())).Value;
+        var status = (await admin.SendAsync(new GetBackupStatusQuery())).Ok();
         Assert.Equal((false, 36), (status.ScheduleEnabled, status.WarnAfterHours));
         Assert.Null(status.Targets[0].OrganizationId);
         Assert.False(status.Targets[0].NeedsAttention);

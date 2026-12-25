@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Commands.AddAnnex;
 using ODC.Modules.Documents.Documents.Packages.Commands.RemoveAnnex;
 using ODC.Modules.Documents.Documents.Packages.Commands.ReorderAnnexes;
