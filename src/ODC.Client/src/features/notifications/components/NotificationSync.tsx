@@ -5,6 +5,7 @@ import { useLocation } from "react-router";
 import type { NotificationDto } from "@/shared/api/schema";
 import { renewPush } from "@/shared/push/pushDevice";
 import { useLiveEvent } from "@/shared/realtime/live";
+import { useAuthContext } from "@/shared/session/session";
 import { toast } from "@/shared/ui/Toast";
 import { applyUnreadCount, notificationKeys, unreadCountQuery } from "@/features/notifications/api/notificationsApi";
 import { notificationTitle } from "@/features/notifications/lib/display";
@@ -19,6 +20,21 @@ export function NotificationSync() {
     const { i18n } = useLingui();
     const queryClient = useQueryClient();
     const { pathname } = useLocation();
+    const several = useAuthContext().organizations.length > 1;
+
+    /**
+     * Applies a new unread count.
+     * @param unreadCount The count the server tells.
+     */
+    function onChanged(unreadCount: number): void {
+        if (several) {
+            // Some changes (a document signed by others, a deleted chat) tell the count of their own organization only.
+            void queryClient.invalidateQueries({ queryKey: unreadCountQuery.queryKey });
+            void queryClient.invalidateQueries({ queryKey: notificationKeys.lists });
+        } else {
+            applyUnreadCount(queryClient, unreadCount);
+        }
+    }
 
     /**
      * Applies a new notification.
@@ -27,11 +43,15 @@ export function NotificationSync() {
     function onReceived(notification: NotificationDto): void {
         // The count it carries is that of its own organization: the badge counts every organization of the user.
         void queryClient.invalidateQueries({ queryKey: unreadCountQuery.queryKey });
+        void queryClient.invalidateQueries({ queryKey: notificationKeys.lists });
         if (notification.kind.startsWith("Ticket")) {
             void queryClient.invalidateQueries({ queryKey: ["tickets"] });
-        } else if (notification.kind.startsWith("Document") || notification.kind.startsWith("Resolution")) {
+        } else if (/^(Document|Resolution|Acquaintance|Contract)/.test(notification.kind)) {
             void queryClient.invalidateQueries({ queryKey: ["documents"] });
             void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            if (notification.kind.startsWith("Contract")) {
+                void queryClient.invalidateQueries({ queryKey: ["contracts"] });
+            }
         } else if (notification.kind.startsWith("Appeal")) {
             void queryClient.invalidateQueries({ queryKey: ["appeals"] });
         }
@@ -43,7 +63,7 @@ export function NotificationSync() {
     }
 
     useLiveEvent("NotificationReceived", onReceived, () => void queryClient.invalidateQueries({ queryKey: notificationKeys.all }));
-    useLiveEvent("NotificationsChanged", (unreadCount: number) => applyUnreadCount(queryClient, unreadCount));
+    useLiveEvent("NotificationsChanged", onChanged);
 
     // A sign-in that ended by itself took the notifications of this browser with it: they come back with the person.
     useEffect(() => void renewPush(), []);

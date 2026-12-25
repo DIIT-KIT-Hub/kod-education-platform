@@ -244,12 +244,15 @@ describe("NotificationSync", () => {
         const { queryClient } = renderPage(<NotificationSync />, { path: "/" });
         queryClient.setQueryData(notificationKeys.unread, 6);
         queryClient.setQueryData(["tickets", "mine"], "stale");
+        const list = notificationKeys.list({ page: 1, pageSize: 20, unreadOnly: false });
+        queryClient.setQueryData(list, "stale");
 
         // The count of the event is that of its own organization: the badge counts all of them, so it is read again.
         emitLive("NotificationReceived", makeNotification({ kind: "TicketReply", subject: "Запит № 5", link: "/requests/t-5" }), 7);
 
         expect(queryClient.getQueryState(notificationKeys.unread)?.isInvalidated).toBe(true);
         expect(queryClient.getQueryState(["tickets", "mine"])?.isInvalidated).toBe(true);
+        expect(queryClient.getQueryState(list)?.isInvalidated).toBe(true);
         expect(await screen.findByText("Нова відповідь у зверненні: Запит № 5")).toBeInTheDocument();
     });
 
@@ -271,6 +274,22 @@ describe("NotificationSync", () => {
         emitLive("NotificationReceived", makeNotification({ link: "/documents/doc-1#route" }), 2);
 
         expect(screen.queryByText(/Наказ № 12/)).not.toBeInTheDocument();
+    });
+
+    it("reads the count again for a person of several organizations: the one told may be of a single one", async () => {
+        const { queryClient } = renderPage(<NotificationSync />, { path: "/" });
+        queryClient.setQueryData(authContextQuery.queryKey, {
+            ...makeAuthContext(),
+            organizations: [makeOrganization(), makeOrganization({ id: "f", code: "FUND" })],
+        });
+        // The component renders with the new context a moment later.
+        await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+        queryClient.setQueryData(notificationKeys.unread, 6);
+
+        emitLive("NotificationsChanged", 1);
+
+        expect(queryClient.getQueryData(notificationKeys.unread)).toBe(6);
+        expect(queryClient.getQueryState(notificationKeys.unread)?.isInvalidated).toBe(true);
     });
 
     it("applies a changed unread count and reloads everything after a reconnect", () => {
