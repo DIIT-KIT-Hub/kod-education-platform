@@ -5,4 +5,5 @@ namespace ODC.Modules.Identity.Profile.Queries.ListSignInLinks;
 /// </summary>
 /// <param name="Provider">The provider's name in the links, which names the link in its address.</param>
 /// <param name="Name">The name people see.</param>
-public sealed record SignInLinkDto(string Provider, string Name);
+/// <param name="IsDirectory">Whether it is a directory: the person's password is changed there, not in the cabinet.</param>
+public sealed record SignInLinkDto(string Provider, string Name, bool IsDirectory);

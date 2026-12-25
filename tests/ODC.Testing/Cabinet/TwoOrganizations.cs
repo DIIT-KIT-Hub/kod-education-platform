@@ -13,6 +13,7 @@ using ODC.Modules.Documents.Documents.Contracts.Options;
 using ODC.Modules.Documents.Documents.External.Options;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Signing.Options;
+using ODC.Modules.Identity.Auth.Ldap.Services;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Modules.Notifications.Push.Options;
@@ -316,6 +317,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<IDataProtectionProvider, EphemeralDataProtectionProvider>();
         services.AddSingleton(Options.Create(new ContractOptions()));
         services.AddSingleton<AccountAddresses>();
+        services.AddSingleton<DirectoryAccounts>();
         services.AddSingleton<SignInStandings>();
         services.AddSingleton<AccountSaves>();
         services.AddSingleton<Microsoft.AspNetCore.Identity.ILookupNormalizer, EmailLookupNormalizer>();

@@ -1,3 +1,4 @@
+using ODC.Modules.Identity.Auth.Ldap.Domain;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Results;
@@ -15,6 +16,14 @@ namespace ODC.Modules.Identity.Auth.Sso.Commands.CreateSignInProvider;
 /// <param name="ClientSecret">The secret the provider gave the cabinet.</param>
 /// <param name="Domains">The e-mail domains.</param>
 /// <param name="IsEnabled">Whether people sign in with it.</param>
+/// <param name="Directory">What a directory has besides; without it an OpenID Connect provider is set up.</param>
 [RequirePermission(Permissions.Administration.AllOrganizations)]
 [RequiresStepUp]
-public sealed record CreateSignInProviderCommand(string Name, string Issuer, string ClientId, string? ClientSecret, IReadOnlyList<string> Domains, bool IsEnabled) : ICommand<Result<Guid>>;
+public sealed record CreateSignInProviderCommand(
+    string Name,
+    string Issuer,
+    string ClientId,
+    string? ClientSecret,
+    IReadOnlyList<string> Domains,
+    bool IsEnabled,
+    DirectorySettings? Directory = null) : ICommand<Result<Guid>>;

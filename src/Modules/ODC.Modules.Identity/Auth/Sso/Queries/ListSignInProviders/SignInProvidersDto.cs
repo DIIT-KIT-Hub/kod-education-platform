@@ -8,4 +8,5 @@ namespace ODC.Modules.Identity.Auth.Sso.Queries.ListSignInProviders;
 /// <param name="RedirectUri">The address to register at every provider.</param>
 /// <param name="Limit">The most providers the cabinet has.</param>
 /// <param name="Items">The providers by their names.</param>
-public sealed record SignInProvidersDto(string RedirectUri, int Limit, IReadOnlyList<SignInProviderDto> Items);
+/// <param name="DirectoryHosts">The directories the operator lets the server connect to; without any, directories are off.</param>
+public sealed record SignInProvidersDto(string RedirectUri, int Limit, IReadOnlyList<SignInProviderDto> Items, IReadOnlyList<string> DirectoryHosts);

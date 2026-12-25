@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using ODC.Modules.Identity.Auth.Ldap.Options;
 using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Modules.Identity.Auth.Sso.Dtos;
 using ODC.Modules.Identity.Auth.Sso.Persistence;
@@ -13,7 +15,8 @@ namespace ODC.Modules.Identity.Auth.Sso.Queries.ListSignInProviders;
 /// </summary>
 /// <param name="db">The master database.</param>
 /// <param name="providers">What the slices of the providers share.</param>
-internal sealed class ListSignInProvidersHandler(MasterDbContext db, SignInProviders providers) : IRequestHandler<ListSignInProvidersQuery, SignInProvidersDto>
+/// <param name="directories">The settings of the directories.</param>
+internal sealed class ListSignInProvidersHandler(MasterDbContext db, SignInProviders providers, IOptions<LdapOptions> directories) : IRequestHandler<ListSignInProvidersQuery, SignInProvidersDto>
 {
     /// <inheritdoc />
     public async Task<SignInProvidersDto> HandleAsync(ListSignInProvidersQuery request, CancellationToken cancellationToken)
@@ -33,7 +36,10 @@ internal sealed class ListSignInProvidersHandler(MasterDbContext db, SignInProvi
             p.Domains.Select(static d => d.Domain).Order(StringComparer.Ordinal).ToList(),
             p.IsEnabled,
             linked.GetValueOrDefault(p.LoginProvider),
-            p.CreatedAt));
-        return new SignInProvidersDto(providers.RedirectUri, IdentityProvider.MaxProviders, items);
+            p.CreatedAt,
+            p.Kind,
+            p.BaseDn,
+            p.MailAttribute));
+        return new SignInProvidersDto(providers.RedirectUri, IdentityProvider.MaxProviders, items, directories.Value.AllowedHosts);
     }
 }

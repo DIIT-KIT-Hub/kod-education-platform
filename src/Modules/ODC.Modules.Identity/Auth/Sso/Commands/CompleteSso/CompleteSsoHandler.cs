@@ -66,7 +66,7 @@ internal sealed partial class CompleteSsoHandler(
 
         var provider = await db.IdentityProviders.AsNoTracking()
             .Include(static p => p.Domains)
-            .FirstOrDefaultAsync(p => p.Id == ceremony.ProviderId && p.IsEnabled, cancellationToken);
+            .FirstOrDefaultAsync(p => p.Id == ceremony.ProviderId && p.IsEnabled && p.Kind == IdentityProviderKind.OpenIdConnect, cancellationToken);
         if (provider is null)
         {
             return Refuse(SsoRefusal.Failed, "provider", ceremony);
@@ -107,7 +107,7 @@ internal sealed partial class CompleteSsoHandler(
     /// <returns>The page to go on with.</returns>
     private async Task<string> ExchangeAsync(IdentityProvider provider, SsoMetadata metadata, string code, SsoCeremony ceremony, CancellationToken cancellationToken)
     {
-        if (secrets.Read(provider.Id, provider.Secret) is not { } secret)
+        if (secrets.Read(provider) is not { } secret)
         {
             return Refuse(SsoRefusal.Unavailable, "secret", ceremony);
         }

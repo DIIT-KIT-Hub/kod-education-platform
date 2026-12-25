@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Modules.Identity.Auth.Sso.Persistence;
 using ODC.Modules.Identity.Auth.Sso.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -24,7 +25,8 @@ internal sealed class StartSsoHandler(MasterDbContext db, SsoDirectory directory
     public async Task<Result<SsoStartDto>> HandleAsync(StartSsoCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var provider = await db.IdentityProviders.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.ProviderId && p.IsEnabled, cancellationToken);
+        var provider = await db.IdentityProviders.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == request.ProviderId && p.IsEnabled && p.Kind == IdentityProviderKind.OpenIdConnect, cancellationToken);
         if (provider is null)
         {
             return Error.NotFound();

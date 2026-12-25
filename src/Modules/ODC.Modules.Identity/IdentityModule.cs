@@ -7,6 +7,8 @@ using ODC.Modules.Identity.Auth.Activation.Endpoints;
 using ODC.Modules.Identity.Auth.Activation.Options;
 using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Endpoints;
+using ODC.Modules.Identity.Auth.Ldap.Options;
+using ODC.Modules.Identity.Auth.Ldap.Services;
 using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Auth.Sso.Domain;
@@ -63,6 +65,7 @@ public sealed class IdentityModule : IModule
         services.AddScoped<IActivationRequests, ActivationRequests>();
         services.AddHostedService<ActivationCleanupService>();
         AddSso(services);
+        AddLdap(services);
 
         // Activation codes: per address the database limits them; per client the host's general limits stop sweeps over many
         // addresses, the client first and the wider networks of an IPv6 one after it. The policy only marks the endpoint for
@@ -84,6 +87,22 @@ public sealed class IdentityModule : IModule
         endpoints.MapSso();
         endpoints.MapSignInProviders();
         endpoints.MapSignInLinks();
+    }
+
+    /// <summary>
+    /// Registers the sign-in with the password of an organization's directory (off until the operator names a host).
+    /// </summary>
+    /// <param name="services">The services.</param>
+    private static void AddLdap(IServiceCollection services)
+    {
+        services.AddOptions<LdapOptions>().BindConfiguration(LdapOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<LdapOptions>, LdapSettings>();
+        services.AddSingleton<LdapTrust>();
+        services.AddSingleton<LdapLane>();
+        services.AddSingleton<ILdapClient, LdapClient>();
+        services.AddScoped<DirectoryAccounts>();
+        services.AddScoped<DirectorySignIn>();
+        services.AddScoped<DirectoryProbe>();
     }
 
     /// <summary>

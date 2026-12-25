@@ -1,3 +1,4 @@
+using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Modules.Identity.Auth.Sso.Persistence;
 using ODC.Modules.Identity.Auth.Sso.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -29,7 +30,7 @@ internal sealed class DeleteSignInProviderHandler(MasterDbContext db, SignInProv
 
                 var unlinked = await providers.UnlinkAsync(provider, all: true, ct);
                 db.IdentityProviders.Remove(provider);
-                await providers.SaveAsync(provider, AuditActions.SsoProviderDeleted, unlinked, ct);
+                await providers.SaveAsync(provider, provider.Kind == IdentityProviderKind.Directory ? AuditActions.LdapProviderDeleted : AuditActions.SsoProviderDeleted, unlinked, ct);
                 return provider.Id;
             },
             cancellationToken));

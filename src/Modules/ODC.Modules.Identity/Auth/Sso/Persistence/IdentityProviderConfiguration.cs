@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ODC.Modules.Identity.Auth.Ldap.Domain;
 using ODC.Modules.Identity.Auth.Sso.Domain;
 
 namespace ODC.Modules.Identity.Auth.Sso.Persistence;
@@ -19,10 +20,18 @@ internal sealed class IdentityProviderConfiguration : IEntityTypeConfiguration<I
     /// </summary>
     public const string DomainIndex = "ix_identity_provider_domains_domain";
 
+    /// <summary>
+    /// The address and the settings each kind has: a directory is never asked without TLS (<c>ldap://</c> turns it on first).
+    /// </summary>
+    private const string AddressCheck = "(kind = 'OpenIdConnect' AND issuer LIKE 'https://%' AND base_dn IS NULL AND mail_attribute IS NULL) "
+        + "OR (kind = 'Directory' AND (issuer LIKE 'ldaps://%' OR issuer LIKE 'ldap://%') AND base_dn IS NOT NULL AND mail_attribute IS NOT NULL)";
+
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<IdentityProvider> builder)
     {
-        builder.ToTable("identity_providers", static table => table.HasCheckConstraint("ck_identity_providers_issuer", "issuer LIKE 'https://%'"));
+        builder.ToTable("identity_providers", static table => table.HasCheckConstraint("ck_identity_providers_issuer", AddressCheck));
+        builder.Property(static p => p.Kind).HasDefaultValue(IdentityProviderKind.OpenIdConnect);
+        builder.Property(static p => p.BaseDn).HasMaxLength(DirectorySettings.BaseDnMaxLength);
         builder.Property(static p => p.Name).HasMaxLength(IdentityProvider.NameMaxLength).HasColumnType("citext");
         builder.Property(static p => p.Issuer).HasMaxLength(ProviderAddress.MaxLength);
         builder.Property(static p => p.ClientIdentifier).HasMaxLength(IdentityProvider.ClientIdMaxLength);
