@@ -4,6 +4,7 @@ import { FileInput, FileSearch, Files, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ImportReportDto } from "@/shared/api/schema";
+import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button, ButtonLink } from "@/shared/ui/Button";
@@ -42,6 +43,9 @@ export function ImportDocumentsPage() {
     const locked = running !== null || done;
     const accepted = report?.accepted ?? 0;
     const refused = report?.refused ?? 0;
+
+    // The files and what was typed about them live only on this page until they are imported.
+    useUnsavedChanges(() => items.length > 0 && !done);
 
     // The verdicts are what the person has to read next.
     useEffect(() => {
