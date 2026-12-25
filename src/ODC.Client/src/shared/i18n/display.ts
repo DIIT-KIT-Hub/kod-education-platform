@@ -342,6 +342,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.type-created": msg({ message: "Вид документа додано", context: "audit" }),
     "documents.type-updated": msg({ message: "Вид документа змінено", context: "audit" }),
     "documents.type-deleted": msg({ message: "Вид документа видалено", context: "audit" }),
+    "documents.pack-installed": msg({ message: "Набір видів документів додано", context: "audit" }),
     "counterparties.created": msg({ message: "Контрагента додано", context: "audit" }),
     "counterparties.updated": msg({ message: "Контрагента змінено", context: "audit" }),
     "counterparties.deactivated": msg({ message: "Контрагента зроблено неактивним", context: "audit" }),

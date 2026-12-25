@@ -33,6 +33,9 @@ using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Endpoints;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Modules.Documents.Home.Endpoints;
+using ODC.Modules.Documents.Packs.Domain;
+using ODC.Modules.Documents.Packs.Endpoints;
+using ODC.Modules.Documents.Packs.Services;
 using ODC.Modules.Documents.PublicApi;
 using ODC.Modules.Documents.SavedRoutes.Domain;
 using ODC.Modules.Documents.SavedRoutes.Endpoints;
@@ -69,7 +72,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate),
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate), typeof(InstalledDocumentPack),
         typeof(AcquaintanceRound), typeof(AcquaintanceSource), typeof(AcquaintanceEntry), typeof(AcquaintanceSignature), typeof(AcquaintanceNotice)],
         static builder =>
         {
@@ -220,6 +223,7 @@ public sealed class DocumentsModule : IModule
         services.AddSubstitution();
         services.AddDocumentSearch();
         services.AddDocumentTemplates();
+        services.AddDocumentPacks();
         services.AddComposition();
         services.AddAcquaintance();
     }
@@ -244,6 +248,7 @@ public sealed class DocumentsModule : IModule
         endpoints.MapSignerGroups();
         endpoints.MapDocumentSearch();
         endpoints.MapDocumentTemplates();
+        endpoints.MapDocumentPacks();
         endpoints.MapComposition();
         endpoints.MapAcquaintance();
     }

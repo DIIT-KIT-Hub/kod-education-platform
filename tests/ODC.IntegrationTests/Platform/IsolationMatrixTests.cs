@@ -147,6 +147,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     {
         ["/api/v1/roles/{id}"] = "the role catalog is shared by every organization (roles.manage, cabinet-wide)",
         ["/api/v1/unit-types/{id}"] = "the catalog of unit types is shared by every organization",
+        ["/api/v1/document-packs/{id}"] = "the packs are the cabinet's own, the same for every organization; what is installed is read in the request's database (DocumentPackTests)",
+        ["/api/v1/document-packs/{id}/installation"] = "the packs are the cabinet's own, and an installation writes only into the request's database (DocumentPackTests)",
         ["/api/v1/news/{slug}"] = CabinetNews,
         ["/api/v1/news/{id}"] = CabinetNews,
         ["/api/v1/news/{id}/cover"] = CabinetNews,
