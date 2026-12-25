@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Button } from "./Button";
 import styles from "./Dialog.module.css";
+import { modalsChanged } from "./Toast";
 
 /**
  * Props of {@link Dialog}.
@@ -62,13 +63,19 @@ export function Dialog({ open, onClose, title, children, actions, wide, full, de
         } else if (!open && dialog.open) {
             dialog.close();
         }
+
+        // The notifications stand inside the modal dialog on top: outside it their buttons would be inert.
+        modalsChanged();
     }, [open]);
 
     // Most dialogs are taken out of the page while still open. Closed before that, the dialog gives the focus back to where it
     // was; the browser does not do it for one that is only removed, and the keyboard would start from the top of the page.
     useLayoutEffect(() => {
         const dialog = ref.current;
-        return () => dialog?.close();
+        return () => {
+            dialog?.close();
+            modalsChanged();
+        };
     }, []);
 
     return (

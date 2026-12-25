@@ -86,6 +86,56 @@ describe("toast", () => {
         });
         expect(screen.getAllByText("Немає з'єднання")).toHaveLength(1);
     });
+
+    it("stays while the pointer is on the notifications and leaves a moment after it went", () => {
+        vi.useFakeTimers();
+        renderPage(<p>page</p>);
+
+        act(() => {
+            toast("Збережено");
+        });
+        act(() => {
+            vi.advanceTimersByTime(4000);
+        });
+        const region = screen.getByText("Збережено").closest("[popover]") as HTMLElement;
+        fireEvent.pointerEnter(region);
+        act(() => {
+            vi.advanceTimersByTime(20_000);
+        });
+        expect(screen.getByText("Збережено")).toBeInTheDocument();
+
+        // Half a second was left: the reader gets a moment more.
+        fireEvent.pointerLeave(region);
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+        expect(screen.getByText("Збережено")).toBeInTheDocument();
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+        expect(screen.queryByText("Збережено")).not.toBeInTheDocument();
+    });
+
+    it("stays while the focus is on its button", () => {
+        vi.useFakeTimers();
+        renderPage(<p>page</p>);
+
+        act(() => {
+            toast("Не вдалося зберегти", { tone: "error" });
+        });
+        const close = screen.getByRole("button", { name: "Закрити" });
+        act(() => close.focus());
+        act(() => {
+            vi.advanceTimersByTime(30_000);
+        });
+        expect(screen.getByText("Не вдалося зберегти")).toBeInTheDocument();
+
+        act(() => close.blur());
+        act(() => {
+            vi.advanceTimersByTime(8000);
+        });
+        expect(screen.queryByText("Не вдалося зберегти")).not.toBeInTheDocument();
+    });
 });
 
 describe("confirm", () => {
