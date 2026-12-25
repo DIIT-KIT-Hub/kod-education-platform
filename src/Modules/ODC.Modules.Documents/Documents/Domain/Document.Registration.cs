@@ -32,12 +32,35 @@ public sealed partial class Document
     public bool AwaitsRegistration => RegistrationNumber is null && !IsAnnex && Status is DocumentStatus.Signed or DocumentStatus.Approved;
 
     /// <summary>
+    /// Gets a value indicating whether a journal may still take the document (<see cref="EnsureRegistrable"/>).
+    /// </summary>
+    public bool MayBeRegistered => !IsAnnex && !IsRegistered && Status != DocumentStatus.Archived && !IsNumberPrinted;
+
+    /// <summary>
+    /// Gets a value indicating whether the file the cabinet made prints the number and may not be made anew any more.
+    /// </summary>
+    private bool IsNumberPrinted => IsComposed && RegistrationNumber is not null && Status is not (DocumentStatus.Draft or DocumentStatus.Rejected);
+
+    /// <summary>
     /// Marks a new document as received from a correspondent.
     /// </summary>
     internal void MarkIncoming()
     {
         EnsureEditable();
         Flow = DocumentFlow.Incoming;
+    }
+
+    /// <summary>
+    /// Gives a document no journal holds yet the flow of the journal its type is registered in; one that was received stays
+    /// incoming.
+    /// </summary>
+    /// <param name="flow">The flow.</param>
+    internal void FollowType(DocumentFlow flow)
+    {
+        if (!IsRegistered && Flow != DocumentFlow.Incoming)
+        {
+            Flow = flow;
+        }
     }
 
     /// <summary>
@@ -88,7 +111,7 @@ public sealed partial class Document
             throw new DomainException(Texts.T("Цей журнал веде документи іншого напряму. Оберіть інший журнал."));
         }
 
-        if (IsComposed && RegistrationNumber is not null && Status is not (DocumentStatus.Draft or DocumentStatus.Rejected))
+        if (IsNumberPrinted)
         {
             throw new DomainException(Texts.T("Номер цього документа вже надруковано в його файлі, тому змінити його реєстрацією не можна."));
         }

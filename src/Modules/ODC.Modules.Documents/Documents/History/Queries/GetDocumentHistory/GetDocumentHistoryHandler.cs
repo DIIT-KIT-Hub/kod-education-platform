@@ -5,6 +5,7 @@ using ODC.Modules.Documents.Documents.History.Dtos;
 using ODC.Modules.Documents.Documents.History.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Registration.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
@@ -69,7 +70,8 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
             .OrderByDescending(static c => c.ChangedAt)
             .Take(MaxEntries)
             .ToListAsync(cancellationToken);
-        var events = HistoryTimeline.Of(document, [.. entries.Take(MaxEntries)], reading.Since, deadlines);
+        var registration = await db.DocumentRegistrations.AsNoTracking().FirstOrDefaultAsync(r => r.DocumentId == id, cancellationToken);
+        var events = HistoryTimeline.Of(document, [.. entries.Take(MaxEntries)], reading.Since, deadlines, registration);
 
         // The names come from the profiles, never from the entries: a person whose data was erased is not named here.
         var actorIds = events.SelectMany(static e => new[] { e.ActorId, e.OnBehalfOf, e.ReplacedBy }).OfType<Guid>().Distinct().ToList();

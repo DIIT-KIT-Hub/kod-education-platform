@@ -63,6 +63,20 @@ internal sealed class DocumentTypeService(OrganizationDbContext db, IAuditLogger
     }
 
     /// <summary>
+    /// The flow of the documents of a type: that of the journal they are registered in.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The flow (internal without a journal).</returns>
+    public async Task<DocumentFlow> GetFlowAsync(DocumentType type, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return type.JournalId is { } journal
+            ? await db.RegistrationJournals.Where(j => j.Id == journal).Select(static j => j.Flow).FirstOrDefaultAsync(cancellationToken)
+            : DocumentFlow.Internal;
+    }
+
+    /// <summary>
     /// Checks what a type needs of the others: room for one more, a free code and name, numbers of its own and a base route
     /// of the organization.
     /// </summary>

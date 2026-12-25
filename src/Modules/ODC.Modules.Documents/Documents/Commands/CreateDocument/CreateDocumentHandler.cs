@@ -6,6 +6,7 @@ using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Services;
+using ODC.Modules.Documents.Registration.Domain;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Messaging;
@@ -110,6 +111,8 @@ internal sealed class CreateDocumentHandler(
             return unknownCounterparty;
         }
 
+        var flow = await types.GetFlowAsync(type.Value, cancellationToken);
+
         // A mistake in the fields or the tags is told before the file is stored and the sending is counted.
         var filled = await DomainErrors.RunGuardedAsync(() =>
         {
@@ -161,7 +164,7 @@ internal sealed class CreateDocumentHandler(
             var result = await DomainErrors.RunGuardedAsync<Guid>(async () =>
             {
                 var file = new StoredFile(upload.FileName, contentType, blob.Size, blob.Sha256, blob.StorageKey);
-                return await RegisterAsync(number => Build(command, number, me, file, type.Value, source.Value), type.Value, unit.Code, cancellationToken);
+                return await RegisterAsync(number => Build(command, number, me, file, type.Value, source.Value, flow), type.Value, unit.Code, cancellationToken);
             });
 
             saved = result.IsSuccess;
@@ -180,14 +183,14 @@ internal sealed class CreateDocumentHandler(
 
     /// <summary>
     /// Gives the document a number and saves it in one transaction, so a refused document leaves no gap in the numbers of its
-    /// type; again when another document took the number meanwhile.
+    /// type; again when another document took the number meanwhile. A type numbered at its registration gives none yet.
     /// </summary>
     /// <param name="build">Builds the document with a number.</param>
     /// <param name="type">The type.</param>
     /// <param name="unitCode">The code of the document's unit.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The identifier of the document.</returns>
-    private async Task<Guid> RegisterAsync(Func<string, Document> build, DocumentType type, string unitCode, CancellationToken cancellationToken)
+    private async Task<Guid> RegisterAsync(Func<string?, Document> build, DocumentType type, string unitCode, CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -209,7 +212,7 @@ internal sealed class CreateDocumentHandler(
                         }
 
                         again = true;
-                        var document = build(await numbers.GetNextAsync(type, unitCode, ct));
+                        var document = build(type.NumberedAt == DocumentNumbering.OnRegistration ? null : await numbers.GetNextAsync(type, unitCode, ct));
                         _ = await addressing.OpenAsync(new DocumentPackage(document, []), timeProvider.GetUtcNow(), ct);
                         db.Documents.Add(document);
                         audit.Add(AuditActions.DocumentCreated, nameof(Document), document.Id.ToString(), $"{document.NumberInTrail} «{document.Title}»");
@@ -238,18 +241,20 @@ internal sealed class CreateDocumentHandler(
     /// Builds the document of the request.
     /// </summary>
     /// <param name="command">The request.</param>
-    /// <param name="number">The registration number.</param>
+    /// <param name="number">The registration number, if the document gets it now.</param>
     /// <param name="author">The author.</param>
     /// <param name="file">The stored file.</param>
     /// <param name="type">The type.</param>
     /// <param name="source">What the cabinet makes the file of.</param>
+    /// <param name="flow">The flow of the type.</param>
     /// <returns>The document, sent when the request asks for it.</returns>
-    private Document Build(CreateDocumentCommand command, string number, Guid author, StoredFile file, DocumentType type, DocumentSource source)
+    private Document Build(CreateDocumentCommand command, string? number, Guid author, StoredFile file, DocumentType type, DocumentSource source, DocumentFlow flow)
     {
         var document = new Document(number, command.Title, command.Description, type.Id, author, command.OrganizationUnitId, file);
         document.FillIn(DocumentFields.Read(type.Fields, command.Fields ?? []), command.Tags ?? []);
         document.SetCounterparties(command.CounterpartyIds ?? []);
         document.MakeFrom(source);
+        document.FollowType(flow);
         document.SetRoute(command.Stages, timeProvider.GetUtcNow());
         var international = command.Signature.International == true;
         var format = command.Signature.Format ?? SignatureChain.DefaultFormat(file.IsPdf, international);

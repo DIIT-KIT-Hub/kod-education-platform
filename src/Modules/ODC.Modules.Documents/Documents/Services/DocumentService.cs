@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Registration.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Shared.Access;
@@ -26,6 +27,7 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <param name="packages">Reads documents with their annexes and records what happens to them.</param>
 /// <param name="participants">Admits participants from other organizations.</param>
 /// <param name="addressing">Finds the people of the steps addressed to positions and groups.</param>
+/// <param name="registration">Saves the change and gives the document the number it is due.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class DocumentService(
     OrganizationDbContext db,
@@ -36,6 +38,7 @@ internal sealed class DocumentService(
     DocumentPackages packages,
     ExternalParticipants participants,
     RouteAddressing addressing,
+    RegistrationCompletion registration,
     TimeProvider timeProvider)
 {
     /// <summary>
@@ -351,7 +354,7 @@ internal sealed class DocumentService(
                 _ = await addressing.OpenAsync(package, timeProvider.GetUtcNow(), cancellationToken);
             }
 
-            await db.SaveChangesAsync(cancellationToken);
+            await registration.SaveAsync(package, cancellationToken);
             return Result.Success();
         });
     }

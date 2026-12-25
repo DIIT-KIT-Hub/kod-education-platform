@@ -31,11 +31,14 @@ public static class WebhookEvents
     /// <summary>The author withdrew a document from signing.</summary>
     public const string Withdrawn = "document.withdrawn";
 
+    /// <summary>A journal took a document: its number is the registration index.</summary>
+    public const string Registered = "document.registered";
+
     /// <summary>A test asked for by a person; no subscription names it.</summary>
     public const string Ping = "ping";
 
     /// <summary>
     /// Gets the events a subscription chooses from.
     /// </summary>
-    public static IReadOnlyList<string> All { get; } = [Submitted, Signed, Approved, Acknowledged, Completed, Refused, Withdrawn];
+    public static IReadOnlyList<string> All { get; } = [Submitted, Signed, Approved, Acknowledged, Completed, Refused, Withdrawn, Registered];
 }

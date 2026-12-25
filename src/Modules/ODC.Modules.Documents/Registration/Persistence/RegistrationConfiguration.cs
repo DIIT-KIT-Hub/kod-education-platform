@@ -113,7 +113,7 @@ internal sealed class RegistrationConfiguration :
         {
             table.HasCheckConstraint("ck_document_registrations_number", "number >= 1");
             table.HasCheckConstraint("ck_document_registrations_counts", "sheet_count >= 0 AND annex_count >= 0");
-            table.HasCheckConstraint("ck_document_registrations_correspondent", "(correspondent_name IS NULL) = (correspondent_key IS NULL) AND (flow <> 'Incoming' OR correspondent_name IS NOT NULL)");
+            table.HasCheckConstraint("ck_document_registrations_correspondent", "flow <> 'Incoming' OR (correspondent_name IS NOT NULL AND correspondent_key IS NOT NULL)");
         });
         builder.HasKey(static r => r.DocumentId);
         builder.Property(static r => r.DocumentId).ValueGeneratedNever();

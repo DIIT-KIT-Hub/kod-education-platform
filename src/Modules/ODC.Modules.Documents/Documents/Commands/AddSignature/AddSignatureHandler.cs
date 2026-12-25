@@ -3,6 +3,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Registration.Services;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Scanning;
@@ -39,6 +40,7 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// <param name="packages">Reads the document with the rest of its package, whose route goes on with all of them.</param>
 /// <param name="checks">The server's lane of the signatures.</param>
 /// <param name="taxNumbers">The taxpayer number the signer signs under (confirmed by this account).</param>
+/// <param name="registration">Saves the signature and registers the document whose route it ends.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class AddSignatureHandler(
     OrganizationDbContext db,
@@ -54,6 +56,7 @@ internal sealed class AddSignatureHandler(
     DocumentPackages packages,
     DocumentSignatureChecks checks,
     SignerTaxNumbers taxNumbers,
+    RegistrationCompletion registration,
     TimeProvider timeProvider) : IRequestHandler<AddSignatureCommand, Result<Guid>>
 {
     /// <summary>
@@ -206,7 +209,7 @@ internal sealed class AddSignatureHandler(
                         await acting.TellSubstitutesAsync(package, me, step, cancellationToken);
                         _ = await addressing.OpenAsync(package, now, cancellationToken);
                         packages.Record(AuditActions.DocumentSigned, package, document, step.Describe($"{document.NumberInTrail}: {command.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}"));
-                        await db.SaveChangesAsync(cancellationToken);
+                        await registration.SaveAsync(package, cancellationToken);
                         return signature.Id;
                     }
                     catch (DbUpdateConcurrencyException) when (attempt < DocumentService.MaxSaveAttempts)

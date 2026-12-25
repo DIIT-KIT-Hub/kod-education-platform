@@ -7,6 +7,7 @@ using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Services;
+using ODC.Modules.Documents.Registration.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Messaging;
@@ -36,6 +37,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="scan">Looks for malware in a new file.</param>
 /// <param name="packages">Records the change on every document.</param>
+/// <param name="registration">Saves the change and gives the document the number it is due.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class UpdateDocumentHandler(
     OrganizationDbContext db,
@@ -50,6 +52,7 @@ internal sealed class UpdateDocumentHandler(
     IFileStorage fileStorage,
     UploadScan scan,
     DocumentPackages packages,
+    RegistrationCompletion registration,
     TimeProvider timeProvider) : IRequestHandler<UpdateDocumentCommand, Result>
 {
     /// <inheritdoc />
@@ -107,6 +110,8 @@ internal sealed class UpdateDocumentHandler(
         {
             return source.Error;
         }
+
+        var flow = await types.GetFlowAsync(type.Value, cancellationToken);
 
         // One the document names already stays allowed even if it is offered no more.
         if (await counterparties.CheckForDocumentAsync(command.CounterpartyIds ?? [], [.. document.Counterparties.Select(static c => c.CounterpartyId)], cancellationToken) is { } unknownCounterparty)
@@ -188,6 +193,7 @@ internal sealed class UpdateDocumentHandler(
                 document.FillIn(DocumentFields.Read(type.Value.Fields, command.Fields ?? []), command.Tags ?? []);
                 document.SetCounterparties(command.CounterpartyIds ?? []);
                 document.MakeFrom(source.Value);
+                document.FollowType(flow);
                 var offRoute = document.SetRoute(command.Stages, now);
                 document.Annul(offRoute, previousFile, AnnulmentReason.RouteChanged, now);
                 removed.AddRange(offRoute);
@@ -222,7 +228,7 @@ internal sealed class UpdateDocumentHandler(
                 // names a person who left brings them back to nothing (review R2-Q02).
                 await desk.AdmitSignersAsync(document, cancellationToken);
                 _ = await addressing.OpenAsync(package, timeProvider.GetUtcNow(), cancellationToken);
-                await db.SaveChangesAsync(cancellationToken);
+                await registration.SaveAsync(package, cancellationToken);
                 return Result.Success();
             });
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.SharedKernel.Domain;
@@ -163,6 +164,19 @@ public sealed class DocumentPackage
         foreach (var annex in Annexes)
         {
             Named(annex, a => a.Follow(Main, moment));
+        }
+    }
+
+    /// <summary>
+    /// Gives the annexes the numbers their main document's leads to, by their order: those without one, and those whose
+    /// number came from its former one.
+    /// </summary>
+    /// <param name="former">The former number of the main document, if it had one.</param>
+    internal void NumberAnnexes(string? former)
+    {
+        foreach (var annex in Annexes.Where(a => a.RegistrationNumber is not { } number || (former is not null && number.StartsWith($"{former}/", StringComparison.Ordinal))))
+        {
+            annex.TakeNumber(string.Create(CultureInfo.InvariantCulture, $"{Main.RegistrationNumber}/{annex.PackageOrder}"));
         }
     }
 
