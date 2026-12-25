@@ -204,7 +204,7 @@ public sealed class ResolutionSigningTests(PostgresDatabase database) : Resoluti
     private async Task RequireAsync()
     {
         await using var db = World.OpenContext();
-        (await db.DocumentTypes.SingleAsync(static t => t.Id == BuiltInDocumentTypes.Memo, Token)).RequireSignedResolutions(true);
+        (await db.DocumentTypes.SingleAsync(static t => t.Id == BuiltInDocumentTypes.Order, Token)).RequireSignedResolutions(true);
         await db.SaveChangesAsync(Token);
     }
 

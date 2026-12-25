@@ -60,7 +60,7 @@ internal static class TimeStamps
     /// <returns>The token.</returns>
     public static byte[] Stamp(byte[] imprint, string algorithm, byte[] nonce, X509Certificate2 service, DateTimeOffset at, AsnEncodedData? naming = null)
     {
-        var info = new Rfc3161TimestampTokenInfo(new Oid("1.2.3.4"), new Oid(algorithm), imprint, nonce, at);
+        var info = new Rfc3161TimestampTokenInfo(new Oid("1.2.3.4"), new Oid(algorithm), imprint, serialNumber: new byte[] { 1, 2, 3 }, at, nonce: nonce);
         var token = new SignedCms(new ContentInfo(new Oid("1.2.840.113549.1.9.16.1.4"), info.Encode()));
         var stamper = new CmsSigner(service) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = X509IncludeOption.EndCertOnly };
         stamper.SignedAttributes.Add(naming ?? new AsnEncodedData("1.2.840.113549.1.9.16.2.47", SigningCertificate(service)));

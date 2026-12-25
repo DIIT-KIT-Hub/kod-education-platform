@@ -177,9 +177,10 @@ public sealed class PostgresServer : IAsyncLifetime
 
         /// <summary>
         /// Takes the letterheads off the built-in document types: those rows stay, so a letterhead a test chose for one could
-        /// not be deleted.
+        /// not be deleted. A type a test made ask for signed resolutions stops asking, for the same reason.
         /// </summary>
-        private const string NoLetterheads = "UPDATE document_types SET letterhead_id = NULL, letterhead_requisites = NULL WHERE letterhead_id IS NOT NULL;";
+        private const string NoLetterheads = "UPDATE document_types SET letterhead_id = NULL, letterhead_requisites = NULL WHERE letterhead_id IS NOT NULL;"
+            + "UPDATE document_types SET requires_signed_resolutions = FALSE WHERE requires_signed_resolutions;";
 
         /// <summary>
         /// The session that holds the slot's lock (on the server's <c>postgres</c> database, outside every pool).
