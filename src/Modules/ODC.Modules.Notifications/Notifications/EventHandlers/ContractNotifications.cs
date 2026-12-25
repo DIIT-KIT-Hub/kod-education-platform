@@ -11,12 +11,18 @@ namespace ODC.Modules.Notifications.Notifications.EventHandlers;
 
 /// <summary>
 /// Reminds the responsible person and the author of a contract of its term, and takes the reminders back once its terms
-/// changed or it was closed. A later reminder of the same kind repeats the unread one instead of adding another.
+/// changed or it was closed. A later reminder of the same kind repeats the unread one instead of adding another. Whoever sees a
+/// protocol of disagreements nobody settled yet is told of it in the same reminder, by its code.
 /// </summary>
 /// <param name="facts">Reads the contracts.</param>
 /// <param name="notifier">Creates notifications.</param>
 internal sealed class ContractNotifications(IContractFacts facts, INotifier notifier) : IDomainEventHandler<ContractReminderDue>, IDomainEventHandler<ContractTermsChanged>
 {
+    /// <summary>
+    /// What follows the day in the code of a reminder that mentions unsettled disagreements.
+    /// </summary>
+    private const string DisagreementsMark = "+disagreements";
+
     /// <summary>
     /// The kinds of notifications about the term of a contract.
     /// </summary>
@@ -50,7 +56,8 @@ internal sealed class ContractNotifications(IContractFacts facts, INotifier noti
             Code = domainEvent.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             Collect = true,
         };
-        await notifier.NotifyAsync(draft, contract.Keepers, cancellationToken);
+        await notifier.NotifyAsync(draft with { Code = draft.Code + DisagreementsMark }, contract.ToldOfDisagreements, cancellationToken);
+        await notifier.NotifyAsync(draft, [.. contract.Keepers.Except(contract.ToldOfDisagreements)], cancellationToken);
     }
 
     /// <inheritdoc />

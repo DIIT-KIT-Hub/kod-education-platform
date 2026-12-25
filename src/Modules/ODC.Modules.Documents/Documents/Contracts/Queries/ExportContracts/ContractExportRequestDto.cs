@@ -20,6 +20,7 @@ namespace ODC.Modules.Documents.Documents.Contracts.Queries.ExportContracts;
 /// <param name="Search">A part of the subject, a number or the title.</param>
 /// <param name="SortBy">The sort key of the register.</param>
 /// <param name="Descending">Whether the sorting is descending.</param>
+/// <param name="Disagreements">The filter by the disagreements of the parties.</param>
 public sealed record ContractExportRequestDto(
     [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
     ContractState? State = null,
@@ -32,7 +33,8 @@ public sealed record ContractExportRequestDto(
     [Display(Name = "Валюта")][MaxLength(ContractTerms.CurrencyLength)] string? Currency = null,
     [Display(Name = "Пошук")][MaxLength(256)] string? Search = null,
     [Display(Name = "Сортування")][MaxLength(32)] string? SortBy = null,
-    bool? Descending = null)
+    bool? Descending = null,
+    ContractDisagreementState? Disagreements = null)
 {
     /// <summary>
     /// The filters and the sorting as the register takes them.
@@ -41,6 +43,7 @@ public sealed record ContractExportRequestDto(
     public ListContractsQuery ToFilter() => new()
     {
         State = State,
+        Disagreements = Disagreements,
         CounterpartyId = CounterpartyId,
         ResponsibleId = ResponsibleId,
         UnitId = UnitId,

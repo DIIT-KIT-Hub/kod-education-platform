@@ -29,6 +29,7 @@ namespace ODC.Modules.Documents.Documents.Contracts.Services;
 /// <param name="visibility">Which documents the user sees.</param>
 /// <param name="documents">The register of documents (the names of counterparties).</param>
 /// <param name="contracts">The state of a contract.</param>
+/// <param name="protocols">The protocols of disagreements the user sees.</param>
 /// <param name="options">How early the end counts as close.</param>
 internal sealed class ContractRegister(
     OrganizationDbContext db,
@@ -36,6 +37,7 @@ internal sealed class ContractRegister(
     DocumentVisibility visibility,
     DocumentRegister documents,
     ContractDesk contracts,
+    ContractProtocols protocols,
     IOptions<ContractOptions> options)
 {
     /// <summary>
@@ -106,6 +108,11 @@ internal sealed class ContractRegister(
         if (request.State is { } state)
         {
             cards = In(cards, state);
+        }
+
+        if (request.Disagreements is { } disagreements)
+        {
+            cards = await protocols.FilterAsync(cards, disagreements, cancellationToken);
         }
 
         if (request.EndsWithin is { } days)
@@ -181,7 +188,9 @@ internal sealed class ContractRegister(
             })
             .ToListAsync(cancellationToken);
         var withheld = await visibility.GetWithheldAsync(cancellationToken);
-        var parties = await documents.GetCounterpartiesAsync(rows.ConvertAll(static r => r.Terms.DocumentId), withheld, cancellationToken);
+        var ids = rows.ConvertAll(static r => r.Terms.DocumentId);
+        var parties = await documents.GetCounterpartiesAsync(ids, withheld, cancellationToken);
+        var linked = await protocols.ReadAsync(ids, cancellationToken);
         return rows.ConvertAll(r => new ContractListItemDto(
             r.Terms.DocumentId,
             r.RegistrationNumber,
@@ -198,6 +207,7 @@ internal sealed class ContractRegister(
             r.Terms.Prolongation,
             r.Terms.NoticeOn,
             contracts.StateOf(r.Terms, IsCompleted(r.Status, r.ArchivedFrom)),
+            ContractDisagreements.Of([.. linked[r.Terms.DocumentId]]).State,
             r.Terms.ResponsibleId is { } responsible ? new UserRefDto(responsible, r.ResponsibleName!, r.PhotoId) : null,
             r.Unit));
     }

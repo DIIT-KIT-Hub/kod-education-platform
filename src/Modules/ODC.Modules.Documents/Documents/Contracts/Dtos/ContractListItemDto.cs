@@ -21,6 +21,7 @@ namespace ODC.Modules.Documents.Documents.Contracts.Dtos;
 /// <param name="Prolongation">What becomes of it after the last day.</param>
 /// <param name="NoticeOn">The last day to refuse the automatic prolongation.</param>
 /// <param name="State">The state.</param>
+/// <param name="Disagreements">Whether the parties disagree on it, as far as the protocols the user sees tell.</param>
 /// <param name="Responsible">The responsible person.</param>
 /// <param name="Unit">The responsible unit, else that of the document.</param>
 public sealed record ContractListItemDto(
@@ -39,5 +40,6 @@ public sealed record ContractListItemDto(
     ContractProlongation Prolongation,
     DateOnly? NoticeOn,
     ContractState State,
+    ContractDisagreementState Disagreements,
     UserRefDto? Responsible,
     string Unit);

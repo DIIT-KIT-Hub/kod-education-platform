@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Contracts.Commands.CompleteContract;
+using ODC.Modules.Documents.Documents.Contracts.Commands.NoteDisagreements;
 using ODC.Modules.Documents.Documents.Contracts.Commands.SetContractTerms;
 using ODC.Modules.Documents.Documents.Contracts.Commands.TerminateContract;
 using ODC.Modules.Documents.Documents.Contracts.Queries.ExportContracts;
@@ -28,6 +29,7 @@ internal static class ContractEndpoints
             .RequirePermission(Permissions.Documents.View)
             .MapEndpoint<GetContractEndpoint>()
             .MapEndpoint<SetContractTermsEndpoint>()
+            .MapEndpoint<NoteDisagreementsEndpoint>()
             .MapEndpoint<TerminateContractEndpoint>()
             .MapEndpoint<CompleteContractEndpoint>();
 

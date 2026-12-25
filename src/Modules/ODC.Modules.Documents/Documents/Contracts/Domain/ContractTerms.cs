@@ -38,6 +38,11 @@ public sealed class ContractTerms : Entity
     public const int ReasonMaxLength = 500;
 
     /// <summary>
+    /// Maximum length of <see cref="DisagreementNote"/>.
+    /// </summary>
+    public const int DisagreementNoteMaxLength = 500;
+
+    /// <summary>
     /// The length of <see cref="Currency"/>.
     /// </summary>
     public const int CurrencyLength = 3;
@@ -178,6 +183,13 @@ public sealed class ContractTerms : Entity
     public string? Notes { get; private set; }
 
     /// <summary>
+    /// Gets the note of whoever keeps the contract on its disagreements (their state is worked out by
+    /// <see cref="ContractDisagreements"/>).
+    /// </summary>
+    [AuditMask]
+    public string? DisagreementNote { get; private set; }
+
+    /// <summary>
     /// Gets how the contract was closed, or <see langword="null"/> while it was not.
     /// </summary>
     public ContractClosure? Closure { get; private set; }
@@ -247,6 +259,27 @@ public sealed class ContractTerms : Entity
         }
 
         return changes;
+    }
+
+    /// <summary>
+    /// Changes the note on the disagreements. The terms stay as they are, so the reminders of them do too: nothing is told of it.
+    /// </summary>
+    /// <param name="note">The note; none removes it.</param>
+    /// <param name="moment">The current moment.</param>
+    /// <param name="userId">Who writes it.</param>
+    /// <returns>The record that it changed, never what it says; <see langword="null"/> when it did not.</returns>
+    public ContractTermChange? NoteDisagreements(string? note, DateTimeOffset moment, Guid userId)
+    {
+        EnsureOpen();
+        var text = Guard.OptionalText(note, DisagreementNoteMaxLength, "Нотатка про розбіжності");
+        if (text == DisagreementNote)
+        {
+            return null;
+        }
+
+        DisagreementNote = text;
+        ChangedAt = moment;
+        return new ContractTermChange(DocumentId, ContractField.DisagreementNote, null, null, moment, userId, null);
     }
 
     /// <summary>

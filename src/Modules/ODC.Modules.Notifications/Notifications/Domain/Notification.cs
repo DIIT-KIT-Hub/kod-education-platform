@@ -162,7 +162,8 @@ public sealed class Notification : Entity
     /// <param name="originId">The outbox message whose delivery adds it, if one does.</param>
     /// <param name="sourceId">The chat message or comment the new text is of.</param>
     /// <param name="link">Where the notification leads now (the newest comment of a document), or <see langword="null"/> to keep the address.</param>
-    public void Repeat(Guid? actorId, string subject, string? preview, DateTimeOffset moment, Guid? originId = null, Guid? sourceId = null, string? link = null)
+    /// <param name="code">The machine value as it is now (the day of a reminder), or <see langword="null"/> to keep it.</param>
+    public void Repeat(Guid? actorId, string subject, string? preview, DateTimeOffset moment, Guid? originId = null, Guid? sourceId = null, string? link = null, string? code = null)
     {
         if (link is not null)
         {
@@ -171,6 +172,7 @@ public sealed class Notification : Entity
             Link = link;
         }
 
+        Code = code ?? Code;
         OriginId = originId;
         SourceId = sourceId;
         ActorId = actorId;

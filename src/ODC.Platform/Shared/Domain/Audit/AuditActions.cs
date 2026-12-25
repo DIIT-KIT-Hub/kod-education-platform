@@ -497,6 +497,9 @@ public static class AuditActions
     /// <summary>Terms of a contract changed, by a person or by its automatic prolongation.</summary>
     public const string ContractTermsChanged = "contracts.terms-changed";
 
+    /// <summary>Note on the disagreements of a contract changed.</summary>
+    public const string ContractDisagreementNoteChanged = "contracts.disagreement-note-changed";
+
     /// <summary>Contract ended early.</summary>
     public const string ContractTerminated = "contracts.terminated";
 

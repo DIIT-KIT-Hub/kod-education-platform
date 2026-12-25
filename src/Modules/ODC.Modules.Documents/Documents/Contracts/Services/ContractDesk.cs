@@ -149,6 +149,29 @@ internal sealed class ContractDesk(
     }
 
     /// <summary>
+    /// Whether the current user may write the note on the disagreements of a contract they are shown the card of: the person
+    /// responsible for it and whoever manages the documents of its unit, at any moment until it is closed, and the author
+    /// until it is completed.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="terms">Its card.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether they may.</returns>
+    public async Task<bool> CanNoteAsync(Document document, ContractTerms terms, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(terms);
+        if (visibility.IsGuest || terms.Closure is not null || currentUser.Id is not { } me)
+        {
+            return false;
+        }
+
+        return terms.ResponsibleId == me
+            || (document.AuthorId == me && !document.IsCompleted && currentUser.Has(Permissions.Documents.Create))
+            || (await accessScope.GetAdministrationScopeAsync(Permissions.Documents.Manage, cancellationToken)).Contains(document.OrganizationUnitId);
+    }
+
+    /// <summary>
     /// Checks whom and what the new terms name: a responsible person who works here and may open documents, a unit the user
     /// may register documents in. What the card names already stays allowed.
     /// </summary>

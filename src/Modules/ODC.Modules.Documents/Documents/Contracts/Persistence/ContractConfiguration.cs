@@ -31,6 +31,7 @@ internal sealed class ContractConfiguration : IEntityTypeConfiguration<ContractT
         builder.Property(static t => t.Amount).HasPrecision(18, 2);
         builder.Property(static t => t.Currency).HasMaxLength(ContractTerms.CurrencyLength);
         builder.Property(static t => t.Notes).HasMaxLength(ContractTerms.NotesMaxLength);
+        builder.Property(static t => t.DisagreementNote).HasMaxLength(ContractTerms.DisagreementNoteMaxLength);
         builder.Property(static t => t.CloseReason).HasMaxLength(ContractTerms.ReasonMaxLength);
 
         // PostgreSQL "xmin" system column as the optimistic concurrency token.
