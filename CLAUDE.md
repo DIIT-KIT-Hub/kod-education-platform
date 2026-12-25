@@ -81,13 +81,15 @@ A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database pe
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
 the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-24, and the
 migrations added since: the master's `AuditCheckpointsByKind`, `NotificationDeliveryAndApiKeys`,
-`SignInProvidersChannelsAndBackups` and `NewPermissionsOfPredefinedRoles` (data only: the permissions of the document flow
-for the predefined roles of a cabinet that exists, below), the organizations' `SentVersionsAndCheckpointsByKind`,
+`SignInProvidersChannelsAndBackups`, `NewPermissionsOfPredefinedRoles` (data only: the permissions of the document flow
+for the predefined roles of a cabinet that exists, below) and `DirectoryProvidersAndProvisioning` (a provider's `kind`, those
+that exist becoming `OpenIdConnect`, and the tables of SCIM), the organizations' `SentVersionsAndCheckpointsByKind`,
 `CounterpartiesAnnexesAndChannels`, `SubstitutionSearchTemplatesAndInternationalProfile`, `RecordsSealsContractsAndAppeals`,
 `RouteStagesDocumentCardAndWebhooks`, which turns every route into stages in SQL before it drops `signing_mode` — a
-sequential one a stage per person, a parallel one a single stage, everybody a signer —, and
+sequential one a stage per person, a parallel one a single stage, everybody a signer —,
 `DocumentTypesDeadlinesAndVerification`, which gives every document and sent version the built-in type whose code is its
-former `kind` before it drops that column; the way back restores the kinds, an organization's own type becoming `Other`);
+former `kind` before it drops that column; the way back restores the kinds, an organization's own type becoming `Other` —, and
+`EvidenceLetterheadsResolutionsAndDisagreements`, which writes no built-in type again);
 the start migrates the master (as its owner; the requests run as its application role `<master>_app`, created by the start) and every
 organization's database. A database created
 before the squash of 2026-12-24 cannot be migrated: drop the master and every `<master>_org*` database and the roles
@@ -681,7 +683,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   **The platform's backup** (audit DB-06, `PlatformBackups`: `backup platform`, `restore platform FOLDER`): the master without
   its log and the platform's files under a random key encrypted for the Data Protection certificate and signed with it (the
   platform's own key is inside the dump); restored only into a missing or empty master, every session ended,
-  `platform.restored`. A restore of the platform is finished by `PlatformRestoreCompletion` under a durable marker (`platform.restoring`; reviews R5-C02, R5-C03, R5-C06): sign-ins ended, erased accounts erased again by `ErasureLedger` (`BackupRoot/audit/erasures.jsonl`, sealed lines), decided deletions cancelled, every API key ended (`ICredentialCopies`: one revoked after the backup would work again); a start, `migrate` or the same command completes one cut off. The command reads the master's types again after the dump (`PlatformBackups.ReloadTypesAsync`: it looked into the empty master before, and Npgsql remembered no `citext`). `backup platform` holds `MasterLocks.PlatformFiles` and names the files no key in it opens (exit 1; review R5-C04). An organization's restore erases whoever is erased in the master before the swap (`ErasedAccounts`). `KnownMigrations.EnsureRestorable` refuses a backup of an unknown schema first (reviews R5-B01, R5-B02). Never advise a plain `pg_dump` of the master. **Scheduled backups** (`BackupService`, `Organizations:Backups:*`, off by default): daily at `Schedule:Hour` (2, Kyiv time) the platform, then every active organization, one server at a time (`MasterLocks.BackupWork`), at most three attempts a day; every run, the commands' too, is a row of the master's `backup_runs` (kept a year), shown on `/admin/backups`, where an administrator may ask for one (`POST /api/v1/backups`, step-up, 202; 409 `backup_in_progress`, `backup_unavailable`). `BackupPruning` keeps 7 days, 4 weeks and 6 months and deletes only folders ending in `-scheduled` whose manifest names that very target. `BackupHealthCheck` degrades the readiness while the newest *scheduled* run failed or is older than `WarnAfterHours` (36). There is deliberately no restore over HTTP. The first Ctrl+C — or SIGTERM, SIGHUP, SIGQUIT (`OperatorCommands.CancelOnSignals`, review R5-N08) — cancels an
+  `platform.restored`. A restore of the platform is finished by `PlatformRestoreCompletion` under a durable marker (`platform.restoring`; reviews R5-C02, R5-C03, R5-C06): sign-ins ended, erased accounts erased again by `ErasureLedger` (`BackupRoot/audit/erasures.jsonl`, sealed lines), decided deletions cancelled, every API key and SCIM token ended (`ICredentialCopies`: one revoked after the backup would work again); a start, `migrate` or the same command completes one cut off. The command reads the master's types again after the dump (`PlatformBackups.ReloadTypesAsync`: it looked into the empty master before, and Npgsql remembered no `citext`). `backup platform` holds `MasterLocks.PlatformFiles` and names the files no key in it opens (exit 1; review R5-C04). An organization's restore erases whoever is erased in the master before the swap (`ErasedAccounts`). `KnownMigrations.EnsureRestorable` refuses a backup of an unknown schema first (reviews R5-B01, R5-B02). Never advise a plain `pg_dump` of the master. **Scheduled backups** (`BackupService`, `Organizations:Backups:*`, off by default): daily at `Schedule:Hour` (2, Kyiv time) the platform, then every active organization, one server at a time (`MasterLocks.BackupWork`), at most three attempts a day; every run, the commands' too, is a row of the master's `backup_runs` (kept a year), shown on `/admin/backups`, where an administrator may ask for one (`POST /api/v1/backups`, step-up, 202; 409 `backup_in_progress`, `backup_unavailable`). `BackupPruning` keeps 7 days, 4 weeks and 6 months and deletes only folders ending in `-scheduled` whose manifest names that very target. `BackupHealthCheck` degrades the readiness while the newest *scheduled* run failed or is older than `WarnAfterHours` (36). There is deliberately no restore over HTTP. The first Ctrl+C — or SIGTERM, SIGHUP, SIGQUIT (`OperatorCommands.CancelOnSignals`, review R5-N08) — cancels an
   operator command (the step under way undoes what it began, what was finished stays — `OperatorCommands.CancelledMessage`,
   review R5-W03; it exits 1, like a command that fails: one line on the error stream,
   the exception in the log; a terminal that is gone — SIGHUP — neither keeps it running nor changes the code: R5-Z04),
@@ -712,12 +714,13 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
     the operator's approvals of trust lists (`trust_list_approvals`), the API keys (`api_keys`), the settings and the
     identity providers with their domains (`identity_providers`, `identity_provider_domains`), the runs of backups
     (`backup_runs`), the browsers and chats of the notifications (`push_subscriptions`, `telegram_links`, `telegram_link_codes`,
-    `telegram_bots`, `notification_messages`), the bookkeeping of notification e-mails (`notification_settings`, `notification_preferences`, `notification_digests`,
+    `telegram_bots`, `notification_messages`), the SCIM connections with the accounts they keep (`scim_connections`,
+    `provisioned_accounts`), the bookkeeping of notification e-mails (`notification_settings`, `notification_preferences`, `notification_digests`,
     `notification_emails`).
   - **Organization** (`OrganizationDbContext`): the structure, **members** with their positions and individual
     permissions, documents with their comments and views (`document_comments`, `document_views`), tags and links
     (`document_tags`, `document_sent_version_tags`, `document_links`), the types of documents with their counters
-    (`document_types`, `document_type_counters`), the moved deadlines and the marks of the reminders
+    (`document_types`, `document_type_counters`) and the letterheads (`letterheads`), the moved deadlines and the marks of the reminders
     (`document_deadline_changes`, `document_deadline_notices`), the public verification codes
     (`document_verification_codes`), chats, notifications
     with the e-mails planned for them (`notification_deliveries`), webhooks and their deliveries
@@ -725,8 +728,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
     "Security invariants": annexes are rows of `documents`; absences, groups and addressed steps (`member_absences`,
     `signer_groups`, `document_route_addresses`), invited signers (`document_invited_signers`, `external_invitations`,
     `external_proofs`), counterparties, contract terms, texts for the search (`document_texts`), templates, installed packs,
-    journals and registrations, imports, resolutions, acquaintance rounds, citizens' appeals with their topics and the non-working
-    days, cases with holds, acts and what they destroyed.
+    journals and registrations, imports, resolutions with their signed statements and changes of control
+    (`resolution_signatures`, `resolution_control_changes`), acquaintance rounds, citizens' appeals with their topics and the
+    non-working days, cases with holds, acts, what they destroyed and the evidence records (`case_evidence`,
+    `case_evidence_files`).
 - `Member` (table `members`) is the organization's copy of an account's profile (name, e-mail, phone, photo, active,
   awaiting activation, last sign-in). Authors, signers, chat members and notification actors point at members, so the
   organization's queries never join the master database. `MemberSync` (an interceptor of the master context) copies
@@ -877,7 +882,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   extension. Unknown `/api/*` addresses answer 404 problem details, any other address nothing answers at (a file that does
   not exist) a plain 404 to everybody — no token is read for it, so the fallback policy would otherwise challenge it —; the
   former `/app/*` addresses redirect to the root.
-- Errors answer with problem details (`ApiExceptionHandler`, RFC 9457), each with a `code`: also the answers of the
+- Errors answer with problem details (`ApiExceptionHandler`, RFC 9457; the SCIM addresses with SCIM errors), each with a `code`: also the answers of the
   pipeline — `unauthenticated` (401), `permission_required` (a policy's 403, before any data is read),
   `antiforgery` (400), `account_setup_required` (403), `too_many_requests` (429; the rate limiter runs before
   `OrganizationMiddleware`). Every 429 and 503 names when to try again in `Retry-After` (`Error.RetryAfter`, else 10 s:
@@ -1178,6 +1183,18 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `sso_unavailable`). Requests go through `PublicAddresses` (443, 8443). Detaching (the person's own, or `users.security` on
   the card; step-up) is no block: the next sign-in links again. The secret is masked; audited as `auth.sso-*`. The redirect
   URI is `Email:SiteUrl` + `/api/v1/auth/sso/callback`. `SsoTokens` and its rules: `docs/JWT-CONFORMANCE.md`.
+- **Sign-in with an organization's directory** (LDAP, `Auth/Ldap` of Identity; an `IdentityProvider` of the kind `Directory`): on the
+  usual page, with the address and the **directory's** password, which replaces the password, never the second factor. No account
+  is created. Where it connects: only a host of `Authentication:Ldap:AllowedHosts`, the operator's list, asked before every connection
+  (a directory's address is private, so `PublicAddresses` cannot guard it); TLS always (`ldaps://`, or `ldap://` = StartTLS), no setting
+  turns the check of the certificate off. The client writes LDAPv3 itself (not `System.DirectoryServices.Protocols`: on Linux
+  `libldap` cannot be held to the check): **never build a filter from text, never send an empty password** (a directory
+  answers "success"). Every attempt is one search and exactly one bind, a decoy where the password must not go, so an address
+  without an account does not show. The passwords of a holder of `administration.all`, and of an activated unlinked account whose address
+  nobody proved, stay the cabinet's; nobody else falls back to the cabinet's, nor while the directory is down
+  (503 `directory_unavailable`). The link is `objectGUID`, `entryUUID` or `nsUniqueId` (`user_logins`). Its limits of guessing are
+  stricter (`Authentication:Ldap:Account*`), so the directory does not lock the person. One's own password change answers
+  `directory_password`; a person is stopped by blocking. Audited as `auth.ldap-*`; `docs/DEPLOYMENT.md`.
 - **Passwords** (audit AUTH-07, 08, 10): 12 to 128 characters of any Unicode in NFC (`PasswordText`), no rules of composition; refused when
   known from a breach (`PwnedPasswordValidator`, skipped while the service is down) or made of at most three guessable
   pieces (`CommonPasswords`: the embedded `common-passwords.txt`, runs, years, the person's and the organizations' names —
@@ -1196,7 +1213,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `AuthorizationDecorator` after the permission; else 403 `step_up_required` (`StepUpRefusal`). The person confirms at
   `/api/v1/auth/step-up` with the authenticator's code (counted by `AccountLockout`) or a passkey, audited as
   `auth.step-up`. Marked: accounts (create, change, status, both resets, import), roles, an organization's life and
-  passwords, lifting the locks of a sign-in, one's own new password, removing a passkey, ending another sign-in of one's own, creating an API key, creating or changing a webhook and replacing its secret. Creating or changing a **root unit** (a whole
+  passwords, lifting the locks of a sign-in, one's own new password, removing a passkey, ending another sign-in of one's own, creating an API key, creating or changing a webhook and replacing its secret, creating a SCIM connection and renewing its token, a sign-in provider's settings and the check of a directory. Creating or changing a **root unit** (a whole
   organization) asks in its handler (`IStepUp.RefusalAsync`, review SF-2), an ordinary unit does not. It takes no right from anybody, a platform administrator included. `ModuleArchitectureTests` holds the
   list and the reasons of the commands on people, roles, organizations, the structure and the profile left out: a new one goes into either. The profile's own
   `step_up_required` (400, the e-mail change) is another answer: the code travels with that request.
@@ -1600,6 +1617,16 @@ when it was never activated, else the notice of the reset with its button; its w
   files and public codes are left out; adding one is a decision. `IsQuiet` keeps a program's reading from marking notifications
   read. Limits: `RateLimits:Mcp` (120 a minute per key), 256 KB in, 200 KB out, 50 rows, 10 messages a batch. Errors `mcp_origin`,
   `mcp_protocol_version`, `mcp_too_large`; audited as `integrations.mcp-called` once a minute per key and tool.
+- **SCIM 2.0** (`ODC.Modules.Integrations/Scim`, `docs/INTEGRATIONS.md`): an organization's identity system creates, changes and blocks
+  accounts at `/api/v1/scim/v2`, through `IAccountProvisioning` of People alone (rules: `ProvisioningRules`). A connection
+  (`users.manage`; step-up to create or renew) belongs to one organization and gives one unit and one role, never a role with a
+  platform-wide permission, `users.manage`, `users.import` or `users.security` (`provisioning_target`), nor when it grows into one later. Its token
+  `odc_scim_…` (shown once, SHA-256 kept) opens these addresses alone (`ScimAuthenticationHandler`), cookies and API keys do not.
+  **It sees only the accounts it keeps** (`provisioned_accounts`), the others are 404; it takes over an existing account only with a mark
+  of this organization no connection in force keeps, any other taken address is 409 `uniqueness`, counted by
+  `RateLimits:ForeignAddresses`. It never touches passwords, authenticators, taxpayer numbers, permissions or other positions;
+  403 `account_protected` for whoever works elsewhere or holds more than the role. `DELETE` blocks and takes the position. A repeated
+  message that changes nothing writes nothing. Audited as `integrations.scim-*`, the user agent `odc-scim/<id>`.
 - **Webhooks** (`ODC.Modules.Integrations/Webhooks`, `integrations.manage`): `DocumentWebhooks` reacts to
   `DocumentSigningProgressed` and only queues rows (`webhook_deliveries`), naming the public events by the step the event
   carries (`DocumentProgressStep`: a signature, a seal, an approval and an acknowledgement are four events, and the last one of a
@@ -2069,7 +2096,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
     and the suggestions (`GET /documents/tags`) come only from documents the person sees, none for a guest.
   - Type, fields and tags are a part of `SentVersion`: the card, the register with its filters and the export show whoever
     takes part what they were sent while the author corrects the document.
-  - **Links** (`Documents/Links`, `DocumentLinkKind`: related, replaces, annex to, answer to, supplement to, act to, and `Annuls`, which only the cabinet makes; at most 50 per document; 409
+  - **Links** (`Documents/Links`, `DocumentLinkKind`: related, replaces, annex to, answer to, supplement to, act to, `DisagreementsTo`, `SettlementTo`, and `Annuls`, which only the cabinet makes; at most 50 per document; 409
     `document_link_exists`; audited as `documents.linked`, `documents.unlinked`):
     they give no access and tell nothing — a linked document the reader does not see is neither listed nor counted. Only the
     author adds or removes one, from the document that made it, while that document may be edited, and only to a document
@@ -2167,6 +2194,13 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   document, 5 levels, 20 people, one of them responsible, never a guest. Reports are accepted by the author alone; a change carries
   the `revision` shown (409 `concurrency`). A substitute may report, never accept or hand on. Read them through `ResolutionReader` or
   `ResolutionRegister`. Reminders follow `Documents:Deadlines:*` (`ResolutionReminders`).
+  - **Signed by the author alone**: a statement (enveloped CAdES, a Data Protection token of 10 minutes), never the document, with
+    the confirmed taxpayer number. `Wording` grows with every change of the people or the day, `SignedWording` is the one signed;
+    different means "changed after signing". A type with `requires_signed_resolutions` makes new ones drafts nobody is told of until
+    signed. Statements and reasons of control are evidence: erasing a person keeps them. 400 `resolution_statement_invalid`.
+  - **Working days**: one calendar (weekends, `non_working_days`) for appeals and resolutions; 1 to 250 working days become a day
+    at the save and only the day is kept (400 `resolution_due`). A notification's `Code` is `yyyy-MM-dd;N`; the day alone (older
+    rows) is read too. Taking a resolution off control needs a reason (`resolution_control_changes`).
 - **Acquaintance** (`Acquaintance`; `documents.acquaint`, the author, `documents.manage`): a round sends a completed main document to up to
   2 000 employees, never guests; notifications go in batches of 200. A confirmation names the SHA-256 of the file shown; the
   signed form signs a statement, never the document. No substitute confirms for another. Closing takes the access of whoever did
@@ -2177,12 +2211,25 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   reminders by `Documents:Contracts:RemindDays` (60, 30, 7). A counterparty is a record, not an account: at most 10 per
   document, a part of `SentVersion`, never shown to a guest, its taxpayer number whole only for `counterparties.manage`; one in use is
   made inactive (409 `counterparty_in_use`).
+  - **Disagreements** (`ContractDisagreements`): a protocol is an ordinary document linked as `DisagreementsTo` or `SettlementTo`.
+    The state (`None`, `Raised`, `Settled`) is worked out from the protocols **the reader sees**: never store it or write it into
+    the contract's history, either would reveal a hidden protocol. A completed protocol, or a settlement completed after it, settles;
+    a refused one does not; an annulled, destroyed or unfinished archived one counts for nothing. They block nothing: only the
+    client asks before a contract is closed. A new state of a route is placed there deliberately. A reminder's `code` ends in
+    `+disagreements` only for whoever sees an unsettled protocol. The note is masked in the audit trail.
 - **Files the cabinet makes** (`Templates`, `Composition`): from a type's .docx template (20 per type) or a text written in the editor
   (always a PDF, by our own writer). **Every save sets `AwaitsFile`, only the composition clears it, and `Submit` refuses while it
   stands.** The same content keeps the file and its signatures. A format of the text is in `SanitizeDocument`, the client's
   editor and the PDF writer alike. A .docx becomes a PDF only with `Documents:Conversion:Command` (LibreOffice in the operator's
   isolating wrapper). **Packs** (`Packs`: `hr`, `education`) create ordinary types and a route from code, never change what
   exists, and are never called approved forms.
+  - **Letterheads** (`Letterheads`, `documents.types`, at most 50; `/admin/document-types/letterheads`): only a text of the editor is
+    printed on its type's letterhead, never an uploaded file or a .docx template. A change of one, or of the type's choice, touches no
+    file: it is made again when the author composes the document again (an `AnswerTo` link of a type that prints the
+    reference asks for it). `letterhead` left out of a type's request takes it off. Fields of the type win by their keys
+    (`addressee`, `place`, `reference_number`, `reference_date`, `executor_phone`; in `LetterheadTextReader` and the client's
+    `lib/letterheads.ts` alike). The same content gives the same bytes. The layout follows the scheme of ДСТУ 4163:2020; no text calls a letterhead approved
+    or official. 409 `letterhead_taken`, `letterhead_in_use`, 400 `letterhead_limit`.
 - **Search in the texts** (`Documents/Search`, `document_texts`): a text belongs to a file (document and SHA-256), so a version not shown
   to the reader never matches; the query starts from the documents they see, and a guest does not search. Extracted by
   `DocumentIndexingService` (1 MB a file, no OCR, configuration `simple`: words found by their beginning), in the database unencrypted,
@@ -2195,6 +2242,13 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `CaseFileDesk.FindUnfinishedAsync`, a new holder of a document's file into `DestroyedFiles.KeysOf` and
   `DocumentDestruction.FindUsedAsync` (`DestructionBoundaryTests`). `CaseFileIntegrityService` (`Documents:LongTerm:Enabled`, off) reads the
   kept files again and degrades the readiness over a damaged one until it is noted.
+  - **Evidence records** (`CaseFiles/Preservation`, RFC 4998; `Documents:LongTerm:TimeStamps:Enabled`, off): a hash tree over the files of
+    every closed case, time-stamped and renewed while the case is kept. It proves that the files existed and have not changed
+    since; **it extends no signature (no LTA level) and no text may say more**. Only a token the cabinet verified is kept;
+    ДСТУ stamps are left out (the IIT library names no end of the authority's certificate). A damaged file is never stamped anew, but does
+    not put off a due renewal. **Never write `case_evidence.record` or `inventory` by other code**: every later stamp covers their very
+    bytes. A new kind of file kept for a document goes into `EvidenceFiles` as well as `DestroyedFiles.KeysOf`. A destruction deletes the
+    record. 409 `evidence_missing`; `casefiles.evidence-*`; health check `documents-evidence` (a renewal overdue). `docs/SIGNING.md`.
 - **Permissions of the above**: new cabinets give them to the predefined roles (`SystemRoles`), `documents.seal`,
   `integrations.use` and `integrations.manage` to the system administrator alone. The seeding adds nothing to the roles of a
   cabinet that exists (but every permission to the system administrator's, at each start): the master's migration
@@ -2277,7 +2331,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `SignInManager.RefreshSignInAsync(user)` (password, language, photo, sign-out elsewhere) — it keeps `auth_time`, so it
   never extends the absolute lifetime.
 - State-changing API requests need the `X-CSRF-TOKEN` header (`AntiforgeryEndpointFilter`, which `ApiEndpoints.MapModules` puts on every address; the token comes with the auth
-  context and is bound to the identity). Exempt are only a request whose identity is of the scheme `ApiKey` — never one that
+  context and is bound to the identity). Exempt are only a request whose identity is of the scheme `ApiKey` or a SCIM connection's — never one that
   merely carries the header — and the addresses marked `WithoutAntiforgeryAttribute` with their reason.
 - **What a person types as an address the server calls** (a webhook's) is https to a public DNS name on
   `Integrations:Webhooks:AllowedPorts`, connected through `PublicAddresses.ConnectAsync` without a proxy, redirects or

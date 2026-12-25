@@ -31,6 +31,9 @@ Worker; the server verifies every signature it stores.
 | Secrets of identity providers, the bot's token, the VAPID key, the S3 access key, the Redis password | the first signs the cabinet in to a provider; the bot's writes to the connected chats; the VAPID key's loss ends every browser's subscription; the S3 key deletes or withholds the files, as ciphertext |
 | Accounts: password hashes, authenticator keys, recovery codes, passkeys (public keys only), refresh token families | taking over an account |
 | Personal API keys (`api_keys`; the secret itself is only with its owner's program) | whoever holds one reads and changes documents in its owner's name, without a second factor, until it ends |
+| Tokens of SCIM connections (`scim_connections`; the secret itself is only with the organization's identity system) | whoever holds one creates people with the connection's role and renames or blocks the accounts it keeps, until it is revoked or ends |
+| The password of a directory's service account (`identity_providers`, encrypted with Data Protection) | reads the organization's directory |
+| Evidence records of closed cases (`case_evidence`) | the proof that the files of a case have not changed since the stamps: every later stamp covers their very bytes |
 | Webhook signing secrets and the addresses of the receivers (`webhook_subscriptions`) | a secret forges events for the receiving system; an address may carry a token of that system |
 | Taxpayer numbers (РНОКПП) on the accounts | a personal identifier: kept only in the master database (not copied to the organizations), masked in the audit trail, never exported or logged (a platform administrator's search and export by the number carry it in the body of a `POST`, never in an address a proxy logs: review R2-Z01); shown only to the person and to whoever may change the account as a whole (others see only whether there is one); the only tie of a signature to its owner: required to sign, unique per account, bound to it only by the owner's signature of the cabinet's challenge, never by a document signature (review R2-W03) (a statement the person reads whole before the key signs it, naming the cabinet and its address, the number, the account's e-mail and identifier, a one-time code and the time: reviews R2-W02, R3-W06, R6-W01; issued only for an address its owner proved, review R2-Y01; one-time indeed: the SHA-256 of every signed statement is kept unique, review R2-W03; `TaxNumberConfirmedAt`, a unique index over confirmed numbers); a key that proves a number another account bound is refused and audited in the platform's trail (`signing.tax-number-taken`, review R2-Q01); the other holders are told only at proven addresses, at most ten per confirmation (reviews R2-Y02, R2-Y03) — an oracle that remains and is accepted: whoever has the number entered into an account with a proven address learns from that notice, when it comes, that the number's owner confirmed it in another account of the cabinet, so that they have one; the notice names neither the account, the number, an organization nor a time, it answers no question asked (nothing comes while nobody confirms, or for a number confirmed earlier), the number must be known already and entered by an administrator, whose change is audited, and the real owner must learn of a stranger's key or of a second account with their number; only a platform administrator finds the holders of a number and reads the signed statements, each reading audited (review R2-V03); an administrator is refused a number only when it changes and an account they may see and manage holds it — a number they may not see counts as changed when a card or an import row repeats it (reviews R2-V02, R2-W01) —, so the card and a trial import (rate limited, `user-imports`) tell nothing of the accounts of other organizations, and an entered number nobody confirmed occupies nothing; a platform administrator enters their own in the profile |
 | The IIT signing library (browser scripts, bundled trust list, native modules) | runs where the private key is (the worker) and decides ДСТУ signatures on the server: a changed file could steal keys or accept forged signatures |
@@ -55,6 +58,8 @@ Worker; the server verifies every signature it stores.
   callback of a sign-in through one (`/api/v1/auth/sso`), and the page `/about-emails`.
 - **A program with an API key** — acts as the key's owner in one organization, at the addresses of `ApiKeySurface`, with the
   key's scopes of what the owner may do there at that moment.
+- **An organization's identity system (SCIM)** — a program with the token of a connection: at `/api/v1/scim/v2` alone, over the accounts
+  that connection keeps in one organization.
 - **An invited signer** — a person without an account whom an author put on a route: a visit of its own authentication scheme,
   opened by the e-mailed code on `/sign`, without permissions, for the addresses of `ExternalSurface` and one document alone,
   which opens only after a proof with the key the author described.
@@ -62,6 +67,8 @@ Worker; the server verifies every signature it stores.
   read to its provider.
 - **An identity provider of an organization** — a server outside the cabinet chosen by a platform administrator, whose word
   replaces the password (never the second factor) for the addresses of its domains.
+- **An organization's directory (LDAP)** — a server, usually in a private network, that the operator allowed and a platform
+  administrator set up: its answer replaces the password (never the second factor) for the addresses of its domains.
 - **A webhook's receiver** — another organization's system: it gets identifiers, numbers and states of documents and may answer
   anything.
 - **Member** — a person with positions in an organization; acts there with the permissions of their positions.
@@ -91,15 +98,18 @@ Worker; the server verifies every signature it stores.
         ▼                                                           ▼
  ODC.Web ── /api/v1, /api/v1/live, /media ◀───────────── /api/v1/eusign/proxy ──▶ CA servers (allow-list, public IPs)
    ▲ other programs: Authorization: Bearer odc_pat_… (ApiKeySurface alone, no cookies, no antiforgery token)
+   ▲ identity systems: Authorization: Bearer odc_scim_… (/api/v1/scim/v2 alone, no cookies, no antiforgery token)
    │ <master>_app role       │ <org>_app role (per organization)  │ files (AES-256-GCM, key per organization)
    ▼                         ▼                                    ▼
  Master database        Organization databases             App_Data/storage (orgs/<id>/…, platform/…)
    │                                                        SMTP server ◀── e-mail outbox (encrypted rows)
    │ ODC.Web itself also calls out: the providers' OCSP / CRL servers (public IPs), the publisher of the trust list,
    │   Have I Been Pwned (five characters of a hash), the webhooks' receivers (addresses typed by people: https, public IPs)
-   │   the identity providers of organizations and the browsers' push services (public IPs), Telegram
+   │   the identity providers of organizations and the browsers' push services (public IPs), Telegram, the time-stamp
+   │   authority of the evidence records (a host the signing may contact, public IPs; http accepted)
    │ The operator's own services, when configured (private addresses expected): clamd (no TLS, no sign-in: loopback or a
-   │   closed network), Redis between the servers (TLS), an S3 storage (https; ciphertext alone), LibreOffice (a process)
+   │   closed network), Redis between the servers (TLS), an S3 storage (https; ciphertext alone), LibreOffice (a process),
+   │   the directories of organizations (LDAP, TLS always; the operator's list of hosts)
  Operator commands (owner roles, pg_dump/pg_restore, backups encrypted with the organization's key,
    the platform's for the Data Protection certificate)
  OpenTelemetry collector ◀── OTLP (traces, metrics, logs; only when OTEL_EXPORTER_OTLP_ENDPOINT is set)
@@ -172,6 +182,19 @@ Worker; the server verifies every signature it stores.
 | A forged token | [JWT-CONFORMANCE.md](JWT-CONFORMANCE.md), "Кабінет як сторона, що довіряє провайдеру" | `SsoTokenTests` |
 | The cabinet used to reach inner servers through a provider's addresses | https and public addresses only, ports 443 and 8443, no redirects or proxy, limits of time and size | — |
 | An account prepared with another person's address | only an address its owner proved in the cabinet is linked; the token must say `email_verified` | `SsoTests` |
+
+#### Sign-in with an organization's directory (LDAP)
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| The cabinet used to reach inner servers through a directory's address | a directory is private, so public addresses alone cannot be the rule: only the exact DNS names of `Authentication:Ldap:AllowedHosts`, the operator's setting that no administrator of the cabinet widens, on ports 636 and 389, asked before every connection; references to other servers are not followed | `LdapSettingsTests`, `DirectorySignInTests` |
+| Passwords read, or a directory impersonated, on the way | TLS before anything else (LDAPS or StartTLS), the certificate checked for the name, its use and its chain, no setting that turns it off. **Residual**: the revocation of the directory's certificate is not checked | `LdapClientTests` |
+| A typed address changes the search (LDAP injection), or an empty password counts as a right one | the client writes the protocol itself: the address is the value of one equality comparison; an empty password is never sent | `LdapWireTests`, `DirectorySignInTests` |
+| The answer or its time tells which addresses have accounts | one search and exactly one bind for everybody, a decoy where the password must not go, a least time of a refusal. **Residual**: that a domain uses a directory may show by the time | `DirectorySignInTests` |
+| A directory gives away the platform or a prepared account | the passwords of holders of `administration.all`, and of activated unlinked accounts with an unproven address, never go there; nobody is let in while an organization that decides it does not answer; the second factor stays | `DirectorySignInTests` |
+| Another person of the directory takes an account | linked by the directory's unchanging identifier, so an address given to a new colleague opens nothing. **Residual**: before the first sign-in the address decides, so the attribute that holds it must be writable by the directory's administrators only | `DirectorySignInTests` |
+| Guessing at the cabinet locks people in the directory | stricter limits than the cabinet's own, reserved before anything is sent. **Residual**: a directory whose own threshold is lower than advised (docs/DEPLOYMENT.md) may still lock | `DirectorySignInTests` |
+
 ### Authorization
 
 | Threat | Mitigation | Kept by |
@@ -196,6 +219,8 @@ Worker; the server verifies every signature it stores.
 | The register searched by content tells of a document or a version the person does not see | the query starts from the documents they see and joins the digest of the version shown to them; a guest does not search the texts | `DocumentTextSearchTests` |
 | An applicant of a citizens' appeal is seen by those who need not | `AppealReader`: the applicant and the content only for the appeals' managers, the executor and the unit that answers; a stranger's appeal is 404, a search by a name finds only managed ones, names stay out of addresses and notifications. **Residual**: linked documents and earlier backups keep the data after an erasure | `AppealAccessTests` |
 | A resolution, an acquaintance or a contract opens more than its document | each is one ground of `DocumentVisibility`, for the organization's own people alone, and shows the version sent; closing a round takes the access of whoever did not confirm | `ResolutionTests`, `AcquaintanceRoundTests` |
+| A hidden protocol of disagreements shows through its contract | the state is worked out from the protocols the reader sees, is stored nowhere and is not written into the contract's history; a reminder names it only to whoever sees the protocol | `ContractDisagreementsTests` |
+
 ### Signing
 
 | Threat | Mitigation | Kept by |
@@ -232,6 +257,9 @@ Worker; the server verifies every signature it stores.
 | A stage of approval is skipped by a draft with a condition of its own | a document has only conditions of a shared route or those it holds already, the server alone judges them at the sending, an unknown amount keeps the stage, and the card, the history and the audit trail name every skip. **Residual**: the author states the unit, type and fields they are judged by, and may leave a stage out of their own route altogether | `ConditionalStageTests`, `StageConditionsTests` |
 | The public page of a document tells of its annexes | whoever holds the main document's code gets the number, size, SHA-256, number of signatures and the page of every annex, so a printed package can be checked whole; never a title or a file name. Of an imported document it shows the server's own verdicts, marked as signed outside the cabinet | `DocumentVerificationTests` |
 | Another organization's seal, or a personal key in place of a seal | the certificate must be a seal's (`QualifiedStatements.IsSeal`) and carry the ЄДРПОУ code of the document's own organization, whose change asks for the step-up; a personal certificate never passes; every use is in the journal of seal uses | `SealTests`, `SealCertificateTests` |
+| A resolution changed after its author signed it, or signed by somebody else | the author signs a statement the server wrote (the people, the day, the document with its SHA-256), with the key of their confirmed taxpayer number, never a substitute; a later change shows as changed after signing until it is signed again; every signed statement stays | `ResolutionSigningTests` |
+| A hostile or impersonated time-stamp authority of the evidence records | a host the signing may contact and public addresses only, no proxy or redirects, 64 KB at most; the request holds a digest alone, so `http` is accepted; only a token whose signature, imprint, nonce, authority, chain to the trust list and revocation the cabinet verified is kept | `EvidenceRecordTests`, `CaseEvidenceTests` |
+| An evidence record taken for more than it is | it proves that the files existed and have not changed since the stamps; it extends no signature, and the texts say so; a damaged file is never stamped anew and a late renewal is named by the verification. **Residual**: no renewal while the operator keeps the feature off | `CaseEvidenceTests` |
 | A document signed elsewhere shown as one the cabinet accepted | an import has its own verdicts, never the words of the cabinet's own check; a file whose signature does not match is refused; a certificate of an unknown authority is `Indeterminate` everywhere, the public page included; a time the file states by itself proves nothing | `DocumentImportTests`, `SignatureInspectionTests` |
 
 #### Signing without an account
@@ -290,6 +318,15 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | Events tell an outside system what it should not know | only a holder of `integrations.manage` with a fresh second factor sets the address; the body has identifiers, the number and the state, never a title, a name or a file; every change is audited | `WebhookTests` |
 | A slow or dead receiver holds the server or the outbox | the outbox only queues rows; the sender has a 10 s deadline for an attempt, few at once, growing pauses, ten attempts, and switches the webhook off after `DisableAfterFailures` in a row or a 410 | `WebhookTests`, `WebhookDomainTests` |
 | The secret or a token in the address read from the database or the trail | the secret encrypted with Data Protection and shown once; the address masked in the audit trail, only the host in its details and in the log. The address itself stands in the organization's database as plain text | `WebhookTests` |
+
+### Provisioning of accounts (SCIM)
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| A stolen token of a connection | it opens the SCIM addresses of one organization alone and reads no documents; never a role that manages people or reaches the whole cabinet, never another person's account or an administrator's; it changes no password and no authenticator, so a changed address gives no activated account away; it ends by itself, a revocation is final, a renewal replaces it at once. **Residual**: it creates a person at a mailbox of the thief's (or points a not yet activated account at it) and activates it with the connection's role; it renames and blocks the people it keeps. Choose the narrowest role and a short life, watch `integrations.scim-user-created` | `ScimSurfaceTests`, `ScimConnectionSliceTests`, `AccountProvisioningTests` |
+| An organization's administrator reaches further through a connection than by hand | the unit must be one they administer and the role one they may hand out, judged again at every change; an account that works elsewhere or holds more is refused | `AccountProvisioningTests`, `ScimConnectionSliceTests` |
+| The system learns whose addresses the cabinet knows | a taken address is one answer whoever holds it, at most `RateLimits:ForeignAddresses` a day per connection, audited without the address. **Residual**: that an address is used shows within the limit, as to an administrator | `AccountProvisioningTests` |
+| A token guessed or read from the database | 256 random bits, only the SHA-256 kept, one 401 for every refusal, refusals limited per client address; a restore of the platform ends every token | `ScimTests` |
 
 ### AI assistants (MCP)
 
@@ -421,6 +458,8 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
   of acts, holds and refusals stay.
 - An identity provider's administrator can sign in as a person of its domain up to the second factor. A person who leaves must be
   blocked in the cabinet too: open sessions, passwords and passkeys do not depend on the provider.
+- The same holds for a directory's administrator. While the directory is down, or taken off the operator's list, its people do not sign
+  in: there is no way around it by the cabinet's password.
 - The code of a printed copy is a bearer secret on paper: whoever sees the sheet, or an access log that keeps the path of
   `/verify/…` (the sample `deploy/nginx/odc.conf` does), reads the public page until the code is revoked. It shows no title and
   no content. A renamed organization or a changed `Email:SiteUrl` breaks the printed codes. A forged sheet can lead to a look-alike site:
@@ -428,6 +467,7 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
   names its code that it exists; accepted, since a 404 would call a genuine copy a forgery.
 - An API key is a bearer secret: whoever copies it works with it, without a second factor, until it is revoked or ends. Its
   scopes, its end and the allow-list of addresses bound what that costs.
+- So is the token of a SCIM connection: it creates and activates people with the connection's role until it is revoked or ends.
 - A webhook is delivered at least once and in no promised order: the receiver tells events apart by their identifier.
 - The one-click address of `List-Unsubscribe` has to carry its token in the query, so a proxy that logs whole addresses records
   it (the sample `deploy/nginx/odc.conf` logs none); such a token can only stop e-mails.
