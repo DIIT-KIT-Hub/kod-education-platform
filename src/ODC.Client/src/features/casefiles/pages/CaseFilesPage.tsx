@@ -55,7 +55,10 @@ export function CaseFilesPage() {
         }),
         enabled: everyYear || chosen !== null || !years.isPending,
     });
-    const narrowed = search !== undefined || state !== undefined;
+    // The nomenclature is always of some year; among the expired cases, which are of every year, a year is a filter. The
+    // search has its own cross.
+    const filtered = state !== undefined || (expired && !everyYear);
+    const narrowed = search !== undefined || filtered;
     const isEmpty = result.data?.items.length === 0;
 
     /**
@@ -76,11 +79,11 @@ export function CaseFilesPage() {
     }
 
     /**
-     * Takes the search and the state off.
+     * Takes the search and the state off, and the year of the expired cases.
      */
     function reset(): void {
         const next = new URLSearchParams(params);
-        ["search", "state", "page"].forEach((key) => next.delete(key));
+        ["search", "state", "page", ...(expired ? ["year"] : [])].forEach((key) => next.delete(key));
         setParams(next, { replace: true });
     }
 
@@ -195,7 +198,7 @@ export function CaseFilesPage() {
                 actions={
                     canKeep &&
                     (expired
-                        ? !isEmpty && (
+                        ? (!isEmpty || narrowed) && (
                               <ButtonLink to="/case-files/acts/new" icon={Flame}>
                                   {t`Скласти акт про знищення`}
                               </ButtonLink>
@@ -229,6 +232,11 @@ export function CaseFilesPage() {
                             ]}
                         />
                     </div>
+                )}
+                {filtered && (
+                    <Button variant="ghost" size="sm" icon={X} onClick={reset}>
+                        {t`Скинути фільтри`}
+                    </Button>
                 )}
                 {canKeep && !expired && year !== undefined && !isEmpty && (
                     <div className={styles.toolActions}>

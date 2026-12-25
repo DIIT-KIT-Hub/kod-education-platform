@@ -66,6 +66,8 @@ export function ContractsPage() {
     const result = useQuery(contractsQuery(filters, Math.max(1, Math.trunc(Number(params.get("page"))) || 1), pageSizeOf(params)));
     const totals = useQuery(contractTotalsQuery(filters));
     const narrowed = narrowing.some((key) => params.has(key));
+    // The search has its own cross.
+    const filtered = narrowing.some((key) => key !== "search" && params.has(key));
 
     /**
      * Changes a filter and returns to the first page.
@@ -193,6 +195,11 @@ export function ContractsPage() {
                         ]}
                     />
                 </div>
+                {filtered && (
+                    <Button variant="ghost" size="sm" icon={X} onClick={reset}>
+                        {t`Скинути фільтри`}
+                    </Button>
+                )}
             </div>
 
             <ContractFilters
@@ -203,7 +210,7 @@ export function ContractsPage() {
 
             {totals.data && <ContractTotals totals={totals.data} />}
 
-            {result.isPending && <SkeletonTable rows={8} columns={5} />}
+            {result.isPending && <SkeletonTable rows={8} columns={7} />}
             {result.data && (
                 <DataGrid
                     columns={columns}

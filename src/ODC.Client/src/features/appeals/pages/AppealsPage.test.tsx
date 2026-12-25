@@ -76,7 +76,8 @@ describe("AppealsPage", () => {
         const calls = mockApi("post", "/api/v1/appeals/searches", makePage<Schemas["AppealListItemDto"]>([]));
         const { user } = renderRegister("/appeals?view=All&state=Closed");
 
-        await user.click(await screen.findByRole("button", { name: "Скинути фільтри" }));
+        const empty = (await screen.findByText("Звернень не знайдено")).parentElement as HTMLElement;
+        await user.click(within(empty).getByRole("button", { name: "Скинути фільтри" }));
 
         await waitFor(() => expect(calls.at(-1)?.body).not.toHaveProperty("state"));
         expect(calls.at(-1)?.body).toMatchObject({ view: "All" });

@@ -64,6 +64,18 @@ describe("CaseFilesPage", () => {
         expect(screen.getByRole("link", { name: "Скласти акт про знищення" })).toHaveAttribute("href", "/case-files/acts/new");
     });
 
+    it("takes the year of the expired cases off when nothing is found", async () => {
+        const calls = mockApi("get", "/api/v1/case-files", makePage([]));
+        const { user } = renderList("/case-files?view=expired&year=2025");
+
+        const empty = (await screen.findByText("Справ не знайдено")).parentElement as HTMLElement;
+        expect(calls[0]?.query.get("Year")).toBe("2025");
+        await user.click(within(empty).getByRole("button", { name: "Скинути фільтри" }));
+
+        await waitFor(() => expect(calls.at(-1)?.query.has("Year")).toBe(false));
+        expect(await screen.findByText("Справ із минулим строком немає")).toBeInTheDocument();
+    });
+
     it("offers a reader no change and no other section", async () => {
         mockApi("get", "/api/v1/case-files", makePage([makeCaseRow({ canKeep: false })]));
         renderList("/case-files", [Permissions.documentsView]);
