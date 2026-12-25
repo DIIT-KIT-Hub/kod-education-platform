@@ -114,7 +114,7 @@ export function FilePreview({ kind, fileName, load, downloadUrl }: FilePreviewPr
     }, [attempt]);
 
     /**
-     * Takes another zoom level. A button that goes off with it gives the keyboard to the image.
+     * Takes another zoom level. At the ends of the scale the button goes off, so the keyboard moves to the image.
      * @param next The position of the level in {@link zooms}; one outside the scale changes nothing.
      */
     function magnify(next: number): void {
@@ -123,7 +123,7 @@ export function FilePreview({ kind, fileName, load, downloadUrl }: FilePreviewPr
         }
 
         setLevel(next);
-        if (next === 0 || next === zooms.length - 1 || next === fitted) {
+        if (next === 0 || next === zooms.length - 1) {
             stage.current?.focus();
         }
     }
@@ -185,7 +185,11 @@ export function FilePreview({ kind, fileName, load, downloadUrl }: FilePreviewPr
                             iconOnly
                             icon={MoveHorizontal}
                             disabled={width === 0 || level === fitted}
-                            onClick={() => magnify(fitted)}
+                            onClick={() => {
+                                magnify(fitted);
+                                // The button goes off with the click.
+                                stage.current?.focus();
+                            }}
                         >
                             {t`За шириною вікна`}
                         </Button>
