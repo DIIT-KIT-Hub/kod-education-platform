@@ -318,6 +318,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.view"],
             },
             {
+                id: "documents-acquaintance",
+                title: msg({ message: "Ознайомлення з документом", context: "help" }),
+                summary: msg({ message: "Як підтвердити, що Ви прочитали готовий документ, і дати його прочитати працівникам.", context: "help" }),
+                permissions: ["documents.view"],
+            },
+            {
                 id: "documents-several",
                 title: msg({ message: "Підписання кількох документів", context: "help" }),
                 summary: msg({ message: "Як підписати, погодити або прочитати до 50 документів за один раз.", context: "help" }),

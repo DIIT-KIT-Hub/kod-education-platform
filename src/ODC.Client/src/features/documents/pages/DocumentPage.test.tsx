@@ -6,6 +6,7 @@ import { sha256 } from "@/shared/signing/formats";
 import { makeUser, makeUserRef, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
+import { makeAsked } from "@/features/documents/testing/acquaintance";
 import { makeAnnex } from "@/features/documents/testing/helpers";
 import { DocumentPage } from "./DocumentPage";
 
@@ -66,6 +67,7 @@ vi.mock("@/features/documents/components/DocumentViews", () => ({ DocumentViews:
 
 beforeEach(() => {
     mockApi("post", "/api/v1/documents/{id}/views", 204);
+    mockApi("get", "/api/v1/documents/{id}/acquaintance", { canStart: false, canKeep: false, mine: [], rounds: [] });
 });
 
 afterEach(() => {
@@ -297,6 +299,22 @@ describe("DocumentPage", () => {
         await waitFor(() => expect(viewed.map((bytes) => new TextDecoder().decode(bytes))).toEqual([content]));
         await user.click(viewer.getByRole("button", { name: "Закрити" }));
         await waitFor(() => expect(screen.queryByRole("heading", { name: "order.pdf" })).not.toBeInTheDocument());
+    });
+
+    it("offers the acquaintance once the file was downloaded", async () => {
+        mockDocument(makeDocument({ status: "Signed" }));
+        mockApi("get", "/api/v1/documents/{id}/acquaintance", { canStart: false, canKeep: false, mine: [makeAsked()], rounds: [] });
+        const { user } = renderDocument(makeUser({ id: "reader-of-a-round" }));
+        await loaded();
+        const confirm = await screen.findByRole("button", { name: "Ознайомитися" });
+        expect(confirm).toBeDisabled();
+
+        const [download] = screen.getAllByRole("link", { name: "Завантажити" });
+        // The browser of the tests would follow the link.
+        download?.addEventListener("click", (event) => event.preventDefault());
+        await user.click(download as HTMLElement);
+
+        await waitFor(() => expect(confirm).toBeEnabled());
     });
 
     it("does not show a file with another checksum", async () => {

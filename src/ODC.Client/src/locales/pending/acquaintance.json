@@ -1,0 +1,444 @@
+[
+    {
+        "uk": "Ознайомилися {done} з {all}",
+        "en": "{done} of {all} have read it"
+    },
+    {
+        "uk": "Ознайомитися під підпис",
+        "en": "Acknowledge with a signature"
+    },
+    {
+        "uk": "Ви підпишете заяву про те, що прочитали документ. Це не підпис самого документа й не згода з його змістом.",
+        "en": "You will sign a statement that you have read the document. It neither signs the document itself nor agrees with what it says."
+    },
+    {
+        "uk": "Ви не підписали заяву про РНОКПП, тому ознайомлення не підтверджено.",
+        "en": "You did not sign the statement about your taxpayer number, so the acknowledgement was not confirmed."
+    },
+    {
+        "uk": "Заяву не вдалося показати саме такою, якою її буде підписано, тому її не підписано.",
+        "en": "The statement could not be shown exactly as it would be signed, so it was not signed."
+    },
+    {
+        "uk": "Не вдалося підписати заяву. Спробуйте ще раз.",
+        "en": "The statement could not be signed. Try again."
+    },
+    {
+        "uk": "Ознайомлення підтверджено Вашим підписом",
+        "en": "Your acknowledgement is confirmed by your signature"
+    },
+    {
+        "uk": "Перейти до заяви",
+        "en": "Go to the statement"
+    },
+    {
+        "uk": "Текст заяви про ознайомлення",
+        "en": "The text of the acknowledgement statement"
+    },
+    {
+        "uk": "Ознайомлення",
+        "en": "Acknowledged"
+    },
+    {
+        "uk": "Сертифікат підпису",
+        "en": "Signature certificate"
+    },
+    {
+        "uk": "Ще не ознайомлено",
+        "en": "Not read yet"
+    },
+    {
+        "uk": "Закрити ознайомлення?",
+        "en": "Close the acquaintance?"
+    },
+    {
+        "uk": "Хто ще не ознайомився, більше не матиме доступу до документа через це ознайомлення. Відкрити його знову не можна.",
+        "en": "Those who have not read the document lose the access this acquaintance gave them. It cannot be opened again."
+    },
+    {
+        "uk": "Закрити ознайомлення",
+        "en": "Close the acquaintance"
+    },
+    {
+        "uk": "Ознайомлення закрито",
+        "en": "Acquaintance closed"
+    },
+    {
+        "uk": "Хід ознайомлення",
+        "en": "Progress of the acquaintance"
+    },
+    {
+        "uk": "Нагадування надіслано",
+        "en": "Reminder sent"
+    },
+    {
+        "uk": "Нагадати тим, хто не ознайомився",
+        "en": "Remind those who have not read it"
+    },
+    {
+        "uk": "Нових працівників додано до ознайомлення",
+        "en": "The new employees were added"
+    },
+    {
+        "uk": "Додати нових працівників: {newcomers}",
+        "en": "Add new employees: {newcomers}"
+    },
+    {
+        "uk": "Сьогодні вже нагадано. Наступного разу — завтра.",
+        "en": "A reminder was already sent today. The next one can go tomorrow."
+    },
+    {
+        "uk": "Усі працівники",
+        "en": "All employees"
+    },
+    {
+        "uk": "Ще не ознайомилися",
+        "en": "Have not read it yet"
+    },
+    {
+        "uk": "Ознайомилися",
+        "en": "Have read it"
+    },
+    {
+        "uk": "Не вдалося експортувати лист ознайомлення. Спробуйте ще раз.",
+        "en": "The acquaintance sheet could not be exported. Try again."
+    },
+    {
+        "uk": "Ознайомлення працівників",
+        "en": "Acquaintance of employees"
+    },
+    {
+        "uk": "Ознайомити",
+        "en": "Send to read"
+    },
+    {
+        "uk": "Надішліть документ тим, хто має його прочитати, і стежте, хто вже ознайомився.",
+        "en": "Send the document to those who have to read it and follow who already has."
+    },
+    {
+        "uk": "Ви ознайомилися з документом",
+        "en": "You have read this document"
+    },
+    {
+        "uk": "У листі ознайомлення з'явиться Ваше ім'я та час. Скасувати підтвердження не можна.",
+        "en": "Your name and the time will appear on the acquaintance sheet. The confirmation cannot be undone."
+    },
+    {
+        "uk": "Не вдалося підтвердити ознайомлення. Спробуйте ще раз.",
+        "en": "The acknowledgement could not be confirmed. Try again."
+    },
+    {
+        "uk": "Вас просять ознайомитися з документом",
+        "en": "You are asked to read a document"
+    },
+    {
+        "uk": "Просить: {starter}",
+        "en": "Asked by {starter}"
+    },
+    {
+        "uk": "Спочатку відкрийте або завантажте файл документа.",
+        "en": "Open or download the file of the document first."
+    },
+    {
+        "uk": "Розпочато {day}, {starter}",
+        "en": "Started on {day}, {starter}"
+    },
+    {
+        "uk": "Лист ознайомлення",
+        "en": "Acquaintance sheet"
+    },
+    {
+        "uk": "Кого ознайомити",
+        "en": "Who should read it"
+    },
+    {
+        "uk": "Більше адресатів додати не можна. Оберіть підрозділ замість окремих людей.",
+        "en": "No more recipients can be added. Choose a unit instead of single people."
+    },
+    {
+        "uk": "Щонайменше два символи назви підрозділу, посади, групи або імені працівника.",
+        "en": "At least two characters of the name of a unit, position, group or employee."
+    },
+    {
+        "uk": "Підрозділ, посада, група або людина",
+        "en": "Unit, position, group or person"
+    },
+    {
+        "uk": "Усе знайдене вже вибрано",
+        "en": "Everything found is already chosen"
+    },
+    {
+        "uk": "Знайдені адресати",
+        "en": "Recipients found"
+    },
+    {
+        "uk": "Вибрані адресати",
+        "en": "Chosen recipients"
+    },
+    {
+        "uk": "Разом із підпорядкованими: {name}",
+        "en": "With the units under it: {name}"
+    },
+    {
+        "uk": "Прибрати: {name}",
+        "en": "Remove: {name}"
+    },
+    {
+        "uk": "Під підпис",
+        "en": "With a signature"
+    },
+    {
+        "uk": "Ознайомилися всі",
+        "en": "Everybody has read it"
+    },
+    {
+        "uk": "Закрито",
+        "en": "Closed"
+    },
+    {
+        "uk": "Документ надіслано на ознайомлення",
+        "en": "The document was sent to be read"
+    },
+    {
+        "uk": "Не вдалося надіслати документ на ознайомлення. Спробуйте ще раз.",
+        "en": "The document could not be sent to be read. Try again."
+    },
+    {
+        "uk": "Ознайомити з документом",
+        "en": "Send the document to be read"
+    },
+    {
+        "uk": "Вибрані працівники побачать цей документ із додатками й підтвердять, що прочитали його.",
+        "en": "The chosen employees will see this document with its annexes and confirm that they have read it."
+    },
+    {
+        "uk": "Надіслати на ознайомлення",
+        "en": "Send to be read"
+    },
+    {
+        "uk": "Ознайомитися до (необов'язково)",
+        "en": "Read by (optional)"
+    },
+    {
+        "uk": "Кабінет нагадає тим, хто не встиг.",
+        "en": "The cabinet will remind those who have not read it."
+    },
+    {
+        "uk": "Примітка (необов'язково)",
+        "en": "Note (optional)"
+    },
+    {
+        "uk": "Її побачить кожен, кого просять ознайомитися.",
+        "en": "Everybody who is asked to read the document will see it."
+    },
+    {
+        "uk": "Кожен підпише заяву про ознайомлення своїм кваліфікованим підписом. Сам документ при цьому не підписують.",
+        "en": "Everybody signs a statement of acknowledgement with their qualified signature. The document itself is not signed."
+    },
+    {
+        "uk": "Ознайомлення під підпис",
+        "en": "Acknowledgement with a signature"
+    },
+    {
+        "uk": "Буде запрошено працівників: {people}",
+        "en": "Employees to be asked: {people}"
+    },
+    {
+        "uk": "За один раз можна запросити не більше {limit}. Зменште перелік.",
+        "en": "At most {limit} can be asked at once. Shorten the list."
+    },
+    {
+        "uk": "Уже ознайомилися з цим файлом: {acknowledged}",
+        "en": "Have already read this file: {acknowledged}"
+    },
+    {
+        "uk": "Не мають дозволу переглядати документи: {withoutAccess}",
+        "en": "May not view documents: {withoutAccess}"
+    },
+    {
+        "uk": "Ознайомлення працівників з електронним документом",
+        "en": "Acquaintance of employees with an electronic document"
+    },
+    {
+        "uk": "Документ завершено",
+        "en": "Document completed"
+    },
+    {
+        "uk": "Кого ознайомлюють",
+        "en": "Who is asked to read it"
+    },
+    {
+        "uk": "Хто розпочав",
+        "en": "Started by"
+    },
+    {
+        "uk": "Початок ознайомлення",
+        "en": "Acquaintance started"
+    },
+    {
+        "uk": "Ознайомитися до",
+        "en": "Read by"
+    },
+    {
+        "uk": "Підсумок",
+        "en": "Result"
+    },
+    {
+        "uk": "Немає працівників за цими умовами.",
+        "en": "No employees match these filters."
+    },
+    {
+        "uk": "Сторінка {page} з {pages}",
+        "en": "Page {page} of {pages}"
+    },
+    {
+        "uk": "Підпис засвідчує заяву працівника про ознайомлення. Він не є підписом самого документа.",
+        "en": "The signature certifies the employee's statement of acknowledgement. It is not a signature of the document itself."
+    },
+    {
+        "uk": "Друкується сторінка, яку Ви бачите. Увесь перелік одним файлом дає експорт.",
+        "en": "Only the page you see is printed. The export gives the whole list in one file."
+    },
+    {
+        "uk": "на ознайомлення",
+        "en": "to be read"
+    },
+    {
+        "uk": "Усі працівники ознайомилися з документом",
+        "en": "All employees have read the document"
+    },
+    {
+        "uk": "Строк минув: Ви ще не ознайомилися з документом",
+        "en": "Overdue: you have not read the document yet"
+    },
+    {
+        "uk": "Ознайомлення з документом",
+        "en": "Acquaintance with a document",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Кого ознайомлюють",
+        "en": "Recipients of an acquaintance",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Працівник у листі ознайомлення",
+        "en": "Employee on an acquaintance sheet",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Підписана заява про ознайомлення",
+        "en": "Signed statement of acknowledgement",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Час ознайомлення",
+        "en": "Acknowledged at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час додавання",
+        "en": "Added at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Частина надсилання",
+        "en": "Sending batch",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Кількість частин надсилання",
+        "en": "Number of sending batches",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто закрив",
+        "en": "Closed by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Запис у листі ознайомлення",
+        "en": "Entry of the acquaintance sheet",
+        "context": "audit-field"
+    },
+    {
+        "uk": "SHA-256 файлу",
+        "en": "SHA-256 of the file",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Потрібен підпис",
+        "en": "Signature required",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Ознайомлення",
+        "en": "Acquaintance",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час початку",
+        "en": "Started at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто розпочав",
+        "en": "Started by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Кого обрано",
+        "en": "Chosen recipient",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Назва підрозділу",
+        "en": "Name of the unit",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Разом із підпорядкованими",
+        "en": "With the units under it",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Працівник ознайомився з документом",
+        "en": "Employee acknowledged a document",
+        "context": "audit"
+    },
+    {
+        "uk": "Документ надіслано на ознайомлення",
+        "en": "Document sent to be read",
+        "context": "audit"
+    },
+    {
+        "uk": "До ознайомлення додано працівників",
+        "en": "Employees added to an acquaintance",
+        "context": "audit"
+    },
+    {
+        "uk": "Про ознайомлення нагадано",
+        "en": "Reminder of an acquaintance sent",
+        "context": "audit"
+    },
+    {
+        "uk": "Ознайомлення закрито",
+        "en": "Acquaintance closed",
+        "context": "audit"
+    },
+    {
+        "uk": "Лист ознайомлення вивантажено",
+        "en": "Acquaintance sheet exported",
+        "context": "audit"
+    },
+    {
+        "uk": "Ознайомлення з документом",
+        "en": "Acquaintance with a document",
+        "context": "help"
+    },
+    {
+        "uk": "Як підтвердити, що Ви прочитали готовий документ, і дати його прочитати працівникам.",
+        "en": "How to confirm that you have read a completed document, and how to give it to employees to read.",
+        "context": "help"
+    }
+]
