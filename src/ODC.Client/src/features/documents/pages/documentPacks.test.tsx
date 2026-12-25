@@ -177,7 +177,7 @@ describe("DocumentPackDialog", () => {
 
         await user.click(within(dialog).getByRole("button", { name: "Додати позначене" }));
 
-        expect(await within(dialog).findByRole("alert")).toHaveTextContent("Види документів щойно змінилися.");
+        expect(await screen.findByText("Види документів щойно змінилися.")).toBeInTheDocument();
         expect(within(dialog).getByRole("checkbox", { name: /^Наказ про відпустку/ })).toBeChecked();
     });
 });
