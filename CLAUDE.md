@@ -2181,7 +2181,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `GET /api/v1/verification/{code}` is anonymous, writes nothing and answers `VerifiedDocumentDto` **and nothing else** — the
   organization's name, the number, the day, the state, the file's size and SHA-256, the built-in type's name (null for an
   organization's own type: its vocabulary is not told to strangers), the signatures' names, roles, times, certificates' issuer
-  and serial number, levels, and the number of annulled ones; `DocumentVerificationTests` pins the fields, a new one is a
+  and serial number, levels, and the number of annulled ones; of each annex the number, size, SHA-256, count of signatures and the
+  address of its own page (never its title), of an annex the main document's number, and of an imported document what the
+  server found in its signatures; `DocumentVerificationTests` pins the fields, a new one is a
   decision. Whatever leads nowhere (an unknown or suspended organization, a wrong or revoked code, any other text) is the same
   404 `verification_not_found`; an active organization that is not ready answers 503, since a 404 would call a genuine copy a
   forgery. During a correction it shows the file and type last sent. The code is a secret of the paper: a new place that
