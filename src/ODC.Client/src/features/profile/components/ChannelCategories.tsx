@@ -77,15 +77,17 @@ export function ChannelCategories({ channel, settings }: ChannelCategoriesProps)
      */
     async function save(next: ChannelChoice): Promise<void> {
         const change = channel === "push" ? { push: next } : { telegram: next };
+        // Saves wait for one another: the e-mail's settings may have changed since the click.
+        const latest = queryClient.getQueryData(notificationSettingsQuery.queryKey) ?? settings;
         try {
             await profileApi.notifications({
-                emailEnabled: settings.emailEnabled,
-                digestHour: settings.digestHour,
-                documentsAction: settings.documentsAction,
-                documentsProgress: settings.documentsProgress,
-                chats: settings.chats,
-                news: settings.news,
-                requests: settings.requests,
+                emailEnabled: latest.emailEnabled,
+                digestHour: latest.digestHour,
+                documentsAction: latest.documentsAction,
+                documentsProgress: latest.documentsProgress,
+                chats: latest.chats,
+                news: latest.news,
+                requests: latest.requests,
                 ...change,
             });
             // A read under way would bring the former settings back.
