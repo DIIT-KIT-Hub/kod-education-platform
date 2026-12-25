@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Import.Commands.ImportDocuments;
 using ODC.Modules.Documents.Documents.Import.Commands.RecheckImport;
 using ODC.Modules.Documents.Documents.Import.Domain;

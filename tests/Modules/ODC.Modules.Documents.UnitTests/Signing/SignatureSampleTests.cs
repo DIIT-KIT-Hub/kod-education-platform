@@ -174,9 +174,10 @@ public sealed partial class SignatureSampleTests : IDisposable
         var read = await inspector.InspectAsync(new SignedContainer(name, signed, original, now), TestContext.Current.CancellationToken);
 
         Assert.True(read.IsSuccess, $"{name}: {read.Error?.Code}: {read.Error?.Message} {string.Join("; ", _libraryLog.Messages)}");
-        Assert.Equal(sample.Format, read.Value.Format);
-        Assert.Equal(sample.Previous is null ? 1 : 2, read.Value.Signatures.Count);
-        Assert.All(read.Value.Signatures, s => Assert.True(s.IsConfirmed, $"{name}: {s.Verdict} {s.Reason}"));
+        var found = read.Ok();
+        Assert.Equal(sample.Format, found.Format);
+        Assert.Equal(sample.Previous is null ? 1 : 2, found.Signatures.Count);
+        Assert.All(found.Signatures, s => Assert.True(s.IsConfirmed, $"{name}: {s.Verdict} {s.Reason}"));
 
         if (original is not null)
         {
