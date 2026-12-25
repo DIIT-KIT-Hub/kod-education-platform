@@ -6,7 +6,15 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { LockMark } from "@/features/help/components/LockMark";
 import { SearchKey } from "@/features/help/components/SearchKey";
 import { useManual } from "@/features/help/hooks/manualContext";
-import { findChapter, findEntry, helpChapters, requiredPermissions, topicPath, type HelpChapter } from "@/features/help/lib/contents";
+import {
+    anchorOf,
+    findChapter,
+    findEntry,
+    helpChapters,
+    requiredPermissions,
+    topicPath,
+    type HelpChapter,
+} from "@/features/help/lib/contents";
 import styles from "./HelpHomePage.module.css";
 
 /**
@@ -58,7 +66,7 @@ export function HelpHomePage() {
     const { has } = useManual();
     const location = useLocation();
     const openSearch = useOutletContext<HelpOutlet | undefined>()?.openSearch;
-    const anchor = decodeURIComponent(location.hash.slice(1));
+    const anchor = anchorOf(location.hash);
 
     if (findEntry(anchor) ?? findChapter(anchor)) {
         return <Navigate to={topicPath(anchor)} replace />;

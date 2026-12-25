@@ -1000,6 +1000,20 @@ export function neighboursOf(id: string): { readonly previous?: HelpEntry; reado
 }
 
 /**
+ * Reads the anchor of an address.
+ * @param hash The hash of the address (with "#").
+ * @returns The anchor; as it is written when it is not encoded correctly (a link cut off in the middle).
+ */
+export function anchorOf(hash: string): string {
+    const anchor = hash.slice(1);
+    try {
+        return decodeURIComponent(anchor);
+    } catch {
+        return anchor;
+    }
+}
+
+/**
  * The address of a page of the manual: a topic, or the list of a chapter's topics.
  * @param id The topic or the chapter.
  * @returns The address.
