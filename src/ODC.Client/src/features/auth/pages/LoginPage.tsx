@@ -103,7 +103,11 @@ export function LoginPage() {
 
     return (
         <>
-            <AuthHeader title={t`Вхід до кабінету`} pageTitle={t`Вхід`} text={t`Обліковий запис створює адміністратор Вашої організації.`} />
+            <AuthHeader
+                title={t`Вхід до кабінету`}
+                pageTitle={t`Вхід`}
+                text={t`Обліковий запис створює адміністратор Вашої організації.`}
+            />
 
             <SsoRefusal />
 
