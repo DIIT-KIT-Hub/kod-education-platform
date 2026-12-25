@@ -160,28 +160,32 @@ export function HomePage() {
                                     />
                                 ) : (
                                     <List>
-                                        {summary.data.awaiting.map(({ document, organizationCode }) => (
-                                            <ListItem
-                                                key={document.id}
-                                                {...linkTo(organizationCode, organization?.code, `/documents/${document.id}`)}
-                                                start={<Avatar name={document.authorName} photoId={document.authorPhotoId} />}
-                                                title={document.title}
-                                                meta={[
-                                                    t`№ ${document.registrationNumber}`,
-                                                    document.type.name,
-                                                    document.authorName,
-                                                    ...(isElsewhere(organizationCode, organization?.code)
-                                                        ? [nameOf(organizationCode)]
-                                                        : []),
-                                                ].join(" · ")}
-                                                end={
-                                                    <span className={styles.end}>
-                                                        {document.dueAt && <DeadlineBadge dueAt={document.dueAt} />}
-                                                        <Icon icon={ChevronRight} className={layout.muted} />
-                                                    </span>
-                                                }
-                                            />
-                                        ))}
+                                        {summary.data.awaiting.map(({ document, organizationCode }) => {
+                                            const dueAt = document.dueAt ?? document.acquaintance?.dueAt;
+                                            return (
+                                                <ListItem
+                                                    key={document.id}
+                                                    {...linkTo(organizationCode, organization?.code, `/documents/${document.id}`)}
+                                                    start={<Avatar name={document.authorName} photoId={document.authorPhotoId} />}
+                                                    title={document.title}
+                                                    meta={[
+                                                        t`№ ${document.registrationNumber}`,
+                                                        document.type.name,
+                                                        document.authorName,
+                                                        ...(document.acquaintance ? [t`на ознайомлення`] : []),
+                                                        ...(isElsewhere(organizationCode, organization?.code)
+                                                            ? [nameOf(organizationCode)]
+                                                            : []),
+                                                    ].join(" · ")}
+                                                    end={
+                                                        <span className={styles.end}>
+                                                            {dueAt && <DeadlineBadge dueAt={dueAt} />}
+                                                            <Icon icon={ChevronRight} className={layout.muted} />
+                                                        </span>
+                                                    }
+                                                />
+                                            );
+                                        })}
                                     </List>
                                 )}
                             </Card>

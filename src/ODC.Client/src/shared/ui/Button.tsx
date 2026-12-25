@@ -57,6 +57,8 @@ export interface ButtonLinkProps extends CommonProps {
     readonly download?: string;
     /** Opens the `href` in a new tab, which learns nothing of this page. */
     readonly newTab?: boolean;
+    /** Told when the `href` is followed. */
+    readonly onFollow?: () => void;
 }
 
 /**
@@ -133,6 +135,7 @@ export function ButtonLink({
     href,
     download,
     newTab,
+    onFollow,
     variant,
     size,
     block,
@@ -158,7 +161,7 @@ export function ButtonLink({
             {content}
         </Link>
     ) : (
-        <a href={href} download={download} {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})} {...props}>
+        <a href={href} download={download} onClick={onFollow} {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})} {...props}>
             {content}
         </a>
     );

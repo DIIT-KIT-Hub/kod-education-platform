@@ -1,4 +1,4 @@
-import type { DocumentListItemDto, ParticipantRole } from "@/shared/api/schema";
+import type { AwaitedAcquaintanceDto, DocumentListItemDto, ParticipantRole } from "@/shared/api/schema";
 
 /** How many documents are signed or decided on at once at most. */
 export const maxSelected = 50;
@@ -9,12 +9,31 @@ export const maxSelected = 50;
 export type AskedRole = Exclude<ParticipantRole, "Inform">;
 
 /**
- * What a document lets the person do now.
+ * What the route of a document lets the person do now.
+ * @param item The row of the register.
+ * @returns The role they act in, or null when the route asks nothing they may do.
+ */
+function askedByRoute(item: DocumentListItemDto): AskedRole | null {
+    return item.canAct && item.awaitedRole && item.awaitedRole !== "Inform" ? item.awaitedRole : null;
+}
+
+/**
+ * The round of acquaintance that asks the person to acknowledge a completed document, when it can be done from the list: an
+ * acknowledgement that is signed is made on the document's card.
+ * @param item The row of the register.
+ * @returns The round, or null when the route asks or nothing does.
+ */
+export function askingRound(item: DocumentListItemDto): AwaitedAcquaintanceDto | null {
+    return askedByRoute(item) === null && item.acquaintance && !item.acquaintance.requiresSignature ? item.acquaintance : null;
+}
+
+/**
+ * What a document lets the person do now, by its route or by a round of acquaintance.
  * @param item The row of the register.
  * @returns The role they act in, or null when they may do nothing.
  */
 export function askedOf(item: DocumentListItemDto): AskedRole | null {
-    return item.canAct && item.awaitedRole && item.awaitedRole !== "Inform" ? item.awaitedRole : null;
+    return askedByRoute(item) ?? (askingRound(item) ? "Acknowledge" : null);
 }
 
 /**
@@ -38,7 +57,12 @@ export function commonRole(items: readonly DocumentListItemDto[]): AskedRole | n
 export function stillChosen(selected: readonly DocumentListItemDto[], rows: readonly DocumentListItemDto[]): readonly DocumentListItemDto[] {
     return selected.filter((item) => {
         const row = rows.find((other) => other.id === item.id);
-        return !row || (askedOf(row) === askedOf(item) && row.submittedAt === item.submittedAt);
+        return (
+            !row ||
+            (askedOf(row) === askedOf(item) &&
+                row.submittedAt === item.submittedAt &&
+                askingRound(row)?.roundId === askingRound(item)?.roundId)
+        );
     });
 }
 

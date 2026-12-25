@@ -10,9 +10,10 @@ import { Button } from "@/shared/ui/Button";
 import { Dialog } from "@/shared/ui/Dialog";
 import { Field } from "@/shared/ui/Field";
 import { Textarea } from "@/shared/ui/Textarea";
+import { acquaintanceApi } from "@/features/documents/api/acquaintanceApi";
 import { documentsApi, refreshDocuments } from "@/features/documents/api/documentsApi";
 import { inTurn, isRefusalOfOne, type Progress } from "@/features/documents/lib/inTurn";
-import type { AskedRole } from "@/features/documents/lib/selection";
+import { askingRound, type AskedRole } from "@/features/documents/lib/selection";
 import { ProgressList } from "./ProgressList";
 import styles from "./SeveralDocuments.module.css";
 
@@ -75,8 +76,16 @@ export function SeveralDecisionsDialog({ open, role, items, onDone, onClose }: S
             left.map((item) => item.id),
             {
                 work: async (id) => {
-                    const submittedAt = left.find((item) => item.id === id)?.submittedAt ?? null;
-                    await (approving ? documentsApi.approve(id, submittedAt, comment.trim()) : documentsApi.acknowledge(id, submittedAt));
+                    const item = left.find((other) => other.id === id);
+                    const round = item ? askingRound(item) : null;
+                    const submittedAt = item?.submittedAt ?? null;
+                    if (approving) {
+                        await documentsApi.approve(id, submittedAt, comment.trim());
+                    } else if (round) {
+                        await acquaintanceApi.confirm(id, round.roundId, round.fileSha256);
+                    } else {
+                        await documentsApi.acknowledge(id, submittedAt);
+                    }
                 },
                 onProgress: (id, state) => setProgress((current) => ({ ...current, [id]: state })),
                 describe: (failure) => describeError(failure, t`Не вдалося виконати дію. Спробуйте ще раз.`),
