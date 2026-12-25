@@ -5417,6 +5417,11 @@ export interface paths {
                     Overdue?: boolean;
                     /** @description Gets whether annexes have rows of their own beside their main documents (not when not given). */
                     ShowAnnexes?: boolean;
+                    /**
+                     * @description Gets whether the search looks into the texts of the files too, not only at the titles and the numbers (not for
+                     *     guests).
+                     */
+                    Content?: boolean;
                     /** @description Gets the 1-based page number. */
                     Page?: number;
                     /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
@@ -5456,7 +5461,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "multipart/form-data": components["schemas"]["CreateDocumentFormDto"] & {
-                        file: components["schemas"]["IFormFile"];
+                        file?: components["schemas"]["IFormFile"];
                     };
                 };
             };
@@ -8148,6 +8153,796 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/document-reassignments/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    /** @description Gets who is replaced. */
+                    FromId: string;
+                    /** @description Gets who is asked instead. */
+                    ToId: string;
+                    /** @description Gets the 1-based page number. */
+                    Page?: number;
+                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
+                    PageSize?: number;
+                    /** @description Gets the free-text search term. */
+                    Search?: string;
+                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
+                    SortBy?: string;
+                    /** @description Gets a value indicating whether sorting is descending. */
+                    Descending?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfReassignableDocumentDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-reassignments/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    term?: string;
+                    awaited?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserLookupItemDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-reassignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReassignDocumentsRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReassignmentResultDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{memberId}/absences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    memberId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemberAbsencesDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    memberId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AbsenceRequestDto"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{memberId}/absences/substitutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    term?: string;
+                };
+                header?: never;
+                path: {
+                    memberId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserLookupItemDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{memberId}/absences/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    memberId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signer-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SignerGroupDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SignerGroupRequestDto"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signer-groups/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    term?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserLookupItemDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signer-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SignerGroupRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/route-addressees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    term?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RouteAddresseeDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/search-index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SearchIndexDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/search-index/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    typeId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentTemplateOptionDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["CreateDocumentTemplateFormDto"] & {
+                        file: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    typeId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentTemplateDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    typeId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TemplateFieldDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["UpdateDocumentTemplateFormDto"] & {
+                        file?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/composition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentFileInfoDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/settings": {
         parameters: {
             query?: never;
@@ -9206,10 +10001,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description An absence of a member of the organization. */
+        AbsenceDto: {
+            /**
+             * Format: uuid
+             * @description The absence.
+             */
+            id: string;
+            /** @description Who is away. */
+            member: components["schemas"]["UserRefDto"];
+            /** @description Who acts for them. */
+            substitute: components["schemas"]["UserRefDto"];
+            /**
+             * Format: date
+             * @description The first day, in Kyiv time.
+             */
+            startsOn: string;
+            /**
+             * Format: date
+             * @description The last day.
+             */
+            endsOn: string;
+            /** @description What the person added; only for the person and whoever manages them. */
+            note: null | string;
+            /** @description Whether it goes on today. */
+            isCurrent: boolean;
+        };
+        /** @description Body of `POST /api/v1/members/{memberId}/absences`. */
+        AbsenceRequestDto: {
+            /**
+             * Format: uuid
+             * @description Who acts for the person meanwhile.
+             */
+            substituteId: null | string;
+            /**
+             * Format: date
+             * @description The first day, in Kyiv time.
+             */
+            startsOn: null | string;
+            /**
+             * Format: date
+             * @description The last day (it belongs to the absence).
+             */
+            endsOn: null | string;
+            /** @description A note, if any. */
+            note: null | string;
+        };
         /** @description Body of `POST /api/v1/documents/{id}/acknowledgement`. */
         AcknowledgementRequestDto: {
             /**
@@ -9217,6 +10125,13 @@ export interface components {
              * @description When the document the person was shown had been sent (`submittedAt` of its card).
              */
             submittedAt: null | string;
+        };
+        /** @description The absent participant in whose place the current user may act on a document now. */
+        ActingForDto: {
+            /** @description The absent participant. */
+            person: components["schemas"]["UserRefDto"];
+            /** @description What the route asks of them. */
+            role: components["schemas"]["ParticipantRole"];
         };
         /** @description The one-time code from the activation e-mail. */
         ActivationCodeRequestDto: {
@@ -9405,6 +10320,8 @@ export interface components {
              * @description When it stopped counting.
              */
             annulledAt: string;
+            /** @description The absent participant in whose place the signer signed. */
+            actedFor: null | string;
         };
         /**
          * @description Why a signature of a document no longer counts.
@@ -10375,10 +11292,32 @@ export interface components {
             signaturePackaging?: null | components["schemas"]["SignaturePackaging"];
             /** @description Gets or sets the signature level (none: B-LT). */
             signatureLevel?: null | string;
+            /**
+             * @description Gets or sets a value indicating whether the document goes to recipients in the EU (none: no): PAdES or ASiC-E at B-LT or
+             *     B-LTA, signed with ECDSA or RSA keys only.
+             */
+            signatureInternational?: null | boolean;
             /** @description Gets or sets the stages of the route in order. */
             stages?: components["schemas"]["RouteStageInputDto"][];
             /** @description Gets or sets a value indicating whether to send the document for signing immediately. */
             submit?: boolean;
+            /**
+             * Format: uuid
+             * @description Gets or sets the template the cabinet makes the file from, instead of an uploaded file.
+             */
+            templateId?: null | string;
+            /** @description Gets or sets the text (HTML of the cabinet's editor) the cabinet makes the file of, instead of an uploaded file. */
+            bodyHtml?: null | string;
+        };
+        /** @description Multipart form of `POST /api/v1/document-templates`, beside the file. */
+        CreateDocumentTemplateFormDto: {
+            /** @description Gets or sets the name. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description Gets or sets the type of documents made from it.
+             */
+            typeId: string;
         };
         /** @description Body of `POST /api/v1/chats`: a group chat. */
         CreateGroupChatRequestDto: {
@@ -10671,6 +11610,7 @@ export interface components {
              */
             annexCount: number;
             mainDocument: null | components["schemas"]["MainDocumentDto"];
+            actingFor: null | components["schemas"]["ActingForDto"];
         };
         /** @description The current data of a document opened in the editor. */
         DocumentEditModelDto: {
@@ -10697,7 +11637,10 @@ export interface components {
             stages: components["schemas"]["RouteStageEditDto"][];
             /** @description The current file. */
             file: components["schemas"]["DocumentFileInfoDto"];
-            /** @description The signers whose signatures on the current file are kept while the file is not replaced. */
+            /**
+             * @description Whose signatures on the current file are kept while the file is not replaced: the participants, and of a step addressed
+             *     to a position or a group its unit or the group.
+             */
             signedBy: string[];
             /** @description The values of the type's own fields. */
             fields: components["schemas"]["DocumentFieldValueDto"][];
@@ -10705,6 +11648,15 @@ export interface components {
             tags: string[];
             /** @description The counterparties in the alphabetical order (shown even when they are offered no more). */
             counterparties: components["schemas"]["CounterpartyRefDto"][];
+            /**
+             * Format: uuid
+             * @description The template the cabinet makes the file from.
+             */
+            templateId: null | string;
+            /** @description The text the cabinet makes the file of. */
+            bodyHtml: null | string;
+            /** @description Whether the file is to be made anew before the document may be sent. */
+            awaitsFile: boolean;
         };
         /** @description Body of `POST /api/v1/document-exports`: the file format with the filters and the sorting of the register. */
         DocumentExportRequestDto: {
@@ -10760,6 +11712,8 @@ export interface components {
             counterpartyId?: null | string;
             /** @description Whether annexes have rows of their own. */
             showAnnexes?: null | boolean;
+            /** @description Whether the search looks into the texts of the files too. */
+            content?: null | boolean;
         };
         /** @description A field of a document type. */
         DocumentFieldDefinitionDto: {
@@ -10837,6 +11791,12 @@ export interface components {
             sha256: string;
             /** @description Whether the file is a PDF (PAdES is available). */
             isPdf: boolean;
+            textStatus?: null | components["schemas"]["DocumentTextStatus"];
+            /**
+             * @description Whether only the beginning of a long text can be searched.
+             * @default false
+             */
+            isTextTruncated: boolean;
         };
         /** @description The history of a document. */
         DocumentHistoryDto: {
@@ -10875,12 +11835,16 @@ export interface components {
             dueAt: null | string;
             /** @description Why the deadline was moved, in the words of whoever moved it. */
             note: null | string;
+            /** @description The absent participant the actor stood in for; of a replacement, who was replaced. */
+            onBehalfOf: null | string;
+            /** @description Who was put in their place. */
+            replacedBy: null | string;
         };
         /**
          * @description What happened to a document, in the order things that share a moment are told.
          * @enum {unknown}
          */
-        DocumentHistoryEventType: "Created" | "DetailsChanged" | "FileReplaced" | "RouteChanged" | "SignaturesAnnulled" | "Sent" | "Signed" | "Refused" | "Withdrawn" | "Completed" | "Archived" | "Restored" | "Approved" | "Acknowledged" | "DeadlineMoved";
+        DocumentHistoryEventType: "Created" | "DetailsChanged" | "FileReplaced" | "RouteChanged" | "SignaturesAnnulled" | "Sent" | "Signed" | "Refused" | "Withdrawn" | "Completed" | "Archived" | "Restored" | "Approved" | "Acknowledged" | "DeadlineMoved" | "Reassigned";
         /** @description A link of a document as its card shows it. */
         DocumentLinkDto: {
             /**
@@ -10992,6 +11956,7 @@ export interface components {
              * @description The main document of an annex, which is decided on there, else `null`.
              */
             packageId?: null | string;
+            snippet?: null | components["schemas"]["DocumentSnippetDto"];
         };
         /** @description A participant of a document's route. */
         DocumentParticipantDto: {
@@ -11025,6 +11990,18 @@ export interface components {
              * @description Since when the document waits for them (only while it does).
              */
             waitingSince: null | string;
+            /**
+             * @description Who acted when it was not the participant: their substitute, or, of a superseded step, whoever of
+             *                 the group was first.
+             */
+            actedBy: null | string;
+            /**
+             * Format: uuid
+             * @description The step addressed to a position or a group they were found for, if any.
+             */
+            addressId: null | string;
+            /** @description What that position or group is called. */
+            addressName: null | string;
         };
         /** @description A person the register may be filtered by. */
         DocumentPersonDto: {
@@ -11064,6 +12041,8 @@ export interface components {
              * @description When they refused.
              */
             refusedAt: string;
+            /** @description The absent participant in whose place they refused. */
+            actedFor: null | string;
         };
         /** @enum {unknown} */
         DocumentScope: "Accessible" | "AwaitingMe" | "Authored" | "Involved" | "SignedByMe" | "Archive";
@@ -11105,6 +12084,23 @@ export interface components {
             size: number;
             /** @description Who verified the signature when it was received: the server, or only the signer's browser. */
             check: components["schemas"]["SignatureCheck"];
+            /** @description The absent participant in whose place the signer signed, with a key of their own. */
+            actedFor: null | string;
+        };
+        /** @description Where the searched words stand in the text of a document: plain text, never markup. */
+        DocumentSnippetDto: {
+            /**
+             * @description A piece or two of the text. Every match stands between the private-use characters U+E000 and U+E001,
+             *                 which the text itself never holds.
+             */
+            text: string;
+            /**
+             * Format: uuid
+             * @description The annex the text is of, or `null` when it is the document's own.
+             */
+            annexId?: null | string;
+            /** @description The registration number of that annex. */
+            annexNumber?: null | string;
         };
         /** @description How the documents of a manager's organizations move along their routes. */
         DocumentsOverviewDto: {
@@ -11167,6 +12163,11 @@ export interface components {
              *                 other stages).
              */
             dueAt: null | string;
+            /**
+             * @description The positions and groups the stage is addressed to; the people of those the route has reached
+             *                 are among the participants.
+             */
+            addressees: components["schemas"]["StageAddresseeDto"][];
         };
         /**
          * @description Life-cycle state of a document.
@@ -11180,6 +12181,60 @@ export interface components {
         DocumentStatusRequestDto: {
             status: null | components["schemas"]["DocumentStatus"];
         };
+        /** @description A template as whoever keeps the types sees it. */
+        DocumentTemplateDto: {
+            /**
+             * Format: uuid
+             * @description The template.
+             */
+            id: string;
+            /** @description The name. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description The type of documents made from it.
+             */
+            documentTypeId: string;
+            /** @description The name of the file. */
+            fileName: string;
+            /**
+             * Format: int64
+             * @description The size of the file in bytes.
+             */
+            fileSize: number;
+            /** @description The places the file holds. */
+            placeholders: string[];
+            /** @description Those of them nothing fills in: with any, the template is not offered to authors. */
+            unknownPlaceholders: string[];
+            /** @description Whether authors may choose it. */
+            isActive: boolean;
+            /**
+             * Format: date-time
+             * @description When the file was uploaded.
+             */
+            uploadedAt: string;
+            /** @description Who uploaded the file. */
+            uploadedBy: string;
+            /** @description Whether it may be deleted now: no document was made from it. */
+            canDelete: boolean;
+        };
+        /** @description A template an author may choose. */
+        DocumentTemplateOptionDto: {
+            /**
+             * Format: uuid
+             * @description The template.
+             */
+            id: string;
+            /** @description The name. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description The type of documents made from it.
+             */
+            documentTypeId: string;
+        };
+        /** @enum {unknown} */
+        DocumentTextStatus: "Pending" | "Indexed" | "NoText" | "Unsupported" | "Failed";
         /** @description A type of documents as its administrators see it. */
         DocumentTypeDto: {
             /**
@@ -11321,6 +12376,11 @@ export interface components {
             annexes: components["schemas"]["VerificationAnnexDto"][];
             /** @description The registration number of the document this one is an annex of, if it is one. */
             mainDocumentNumber: null | string;
+            /**
+             * @description Whether the route is for recipients in the EU.
+             * @default false
+             */
+            international: boolean;
         };
         /** @description When a person opened a document. */
         DocumentViewDto: {
@@ -11474,6 +12534,13 @@ export interface components {
              * @description The size of both renditions in bytes.
              */
             size: number;
+        };
+        /** @description The present and planned absences of a person, and those they stand in for. */
+        MemberAbsencesDto: {
+            /** @description When they are away. */
+            absences: components["schemas"]["AbsenceDto"][];
+            /** @description Whom they act for, and when. */
+            standsInFor: components["schemas"]["AbsenceDto"][];
         };
         /** @description The first code of the new authenticator. */
         NewAuthenticatorRequestDto: {
@@ -11786,7 +12853,7 @@ export interface components {
          * @description What a notification tells about. The client builds the translated title from it.
          * @enum {unknown}
          */
-        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned" | "DocumentToApprove" | "DocumentToAcknowledge" | "DocumentForInformation" | "DocumentApproved" | "DocumentComment" | "DocumentDeadlineSoon" | "DocumentOverdue" | "DocumentOverdueForAuthor" | "DocumentDeadlineMoved";
+        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned" | "DocumentToApprove" | "DocumentToAcknowledge" | "DocumentForInformation" | "DocumentApproved" | "DocumentComment" | "DocumentDeadlineSoon" | "DocumentOverdue" | "DocumentOverdueForAuthor" | "DocumentDeadlineMoved" | "DocumentTaskDone" | "DocumentStepUnfilled";
         /** @description How the person is told of notifications outside the cabinet. */
         NotificationSettingsDto: {
             /** @description Whether e-mails about notifications are sent (the master switch). */
@@ -12373,6 +13440,45 @@ export interface components {
         PagedResultOfNotificationDto: {
             /** @description The items of the current page. */
             items: components["schemas"]["NotificationDto"][];
+            /**
+             * Format: int32
+             * @description The 1-based page number.
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description The page size.
+             */
+            pageSize: number;
+            /**
+             * Format: int32
+             * @description The total number of items matching the query.
+             */
+            totalCount: number;
+            /**
+             * Format: int32
+             * @description Gets the total number of pages (at least one).
+             */
+            totalPages?: number;
+            /** @description Gets a value indicating whether a previous page exists. */
+            hasPrevious?: boolean;
+            /** @description Gets a value indicating whether a next page exists. */
+            hasNext?: boolean;
+            /**
+             * Format: int32
+             * @description Gets the 1-based index of the first item on the page (0 when empty).
+             */
+            firstItemIndex?: number;
+            /**
+             * Format: int32
+             * @description Gets the 1-based index of the last item on the page.
+             */
+            lastItemIndex?: number;
+        };
+        /** @description A single page of items with the information needed to render pagination. */
+        PagedResultOfReassignableDocumentDto: {
+            /** @description The items of the current page. */
+            items: components["schemas"]["ReassignableDocumentDto"][];
             /**
              * Format: int32
              * @description The 1-based page number.
@@ -13003,6 +14109,59 @@ export interface components {
              */
             total?: number;
         };
+        /** @description A document that waits, or will wait, for the replaced person. */
+        ReassignableDocumentDto: {
+            /**
+             * Format: uuid
+             * @description The document.
+             */
+            id: string;
+            /** @description The registration number. */
+            registrationNumber: string;
+            /** @description The title. */
+            title: string;
+            /** @description What the person is asked to do. */
+            role: components["schemas"]["ParticipantRole"];
+            /**
+             * Format: date-time
+             * @description Their deadline, if their stage opened with one.
+             */
+            dueAt: null | string;
+            obstacle: null | components["schemas"]["ReassignmentObstacle"];
+        };
+        /** @description Body of `POST /api/v1/document-reassignments`. */
+        ReassignDocumentsRequestDto: {
+            /**
+             * Format: uuid
+             * @description Who is replaced.
+             */
+            fromId: null | string;
+            /**
+             * Format: uuid
+             * @description Who is asked instead.
+             */
+            toId: null | string;
+        };
+        /** @enum {unknown} */
+        ReassignmentObstacle: "OnRoute" | "NoPermission" | "BeingSigned" | "PartlySigned";
+        /** @description What a replacement did. */
+        ReassignmentResultDto: {
+            /**
+             * Format: int32
+             * @description On how many documents the person was replaced.
+             */
+            replaced: number;
+            /**
+             * Format: int32
+             * @description How many documents could not be changed (the preview tells why).
+             */
+            skipped: number;
+            /**
+             * Format: int32
+             * @description How many are left for the next run, beyond the limit of one.
+             */
+            remaining: number;
+        };
         /** @description Recovery codes, shown once. */
         RecoveryCodesResponseDto: {
             /** @description The codes. */
@@ -13103,22 +14262,52 @@ export interface components {
             /** @description The name. */
             name: string;
         };
-        /** @description A person of a route opened in the editor. */
+        /** @description A position or a group a step of a route may be addressed to. */
+        RouteAddresseeDto: {
+            /** @description Whether it is a position or a group. */
+            kind: components["schemas"]["RouteSourceKind"];
+            /**
+             * Format: uuid
+             * @description The unit of the position, or the group.
+             */
+            sourceId: string;
+            /**
+             * Format: uuid
+             * @description The role of the position.
+             */
+            roleId: null | string;
+            /** @description What it is called. */
+            name: string;
+        };
+        /** @description A place of a route opened in the editor: a person, or a position or a group. */
         RouteParticipantEditDto: {
-            /** @description The person as the pickers show them. */
-            person: components["schemas"]["UserLookupItemDto"];
+            person: null | components["schemas"]["UserLookupItemDto"];
             /** @description What the route asks of them. */
             role: components["schemas"]["ParticipantRole"];
+            addressee: null | components["schemas"]["RouteAddresseeDto"];
         };
-        /** @description A person of a route as an author sends it. */
+        /** @description A place of a route as an author sends it: a person, a position (a unit and a role) or a group. */
         RouteParticipantInputDto: {
             /**
              * Format: uuid
-             * @description Gets or sets the person's account.
+             * @description Gets or sets the person's account; left out for a position and a group.
              */
-            userId: string;
+            userId?: null | string;
+            sourceKind?: null | components["schemas"]["RouteSourceKind"];
+            /**
+             * Format: uuid
+             * @description Gets or sets the unit of the position, or the group.
+             */
+            sourceId?: null | string;
+            /**
+             * Format: uuid
+             * @description Gets or sets the role of the position.
+             */
+            roleId?: null | string;
             role: null | components["schemas"]["ParticipantRole"];
         };
+        /** @enum {unknown} */
+        RouteSourceKind: "Person" | "Position" | "Group";
         /** @description A stage of a route opened in the editor. */
         RouteStageEditDto: {
             /** @description The people of the stage in the author's order. */
@@ -13156,14 +14345,17 @@ export interface components {
             /** @description Whether the user may change, share and delete it. */
             canEdit: boolean;
         };
-        /** @description A person of a saved route as they are now. */
+        /** @description A place of a saved route as it is now: a person, a position or a group. */
         SavedRouteParticipantDto: {
             /**
              * Format: uuid
-             * @description The account.
+             * @description The account; the unit of a position, or the group.
              */
             id: string;
-            /** @description The full name, or null for a person nothing is known of here any more. */
+            /**
+             * @description The full name, or null for a person nothing is known of here any more; the name of a position or
+             *                 a group.
+             */
             fullName: null | string;
             /** @description The e-mail address of a person who works here, else null. */
             email: null | string;
@@ -13176,8 +14368,18 @@ export interface components {
             photoId: null | string;
             /** @description What the route asks of them. */
             role: components["schemas"]["ParticipantRole"];
-            /** @description Whether a document may name them in this role now: a blocked person or one who left may not. */
+            /**
+             * @description Whether a document may name them in this role now: a blocked person or one who left may not, nor a
+             *                 position or a group that is gone.
+             */
             canTakePart: boolean;
+            /** @description Whether the place is addressed to a person, a position or a group. */
+            sourceKind: components["schemas"]["RouteSourceKind"];
+            /**
+             * Format: uuid
+             * @description The role of a position.
+             */
+            roleId: null | string;
         };
         /** @description Body of `POST /api/v1/saved-routes` and `PUT /api/v1/saved-routes/{id}`. */
         SavedRouteRequestDto: {
@@ -13191,6 +14393,11 @@ export interface components {
             signatureLevel: null | string;
             /** @description The stages in order. */
             stages: components["schemas"]["RouteStageInputDto"][];
+            /**
+             * @description Whether the documents go to recipients in the EU (then the format is named: PAdES or ASiC-E, at B-LT or B-LTA).
+             * @default false
+             */
+            signatureInternational: boolean;
         };
         /** @description A stage of a saved route. */
         SavedRouteStageDto: {
@@ -13201,6 +14408,37 @@ export interface components {
              * @description How many calendar days they have, if the stage has a deadline.
              */
             daysLimit: null | number;
+        };
+        /**
+         * @description How far the files of the documents the user manages are indexed, annexes counted like documents. The figures are of the
+         *     files as they are now.
+         */
+        SearchIndexDto: {
+            /**
+             * Format: int32
+             * @description The files whose text is searched.
+             */
+            indexed: number;
+            /**
+             * Format: int32
+             * @description The files not read yet, or to be read again.
+             */
+            pending: number;
+            /**
+             * Format: int32
+             * @description The files without text (scans).
+             */
+            noText: number;
+            /**
+             * Format: int32
+             * @description The files of types whose text is not read.
+             */
+            unsupported: number;
+            /**
+             * Format: int32
+             * @description The files whose text could not be read.
+             */
+            failed: number;
         };
         /** @description Multipart form of `POST /api/v1/chats/{id}/messages`. */
         SendChatMessageFormDto: {
@@ -13318,6 +14556,8 @@ export interface components {
              * @description When it was annulled.
              */
             annulledAt: null | string;
+            /** @description The absent participant in whose place the signer signed, with a key of their own. */
+            actedFor: null | string;
         };
         /** @enum {unknown} */
         SignatureFormat: "CAdES" | "XAdES" | "PAdES" | "AsicS" | "AsicE";
@@ -13331,6 +14571,11 @@ export interface components {
             packaging: components["schemas"]["SignaturePackaging"];
             /** @description The signature level (B-B, B-T, B-LT or B-LTA). */
             level: string;
+            /**
+             * @description Whether the route is for recipients in the EU: only an ECDSA or RSA key signs.
+             * @default false
+             */
+            international: boolean;
         };
         /** @description Multipart form of `POST /api/v1/documents/{id}/signatures`: a signature created in the browser by the IIT library. */
         SignatureUploadFormDto: {
@@ -13480,11 +14725,30 @@ export interface components {
              */
             validTo: null | string;
         };
+        /** @description A group of signers. */
+        SignerGroupDto: {
+            /**
+             * Format: uuid
+             * @description The group.
+             */
+            id: string;
+            /** @description The name. */
+            name: string;
+            /** @description Its people in the order of names. */
+            members: components["schemas"]["UserLookupItemDto"][];
+        };
+        /** @description Body of `POST /api/v1/signer-groups` and `PUT /api/v1/signer-groups/{id}`. */
+        SignerGroupRequestDto: {
+            /** @description The name. */
+            name: string;
+            /** @description The people of the group. */
+            memberIds: string[];
+        };
         /**
          * @description Decision state of a single participant of a route.
          * @enum {unknown}
          */
-        SignerStatus: "Pending" | "Signed" | "Rejected" | "Approved" | "Acknowledged" | "Informed";
+        SignerStatus: "Pending" | "Signed" | "Rejected" | "Approved" | "Acknowledged" | "Informed" | "Superseded";
         /** @description What a signer needs to add the next signature: the version to add it to and how long the turn is held. */
         SigningSessionDto: {
             /**
@@ -13609,6 +14873,22 @@ export interface components {
             /** @description Whether the sign-in is to survive closing the browser. */
             rememberMe: null | boolean;
         };
+        /** @description A step of a stage addressed to a position or a group: any one of its people acts for all. */
+        StageAddresseeDto: {
+            /**
+             * Format: uuid
+             * @description The step (`addressId` of the participants it led to).
+             */
+            id: string;
+            /** @description Whether it is a position or a group. */
+            kind: components["schemas"]["RouteSourceKind"];
+            /** @description What it is called. */
+            name: string;
+            /** @description What the route asks. */
+            role: components["schemas"]["ParticipantRole"];
+            /** @description Whether the document waits for it and nobody can act on it. */
+            isUnfilled: boolean;
+        };
         /** @description A code of the authenticator app that confirms a sensitive action (step-up authentication). */
         StepUpRequestDto: {
             /** @description The current authenticator code. */
@@ -13718,6 +14998,13 @@ export interface components {
              * @description When the person linked their chat, or `null` when none is linked.
              */
             linkedAt: null | string;
+        };
+        /** @description A place a template may hold. */
+        TemplateFieldDto: {
+            /** @description The key, written as `{{key}}`. */
+            key: string;
+            /** @description What is put there. */
+            label: string;
         };
         /** @description Body of `PUT /api/v1/tickets/{id}/assignee`. */
         TicketAssigneeRequestDto: {
@@ -14206,10 +15493,29 @@ export interface components {
             signaturePackaging?: null | components["schemas"]["SignaturePackaging"];
             /** @description Gets or sets the signature level (none: kept). */
             signatureLevel?: null | string;
+            /**
+             * @description Gets or sets a value indicating whether the document goes to recipients in the EU (none: kept): PAdES or ASiC-E at B-LT or
+             *     B-LTA, signed with ECDSA or RSA keys only.
+             */
+            signatureInternational?: null | boolean;
             /** @description Gets or sets the stages of the route in order. */
             stages?: components["schemas"]["RouteStageInputDto"][];
             /** @description Gets or sets a value indicating whether to send the document for signing after saving. */
             submit?: boolean;
+            /**
+             * Format: uuid
+             * @description Gets or sets the template the cabinet makes the file from, instead of an uploaded file.
+             */
+            templateId?: null | string;
+            /** @description Gets or sets the text (HTML of the cabinet's editor) the cabinet makes the file of, instead of an uploaded file. */
+            bodyHtml?: null | string;
+        };
+        /** @description Multipart form of `PUT /api/v1/document-templates/{id}`, beside a new file. */
+        UpdateDocumentTemplateFormDto: {
+            /** @description Gets or sets the name. */
+            name: string;
+            /** @description Gets or sets a value indicating whether authors may choose the template. */
+            isActive?: boolean;
         };
         /** @description Body of `PUT /api/v1/profile/tax-number`. */
         UpdateProfileTaxNumberRequestDto: {
@@ -14761,7 +16067,10 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type AbsenceDto = components['schemas']['AbsenceDto'];
+export type AbsenceRequestDto = components['schemas']['AbsenceRequestDto'];
 export type AcknowledgementRequestDto = components['schemas']['AcknowledgementRequestDto'];
+export type ActingForDto = components['schemas']['ActingForDto'];
 export type ActivationCodeRequestDto = components['schemas']['ActivationCodeRequestDto'];
 export type ActivationStage = components['schemas']['ActivationStage'];
 export type ActivationStartRequestDto = components['schemas']['ActivationStartRequestDto'];
@@ -14839,6 +16148,7 @@ export type CounterpartyStatusRequestDto = components['schemas']['CounterpartySt
 export type CreatedApiKeyDto = components['schemas']['CreatedApiKeyDto'];
 export type CreatedIdDto = components['schemas']['CreatedIdDto'];
 export type CreateDocumentFormDto = components['schemas']['CreateDocumentFormDto'];
+export type CreateDocumentTemplateFormDto = components['schemas']['CreateDocumentTemplateFormDto'];
 export type CreateGroupChatRequestDto = components['schemas']['CreateGroupChatRequestDto'];
 export type CurrentUserResponseDto = components['schemas']['CurrentUserResponseDto'];
 export type DashboardDocumentDto = components['schemas']['DashboardDocumentDto'];
@@ -14872,10 +16182,14 @@ export type DocumentPersonDto = components['schemas']['DocumentPersonDto'];
 export type DocumentRefusalItemDto = components['schemas']['DocumentRefusalItemDto'];
 export type DocumentScope = components['schemas']['DocumentScope'];
 export type DocumentSignatureItemDto = components['schemas']['DocumentSignatureItemDto'];
+export type DocumentSnippetDto = components['schemas']['DocumentSnippetDto'];
 export type DocumentsOverviewDto = components['schemas']['DocumentsOverviewDto'];
 export type DocumentStageDto = components['schemas']['DocumentStageDto'];
 export type DocumentStatus = components['schemas']['DocumentStatus'];
 export type DocumentStatusRequestDto = components['schemas']['DocumentStatusRequestDto'];
+export type DocumentTemplateDto = components['schemas']['DocumentTemplateDto'];
+export type DocumentTemplateOptionDto = components['schemas']['DocumentTemplateOptionDto'];
+export type DocumentTextStatus = components['schemas']['DocumentTextStatus'];
 export type DocumentTypeDto = components['schemas']['DocumentTypeDto'];
 export type DocumentTypeOptionDto = components['schemas']['DocumentTypeOptionDto'];
 export type DocumentTypeRefDto = components['schemas']['DocumentTypeRefDto'];
@@ -14896,6 +16210,7 @@ export type LoginRequestDto = components['schemas']['LoginRequestDto'];
 export type LoginResponseDto = components['schemas']['LoginResponseDto'];
 export type MainDocumentDto = components['schemas']['MainDocumentDto'];
 export type MediaDto = components['schemas']['MediaDto'];
+export type MemberAbsencesDto = components['schemas']['MemberAbsencesDto'];
 export type NewAuthenticatorRequestDto = components['schemas']['NewAuthenticatorRequestDto'];
 export type NewPasskeyRequestDto = components['schemas']['NewPasskeyRequestDto'];
 export type NewPasswordRequestDto = components['schemas']['NewPasswordRequestDto'];
@@ -14932,6 +16247,7 @@ export type PagedResultOfDocumentCommentDto = components['schemas']['PagedResult
 export type PagedResultOfDocumentListItemDto = components['schemas']['PagedResultOfDocumentListItemDto'];
 export type PagedResultOfNewsListItemDto = components['schemas']['PagedResultOfNewsListItemDto'];
 export type PagedResultOfNotificationDto = components['schemas']['PagedResultOfNotificationDto'];
+export type PagedResultOfReassignableDocumentDto = components['schemas']['PagedResultOfReassignableDocumentDto'];
 export type PagedResultOfRoleListItemDto = components['schemas']['PagedResultOfRoleListItemDto'];
 export type PagedResultOfSignedFileDto = components['schemas']['PagedResultOfSignedFileDto'];
 export type PagedResultOfTicketListItemDto = components['schemas']['PagedResultOfTicketListItemDto'];
@@ -14961,6 +16277,10 @@ export type PushTestResultDto = components['schemas']['PushTestResultDto'];
 export type ReactionCountDto = components['schemas']['ReactionCountDto'];
 export type ReactionKind = components['schemas']['ReactionKind'];
 export type ReactionSummaryDto = components['schemas']['ReactionSummaryDto'];
+export type ReassignableDocumentDto = components['schemas']['ReassignableDocumentDto'];
+export type ReassignDocumentsRequestDto = components['schemas']['ReassignDocumentsRequestDto'];
+export type ReassignmentObstacle = components['schemas']['ReassignmentObstacle'];
+export type ReassignmentResultDto = components['schemas']['ReassignmentResultDto'];
 export type RecoveryCodesResponseDto = components['schemas']['RecoveryCodesResponseDto'];
 export type RegisterFormat = components['schemas']['RegisterFormat'];
 export type RejectionRequestDto = components['schemas']['RejectionRequestDto'];
@@ -14969,14 +16289,17 @@ export type RoleDetailsDto = components['schemas']['RoleDetailsDto'];
 export type RoleFormDto = components['schemas']['RoleFormDto'];
 export type RoleListItemDto = components['schemas']['RoleListItemDto'];
 export type RoleOptionDto = components['schemas']['RoleOptionDto'];
+export type RouteAddresseeDto = components['schemas']['RouteAddresseeDto'];
 export type RouteParticipantEditDto = components['schemas']['RouteParticipantEditDto'];
 export type RouteParticipantInputDto = components['schemas']['RouteParticipantInputDto'];
+export type RouteSourceKind = components['schemas']['RouteSourceKind'];
 export type RouteStageEditDto = components['schemas']['RouteStageEditDto'];
 export type RouteStageInputDto = components['schemas']['RouteStageInputDto'];
 export type SavedRouteDto = components['schemas']['SavedRouteDto'];
 export type SavedRouteParticipantDto = components['schemas']['SavedRouteParticipantDto'];
 export type SavedRouteRequestDto = components['schemas']['SavedRouteRequestDto'];
 export type SavedRouteStageDto = components['schemas']['SavedRouteStageDto'];
+export type SearchIndexDto = components['schemas']['SearchIndexDto'];
 export type SendChatMessageFormDto = components['schemas']['SendChatMessageFormDto'];
 export type SendEmailConfirmationRequestDto = components['schemas']['SendEmailConfirmationRequestDto'];
 export type SessionCredentialDto = components['schemas']['SessionCredentialDto'];
@@ -14996,6 +16319,8 @@ export type SignedFileLimitsDto = components['schemas']['SignedFileLimitsDto'];
 export type SignedFileOriginalDto = components['schemas']['SignedFileOriginalDto'];
 export type SignedFilesDto = components['schemas']['SignedFilesDto'];
 export type SignerCertificateDto = components['schemas']['SignerCertificateDto'];
+export type SignerGroupDto = components['schemas']['SignerGroupDto'];
+export type SignerGroupRequestDto = components['schemas']['SignerGroupRequestDto'];
 export type SignerStatus = components['schemas']['SignerStatus'];
 export type SigningSessionDto = components['schemas']['SigningSessionDto'];
 export type SigningTimeSource = components['schemas']['SigningTimeSource'];
@@ -15008,6 +16333,7 @@ export type SpreadsheetFormat = components['schemas']['SpreadsheetFormat'];
 export type SsoProviderDto = components['schemas']['SsoProviderDto'];
 export type SsoStartDto = components['schemas']['SsoStartDto'];
 export type SsoStartRequestDto = components['schemas']['SsoStartRequestDto'];
+export type StageAddresseeDto = components['schemas']['StageAddresseeDto'];
 export type StepUpRequestDto = components['schemas']['StepUpRequestDto'];
 export type SubmitTicketFormDto = components['schemas']['SubmitTicketFormDto'];
 export type SystemRoleDto = components['schemas']['SystemRoleDto'];
@@ -15016,6 +16342,7 @@ export type TaxNumberEvidenceDto = components['schemas']['TaxNumberEvidenceDto']
 export type TaxNumberHolderDto = components['schemas']['TaxNumberHolderDto'];
 export type TelegramInvitationDto = components['schemas']['TelegramInvitationDto'];
 export type TelegramSettingsDto = components['schemas']['TelegramSettingsDto'];
+export type TemplateFieldDto = components['schemas']['TemplateFieldDto'];
 export type TicketAssigneeRequestDto = components['schemas']['TicketAssigneeRequestDto'];
 export type TicketAttachmentDto = components['schemas']['TicketAttachmentDto'];
 export type TicketCategory = components['schemas']['TicketCategory'];
@@ -15044,6 +16371,7 @@ export type UnreadCountResponseDto = components['schemas']['UnreadCountResponseD
 export type UnsubscribedDto = components['schemas']['UnsubscribedDto'];
 export type UpdateAnnexFormDto = components['schemas']['UpdateAnnexFormDto'];
 export type UpdateDocumentFormDto = components['schemas']['UpdateDocumentFormDto'];
+export type UpdateDocumentTemplateFormDto = components['schemas']['UpdateDocumentTemplateFormDto'];
 export type UpdateProfileTaxNumberRequestDto = components['schemas']['UpdateProfileTaxNumberRequestDto'];
 export type UserDetailsDto = components['schemas']['UserDetailsDto'];
 export type UserExportRequestDto = components['schemas']['UserExportRequestDto'];

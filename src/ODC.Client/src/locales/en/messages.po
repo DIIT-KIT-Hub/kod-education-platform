@@ -4263,11 +4263,6 @@ msgstr "With references to the full validation data (CAdES-C)"
 msgid "З чого почати"
 msgstr "Where to start"
 
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
-msgid "З чого сформовано файл"
-msgstr "What the file was made from"
-
 #: src/features/profile/components/PushCard.tsx
 msgid "З'являються на екрані пристрою, навіть коли кабінет закрито. Містять назву документа чи звернення, але не текст повідомлень."
 msgstr "They appear on the screen of the device even when the cabinet is closed. They name the document or request but hold no text of messages."

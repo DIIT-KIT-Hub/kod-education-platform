@@ -44,12 +44,12 @@ const rejected: Schemas["DocumentEditModelDto"] = {
     counterparties: [],
     status: "Rejected",
     unit,
-    signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
+    signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: false },
     stages: inTurn(
         { person: person("u-1", "Ірина Коваль"), role: "Sign" as const, addressee: null },
         { person: person("u-2", "Петро Шевчук"), role: "Sign" as const, addressee: null },
     ),
-    file: { fileName: "nakaz.pdf", contentType: "application/pdf", size: 2048, sha256: "aa", isPdf: true },
+    file: { fileName: "nakaz.pdf", contentType: "application/pdf", size: 2048, sha256: "aa", isPdf: true, isTextTruncated: false },
     signedBy: ["u-1"],
     templateId: null,
     bodyHtml: null,
@@ -411,7 +411,7 @@ describe("DocumentEditorPage", () => {
 
     it("keeps an ASiC-S route an earlier version set and says its signatures stay apart", async () => {
         const updated = mockApi("put", "/api/v1/documents/{id}", 204);
-        const page = renderExisting({ ...rejected, signature: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK" } });
+        const page = renderExisting({ ...rejected, signature: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK", international: false } });
         await screen.findByRole("heading", { name: "Редагування документа" });
         await openSignature(page);
 
@@ -435,8 +435,8 @@ describe("DocumentEditorPage", () => {
         const updated = mockApi("put", "/api/v1/documents/{id}", 204);
         const page = renderExisting({
             ...rejected,
-            signature: { format: "XAdES", packaging: "Detached", level: "B-LT" },
-            file: { fileName: "nakaz.docx", contentType: "application/octet-stream", size: 2048, sha256: "aa", isPdf: false },
+            signature: { format: "XAdES", packaging: "Detached", level: "B-LT", international: false },
+            file: { fileName: "nakaz.docx", contentType: "application/octet-stream", size: 2048, sha256: "aa", isPdf: false, isTextTruncated: false },
         });
         await screen.findByRole("heading", { name: "Редагування документа" });
         await openSignature(page);
@@ -465,7 +465,7 @@ describe("DocumentEditorPage", () => {
     });
 
     it("warns that another signature inside an ASiC container annuls the signatures, another level does not", async () => {
-        const page = renderExisting({ ...rejected, signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT" } });
+        const page = renderExisting({ ...rejected, signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT", international: false } });
         await screen.findByRole("heading", { name: "Редагування документа" });
         await openSignature(page);
         expectFormat("ASiC-E");
@@ -497,7 +497,7 @@ describe("DocumentEditorPage", () => {
     it("warns that a route of separate signatures loses only those of the people taken off", async () => {
         const page = renderExisting({
             ...rejected,
-            signature: { format: "XAdES", packaging: "Detached", level: "B-LT" },
+            signature: { format: "XAdES", packaging: "Detached", level: "B-LT", international: false },
             signedBy: ["u-1", "u-2"],
         });
         await screen.findByRole("heading", { name: "Редагування документа" });
@@ -633,9 +633,9 @@ describe("DocumentEditorPage", () => {
     it("unfolds the settings of the signature when the chosen type does not suit a new file", async () => {
         const page = renderExisting({
             ...rejected,
-            signature: { format: "XAdES", packaging: "Enveloped", level: "B-LT" },
+            signature: { format: "XAdES", packaging: "Enveloped", level: "B-LT", international: false },
             signedBy: [],
-            file: { fileName: "nakaz.xml", contentType: "application/xml", size: 2048, sha256: "aa", isPdf: false },
+            file: { fileName: "nakaz.xml", contentType: "application/xml", size: 2048, sha256: "aa", isPdf: false, isTextTruncated: false },
         });
         const panel = (await screen.findByText("Формат підпису для всіх підписантів")).closest("details");
         expect(panel).not.toHaveAttribute("open");
@@ -710,7 +710,7 @@ const orders = makeRoute({
     id: "r-1",
     name: "Кадрові накази",
     stages: inTurn(makeRouteMember("u-1", "Коваль Ірина"), makeRouteMember("u-2", "Шевчук Петро"), makeRouteMember("u-3", "Бондар Олег")),
-    signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT" },
+    signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT", international: false },
 });
 
 /** The committee of the whole organization; one of its people was blocked. */

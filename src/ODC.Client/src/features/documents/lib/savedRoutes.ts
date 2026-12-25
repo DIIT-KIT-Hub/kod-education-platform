@@ -78,7 +78,7 @@ export function signatureFor(saved: SignatureProfileDto | null, pdf: boolean): S
     const packaging = effectivePackaging(format, "Enveloped");
     return international
         ? { format, packaging, level: asLevel(format, saved?.level, true), international }
-        : { format, packaging, level: asLevel(format, null) };
+        : { format, packaging, level: asLevel(format, null), international: false };
 }
 
 /**

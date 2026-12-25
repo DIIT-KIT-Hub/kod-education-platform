@@ -14,8 +14,8 @@ import {
 } from "./savedRoutes";
 import { changeRole, limitOf, membersOf } from "./route";
 
-const pades: SignatureProfileDto = { format: "PAdES", packaging: "Enveloped", level: "B-LT" };
-const container: SignatureProfileDto = { format: "AsicE", packaging: "Enveloped", level: "B-LT" };
+const pades: SignatureProfileDto = { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: false };
+const container: SignatureProfileDto = { format: "AsicE", packaging: "Enveloped", level: "B-LT", international: false };
 
 describe("saved routes", () => {
     it("parts those who may take part from those who may not, and drops a stage left empty", () => {
@@ -59,7 +59,7 @@ describe("saved routes", () => {
     it("signs a file in the saved format where the file allows it, else by its type", () => {
         expect(signatureFor(container, false)).toBe(container);
         expect(signatureFor(pades, true)).toBe(pades);
-        expect(signatureFor(pades, false)).toEqual({ format: "CAdES", packaging: "Enveloped", level: "XL-CSK" });
+        expect(signatureFor(pades, false)).toEqual({ format: "CAdES", packaging: "Enveloped", level: "XL-CSK", international: false });
         expect(signatureFor(null, true)).toEqual(pades);
     });
 
@@ -67,7 +67,7 @@ describe("saved routes", () => {
         expect(signatureToSave(pades, true, null)).toBeNull();
         expect(signatureToSave(container, true, null)).toEqual(container);
         // A format only an older document keeps is never saved.
-        expect(signatureToSave({ format: "XAdES", packaging: "Detached", level: "B-LT" }, true, null)).toBeNull();
+        expect(signatureToSave({ format: "XAdES", packaging: "Detached", level: "B-LT", international: false }, true, null)).toBeNull();
         // A route for PDFs used for another file does not lose its format.
         const route = makeRoute({ signature: pades });
         expect(signatureToSave(signatureFor(pades, false), false, route)).toEqual(pades);

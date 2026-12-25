@@ -31,6 +31,9 @@
 | `/auth/session/activity` | `PUT` |
 | `/auth/session/binding` | `POST` |
 | `/auth/session/renewal` | `POST` (без входу) |
+| `/auth/sso/callback` | `GET` (без входу) |
+| `/auth/sso/providers` | `GET` (без входу) |
+| `/auth/sso/{id}/start` | `POST` (без входу) |
 | `/auth/step-up` | `POST` |
 | `/auth/step-up/passkey` | `POST` |
 | `/auth/step-up/passkey/options` | `POST` |
@@ -42,6 +45,13 @@
 | `/auth/activation` | `GET` (без входу), `POST` (без входу), `DELETE` (без входу) |
 | `/auth/activation/code` | `POST` (без входу) |
 | `/auth/activation/password` | `POST` (без входу) |
+
+## Постачальники входу
+
+| Адреса | Методи |
+| --- | --- |
+| `/sign-in-providers` | `GET`, `POST` |
+| `/sign-in-providers/{id}` | `PUT`, `DELETE` |
 
 ## Головна
 
@@ -59,16 +69,22 @@
 | `/documents/filter-people` | `GET` |
 | `/documents/filter-units` | `GET` |
 | `/documents/overview` | `GET` |
+| `/documents/search-index` | `GET` |
+| `/documents/search-index/rebuild` | `POST` |
 | `/documents/signers` | `GET` |
 | `/documents/tags` | `GET` |
 | `/documents/{id}` | `GET`, `PUT`, `DELETE` |
 | `/documents/{id}/acknowledgement` | `POST` |
+| `/documents/{id}/annexes` | `GET`, `POST` |
+| `/documents/{id}/annexes/order` | `PUT` |
+| `/documents/{id}/annexes/{annexId}` | `PUT`, `DELETE` |
 | `/documents/{id}/annulled-signatures/{signatureId}/document` | `GET` |
 | `/documents/{id}/annulled-signatures/{signatureId}/file` | `GET` |
 | `/documents/{id}/approval` | `POST` |
 | `/documents/{id}/approval-refusal` | `POST` |
 | `/documents/{id}/comments` | `GET`, `POST` |
 | `/documents/{id}/comments/{commentId}` | `PUT`, `DELETE` |
+| `/documents/{id}/composition` | `POST` |
 | `/documents/{id}/deadline` | `PUT` |
 | `/documents/{id}/edit` | `GET` |
 | `/documents/{id}/file` | `GET` |
@@ -101,6 +117,55 @@
 | --- | --- |
 | `/saved-routes` | `GET`, `POST` |
 | `/saved-routes/{id}` | `PUT`, `DELETE` |
+
+## Шаблони документів
+
+| Адреса | Методи |
+| --- | --- |
+| `/document-templates` | `GET`, `POST` |
+| `/document-templates/all` | `GET` |
+| `/document-templates/fields` | `GET` |
+| `/document-templates/{id}` | `PUT`, `DELETE` |
+| `/document-templates/{id}/file` | `GET` |
+
+## Групи підписантів
+
+| Адреса | Методи |
+| --- | --- |
+| `/route-addressees` | `GET` |
+| `/signer-groups` | `GET`, `POST` |
+| `/signer-groups/people` | `GET` |
+| `/signer-groups/{id}` | `PUT`, `DELETE` |
+
+## Відсутності та заміщення
+
+| Адреса | Методи |
+| --- | --- |
+| `/members/{memberId}/absences` | `GET`, `POST` |
+| `/members/{memberId}/absences/substitutes` | `GET` |
+| `/members/{memberId}/absences/{id}` | `DELETE` |
+
+## Передавання документів
+
+| Адреса | Методи |
+| --- | --- |
+| `/document-reassignments` | `POST` |
+| `/document-reassignments/people` | `GET` |
+| `/document-reassignments/preview` | `GET` |
+
+## Контрагенти
+
+| Адреса | Методи |
+| --- | --- |
+| `/counterparties` | `GET`, `POST` |
+| `/counterparties/contacts` | `GET` |
+| `/counterparties/export` | `GET` |
+| `/counterparties/import` | `POST` |
+| `/counterparties/import/template` | `GET` |
+| `/counterparties/options` | `GET` |
+| `/counterparties/{id}` | `GET`, `PUT`, `DELETE` |
+| `/counterparties/{id}/documents` | `GET` |
+| `/counterparties/{id}/status` | `PUT` |
 
 ## Підпис
 
@@ -188,11 +253,17 @@
 | Адреса | Методи |
 | --- | --- |
 | `/notifications` | `GET` |
+| `/notifications/push` | `GET`, `POST` |
+| `/notifications/push/removals` | `POST` |
+| `/notifications/push/test` | `POST` |
+| `/notifications/push/{id}` | `DELETE` |
 | `/notifications/read` | `PUT`, `DELETE` |
 | `/notifications/settings` | `GET`, `PUT` |
+| `/notifications/telegram` | `GET` |
+| `/notifications/telegram/link` | `POST`, `DELETE` |
 | `/notifications/unread-count` | `GET` |
 | `/notifications/unsubscribe` | `GET` (без входу), `POST` (без входу) |
-| `/notifications/{id}` | `DELETE` |
+| `/notifications/{id}` | `GET`, `DELETE` |
 | `/notifications/{id}/read` | `PUT` |
 
 ## Структура
@@ -224,6 +295,13 @@
 | `/organizations/{id}/rotate-passwords` | `POST` |
 | `/organizations/{id}/suspend` | `POST` |
 
+## Резервні копії
+
+| Адреса | Методи |
+| --- | --- |
+| `/backups` | `GET`, `POST` |
+| `/backups/status` | `GET` |
+
 ## Користувачі
 
 | Адреса | Методи |
@@ -238,6 +316,8 @@
 | `/users/{id}/lockout` | `DELETE` |
 | `/users/{id}/password-resets` | `POST` |
 | `/users/{id}/sessions` | `DELETE` |
+| `/users/{id}/sign-in-links` | `GET` |
+| `/users/{id}/sign-in-links/{provider}` | `DELETE` |
 | `/users/{id}/status` | `PUT` |
 
 ## Імпорт користувачів
@@ -284,6 +364,8 @@
 | `/profile/recovery-codes` | `POST` |
 | `/profile/sessions` | `GET` |
 | `/profile/sessions/{id}` | `DELETE` |
+| `/profile/sign-in-links` | `GET` |
+| `/profile/sign-in-links/{provider}` | `DELETE` |
 | `/profile/sign-out-everywhere` | `POST` |
 | `/profile/tax-number` | `PUT` |
 
@@ -313,6 +395,12 @@
 | `/integrations/webhooks/{id}/deliveries/{deliveryId}/retry` | `POST` |
 | `/integrations/webhooks/{id}/secret` | `POST` |
 | `/integrations/webhooks/{id}/test` | `POST` |
+
+## Сервер MCP
+
+| Адреса | Методи |
+| --- | --- |
+| `/mcp` | `GET`, `POST`, `DELETE` |
 
 <!-- api-table:end -->
 

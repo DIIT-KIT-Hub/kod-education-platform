@@ -17,9 +17,9 @@ vi.mock("@/shared/signing/client", async (original) => ({
 
 /** The signature each document's route asks for. */
 const profiles: Record<string, Schemas["SignatureProfileDto"]> = {
-    d1: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
-    d2: { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
-    d3: { format: "AsicE", packaging: "Enveloped", level: "XL-CSK" },
+    d1: { format: "CAdES", packaging: "Detached", level: "XL-CSK", international: false },
+    d2: { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: false },
+    d3: { format: "AsicE", packaging: "Enveloped", level: "XL-CSK", international: false },
     d4: { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: true },
 };
 
@@ -312,7 +312,7 @@ describe("SeveralSigning", () => {
         mockApi("post", "/api/v1/documents/{id}/signing-session", {
             baseSignatureId: null,
             baseSha256: null,
-            profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK" },
+            profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK", international: false },
             signatureCount: 0,
             turnExpiresAt: "2026-12-01T10:10:00Z",
         });

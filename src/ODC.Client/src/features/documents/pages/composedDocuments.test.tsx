@@ -42,12 +42,13 @@ function draft(changes: Partial<Schemas["DocumentEditModelDto"]> = {}): Schemas[
         counterparties: [],
         status: "Draft",
         unit,
-        signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
+        signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: false },
         stages: inTurn({
             person: { id: "u-1", fullName: "Ірина Коваль", email: "u-1@example.com", position: "Директор", photoId: null },
             role: "Sign" as const,
+            addressee: null,
         }),
-        file: { fileName: "Про відпустку.pdf", contentType: "application/pdf", size: 2048, sha256: "aa", isPdf: true },
+        file: { fileName: "Про відпустку.pdf", contentType: "application/pdf", size: 2048, sha256: "aa", isPdf: true, isTextTruncated: false },
         signedBy: [],
         templateId: "t-1",
         bodyHtml: null,
@@ -152,7 +153,7 @@ describe("a document made from a template", () => {
 
     it("says why a .docx is not shown and offers it to download", async () => {
         const file = { ...draft().file, fileName: "Про відпустку.docx", isPdf: false };
-        renderExisting(() => draft({ file, signature: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK" } }));
+        renderExisting(() => draft({ file, signature: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK", international: false } }));
 
         expect(await screen.findByText("Файл сформовано у форматі DOCX")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Переглянути" })).not.toBeInTheDocument();

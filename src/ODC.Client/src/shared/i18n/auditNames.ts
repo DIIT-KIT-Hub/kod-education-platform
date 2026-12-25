@@ -130,7 +130,6 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     Comment: msg({ message: "Коментар", context: "audit-field" }),
     CommentId: msg({ message: "Коментар до новини", context: "audit-field" }),
     CompletedAt: msg({ message: "Час завершення", context: "audit-field" }),
-    ComposedFrom: msg({ message: "З чого сформовано файл", context: "audit-field" }),
     ConfirmedAt: msg({ message: "Час підтвердження", context: "audit-field" }),
     ContentType: msg({ message: "Тип вмісту", context: "audit-field" }),
     CounterpartyId: msg({ message: "Контрагент", context: "audit-field" }),

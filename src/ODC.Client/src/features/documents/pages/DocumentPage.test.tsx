@@ -194,7 +194,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         fields: [],
         tags: [],
         counterparties: [],
-        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
+        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK", international: false },
         status: "Draft",
         archivedFrom: null,
         author: makeUserRef({ id: "user-1", fullName: "Шевченко Тарас Григорович" }),
@@ -528,7 +528,7 @@ describe("DocumentPage", () => {
     it("names the route's signature and every signature by its level, an unknown level as it is", async () => {
         mockDocument(
             makeDocument({
-                signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT" },
+                signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT", international: false },
                 status: "InSigning",
                 signatures: [makeSignature({ format: "CAdES", level: "B-LT" })],
                 annulledSignatures: [

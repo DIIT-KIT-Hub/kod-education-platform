@@ -64,7 +64,7 @@ function makeSession(overrides: Partial<Schemas["SigningSessionDto"]> = {}): Sch
     return {
         baseSignatureId: null,
         baseSha256: null,
-        profile: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
+        profile: { format: "CAdES", packaging: "Detached", level: "XL-CSK", international: false },
         signatureCount: 0,
         turnExpiresAt: "2026-12-01T10:10:00Z",
         ...overrides,
@@ -594,7 +594,7 @@ describe("SigningWizard", () => {
             mockApi(
                 "post",
                 "/api/v1/documents/{id}/signing-session",
-                makeSession({ profile: { format: "PAdES", packaging: "Enveloped", level: "B-LT" } }),
+                makeSession({ profile: { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: false } }),
             );
             mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
             const { user } = renderPage(<Host target={await documentTarget()} />);
@@ -630,7 +630,7 @@ describe("SigningWizard", () => {
             mockApi(
                 "post",
                 "/api/v1/documents/{id}/signing-session",
-                makeSession({ profile: { format: "AsicE", packaging: "Enveloped", level: "B-LTA" } }),
+                makeSession({ profile: { format: "AsicE", packaging: "Enveloped", level: "B-LTA", international: false } }),
             );
             const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
             const { user } = renderPage(<Host target={await documentTarget()} />);
@@ -882,7 +882,7 @@ describe("SigningWizard", () => {
             const session = makeSession({
                 baseSignatureId: "s1",
                 baseSha256: (await hashOf(signedText)).toUpperCase(),
-                profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK" },
+                profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK", international: false },
                 signatureCount: 1,
             });
             mockApi("post", "/api/v1/documents/{id}/signing-session", session);
@@ -908,7 +908,7 @@ describe("SigningWizard", () => {
             mockApi(
                 "post",
                 "/api/v1/documents/{id}/signing-session",
-                makeSession({ profile: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK" }, signatureCount: 0 }),
+                makeSession({ profile: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK", international: false }, signatureCount: 0 }),
             );
             const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
             const { user } = renderPage(<Host target={await documentTarget()} />);
@@ -937,7 +937,7 @@ describe("SigningWizard", () => {
                 makeSession({
                     baseSignatureId: "s1",
                     baseSha256: await hashOf(signedText),
-                    profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK" },
+                    profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK", international: false },
                     signatureCount: 1,
                 }),
             );
@@ -978,7 +978,7 @@ describe("SigningWizard", () => {
             const later = makeSession({
                 baseSignatureId: "s2",
                 baseSha256: await hashOf(signedText),
-                profile: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
+                profile: { format: "CAdES", packaging: "Detached", level: "XL-CSK", international: false },
                 signatureCount: 1,
             });
             let granted = 0;
@@ -1443,7 +1443,7 @@ describe("SigningWizard", () => {
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
             expect(await screen.findByText("Файл підписано")).toBeInTheDocument();
-            expect(signCall()).toMatchObject({ format: "XAdES", packaging: "Enveloped", level: "B-LT" });
+            expect(signCall()).toMatchObject({ format: "XAdES", packaging: "Enveloped", level: "B-LT", international: false });
             expect(screen.getByText("order.xml.xml")).toBeInTheDocument();
         });
 

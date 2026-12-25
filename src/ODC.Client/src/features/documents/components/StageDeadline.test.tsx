@@ -47,7 +47,7 @@ function makeDocument(current: Partial<Schemas["DocumentStageDto"]> = {}, canMov
         fields: [],
         tags: [],
         counterparties: [],
-        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
+        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK", international: false },
         status: "InSigning",
         archivedFrom: null,
         author: makeUserRef(),
