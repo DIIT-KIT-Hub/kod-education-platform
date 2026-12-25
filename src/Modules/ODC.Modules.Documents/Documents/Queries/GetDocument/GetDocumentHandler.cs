@@ -80,7 +80,11 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
         var positions = (await directory.GetPrimaryAsync(signerIds, cancellationToken)).ToDictionary(static p => p.Key, static p => p.Value.InUnit);
 
         // Opening the document answers the notifications about it.
-        domainEvents.Raise(new ItemSeen(me, id));
+        if (!request.IsQuiet)
+        {
+            domainEvents.Raise(new ItemSeen(me, id));
+        }
+
 
         var package = document.AnnexCount == 0
             ? null

@@ -9,4 +9,9 @@ internal static class IntegrationRateLimitPolicies
     /// The changes of the keys and the webhooks, per person.
     /// </summary>
     public const string Changes = "integration-changes";
+
+    /// <summary>
+    /// The requests of the MCP address, per API key.
+    /// </summary>
+    public const string Mcp = "mcp";
 }

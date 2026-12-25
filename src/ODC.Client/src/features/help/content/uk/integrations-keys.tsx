@@ -72,7 +72,7 @@ export function Content() {
             <p>
                 Дозвіл на ключі надає адміністратор: <Ref to="admin-roles" />.
             </p>
-            <Related topics={["integrations-webhooks", "profile-security"]} />
+            <Related topics={["integrations-assistants", "integrations-webhooks", "profile-security"]} />
         </>
     );
 }

@@ -633,6 +633,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["integrations.use"],
             },
             {
+                id: "integrations-assistants",
+                title: msg({ message: "ШІ-асистенти (MCP)", context: "help" }),
+                summary: msg({ message: "Як дозволити ШІ-асистентові читати Ваші документи, нічого не змінюючи.", context: "help" }),
+                permissions: ["integrations.use"],
+            },
+            {
                 id: "integrations-webhooks",
                 title: msg({ message: "Вебхуки", context: "help" }),
                 summary: msg({ message: "Як повідомляти іншу систему про події з документами організації.", context: "help" }),

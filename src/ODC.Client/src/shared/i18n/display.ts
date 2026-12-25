@@ -399,6 +399,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "integrations.api-key-created": msg({ message: "Ключ API створено", context: "audit" }),
     "integrations.api-key-revoked": msg({ message: "Ключ API відкликано", context: "audit" }),
     "integrations.api-key-expired": msg({ message: "Строк дії ключа API минув", context: "audit" }),
+    "integrations.mcp-called": msg({ message: "Програма читала дані через MCP", context: "audit" }),
     "integrations.webhook-created": msg({ message: "Вебхук створено", context: "audit" }),
     "integrations.webhook-updated": msg({ message: "Вебхук змінено", context: "audit" }),
     "integrations.webhook-deleted": msg({ message: "Вебхук видалено", context: "audit" }),

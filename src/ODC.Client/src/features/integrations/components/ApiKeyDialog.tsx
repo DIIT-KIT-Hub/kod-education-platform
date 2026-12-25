@@ -22,6 +22,9 @@ const maxNameLength = 64;
 /** The permission every other one on documents needs (ApiKeyScopes on the server). */
 const viewDocuments = "documents.view";
 
+/** The scope that lets an AI assistant read through MCP (ApiKeyScopes.Mcp on the server). */
+const readThroughMcp = "mcp.read";
+
 /**
  * Props of {@link ApiKeyDialog}.
  */
@@ -32,8 +35,8 @@ export interface ApiKeyDialogProps {
     readonly options: ApiKeyOptionsDto;
     /** Called when the person gives it up. */
     readonly onClose: () => void;
-    /** Called with the new key. */
-    readonly onCreated: (token: string) => void;
+    /** Called with the new key and whether an AI assistant may use it. */
+    readonly onCreated: (token: string, forAssistant: boolean) => void;
 }
 
 /**
@@ -84,8 +87,8 @@ function ApiKeyForm({ options, onClose, onCreated }: Omit<ApiKeyDialogProps, "op
         scopes: z
             .array(z.string())
             .min(1, t`Оберіть хоча б один дозвіл.`)
-            .refine((scopes) => scopes.includes(viewDocuments) || !scopes.some((scope) => scope.startsWith("documents.")), {
-                error: t`Дозволи на документи працюють лише разом із переглядом документів. Додайте його.`,
+            .refine((scopes) => scopes.includes(viewDocuments) || !scopes.some((scope) => scope.startsWith("documents.") || scope === readThroughMcp), {
+                error: t`Дозволи на документи й читання через MCP працюють лише разом із переглядом документів. Додайте його.`,
             }),
         lifetimeDays: z.number(),
     });
@@ -101,7 +104,7 @@ function ApiKeyForm({ options, onClose, onCreated }: Omit<ApiKeyDialogProps, "op
      */
     async function create(values: z.infer<typeof schema>): Promise<void> {
         try {
-            onCreated(await integrationsApi.createKey(values));
+            onCreated(await integrationsApi.createKey(values), values.scopes.includes(readThroughMcp));
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося створити ключ. Спробуйте ще раз.`), { tone: "error" });
         }

@@ -194,6 +194,7 @@ public sealed class DocumentsModule : IModule
         services.AddScoped<DocumentFacts>();
         services.AddScoped<IDocumentFacts>(static provider => provider.GetRequiredService<DocumentFacts>());
         services.AddScoped<IOrganizationContent>(static provider => provider.GetRequiredService<DocumentFacts>());
+        services.AddScoped<IDocumentReader, DocumentReader>();
 
         services.AddDocumentCard();
         services.AddDocumentVerification();

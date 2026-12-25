@@ -195,6 +195,12 @@ public sealed partial class JwtAuthenticationHandler(
             return AuthenticateResult.NoResult();
         }
 
+        // An address for programs knows API keys alone: the cookies a browser sends with it count for nothing.
+        if (endpoint.Metadata.GetMetadata<ApiKeyOnlyAttribute>() is not null)
+        {
+            return AuthenticateResult.NoResult();
+        }
+
         var accessToken = cookies.Read(Context, JwtDefaults.AccessTokenCookie);
         var refreshToken = cookies.Read(Context, JwtDefaults.RefreshTokenCookie);
         if (!string.IsNullOrEmpty(accessToken))

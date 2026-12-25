@@ -1,0 +1,33 @@
+[
+    {
+        "uk": "Дозволи на документи й читання через MCP працюють лише разом із переглядом документів. Додайте його.",
+        "en": "Permissions for documents and reading through MCP work only together with viewing documents. Add it."
+    },
+    {
+        "uk": "Налаштування для ШІ-асистента",
+        "en": "Settings for an AI assistant"
+    },
+    {
+        "uk": "Додайте цей фрагмент до налаштувань MCP свого асистента. У ньому вже є ключ, тож зберігайте його так само обережно.",
+        "en": "Add this fragment to the MCP settings of your assistant. It already contains the key, so keep it just as carefully."
+    },
+    {
+        "uk": "Скопіювати налаштування",
+        "en": "Copy settings"
+    },
+    {
+        "uk": "Програма читала дані через MCP",
+        "en": "A program read data through MCP",
+        "context": "audit"
+    },
+    {
+        "uk": "ШІ-асистенти (MCP)",
+        "en": "AI assistants (MCP)",
+        "context": "help"
+    },
+    {
+        "uk": "Як дозволити ШІ-асистентові читати Ваші документи, нічого не змінюючи.",
+        "en": "How to let an AI assistant read your documents without changing anything.",
+        "context": "help"
+    }
+]

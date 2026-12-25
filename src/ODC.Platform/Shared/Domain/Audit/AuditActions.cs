@@ -556,6 +556,12 @@ public static class AuditActions
     /// </summary>
     public const string ApiKeyExpired = "integrations.api-key-expired";
 
+    /// <summary>
+    /// A program read the cabinet through MCP with an API key (the organization's trail; the entity is the key, the details name
+    /// the tool, never its arguments): at most one entry a minute per key and tool.
+    /// </summary>
+    public const string McpCalled = "integrations.mcp-called";
+
     /// <summary>A webhook of the organization was created; the details name it, its server and its events.</summary>
     public const string WebhookCreated = "integrations.webhook-created";
 

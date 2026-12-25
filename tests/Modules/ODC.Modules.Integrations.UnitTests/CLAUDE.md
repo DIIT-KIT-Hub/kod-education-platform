@@ -15,6 +15,8 @@ dotnet test tests/Modules/ODC.Modules.Integrations.UnitTests -c Lead --no-build
   keys, every address of `ApiKeySurface` being a real endpoint that needs no fresh confirmation;
 - webhooks: the rules of an address, the public events of a progress, the pauses and the end of a delivery, what switches
   a webhook off, the signature, the slices (the secret shown once and kept protected, the limit, a taken name), a message
-  delivered twice queued once, the sender's outcomes and lease with a scripted server, the retention.
+  delivered twice queued once, the sender's outcomes and lease with a scripted server, the retention;
+- MCP: the messages of the protocol and their errors, the schemas and the arguments of the tools, the pages and the limit of
+  an answer, what the audit trail and the log name, the guards of the address.
 
 The authentication itself is tested over HTTP: `ODC.IntegrationTests/Modules/Integrations`.
