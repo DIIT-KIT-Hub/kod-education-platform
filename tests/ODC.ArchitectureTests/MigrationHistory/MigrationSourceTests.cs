@@ -16,9 +16,9 @@ namespace ODC.ArchitectureTests.MigrationHistory;
 public sealed partial class MigrationSourceTests
 {
     /// <summary>
-    /// The namespaces a migration may import.
+    /// The namespaces a migration may import; <c>NpgsqlTypes</c> is Npgsql's own (the type of a <c>tsvector</c> column).
     /// </summary>
-    private static readonly string[] AllowedNamespaces = ["System", "Microsoft.EntityFrameworkCore", "Npgsql"];
+    private static readonly string[] AllowedNamespaces = ["System", "Microsoft.EntityFrameworkCore", "Npgsql", "NpgsqlTypes"];
 
     /// <summary>
     /// The databases (the contexts the list names, <c>Master|…</c>), each with a folder of its migrations.
