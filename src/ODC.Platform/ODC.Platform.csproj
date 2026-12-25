@@ -10,6 +10,8 @@
     <PackageReference Include="AWSSDK.S3" />
     <!-- The numbers and dates of an uploaded workbook as text (Infrastructure/Spreadsheets/WorkbookReader). -->
     <PackageReference Include="ClosedXML" />
+    <!-- The records that protect the letters from forgery (Infrastructure/Email/SenderDomain; the command «email domain»). -->
+    <PackageReference Include="DnsClient" />
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="HtmlSanitizer" />
     <PackageReference Include="MailKit" />

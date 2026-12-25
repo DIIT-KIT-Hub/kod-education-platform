@@ -56,6 +56,8 @@ namespace ODC.Web.Hosting;
 /// pauses after a failure of the mail server); <c>email resume</c> makes every waiting e-mail due again once the mail
 /// server or its settings are repaired and ends the pause of every running server (reviews R4-X05, R4-A01); <c>email discard ID --yes</c> removes a dead one for good. The
 /// changes are audited in the platform's trail (review R4-W02, <see cref="EmailAdministration"/>).</item>
+/// <item><c>email domain</c>: checks the records that protect the sender's domain from forged letters (SPF, DMARC, the DKIM
+/// key of <c>Email:DkimSelector</c>); exit 1 when one is missing (<see cref="SenderDomain"/>).</item>
 /// <item><c>platform-key lost [--yes]</c>: when the key of the platform's files is lost for good and the start stops with
 /// <c>PlatformKeyMissingException</c>, lists what it encrypted; with <c>--yes</c> moves those files and archives aside,
 /// forgets the rows that name them, audits it and creates a new key (review R5-Y01, <see cref="PlatformKeyLoss"/>).</item>
@@ -82,7 +84,7 @@ internal static partial class OperatorCommands
     /// <summary>
     /// The usage of the commands.
     /// </summary>
-    private const string Usage = "Usage: migrate | backup CODE|platform|--all | restore CODE FOLDER [--without-trail] | restore platform FOLDER | rotate-passwords CODE|--all | rotate-file-key CODE|platform|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes] | grant-administrator EMAIL [--yes] | anonymize-account EMAIL [--yes] | storage copy --to s3|folder [--verify]";
+    private const string Usage = "Usage: migrate | backup CODE|platform|--all | restore CODE FOLDER [--without-trail] | restore platform FOLDER | rotate-passwords CODE|--all | rotate-file-key CODE|platform|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | email domain | platform-key lost [--yes] | grant-administrator EMAIL [--yes] | anonymize-account EMAIL [--yes] | storage copy --to s3|folder [--verify]";
 
     /// <summary>
     /// The commands.
@@ -576,6 +578,9 @@ internal static partial class OperatorCommands
             case "outbox" when command.Length == 4 && string.Equals(command[1], "retry", StringComparison.OrdinalIgnoreCase) && (command[3] == "--all" || Guid.TryParse(command[3], out _)):
             case "outbox" when command.Length is 4 or 5 && string.Equals(command[1], "discard", StringComparison.OrdinalIgnoreCase) && Guid.TryParse(command[3], out _) && (command.Length == 4 || command[4] == "--yes"):
                 return await RunOutboxAsync(services, command, output, error, cancellationToken);
+
+            case "email" when command.Length == 2 && string.Equals(command[1], "domain", StringComparison.OrdinalIgnoreCase):
+                return await RunEmailDomainAsync(services.GetRequiredService<SenderDomain>(), output, error, cancellationToken);
 
             case "email" when command.Length == 2 && (string.Equals(command[1], "dead", StringComparison.OrdinalIgnoreCase) || string.Equals(command[1], "resume", StringComparison.OrdinalIgnoreCase)):
             case "email" when command.Length == 3 && string.Equals(command[1], "retry", StringComparison.OrdinalIgnoreCase) && (command[2] == "--all" || Guid.TryParse(command[2], out _)):

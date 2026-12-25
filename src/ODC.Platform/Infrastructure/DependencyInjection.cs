@@ -238,6 +238,8 @@ public static class DependencyInjection
             services.AddScoped<EmailWakeInterceptor>();
             services.AddScoped<IEmailOutbox, EmailOutbox>();
             services.AddSingleton<EmailAdministration>();
+            services.AddSingleton<IDomainRecords, DnsDomainRecords>();
+            services.AddSingleton<SenderDomain>();
             services.AddHostedService<SmtpEmailSender>();
 
             return services;

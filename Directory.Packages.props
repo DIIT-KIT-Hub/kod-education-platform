@@ -34,6 +34,7 @@
     <PackageVersion Include="AWSSDK.S3" Version="4.1.100.2" />
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
     <PackageVersion Include="CsvHelper" Version="34.1.0" />
+    <PackageVersion Include="DnsClient" Version="1.8.0" />
     <PackageVersion Include="HtmlSanitizer" Version="11.0.90" />
     <PackageVersion Include="MailKit" Version="5.2.0" />
     <PackageVersion Include="Markdig" Version="1.8.0" />

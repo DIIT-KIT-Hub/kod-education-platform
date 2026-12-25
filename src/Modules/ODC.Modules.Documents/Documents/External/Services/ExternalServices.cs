@@ -24,6 +24,7 @@ internal static class ExternalServices
     public static void AddExternalSigning(this IServiceCollection services)
     {
         services.AddOptions<ExternalSigningOptions>().BindConfiguration(ExternalSigningOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<ExternalSigningOptions>, ExternalSigningSettings>();
         services.AddScoped<ExternalInvitations>();
         services.AddScoped<AuthoredInvitations>();
         services.AddScoped<ExternalDesk>();
