@@ -8,7 +8,7 @@
 # passed to it.
 #
 # Run it with a read-only root (--read-only), without capabilities and new privileges, with these mounts:
-#   /work      tmpfs, 256 MB   the documents being converted, each in a folder of its own
+#   /work      tmpfs, 256 MB   (owned by 1654:1654) the documents being converted, each in a folder of its own
 #   /tmp       tmpfs, 16 MB    the pipes of LibreOffice, whose folder cannot be set
 #   /var/log/odc               the log, read by Fluent Bit
 # and the certificates at the paths of Tls:CertificatePath, Tls:KeyPath and Tls:ClientAuthorityPath.
