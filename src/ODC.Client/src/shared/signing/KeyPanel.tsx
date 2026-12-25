@@ -96,7 +96,8 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
 
         if (!password) {
             toast(t`Введіть пароль.`, { tone: "warning" });
-            lead("input[type=password]");
+            // Not by its type: a shown password is a text field.
+            lead("input[autocomplete=new-password]");
             return;
         }
 

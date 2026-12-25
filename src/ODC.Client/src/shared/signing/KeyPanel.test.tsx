@@ -102,6 +102,17 @@ describe("KeyPanel", () => {
         expect(onRead).not.toHaveBeenCalled();
     });
 
+    it("leads to the empty password field also while the password is shown", async () => {
+        const { user } = renderPanel();
+        pick("Оберіть файл ключа", new File(["key"], "Key-6.dat"));
+        await user.click(screen.getByRole("button", { name: "Показати пароль" }));
+
+        await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
+
+        expect(await screen.findByText("Введіть пароль.")).toBeInTheDocument();
+        expect(screen.getByLabelText("Пароль ключа")).toHaveFocus();
+    });
+
     it("hands the key, the chosen provider and the certificates to the worker and clears the password", async () => {
         signing.providers = ["Надавач А", "Надавач Б"];
         const { user, onRead } = renderPanel();

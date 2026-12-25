@@ -1129,7 +1129,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         [t`Формат`, summaryFormat] as const,
         ...(summaryType === null
             ? []
-            : [[isContainer(format) ? t`Формат підпису в контейнері` : t`Розміщення підпису`, summaryType] as const]),
+            : [[isContainer(chosenFormat) ? t`Формат підпису в контейнері` : t`Розміщення підпису`, summaryType] as const]),
         [t`Рівень підпису`, summaryLevel] as const,
     ];
 
@@ -1297,9 +1297,16 @@ interface SigningResultProps {
  */
 export function SigningResult({ title, text, fileName, note, children, report }: SigningResultProps) {
     const root = useRef<HTMLDivElement>(null);
+    const heading = useRef<HTMLHeadingElement>(null);
 
-    // The result replaces the long last step, whose button stands at the bottom.
-    useEffect(() => revealTop(root.current), []);
+    // The result replaces the long last step, whose button stands at the bottom and had the focus: the heading takes it.
+    useEffect(() => {
+        if (document.activeElement === null || document.activeElement === document.body) {
+            heading.current?.focus({ preventScroll: true });
+        }
+
+        revealTop(root.current);
+    }, []);
 
     return (
         <div ref={root} className={styles.result}>
@@ -1308,7 +1315,9 @@ export function SigningResult({ title, text, fileName, note, children, report }:
             </span>
             {/* Only the outcome is announced: the sheet of signatures under it is searched and paged. */}
             <div className={styles.resultOutcome} role="status">
-                <h3>{title}</h3>
+                <h3 ref={heading} tabIndex={-1}>
+                    {title}
+                </h3>
                 <p className={styles.resultText}>{text}</p>
             </div>
             {fileName && (
