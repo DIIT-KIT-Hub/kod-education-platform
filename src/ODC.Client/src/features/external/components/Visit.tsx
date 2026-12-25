@@ -2,13 +2,16 @@ import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
+import { describeError } from "@/shared/api/problem";
 import type { ExternalVisitDto } from "@/shared/api/schema";
 import { SigningClient, type KeyOwner, type SignAlgorithm } from "@/shared/signing/client";
 import { defaultAlgorithm } from "@/shared/signing/formats";
 import { Button } from "@/shared/ui/Button";
 import { StepProgress } from "@/shared/ui/StepProgress";
-import { externalSessionQuery, externalSigningApi, externalSources } from "@/features/external/api/externalSigningApi";
+import { toast } from "@/shared/ui/Toast";
+import { externalSigningApi, externalSources, readVisitAgain } from "@/features/external/api/externalSigningApi";
 import { Presence } from "@/features/external/lib/presence";
+import { endsVisit } from "@/features/external/lib/visit";
 import { Identification } from "./Identification";
 import { InvitedDocument } from "./InvitedDocument";
 
@@ -40,6 +43,7 @@ export function Visit({ visit, onEnd }: VisitProps) {
     const [owner, setOwner] = useState<KeyOwner | null>(null);
     const [algorithm, setAlgorithm] = useState<SignAlgorithm>(defaultAlgorithm);
     const [presence] = useState(() => new Presence());
+    const [leaving, setLeaving] = useState(false);
 
     const hide = useEffectEvent(() => {
         presence.leave();
@@ -62,10 +66,21 @@ export function Visit({ visit, onEnd }: VisitProps) {
     );
 
     /**
-     * Ends the visit in this browser at the person's wish.
+     * Ends the visit in this browser at the person's wish. One that could not be ended still stands, so the page says so
+     * and stays: the next person at this computer would find it open.
      */
     async function leave(): Promise<void> {
-        await externalSigningApi.leave().catch(() => undefined);
+        setLeaving(true);
+        try {
+            await externalSigningApi.leave();
+        } catch (failure) {
+            if (!endsVisit(failure)) {
+                toast(describeError(failure, t`Не вдалося завершити роботу із запрошенням. Спробуйте ще раз.`), { tone: "error" });
+                setLeaving(false);
+                return;
+            }
+        }
+
         onEnd("left");
     }
 
@@ -92,11 +107,11 @@ export function Visit({ visit, onEnd }: VisitProps) {
                 <Identification
                     {...step}
                     visit={visit}
-                    onProven={() => queryClient.refetchQueries({ queryKey: externalSessionQuery.queryKey })}
+                    onProven={() => readVisitAgain(queryClient)}
                 />
             )}
             <div>
-                <Button variant="ghost" size="sm" icon={LogOut} onClick={() => void leave()}>
+                <Button variant="ghost" size="sm" icon={LogOut} busy={leaving} onClick={() => void leave()}>
                     {t`Завершити роботу із запрошенням`}
                 </Button>
             </div>

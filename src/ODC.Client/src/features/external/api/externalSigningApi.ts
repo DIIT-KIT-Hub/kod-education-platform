@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
@@ -49,6 +49,21 @@ export const externalSessionQuery = queryOptions({
     refetchOnWindowFocus: false,
     meta: { loadErrors: "quiet" },
 });
+
+/**
+ * Reads the visit again after a step changed it. When it cannot be read, what was known is forgotten: its token may belong
+ * to the former identity, so the page offers to read it once more instead of a step that every answer would refuse.
+ * @param queryClient The query client.
+ * @returns Settles once the visit was read or forgotten.
+ */
+export async function readVisitAgain(queryClient: QueryClient): Promise<void> {
+    const { queryKey } = externalSessionQuery;
+    try {
+        await queryClient.refetchQueries({ queryKey }, { throwOnError: true });
+    } catch {
+        await queryClient.resetQueries({ queryKey });
+    }
+}
 
 /**
  * The document of the visit, once the person proved who they are.

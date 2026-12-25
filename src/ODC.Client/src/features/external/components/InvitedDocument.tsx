@@ -20,6 +20,7 @@ import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { Disclosure } from "@/shared/ui/Disclosure";
+import { DocumentTitle } from "@/shared/ui/DocumentTitle";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { SkeletonText } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
@@ -46,13 +47,28 @@ export interface InvitedDocumentProps extends VisitStepProps {
 export function InvitedDocument(props: InvitedDocumentProps) {
     const { t } = useLingui();
     const document = useQuery(externalDocumentQuery);
+
+    /**
+     * Reads the document again; a visit that is over ends the page.
+     * @returns The failure, or null.
+     */
+    async function refresh(): Promise<Error | null> {
+        const { error } = await document.refetch();
+        if (endsVisit(error)) {
+            props.onClosed();
+        }
+
+        return error;
+    }
+
     if (document.data) {
-        return <Content {...props} document={document.data} onChanged={() => document.refetch()} />;
+        return <Content {...props} document={document.data} refreshing={document.isFetching} onChanged={refresh} />;
     }
 
     if (document.error) {
         return (
             <Card>
+                <DocumentTitle>{t`Не вдалося відкрити документ`}</DocumentTitle>
                 <EmptyState
                     page
                     icon={ShieldAlert}
@@ -87,8 +103,10 @@ export function InvitedDocument(props: InvitedDocumentProps) {
 interface ContentProps extends InvitedDocumentProps {
     /** The document. */
     readonly document: ExternalDocumentDto;
-    /** Reads it again. */
-    readonly onChanged: () => Promise<unknown>;
+    /** Whether it is being read again. */
+    readonly refreshing: boolean;
+    /** Reads it again; answers with the failure, or null. */
+    readonly onChanged: () => Promise<Error | null>;
 }
 
 /**
@@ -96,13 +114,24 @@ interface ContentProps extends InvitedDocumentProps {
  * @param props The props.
  * @returns The content.
  */
-function Content({ document, onChanged, ...step }: ContentProps) {
+function Content({ document, refreshing, onChanged, ...step }: ContentProps) {
     const { t } = useLingui();
     const [reading, setReading] = useState(false);
     const number = document.registrationNumber;
     const signed = document.signedAt !== null;
     const isPdf = document.contentType === "application/pdf";
     const until = document.availableUntil ? formatDateTime(document.availableUntil) : "";
+
+    /**
+     * Looks whether the document waits for the person again.
+     */
+    async function check(): Promise<void> {
+        const failure = await onChanged();
+        if (failure) {
+            toast(describeError(failure, t`Спробуйте ще раз трохи пізніше.`), { tone: "error" });
+        }
+    }
+
     return (
         <>
             <PublicHeading key={signed ? "signed" : "open"} title={signed ? t`Документ підписано` : t`Документ на підпис`} focus>
@@ -133,7 +162,7 @@ function Content({ document, onChanged, ...step }: ContentProps) {
                     />
                     <div className={layout.cluster}>
                         {previewKind(document.fileName, isPdf) !== null && (
-                            <Button variant={signed ? "secondary" : "primary"} icon={Eye} onClick={() => setReading(true)}>
+                            <Button variant={signed || step.owner ? "secondary" : "primary"} icon={Eye} onClick={() => setReading(true)}>
                                 {t`Переглянути`}
                             </Button>
                         )}
@@ -163,7 +192,7 @@ function Content({ document, onChanged, ...step }: ContentProps) {
                 ) : (
                     <Alert tone="outline" icon={Hourglass} title={t`Документ зараз не очікує Вашого підпису`}>
                         <p>{t`Автор міг повернути його на виправлення. Коли знову настане Ваша черга, надійде новий лист.`}</p>
-                        <Button variant="secondary" size="sm" icon={RotateCw} onClick={() => void onChanged()}>
+                        <Button variant="secondary" size="sm" icon={RotateCw} busy={refreshing} onClick={() => void check()}>
                             {t`Оновити`}
                         </Button>
                     </Alert>
@@ -177,7 +206,18 @@ function Content({ document, onChanged, ...step }: ContentProps) {
  * @param props The props.
  * @returns The card.
  */
-function Decision({ client, owner, onOwner, algorithm, onAlgorithm, onClosed, onRefused, presence, document, onChanged }: ContentProps) {
+function Decision({
+    client,
+    owner,
+    onOwner,
+    algorithm,
+    onAlgorithm,
+    onClosed,
+    onRefused,
+    presence,
+    document,
+    onChanged,
+}: Omit<ContentProps, "refreshing">) {
     const { t } = useLingui();
     const [busy, setBusy] = useState(false);
     const [waiting, setWaiting] = useState(false);
@@ -200,7 +240,12 @@ function Decision({ client, owner, onOwner, algorithm, onAlgorithm, onClosed, on
         setBusy(true);
         try {
             await signInvited(client, document, algorithm, presence, setWaiting, forget);
-            await onChanged();
+            if (await onChanged()) {
+                // The page still shows the document as unsigned: without a word the person would sign it again.
+                toast(t`Ваш підпис збережено, але сторінку не вдалося оновити. Оновіть її, щоб завантажити підписаний файл.`, {
+                    tone: "error",
+                });
+            }
         } catch (failure) {
             if (endsVisit(failure)) {
                 onClosed();

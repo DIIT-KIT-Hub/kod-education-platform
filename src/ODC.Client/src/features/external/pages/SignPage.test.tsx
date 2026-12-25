@@ -216,7 +216,7 @@ describe("SignPage", () => {
         await user.type(dialog.getByRole("textbox"), "Невірна сума");
         await user.click(dialog.getByRole("button", { name: "Відмовитися" }));
 
-        expect(await screen.findByRole("heading", { name: "Ви відмовилися від підпису" })).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Ви відмовилися від підпису" })).toHaveFocus();
         expect(refusals[0]?.body).toEqual({ reason: "Невірна сума" });
     });
 
@@ -251,5 +251,17 @@ describe("SignPage", () => {
 
         expect(await screen.findByText("Підписання за запрошенням вимкнено")).toBeInTheDocument();
         expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+        expect(screen.queryByText("Що буде далі")).not.toBeInTheDocument();
+    });
+
+    it("stays while the visit could not be ended", async () => {
+        visit = { ...unproven, stage: "Document" };
+        mockApi("delete", "/api/v1/external-signing/session", problem(500, "error"));
+        const { user } = open();
+        await user.click(await screen.findByRole("button", { name: "Завершити роботу із запрошенням" }));
+
+        expect(await screen.findByText(/^Не вдалося завершити роботу із запрошенням/)).toBeInTheDocument();
+        expect(screen.queryByText("Роботу із запрошенням завершено")).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Завершити роботу із запрошенням" })).toBeEnabled();
     });
 });
