@@ -25,6 +25,8 @@ export interface OtpInputProps {
     readonly "aria-describedby"?: string | undefined;
     /** Whether the value is invalid. */
     readonly "aria-invalid"?: boolean | undefined;
+    /** Tells that the code must be given. */
+    readonly "aria-required"?: boolean | undefined;
     /** Focuses the input on mount. */
     readonly autoFocus?: boolean;
     /** Blocks the input. */

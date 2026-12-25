@@ -13,6 +13,8 @@ export interface FieldControlProps {
     readonly "aria-describedby": string | undefined;
     /** Whether the value is invalid. */
     readonly "aria-invalid": boolean | undefined;
+    /** Whether a value must be given (the star of the label is only seen). */
+    readonly "aria-required"?: boolean | undefined;
 }
 
 /**
@@ -57,7 +59,12 @@ export function Field({ label, hint, error, warning, required, children, classNa
                     </span>
                 )}
             </label>
-            {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
+            {children({
+                id,
+                "aria-describedby": describedBy,
+                "aria-invalid": error ? true : undefined,
+                "aria-required": required || undefined,
+            })}
             {error && (
                 <span id={errorId} className={styles.error} role="alert">
                     {error}
