@@ -40,6 +40,7 @@ internal sealed class DocumentNotifications(IDocumentFacts facts, INotifier noti
         (NotificationKind Kind, IReadOnlyList<Guid> People)[] told =
         [
             (NotificationKind.DocumentToSign, StandIns.With(document.AwaitingSigners, document.Substitutes)),
+            (NotificationKind.DocumentToSeal, StandIns.With(document.AwaitingSealers ?? [], document.Substitutes)),
             (NotificationKind.DocumentToApprove, StandIns.With(document.AwaitingApprovers, document.Substitutes)),
             (NotificationKind.DocumentToAcknowledge, StandIns.With(document.AwaitingReaders, document.Substitutes)),
             (NotificationKind.DocumentForInformation, document.Informed),

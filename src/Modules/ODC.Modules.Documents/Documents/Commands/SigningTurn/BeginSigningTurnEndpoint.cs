@@ -15,7 +15,7 @@ internal sealed class BeginSigningTurnEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("{id:guid}/signing-session", HandleAsync)
-            .RequirePermission(Permissions.Documents.Sign);
+            .RequirePermission(Permissions.Documents.Sign, Permissions.Documents.Seal);
 
     /// <summary>
     /// Takes the turn to sign the document and returns the version to add the signature to (409 while another signer

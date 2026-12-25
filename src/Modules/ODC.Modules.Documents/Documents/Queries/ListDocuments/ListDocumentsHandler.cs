@@ -125,6 +125,7 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
     private bool MayAct(ParticipantRole? awaited) => awaited switch
     {
         ParticipantRole.Sign => currentUser.Has(Permissions.Documents.Sign),
+        ParticipantRole.Seal => currentUser.Has(Permissions.Documents.Seal),
         ParticipantRole.Approve or ParticipantRole.Acknowledge => currentUser.Has(Permissions.Documents.View),
         _ => false,
     };

@@ -221,7 +221,7 @@ public sealed class DocumentPackage
     public void Reject(Guid userId, string reason, DateTimeOffset moment, Guid? actedFor = null)
     {
         var step = actedFor ?? userId;
-        if (!IsPackage() || !IsAwaiting(step, ParticipantRole.Sign))
+        if (!IsPackage() || !_documents.Exists(d => d.IsAwaitingSignatureFrom(step)))
         {
             Main.Reject(userId, reason, moment, actedFor);
             return;
@@ -251,7 +251,8 @@ public sealed class DocumentPackage
     /// <param name="userId">The signer.</param>
     /// <param name="moment">The current moment.</param>
     /// <param name="actedFor">The absent participant they stand in for, or <see langword="null"/>.</param>
-    public void AfterSignature(Guid userId, DateTimeOffset moment, Guid? actedFor = null)
+    /// <param name="kind">Whether it was their own signature or the seal of the organization.</param>
+    public void AfterSignature(Guid userId, DateTimeOffset moment, Guid? actedFor = null, SignatureKind kind = SignatureKind.Signature)
     {
         if (!IsPackage())
         {
@@ -265,7 +266,7 @@ public sealed class DocumentPackage
         if (!IsPending(step))
         {
             TellTaskDone(userId, step);
-            Main.TellOfPackage(userId, DocumentProgressStep.Signed);
+            Main.TellOfPackage(userId, kind == SignatureKind.Seal ? DocumentProgressStep.Sealed : DocumentProgressStep.Signed);
         }
     }
 

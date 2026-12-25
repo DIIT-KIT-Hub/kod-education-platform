@@ -48,7 +48,7 @@ internal sealed class ListSavedRoutesHandler(
         }
 
         var named = saved.SelectMany(static r => r.Signers).Where(static s => s.SourceKind == RouteSourceKind.Person).Select(static s => s.Place).ToHashSet();
-        var possible = await desk.GetPossibleParticipantsAsync(named, cancellationToken);
+        var possible = await desk.GetPossibleParticipantsAsync(named, unitId: null, cancellationToken);
         var people = await FindPeopleAsync([.. named.Select(static p => p.UserId).Distinct()], possible, cancellationToken);
         var addresses = await addressing.FindStandingAsync([.. saved.SelectMany(static r => r.Signers).Select(static s => s.Address).OfType<RouteAddress>()], cancellationToken);
         return

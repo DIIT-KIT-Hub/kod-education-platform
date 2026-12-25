@@ -54,6 +54,7 @@ internal sealed class GetUnitHandler(OrganizationDbContext db, Catalog catalog, 
             new UnitRefDto(organization.Id, organization.Name),
             UnitTree.Build(units, id, includeInactive: canManage),
             unit.StaffCount,
-            canManage);
+            canManage,
+            unit.Edrpou);
     }
 }

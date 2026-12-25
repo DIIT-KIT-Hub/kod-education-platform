@@ -18,7 +18,7 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// <param name="KeyMedia">The key storage type.</param>
 /// <param name="Signature">The signature file.</param>
 /// <param name="BaseSignatureId">The signature whose file the new one was added to (see <see cref="SigningSessionDto"/>).</param>
-[RequirePermission(Permissions.Documents.Sign)]
+[RequirePermission(Permissions.Documents.Sign, Permissions.Documents.Seal)]
 public sealed record AddSignatureCommand(
     Guid DocumentId,
     SignatureFormat Format,

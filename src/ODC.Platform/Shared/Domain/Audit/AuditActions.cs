@@ -147,6 +147,9 @@ public static class AuditActions
     /// <summary>Organization unit created or changed.</summary>
     public const string UnitChanged = "structure.changed";
 
+    /// <summary>Code of an organization in the state register (ЄДРПОУ) entered, changed or removed.</summary>
+    public const string OrganizationCodeChanged = "organizations.code-changed";
+
     /// <summary>Organization suspended by the platform.</summary>
     public const string OrganizationSuspended = "organizations.suspended";
 
@@ -226,6 +229,15 @@ public static class AuditActions
 
     /// <summary>Signing declined.</summary>
     public const string DocumentRejected = "documents.rejected";
+
+    /// <summary>Electronic seal of the organization put on a document.</summary>
+    public const string DocumentSealed = "documents.sealed";
+
+    /// <summary>Document returned by whoever keeps the seal: they declined to put it.</summary>
+    public const string DocumentSealDeclined = "documents.seal-declined";
+
+    /// <summary>Journal of the uses of the seal exported to a file.</summary>
+    public const string SealUsesExported = "documents.seal-uses-exported";
 
     /// <summary>Document approved without a signature.</summary>
     public const string DocumentApproved = "documents.approved";

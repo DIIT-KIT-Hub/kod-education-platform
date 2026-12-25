@@ -52,4 +52,7 @@ public enum DocumentHistoryEventType
 
     /// <summary>A person was put in place of another one on its route.</summary>
     Reassigned = 15,
+
+    /// <summary>A person put the seal of the organization on it.</summary>
+    Sealed = 16,
 }

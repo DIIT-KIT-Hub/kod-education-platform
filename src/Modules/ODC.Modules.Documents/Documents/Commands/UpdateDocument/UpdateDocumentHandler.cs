@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Seals.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Services;
@@ -35,6 +36,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="submissions">How often documents may be sent.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="scan">Looks for malware in a new file.</param>
+/// <param name="seals">Whether the document moves to another organization, whose seal is another one.</param>
 /// <param name="packages">Records the change on every document.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class UpdateDocumentHandler(
@@ -50,6 +52,7 @@ internal sealed class UpdateDocumentHandler(
     IFileStorage fileStorage,
     UploadScan scan,
     DocumentPackages packages,
+    SealKeepers seals,
     TimeProvider timeProvider) : IRequestHandler<UpdateDocumentCommand, Result>
 {
     /// <inheritdoc />
@@ -122,7 +125,7 @@ internal sealed class UpdateDocumentHandler(
 
         command = command with { Stages = addressed.Value };
         var route = command.Stages.SelectMany(static s => s.Participants).ToList();
-        if (await desk.CheckParticipantsAsync(route, cancellationToken) is { } invalidRoute)
+        if (await desk.CheckParticipantsAsync(route, command.OrganizationUnitId, cancellationToken) is { } invalidRoute)
         {
             return invalidRoute;
         }
@@ -173,6 +176,8 @@ internal sealed class UpdateDocumentHandler(
             newFile = new StoredFile(upload.FileName, contentType, blob.Size, blob.Sha256, blob.StorageKey);
         }
 
+        // The seal of the former organization says nothing for another one the document is filed under now.
+        var changesOrganization = await seals.AreApartAsync(document.OrganizationUnitId, command.OrganizationUnitId, cancellationToken);
         var previousFile = document.File;
         string[] previousKeys = document.SentVersion is { } sentVersion ? [previousFile.StorageKey, sentVersion.File.StorageKey] : [previousFile.StorageKey];
         List<(Document Annex, string SentFile)> sentAnnexes = [.. package.Annexes.Where(static a => a.SentVersion is not null).Select(static a => (a, a.SentVersion!.File.StorageKey))];
@@ -191,6 +196,13 @@ internal sealed class UpdateDocumentHandler(
                 var offRoute = document.SetRoute(command.Stages, now);
                 document.Annul(offRoute, previousFile, AnnulmentReason.RouteChanged, now);
                 removed.AddRange(offRoute);
+                if (changesOrganization)
+                {
+                    var foreign = document.RemoveSeals();
+                    document.Annul(foreign, previousFile, AnnulmentReason.RouteChanged, now);
+                    removed.AddRange(foreign);
+                }
+
                 if (newFile is not null)
                 {
                     var replaced = document.ReplaceFile(newFile, me, now);
@@ -202,6 +214,10 @@ internal sealed class UpdateDocumentHandler(
                 document.Annul(reformatted, previousFile, AnnulmentReason.FormatChanged, now);
                 removed.AddRange(reformatted);
                 package.FollowMain(now);
+                foreach (var annex in changesOrganization ? package.Annexes : [])
+                {
+                    annex.Annul(annex.RemoveSeals(), annex.File, AnnulmentReason.RouteChanged, now);
+                }
 
                 var details = newFile is null
                     ? $"{document.RegistrationNumber} «{document.Title}»"

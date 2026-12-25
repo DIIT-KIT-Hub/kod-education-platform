@@ -21,6 +21,8 @@ using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Packages.Endpoints;
 using ODC.Modules.Documents.Documents.Reassignment.Endpoints;
 using ODC.Modules.Documents.Documents.Register.Endpoints;
+using ODC.Modules.Documents.Documents.Seals.Endpoints;
+using ODC.Modules.Documents.Documents.Seals.Services;
 using ODC.Modules.Documents.Documents.Search.Domain;
 using ODC.Modules.Documents.Documents.Search.Endpoints;
 using ODC.Modules.Documents.Documents.Search.Services;
@@ -78,6 +80,7 @@ public sealed class DocumentsModule : IModule
             builder.Properties<DocumentStatus>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<ParticipantRole>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<RouteSourceKind>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<SignatureKind>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<SignerStatus>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<SignatureFormat>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<SignaturePackaging>().HaveConversion<string>().HaveMaxLength(32);
@@ -222,6 +225,7 @@ public sealed class DocumentsModule : IModule
         services.AddDocumentTemplates();
         services.AddComposition();
         services.AddAcquaintance();
+        services.AddSeals();
     }
 
     /// <inheritdoc />
@@ -246,5 +250,6 @@ public sealed class DocumentsModule : IModule
         endpoints.MapDocumentTemplates();
         endpoints.MapComposition();
         endpoints.MapAcquaintance();
+        endpoints.MapSeals();
     }
 }

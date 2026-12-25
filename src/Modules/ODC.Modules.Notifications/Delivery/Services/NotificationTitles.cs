@@ -42,6 +42,7 @@ internal static class NotificationTitles
         NotificationKind.DocumentStepUnfilled => Texts.T("Етап документа нікому виконати"),
         NotificationKind.DocumentToAcquaint => Texts.T("Вас просять ознайомитися з документом"),
         NotificationKind.AcquaintanceOverdue => Texts.T("Строк минув: Ви ще не ознайомилися з документом"),
+        NotificationKind.DocumentToSeal => Texts.T("Документ очікує на печатку організації"),
         _ when NotificationCategories.Of(kind) == NotificationCategory.DocumentsAction => Texts.T("Документ чекає на Вас"),
         _ => Texts.T("Нове в документі"),
     };

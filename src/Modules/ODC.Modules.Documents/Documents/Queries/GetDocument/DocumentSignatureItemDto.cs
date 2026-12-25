@@ -18,6 +18,9 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="Size">The signature file size.</param>
 /// <param name="Check">Who verified the signature when it was received: the server, or only the signer's browser.</param>
 /// <param name="ActedFor">The absent participant in whose place the signer signed, with a key of their own.</param>
+/// <param name="Kind">Whether it is the person's signature or the seal of the organization they put.</param>
+/// <param name="OrganizationCode">The code (ЄДРПОУ) of the organization in the certificate of the seal.</param>
+/// <param name="OrganizationName">The organization's name in the certificate of the seal.</param>
 public sealed record DocumentSignatureItemDto(
     Guid Id,
     Guid UserId,
@@ -31,4 +34,7 @@ public sealed record DocumentSignatureItemDto(
     string FileName,
     long Size,
     SignatureCheck Check,
-    string? ActedFor);
+    string? ActedFor,
+    SignatureKind Kind = SignatureKind.Signature,
+    string? OrganizationCode = null,
+    string? OrganizationName = null);

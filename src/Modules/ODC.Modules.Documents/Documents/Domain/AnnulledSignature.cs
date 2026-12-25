@@ -29,6 +29,9 @@ public sealed class AnnulledSignature : Entity
         Certificate = signature.Certificate;
         SignedAt = signature.SignedAt;
         Check = signature.Check;
+        Kind = signature.Kind;
+        OrganizationCode = signature.OrganizationCode;
+        OrganizationName = signature.OrganizationName;
         SignedFile = signedFile;
         Reason = reason;
         AnnulledAt = annulledAt;
@@ -108,6 +111,21 @@ public sealed class AnnulledSignature : Entity
     /// Gets who verified the signature when it was received.
     /// </summary>
     public SignatureCheck Check { get; private set; }
+
+    /// <summary>
+    /// Gets whether it is the signer's own signature or the seal of an organization.
+    /// </summary>
+    public SignatureKind Kind { get; private set; }
+
+    /// <summary>
+    /// Gets the code (ЄДРПОУ) the certificate of a seal names; <see langword="null"/> for a signature.
+    /// </summary>
+    public string? OrganizationCode { get; private set; }
+
+    /// <summary>
+    /// Gets the name of the organization the certificate of a seal was issued to; <see langword="null"/> for a signature.
+    /// </summary>
+    public string? OrganizationName { get; private set; }
 
     /// <summary>
     /// Gets why the signature no longer counts.

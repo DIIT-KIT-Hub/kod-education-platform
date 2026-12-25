@@ -1,4 +1,3 @@
-using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Documents.UnitTests.Counterparties;

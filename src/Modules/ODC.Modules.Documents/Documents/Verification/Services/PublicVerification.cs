@@ -13,7 +13,7 @@ namespace ODC.Modules.Documents.Documents.Verification.Services;
 /// <summary>
 /// Reads what anybody holding a copy with the code may learn of a document (scoped, in a scope of the document's
 /// organization). It is all the public page ever gets: never the title, the description, the name of the file, the
-/// comments, whoever has not signed yet, nor a person's position, address, photo or taxpayer number.
+/// comments, whoever has not signed yet, who put the seal of the organization, nor a person's position, address, photo or taxpayer number.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="organization">The organization.</param>
@@ -94,9 +94,9 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
         var type = document.SentVersion is { } sent ? sent.DocumentType : document.DocumentType;
         var signatures = document.Signatures
             .OrderBy(static s => s.SignedAt)
-            .Select(signature => new PublicSignatureDto(
-                signature.User!.FullName,
-                document.Signers.FirstOrDefault(s => s.UserId == signature.UserId)?.Role ?? ParticipantRole.Sign,
+            .Select(static signature => new PublicSignatureDto(
+                signature.Kind == SignatureKind.Seal ? $"{signature.OrganizationName} (ЄДРПОУ {signature.OrganizationCode})" : signature.User!.FullName,
+                RouteRules.RoleOf(signature.Kind),
                 signature.SignedAt,
                 signature.Certificate.IssuerName,
                 signature.Certificate.SerialNumber,

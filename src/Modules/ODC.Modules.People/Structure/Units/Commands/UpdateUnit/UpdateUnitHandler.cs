@@ -86,6 +86,7 @@ internal sealed class UpdateUnitHandler(OrganizationDbContext db, Catalog catalo
         var links = await db.OrganizationUnits.AsNoTracking().Select(static u => new { u.Id, u.ParentId }).ToListAsync(cancellationToken);
         var descendants = OrganizationTree.WithDescendants(links.Select(static l => (l.Id, l.ParentId)), [id]);
         descendants.Remove(id);
+        var isOrganization = (await catalog.GetUnitTypesAsync(cancellationToken)).GetValueOrDefault(data.TypeId)?.IsOrganization == true;
 
         return await DomainErrors.RunGuardedAsync(async () =>
         {
@@ -93,6 +94,7 @@ internal sealed class UpdateUnitHandler(OrganizationDbContext db, Catalog catalo
             unit.MoveTo(data.ParentId, descendants);
             unit.SetActive(data.IsActive!.Value);
             audit.Add(AuditActions.UnitChanged, nameof(OrganizationUnit), unit.Id.ToString(), $"Змінено {unit.Code} «{unit.Name}»");
+            ChangeEdrpou(unit, isOrganization, data.Edrpou);
 
             // The registry first: it refuses a code another organization has, before the root unit takes it.
             if (root && await provisioning.RenameAsync(unit.Id, unit.Code, unit.Name, unit.ShortName, cancellationToken) is { IsSuccess: false } renamed)
@@ -103,5 +105,31 @@ internal sealed class UpdateUnitHandler(OrganizationDbContext db, Catalog catalo
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });
+    }
+
+    /// <summary>
+    /// Changes the code of the state register: left out of the request it stays, and a unit that stops being an organization
+    /// loses it. The seal put on the documents of the organization must be one of this code, so a change has an audit entry
+    /// of its own.
+    /// </summary>
+    /// <param name="unit">The unit.</param>
+    /// <param name="isOrganization">Whether it is an organization now.</param>
+    /// <param name="edrpou">The typed code.</param>
+    private void ChangeEdrpou(OrganizationUnit unit, bool isOrganization, string? edrpou)
+    {
+        var former = unit.Edrpou;
+        if (!isOrganization)
+        {
+            unit.SetEdrpou(null);
+        }
+        else if (edrpou is not null)
+        {
+            unit.SetEdrpou(edrpou);
+        }
+
+        if (!string.Equals(former, unit.Edrpou, StringComparison.Ordinal))
+        {
+            audit.Add(AuditActions.OrganizationCodeChanged, nameof(OrganizationUnit), unit.Id.ToString(), $"{unit.Code} «{unit.Name}»: код ЄДРПОУ {former ?? "—"} → {unit.Edrpou ?? "—"}");
+        }
     }
 }

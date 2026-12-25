@@ -3,13 +3,13 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Seals.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Documents.Packages.Queries.ListAnnexes;
@@ -22,8 +22,8 @@ namespace ODC.Modules.Documents.Documents.Packages.Queries.ListAnnexes;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">Who sees a document.</param>
 /// <param name="visibility">Which version of a document the user sees.</param>
-/// <param name="acting">Whose step the user may take: their own, or that of an absent colleague.</param>
-internal sealed class ListAnnexesHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, DocumentVisibility visibility, RouteActing acting)
+/// <param name="steps">Which step the user may take with a key: their own, or that of an absent colleague.</param>
+internal sealed class ListAnnexesHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, DocumentVisibility visibility, SigningSteps steps)
     : IRequestHandler<ListAnnexesQuery, Result<IReadOnlyList<AnnexDto>>>
 {
     /// <inheritdoc />
@@ -56,13 +56,11 @@ internal sealed class ListAnnexesHandler(OrganizationDbContext db, ICurrentUser 
                 .ToListAsync(ct),
             cancellationToken);
 
-        var maySign = currentUser.Has(Permissions.Documents.Sign);
         var rows = new List<AnnexDto>(annexes.Count);
         foreach (var annex in annexes)
         {
             var sent = await visibility.FindShownVersionAsync(annex, cancellationToken);
-            var canSign = maySign && await acting.FindAsync(annex, me, ParticipantRole.Sign, cancellationToken) is not null;
-            rows.Add(Describe(annex, sent, canSign));
+            rows.Add(Describe(annex, sent, await steps.FindAsync(annex, me, cancellationToken)));
         }
 
         return Result<IReadOnlyList<AnnexDto>>.Success(rows);
@@ -73,17 +71,17 @@ internal sealed class ListAnnexesHandler(OrganizationDbContext db, ICurrentUser 
     /// </summary>
     /// <param name="annex">The annex.</param>
     /// <param name="sent">The version it is shown from, or <see langword="null"/> for the document as it is.</param>
-    /// <param name="canSign">Whether it waits for the signature of the current user, their own or in another's place.</param>
+    /// <param name="step">What it waits for from the current user, their own step or another's, if anything.</param>
     /// <returns>The description.</returns>
-    private static AnnexDto Describe(Document annex, SentVersion? sent, bool canSign)
+    private static AnnexDto Describe(Document annex, SentVersion? sent, SigningStep? step)
     {
         var file = sent?.File ?? annex.File;
         var type = sent?.DocumentType ?? annex.DocumentType!;
 
         // The members of a group another one signed for are asked for nothing any more.
         var signers = sent is null
-            ? annex.Signers.Where(static s => s.Role == ParticipantRole.Sign && s.Status != SignerStatus.Superseded).Select(static s => s.Status).ToList()
-            : sent.Signers.Where(static s => s.Role == ParticipantRole.Sign && s.Status != SignerStatus.Superseded).Select(static s => s.Status).ToList();
+            ? annex.Signers.Where(static s => RouteRules.ActsWithKey(s.Role) && s.Status != SignerStatus.Superseded).Select(static s => s.Status).ToList()
+            : sent.Signers.Where(static s => RouteRules.ActsWithKey(s.Role) && s.Status != SignerStatus.Superseded).Select(static s => s.Status).ToList();
         var combined = annex.FirstSignature is { } first && SignatureChain.IsCumulative(first.Format) ? annex.LatestSignature?.Id : null;
         return new AnnexDto(
             annex.Id,
@@ -97,8 +95,9 @@ internal sealed class ListAnnexesHandler(OrganizationDbContext db, ICurrentUser 
             sent is null ? SignatureProfileDto.Of(annex) : SignatureProfileDto.Of(sent),
             signers.Count(static s => s == SignerStatus.Signed),
             signers.Count,
-            canSign,
+            step is { IsSeal: false },
             combined,
-            annex.CanBeDeleted);
+            annex.CanBeDeleted,
+            step is { IsSeal: true });
     }
 }

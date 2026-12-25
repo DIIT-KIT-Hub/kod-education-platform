@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Seals.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Shared.Access;
@@ -26,6 +27,7 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <param name="packages">Reads documents with their annexes and records what happens to them.</param>
 /// <param name="participants">Admits participants from other organizations.</param>
 /// <param name="addressing">Finds the people of the steps addressed to positions and groups.</param>
+/// <param name="seals">Who may be asked for the seal of an organization.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class DocumentService(
     OrganizationDbContext db,
@@ -36,6 +38,7 @@ internal sealed class DocumentService(
     DocumentPackages packages,
     ExternalParticipants participants,
     RouteAddressing addressing,
+    SealKeepers seals,
     TimeProvider timeProvider)
 {
     /// <summary>
@@ -66,7 +69,12 @@ internal sealed class DocumentService(
     /// </summary>
     /// <param name="role">The role.</param>
     /// <returns>The permission.</returns>
-    public static string PermissionOf(ParticipantRole role) => role == ParticipantRole.Sign ? Permissions.Documents.Sign : Permissions.Documents.View;
+    public static string PermissionOf(ParticipantRole role) => role switch
+    {
+        ParticipantRole.Sign => Permissions.Documents.Sign,
+        ParticipantRole.Seal => Permissions.Documents.Seal,
+        _ => Permissions.Documents.View,
+    };
 
     /// <summary>
     /// Maps a signature format to the MIME type of its file (the name comes from <see cref="SignedFileName"/>).
@@ -189,27 +197,37 @@ internal sealed class DocumentService(
     /// (<see cref="RouteAddressing"/>).
     /// </summary>
     /// <param name="route">The people with their roles.</param>
+    /// <param name="unitId">The unit of the document, whose organization's seal is asked for, or <see langword="null"/> for a route of no document yet.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The places a route may have.</returns>
-    public async Task<IReadOnlySet<RouteParticipant>> GetPossibleParticipantsAsync(IReadOnlyCollection<RouteParticipant> route, CancellationToken cancellationToken)
+    public async Task<IReadOnlySet<RouteParticipant>> GetPossibleParticipantsAsync(IReadOnlyCollection<RouteParticipant> route, Guid? unitId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(route);
         var named = route.Where(static p => p.Address is null).ToList();
         var signers = await GetPossibleSignersAsync([.. named.Where(static p => p.Role == ParticipantRole.Sign).Select(static p => p.UserId).Distinct()], cancellationToken);
-        var readers = await GetPossibleReadersAsync([.. named.Where(static p => p.Role != ParticipantRole.Sign).Select(static p => p.UserId).Distinct()], cancellationToken);
-        return named.Where(p => (p.Role == ParticipantRole.Sign ? signers : readers).Contains(p.UserId)).ToHashSet();
+        var keepers = await seals.FindAsync([.. named.Where(static p => p.Role == ParticipantRole.Seal).Select(static p => p.UserId).Distinct()], unitId, cancellationToken);
+        var readers = await GetPossibleReadersAsync([.. named.Where(static p => !RouteRules.ActsWithKey(p.Role)).Select(static p => p.UserId).Distinct()], cancellationToken);
+        return named
+            .Where(p => p.Role switch
+            {
+                ParticipantRole.Sign => signers.Contains(p.UserId),
+                ParticipantRole.Seal => keepers.Contains(p.UserId),
+                _ => readers.Contains(p.UserId),
+            })
+            .ToHashSet();
     }
 
     /// <summary>
     /// Checks the participants of a route (<see cref="GetPossibleParticipantsAsync"/>).
     /// </summary>
     /// <param name="route">The people with their roles.</param>
+    /// <param name="unitId">The unit of the document, whose organization's seal is asked for, or <see langword="null"/> for a route of no document yet.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>An error, or <see langword="null"/> when everyone may take part in their role.</returns>
-    public async Task<Error?> CheckParticipantsAsync(IReadOnlyCollection<RouteParticipant> route, CancellationToken cancellationToken)
+    public async Task<Error?> CheckParticipantsAsync(IReadOnlyCollection<RouteParticipant> route, Guid? unitId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(route);
-        var possible = await GetPossibleParticipantsAsync(route, cancellationToken);
+        var possible = await GetPossibleParticipantsAsync(route, unitId, cancellationToken);
         return route.All(p => p.Address is not null || possible.Contains(p))
             ? null
             : Error.Validation(Texts.T("Деяких учасників маршруту заблоковано, вже немає в кабінеті або вони не мають потрібних прав. Приберіть їх із маршруту або змініть їхню роль."));
@@ -230,7 +248,9 @@ internal sealed class DocumentService(
     public async Task AdmitSignersAsync(Document document, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
-        var signers = document.Signers.Where(s => s.UserId != currentUser.Id).ToList();
+
+        // Nobody is let in as a keeper of the seal: only the people who work here put it.
+        var signers = document.Signers.Where(s => s.UserId != currentUser.Id && s.Role != ParticipantRole.Seal).ToList();
         var ids = signers.Select(static s => s.UserId).ToList();
         var left = await db.Members.AsNoTracking()
             .Where(m => ids.Contains(m.Id) && m.LeftAt != null)

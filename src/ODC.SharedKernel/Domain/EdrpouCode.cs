@@ -1,7 +1,6 @@
-using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
-namespace ODC.Modules.Documents.Counterparties.Domain;
+namespace ODC.SharedKernel.Domain;
 
 /// <summary>
 /// The code of a legal entity in the state register (ЄДРПОУ): eight digits, the last of which checks the others.

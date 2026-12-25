@@ -40,6 +40,11 @@ internal static class QualifiedStatements
     private const string SignatureTypeOid = "0.4.0.1862.1.6.1";
 
     /// <summary>
+    /// The type of electronic seals (<c>id-etsi-qct-eseal</c>).
+    /// </summary>
+    private const string SealTypeOid = "0.4.0.1862.1.6.2";
+
+    /// <summary>
     /// The extended key usage of an electronic seal in Ukrainian certificates.
     /// </summary>
     private const string SealUsageOid = "1.2.804.2.1.1.1.3.9";
@@ -60,13 +65,36 @@ internal static class QualifiedStatements
     public static bool IsForAnother(X509Certificate2 certificate)
     {
         ArgumentNullException.ThrowIfNull(certificate);
-        if (certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().Any(static u => u.EnhancedKeyUsages.OfType<Oid>().Any(static o => o.Value == SealUsageOid)))
+        return HasSealUsage(certificate)
+            || (Read(certificate) is { } statements && statements.TryGetValue(TypeOid, out var types) && !Names(types, SignatureTypeOid));
+    }
+
+    /// <summary>
+    /// Whether a certificate is one of an electronic seal: a certificate that is for something else than signatures
+    /// (<see cref="IsForAnother"/>, so none is both) and says for what — by the type of its statement, or, without a type,
+    /// by the national key usage. A type that names something else (a web site) beside that usage makes it no seal.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsSeal(X509Certificate2 certificate)
+    {
+        if (!IsForAnother(certificate))
         {
-            return true;
+            return false;
         }
 
-        return Read(certificate) is { } statements && statements.TryGetValue(TypeOid, out var types) && !Names(types, SignatureTypeOid);
+        return Read(certificate) is { } statements && statements.TryGetValue(TypeOid, out var types)
+            ? Names(types, SealTypeOid)
+            : HasSealUsage(certificate);
     }
+
+    /// <summary>
+    /// Whether a certificate has the national key usage of electronic seals.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>Whether it does.</returns>
+    private static bool HasSealUsage(X509Certificate2 certificate)
+        => certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().Any(static u => u.EnhancedKeyUsages.OfType<Oid>().Any(static o => o.Value == SealUsageOid));
 
     /// <summary>
     /// Reads the statements of a certificate.

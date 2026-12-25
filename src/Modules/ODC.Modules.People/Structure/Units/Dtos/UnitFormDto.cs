@@ -12,6 +12,8 @@ namespace ODC.Modules.People.Structure.Units.Dtos;
 /// <param name="ParentId">The parent unit, <see langword="null"/> for a top-level organization.</param>
 /// <param name="SortOrder">The display order among siblings.</param>
 /// <param name="IsActive">Whether the unit is active; required, so a form without it deactivates nothing (review R4-A02).</param>
+/// <param name="Edrpou">The code of an organization in the state register (ЄДРПОУ): left out, it stays as it is; blank, it is
+/// removed.</param>
 public sealed record UnitFormDto(
     string Code,
     string Name,
@@ -19,4 +21,5 @@ public sealed record UnitFormDto(
     Guid TypeId,
     Guid? ParentId,
     int SortOrder,
-    [Display(Name = "Статус")][Required] bool? IsActive);
+    [Display(Name = "Статус")][Required] bool? IsActive,
+    [Display(Name = "Код ЄДРПОУ")][MaxLength(32)] string? Edrpou = null);

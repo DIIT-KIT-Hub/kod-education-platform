@@ -22,6 +22,9 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerifi
 /// <param name="AnnulmentReason">Why it no longer counts, for an annulled one.</param>
 /// <param name="AnnulledAt">When it was annulled.</param>
 /// <param name="ActedFor">The absent participant in whose place the signer signed, with a key of their own.</param>
+/// <param name="Kind">Whether it is the person's signature or the seal of the organization they put.</param>
+/// <param name="OrganizationCode">The code (ЄДРПОУ) of the organization in the certificate of the seal.</param>
+/// <param name="OrganizationName">The organization's name in the certificate of the seal.</param>
 public sealed record SignatureEvidenceDto(
     Guid Id,
     Guid UserId,
@@ -37,4 +40,7 @@ public sealed record SignatureEvidenceDto(
     string SignedFileSha256,
     AnnulmentReason? AnnulmentReason,
     DateTimeOffset? AnnulledAt,
-    string? ActedFor);
+    string? ActedFor,
+    SignatureKind Kind = SignatureKind.Signature,
+    string? OrganizationCode = null,
+    string? OrganizationName = null);

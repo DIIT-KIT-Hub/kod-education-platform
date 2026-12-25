@@ -72,4 +72,7 @@ public enum NotificationKind
 
     /// <summary>The user has not acknowledged a document of a round of acquaintance in time.</summary>
     AcquaintanceOverdue = 21,
+
+    /// <summary>A document waits for the user to put the organization's electronic seal on it.</summary>
+    DocumentToSeal = 22,
 }

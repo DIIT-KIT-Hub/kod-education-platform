@@ -130,7 +130,7 @@ internal sealed class CreateDocumentHandler(
 
         command = command with { Stages = addressed.Value };
         var route = command.Stages.SelectMany(static s => s.Participants).ToList();
-        if (await desk.CheckParticipantsAsync(route, cancellationToken) is { } invalidRoute)
+        if (await desk.CheckParticipantsAsync(route, command.OrganizationUnitId, cancellationToken) is { } invalidRoute)
         {
             return invalidRoute;
         }

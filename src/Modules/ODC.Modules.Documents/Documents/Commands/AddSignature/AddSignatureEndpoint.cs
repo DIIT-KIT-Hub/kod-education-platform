@@ -17,7 +17,7 @@ internal sealed class AddSignatureEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("{id:guid}/signatures", HandleAsync)
-            .RequirePermission(Permissions.Documents.Sign)
+            .RequirePermission(Permissions.Documents.Sign, Permissions.Documents.Seal)
             .RequireRateLimiting(DocumentRateLimitPolicies.DocumentSignatures)
             .LimitRequestSize(DocumentFileRules.MaxSignatureRequestSize);
 

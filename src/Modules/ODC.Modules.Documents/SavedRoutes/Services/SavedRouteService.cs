@@ -83,7 +83,7 @@ internal sealed class SavedRouteService(OrganizationDbContext db, ICurrentUser c
             return NameTaken();
         }
 
-        return await desk.CheckParticipantsAsync([.. route.Signers.Select(static s => s.Place)], cancellationToken);
+        return await desk.CheckParticipantsAsync([.. route.Signers.Select(static s => s.Place)], unitId: null, cancellationToken);
     }
 
     /// <summary>

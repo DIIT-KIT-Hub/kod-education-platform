@@ -10,6 +10,16 @@ namespace ODC.Modules.Documents.Documents.Domain;
 public static class RouteRules
 {
     /// <summary>
+    /// The most seals one stage asks for: an organization has one, so two people would only wait for each other.
+    /// </summary>
+    public const int MaxSealsPerStage = 1;
+
+    /// <summary>
+    /// The most seals a whole route asks for.
+    /// </summary>
+    public const int MaxSeals = 3;
+
+    /// <summary>
     /// Whether the route waits for a participant of this role before it goes on.
     /// </summary>
     /// <param name="role">The role.</param>
@@ -17,11 +27,26 @@ public static class RouteRules
     public static bool IsBlocking(ParticipantRole role) => role != ParticipantRole.Inform;
 
     /// <summary>
+    /// Whether a participant of this role acts with a key, so that a signature file is kept of them: a signer with their
+    /// own, the keeper of the seal with the organization's.
+    /// </summary>
+    /// <param name="role">The role.</param>
+    /// <returns>True for a signature and a seal.</returns>
+    public static bool ActsWithKey(ParticipantRole role) => role is ParticipantRole.Sign or ParticipantRole.Seal;
+
+    /// <summary>
+    /// The role a signature fulfils.
+    /// </summary>
+    /// <param name="kind">Whether it is a person's signature or an organization's seal.</param>
+    /// <returns>The role.</returns>
+    public static ParticipantRole RoleOf(SignatureKind kind) => kind == SignatureKind.Seal ? ParticipantRole.Seal : ParticipantRole.Sign;
+
+    /// <summary>
     /// What an author hears whose route asks nothing of anybody.
     /// </summary>
     /// <returns>The message.</returns>
     public static string NobodyActsMessage()
-        => Texts.T("Додайте щонайменше одного учасника, який підписує, погоджує або ознайомлюється з документом.");
+        => Texts.T("Додайте щонайменше одного учасника, який підписує, накладає печатку, погоджує або ознайомлюється з документом.");
 
     /// <summary>
     /// Lays the stages an author wrote out as the steps of a route: empty stages are left out, the others numbered in order.
@@ -63,12 +88,37 @@ public static class RouteRules
             throw new DomainException(Texts.T("Оберіть посаду або групу для кожного етапу, який адресовано не людині."));
         }
 
+        CheckSeals(steps);
         if (steps.DistinctBy(static s => (s.UserId, s.Address)).Count() != steps.Count)
         {
             throw new DomainException(Texts.T("Кожного учасника можна додати до маршруту лише один раз."));
         }
 
         return steps;
+    }
+
+    /// <summary>
+    /// Checks the steps that ask for the seal: few of them, each of a named person — the seal is entrusted to somebody, not
+    /// to whoever of a group comes first.
+    /// </summary>
+    /// <param name="steps">The steps.</param>
+    private static void CheckSeals(List<RouteStep> steps)
+    {
+        var seals = steps.FindAll(static s => s.Role == ParticipantRole.Seal);
+        if (seals.Exists(static s => s.Address is not null))
+        {
+            throw new DomainException(Texts.T("Печатку організації накладає названа людина, а не посада чи група. Оберіть, хто саме її накладе."));
+        }
+
+        if (seals.CountBy(static s => s.Stage).Any(static s => s.Value > MaxSealsPerStage))
+        {
+            throw new DomainException(Texts.T("На одному етапі печатку може накладати лише один учасник."));
+        }
+
+        if (seals.Count > MaxSeals)
+        {
+            throw new DomainException(Texts.T("Маршрут може просити про печатку організації щонайбільше {0} рази.", MaxSeals));
+        }
     }
 
     /// <summary>

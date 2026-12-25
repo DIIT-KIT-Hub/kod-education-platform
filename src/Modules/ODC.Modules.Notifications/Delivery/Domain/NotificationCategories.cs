@@ -36,6 +36,7 @@ internal static class NotificationCategories
         [NotificationKind.DocumentStepUnfilled] = NotificationCategory.DocumentsAction,
         [NotificationKind.DocumentToAcquaint] = NotificationCategory.DocumentsAction,
         [NotificationKind.AcquaintanceOverdue] = NotificationCategory.DocumentsAction,
+        [NotificationKind.DocumentToSeal] = NotificationCategory.DocumentsAction,
     };
 
     /// <summary>
