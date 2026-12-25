@@ -1,0 +1,55 @@
+# The only node of the log store of the stack (OpenSearch 3.10.1). It holds logs alone: never the audit trail, never the
+# logs of PostgreSQL, never the error log of nginx (docs/pending/logs.md).
+#
+# The heap is OPENSEARCH_JAVA_OPTS of the compose files: 512 MB on the small machine, 1 to 2 GB on the reference one.
+# The environment must hold DISABLE_INSTALL_DEMO_CONFIG=true: without it the image adds the demonstration certificates
+# and accounts to this file at every start.
+#
+# Mounts: this file at config/opensearch.yml; ca.crt, node.crt and node.key (PKCS#8) in config/tls.
+cluster.name: odc-logs
+node.name: opensearch
+network.host: 0.0.0.0
+discovery.type: single-node
+
+# The kernel's limit of memory maps of a common host is too low for the default; the store is small enough without them.
+node.store.allow_mmap: false
+
+# Only the logs and the indexes of the plugins and Dashboards (their names begin with a dot) come into being by a write.
+action.auto_create_index: "+odc-logs-*,+.*,-*"
+action.destructive_requires_name: true
+
+# In bytes, not in percent: a developer's half-full disk would otherwise stop the node.
+cluster.routing.allocation.disk.watermark.low: 5gb
+cluster.routing.allocation.disk.watermark.high: 3gb
+cluster.routing.allocation.disk.watermark.flood_stage: 2gb
+
+# One node has no place for replicas; the history of the policies tells nothing the log of the node does not.
+plugins.index_state_management.history.enabled: false
+
+# TLS between nodes and on the REST interface, with the certificates of the stack's own authority.
+plugins.security.ssl.transport.pemcert_filepath: tls/node.crt
+plugins.security.ssl.transport.pemkey_filepath: tls/node.key
+plugins.security.ssl.transport.pemtrustedcas_filepath: tls/ca.crt
+plugins.security.ssl.transport.enabled_protocols: ["TLSv1.3", "TLSv1.2"]
+transport.ssl.enforce_hostname_verification: true
+plugins.security.ssl.http.enabled: true
+plugins.security.ssl.http.pemcert_filepath: tls/node.crt
+plugins.security.ssl.http.pemkey_filepath: tls/node.key
+plugins.security.ssl.http.pemtrustedcas_filepath: tls/ca.crt
+plugins.security.ssl.http.enabled_protocols: ["TLSv1.3", "TLSv1.2"]
+# A client may show a certificate: only the administrator does.
+plugins.security.ssl.http.clientauth_mode: OPTIONAL
+
+plugins.security.allow_unsafe_democertificates: false
+# The accounts come from init.sh alone, never from the files the image brings.
+plugins.security.allow_default_init_securityindex: false
+plugins.security.nodes_dn:
+    - "CN=opensearch"
+# The whole administration goes through this certificate: no account with a password administers the store.
+plugins.security.authcz.admin_dn:
+    - "CN=opensearch-admin"
+
+# Failed sign-ins and refused requests go to the log of the node, not into an index nothing would ever delete.
+plugins.security.audit.type: log4j
+plugins.security.audit.config.log4j.logger_name: audit
+plugins.security.audit.config.log4j.level: INFO

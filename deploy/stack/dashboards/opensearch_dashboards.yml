@@ -1,0 +1,29 @@
+# OpenSearch Dashboards 3.10.0 (the newest of 3.10; the node is 3.10.1), published on 127.0.0.1:5601 only.
+# start.sh reads the secrets into the variables named here.
+server.name: odc-dashboards
+server.host: "0.0.0.0"
+server.port: 5601
+
+opensearch.hosts: ["https://opensearch:9200"]
+opensearch.ssl.certificateAuthorities: ["/run/tls/ca.crt"]
+opensearch.ssl.verificationMode: full
+# The server's own account sees no log: what a person reads, they read with their own (odc_reader).
+opensearch.username: "odc_dashboards"
+opensearch.password: "${ODC_DASHBOARDS_PASSWORD}"
+opensearch.requestHeadersAllowlist: ["authorization"]
+opensearch.logQueries: false
+opensearchDashboards.index: ".opensearch_dashboards"
+
+opensearch_security.auth.type: "basicauth"
+opensearch_security.auth.anonymous_auth_enabled: false
+opensearch_security.multitenancy.enabled: false
+opensearch_security.cookie.password: "${ODC_DASHBOARDS_COOKIE_PASSWORD}"
+opensearch_security.cookie.isSameSite: "Strict"
+# Plain HTTP on the machine itself: a browser would not send back a cookie marked Secure to every such address. Put TLS
+# in front and set this to true before the port is ever reachable from elsewhere.
+opensearch_security.cookie.secure: false
+opensearch_security.session.ttl: 3600000
+opensearch_security.session.keepalive: true
+
+data.search.usageTelemetry.enabled: false
+home.disableWelcomeScreen: true
