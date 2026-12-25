@@ -194,7 +194,7 @@ public sealed class ExternalSigningTests(OdcApplication app)
     /// <returns>The code.</returns>
     private async Task<string> CodeAsync(string email)
     {
-        var text = (await app.Mailbox.WaitForAsync(email)).TextBody;
+        var text = (await app.Mailbox.WaitForAsync(email)).TextBody ?? string.Empty;
         return text[(text.IndexOf("/sign#", StringComparison.Ordinal) + "/sign#".Length)..].Split('\n')[0].Trim();
     }
 

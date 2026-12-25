@@ -52,7 +52,10 @@ public sealed class UnsubscribeHeaderTests
         Assert.Contains("href=\"https://odc.test/unsubscribe#token=abc\"", message.Html, StringComparison.Ordinal);
         Assert.Contains("- Наказ <b> (21 грудня)", message.Text, StringComparison.Ordinal);
         Assert.Contains("https://odc.test/documents/5?a=1&b=2", message.Text, StringComparison.Ordinal);
-        Assert.EndsWith("Відписатися: https://odc.test/unsubscribe#token=abc", message.Text, StringComparison.Ordinal);
+
+        // The line about telling the cabinet's e-mails from forged ones closes every e-mail, after the footer's links.
+        Assert.Contains("Відписатися: https://odc.test/unsubscribe#token=abc", message.Text, StringComparison.Ordinal);
+        Assert.EndsWith("/about-emails", message.Text.TrimEnd(), StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -85,7 +85,8 @@ async function createDocument(
     await page.goto("/documents/new");
     await expect(page.getByRole("heading", { name: "Новий документ" })).toBeVisible();
     // The editor refuses a missing file before anything else.
-    await page.locator('input[type="file"]').setInputFiles({
+    // The form has a second field for the annexes, which takes several files: this one is the document itself.
+    await page.locator('input[type="file"]:not([multiple])').setInputFiles({
         name: `${details.title}.pdf`,
         mimeType: "application/pdf",
         buffer: details.content ?? smallPdf(details.title),
@@ -399,7 +400,8 @@ test.describe.serial("documents", () => {
         await clerk.goto(cardUrl);
         await expect(clerk.getByText("Документ відхилено").first()).toBeVisible();
         await expect(clerk.getByText(reason)).toBeVisible();
-        await expect(clerk.getByText(/^Відмова · /)).toBeVisible();
+        // The route names the role first: «Підписує · Відмова · <when>».
+        await expect(clerk.getByText(/Підписує · Відмова · /).first()).toBeVisible();
 
         // The notification of the rejection.
         await clerk
@@ -440,9 +442,9 @@ test.describe.serial("documents", () => {
         page.once("dialog", (leaving) => void leaving.accept());
         await page.goto("/documents/routes");
         await page.getByRole("link", { name: /^Мої \(/ }).click();
-        await page.getByPlaceholder("Назва маршруту або прізвище підписанта").fill(suffix);
+        await page.getByPlaceholder("Назва маршруту або прізвище учасника").fill(suffix);
         const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: route }) });
-        await expect(card).toContainText("2 підписанти · Послідовно");
+        await expect(card).toContainText("2 учасники · 2 етапи");
         await card.getByRole("link", { name: "Створити документ" }).click();
         await expect(page.getByRole("heading", { name: "Новий документ" })).toBeVisible();
         for (const name of names) {
@@ -457,13 +459,13 @@ test.describe.serial("documents", () => {
         await quick.getByRole("button", { name: new RegExp(route) }).click();
         const line = page.getByRole("group", { name: "Обраний маршрут" });
         await expect(line).toBeFocused();
-        await expect(page.getByRole("button", { name: "Прибрати" })).toHaveCount(2);
+        await expect(page.getByRole("button", { name: "Прибрати", exact: true })).toHaveCount(2);
         await line.getByRole("button", { name: "Скасувати вибір" }).click();
-        await expect(page.getByRole("button", { name: "Прибрати" })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Прибрати", exact: true })).toHaveCount(0);
 
         // Another order, written back into the saved route.
         await quick.getByRole("button", { name: new RegExp(route) }).click();
-        await page.getByRole("button", { name: "Перемістити нижче" }).first().click();
+        await page.getByRole("button", { name: "Перемістити етап 1 нижче" }).click();
         await expect(line).toContainText("Змінено в цьому документі");
         await line.getByRole("button", { name: "Оновити маршрут" }).click();
         await expect(page.getByText("Маршрут оновлено")).toBeVisible();
@@ -472,7 +474,7 @@ test.describe.serial("documents", () => {
         page.once("dialog", (leaving) => void leaving.accept());
         await page.goto("/documents/routes");
         await page.getByRole("link", { name: /^Мої \(/ }).click();
-        await page.getByPlaceholder("Назва маршруту або прізвище підписанта").fill(suffix);
+        await page.getByPlaceholder("Назва маршруту або прізвище учасника").fill(suffix);
         await card.getByRole("button", { name: "Видалити" }).click();
         await page.getByRole("dialog", { name: "Видалити маршрут?" }).getByRole("button", { name: "Видалити маршрут" }).click();
         await expect(page.getByText("Маршрут видалено")).toBeVisible();
