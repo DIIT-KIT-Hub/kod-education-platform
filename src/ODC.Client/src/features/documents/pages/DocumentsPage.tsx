@@ -57,7 +57,7 @@ const emptySection: Record<DocumentScope, MessageDescriptor> = {
 };
 
 /** The states, in the order of the filter (the archived documents have a section of their own). */
-const statuses: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Approved", "Rejected"];
+const statuses: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Approved", "Rejected", "Annulled"];
 
 /** Where a document comes from. */
 const origins: readonly DocumentOrigin[] = ["Created", "Imported"];

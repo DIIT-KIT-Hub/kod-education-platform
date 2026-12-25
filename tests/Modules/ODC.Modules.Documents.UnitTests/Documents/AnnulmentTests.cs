@@ -13,7 +13,6 @@ using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Documents.Comments.Commands.AddDocumentComment;
 using ODC.Modules.Documents.Documents.Comments.Services;
 using ODC.Modules.Documents.Documents.Domain;
-using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.History.Dtos;
 using ODC.Modules.Documents.Documents.History.Queries.GetDocumentHistory;
 using ODC.Modules.Documents.Documents.Links.Commands.AddDocumentLink;

@@ -226,6 +226,7 @@ function VerifiedDocument({ document }: { readonly document: VerifiedDocumentDto
                             ? ([[t`Додаток до документа №`, document.mainDocumentNumber]] as const)
                             : []),
                         [t`Дата реєстрації`, number && formatDate(document.registeredAt)],
+                        [t`Анульовано`, document.annulledAt && formatDateTime(document.annulledAt)],
                         // A type the organization made itself is its own vocabulary: the server does not name it here.
                         ...(document.typeName ? ([[t`Вид документа`, document.typeName]] as const) : []),
                         [t`Розмір файлу`, formatFileSize(document.fileSize)],

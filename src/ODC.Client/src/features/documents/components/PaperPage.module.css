@@ -44,6 +44,22 @@
     font-size: var(--ds-fs-sm);
 }
 
+/* The mark of an annulled document: it stands out on black-and-white paper too. */
+.annulment {
+    display: grid;
+    gap: var(--ds-space-1);
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border: 3px solid var(--_ink);
+    border-radius: 4px;
+    break-inside: avoid;
+}
+
+.annulmentTitle {
+    font-size: var(--ds-fs-lg);
+    font-weight: 750;
+    text-transform: uppercase;
+}
+
 .section {
     display: grid;
     gap: var(--ds-space-3);

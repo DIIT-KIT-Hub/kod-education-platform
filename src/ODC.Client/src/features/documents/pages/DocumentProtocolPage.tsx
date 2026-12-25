@@ -11,6 +11,7 @@ import { documentVerificationQuery } from "@/features/documents/api/documentVeri
 import { PaperAnnexes } from "@/features/documents/components/PaperAnnexes";
 import { PaperImportedSignatures } from "@/features/documents/components/PaperImportedSignatures";
 import {
+    PaperAnnulment,
     PaperBlock,
     PaperBlocks,
     PaperFacts,
@@ -62,6 +63,7 @@ function Protocol({ documentId, protocol }: { readonly documentId: string; reado
                     : t`Що сервер кабінету встановив, коли отримав кожен підпис. Протокол складено ${prepared}, підписи повторно не перевірялися.`
             }
         >
+            <PaperAnnulment annulledAt={protocol.annulledAt} actNumber={protocol.annulmentActNumber} />
             <PaperFacts
                 facts={[
                     [t`Реєстраційний номер`, protocol.registrationNumber],

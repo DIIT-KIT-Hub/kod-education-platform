@@ -74,6 +74,7 @@ describe("NotificationItem", () => {
         ["DocumentToAcknowledge", "Ознайомтеся з документом"],
         ["DocumentForInformation", "Документ надіслано Вам до відома"],
         ["DocumentApproved", "Документ погоджено"],
+        ["DocumentAnnulled", "Документ анульовано"],
         ["TicketCreated", "Нове звернення"],
         ["TicketReply", "Нова відповідь у зверненні"],
         ["TicketAssigned", "Вам призначено звернення"],

@@ -18,6 +18,8 @@ import {
     FileInput,
     FilePlus,
     FileUp,
+    FileX2,
+    Hourglass,
     Pencil,
     Route,
     Send,
@@ -73,6 +75,9 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     ResolutionDueMoved: { title: msg({ message: "Строк доручення змінено", context: "document-history" }), icon: CalendarClock },
     ResolutionControlChanged: { title: msg({ message: "Контроль доручення змінено", context: "document-history" }), icon: Eye },
     ResolutionAssigneesChanged: { title: msg({ message: "Виконавців доручення змінено", context: "document-history" }), icon: UserCog },
+    AnnulmentStarted: { title: msg({ message: "Розпочато анулювання за згодою сторін", context: "document-history" }), icon: Hourglass },
+    AnnulmentDeclined: { title: msg({ message: "Анулювання не відбулося", context: "document-history" }), icon: Undo2 },
+    Annulled: { title: msg({ message: "Документ анульовано за згодою сторін", context: "document-history" }), icon: FileX2 },
     Registered: { title: msg({ message: "Зареєстровано в журналі", context: "document-history" }), icon: BookMarked },
 };
 

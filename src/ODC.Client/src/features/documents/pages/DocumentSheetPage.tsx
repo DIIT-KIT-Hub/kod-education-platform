@@ -23,6 +23,7 @@ import { documentVerificationQuery, qrCodeUrl, verificationCodeQuery } from "@/f
 import { PaperAnnexes } from "@/features/documents/components/PaperAnnexes";
 import { PaperImportedSignatures } from "@/features/documents/components/PaperImportedSignatures";
 import {
+    PaperAnnulment,
     PaperBlock,
     PaperBlocks,
     PaperFacts,
@@ -102,6 +103,10 @@ function Sheet({ document, code, annexes, imported }: SheetProps) {
             lead={t`Додаток до паперової копії електронного документа`}
             tools={code && <VerificationCodeTools documentId={document.id} code={code} />}
         >
+            <PaperAnnulment
+                annulledAt={document.annulment?.annulledAt ?? null}
+                actNumber={document.annulment?.actNumber ?? null}
+            />
             <PaperFacts
                 facts={[
                     [t`Реєстраційний номер`, document.registrationNumber],

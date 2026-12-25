@@ -58,6 +58,11 @@ export const stateTexts: Record<VerifiedDocumentState, StateText> = {
         title: msg`Документ не чинний`,
         text: msg`Документ відхилено, або автор забрав його, щоб виправити.`,
     },
+    Annulled: {
+        standing: "invalid",
+        title: msg`Документ анульовано за згодою сторін`,
+        text: msg`Документ більше не чинний. Підписи, накладені на нього раніше, цього не змінюють.`,
+    },
     ArchivedUnfinished: {
         standing: "invalid",
         title: msg`Документ не чинний: його перемістили в архів незавершеним`,

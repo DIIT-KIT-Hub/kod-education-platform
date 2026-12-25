@@ -56,6 +56,8 @@ function makeProtocol(overrides: Partial<Schemas["DocumentVerificationDto"]> = {
         mainDocumentNumber: null,
         international: false,
         importedSignatures: null,
+        annulledAt: null,
+        annulmentActNumber: null,
         ...overrides,
     };
 }
@@ -81,7 +83,24 @@ describe("DocumentProtocolPage", () => {
         expect(protocol.getByText("КНЕДП ДПС")).toBeInTheDocument();
         expect(protocol.getByText("cd".repeat(32))).toBeInTheDocument();
         expect(protocol.queryByRole("heading", { name: "Анульовані підписи" })).not.toBeInTheDocument();
+        expect(protocol.queryByRole("heading", { name: "Документ анульовано" })).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Друкувати" })).toBeInTheDocument();
+    });
+
+    it("marks the protocol of an annulled document", async () => {
+        mockApi(
+            "get",
+            "/api/v1/documents/{id}/verification",
+            makeProtocol({ annulledAt: "2026-11-20T10:00:00Z", annulmentActNumber: "2026/0009" }),
+        );
+        renderProtocol();
+
+        const protocol = within(await screen.findByRole("article", { name: "Протокол перевірки" }));
+        expect(protocol.getByRole("heading", { name: "Документ анульовано" })).toBeInTheDocument();
+        expect(protocol.getByText("За згодою сторін він не чинний з 20.11.2026, 12:00.")).toBeInTheDocument();
+        expect(protocol.getByText("Акт про анулювання № 2026/0009")).toBeInTheDocument();
+        // The signatures stay in the protocol: the act does not undo them.
+        expect(protocol.getByRole("heading", { name: "Коваленко Марія Андріївна" })).toBeInTheDocument();
     });
 
     it("never says that the server verified a signature an earlier version accepted", async () => {

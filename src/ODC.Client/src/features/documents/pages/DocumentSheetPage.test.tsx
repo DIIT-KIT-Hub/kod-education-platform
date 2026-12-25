@@ -119,6 +119,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
             canArchive: false,
             canRestore: false,
             canDelete: false,
+            canAnnul: false,
         },
         combinedSignatureId: "sig-1",
         annulledSignatures: [],
@@ -126,6 +127,8 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         annexCount: 0,
         mainDocument: null,
         actingFor: null,
+        annulment: null,
+        annuls: null,
         origin: "Created",
         ...overrides,
     } as Schemas["DocumentDetailsDto"];
@@ -189,6 +192,34 @@ describe("DocumentSheetPage", () => {
         await user.click(screen.getByRole("button", { name: "Друкувати" }));
         expect(print).toHaveBeenCalledOnce();
         vi.unstubAllGlobals();
+    });
+
+    it("marks the sheet of an annulled document with the day and the act", async () => {
+        mockApi(
+            "get",
+            "/api/v1/documents/{id}",
+            makeDocument({
+                status: "Annulled",
+                annulment: {
+                    annulledAt: "2026-11-20T10:00:00Z",
+                    actId: "act-1",
+                    actNumber: "2026/0009",
+                    reason: "Роботи не виконуватимуть",
+                    startedAt: "2026-11-19T10:00:00Z",
+                    agreed: 1,
+                    parties: 1,
+                },
+            }),
+        );
+        mockApi("get", "/api/v1/documents/{id}/verification-code", makeCode());
+        renderSheet();
+
+        const sheet = within(await screen.findByRole("article", { name: "Аркуш підписів" }));
+        expect(sheet.getByRole("heading", { name: "Документ анульовано" })).toBeInTheDocument();
+        expect(sheet.getByText("За згодою сторін він не чинний з 20.11.2026, 12:00.")).toBeInTheDocument();
+        expect(sheet.getByText("Акт про анулювання № 2026/0009")).toBeInTheDocument();
+        // The reason is the parties' own: the paper goes to others.
+        expect(sheet.queryByText(/Роботи не виконуватимуть/)).not.toBeInTheDocument();
     });
 
     it("creates the code and shows it on the sheet", async () => {

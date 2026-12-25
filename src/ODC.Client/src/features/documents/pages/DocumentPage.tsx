@@ -52,6 +52,8 @@ import { toast } from "@/shared/ui/Toast";
 import { annexesQuery } from "@/features/documents/api/annexesApi";
 import { documentKeys, documentQuery, documentsApi, refreshDocuments } from "@/features/documents/api/documentsApi";
 import { ActingForNotice } from "@/features/documents/components/ActingForNotice";
+import { AnnulDocument } from "@/features/documents/components/AnnulDocument";
+import { AnnulmentNotes } from "@/features/documents/components/AnnulmentNotes";
 import { AnnulledSignatures, DocumentRefusals, DocumentSignatures } from "@/features/documents/components/DocumentSignatures";
 import { DecisionDialog } from "@/features/documents/components/DecisionDialog";
 import { DocumentAcquaintance } from "@/features/documents/components/DocumentAcquaintance";
@@ -164,6 +166,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const formerStatus = document.archivedFrom ? t(documentStatusNames[document.archivedFrom]) : undefined;
     const rejected = document.status === "Rejected";
     const isImported = document.origin === "Imported";
+    // The act of annulment has rules of its own: refused or withdrawn, it is over, and its document stays in force.
+    const isAct = document.annuls !== null;
     const participants = document.stages.flatMap((stage) => stage.participants);
     const refusal = participants.find((participant) => participant.status === "Rejected");
     // A route without a signer asks for approvals and acknowledgements only: nothing about it is called signing.
@@ -256,12 +260,18 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
      */
     async function withdraw(): Promise<void> {
         const agreed = await confirm({
-            title: t`Відкликати документ?`,
-            text: t`Учасники маршруту більше не бачитимуть його серед документів, що очікують на них. Після змін надішліть документ знову.`,
+            title: isAct ? t`Відкликати акт про анулювання?` : t`Відкликати документ?`,
+            text: isAct
+                ? t`Документ, якого стосується акт, залишиться чинним. Щоб анулювати його, анулювання доведеться розпочати знову.`
+                : t`Учасники маршруту більше не бачитимуть його серед документів, що очікують на них. Після змін надішліть документ знову.`,
             confirmText: t`Відкликати`,
         });
         if (agreed) {
-            await change("withdraw", () => documentsApi.setStatus(document.id, "Draft"), t`Документ повернуто в чернетки`);
+            await change(
+                "withdraw",
+                () => documentsApi.setStatus(document.id, "Draft"),
+                isAct ? t`Акт про анулювання відкликано` : t`Документ повернуто в чернетки`,
+            );
         }
     }
 
@@ -412,6 +422,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             </Button>
                         )}
                         <SignatureSheetLink document={document} />
+                        {actions.canAnnul && <AnnulDocument document={document} disabled={running !== null} />}
                         {actions.canDelete && (
                             <Button
                                 variant="dangerQuiet"
@@ -439,6 +450,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
 
             <div className={styles.card}>
                 <div className={[layout.stackLg, layout.stagger].join(" ")}>
+                    <AnnulmentNotes document={document} />
                     {isImported && <ImportNote documentId={document.id} />}
                     {document.actingFor && <ActingForNotice actingFor={document.actingFor} />}
                     {canSign && !partlySigned && (
@@ -708,7 +720,11 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                     refusal
                     open={deciding === "reject"}
                     title={t`Відмовити в підписанні?`}
-                    description={t`Автор побачить причину й зможе виправити документ.`}
+                    description={
+                        isAct
+                            ? t`Акт не набуде чинності, а документ, якого він стосується, залишиться чинним. Автор побачить причину.`
+                            : t`Автор побачить причину й зможе виправити документ.`
+                    }
                     action={t`Відмовити`}
                     icon={Ban}
                     onClose={() => setDeciding(null)}
@@ -737,7 +753,11 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         refusal
                         open={deciding === "decline"}
                         title={t`Відхилити документ?`}
-                        description={t`Документ повернеться до автора. Він побачить причину й зможе виправити документ.`}
+                        description={
+                            isAct
+                                ? t`Акт не набуде чинності, а документ, якого він стосується, залишиться чинним. Автор побачить причину.`
+                                : t`Документ повернеться до автора. Він побачить причину й зможе виправити документ.`
+                        }
                         action={t`Відхилити`}
                         icon={Ban}
                         onClose={() => setDeciding(null)}
