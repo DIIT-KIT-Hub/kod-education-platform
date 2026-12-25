@@ -531,11 +531,11 @@ internal static class EncryptedFile
 
         /// <inheritdoc />
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
-            => Task.FromResult(Read(buffer.AsSpan(offset, count)));
+            => _source is IReadAhead ? ReadAheadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask() : Task.FromResult(Read(buffer.AsSpan(offset, count)));
 
         /// <inheritdoc />
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(Read(buffer.Span));
+            => _source is IReadAhead ? ReadAheadAsync(buffer, cancellationToken) : ValueTask.FromResult(Read(buffer.Span));
 
         /// <inheritdoc />
         public override long Seek(long offset, SeekOrigin origin)
@@ -580,6 +580,23 @@ internal static class EncryptedFile
             }
 
             base.Dispose(disposing);
+        }
+
+        /// <summary>
+        /// Has the chunk of the position brought into memory before it is decrypted.
+        /// </summary>
+        /// <param name="buffer">Where the content goes.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>How much was read.</returns>
+        private async ValueTask<int> ReadAheadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+        {
+            var index = _position / ChunkSize;
+            if (!buffer.IsEmpty && _source is IReadAhead source && _length is { } length && _position < length && index != _current)
+            {
+                await source.LoadAsync(_header!.Length + (index * (ChunkSize + TagSize)), ChunkSize + TagSize, cancellationToken);
+            }
+
+            return Read(buffer.Span);
         }
 
         /// <summary>

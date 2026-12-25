@@ -56,12 +56,12 @@ internal sealed partial class MediaCleanupService(
     internal static async Task<int> DeleteOrphansAsync(MasterDbContext db, IMediaStorage storage, DateTimeOffset before, CancellationToken cancellationToken)
     {
         var deleted = 0;
-        foreach (var chunk in storage.ListWrittenBefore(before).Take(Batch * 10).Chunk(Batch))
+        await foreach (var chunk in storage.ListWrittenBeforeAsync(before, cancellationToken).Take(Batch * 10).Chunk(Batch).WithCancellation(cancellationToken))
         {
             var known = await db.MediaFiles.Where(m => chunk.Contains(m.Id)).Select(static m => m.Id).ToListAsync(cancellationToken);
             foreach (var id in chunk.Except(known))
             {
-                storage.Delete(id);
+                await storage.DeleteAsync(id, cancellationToken);
                 deleted++;
             }
         }
@@ -125,7 +125,11 @@ internal sealed partial class MediaCleanupService(
                 if (unused.Count > 0)
                 {
                     await db.MediaFiles.Where(m => unused.Contains(m.Id)).ExecuteDeleteAsync(stoppingToken);
-                    unused.ForEach(storage.Delete);
+                    foreach (var id in unused)
+                    {
+                        await storage.DeleteAsync(id, stoppingToken);
+                    }
+
                     LogCleaned(logger, unused.Count);
                 }
 

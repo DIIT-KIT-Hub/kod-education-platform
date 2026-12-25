@@ -11,12 +11,11 @@ using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
-#pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): LocalFileStorage is the private folder's one door: it lays out the folder of an organization and encrypts every file
-
 namespace ODC.Platform.Infrastructure.Files;
 
 /// <summary>
-/// Stores private files on the local disk, encrypted (<see cref="EncryptedFile"/>): the files of an organization
+/// Stores private files, encrypted (<see cref="EncryptedFile"/>), in the store of the settings (<see cref="BlobStores"/>:
+/// the private folder, or an object storage under the same names): the files of an organization
 /// (documents, signatures, chat attachments) under <c>{PrivateRoot}/orgs/{organization}/</c> with the organization's key,
 /// those of the platform (requests to the support: <see cref="PlatformCategories"/>) under <c>{PrivateRoot}/platform/</c>
 /// with the platform's key. The organization is the one of the unit of work, never one named by the request, so a key
@@ -26,9 +25,9 @@ namespace ODC.Platform.Infrastructure.Files;
 internal sealed partial class LocalFileStorage : IFileStorage
 {
     /// <summary>
-    /// The absolute root folder.
+    /// Where the files are.
     /// </summary>
-    private readonly string _root;
+    private readonly BlobStores _stores;
 
     /// <summary>
     /// The clock.
@@ -53,12 +52,13 @@ internal sealed partial class LocalFileStorage : IFileStorage
     /// <param name="timeProvider">The clock.</param>
     /// <param name="organization">The organization of the unit of work.</param>
     /// <param name="keys">The keys of the files.</param>
-    public LocalFileStorage(IOptions<StorageOptions> options, IHostEnvironment environment, TimeProvider timeProvider, OrganizationContext organization, FileKeys keys)
+    /// <param name="stores">Where the files are (null: the private folder).</param>
+    public LocalFileStorage(IOptions<StorageOptions> options, IHostEnvironment environment, TimeProvider timeProvider, OrganizationContext organization, FileKeys keys, BlobStores? stores = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(environment);
 
-        _root = StorageOptions.RootOf(options.Value, environment);
+        _stores = stores ?? BlobStores.OfFolder(options, environment);
         _timeProvider = timeProvider;
         _organization = organization;
         _keys = keys;
@@ -81,70 +81,59 @@ internal sealed partial class LocalFileStorage : IFileStorage
 
         var now = _timeProvider.GetUtcNow();
         var key = string.Create(CultureInfo.InvariantCulture, $"{category}/{now:yyyy}/{now:MM}/{Guid.CreateVersion7():N}");
-        var (path, organization) = Resolve(key);
+        var (name, organization) = Resolve(key);
         var fileKey = organization is null ? await _keys.GetPlatformKeyAsync(cancellationToken) : await _keys.CurrentOfAsync(organization, cancellationToken);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-
-        // The file is written under a temporary name and renamed when complete, so a crash or a failure never leaves a
-        // truncated file under the key; a stale temporary file is swept by MediaCleanupService.
-        var temporary = path + ".tmp";
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = ArrayPool<byte>.Shared.Rent(81920);
         long size = 0;
         try
         {
-            await using (var target = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
-            {
-                using var writer = EncryptedFile.Write(target, fileKey, key);
-                int read;
-                while ((read = await content.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken)) > 0)
+            // The file gets its name only when it is whole, so a crash or a failure never leaves a truncated one under the key.
+            await _stores.Current.WriteAsync(
+                name,
+                replace: false,
+                async (target, token) =>
                 {
-                    size += read;
-                    if (size > maxSize)
+                    using var writer = EncryptedFile.Write(target, fileKey, key);
+                    int read;
+                    while ((read = await content.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
                     {
-                        throw new DomainException(Texts.T("Розмір файлу перевищує {0} МБ.", maxSize / 1024 / 1024));
+                        size += read;
+                        if (size > maxSize)
+                        {
+                            throw new DomainException(Texts.T("Розмір файлу перевищує {0} МБ.", maxSize / 1024 / 1024));
+                        }
+
+                        // The digest is of the content (the browser checks it before signing), not of the encrypted file.
+                        hash.AppendData(buffer, 0, read);
+                        await writer.WriteAsync(buffer.AsMemory(0, read), token);
                     }
 
-                    // The digest is of the content (the browser checks it before signing), not of the encrypted file.
-                    hash.AppendData(buffer, 0, read);
-                    await writer.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-                }
+                    if (size == 0)
+                    {
+                        throw new DomainException(Texts.T("Файл порожній."));
+                    }
 
-                if (size == 0)
-                {
-                    throw new DomainException(Texts.T("Файл порожній."));
-                }
-
-                await writer.CompleteAsync(cancellationToken);
-            }
-
-            File.Move(temporary, path);
-        }
-        catch
-        {
-            File.Delete(temporary);
-            throw;
+                    await writer.CompleteAsync(token);
+                },
+                cancellationToken);
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
 
+        await _keys.EnsureCurrentAsync(_stores, name, key, organization?.Id, fileKey, cancellationToken);
         return new StoredBlob(key, size, Convert.ToHexStringLower(hash.GetHashAndReset()));
     }
 
     /// <inheritdoc />
     public async Task<Stream> OpenReadAsync(string storageKey, CancellationToken cancellationToken)
     {
-        var (path, organization) = Resolve(storageKey);
-        if (!File.Exists(path))
-        {
-            // The same answer whether the folder or only the file is missing (another organization has no such folder).
-            throw new FileNotFoundException("The stored file does not exist.", storageKey);
-        }
+        var (name, organization) = Resolve(storageKey);
 
-        // A reader keeps the file it opened while the file is written again with another key (FileKeyRotation) or deleted.
-        var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 81920, FileOptions.Asynchronous | FileOptions.RandomAccess);
+        // The same answer whether the folder or only the file is missing (another organization has no such folder).
+        var file = await _stores.Current.OpenReadAsync(name, cancellationToken) ?? throw new FileNotFoundException("The stored file does not exist.", storageKey);
         try
         {
             var ring = organization is null ? await _keys.PlatformRingForAsync(file, cancellationToken) : await _keys.RingForAsync(organization, file, cancellationToken);
@@ -159,10 +148,7 @@ internal sealed partial class LocalFileStorage : IFileStorage
 
     /// <inheritdoc />
     public Task DeleteAsync(string storageKey, CancellationToken cancellationToken)
-    {
-        FileKeyRotation.DeleteFile(Resolve(storageKey).Path);
-        return Task.CompletedTask;
-    }
+        => _stores.Current.DeleteAsync(Resolve(storageKey).Name, cancellationToken);
 
     /// <summary>
     /// Matches storage categories.
@@ -179,11 +165,11 @@ internal sealed partial class LocalFileStorage : IFileStorage
     private static partial Regex KeyPattern();
 
     /// <summary>
-    /// Converts a validated key into an absolute path inside the folder of its owner.
+    /// Converts a validated key into the name of the file among those of its owner.
     /// </summary>
     /// <param name="storageKey">The key.</param>
-    /// <returns>The absolute path and the organization whose file it is (null: the platform).</returns>
-    private (string Path, Organization? Owner) Resolve(string storageKey)
+    /// <returns>The name and the organization whose file it is (null: the platform).</returns>
+    private (string Name, Organization? Owner) Resolve(string storageKey)
     {
         if (KeyPattern().Match(storageKey) is not { Success: true } match)
         {
@@ -191,10 +177,6 @@ internal sealed partial class LocalFileStorage : IFileStorage
         }
 
         var organization = PlatformCategories.Contains(match.Groups["category"].Value) ? null : _organization.Require();
-        var folder = organization is null ? StorageOptions.PlatformFolder(_root) : StorageOptions.OrganizationFolder(_root, organization.Id);
-        var path = Path.GetFullPath(Path.Combine(folder, storageKey));
-        return path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-            ? (path, organization)
-            : throw new ArgumentException("Invalid storage key.", nameof(storageKey));
+        return (BlobNames.PrefixOf(organization?.Id) + storageKey, organization);
     }
 }

@@ -6,6 +6,8 @@
   <Import Project="../ODC.Server.props" />
 
   <ItemGroup>
+    <!-- The private files in an S3-compatible object storage (Infrastructure/Files/S3BlobStore; Storage:Provider=S3). -->
+    <PackageReference Include="AWSSDK.S3" />
     <!-- The numbers and dates of an uploaded workbook as text (Infrastructure/Spreadsheets/WorkbookReader). -->
     <PackageReference Include="ClosedXML" />
     <PackageReference Include="EFCore.NamingConventions" />

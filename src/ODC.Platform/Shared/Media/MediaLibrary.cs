@@ -1,3 +1,4 @@
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Shared.Auditing;
@@ -104,14 +105,35 @@ public sealed class MediaLibrary(MasterDbContext db, IImageProcessor processor, 
         }
         catch
         {
-            _added.ForEach(storage.Delete);
+            await DeleteFilesAsync(_added);
             _added.Clear();
             _removed.Clear();
             throw;
         }
 
-        _removed.ForEach(storage.Delete);
+        await DeleteFilesAsync(_removed);
         _removed.Clear();
         _added.Clear();
+    }
+
+    /// <summary>
+    /// Deletes the files of images no row names (the request may be cancelled already; they go all the same). What an
+    /// object storage does not delete now, the cleanup of images without a row deletes a day later.
+    /// </summary>
+    /// <param name="images">The images.</param>
+    /// <returns>A task.</returns>
+    private async Task DeleteFilesAsync(List<Guid> images)
+    {
+        foreach (var id in images)
+        {
+            try
+            {
+                await storage.DeleteAsync(id, CancellationToken.None);
+            }
+            catch (StorageUnavailableException)
+            {
+                // The database has decided already: the answer is not about these files.
+            }
+        }
     }
 }
