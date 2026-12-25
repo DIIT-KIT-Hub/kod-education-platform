@@ -277,7 +277,7 @@ internal sealed partial class LibreOfficeConverter(IOptions<ConversionOptions> o
         using var process = new Process { StartInfo = start };
         var message = new StringBuilder();
         process.OutputDataReceived += static (_, _) => { };
-        process.ErrorDataReceived += (_, line) =>
+        process.ErrorDataReceived += (sender, line) =>
         {
             lock (message)
             {

@@ -51,7 +51,7 @@ internal sealed class DocumentComposer(OrganizationDbContext db, CompositionFact
                 break;
             }
 
-            _ = Rune.IsControl(rune) || (rune.IsAscii && Forbidden.Contains((char)rune.Value, StringComparison.Ordinal)) ? name.Append('_') : name.Append(rune.ToString());
+            _ = Rune.IsControl(rune) || (rune.IsAscii && Forbidden.Contains((char)rune.Value, StringComparison.Ordinal)) ? name.Append('_') : name.Append(rune);
         }
 
         var trimmed = name.ToString().Trim(' ', '.');

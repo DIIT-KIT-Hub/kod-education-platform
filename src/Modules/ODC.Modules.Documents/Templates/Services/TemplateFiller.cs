@@ -235,7 +235,7 @@ internal static partial class TemplateFiller
         {
             if (rune.Value > char.MaxValue || XmlConvert.IsXmlChar((char)rune.Value))
             {
-                _ = text.Append(rune.ToString());
+                _ = text.Append(rune);
             }
         }
 
