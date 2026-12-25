@@ -51,6 +51,7 @@ public static class SettingsValidation
         services.AddSingleton<IValidateOptions<HstsOptions>, HstsSettings>();
         services.AddSingleton<IValidateOptions<DatabaseOptions>, DatabaseSettings>();
         services.AddSingleton<IValidateOptions<AntivirusOptions>, AntivirusSettings>();
+        services.AddSingleton<IValidateOptions<StorageOptions>, ObjectStorageSettings>();
         services.AddSingleton<IValidateOptions<RealtimeOptions>, RealtimeSettings>();
 
         // Every section of the platform (the modules check theirs): it must bind (a wrong time span or number stops the start, not a request) and keep its ranges.

@@ -214,6 +214,9 @@ public static class DependencyInjection
 
             services.AddScoped<IAuditLogger, AuditLogger>();
             services.AddScoped<DatabaseInitializer>();
+            services.Configure<S3Options>(configuration.GetSection(S3Options.SectionName));
+            services.AddSingleton<BlobStores>();
+            services.AddSingleton<StorageCopy>();
             services.AddScoped<IFileStorage, LocalFileStorage>();
             services.AddFileScanning(configuration);
             services.AddSingleton<StorageUsage>();
