@@ -40,6 +40,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         ("Documents", "Документи"),
         ("DocumentTypes", "Види документів"),
         ("SavedRoutes", "Збережені маршрути"),
+        ("Counterparties", "Контрагенти"),
         ("Signing", "Підпис"),
         ("News", "Новини"),
         ("NewsDiscussion", "Обговорення новин"),

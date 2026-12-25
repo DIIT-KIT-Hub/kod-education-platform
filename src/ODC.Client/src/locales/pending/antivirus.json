@@ -1,4 +1,0 @@
-[
-    {"uk":"Відхилено файл зі шкідливим кодом","en":"File with malicious code refused","context":"audit"},
-    {"uk":"Файл збережено без перевірки на шкідливий код","en":"File stored without a malware scan","context":"audit"}
-]
