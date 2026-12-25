@@ -51,6 +51,7 @@
 | Адреса | Методи |
 | --- | --- |
 | `/sign-in-providers` | `GET`, `POST` |
+| `/sign-in-providers/directory-check` | `POST` |
 | `/sign-in-providers/{id}` | `PUT`, `DELETE` |
 
 ## Головна
@@ -144,6 +145,14 @@
 | `/document-templates/{id}` | `PUT`, `DELETE` |
 | `/document-templates/{id}/file` | `GET` |
 
+## Бланки
+
+| Адреса | Методи |
+| --- | --- |
+| `/letterheads` | `GET`, `POST` |
+| `/letterheads/preview` | `POST` |
+| `/letterheads/{id}` | `PUT`, `DELETE` |
+
 ## Групи підписантів
 
 | Адреса | Методи |
@@ -194,6 +203,7 @@
 | `/contracts/units` | `GET` |
 | `/documents/{id}/contract` | `GET`, `PUT` |
 | `/documents/{id}/contract/completion` | `POST` |
+| `/documents/{id}/contract/disagreement-note` | `PUT` |
 | `/documents/{id}/contract/termination` | `POST` |
 
 ## Печатка організації
@@ -229,6 +239,8 @@
 | `/documents/{id}/resolutions` | `GET`, `POST` |
 | `/resolutions` | `GET` |
 | `/resolutions/control` | `GET` |
+| `/resolutions/control/removals` | `GET` |
+| `/resolutions/due-day` | `GET` |
 | `/resolutions/exports` | `POST` |
 | `/resolutions/people` | `GET` |
 | `/resolutions/{id}/assignees` | `PUT` |
@@ -239,6 +251,10 @@
 | `/resolutions/{id}/reports` | `POST` |
 | `/resolutions/{id}/reports/{userId}/acceptance` | `POST` |
 | `/resolutions/{id}/reports/{userId}/return` | `POST` |
+| `/resolutions/{id}/signature` | `POST` |
+| `/resolutions/{id}/signatures/{signatureId}` | `GET` |
+| `/resolutions/{id}/signatures/{signatureId}/file` | `GET` |
+| `/resolutions/{id}/statement` | `POST` |
 
 ## Журнали реєстрації
 
@@ -270,6 +286,8 @@
 | `/case-files/{id}` | `GET`, `PUT` |
 | `/case-files/{id}/archive` | `GET` |
 | `/case-files/{id}/closure` | `POST` |
+| `/case-files/{id}/evidence` | `GET` |
+| `/case-files/{id}/evidence/verification` | `POST` |
 | `/case-files/{id}/holds` | `POST` |
 | `/case-files/{id}/inventory` | `GET` |
 | `/case-files/{id}/transfer` | `POST` |
@@ -565,6 +583,27 @@
 | Адреса | Методи |
 | --- | --- |
 | `/mcp` | `GET`, `POST`, `DELETE` |
+
+## З'єднання SCIM
+
+| Адреса | Методи |
+| --- | --- |
+| `/integrations/scim-connections` | `GET`, `POST` |
+| `/integrations/scim-connections/options` | `GET` |
+| `/integrations/scim-connections/{id}` | `DELETE` |
+| `/integrations/scim-connections/{id}/token` | `POST` |
+
+## Протокол SCIM 2.0
+
+| Адреса | Методи |
+| --- | --- |
+| `/scim/v2/ResourceTypes` | `GET` |
+| `/scim/v2/ResourceTypes/{name}` | `GET` |
+| `/scim/v2/Schemas` | `GET` |
+| `/scim/v2/Schemas/{name}` | `GET` |
+| `/scim/v2/ServiceProviderConfig` | `GET` |
+| `/scim/v2/Users` | `GET`, `POST` |
+| `/scim/v2/Users/{id}` | `GET`, `PUT`, `PATCH`, `DELETE` |
 
 <!-- api-table:end -->
 

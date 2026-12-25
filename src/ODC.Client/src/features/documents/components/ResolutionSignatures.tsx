@@ -6,7 +6,7 @@ import type { ResolutionDto, ResolutionSignatureDto } from "@/shared/api/schema"
 import { formatDateTime } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
-import { Button } from "@/shared/ui/Button";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Dialog } from "@/shared/ui/Dialog";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { resolutionSignatureQuery, resolutionSignatureUrl } from "@/features/documents/api/resolutionsApi";
@@ -109,9 +109,9 @@ function SignedStatement({ resolutionId, signatureId }: SignedStatementProps) {
             </pre>
             <p className={styles.note}>{t`Сертифікат: ${certificateIssuer}, № ${certificateSerialNumber}`}</p>
             <span>
-                <Button variant="secondary" size="sm" icon={Download} href={resolutionSignatureUrl(resolutionId, signatureId)} download="">
+                <ButtonLink variant="secondary" size="sm" icon={Download} href={resolutionSignatureUrl(resolutionId, signatureId)} download="">
                     {t`Завантажити файл підпису`}
-                </Button>
+                </ButtonLink>
             </span>
         </div>
     );

@@ -92,7 +92,7 @@ describe("a protocol of disagreements in the editor", () => {
         expect(screen.getByText("Коваль Ірина")).toBeInTheDocument();
         expect(screen.getByText("ТОВ «Папір»")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Відкрити договір" })).toHaveAttribute("href", "/documents/doc-1");
-        await user.click(screen.getByRole("button", { name: "Зберегти й надіслати на підпис" }));
+        await user.click(screen.getByRole("button", { name: "Створити й надіслати на підпис" }));
 
         expect(await navigatedTo()).toBe("/documents/doc-9");
         expect(order).toEqual(["draft", "link", "sent"]);
@@ -107,7 +107,7 @@ describe("a protocol of disagreements in the editor", () => {
         const sent = mockApi("put", "/api/v1/documents/{id}/status", 204);
         const { user } = await openEditor();
 
-        await user.click(screen.getByRole("button", { name: "Зберегти й надіслати на підпис" }));
+        await user.click(screen.getByRole("button", { name: "Створити й надіслати на підпис" }));
 
         expect(await screen.findByText(/Чернетку збережено, але не пов'язано з договором/)).toBeInTheDocument();
         await waitFor(async () => expect(await navigatedTo()).toBe("/documents/doc-9"));
