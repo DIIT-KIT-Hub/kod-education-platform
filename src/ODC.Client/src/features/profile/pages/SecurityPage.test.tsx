@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { Schemas } from "@/test/factories";
+import { makeUser, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { json, mockApi, problem } from "@/test/server";
 import { SecurityPage } from "./SecurityPage";
@@ -40,14 +40,16 @@ function makeProfile(overrides: Partial<Schemas["ProfileDto"]> = {}): Schemas["P
 /**
  * Renders the security page.
  * @param profile The profile.
+ * @param links The providers the person signs in through.
+ * @param user The person.
  * @returns The rendered page.
  */
-function renderSecurity(profile: Schemas["ProfileDto"] = makeProfile()) {
+function renderSecurity(profile: Schemas["ProfileDto"] = makeProfile(), links: Schemas["SignInLinkDto"][] = [], user = makeUser()) {
     mockApi("get", "/api/v1/profile", profile);
     mockApi("get", "/api/v1/profile/passkeys", []);
     mockApi("get", "/api/v1/profile/sessions", []);
-    mockApi("get", "/api/v1/profile/sign-in-links", []);
-    return renderPage(<SecurityPage />, { path: "/profile/security" });
+    mockApi("get", "/api/v1/profile/sign-in-links", links);
+    return renderPage(<SecurityPage />, { path: "/profile/security", user });
 }
 
 /**
@@ -88,6 +90,24 @@ async function proveFormer(page: ReturnType<typeof renderSecurity>, code: string
     await page.user.type(screen.getByLabelText("Код із попереднього автентифікатора або резервний код"), code);
     await page.user.click(screen.getByRole("button", { name: "Продовжити" }));
 }
+
+describe("SecurityPage: the password", () => {
+    const links = [{ provider: "p-1", name: "Каталог компанії", isDirectory: true }];
+
+    it("sends whoever signs in with a directory to change it there", async () => {
+        renderSecurity(makeProfile(), links, makeUser({ permissions: [] }));
+
+        expect(await screen.findByText(/Ви входите з паролем каталогу «Каталог компанії»/)).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Змінити пароль" })).not.toBeInTheDocument();
+    });
+
+    it("leaves an administrator of the platform the cabinet's own password", async () => {
+        renderSecurity(makeProfile(), links);
+
+        expect(await screen.findByText("Каталог компанії")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Змінити пароль" })).toBeInTheDocument();
+    });
+});
 
 describe("SecurityPage: a new authenticator (audit AUTH-01)", () => {
     it("connects the new one after a recovery code and shows the new recovery codes once", async () => {

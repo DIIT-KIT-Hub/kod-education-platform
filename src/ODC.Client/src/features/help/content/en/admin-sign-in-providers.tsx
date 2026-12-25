@@ -29,6 +29,26 @@ export function Content() {
                     <Ui>Sign in through</Ui> button with the provider's name.
                 </li>
             </Steps>
+            <h2>How to add a directory</h2>
+            <p>
+                Active Directory or OpenLDAP can replace the ODC password too. People enter the directory's password in the same fields of
+                the sign-in page; there is no new button. The <Ui>Add a directory</Ui> button appears once the cabinet's operator allows a
+                directory server.
+            </p>
+            <Steps>
+                <li>In the directory, create a service account that can only read.</li>
+                <li>
+                    Click <Ui>Add a directory</Ui>, choose the server and enter the DN and password of the service account.
+                </li>
+                <li>Enter where to look for people, the attribute with the email address and the domains.</li>
+                <li>
+                    Click <Ui>Check the connection</Ui>. If all is well, click <Ui>Add a directory</Ui> again.
+                </li>
+            </Steps>
+            <p>
+                People with addresses in these domains will sign in only with the directory's password. While the directory does not answer,
+                they can sign in only with a passkey.
+            </p>
             <h2>Who can sign in</h2>
             <ul>
                 <li>

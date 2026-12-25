@@ -236,6 +236,8 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     ClaimType: msg({ message: "Вид дозволу", context: "audit-field" }),
     ClaimValue: msg({ message: "Дозвіл", context: "audit-field" }),
     ClearedSequence: msg({ message: "Історію очищено до повідомлення", context: "audit-field" }),
+    BaseDn: msg({ message: "Базовий DN", context: "audit-field" }),
+    MailAttribute: msg({ message: "Атрибут з електронною поштою", context: "audit-field" }),
     ClientIdentifier: msg({ message: "Ідентифікатор клієнта", context: "audit-field" }),
     ClosedById: msg({ message: "Хто закрив", context: "audit-field" }),
     CorrespondentDate: msg({ message: "Дата кореспондента", context: "audit-field" }),

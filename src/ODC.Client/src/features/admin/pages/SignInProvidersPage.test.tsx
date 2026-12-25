@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { answerConfirm, clearToastsAfterEach, findToast } from "@/features/admin/testing/helpers";
+import { answerConfirm, choose, clearToastsAfterEach, findToast } from "@/features/admin/testing/helpers";
 import { SignInProvidersPage } from "./SignInProvidersPage";
 
 clearToastsAfterEach();
@@ -18,19 +18,37 @@ const provider: Schemas["SignInProviderDto"] = {
     isEnabled: true,
     linkedAccounts: 3,
     createdAt: "2026-12-20T08:00:00Z",
+    kind: "OpenIdConnect",
+    baseDn: null,
+    mailAttribute: null,
+};
+
+/** A directory of the tests. */
+const directory: Schemas["SignInProviderDto"] = {
+    ...provider,
+    id: "00000000-0000-7000-8000-000000000902",
+    name: "Каталог",
+    issuer: "ldaps://dc1.company.example",
+    clientId: "CN=odc,DC=company,DC=example",
+    domains: ["people.example"],
+    kind: "Directory",
+    baseDn: "OU=People,DC=company,DC=example",
+    mailAttribute: "Mail",
 };
 
 /**
  * Renders the page.
  * @param items The providers.
  * @param limit The most providers.
+ * @param directoryHosts The directories the operator allows.
  * @returns The rendered page.
  */
-function renderProviders(items: readonly Schemas["SignInProviderDto"][] = [provider], limit = 10) {
+function renderProviders(items: readonly Schemas["SignInProviderDto"][] = [provider], limit = 10, directoryHosts: string[] = []) {
     mockApi("get", "/api/v1/sign-in-providers", {
         redirectUri: "https://odc.example.com/api/v1/auth/sso/callback",
         limit,
         items: [...items],
+        directoryHosts,
     });
     return renderPage(<SignInProvidersPage />, { path: "/admin/sign-in-providers" });
 }
@@ -131,6 +149,76 @@ describe("SignInProvidersPage", () => {
 
         await waitFor(() => expect(calls).toHaveLength(1));
         await findToast("Провайдера входу видалено");
+    });
+
+    it("offers no directory until the operator allows a server, and says why", async () => {
+        renderProviders();
+
+        expect(await screen.findByText(/оператор кабінету ще не дозволив жодного сервера каталогу/)).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Додати каталог" })).not.toBeInTheDocument();
+    });
+
+    it("checks and adds a directory", async () => {
+        const checks = mockApi("post", "/api/v1/sign-in-providers/directory-check", 204);
+        const calls = mockApi("post", "/api/v1/sign-in-providers", { id: directory.id });
+        const { user } = renderProviders([], 10, ["dc1.company.example", "dc2.company.example"]);
+
+        await user.click(await screen.findByRole("button", { name: "Додати каталог" }));
+        const dialog = openDialog();
+        await user.click(within(dialog).getByRole("button", { name: "Перевірити з'єднання" }));
+        expect(await within(dialog).findByText("Оберіть сервер.")).toBeInTheDocument();
+        expect(checks).toHaveLength(0);
+
+        await user.type(within(dialog).getByLabelText(/^Назва/), "Каталог");
+        await choose(user, within(dialog).getByRole("combobox", { name: /^Сервер каталогу/ }), "dc2.company.example");
+        await choose(user, within(dialog).getByRole("combobox", { name: /^Захист з'єднання/ }), "StartTLS, порт 389");
+        await user.type(within(dialog).getByLabelText(/^Службовий обліковий запис/), directory.clientId);
+        await user.type(within(dialog).getByLabelText(/^Пароль службового/), "test-secret");
+        await user.type(within(dialog).getByLabelText(/^Де шукати людей/), "DC=company,DC=example");
+        await user.type(within(dialog).getByLabelText(/^Домени електронної пошти/), "people.example");
+        await user.click(within(dialog).getByRole("button", { name: "Перевірити з'єднання" }));
+        await findToast(/З'єднання працює/);
+        expect(checks[0]?.body).toEqual({
+            providerId: null,
+            address: "ldap://dc2.company.example",
+            bindDn: directory.clientId,
+            password: "test-secret",
+            baseDn: "DC=company,DC=example",
+            mailAttribute: "Mail",
+        });
+
+        await user.click(within(dialog).getByRole("button", { name: "Додати каталог" }));
+        await findToast("Каталог збережено");
+        expect(calls[0]?.body).toEqual({
+            kind: "Directory",
+            name: "Каталог",
+            issuer: "ldap://dc2.company.example",
+            clientId: directory.clientId,
+            clientSecret: "test-secret",
+            domains: ["people.example"],
+            isEnabled: true,
+            baseDn: "DC=company,DC=example",
+            mailAttribute: "Mail",
+        });
+    });
+
+    it("checks a saved directory with its saved password and asks for it again for another account", async () => {
+        const checks = mockApi(
+            "post",
+            "/api/v1/sign-in-providers/directory-check",
+            problem(400, "directory_credentials", "Каталог не прийняв службовий обліковий запис."),
+        );
+        const { user } = renderProviders([directory], 10, ["dc1.company.example"]);
+
+        await user.click(await screen.findByRole("button", { name: "Змінити провайдера «Каталог»" }));
+        const dialog = openDialog();
+        await user.click(within(dialog).getByRole("button", { name: "Перевірити з'єднання" }));
+        await findToast("Каталог не прийняв службовий обліковий запис.");
+        expect(checks[0]?.body).toMatchObject({ providerId: directory.id, password: null });
+
+        await user.type(within(dialog).getByLabelText(/^Службовий обліковий запис/), "X");
+        await user.click(within(dialog).getByRole("button", { name: "Зберегти" }));
+        expect(await within(dialog).findByText(/введіть пароль ще раз/)).toBeInTheDocument();
     });
 
     it("offers no more providers than the cabinet takes", async () => {

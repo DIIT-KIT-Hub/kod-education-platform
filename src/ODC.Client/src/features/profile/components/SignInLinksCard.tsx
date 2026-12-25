@@ -57,7 +57,9 @@ function LinkRow({ link }: { readonly link: SignInLinkDto }) {
     async function unlink(): Promise<void> {
         const confirmed = await confirm({
             title: t`Від'єднати вхід через «${name}»?`,
-            text: t`Переконайтеся, що знаєте пароль КОД або маєте ключ доступу. Наступний вхід через провайдера під'єднає його знову.`,
+            text: link.isDirectory
+                ? t`Наступний вхід із паролем каталогу під'єднає його знову.`
+                : t`Переконайтеся, що знаєте пароль КОД або маєте ключ доступу. Наступний вхід через провайдера під'єднає його знову.`,
             confirmText: t`Від'єднати`,
             danger: true,
         });

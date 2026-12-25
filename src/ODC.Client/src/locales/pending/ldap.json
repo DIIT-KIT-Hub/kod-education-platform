@@ -1,0 +1,186 @@
+[
+    {
+        "uk": "Новий каталог",
+        "en": "New directory"
+    },
+    {
+        "uk": "Змінити каталог",
+        "en": "Change the directory"
+    },
+    {
+        "uk": "Люди вводять на сторінці входу пароль свого каталогу. Код автентифікатора потрібен, як і раніше.",
+        "en": "People enter their directory's password on the sign-in page. The authenticator code is still required."
+    },
+    {
+        "uk": "Оберіть сервер.",
+        "en": "Choose a server."
+    },
+    {
+        "uk": "Оберіть сервер",
+        "en": "Choose a server"
+    },
+    {
+        "uk": "Вкажіть службовий обліковий запис.",
+        "en": "Enter the service account."
+    },
+    {
+        "uk": "Вкажіть, де шукати людей.",
+        "en": "Enter where to look for people."
+    },
+    {
+        "uk": "Сервер або обліковий запис змінено, тому введіть пароль ще раз.",
+        "en": "The server or the account has changed, so enter the password again."
+    },
+    {
+        "uk": "Вкажіть пароль службового облікового запису.",
+        "en": "Enter the service account password."
+    },
+    {
+        "uk": "З'єднання працює: каталог прийняв службовий обліковий запис",
+        "en": "The connection works: the directory accepted the service account"
+    },
+    {
+        "uk": "Не вдалося перевірити з'єднання. Спробуйте ще раз.",
+        "en": "Could not check the connection. Try again."
+    },
+    {
+        "uk": "Каталог збережено",
+        "en": "Directory saved"
+    },
+    {
+        "uk": "Не вдалося зберегти каталог. Спробуйте ще раз.",
+        "en": "Could not save the directory. Try again."
+    },
+    {
+        "uk": "Її бачать люди в профілі та адміністратори.",
+        "en": "People see it in their profile, and so do administrators."
+    },
+    {
+        "uk": "Сервер каталогу",
+        "en": "Directory server"
+    },
+    {
+        "uk": "Список дозволених серверів веде оператор кабінету.",
+        "en": "The cabinet's operator keeps the list of allowed servers."
+    },
+    {
+        "uk": "Захист з'єднання",
+        "en": "Connection security"
+    },
+    {
+        "uk": "Без TLS кабінет не під'єднується.",
+        "en": "The cabinet does not connect without TLS."
+    },
+    {
+        "uk": "LDAPS, порт 636",
+        "en": "LDAPS, port 636"
+    },
+    {
+        "uk": "StartTLS, порт 389",
+        "en": "StartTLS, port 389"
+    },
+    {
+        "uk": "Службовий обліковий запис (DN)",
+        "en": "Service account (DN)"
+    },
+    {
+        "uk": "Кабінет шукає ним людей. Досить права на читання.",
+        "en": "The cabinet uses it to look for people. The right to read is enough."
+    },
+    {
+        "uk": "Пароль службового облікового запису",
+        "en": "Service account password"
+    },
+    {
+        "uk": "Збережений пароль не показується. Залиште поле порожнім, щоб його не змінювати.",
+        "en": "The saved password is not shown. Leave the field empty to keep it."
+    },
+    {
+        "uk": "Де шукати людей (базовий DN)",
+        "en": "Where to look for people (base DN)"
+    },
+    {
+        "uk": "Кабінет шукає в цьому записі й в усьому, що під ним.",
+        "en": "The cabinet searches this entry and everything under it."
+    },
+    {
+        "uk": "Атрибут з електронною поштою",
+        "en": "Attribute with the email address"
+    },
+    {
+        "uk": "Люди не повинні мати змоги самі змінювати його в каталозі.",
+        "en": "People must not be able to change it in the directory themselves."
+    },
+    {
+        "uk": "Кожен з нового рядка. Люди з адресами в цих доменах входитимуть лише з паролем каталогу.",
+        "en": "One per line. People with addresses in these domains will sign in only with the directory's password."
+    },
+    {
+        "uk": "Якщо вимкнути, люди знову входитимуть із паролем КОД.",
+        "en": "If you turn it off, people sign in with their ODC password again."
+    },
+    {
+        "uk": "Перевірити з'єднання",
+        "en": "Check the connection"
+    },
+    {
+        "uk": "Додати каталог",
+        "en": "Add a directory"
+    },
+    {
+        "uk": "Вхід із паролем каталогу (Active Directory, OpenLDAP) вимкнено: оператор кабінету ще не дозволив жодного сервера каталогу.",
+        "en": "Sign-in with a directory's password (Active Directory, OpenLDAP) is off: the cabinet's operator has not allowed any directory server yet."
+    },
+    {
+        "uk": "Ви входите з паролем каталогу «{name}». Змініть або відновіть його у своїй організації, а не в КОД.",
+        "en": "You sign in with the password of the directory “{name}”. Change or recover it in your organization, not in ODC."
+    },
+    {
+        "uk": "Наступний вхід із паролем каталогу під'єднає його знову.",
+        "en": "The next sign-in with the directory's password links it again."
+    },
+    {
+        "uk": "Забули пароль? Зверніться до адміністратора своєї організації.",
+        "en": "Forgot your password? Contact the administrator of your organization."
+    },
+    {
+        "uk": "Вхід через каталог під'єднано",
+        "en": "Sign-in through a directory linked",
+        "context": "audit"
+    },
+    {
+        "uk": "Каталог входу додано",
+        "en": "Sign-in directory added",
+        "context": "audit"
+    },
+    {
+        "uk": "Каталог входу змінено",
+        "en": "Sign-in directory changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Каталог входу видалено",
+        "en": "Sign-in directory deleted",
+        "context": "audit"
+    },
+    {
+        "uk": "З'єднання з каталогом перевірено",
+        "en": "Connection to the directory checked",
+        "context": "audit"
+    },
+    {
+        "uk": "Базовий DN",
+        "en": "Base DN",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Атрибут з електронною поштою",
+        "en": "Attribute with the email address",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Як під'єднати Entra ID, Google Workspace, Keycloak або каталог LDAP, щоб люди входили без пароля КОД.",
+        "en": "Connect Entra ID, Google Workspace, Keycloak or LDAP so that people sign in without an ODC password.",
+        "context": "help"
+    }
+]

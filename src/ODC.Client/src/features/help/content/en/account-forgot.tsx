@@ -24,6 +24,10 @@ export function Content() {
             <p>
                 A reset ends all your sign-ins and removes your passkeys. <Ref to="profile-security">Add them again</Ref> after you sign in.
             </p>
+            <p>
+                If you sign in with the password of your organization's directory, recover it where you always do: ODC neither keeps nor
+                changes that password.
+            </p>
             <h2>If you changed your phone</h2>
             <p>
                 Sign in as usual while you still have the old phone, or with a <Ref to="account-recovery">recovery code</Ref>. Then{" "}
