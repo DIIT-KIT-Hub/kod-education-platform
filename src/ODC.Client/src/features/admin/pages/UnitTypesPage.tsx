@@ -49,14 +49,14 @@ export function UnitTypesPage() {
             render: (type) =>
                 type.isOrganization ? <Badge tone="inverse">{t`Організація`}</Badge> : <Badge tone="outline">{t`Підрозділ`}</Badge>,
         },
-        { key: "units", title: t`Підрозділів`, end: true, render: (type) => type.unitCount },
+        { key: "units", title: t`Підрозділи`, end: true, render: (type) => type.unitCount },
     ];
 
     return (
         <>
             <PageHeader
                 title={t`Типи підрозділів`}
-                subtitle={t`Назви рівнів структури у словнику Вашої організації: департамент, управління, відділ, сектор, філія…`}
+                subtitle={t`Як називаються рівні структури у Вашій організації: департамент, управління, відділ, сектор, філія…`}
                 breadcrumbs={[...hub, { text: t`Організації та підрозділи`, to: "/admin/units" }, { text: t`Типи підрозділів` }]}
                 actions={
                     cabinetWide && (

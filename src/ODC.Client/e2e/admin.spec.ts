@@ -284,7 +284,7 @@ test.describe("administration", () => {
         await expect(dialog.getByRole("button", { name: "Призначити видалення" })).toBeDisabled();
         await dialog.getByRole("textbox").fill(code);
         await expect(dialog.getByRole("button", { name: "Призначити видалення" })).toBeEnabled();
-        await dialog.getByRole("checkbox", { name: /Видалити негайно/ }).check();
+        await dialog.getByRole("checkbox", { name: /Видалити зараз/ }).check();
         await dialog.getByRole("button", { name: "Видалити назавжди" }).click();
         await expect(page).toHaveURL(/\/admin\/organizations$/, { timeout: 150_000 });
         await expect(page.getByRole("link", { name })).toHaveCount(0);

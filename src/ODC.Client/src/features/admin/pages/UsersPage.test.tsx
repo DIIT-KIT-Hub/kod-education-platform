@@ -194,12 +194,12 @@ describe("UsersPage", () => {
         expect(within(rowOf("Тимчасовий")).getByText("Тимчасово заблоковано")).toBeInTheDocument();
         const awaiting = within(rowOf("Новенький"));
         expect(awaiting.getByText("Очікує активації")).toBeInTheDocument();
-        expect(awaiting.getByTitle("Користувач ще не підтвердив пошту й не задав пароль")).toBeInTheDocument();
+        expect(awaiting.getByTitle("Користувач ще не підтвердив електронну пошту й не задав пароль")).toBeInTheDocument();
         expect(awaiting.queryByText("Без 2FA")).not.toBeInTheDocument();
         const noTwoFactor = within(rowOf("Без автентифікатора"));
         expect(noTwoFactor.getByText("Активний")).toBeInTheDocument();
         expect(noTwoFactor.getByText("Без 2FA")).toBeInTheDocument();
-        expect(noTwoFactor.getByTitle("Автентифікатор ще не прив'язано")).toBeInTheDocument();
+        expect(noTwoFactor.getByTitle("Автентифікатор ще не підключено")).toBeInTheDocument();
     });
 
     it("shows the empty state when nothing matches", async () => {
