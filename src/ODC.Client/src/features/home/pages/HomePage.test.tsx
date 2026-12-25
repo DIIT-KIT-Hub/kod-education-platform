@@ -120,7 +120,7 @@ describe("HomePage", () => {
         expect(screen.getByRole("heading", { level: 1, name: /, Тарасе!$/ })).toBeInTheDocument();
         const stats = await screen.findByRole("region", { name: "Показники" });
         expect(within(stats).getByRole("link", { name: /2\s*Очікують на мене/ })).toHaveAttribute("href", "/documents");
-        expect(within(stats).getByRole("link", { name: /3\s*Доручення до виконання/ })).toHaveAttribute("href", "/documents/resolutions?scope=Assigned&state=ToDo");
+        expect(within(stats).getByRole("link", { name: /3\s*Доручення до виконання/ })).toHaveAttribute("href", "/documents/resolutions");
         expect(within(stats).getByText("12")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: /Наказ про відпустки/ })).toHaveAttribute("href", "/documents/doc-1");
         expect(screen.getByText(/№ 2026\/0007 · Наказ · Коваленко Марія/)).toBeInTheDocument();
