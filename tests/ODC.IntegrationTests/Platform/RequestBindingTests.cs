@@ -27,7 +27,7 @@ public sealed class RequestBindingTests(OdcApplication app)
 
     [Theory]
     [InlineData("/api/v1/documents?Page=abc")]
-    [InlineData("/api/v1/documents?Kind=Nonsense")]
+    [InlineData("/api/v1/documents?Status=Nonsense")]
     [InlineData("/api/v1/documents?SignedThisMonth=maybe")]
     [InlineData("/api/v1/chats/00000000-0000-0000-0000-000000000001/messages?limit=many")]
     public async Task A_query_value_that_cannot_be_read_answers_400(string address)
@@ -64,7 +64,8 @@ public sealed class RequestBindingTests(OdcApplication app)
     {
         using var director = await app.Accounts.SignInAsync(Demo.Director);
 
-        await RefusedAsync(await director.SendFormAsync(HttpMethod.Post, "/api/v1/documents", [("Title", "а"), ("Kind", "Order"), ("OrganizationUnitId", Guid.NewGuid().ToString())]));
+        // A document may be written in the cabinet, so its own form needs no file; an annex is always a file.
+        await RefusedAsync(await director.SendFormAsync(HttpMethod.Post, $"/api/v1/documents/{Guid.NewGuid()}/annexes", [("Title", "а")]));
     }
 
     [Fact]
@@ -75,7 +76,7 @@ public sealed class RequestBindingTests(OdcApplication app)
         await RefusedAsync(await director.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
-            [("Title", "а"), ("Kind", "Nonsense"), ("OrganizationUnitId", Guid.NewGuid().ToString())],
+            [("Title", "а"), ("TypeId", "Nonsense"), ("OrganizationUnitId", Guid.NewGuid().ToString())],
             UploadedFile.Text("file", "a.txt", "a")));
     }
 

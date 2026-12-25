@@ -13,14 +13,14 @@ namespace ODC.Modules.Documents.Documents.Import.Commands.ImportDocuments;
 /// <param name="Commit">Whether the documents are created.</param>
 /// <param name="OrganizationUnitId">The unit they are registered in.</param>
 /// <param name="DocumentTypeId">Their type, unless one names its own.</param>
-/// <param name="Items">The documents; none to take every file.</param>
+/// <param name="Items">The documents; none (a form without any binds no list at all) to take every file.</param>
 /// <param name="Files">The files.</param>
 [RequirePermission(Permissions.Documents.Import)]
 public sealed record ImportDocumentsCommand(
     bool Commit,
     Guid OrganizationUnitId,
     Guid? DocumentTypeId,
-    IReadOnlyList<ImportItemInputDto> Items,
+    IReadOnlyList<ImportItemInputDto>? Items,
     IReadOnlyList<FileUpload> Files) : ICommand<Result<ImportReportDto>>
 {
     /// <summary>

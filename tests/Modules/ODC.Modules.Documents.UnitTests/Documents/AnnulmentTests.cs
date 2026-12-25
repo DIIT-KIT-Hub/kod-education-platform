@@ -240,6 +240,13 @@ public sealed class AnnulmentTests(PostgresDatabase database) : DocumentCardTest
         Assert.Equal((World.Clock.Now, 2), (protocol.AnnulledAt, protocol.Signatures.Count));
         Assert.NotNull(protocol.AnnulmentActNumber);
 
+        // The world only records the audit entries, and the history reads the trail: they are written there as the pipeline does.
+        await using (var trail = World.OpenContext())
+        {
+            trail.AuditEntries.AddRange(AnnulmentTrail().Select(a => new AuditEntry(World.Clock.Now, a, World.AuthorA.Id, null, nameof(Document), id.ToString(), null, null)));
+            await trail.SaveChangesAsync(Token);
+        }
+
         var history = (await Member(World.AuthorA).SendAsync(new GetDocumentHistoryQuery(id))).Ok().Events.Select(static e => e.Type).ToList();
         Assert.Contains(DocumentHistoryEventType.AnnulmentStarted, history);
         Assert.Contains(DocumentHistoryEventType.Annulled, history);

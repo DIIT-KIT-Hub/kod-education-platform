@@ -31,6 +31,11 @@ internal sealed partial class LibreOfficeConverter(IOptions<ConversionOptions> o
     private const int MessageLength = 500;
 
     /// <summary>
+    /// How many times the folder of a run is deleted before it is left to the next start.
+    /// </summary>
+    private const int DeleteAttempts = 10;
+
+    /// <summary>
     /// How old a folder a stopped server left behind must be to be deleted: a younger one may be another server's.
     /// </summary>
     private static readonly TimeSpan StaleAge = TimeSpan.FromHours(1);
@@ -39,6 +44,11 @@ internal sealed partial class LibreOfficeConverter(IOptions<ConversionOptions> o
     /// How often the size of the result is looked at.
     /// </summary>
     private static readonly TimeSpan WatchPeriod = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>
+    /// How long a refused deletion of a run's folder waits before the next one.
+    /// </summary>
+    private static readonly TimeSpan DeletePause = TimeSpan.FromMilliseconds(200);
 
     /// <summary>
     /// The only variables of the server's environment the program gets: the others may hold secrets.
@@ -104,7 +114,7 @@ internal sealed partial class LibreOfficeConverter(IOptions<ConversionOptions> o
         }
         finally
         {
-            Delete(folder);
+            await DeleteRunAsync(folder);
         }
     }
 
@@ -130,7 +140,7 @@ internal sealed partial class LibreOfficeConverter(IOptions<ConversionOptions> o
         {
             if (folder is not null)
             {
-                Delete(folder);
+                await DeleteRunAsync(folder);
             }
         }
     }
@@ -389,7 +399,38 @@ internal sealed partial class LibreOfficeConverter(IOptions<ConversionOptions> o
     }
 
     /// <summary>
-    /// Deletes the folder of a run; one that stays is deleted by the next start.
+    /// Deletes the folder of a run that has just ended. The system may hold the folder of a program for a moment after it
+    /// is gone (Windows, a scanner reading what it wrote), so a refusal is tried again for a couple of seconds: a document
+    /// must not lie there until the next start. Never cancelled with the request.
+    /// </summary>
+    /// <param name="folder">The path to delete.</param>
+    /// <returns>A task.</returns>
+    private async Task DeleteRunAsync(string folder)
+    {
+        for (var attempt = 1; attempt < DeleteAttempts; attempt++)
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+                return;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Tried again below.
+            }
+
+            await Task.Delay(DeletePause, CancellationToken.None);
+        }
+
+        Delete(folder);
+    }
+
+    /// <summary>
+    /// Deletes a folder of a run; one that stays is deleted by the next start.
     /// </summary>
     /// <param name="folder">The path to delete.</param>
     private void Delete(string folder)

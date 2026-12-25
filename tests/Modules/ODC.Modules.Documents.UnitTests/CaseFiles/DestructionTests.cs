@@ -209,8 +209,13 @@ public sealed class DestructionTests(PostgresDatabase database) : CaseFileTestBa
         var line = Assert.Single((await Member(Keeper).SendAsync(new GetCaseInventoryQuery(caseFile, new PageRequest()))).Ok().Items);
         Assert.Equal((null, "Наказ про відпустки", FirstAct), (line.DocumentId, line.Title, line.ActName));
         Assert.NotNull(line.FileSha256);
-        var links = (await Member(World.AuthorA).SendAsync(new ListDocumentLinksQuery(left))).Ok();
-        Assert.Equal((destroyed, FirstAct), (Assert.Single(links.Destroyed).Id, links.Destroyed[0].ActName));
+
+        // Nobody is on the route of a destroyed document any more: only whoever sees the unit's documents is told of it.
+        var links = (await Member(Keeper).SendAsync(new ListDocumentLinksQuery(left))).Ok();
+        var kept = Assert.Single(links.Destroyed);
+        Assert.Equal(("Наказ про відпустки", FirstAct, DocumentLinkKind.Related, false), (kept.Title, kept.ActName, kept.Kind, kept.IsIncoming));
+        Assert.NotEqual(destroyed, kept.Id);
+        Assert.Empty((await Member(World.AuthorA).SendAsync(new ListDocumentLinksQuery(left))).Ok().Destroyed);
         Assert.Contains(AuditActions.CaseFileDestroyed, World.Audit.Actions());
         Assert.Contains(AuditActions.DestructionActExecuted, World.Audit.Actions());
 

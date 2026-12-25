@@ -108,7 +108,7 @@ internal sealed class RegisterIncomingDocumentHandler(
         var filled = await DomainErrors.RunGuardedAsync(() =>
         {
             _ = DocumentFields.Read(type.Value.Fields, request.Fields);
-            _ = DocumentTag.Read(request.Tags);
+            _ = DocumentTag.Read(request.Tags ?? []);
             return Task.FromResult(Result.Success());
         });
         if (!filled.IsSuccess)
@@ -164,7 +164,7 @@ internal sealed class RegisterIncomingDocumentHandler(
     {
         var document = new Document(null, request.Title, null, type.Id, author, request.OrganizationUnitId, file);
         document.MarkIncoming();
-        document.FillIn(DocumentFields.Read(type.Fields, request.Fields), request.Tags);
+        document.FillIn(DocumentFields.Read(type.Fields, request.Fields), request.Tags ?? []);
         document.SetCounterparties(facts.CorrespondentId is { } correspondent ? [correspondent] : []);
         var format = SignatureChain.DefaultFormat(file.IsPdf, international: false);
         document.SetSignatureProfile(format, SignatureChain.DefaultPackaging, SignatureChain.DefaultLevelOf(format), international: false);

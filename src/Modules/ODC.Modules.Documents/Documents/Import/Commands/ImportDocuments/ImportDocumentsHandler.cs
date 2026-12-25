@@ -120,19 +120,20 @@ internal sealed class ImportDocumentsHandler(
     /// <returns>The documents, or why the pairing is refused.</returns>
     private static Result<List<ImportItemInputDto>> ReadItems(ImportDocumentsCommand request)
     {
-        if (request.Items.Count == 0)
+        var items = request.Items ?? [];
+        if (items.Count == 0)
         {
             var pairs = ImportPairing.Pair(request.Files.Select(static f => Path.GetFileName(f.FileName)).ToList());
             return pairs.ConvertAll(static p => new ImportItemInputDto { File = p.Signed, Original = p.Original });
         }
 
-        var places = request.Items.SelectMany(static i => new[] { i.File, i.Original }).OfType<int>().ToList();
+        var places = items.SelectMany(static i => new[] { i.File, i.Original }).OfType<int>().ToList();
         if (places.Exists(p => p < 0 || p >= request.Files.Count) || places.Distinct().Count() != places.Count)
         {
             return Error.Validation(Texts.T("Кожен файл може належати лише одному документу. Перевірте пари файлів."), "import_pairing");
         }
 
-        return request.Items.ToList();
+        return items.ToList();
     }
 
     /// <summary>

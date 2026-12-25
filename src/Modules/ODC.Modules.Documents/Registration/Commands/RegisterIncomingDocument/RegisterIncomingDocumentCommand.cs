@@ -17,7 +17,7 @@ namespace ODC.Modules.Documents.Registration.Commands.RegisterIncomingDocument;
 /// <param name="JournalId">The journal.</param>
 /// <param name="Facts">What the registrar writes of it.</param>
 /// <param name="Fields">The values of the type's own fields.</param>
-/// <param name="Tags">The tags.</param>
+/// <param name="Tags">The tags; a form without any binds no list at all.</param>
 /// <param name="File">The file.</param>
 [RequirePermission(Permissions.Documents.Register)]
 public sealed record RegisterIncomingDocumentCommand(
@@ -27,5 +27,5 @@ public sealed record RegisterIncomingDocumentCommand(
     Guid JournalId,
     RegistrationFacts Facts,
     IReadOnlyList<DocumentFieldInput> Fields,
-    IReadOnlyList<string> Tags,
+    IReadOnlyList<string>? Tags,
     FileUpload File) : ICommand<Result<Guid>>;

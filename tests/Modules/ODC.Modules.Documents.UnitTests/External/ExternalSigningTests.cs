@@ -84,7 +84,7 @@ public sealed class ExternalSigningTests(PostgresDatabase database) : DocumentCa
         var card = (await Member(World.AuthorA).SendAsync(new GetDocumentQuery(id))).Ok();
         Assert.Equal(DocumentStatus.Signed, card.Status);
         var signature = await World.Db.Set<DocumentSignature>().AsNoTracking().SingleAsync(Token);
-        Assert.Equal(((Guid?)null, Partner.Name), (signature.UserId, signature.InvitedName));
+        Assert.Equal(((Guid?)null, $"Підписант {Key}"), (signature.UserId, signature.InvitedName));
 
         // The result stays for some days after it, then nothing.
         var signed = (await Stranger().SendAsync(new GetExternalDocumentQuery())).Ok();

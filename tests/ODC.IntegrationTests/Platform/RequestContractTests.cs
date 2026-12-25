@@ -57,7 +57,7 @@ public sealed class RequestContractTests(OdcApplication app)
             await director.SendFormAsync(HttpMethod.Post, "/api/v1/documents", document, UploadedFile.Text("file", "a.txt", "a")),
             "Поле «Вид документа» є обов'язковим.");
         await RefusedAsync(
-            await director.SendFormAsync(HttpMethod.Put, $"/api/v1/documents/{nowhere}", [.. document, ("Kind", "Order"), ("Stages[0].Participants[0].UserId", nowhere.ToString())], UploadedFile.Text("file", "a.txt", "a")),
+            await director.SendFormAsync(HttpMethod.Put, $"/api/v1/documents/{nowhere}", [.. document, ("TypeId", nowhere.ToString()), ("Stages[0].Participants[0].UserId", nowhere.ToString())], UploadedFile.Text("file", "a.txt", "a")),
             "Поле «Роль учасника» є обов'язковим.");
         await RefusedAsync(await director.PutAsync($"/api/v1/documents/{nowhere}/status", new { }), "Поле «Статус» є обов'язковим.");
         await RefusedAsync(await admin.PostAsync("/api/v1/news", new { title = "а", summary = "б", body = "<p>в</p>", publish = false }), "Поле «Категорія» є обов'язковим.");
