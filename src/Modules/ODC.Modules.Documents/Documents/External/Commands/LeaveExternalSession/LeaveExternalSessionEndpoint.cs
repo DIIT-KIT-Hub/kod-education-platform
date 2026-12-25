@@ -16,12 +16,11 @@ internal sealed class LeaveExternalSessionEndpoint : IEndpoint
     /// <summary>
     /// Removes the cookie.
     /// </summary>
-    /// <param name="sessions">Removes it.</param>
     /// <param name="context">The request.</param>
     /// <returns>Nothing.</returns>
-    private static NoContent Handle(ExternalSessions sessions, HttpContext context)
+    private static NoContent Handle(HttpContext context)
     {
-        sessions.Delete(context);
+        ExternalSessions.Delete(context);
         return TypedResults.NoContent();
     }
 }

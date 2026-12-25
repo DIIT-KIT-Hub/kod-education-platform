@@ -72,8 +72,8 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
                     : d.InvitedSigners.Count(static i => i.Status == SignerStatus.Signed) + d.Signers.Count(s => (s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged)
                         && !all.Any(a => a.PackageId == d.Id && a.Signers.Any(o => o.UserId == s.UserId && o.Status == SignerStatus.Pending))),
                 withheld.Contains(d.Id)
-                    ? d.SentVersion!.Signers.Count(static s => s.Role != ParticipantRole.Inform && s.Status != SignerStatus.Superseded) + d.SentVersion.InvitedSigners.Count()
-                    : d.Signers.Count(static s => s.Role != ParticipantRole.Inform && s.Status != SignerStatus.Superseded) + d.InvitedSigners.Count(),
+                    ? d.SentVersion!.Signers.Count(static s => s.Role != ParticipantRole.Inform && s.Status != SignerStatus.Superseded) + d.SentVersion.InvitedSigners.Count
+                    : d.Signers.Count(static s => s.Role != ParticipantRole.Inform && s.Status != SignerStatus.Superseded) + d.InvitedSigners.Count,
                 awaited
                     .Where(s => d.PackageId == null && (s.DocumentId == d.Id || all.Any(a => a.Id == s.DocumentId && a.PackageId == d.Id)))
                     .OrderBy(s => s.UserId == me ? 0 : 1)

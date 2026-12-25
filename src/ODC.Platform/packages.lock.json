@@ -24,6 +24,12 @@
           "SixLabors.Fonts": "[1.0.0, 3.0.0)"
         }
       },
+      "DnsClient": {
+        "type": "Direct",
+        "requested": "[1.8.0, )",
+        "resolved": "1.8.0",
+        "contentHash": "RRwtaCXkXWsx0mmsReGDqCbRLtItfUbkRJlet1FpdciVhyMGKcPd57T1+8Jki9ojHlq9fntVhXQroOOgRak8DQ=="
+      },
       "EFCore.NamingConventions": {
         "type": "Direct",
         "requested": "[11.0.0, )",

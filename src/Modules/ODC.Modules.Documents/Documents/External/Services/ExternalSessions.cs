@@ -61,6 +61,17 @@ internal sealed class ExternalSessions(IDataProtectionProvider dataProtection, T
     public static ExternalSession? Of(HttpContext? context) => context?.Items[SessionItem] as ExternalSession;
 
     /// <summary>
+    /// Ends the visit in this browser.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    public static void Delete(HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        context.Items[WrittenItem] = true;
+        context.Response.Cookies.Delete(CookieName, Attributes(null));
+    }
+
+    /// <summary>
     /// Begins a visit.
     /// </summary>
     /// <param name="organizationId">The organization that invited.</param>
@@ -119,17 +130,6 @@ internal sealed class ExternalSessions(IDataProtectionProvider dataProtection, T
         ArgumentNullException.ThrowIfNull(context);
         context.Items[WrittenItem] = true;
         context.Response.Cookies.Append(CookieName, _protector.Protect(JsonSerializer.Serialize(session)), Attributes(IdleLifetime));
-    }
-
-    /// <summary>
-    /// Ends the visit in this browser.
-    /// </summary>
-    /// <param name="context">The request.</param>
-    public void Delete(HttpContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        context.Items[WrittenItem] = true;
-        context.Response.Cookies.Delete(CookieName, Attributes(null));
     }
 
     /// <summary>

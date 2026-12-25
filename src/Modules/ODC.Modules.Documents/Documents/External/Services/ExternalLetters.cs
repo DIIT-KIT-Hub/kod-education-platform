@@ -25,30 +25,30 @@ internal static class ExternalLetters
     /// <param name="code">The code.</param>
     /// <param name="organization">The name of the organization.</param>
     /// <param name="sender">The name of the author.</param>
-    /// <param name="number">The registration number of the document.</param>
+    /// <param name="number">The registration number of the document, if it has one yet.</param>
     /// <param name="expiresAt">When the invitation ends.</param>
     /// <param name="siteUrl">The address of the cabinet.</param>
     /// <returns>The letter.</returns>
-    public static EmailMessage Invitation(InvitedSigner signer, InvitationCode code, string organization, string sender, string number, DateTimeOffset expiresAt, string siteUrl)
+    public static EmailMessage Invitation(InvitedSigner signer, InvitationCode code, string organization, string sender, string? number, DateTimeOffset expiresAt, string siteUrl)
         => EmailLayout.InLanguage(null, () =>
         {
             var page = siteUrl.TrimEnd('/') + PagePath;
             var end = TimeZoneInfo.ConvertTime(expiresAt, KyivTime.Zone).ToString("dd.MM.yyyy HH:mm", CultureInfo.CurrentCulture);
+
+            // The code stands after «#», so that no server, proxy or log on the way ever gets it.
             return EmailLayout.Render(signer.Email, signer.Name, EmailPriority.Invitation, new EmailContent(
-                Texts.T("Запрошення підписати документ {0}", number),
+                number is null ? Texts.T("Запрошення підписати документ") : Texts.T("Запрошення підписати документ {0}", number),
                 Texts.T("Запрошення підписати"),
                 Texts.T("Вас просять підписати документ"),
                 Texts.T("Не переходьте за посиланнями з листів: відкрийте {0} у браузері самі та введіть код. Спершу кабінет перевірить Ваш ключ електронного підпису і лише потім покаже документ.", page),
                 [
                     KeyValuePair.Create(Texts.T("Організація"), organization),
                     KeyValuePair.Create(Texts.T("Надіслав документ"), sender),
-                    KeyValuePair.Create(Texts.T("Номер документа"), number),
+                    .. number is null ? Array.Empty<KeyValuePair<string, string>>() : [KeyValuePair.Create(Texts.T("Номер документа"), number)],
                     KeyValuePair.Create(Texts.T("Запрошення діє до"), end),
                 ],
                 null,
                 Texts.T("Відкрити сторінку підписання"),
-
-                // After «#», so that no server, proxy or log on the way ever gets the code.
                 $"{page}#{code}",
                 Texts.T("Кабінет ніколи не просить надіслати пароль або файл ключа листом. Якщо Ви не чекали цього запрошення, просто не відповідайте на нього."),
                 code.ToString()));

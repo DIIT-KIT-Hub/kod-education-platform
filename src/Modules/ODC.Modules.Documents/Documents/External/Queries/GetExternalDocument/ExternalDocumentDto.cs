@@ -9,7 +9,7 @@ namespace ODC.Modules.Documents.Documents.External.Queries.GetExternalDocument;
 /// <param name="Organization">The organization that asks for the signature.</param>
 /// <param name="AuthorName">Who sent the document.</param>
 /// <param name="SignerName">The invited person, as the author named them.</param>
-/// <param name="RegistrationNumber">The registration number.</param>
+/// <param name="RegistrationNumber">The registration number, if the document has one yet.</param>
 /// <param name="Title">The title.</param>
 /// <param name="SentAt">When it was sent.</param>
 /// <param name="FileName">The name of the file.</param>
@@ -26,7 +26,7 @@ public sealed record ExternalDocumentDto(
     string Organization,
     string AuthorName,
     string SignerName,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     DateTimeOffset? SentAt,
     string FileName,
