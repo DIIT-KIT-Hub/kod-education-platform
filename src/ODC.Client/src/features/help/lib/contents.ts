@@ -240,6 +240,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["counterparties.manage"],
             },
             {
+                id: "documents-contracts",
+                title: msg({ message: "Реєстр договорів", context: "help" }),
+                summary: msg({ message: "Як вести умови договорів, стежити за строками й переносити зміни з додаткових угод.", context: "help" }),
+                permissions: ["documents.view"],
+            },
+            {
                 id: "documents-annexes",
                 title: msg({ message: "Документ із додатками", context: "help" }),
                 summary: msg({ message: "Як додати до документа інші файли й підписати їх усі за один раз.", context: "help" }),

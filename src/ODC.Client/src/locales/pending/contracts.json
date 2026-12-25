@@ -728,5 +728,15 @@
         "uk": "без ПДВ",
         "en": "excluding VAT",
         "context": "contract"
+    },
+    {
+        "uk": "Реєстр договорів",
+        "en": "Register of contracts",
+        "context": "help"
+    },
+    {
+        "uk": "Як вести умови договорів, стежити за строками й переносити зміни з додаткових угод.",
+        "en": "How to keep contract terms, follow their dates and carry over the changes of supplementary agreements.",
+        "context": "help"
     }
 ]
