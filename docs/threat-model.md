@@ -23,6 +23,11 @@ Worker; the server verifies every signature it stores.
 | Documents, signatures, annulled signatures, the signing tool's kept files | integrity and confidentiality of an organization's records; non-repudiation |
 | Around a document: comments, who opened or downloaded it, its history, exports of the register | they tell of people's work and of what was said before a decision; an export leaves the cabinet as a file |
 | Verification codes of printed copies (`document_verification_codes`) | whoever holds one learns, without a sign-in, the document's number, state and signers' names; kept as a SHA-256 and encrypted with Data Protection |
+| Invitations to sign without an account (`external_invitations`, `external_proofs`) | the e-mailed code is a bearer secret (kept as a SHA-256; encrypted only until the letter is queued); the proof holds the statement, the signature and the certificate of a person outside the cabinet, with their name, address and numbers |
+| The texts of documents extracted for the search (`document_texts`) | up to 1 MB of every file, unencrypted in the organization's database, while the files themselves are encrypted at rest |
+| Counterparties and their contacts; the terms of contracts | business contacts, personal data (taxpayer numbers, masked in the audit trail and for everybody without `counterparties.manage`) and amounts |
+| Cases, acts of destruction, legal holds, records of destroyed documents | what may be destroyed, by whose decision, and the proof of what was |
+| Secrets of identity providers, the bot's token, the VAPID key, the S3 access key, the Redis password | the first signs the cabinet in to a provider; the bot's writes to the connected chats; the VAPID key's loss ends every browser's subscription; the S3 key deletes or withholds the files, as ciphertext |
 | Accounts: password hashes, authenticator keys, recovery codes, passkeys (public keys only), refresh token families | taking over an account |
 | Personal API keys (`api_keys`; the secret itself is only with its owner's program) | whoever holds one reads and changes documents in its owner's name, without a second factor, until it ends |
 | Webhook signing secrets and the addresses of the receivers (`webhook_subscriptions`) | a secret forges events for the receiving system; an address may carry a token of that system |
@@ -45,9 +50,17 @@ Worker; the server verifies every signature it stores.
 - **Anonymous visitor** — reaches only the sign-in, the activation, the choice of the language, the client's page and files, the
   health words, the address of the browsers' CSP reports (`/csp-reports`), the unsubscribe link of an e-mail
   (`/api/v1/notifications/unsubscribe`, with its token) and the verification of a printed copy (`/verify`,
-  `GET /api/v1/verification/{code}`, with its code).
+  `GET /api/v1/verification/{code}`, with its code), the names of the enabled identity providers with the start and the
+  callback of a sign-in through one (`/api/v1/auth/sso`), and the page `/about-emails`.
 - **A program with an API key** — acts as the key's owner in one organization, at the addresses of `ApiKeySurface`, with the
   key's scopes of what the owner may do there at that moment.
+- **An invited signer** — a person without an account whom an author put on a route: a visit of its own authentication scheme,
+  opened by the e-mailed code on `/sign`, without permissions, for the addresses of `ExternalSurface` and one document alone,
+  which opens only after a proof with the key the author described.
+- **An AI assistant** — a program with an API key of the scope `mcp.read`: it reads through `/api/v1/mcp` and passes what it
+  read to its provider.
+- **An identity provider of an organization** — a server outside the cabinet chosen by a platform administrator, whose word
+  replaces the password (never the second factor) for the addresses of its domains.
 - **A webhook's receiver** — another organization's system: it gets identifiers, numbers and states of documents and may answer
   anything.
 - **Member** — a person with positions in an organization; acts there with the permissions of their positions.
@@ -64,7 +77,7 @@ Worker; the server verifies every signature it stores.
   not belong to is audited twice.
 - **Operator** — runs the server, PostgreSQL and the operator commands (`migrate`, `backup`, `restore`,
   `rotate-passwords`, `rotate-file-key`, `trust-list`, `audit-archive`, `audit-verify`, `outbox`, `email`, `platform-key`,
-  `grant-administrator`, `anonymize-account`); holds the production secrets.
+  `grant-administrator`, `anonymize-account`, `storage`); holds the production secrets.
 - **External attacker** — on the network, with a malicious page in the same browser, or with a stolen password.
 - **Malicious insider** — a legitimate user of one organization who tries to reach another one or more rights.
 
@@ -83,6 +96,9 @@ Worker; the server verifies every signature it stores.
    │                                                        SMTP server ◀── e-mail outbox (encrypted rows)
    │ ODC.Web itself also calls out: the providers' OCSP / CRL servers (public IPs), the publisher of the trust list,
    │   Have I Been Pwned (five characters of a hash), the webhooks' receivers (addresses typed by people: https, public IPs)
+   │   the identity providers of organizations and the browsers' push services (public IPs), Telegram
+   │ The operator's own services, when configured (private addresses expected): clamd (no TLS, no sign-in: loopback or a
+   │   closed network), Redis between the servers (TLS), an S3 storage (https; ciphertext alone), LibreOffice (a process)
  Operator commands (owner roles, pg_dump/pg_restore, backups encrypted with the organization's key,
    the platform's for the Data Protection certificate)
  OpenTelemetry collector ◀── OTLP (traces, metrics, logs; only when OTEL_EXPORTER_OTLP_ENDPOINT is set)
@@ -146,6 +162,15 @@ Worker; the server verifies every signature it stores.
 | Somebody changes or tries an account's ways in and its owner does not notice (audit AUTH-03) | the owner is e-mailed in the save of the change: password, authenticator, recovery codes made or used, passkeys; the right password with a wrong code in an unknown browser at once, at most once a day | `AccountSettingsTests`, `SignInSessionTests` |
 | Recovery codes read from a copy of the database, even with the Data Protection keys (audit AUTH-09) | only salted hashes of 65-bit codes are kept; the first code used of a set of an earlier version replaces the rest by hashes | `IdentitySecurityTests` |
 
+#### Sign-in through an organization's identity provider
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| A hostile or broken-into provider signs in as anybody of its domains | the cabinet's second factor stays; nobody with `administration.all` in any organization is let in; a domain belongs to one provider, named by a platform administrator; the owner is e-mailed about a new link. **Residual**: a person without an authenticator yet is protected by the provider alone | `SsoTests` |
+| A forged or replayed answer, sign-in CSRF, a code injected, providers mixed up | `state` and `nonce` bound to the browser by an encrypted cookie used once, PKCE, `iss` of the answer checked | `SsoTests` |
+| A forged token | [JWT-CONFORMANCE.md](JWT-CONFORMANCE.md), "Кабінет як сторона, що довіряє провайдеру" | `SsoTokenTests` |
+| The cabinet used to reach inner servers through a provider's addresses | https and public addresses only, ports 443 and 8443, no redirects or proxy, limits of time and size | — |
+| An account prepared with another person's address | only an address its owner proved in the cabinet is linked; the token must say `email_verified` | `SsoTests` |
 ### Authorization
 
 | Threat | Mitigation | Kept by |
@@ -165,6 +190,10 @@ Worker; the server verifies every signature it stores.
 | A deadline moved unnoticed, or of another stage than the person saw | only the author or whoever manages the document, for the sending and the stage named in the request (409 `document_changed`); kept in the history with its reason, audited, told to those it concerns; a deadline decides nothing | `DocumentDeadlineTests` |
 | Two administrators create roles of one name at the same moment | unique indexes on the role's code and normalized name; the lost race answers 409 | `RoleAndAuditTests` |
 
+| A substitute, a mass replacement or a group used to act beyond one's rights | a substitute acts with their own account, key and permission, and every action names both people; whoever manages users cannot name themselves; a replacement needs `documents.manage` where a position grants it and the step-up, at most 500 documents, each audited. **Residual**: a holder of `users.manage` may point an absent colleague's documents at an accomplice (audited, shown in that person's profile) | `ModuleArchitectureTests` (step-up) |
+| Documents destroyed by one person, too early or in spite of a hold | an act by three different people, two approvals and the execution with the step-up; only a closed case whose period is over; a legal hold wins at every step; the act and a record of every document stay. **Residual**: two accounts of one person defeat the rule; an owner of the database or the storage deletes without an act | `DestructionActTests`, `DestructionTests`, `DestructionBoundaryTests` |
+| The register searched by content tells of a document or a version the person does not see | the query starts from the documents they see and joins the digest of the version shown to them; a guest does not search the texts | `DocumentTextSearchTests` |
+| A resolution, an acquaintance or a contract opens more than its document | each is one ground of `DocumentVisibility`, for the organization's own people alone, and shows the version sent; closing a round takes the access of whoever did not confirm | `ResolutionTests`, `AcquaintanceRoundTests` |
 ### Signing
 
 | Threat | Mitigation | Kept by |
@@ -197,10 +226,29 @@ Worker; the server verifies every signature it stores.
 | An earlier XAdES signature of an appended ASiC container changed in a way XML reads as the same (quotes, white space in a tag, a character reference) | the earlier signatures are compared by the SHA-256 of their markup as the files write it, decoded strictly (UTF-8, UTF-16 with its byte order mark), never re-serialized; a previous signatures file kept as it is is not read again (review R3-V03) | `XadesSignatureTests` |
 | The IIT library on the server connecting by itself to an address from input (a certificate's OCSP address, a provider's access point: SSRF from inside the library) | the library runs offline: no OCSP, no downloads, signatures verified with the store's certificates only; only a revocation check (`Signing:CheckRevocation`) puts it online for that one call, under the gate, and only when every server it would ask — the issuer's access point of the trust list and the OCSP addresses the certificate names — is a plain host name (no scheme, credentials, port or query: `IitSignatureVerifier.AccessPoint`) whose every address, resolved with a time limit, is public (`PublicAddresses`); otherwise the status is unknown and the signature is refused (review R3-V04) | `IitSignatureVerifierTests` |
 
+| Another organization's seal, or a personal key in place of a seal | the certificate must be a seal's (`QualifiedStatements.IsSeal`) and carry the ЄДРПОУ code of the document's own organization, whose change asks for the step-up; a personal certificate never passes; every use is in the journal of seal uses | `SealTests`, `SealCertificateTests` |
+| A document signed elsewhere shown as one the cabinet accepted | an import has its own verdicts, never the words of the cabinet's own check; a file whose signature does not match is refused; a certificate of an unknown authority is `Indeterminate` everywhere, the public page included; a time the file states by itself proves nothing | `DocumentImportTests`, `SignatureInspectionTests` |
+
+#### Signing without an account
+
+Off until the operator switches it on, after the mail domain was checked.
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| The letter is read or forwarded | the document opens only for a key with the numbers the author named | `ExternalSigningTests` |
+| The code is guessed | 125 bits, 30 tries per address in 10 minutes, one answer for whatever is wrong | `InvitationCodeTests`, `ExternalSigningTests` |
+| Another person's key | refused and counted: five lock the proof for an hour, twenty end the invitation; both audited. A colleague's key passes when only an ЄДРПОУ code is named: the dialog tells the author | `ExternalSigningTests` |
+| The visit reaches something else | `ExternalSurface`, no permission claims, one organization | `ExternalSurfaceTests` |
+| The cabinet mails strangers, or somebody forges its letters | limits per person and organization, three letters a day per invitation; SPF, DKIM and DMARC checked by `email domain` before the feature may be on; `/about-emails` | `ExternalSettingsTests` |
+
+**Residual**: whoever holds the code alone learns the organization, can lock the proof for an hour or end the invitation; whoever
+reads the mailbox also learns the sender and the number; a restored backup may bring an ended invitation back, which still
+opens nothing without the key; a mistake in the numbers the author typed lets the wrong key in.
 ### Events between modules (transactional outbox)
 
 Integration events (`documents.signing-progressed`, `documents.comment-posted`, `documents.deadline-due`,
-`documents.deadline-moved`, `communication.*`, `notifications.*`, `people.left-organization`,
+`documents.deadline-moved`, `documents.task-taken`, `documents.step-unfilled`, `documents.registered`,
+`documents.acquaintance-*`, `documents.resolution-*`, `documents.contract-*`, `communication.*`, `notifications.*`, `people.left-organization`,
 `organizations.guests-admitted`) are rows of `outbox_messages` in the database the change was saved to (the master or
 the organization's), delivered by the request and, for what is left, by `OutboxDispatcher`.
 
@@ -224,6 +272,10 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | A photo of a chat or request opens from the browser's cache after the access ended | `private, no-cache` with an entity tag: every showing asks the server, which checks the access before it answers 304 | `ChatTests`, `TicketTests` |
 | A reaction's changes escape the audit | every save of a reaction is audited as the system, naming the event | `OutboxTests`, `AuditChangesTests` |
 
+| A push service or Telegram learns what it carries | a push message is encrypted for its browser (RFC 8291) and names an item as an e-mail does; a Telegram message holds a general kind of event and a button, never a title, number, organization or name. **Residual**: both learn when a person is notified and may delay or drop messages | `PushCryptographyTests`, `TelegramTests` |
+| A browser names an address the server then calls (SSRF) | hosts of `Notifications:Push:AllowedHosts` over https, public addresses only, no redirects, checked again before every message | `PushDeliveryTests` |
+| Somebody else opens a personal link to the bot, or the bot's token is stolen | a link lives 10 minutes, works once and only under the same security stamp, the owner is e-mailed; the token writes to the chats and gives no way into the cabinet | `TelegramTests` |
+| The live messages read or forged on the way between the servers | Redis on another machine needs TLS (the start refuses otherwise), a password and a closed network; nothing is stored there. **Residual**: whoever may subscribe reads the live chats | `BackplaneTests` |
 ### Webhooks (events that leave the server)
 
 | Threat | Mitigation | Kept by |
@@ -234,7 +286,15 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | A slow or dead receiver holds the server or the outbox | the outbox only queues rows; the sender has a 10 s deadline for an attempt, few at once, growing pauses, ten attempts, and switches the webhook off after `DisableAfterFailures` in a row or a 410 | `WebhookTests`, `WebhookDomainTests` |
 | The secret or a token in the address read from the database or the trail | the secret encrypted with Data Protection and shown once; the address masked in the audit trail, only the host in its details and in the log. The address itself stands in the organization's database as plain text | `WebhookTests` |
 
-### Files, images and input
+### AI assistants (MCP)
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| A title or a name holds an instruction for the assistant (prompt injection) | every tool only reads; the server tells the client that all texts are untrusted data; descriptions, comments and reasons are not returned. **Residual**: an assistant with other tools may be talked into sending what it read elsewhere; that is the client's to prevent | `McpServerTests` |
+| A page of another site calls the address | the cookies are never read there, a foreign `Origin` is refused | `McpTests`, `McpAddressTests` |
+| A key made for another purpose is given to an assistant | the scope `mcp.read`, chosen apart; without it 403 | `McpTests` |
+| An assistant walks the whole register | 50 rows, 200 KB, 120 requests a minute per key, the tools called are in the audit trail. **Residual**: within these limits it reads all its owner sees | `McpServerTests`, `McpTests` |
+| Documents' facts reach the provider of the assistant | the owner chooses it knowingly: the scope and the manual say so. **Residual**: an organization forbids it by not giving `integrations.use` | — |
 ### Files, images and input
 
 | Threat | Mitigation | Kept by |
@@ -247,6 +307,12 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | CSV formula injection | every field quoted; a formula sign neutralized at the start of a value and after any separator inside it, so a program that splits by another separator finds none; the export of the register does the same, and its workbook holds text cells only | `UserSpreadsheetTests`, `DocumentRegisterTests` |
 | Files read from the disk directly | private files outside `wwwroot`, encrypted per organization (AES-256-GCM, a key per file by HKDF bound to its storage key) | `FileStorageTests` |
 
+| An uploaded file carries malware for whoever downloads it | with `Storage:Antivirus` every upload is scanned by clamd before it is stored, and one that is not scanned is refused by default; the allow-list, the content signatures and the downloads stay | `UploadScanTests`, `DocumentMalwareTests`, `AttachmentMalwareTests`, `ImportMalwareTests`, `PhotoMalwareTests` |
+| A stranger answers for clamd or reads the files on the way | the protocol protects nothing: loopback or a closed network only (the operator's) | — |
+| A broken or hostile scanner holds the uploads or fills the memory | one deadline per scan, a bounded lane, chunks of 64 KB, an answer of at most 1 KB, its text cut and cleaned before the log | `ClamAvScannerTests` |
+| A hostile template exploits the converter (LibreOffice) | templates only from `documents.types`; a folder and a profile per conversion, a deadline, few at once; the isolation is the operator's wrapper (docs/DEPLOYMENT.md) | — |
+| A hostile file exhausts the text extraction | XML without DTD, limits of unpacked size, the bounded PDF reader, two files at once per server; a failure is a state of that file | — |
+| The object storage is read, changed or emptied by whoever holds its key | every object is encrypted with AES-256-GCM bound to its name before it leaves the server. **Residual**: sizes, times and identifiers show, files may be deleted or withheld, and an older ciphertext of the same name put back | `BlobStoreTests` |
 ### Operations
 
 | Threat | Mitigation | Kept by |
@@ -270,6 +336,8 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | A release somebody changed: a poisoned build machine, a swapped file on the way to the server (audit OPS-01) | only GitHub builds a release, from a commit of `develop` whose CI passed, with locked packages; the build has no right to write or sign, the job that attests and publishes runs no package of the build and waits for the owner's approval; the operator verifies the attestation (workflow, tag, hosted runner) and unpacks into a folder of root the service only reads; the SBOM names every component | `.github/workflows/release.yml`, `release-gate.test.mjs`, `sbom.test.mjs`, `docs/DEPLOYMENT.md` |
 | A package of the build reads the key of the real signing samples in CI (audit OPS-11) | the job that holds the key builds nothing: it takes the built tests from the server's job. Those tests still run the packages' code (review R7-C05), so before they start the job gives up root for good: sudo and Docker are taken away and `ptrace` is closed, which keeps the runner's memory, where the key is, out of reach; the key itself is in the environment of the one step that unpacks. **Residual:** the tests can read the unpacked samples they check, and a hole of the kernel or of the runner stays one | `workflows.test.mjs` (the order of the steps and where the secret may stand) |
 
+| The container's secrets read from the host | compose keeps them as plain files, unlike systemd's encrypted credentials: the host's own protection only (docs/CONTAINERS.md) | — |
+| A backup that nobody noticed failing | scheduled backups are recorded and read back, a failed or old one degrades the readiness; only folders the schedule named itself are ever deleted. **Residual**: copying them off the machine is the operator's | `BackupServiceTests`, `BackupHealthCheckTests` |
 ## Residual risks and assumptions
 
 - After a revocation another server may answer reads for up to 5 seconds (changes are refused at once), and a live
@@ -299,8 +367,8 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
   only, and its violations are reported.
 - The rate limits live in the memory of each server, which enforces its share of the cabinet's limit
   (`RateLimitShare`); a restart forgets the counts, and the requests under way at once are limited on each server apart.
-- SignalR with several servers needs a backplane; without it a user connected to another server misses live events
-  (data stays correct through REST).
+- With several servers and no Redis (`Realtime:Redis`) a user connected to another server misses live events (data stays correct
+  through REST); every start warns.
 - The participations of guests are written through the outbox (`organizations.guests-admitted`): a crash
   between two saves delays an admission, never shows what should not be seen.
 - A reaction runs at least once per handler: a handler that fails after its own save runs again on the retry.
@@ -338,18 +406,16 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
   from, not that they are sound. The client's test runner still runs beside the decrypted signing samples (not beside
   their key). The owner's settings (`CONTRIBUTING.md`, "Repository settings": the environments, protected tags) are not
   visible to CI.
-- **No antivirus scans the uploads** (audit WEB-04, ASVS 5.0 5.4.3; accepted on 2026-12-22, before the first release). A document,
-  a chat attachment or a file of a request may carry malware for the reader's computer (a macro, a crafted Office file or
-  PDF): the cabinet does not run it, but passes it on. What mitigates it: only signed-in people upload, each file is
-  audited or shown with its author; an allow-list of extensions whose content signature must match, no executables or
-  scripts; every file is served as a download (`Content-Disposition`, `nosniff`) and never as a page of the cabinet; images
-  are encoded again; a PDF opens in the cabinet's own reader without scripts; Office marks a file from the web and blocks its
-  macros. The workplaces need an antivirus of their own. Why not now: a scanner in the process or beside it (ClamAV) parses
-  the same hostile files with native code, needs a gigabyte of memory and fresh signatures, and holds every upload hostage
-  to its availability, while nothing is deployed yet. What would change the decision: uploads by people without an account or
-  from outside organizations at large, a requirement of a customer or of the state's authorization (КСЗІ, an authorized
-  system of a public body), or one real case. Then: a scan after the upload in a queue of its own, the file unavailable
-  until it passed, a scanner isolated from the application.
+- **The malware scan is off until the operator configures clamd** (`Storage:Antivirus:Host`). Even then these pass: files with a
+  password, malware without a signature, files stored earlier, and, with `WhenUnavailable=Accept`, a file nobody scanned
+  (audited). clamd parses hostile files with native code: run it under an account of its own, without access to the cabinet's
+  files or databases. The workplaces need an antivirus of their own.
+- **A destroyed document stays in every backup made before** and in old versions of an S3 bucket until those are deleted;
+  restoring one brings it back.
+- `anonymize-account` reaches accounts only: names and addresses of invited signers, contacts of counterparties and free texts
+  of acts, holds and refusals stay.
+- An identity provider's administrator can sign in as a person of its domain up to the second factor. A person who leaves must be
+  blocked in the cabinet too: open sessions, passwords and passkeys do not depend on the provider.
 - The code of a printed copy is a bearer secret on paper: whoever sees the sheet, or an access log that keeps the path of
   `/verify/…` (the sample `deploy/nginx/odc.conf` does), reads the public page until the code is revoked. It shows no title and
   no content. A renamed organization or a changed `Email:SiteUrl` breaks the printed codes. A forged sheet can lead to a look-alike site:

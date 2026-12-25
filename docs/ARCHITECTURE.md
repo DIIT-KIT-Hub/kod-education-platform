@@ -32,7 +32,7 @@ CQRS (розділ 6), запити мають детальний журнал, 
 засів, кінцеві точки) і публічні типи платформи; те, що потрібно модулям
 чи хосту (`Catalog`, `PositionDirectory`, `MediaLibrary`, `OrganizationProvisioning`, проміжне ПЗ безпеки, обробники
 автентифікації, …), публічне. Політики обмеження частоти своїх кінцевих точок модуль додає сам (наприклад,
-`activation`, `eusign-proxy`, `user-imports`, `integration-changes`). Живі повідомлення модулі шлють через порт платформи `ILiveMessages`, який хост реалізує хабом SignalR; через `ILiveSignIns` платформа закриває з'єднання завершених входів;
+`activation`, `eusign-proxy`, `user-imports`, `integration-changes`). Живі повідомлення модулі шлють через порт платформи `ILiveMessages`, який хост реалізує хабом SignalR; через `ILiveSignIns` платформа закриває з'єднання завершених входів; між кількома серверами живі повідомлення передає Redis, якщо його налаштовано (`Realtime/BackplaneExtensions`);
 хаб типів модулів не знає (сигнал «друкує» питає контракт `GetChatMemberIdsQuery`).
 
 ## 3. Модулі
@@ -41,11 +41,11 @@ CQRS (розділ 6), запити мають детальний журнал, 
 | --- | --- | --- | --- |
 | **Organizations** | адміністрування організацій: список, картка, призупинення, відновлення, видалення, ротація паролів | master | `IOrganizationContent` (лічильники вмісту; реалізують Documents і Communication) |
 | **People** | структура (підрозділи, типи), користувачі (+ імпорт і експорт), ролі, каталог дозволів, журнал аудиту, `UserDirectory` | master + org | `ListUnitOptionsQuery` (дерево підрозділів для фільтрів; поки що ним користуються лише кінцеві точки People); піднімає подію платформи `people.left-organization` (`LeftOrganization` у `ODC.Platform/Shared/Domain`) |
-| **Identity** | вхід, 2FA, активація (`ActivationChallenge`, `ActivationCleanupService`), мова, сесії, ключі доступу, повторне підтвердження (step-up), профіль, фото, коди відновлення, кольори інтерфейсу | master | — (поточний користувач — платформа; `Identity.Contracts` порожній, доки іншим щось не знадобиться) |
-| **Documents** | документи, їхні види з власними полями й нумерацією, теги, зв'язки, маршрути з етапами й ролями та збережені маршрути, строки етапів із нагадуваннями й огляд виконання, протокол і публічна перевірка паперових копій, реєстр із фільтрами й вивантаженням, історія, перегляди й коментарі документа, перевірка підписів (`DocumentSignatureVerifier`, IIT), підписані файли інструмента підпису (з квотами), проксі EUSign, список довіри, підтвердження РНОКПП, головна сторінка | org + master (підтвердження списку довіри й РНОКПП) | `IDocumentFacts`, `ITrustListApproval` (список довіри, що чекає рішення; ним користується команда оператора `trust-list` хоста), події `documents.signing-progressed`, `documents.comment-posted`, `documents.deadline-due` і `documents.deadline-moved` |
+| **Identity** | вхід, 2FA, активація (`ActivationChallenge`, `ActivationCleanupService`), мова, сесії, ключі доступу, повторне підтвердження (step-up), вхід через провайдера OpenID Connect організації (`Auth/Sso`: замінює пароль, не другий фактор), профіль, фото, коди відновлення, кольори інтерфейсу | master | — (поточний користувач — платформа; `Identity.Contracts` порожній, доки іншим щось не знадобиться) |
+| **Documents** | документи, їхні види з власними полями й нумерацією, теги, зв'язки, маршрути з етапами й ролями та збережені маршрути, строки етапів із нагадуваннями й огляд виконання, протокол і публічна перевірка паперових копій, реєстр із фільтрами й вивантаженням, історія, перегляди й коментарі документа, додатки (`Packages`), реєстрація в журналах (`Registration`), пошук у текстах файлів (`Search`), шаблони й тексти, з яких сервер робить файл (`Templates`, `Composition`), готові набори видів (`Packs`), контрагенти й договори, імпорт документів, підписаних деінде, підписання за запрошенням без облікового запису (`External`), печатка організації (`Seals`), заступники, групи й заміна учасника, ознайомлення працівників, резолюції, справи зі строками зберігання та знищенням, перевірка підписів (`DocumentSignatureVerifier`, IIT), підписані файли інструмента підпису (з квотами), проксі EUSign, список довіри, підтвердження РНОКПП, головна сторінка | org + master (підтвердження списку довіри й РНОКПП) | `IDocumentFacts`, `IRouteFacts`, `IAcquaintanceFacts`, `IResolutionFacts`, `IContractFacts`, `IDocumentReader` (запити модуля від імені власника ключа: MCP), `ITrustListApproval` (список довіри, що чекає рішення; ним користується команда оператора `trust-list` хоста), події `documents.signing-progressed`, `documents.comment-posted`, `documents.deadline-due`, `documents.deadline-moved`, `documents.task-taken`, `documents.step-unfilled`, `documents.registered`, `documents.acquaintance-*`, `documents.resolution-*`, `documents.contract-*` |
 | **Communication** | чати (+ `ChatOffboarding`), новини (+ обговорення, `NewsSeed`), звернення (+ `TicketMail`), зображення новин | org (чати) + master (новини, звернення) | `ICommunicationFacts` (чати), `INewsFacts`, `ITicketFacts`, `ListNewsQuery`, `GetChatMemberIdsQuery`, події `communication.*` |
-| **Notifications** | сповіщення, реакції на події, `Notifier`, `NotificationInbox`, живі повідомлення сповіщень; доставка поза кабінет (`Delivery`): налаштування людини, негайні листи й щоденний дайджест, відписка | org (сповіщення й черга доставки) + master (налаштування, дайджести, облік листів) | доменна подія `ItemSeen` (річ побачено), інтеграційні `ContentDeleted` і `ItemWithheld` (процитований текст стирається), `ItemDeleted` (річ видалено) |
-| **Integrations** | особисті ключі API (схема автентифікації `ApiKey`, перелік дозволених адрес) і вебхуки організації (черга доставок і відправник); [ADR 0008](adr/0008-integrations-and-api-keys.md), [INTEGRATIONS.md](INTEGRATIONS.md) | master (ключі) + org (вебхуки й доставки) | — (`Integrations.Contracts` порожній, доки іншим щось не знадобиться) |
+| **Notifications** | сповіщення, реакції на події, `Notifier`, `NotificationInbox`, живі повідомлення сповіщень; доставка поза кабінет (`Delivery`): налаштування людини, негайні листи й щоденний дайджест, відписка, сповіщення в браузері (Web Push) і Telegram | org (сповіщення й черга доставки) + master (налаштування, дайджести, облік листів і повідомлень, браузери, зв'язки з Telegram) | доменна подія `ItemSeen` (річ побачено), інтеграційні `ContentDeleted` і `ItemWithheld` (процитований текст стирається), `ItemDeleted` (річ видалено) |
+| **Integrations** | особисті ключі API (схема автентифікації `ApiKey`, перелік дозволених адрес), читання для ШІ-асистентів (`Mcp`) і вебхуки організації (черга доставок і відправник); [ADR 0008](adr/0008-integrations-and-api-keys.md), [INTEGRATIONS.md](INTEGRATIONS.md) | master (ключі) + org (вебхуки й доставки) | — (`Integrations.Contracts` порожній, доки іншим щось не знадобиться) |
 
 ```mermaid
 flowchart TB
@@ -61,8 +61,8 @@ flowchart TB
     Documents -->|ListNewsQuery| Communication
     Documents -->|ItemSeen, ItemDeleted, ItemWithheld| Notifications
     Notifications -->|ICommunicationFacts, INewsFacts, ITicketFacts| Communication
-    Notifications -->|IDocumentFacts| Documents
-    Integrations -->|IDocumentFacts| Documents
+    Notifications -->|"IDocumentFacts, IRouteFacts,<br/>IAcquaintanceFacts, IResolutionFacts,<br/>IContractFacts"| Documents
+    Integrations -->|"IDocumentFacts, IAcquaintanceFacts,<br/>IDocumentReader"| Documents
     Documents -.->|IOrganizationContent| Organizations
     Communication -.->|IOrganizationContent| Organizations
 ```
@@ -75,7 +75,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    Documents -- "documents.signing-progressed<br/>documents.comment-posted<br/>documents.deadline-*<br/>notifications.content-deleted<br/>notifications.item-deleted<br/>notifications.item-withheld" --> OB[(outbox_messages)]
+    Documents -- "documents.signing-progressed<br/>documents.comment-posted<br/>documents.deadline-*<br/>documents.task-taken<br/>documents.step-unfilled<br/>documents.registered<br/>documents.acquaintance-*<br/>documents.resolution-*<br/>documents.contract-*<br/>notifications.content-deleted<br/>notifications.item-deleted<br/>notifications.item-withheld" --> OB[(outbox_messages)]
     Communication -- "communication.chat-messages-posted<br/>communication.chat-message-edited<br/>communication.news-comment-posted<br/>communication.news-comment-edited<br/>communication.ticket-*<br/>notifications.item-deleted<br/>notifications.content-deleted" --> OB
     People -- "people.left-organization" --> OB
     DP["платформа: Departures (запуск)"] -- "people.left-organization" --> OB
@@ -84,18 +84,19 @@ flowchart LR
     D --> Notifications
     D --> TM["Communication: TicketMail,<br/>ChatOffboarding"]
     D --> SF["Documents: SignedFileOffboarding"]
-    D --> WH["Integrations: DocumentWebhooks"]
+    D --> WH["Integrations: DocumentWebhooks,<br/>AcquaintanceWebhooks"]
     D --> GA["платформа: GuestAdmission"]
 ```
 
 Хто на що реагує: `Notifications` — на `documents.signing-progressed`, `documents.comment-posted`, `documents.deadline-due`
-(нагадування фонової служби) і `documents.deadline-moved`, `communication.chat-messages-posted`,
+(нагадування фонової служби) і `documents.deadline-moved`, `documents.task-taken` (крок виконав інший), `documents.step-unfilled`,
+`documents.acquaintance-*`, `documents.resolution-*`, `documents.contract-reminder-due`, `communication.chat-messages-posted`,
 `communication.chat-message-edited`, `communication.news-comment-posted`, `communication.news-comment-edited` (цитата
 оновлюється), `communication.ticket-*` (подано, коментар, стан, виконавець) і на власні події, які
 піднімають Documents і Communication: `notifications.item-deleted` (сповіщення про видалене зникають),
 `notifications.content-deleted` і `notifications.item-withheld` (цитата стирається); `TicketMail` — на
 `communication.ticket-submitted`; `DocumentWebhooks` (Integrations: доставки вебхукам організації) — на
-`documents.signing-progressed`; `ChatOffboarding` і `SignedFileOffboarding` (строк копій підписів людини, що
+`documents.signing-progressed` і `documents.registered`, `AcquaintanceWebhooks` — на `documents.acquaintance-completed`; `ChatOffboarding` і `SignedFileOffboarding` (строк копій підписів людини, що
 пішла) — на `people.left-organization`; `GuestAdmission` — на `organizations.guests-admitted`.
 
 - **Запис.** Подія, на яку реагує інший модуль, — інтеграційна (`IIntegrationEvent` +
@@ -329,7 +330,7 @@ ODC.Modules.<Module>.Contracts/
 - брокер повідомлень (RabbitMQ, Kafka): outbox у PostgreSQL дає ту саму гарантію ([ADR 0002](adr/0002-transactional-outbox.md));
 - окрема база на кожен модуль (бази вже окремі — на організацію);
 - винесення перевірки підписів чи обробки зображень в окремі процеси;
-- кілька копій застосунку без SignalR backplane (Redis).
+- кілька копій застосунку без Redis для живих повідомлень (запуск про це попереджає; [DEPLOYMENT.md](DEPLOYMENT.md), «Кілька серверів: Redis»).
 
 ## 10. Ризики і як їх тримаємо
 
