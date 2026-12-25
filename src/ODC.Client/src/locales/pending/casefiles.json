@@ -1,0 +1,1335 @@
+[
+    {
+        "uk": "Справи",
+        "en": "Cases"
+    },
+    {
+        "uk": "Справ із минулим строком немає",
+        "en": "No cases with an expired period"
+    },
+    {
+        "uk": "Тут з'являться закриті справи, строк зберігання яких минув і які ще не внесено до акта.",
+        "en": "Closed cases whose retention period is over and which are in no act yet will appear here."
+    },
+    {
+        "uk": "{index} ({year}), {unitName}. Знищення заборонено, тому внести справу до акта не можна.",
+        "en": "{index} ({year}), {unitName}. Destruction is forbidden, so the case cannot be added to an act."
+    },
+    {
+        "uk": "{index} ({year}), {unitName}. Зберігали до {until}.",
+        "en": "{index} ({year}), {unitName}. Kept until {until}."
+    },
+    {
+        "uk": "Справи, строк зберігання яких минув",
+        "en": "Cases whose retention period is over"
+    },
+    {
+        "uk": "До одного акта можна внести не більше {most} справ.",
+        "en": "One act can hold at most {most} cases."
+    },
+    {
+        "uk": "Знищення справи заборонено",
+        "en": "Destruction of the case is forbidden"
+    },
+    {
+        "uk": "Зняти заборону на знищення?",
+        "en": "Lift the hold on destruction?"
+    },
+    {
+        "uk": "Коли заборон не залишиться, справу можна буде внести до акта про знищення.",
+        "en": "Once no holds remain, the case can be added to an act of destruction."
+    },
+    {
+        "uk": "Зняти заборону",
+        "en": "Lift the hold"
+    },
+    {
+        "uk": "Заборону на знищення знято",
+        "en": "The hold on destruction has been lifted"
+    },
+    {
+        "uk": "Не вдалося зняти заборону. Спробуйте ще раз.",
+        "en": "The hold could not be lifted. Try again."
+    },
+    {
+        "uk": "Заборона на знищення",
+        "en": "Hold on destruction"
+    },
+    {
+        "uk": "Заборонити знищення",
+        "en": "Forbid destruction"
+    },
+    {
+        "uk": "Заборон немає. Заборона потрібна, коли документи стосуються спору, перевірки або запиту.",
+        "en": "There are no holds. Place one when the documents concern a dispute, an inspection or a request."
+    },
+    {
+        "uk": "Документ {number}",
+        "en": "Document {number}"
+    },
+    {
+        "uk": "Уся справа",
+        "en": "The whole case"
+    },
+    {
+        "uk": "{who}, {when}",
+        "en": "{who}, {when}"
+    },
+    {
+        "uk": "Заборонити знищення справи?",
+        "en": "Forbid the destruction of the case?"
+    },
+    {
+        "uk": "Поки заборона діє, жодного документа справи не знищать. Причину побачать ті, хто веде справи.",
+        "en": "While the hold stands, no document of the case is destroyed. Those who keep the cases will see the reason."
+    },
+    {
+        "uk": "Знищено за актом {act}",
+        "en": "Destroyed under act {act}"
+    },
+    {
+        "uk": "Ви не маєте доступу до цього документа",
+        "en": "You do not have access to this document"
+    },
+    {
+        "uk": "№ з/п",
+        "en": "No."
+    },
+    {
+        "uk": "Зареєстровано",
+        "en": "Registered"
+    },
+    {
+        "uk": "Внутрішній опис справи",
+        "en": "Inventory of the case"
+    },
+    {
+        "uk": "У справі ще немає документів",
+        "en": "The case has no documents yet"
+    },
+    {
+        "uk": "Покладіть до неї завершений документ із його картки або кілька одразу з реєстру.",
+        "en": "Put a completed document into it from its card, or several at once from the register."
+    },
+    {
+        "uk": "Акт про знищення",
+        "en": "Act of destruction"
+    },
+    {
+        "uk": "Справа",
+        "en": "Case"
+    },
+    {
+        "uk": "Акт не знайдено",
+        "en": "Act not found"
+    },
+    {
+        "uk": "Справу не знайдено",
+        "en": "Case not found"
+    },
+    {
+        "uk": "Можливо, посилання неправильне або Ви не маєте доступу.",
+        "en": "The link may be wrong, or you do not have access."
+    },
+    {
+        "uk": "До актів",
+        "en": "To the acts"
+    },
+    {
+        "uk": "До номенклатури",
+        "en": "To the nomenclature"
+    },
+    {
+        "uk": "Розділи справ",
+        "en": "Sections of the cases"
+    },
+    {
+        "uk": "Номенклатура",
+        "en": "Nomenclature"
+    },
+    {
+        "uk": "Строк зберігання минув",
+        "en": "Retention period over"
+    },
+    {
+        "uk": "Акти про знищення",
+        "en": "Acts of destruction"
+    },
+    {
+        "uk": "Довге зберігання",
+        "en": "Long-term keeping"
+    },
+    {
+        "uk": "Не вдалося почати знищення. Спробуйте ще раз.",
+        "en": "The destruction could not be started. Try again."
+    },
+    {
+        "uk": "Знищити документи за актом?",
+        "en": "Destroy the documents of the act?"
+    },
+    {
+        "uk": "Буде знищено справ: {cases}, документів: {documents}. Файли, підписи й тексти документів видаляться назавжди. Зупинити знищення не можна.",
+        "en": "Cases to destroy: {cases}, documents: {documents}. The files, signatures and texts of the documents will be deleted for good. The destruction cannot be stopped."
+    },
+    {
+        "uk": "Введіть номер акта: {name}",
+        "en": "Type the number of the act: {name}"
+    },
+    {
+        "uk": "Номер не збігається. Введіть його так, як показано.",
+        "en": "The number does not match. Type it as shown."
+    },
+    {
+        "uk": "Знищити назавжди",
+        "en": "Destroy for good"
+    },
+    {
+        "uk": "Вкажіть причину.",
+        "en": "Enter a reason."
+    },
+    {
+        "uk": "Вкажіть індекс справи.",
+        "en": "Enter the index of the case."
+    },
+    {
+        "uk": "Вкажіть заголовок справи.",
+        "en": "Enter the title of the case."
+    },
+    {
+        "uk": "Виберіть підрозділ.",
+        "en": "Choose a unit."
+    },
+    {
+        "uk": "Вкажіть рік від {first} до {last}.",
+        "en": "Enter a year from {first} to {last}."
+    },
+    {
+        "uk": "Вкажіть від 1 до {most} років.",
+        "en": "Enter from 1 to {most} years."
+    },
+    {
+        "uk": "Справу збережено",
+        "en": "The case has been saved"
+    },
+    {
+        "uk": "Не вдалося зберегти справу. Спробуйте ще раз.",
+        "en": "The case could not be saved. Try again."
+    },
+    {
+        "uk": "Редагування справи",
+        "en": "Edit the case"
+    },
+    {
+        "uk": "Нова справа",
+        "en": "New case"
+    },
+    {
+        "uk": "Рік",
+        "en": "Year"
+    },
+    {
+        "uk": "Рік справи не змінюється.",
+        "en": "The year of a case does not change."
+    },
+    {
+        "uk": "Індекс",
+        "en": "Index"
+    },
+    {
+        "uk": "Наприклад, 01-05.",
+        "en": "For example, 01-05."
+    },
+    {
+        "uk": "Виберіть підрозділ",
+        "en": "Choose a unit"
+    },
+    {
+        "uk": "Зберігання",
+        "en": "Keeping"
+    },
+    {
+        "uk": "Скільки зберігати",
+        "en": "How long to keep it"
+    },
+    {
+        "uk": "Кількість років",
+        "en": "Number of years"
+    },
+    {
+        "uk": "Строк рахується з 1 січня року, що настає після закриття справи.",
+        "en": "The period is counted from 1 January of the year after the case is closed."
+    },
+    {
+        "uk": "Стаття переліку",
+        "en": "Article of the schedule"
+    },
+    {
+        "uk": "Підстава строку: стаття переліку документів, за яким працює організація.",
+        "en": "The grounds for the period: the article of the retention schedule your organization follows."
+    },
+    {
+        "uk": "Примітки",
+        "en": "Notes"
+    },
+    {
+        "uk": "Зберегти справу",
+        "en": "Save the case"
+    },
+    {
+        "uk": "Закрити справу?",
+        "en": "Close the case?"
+    },
+    {
+        "uk": "До закритої справи не можна додати документи, а її відомості не змінюються. Відкрити її знову не можна.",
+        "en": "No documents can be added to a closed case, and its details do not change. It cannot be opened again."
+    },
+    {
+        "uk": "Закрити справу",
+        "en": "Close the case"
+    },
+    {
+        "uk": "Справу закрито",
+        "en": "The case has been closed"
+    },
+    {
+        "uk": "Не вдалося закрити справу. Спробуйте ще раз.",
+        "en": "The case could not be closed. Try again."
+    },
+    {
+        "uk": "Позначити справу переданою до архіву?",
+        "en": "Mark the case as transferred to the archive?"
+    },
+    {
+        "uk": "Спершу завантажте архівний пакет і передайте його архіву. Документи залишаться в кабінеті, але внести справу до акта про знищення вже не можна.",
+        "en": "Download the archive package and hand it over to the archive first. The documents stay in the cabinet, but the case can no longer be added to an act of destruction."
+    },
+    {
+        "uk": "Позначити переданою",
+        "en": "Mark as transferred"
+    },
+    {
+        "uk": "Справу позначено переданою до архіву",
+        "en": "The case has been marked as transferred to the archive"
+    },
+    {
+        "uk": "Не вдалося змінити стан справи. Спробуйте ще раз.",
+        "en": "The state of the case could not be changed. Try again."
+    },
+    {
+        "uk": "Не вдалося завантажити архівний пакет. Спробуйте ще раз.",
+        "en": "The archive package could not be downloaded. Try again."
+    },
+    {
+        "uk": "Передано до архіву",
+        "en": "Transferred to the archive"
+    },
+    {
+        "uk": "Завантажити архівний пакет",
+        "en": "Download the archive package"
+    },
+    {
+        "uk": "Знищення заборонено",
+        "en": "Destruction is forbidden"
+    },
+    {
+        "uk": "Документи справи знищуються",
+        "en": "The documents of the case are being destroyed"
+    },
+    {
+        "uk": "Знищення розпочато за погодженим актом. Його не можна зупинити або скасувати.",
+        "en": "The destruction was started under an approved act. It can be neither stopped nor cancelled."
+    },
+    {
+        "uk": "Документи в реєстрі",
+        "en": "Documents in the register"
+    },
+    {
+        "uk": "Строк зберігання",
+        "en": "Retention period"
+    },
+    {
+        "uk": "Зберігати до",
+        "en": "Keep until"
+    },
+    {
+        "uk": "Закрито",
+        "en": "Closed"
+    },
+    {
+        "uk": "Знищено",
+        "en": "Destroyed"
+    },
+    {
+        "uk": "Створити номенклатуру на {to} рік?",
+        "en": "Create the nomenclature for {to}?"
+    },
+    {
+        "uk": "До неї перейдуть відкриті справи {from} року, які Ви ведете: індекс, заголовок, підрозділ і строк зберігання. Документи залишаться у своїх справах.",
+        "en": "The open cases of {from} that you keep will be copied to it: the index, title, unit and retention period. The documents stay in their cases."
+    },
+    {
+        "uk": "Створити номенклатуру",
+        "en": "Create the nomenclature"
+    },
+    {
+        "uk": "Скопійовано справ: {copied}. Пропущено: {skipped}, бо вони вже є або їхній підрозділ неактивний.",
+        "en": "Cases copied: {copied}. Skipped: {skipped}, because they already exist or their unit is inactive."
+    },
+    {
+        "uk": "Скопійовано справ: {copied}",
+        "en": "Cases copied: {copied}"
+    },
+    {
+        "uk": "Не вдалося створити номенклатуру. Спробуйте ще раз.",
+        "en": "The nomenclature could not be created. Try again."
+    },
+    {
+        "uk": "Зберігали до",
+        "en": "Kept until"
+    },
+    {
+        "uk": "В акті",
+        "en": "In an act"
+    },
+    {
+        "uk": "Справ не знайдено",
+        "en": "No cases found"
+    },
+    {
+        "uk": "Змініть пошук, стан або рік.",
+        "en": "Change the search, the state or the year."
+    },
+    {
+        "uk": "Номенклатура порожня",
+        "en": "The nomenclature is empty"
+    },
+    {
+        "uk": "Додайте першу справу: індекс, заголовок, підрозділ і строк зберігання.",
+        "en": "Add the first case: its index, title, unit and retention period."
+    },
+    {
+        "uk": "Коли відповідальні працівники складуть номенклатуру, Ви побачите справи своїх підрозділів.",
+        "en": "Once the responsible staff draw up the nomenclature, you will see the cases of your units."
+    },
+    {
+        "uk": "Усі роки",
+        "en": "All years"
+    },
+    {
+        "uk": "Номенклатура справ організації: де лежать завершені документи й скільки їх зберігати.",
+        "en": "The nomenclature of cases of the organization: where completed documents lie and how long to keep them."
+    },
+    {
+        "uk": "Скласти акт про знищення",
+        "en": "Draw up an act of destruction"
+    },
+    {
+        "uk": "Індекс або заголовок",
+        "en": "Index or title"
+    },
+    {
+        "uk": "Рік номенклатури",
+        "en": "Year of the nomenclature"
+    },
+    {
+        "uk": "Стан справи",
+        "en": "State of the case"
+    },
+    {
+        "uk": "Перенести на наступний рік",
+        "en": "Copy to the next year"
+    },
+    {
+        "uk": "Номенклатура справ",
+        "en": "Nomenclature of cases"
+    },
+    {
+        "uk": "Акт надіслано на погодження",
+        "en": "The act has been sent for approval"
+    },
+    {
+        "uk": "Не вдалося скласти акт. Спробуйте ще раз.",
+        "en": "The act could not be drawn up. Try again."
+    },
+    {
+        "uk": "Новий акт про знищення",
+        "en": "New act of destruction"
+    },
+    {
+        "uk": "Новий акт",
+        "en": "New act"
+    },
+    {
+        "uk": "Кроки складання акта",
+        "en": "Steps of drawing up the act"
+    },
+    {
+        "uk": "Вибір справ",
+        "en": "Choice of cases"
+    },
+    {
+        "uk": "Погодження",
+        "en": "Approval"
+    },
+    {
+        "uk": "Перевірка акта",
+        "en": "Review of the act"
+    },
+    {
+        "uk": "За цим актом документи знищать назавжди",
+        "en": "This act will destroy documents for good"
+    },
+    {
+        "uk": "Після двох погоджень і виконання акта файли та підписи не можна буде відновити в кабінеті. Перевірте кожну справу.",
+        "en": "After two approvals and the execution of the act, the files and signatures cannot be recovered in the cabinet. Check every case."
+    },
+    {
+        "uk": "Справи акта",
+        "en": "Cases of the act"
+    },
+    {
+        "uk": "Справ не вибрано",
+        "en": "No cases chosen"
+    },
+    {
+        "uk": "Примітка до акта",
+        "en": "Note to the act"
+    },
+    {
+        "uk": "Її побачать ті, хто погоджує акт.",
+        "en": "Those who approve the act will see it."
+    },
+    {
+        "uk": "Змінити вибір",
+        "en": "Change the choice"
+    },
+    {
+        "uk": "Надіслати на погодження",
+        "en": "Send for approval"
+    },
+    {
+        "uk": "Перевірити акт",
+        "en": "Review the act"
+    },
+    {
+        "uk": "Погодити акт {name}?",
+        "en": "Approve act {name}?"
+    },
+    {
+        "uk": "Ви підтверджуєте, що документи цього акта можна знищити. Після двох погоджень акт можна виконати.",
+        "en": "You confirm that the documents of this act may be destroyed. After two approvals the act can be executed."
+    },
+    {
+        "uk": "Погодити акт",
+        "en": "Approve the act"
+    },
+    {
+        "uk": "Акт погоджено",
+        "en": "The act has been approved"
+    },
+    {
+        "uk": "Скасувати акт {name}?",
+        "en": "Cancel act {name}?"
+    },
+    {
+        "uk": "Документи залишаться, а справи можна буде внести до нового акта. Сам акт збережеться як скасований.",
+        "en": "The documents stay, and the cases can be added to a new act. The act itself is kept as cancelled."
+    },
+    {
+        "uk": "Скасувати акт",
+        "en": "Cancel the act"
+    },
+    {
+        "uk": "Акт скасовано",
+        "en": "The act has been cancelled"
+    },
+    {
+        "uk": "Акт відхилено",
+        "en": "The act has been refused"
+    },
+    {
+        "uk": "Знищення розпочато",
+        "en": "The destruction has begun"
+    },
+    {
+        "uk": "Акт про знищення {name}",
+        "en": "Act of destruction {name}"
+    },
+    {
+        "uk": "Відхилити акт",
+        "en": "Refuse the act"
+    },
+    {
+        "uk": "Знищити документи",
+        "en": "Destroy the documents"
+    },
+    {
+        "uk": "Документи знищуються",
+        "en": "The documents are being destroyed"
+    },
+    {
+        "uk": "Знищено {destroyed} з {documents}. Цю сторінку можна закрити: робота триватиме.",
+        "en": "Destroyed {destroyed} of {documents}. You can close this page: the work goes on."
+    },
+    {
+        "uk": "Акт погоджено двома людьми",
+        "en": "The act has been approved by two people"
+    },
+    {
+        "uk": "Виконати його може той, хто склав акт, або керівник, який його погодив. Погодження діє до {until}.",
+        "en": "It can be executed by the person who drew it up or by the head who approved it. The approval is valid until {until}."
+    },
+    {
+        "uk": "Експерт",
+        "en": "Expert"
+    },
+    {
+        "uk": "Перевіряє, що строки минули й документи більше не потрібні.",
+        "en": "Checks that the periods are over and the documents are no longer needed."
+    },
+    {
+        "uk": "Погодити як експерт",
+        "en": "Approve as the expert"
+    },
+    {
+        "uk": "Вирішує, що документи можна знищити.",
+        "en": "Decides that the documents may be destroyed."
+    },
+    {
+        "uk": "Погодити як керівник",
+        "en": "Approve as the head"
+    },
+    {
+        "uk": "Відхилити акт {name}?",
+        "en": "Refuse act {name}?"
+    },
+    {
+        "uk": "Документи залишаться, а справи можна буде внести до нового акта. Причину побачать усі, хто бачить акт.",
+        "en": "The documents stay, and the cases can be added to a new act. Everyone who sees the act will see the reason."
+    },
+    {
+        "uk": "Ще не погоджено",
+        "en": "Not approved yet"
+    },
+    {
+        "uk": "Складено",
+        "en": "Drawn up"
+    },
+    {
+        "uk": "Скасовано",
+        "en": "Cancelled"
+    },
+    {
+        "uk": "Знищення завершено",
+        "en": "Destruction finished"
+    },
+    {
+        "uk": "Знищено {day}",
+        "en": "Destroyed on {day}"
+    },
+    {
+        "uk": "Справ немає",
+        "en": "No cases"
+    },
+    {
+        "uk": "Акт",
+        "en": "Act"
+    },
+    {
+        "uk": "Акт {name}",
+        "en": "Act {name}"
+    },
+    {
+        "uk": "Справ",
+        "en": "Cases"
+    },
+    {
+        "uk": "Погоджень",
+        "en": "Approvals"
+    },
+    {
+        "uk": "Документи знищують лише за актом, який склала одна людина, а погодили дві інші.",
+        "en": "Documents are destroyed only under an act that one person drew up and two others approved."
+    },
+    {
+        "uk": "На Ваше погодження актів немає",
+        "en": "No acts wait for your approval"
+    },
+    {
+        "uk": "Актів ще немає",
+        "en": "No acts yet"
+    },
+    {
+        "uk": "Тут з'являться акти, які Ви можете погодити як експерт або керівник.",
+        "en": "The acts you can approve as the expert or the head will appear here."
+    },
+    {
+        "uk": "Акт складають, коли строк зберігання закритих справ минув.",
+        "en": "An act is drawn up when the retention period of closed cases is over."
+    },
+    {
+        "uk": "Пошкодження взято до відома",
+        "en": "The damage has been noted"
+    },
+    {
+        "uk": "Не вдалося зберегти позначку. Спробуйте ще раз.",
+        "en": "The mark could not be saved. Try again."
+    },
+    {
+        "uk": "Що сталося",
+        "en": "What happened"
+    },
+    {
+        "uk": "Виявлено",
+        "en": "Found"
+    },
+    {
+        "uk": "Взято до відома",
+        "en": "Noted"
+    },
+    {
+        "uk": "Взяти до відома",
+        "en": "Note the damage"
+    },
+    {
+        "uk": "Підписи можна перевірити до",
+        "en": "Signatures can be verified until"
+    },
+    {
+        "uk": "Файли перевірено",
+        "en": "Files checked"
+    },
+    {
+        "uk": "Чи цілі файли документів у справах і доки можна перевірити їхні підписи.",
+        "en": "Whether the files of the documents in the cases are intact and until when their signatures can be verified."
+    },
+    {
+        "uk": "Що показати",
+        "en": "What to show"
+    },
+    {
+        "uk": "Строки підписів",
+        "en": "Signature dates"
+    },
+    {
+        "uk": "Пошкоджені файли",
+        "en": "Damaged files"
+    },
+    {
+        "uk": "На скільки місяців наперед",
+        "en": "How many months ahead"
+    },
+    {
+        "uk": "{item} міс. наперед",
+        "en": "{item} months ahead"
+    },
+    {
+        "uk": "Регулярну перевірку файлів вимкнено",
+        "en": "The regular check of files is off"
+    },
+    {
+        "uk": "Кабінет не перевіряє, чи не змінилися файли справ. Увімкнути перевірку може адміністратор сервера.",
+        "en": "The cabinet does not check whether the files of the cases have changed. A server administrator can turn the check on."
+    },
+    {
+        "uk": "Кабінет перечитує кожен файл справ приблизно раз на {days} днів і порівнює його з контрольною сумою.",
+        "en": "The cabinet reads every file of the cases about once in {days} days and compares it with its checksum."
+    },
+    {
+        "uk": "Документи, чиї підписи можуть втратити перевірюваність протягом вибраного часу. Дату оцінено за сертифікатами й позначками часу. Кабінет поки не поновлює позначки часу сам.",
+        "en": "Documents whose signatures may stop being verifiable within the chosen time. The date is estimated from the certificates and time-stamps. The cabinet does not renew time-stamps itself yet."
+    },
+    {
+        "uk": "Пошкоджених файлів не виявлено",
+        "en": "No damaged files found"
+    },
+    {
+        "uk": "Таких документів немає",
+        "en": "There are no such documents"
+    },
+    {
+        "uk": "Тут з'являться документи справ, файли яких не вдалося прочитати або які змінилися.",
+        "en": "Documents of the cases whose files could not be read or have changed will appear here."
+    },
+    {
+        "uk": "Виберіть довший час, щоб побачити документи з пізнішим строком.",
+        "en": "Choose a longer time to see the documents with a later date."
+    },
+    {
+        "uk": "Відкритих справ, які Ви ведете, немає. Спершу додайте справу до номенклатури.",
+        "en": "There are no open cases that you keep. Add a case to the nomenclature first."
+    },
+    {
+        "uk": "Справа: індекс або заголовок",
+        "en": "Case: index or title"
+    },
+    {
+        "uk": "Знайдені справи",
+        "en": "Cases found"
+    },
+    {
+        "uk": "Коли заборон не залишиться, справу з документом можна буде внести до акта про знищення.",
+        "en": "Once no holds remain, the case with the document can be added to an act of destruction."
+    },
+    {
+        "uk": "Перемістити до іншої справи",
+        "en": "Move to another case"
+    },
+    {
+        "uk": "Покласти до справи",
+        "en": "Put into a case"
+    },
+    {
+        "uk": "покладено {day}",
+        "en": "filed on {day}"
+    },
+    {
+        "uk": "Документ ще не покладено до справи.",
+        "en": "The document has not been put into a case yet."
+    },
+    {
+        "uk": "Заборони на знищення",
+        "en": "Holds on destruction"
+    },
+    {
+        "uk": "Знищено за актом {actName}, {day}",
+        "en": "Destroyed under act {actName}, {day}"
+    },
+    {
+        "uk": "Не вдалося покласти документ до справи. Спробуйте ще раз.",
+        "en": "The document could not be put into the case. Try again."
+    },
+    {
+        "uk": "Документ покладено до справи {index}",
+        "en": "The document has been put into case {index}"
+    },
+    {
+        "uk": "Документи покладено до справи {index}",
+        "en": "The documents have been put into case {index}"
+    },
+    {
+        "uk": "Покласти документ до справи",
+        "en": "Put the document into a case"
+    },
+    {
+        "uk": "Покласти документи до справи",
+        "en": "Put the documents into a case"
+    },
+    {
+        "uk": "Додатки переходять разом з основним документом. Строк зберігання визначає справа.",
+        "en": "Annexes move together with their main document. The case sets the retention period."
+    },
+    {
+        "uk": "Спробувати решту ще раз",
+        "en": "Try the rest again"
+    },
+    {
+        "uk": "Покладено до справи: {doneCount} з {total}",
+        "en": "Put into the case: {doneCount} of {total}"
+    },
+    {
+        "uk": "На цій сторінці немає завершених документів.",
+        "en": "There are no completed documents on this page."
+    },
+    {
+        "uk": "Виберіть завершені документи.",
+        "en": "Choose completed documents."
+    },
+    {
+        "uk": "Покласти вибрані до справи",
+        "en": "Put the chosen ones into a case"
+    },
+    {
+        "uk": "Не вдалося заборонити знищення. Спробуйте ще раз.",
+        "en": "The destruction could not be forbidden. Try again."
+    },
+    {
+        "uk": "Знищення документа заборонено",
+        "en": "The destruction of the document has been forbidden"
+    },
+    {
+        "uk": "Заборонити знищення документа?",
+        "en": "Forbid the destruction of the document?"
+    },
+    {
+        "uk": "Поки заборона діє, справу з цим документом не можна внести до акта про знищення.",
+        "en": "While the hold stands, the case with this document cannot be added to an act of destruction."
+    },
+    {
+        "uk": "Кладемо до справи…",
+        "en": "Putting into the case…"
+    },
+    {
+        "uk": "У справі",
+        "en": "In the case"
+    },
+    {
+        "uk": "Не покладено",
+        "en": "Not put into the case"
+    },
+    {
+        "uk": "Справа: {caseName}",
+        "en": "Case: {caseName}"
+    },
+    {
+        "uk": "Розкласти до справ",
+        "en": "Sort into cases"
+    },
+    {
+        "uk": "Справа",
+        "en": "Case",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Заборона на знищення",
+        "en": "Hold on destruction",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Акт про знищення",
+        "en": "Act of destruction",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Справа в акті про знищення",
+        "en": "Case in an act of destruction",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Запис про знищений документ",
+        "en": "Record of a destroyed document",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Зв'язок зі знищеним документом",
+        "en": "Link to a destroyed document",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Файл, який треба видалити",
+        "en": "File to delete",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Перевірка цілості документа",
+        "en": "Integrity check of a document",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Час взяття до відома",
+        "en": "Noted at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто взяв до відома",
+        "en": "Noted by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Акт про знищення",
+        "en": "Act of destruction",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Справа",
+        "en": "Case",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час перевірки",
+        "en": "Checked at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто закрив",
+        "en": "Closed by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час знищення",
+        "en": "Destroyed at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Знищений документ",
+        "en": "Destroyed document",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Кількість документів",
+        "en": "Number of documents",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто завершив",
+        "en": "Finished by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час виконання",
+        "en": "Executed at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто виконав",
+        "en": "Executed by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Початок знищення",
+        "en": "Destruction started",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час погодження експертом",
+        "en": "Approved by the expert at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Експерт",
+        "en": "Expert",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час виявлення пошкодження",
+        "en": "Damage found at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Пошкодження",
+        "en": "Damage",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час покладення до справи",
+        "en": "Filed at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто поклав до справи",
+        "en": "Filed by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Контрольна сума файлу",
+        "en": "Checksum of the file",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час погодження керівником",
+        "en": "Approved by the head at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Керівник, який погодив",
+        "en": "Head who approved",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час останньої заборони на знищення",
+        "en": "Last hold on destruction at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Індекс справи",
+        "en": "Index of the case",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Вбудований вид документа",
+        "en": "Built-in document type",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Зв'язок з іншого документа",
+        "en": "Link from the other document",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час зняття заборони",
+        "en": "Hold lifted at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто зняв заборону",
+        "en": "Hold lifted by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Примітки",
+        "en": "Notes",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час заборони",
+        "en": "Held at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто заборонив",
+        "en": "Held by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час складання",
+        "en": "Drawn up at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто склав",
+        "en": "Drawn up by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Причина відмови",
+        "en": "Reason for the refusal",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час реєстрації",
+        "en": "Registered at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Зберігати до",
+        "en": "Keep until",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Вид строку зберігання",
+        "en": "Kind of retention period",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Строк зберігання, років",
+        "en": "Retention period, years",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Стаття переліку",
+        "en": "Article of the schedule",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Кількість підписів",
+        "en": "Number of signatures",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час передання до архіву",
+        "en": "Transferred to the archive at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто передав до архіву",
+        "en": "Transferred to the archive by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Назва виду документа",
+        "en": "Name of the document type",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Підписи можна перевірити до",
+        "en": "Signatures can be verified until",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Рік",
+        "en": "Year",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Відкрита",
+        "en": "Open",
+        "context": "case-file"
+    },
+    {
+        "uk": "Закрита",
+        "en": "Closed",
+        "context": "case-file"
+    },
+    {
+        "uk": "Передана до архіву",
+        "en": "Transferred to the archive",
+        "context": "case-file"
+    },
+    {
+        "uk": "Знищується",
+        "en": "Being destroyed",
+        "context": "case-file"
+    },
+    {
+        "uk": "Знищена",
+        "en": "Destroyed",
+        "context": "case-file"
+    },
+    {
+        "uk": "Певну кількість років",
+        "en": "A number of years",
+        "context": "case-file"
+    },
+    {
+        "uk": "Постійно",
+        "en": "Permanently",
+        "context": "case-file"
+    },
+    {
+        "uk": "Доки не мине потреба",
+        "en": "Until no longer needed",
+        "context": "case-file"
+    },
+    {
+        "uk": "На погодженні",
+        "en": "Awaiting approval",
+        "context": "destruction-act"
+    },
+    {
+        "uk": "Погоджено",
+        "en": "Approved",
+        "context": "destruction-act"
+    },
+    {
+        "uk": "Відхилено",
+        "en": "Refused",
+        "context": "destruction-act"
+    },
+    {
+        "uk": "Скасовано",
+        "en": "Cancelled",
+        "context": "destruction-act"
+    },
+    {
+        "uk": "Виконується",
+        "en": "In progress",
+        "context": "destruction-act"
+    },
+    {
+        "uk": "Виконано",
+        "en": "Executed",
+        "context": "destruction-act"
+    },
+    {
+        "uk": "Файл документа не вдалося прочитати",
+        "en": "The file of the document could not be read",
+        "context": "integrity"
+    },
+    {
+        "uk": "Файл документа змінено",
+        "en": "The file of the document has changed",
+        "context": "integrity"
+    },
+    {
+        "uk": "Файл підпису не вдалося прочитати",
+        "en": "The signature file could not be read",
+        "context": "integrity"
+    },
+    {
+        "uk": "Файл підпису змінено",
+        "en": "The signature file has changed",
+        "context": "integrity"
+    },
+    {
+        "uk": "Справу додано до номенклатури",
+        "en": "Case added to the nomenclature",
+        "context": "audit"
+    },
+    {
+        "uk": "Справу змінено",
+        "en": "Case changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Номенклатуру перенесено на наступний рік",
+        "en": "Nomenclature copied to the next year",
+        "context": "audit"
+    },
+    {
+        "uk": "Справу закрито",
+        "en": "Case closed",
+        "context": "audit"
+    },
+    {
+        "uk": "Документ покладено до справи",
+        "en": "Document put into a case",
+        "context": "audit"
+    },
+    {
+        "uk": "Архівний пакет справи завантажено",
+        "en": "Archive package of a case downloaded",
+        "context": "audit"
+    },
+    {
+        "uk": "Справу передано до архіву",
+        "en": "Case transferred to the archive",
+        "context": "audit"
+    },
+    {
+        "uk": "Знищення заборонено",
+        "en": "Destruction forbidden",
+        "context": "audit"
+    },
+    {
+        "uk": "Заборону на знищення знято",
+        "en": "Hold on destruction lifted",
+        "context": "audit"
+    },
+    {
+        "uk": "Акт про знищення складено",
+        "en": "Act of destruction drawn up",
+        "context": "audit"
+    },
+    {
+        "uk": "Акт про знищення погоджено",
+        "en": "Act of destruction approved",
+        "context": "audit"
+    },
+    {
+        "uk": "Акт про знищення відхилено",
+        "en": "Act of destruction refused",
+        "context": "audit"
+    },
+    {
+        "uk": "Акт про знищення скасовано",
+        "en": "Act of destruction cancelled",
+        "context": "audit"
+    },
+    {
+        "uk": "Знищення за актом розпочато",
+        "en": "Destruction under an act started",
+        "context": "audit"
+    },
+    {
+        "uk": "Справу знищено",
+        "en": "Case destroyed",
+        "context": "audit"
+    },
+    {
+        "uk": "Акт про знищення виконано",
+        "en": "Act of destruction executed",
+        "context": "audit"
+    },
+    {
+        "uk": "Перевірка виявила пошкоджений файл",
+        "en": "Check found a damaged file",
+        "context": "audit"
+    },
+    {
+        "uk": "Пошкодження файлу взято до відома",
+        "en": "File damage noted",
+        "context": "audit"
+    },
+    {
+        "uk": "{years, plural, one {# рік} few {# роки} many {# років} other {# року}}",
+        "en": "{years, plural, one {# year} other {# years}}"
+    },
+    {
+        "uk": "{cases, plural, one {# справа} few {# справи} many {# справ} other {# справи}}",
+        "en": "{cases, plural, one {# case} other {# cases}}"
+    },
+    {
+        "uk": "{documents, plural, one {# документ} few {# документи} many {# документів} other {# документа}}",
+        "en": "{documents, plural, one {# document} other {# documents}}"
+    }
+]
