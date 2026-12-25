@@ -25,7 +25,6 @@
 
 .full .inner {
     grid-template-rows: auto minmax(0, 1fr);
-    grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-3);
     height: 100%;
 }
@@ -68,6 +67,7 @@
 
 .inner {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-5);
     padding: var(--ds-space-6);
 }

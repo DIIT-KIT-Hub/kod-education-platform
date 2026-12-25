@@ -25,6 +25,25 @@ describe("Dialog", () => {
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
+    it("tells of a closing by the browser itself, unless it is locked", () => {
+        const onClose = vi.fn();
+        const dialog = (locked: boolean) => (
+            <Dialog open onClose={onClose} title="Підписання" locked={locked}>
+                Текст
+            </Dialog>
+        );
+        const locked = renderPage(dialog(true));
+        screen.getByRole<HTMLDialogElement>("dialog").close();
+        expect(screen.getByRole("dialog")).toHaveAttribute("open");
+        expect(onClose).not.toHaveBeenCalled();
+        locked.unmount();
+        expect(onClose).not.toHaveBeenCalled();
+
+        renderPage(dialog(false));
+        screen.getByRole<HTMLDialogElement>("dialog").close();
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
     it("closes by Escape alone, not with a dialog opened from it or a file picker inside it", () => {
         const onClose = vi.fn();
         const onInnerClose = vi.fn();
