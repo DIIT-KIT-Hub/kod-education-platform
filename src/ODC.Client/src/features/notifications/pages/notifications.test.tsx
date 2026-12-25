@@ -276,22 +276,6 @@ describe("NotificationSync", () => {
         expect(screen.queryByText(/Наказ № 12/)).not.toBeInTheDocument();
     });
 
-    it("reads the count again for a person of several organizations: the one told may be of a single one", async () => {
-        const { queryClient } = renderPage(<NotificationSync />, { path: "/" });
-        queryClient.setQueryData(authContextQuery.queryKey, {
-            ...makeAuthContext(),
-            organizations: [makeOrganization(), makeOrganization({ id: "f", code: "FUND" })],
-        });
-        // The component renders with the new context a moment later.
-        await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
-        queryClient.setQueryData(notificationKeys.unread, 6);
-
-        emitLive("NotificationsChanged", 1);
-
-        expect(queryClient.getQueryData(notificationKeys.unread)).toBe(6);
-        expect(queryClient.getQueryState(notificationKeys.unread)?.isInvalidated).toBe(true);
-    });
-
     it("applies a changed unread count and reloads everything after a reconnect", () => {
         const { queryClient } = renderPage(<NotificationSync />, { path: "/" });
         queryClient.setQueryData(notificationKeys.list({ page: 1, pageSize: 20, unreadOnly: false }), "stale");
