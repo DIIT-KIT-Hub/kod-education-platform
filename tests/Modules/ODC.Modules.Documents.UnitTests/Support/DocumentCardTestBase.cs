@@ -37,7 +37,7 @@ public abstract class DocumentCardTestBase : DocumentTestBase, IAsyncDisposable
     /// Closes the context and the world.
     /// </summary>
     /// <returns>A task.</returns>
-    public async ValueTask DisposeAsync()
+    public virtual async ValueTask DisposeAsync()
     {
         await Dated.DisposeAsync();
         World.Dispose();
