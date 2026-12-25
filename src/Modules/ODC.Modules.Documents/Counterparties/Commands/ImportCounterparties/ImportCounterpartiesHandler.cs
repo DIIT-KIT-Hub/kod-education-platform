@@ -3,6 +3,7 @@ using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Persistence;
 using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Spreadsheets;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -22,9 +23,10 @@ namespace ODC.Modules.Documents.Counterparties.Commands.ImportCounterparties;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="desk">The shared rules of the directory.</param>
+/// <param name="scan">Looks for malware in the file.</param>
 /// <param name="lane">The server's places for reading workbooks.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class ImportCounterpartiesHandler(OrganizationDbContext db, CounterpartyDesk desk, SpreadsheetLane lane, IAuditLogger audit)
+internal sealed class ImportCounterpartiesHandler(OrganizationDbContext db, CounterpartyDesk desk, UploadScan scan, SpreadsheetLane lane, IAuditLogger audit)
     : IRequestHandler<ImportCounterpartiesCommand, Result<CounterpartyImportReportDto>>
 {
     /// <summary>
@@ -50,6 +52,11 @@ internal sealed class ImportCounterpartiesHandler(OrganizationDbContext db, Coun
         if (!file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
         {
             return Error.Validation(Texts.T("Підтримуються лише файли .xlsx."));
+        }
+
+        if (await scan.RefuseAsync(file, "import", AuditTrail.Organization, cancellationToken) is { } refused)
+        {
+            return refused;
         }
 
         List<CounterpartySheetRow> rows;
