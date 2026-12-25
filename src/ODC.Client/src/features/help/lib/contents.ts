@@ -246,6 +246,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.register", "documents.manage"],
             },
             {
+                id: "documents-appeals",
+                title: msg({ message: "Звернення громадян", context: "help" }),
+                summary: msg({ message: "Як реєструвати листи людей, стежити за строком відповіді та скласти звіт.", context: "help" }),
+                permissions: ["appeals.view", "appeals.manage"],
+            },
+            {
                 id: "documents-annexes",
                 title: msg({ message: "Документ із додатками", context: "help" }),
                 summary: msg({ message: "Як додати до документа інші файли й підписати їх усі за один раз.", context: "help" }),
@@ -833,6 +839,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 title: msg({ message: "Налаштування журналів реєстрації", context: "help" }),
                 summary: msg({ message: "Як створити журнал, задати шаблон індексу й обмежити його підрозділами.", context: "help" }),
                 permissions: ["documents.journals"],
+            },
+            {
+                id: "admin-appeals",
+                title: msg({ message: "Довідники для звернень громадян", context: "help" }),
+                summary: msg({ message: "Як підготувати тематики, неробочі дні та дозволи.", context: "help" }),
+                permissions: ["appeals.manage"],
             },
             {
                 id: "admin-requests",

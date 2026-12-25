@@ -886,6 +886,26 @@
         "en": "Delete the day {date}"
     },
     {
+        "uk": "Звернення громадян",
+        "en": "Citizens' appeals",
+        "context": "help"
+    },
+    {
+        "uk": "Як реєструвати листи людей, стежити за строком відповіді та скласти звіт.",
+        "en": "How to register people's letters, watch the deadline of the answer and make a report.",
+        "context": "help"
+    },
+    {
+        "uk": "Довідники для звернень громадян",
+        "en": "Lists for citizens' appeals",
+        "context": "help"
+    },
+    {
+        "uk": "Як підготувати тематики, неробочі дні та дозволи.",
+        "en": "How to prepare the topics, the non-working days and the permissions.",
+        "context": "help"
+    },
+    {
         "uk": "Вам призначено звернення громадянина",
         "en": "A citizen's appeal was assigned to you"
     },

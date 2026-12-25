@@ -90,6 +90,16 @@ export function Content() {
                     <td>To the assignment</td>
                 </tr>
                 <tr>
+                    <th scope="row">A citizen's appeal was assigned to you</th>
+                    <td>The assignee of the appeal</td>
+                    <td>To the citizen's appeal</td>
+                </tr>
+                <tr>
+                    <th scope="row">Deadline of a citizen's appeal: near or passed</th>
+                    <td>The assignee and the person who registered or assigned the appeal</td>
+                    <td>To the citizen's appeal</td>
+                </tr>
+                <tr>
                     <th scope="row">New comment on a document</th>
                     <td>The document's author and the people on the route, except the writer</td>
                     <td>To the comment</td>
