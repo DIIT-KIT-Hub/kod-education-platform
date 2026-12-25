@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Documents.CaseFiles.Options;
+using ODC.Modules.Documents.CaseFiles.Preservation.Options;
 using ODC.Modules.Documents.Composition.Options;
 using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Documents.Annulment.Options;
@@ -180,6 +181,12 @@ internal sealed class DocumentWorld : IDisposable
 
     /// <summary>Gets a user of the file signing tool.</summary>
     public User ToolUser { get; }
+
+    /// <summary>Gets the settings of the evidence records of closed cases (switched off).</summary>
+    public PreservationOptions Preservation { get; } = new();
+
+    /// <summary>Gets or sets what replaces services of every session built after it is set.</summary>
+    public Action<IServiceCollection>? Configure { get; set; }
 
     /// <summary>Gets the settings of the annulment by agreement.</summary>
     public AnnulmentOptions Annulment { get; } = new();
@@ -418,6 +425,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton(Options.Create(RateLimits));
         services.AddSingleton(Options.Create(new ConversionOptions()));
         services.AddSingleton(Options.Create(new LongTermOptions()));
+        services.AddSingleton(Options.Create(Preservation));
         services.AddSingleton(Options.Create(Annulment));
         services.AddSingleton(Options.Create(ExternalSigning));
         services.AddSingleton(Options.Create(ExternalLimits));
@@ -442,6 +450,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<OrganizationScopes>();
         services.AddSingleton<DeliveredMessage>();
         services.AddSingleton(Options.Create(new EmailOptions { SiteUrl = "https://odc.test/" }));
+        Configure?.Invoke(services);
         return new Session(services.BuildServiceProvider());
     }
 

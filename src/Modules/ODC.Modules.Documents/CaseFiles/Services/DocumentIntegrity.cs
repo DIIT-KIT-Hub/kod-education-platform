@@ -75,6 +75,50 @@ internal sealed partial class DocumentIntegrity(
         => db.DocumentIntegrityChecks.CountAsync(static c => c.Failure != null && c.AcknowledgedAt == null, cancellationToken);
 
     /// <summary>
+    /// Checks one document now: whoever finds a damaged file elsewhere has it recorded, audited and alerted about here, once.
+    /// </summary>
+    /// <param name="id">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when the outcome is saved.</returns>
+    public async Task CheckAsync(Guid id, CancellationToken cancellationToken)
+    {
+        db.DiscardChanges();
+        var document = await db.Documents.AsNoTracking().Where(d => d.Id == id).Select(static d => new { d.RegistrationNumber, d.File }).FirstOrDefaultAsync(cancellationToken);
+        if (document is null)
+        {
+            return;
+        }
+
+        var signatures = await db.DocumentSignatures.AsNoTracking()
+            .Where(s => s.DocumentId == id)
+            .Select(static s => new { s.Format, s.File, s.Certificate.ValidTo })
+            .ToListAsync(cancellationToken);
+        var failure = await ReadAsync(document.File, keep: false, cancellationToken) switch
+        {
+            { IsMissing: true } => IntegrityFailure.FileMissing,
+            { IsWhole: false } => IntegrityFailure.FileChanged,
+            _ => (IntegrityFailure?)null,
+        };
+        DateTimeOffset? verifiableUntil = null;
+        foreach (var signature in signatures)
+        {
+            var read = await ReadAsync(signature.File, keep: true, cancellationToken);
+            if (!read.IsWhole)
+            {
+                failure ??= read.IsMissing ? IntegrityFailure.SignatureMissing : IntegrityFailure.SignatureChanged;
+            }
+
+            var until = SignatureValidity.Until(signature.Format, read.Content, signature.ValidTo);
+            if (until is not null && (verifiableUntil is null || until < verifiableUntil))
+            {
+                verifiableUntil = until;
+            }
+        }
+
+        await SaveAsync(id, document.RegistrationNumber, failure, verifiableUntil, cancellationToken);
+    }
+
+    /// <summary>
     /// Logs a stored file that is lost or not the registered one.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -120,50 +164,6 @@ internal sealed partial class DocumentIntegrity(
                 return;
             }
         }
-    }
-
-    /// <summary>
-    /// Checks one document.
-    /// </summary>
-    /// <param name="id">The document.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task that completes when the outcome is saved.</returns>
-    private async Task CheckAsync(Guid id, CancellationToken cancellationToken)
-    {
-        db.DiscardChanges();
-        var document = await db.Documents.AsNoTracking().Where(d => d.Id == id).Select(static d => new { d.RegistrationNumber, d.File }).FirstOrDefaultAsync(cancellationToken);
-        if (document is null)
-        {
-            return;
-        }
-
-        var signatures = await db.DocumentSignatures.AsNoTracking()
-            .Where(s => s.DocumentId == id)
-            .Select(static s => new { s.Format, s.File, s.Certificate.ValidTo })
-            .ToListAsync(cancellationToken);
-        var failure = await ReadAsync(document.File, keep: false, cancellationToken) switch
-        {
-            { IsMissing: true } => IntegrityFailure.FileMissing,
-            { IsWhole: false } => IntegrityFailure.FileChanged,
-            _ => (IntegrityFailure?)null,
-        };
-        DateTimeOffset? verifiableUntil = null;
-        foreach (var signature in signatures)
-        {
-            var read = await ReadAsync(signature.File, keep: true, cancellationToken);
-            if (!read.IsWhole)
-            {
-                failure ??= read.IsMissing ? IntegrityFailure.SignatureMissing : IntegrityFailure.SignatureChanged;
-            }
-
-            var until = SignatureValidity.Until(signature.Format, read.Content, signature.ValidTo);
-            if (until is not null && (verifiableUntil is null || until < verifiableUntil))
-            {
-                verifiableUntil = until;
-            }
-        }
-
-        await SaveAsync(id, document.RegistrationNumber, failure, verifiableUntil, cancellationToken);
     }
 
     /// <summary>

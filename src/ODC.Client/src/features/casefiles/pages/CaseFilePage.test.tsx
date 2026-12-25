@@ -16,8 +16,26 @@ import { CaseFilePage } from "./CaseFilePage";
 function renderCase(caseFile: Schemas["CaseFileDetailsDto"], inventory: Schemas["CaseInventoryItemDto"][] = []) {
     mockApi("get", "/api/v1/case-files/{id}", caseFile);
     mockApi("get", "/api/v1/case-files/{id}/inventory", makePage(inventory));
+    mockApi("get", "/api/v1/case-files/{id}/evidence", noEvidence);
     return renderPage(<CaseFilePage />, { path: "/case-files/:id", url: "/case-files/case-1" });
 }
+
+/** The evidence of a cabinet that stamps no cases. */
+const noEvidence: Schemas["CaseEvidenceDto"] = {
+    isEnabled: false,
+    state: "None",
+    firstStampedAt: null,
+    lastStampedAt: null,
+    authority: null,
+    authorityValidUntil: null,
+    renewalCount: 0,
+    renewAt: null,
+    fileCount: 0,
+    digest: null,
+    failure: null,
+    failedAt: null,
+    nextAttemptAt: null,
+};
 
 /** A line of a document that is still there. */
 const line: Schemas["CaseInventoryItemDto"] = {

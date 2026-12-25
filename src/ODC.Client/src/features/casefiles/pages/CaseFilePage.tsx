@@ -19,6 +19,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { caseArchiveUrl, caseFileQuery, caseFilesApi, refreshCaseFiles } from "@/features/casefiles/api/caseFilesApi";
+import { CaseEvidence } from "@/features/casefiles/components/CaseEvidence";
 import { CaseHolds } from "@/features/casefiles/components/CaseHolds";
 import { CaseInventory } from "@/features/casefiles/components/CaseInventory";
 import { CaseMissing } from "@/features/casefiles/components/CaseMissing";
@@ -206,6 +207,7 @@ function CaseView({ caseFile }: CaseProps) {
                 {(canKeep || canHold) && (
                     <>
                         <CaseHolds caseFile={caseFile} />
+                        {canKeep && kept && <CaseEvidence id={id} />}
                         <CaseInventory id={id} />
                     </>
                 )}

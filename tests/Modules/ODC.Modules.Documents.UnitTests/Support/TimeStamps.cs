@@ -46,8 +46,21 @@ internal static class TimeStamps
     /// <param name="naming">The signed attribute that names the service's certificate (signing-certificate-v2 by default).</param>
     /// <returns>The token.</returns>
     public static byte[] Token(byte[] data, X509Certificate2 service, DateTimeOffset at, AsnEncodedData? naming = null)
+        => Stamp(SHA256.HashData(data), "2.16.840.1.101.3.4.2.1", [1, 2, 3], service, at, naming);
+
+    /// <summary>
+    /// An RFC 3161 time-stamp token of a digest, signed by a time-stamping service.
+    /// </summary>
+    /// <param name="imprint">The digest it covers.</param>
+    /// <param name="algorithm">The identifier of the digest's algorithm.</param>
+    /// <param name="nonce">The nonce of the request.</param>
+    /// <param name="service">The certificate of the service with its key.</param>
+    /// <param name="at">The time of the stamp.</param>
+    /// <param name="naming">The signed attribute that names the service's certificate (signing-certificate-v2 by default).</param>
+    /// <returns>The token.</returns>
+    public static byte[] Stamp(byte[] imprint, string algorithm, byte[] nonce, X509Certificate2 service, DateTimeOffset at, AsnEncodedData? naming = null)
     {
-        var info = new Rfc3161TimestampTokenInfo(new Oid("1.2.3.4"), new Oid("2.16.840.1.101.3.4.2.1"), SHA256.HashData(data), new byte[] { 1, 2, 3 }, at);
+        var info = new Rfc3161TimestampTokenInfo(new Oid("1.2.3.4"), new Oid(algorithm), imprint, nonce, at);
         var token = new SignedCms(new ContentInfo(new Oid("1.2.840.113549.1.9.16.1.4"), info.Encode()));
         var stamper = new CmsSigner(service) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = X509IncludeOption.EndCertOnly };
         stamper.SignedAttributes.Add(naming ?? new AsnEncodedData("1.2.840.113549.1.9.16.2.47", SigningCertificate(service)));

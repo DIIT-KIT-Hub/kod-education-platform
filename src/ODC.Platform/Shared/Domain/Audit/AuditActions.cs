@@ -395,6 +395,18 @@ public static class AuditActions
     /// <summary>Act of destruction carried out whole.</summary>
     public const string DestructionActExecuted = "casefiles.act-executed";
 
+    /// <summary>Files of a closed case stamped: its evidence record begun.</summary>
+    public const string CaseEvidenceStamped = "casefiles.evidence-stamped";
+
+    /// <summary>Evidence record of a case renewed.</summary>
+    public const string CaseEvidenceRenewed = "casefiles.evidence-renewed";
+
+    /// <summary>Case not stamped, or its evidence record not renewed.</summary>
+    public const string CaseEvidenceFailed = "casefiles.evidence-failed";
+
+    /// <summary>Evidence record of a case verified by a person.</summary>
+    public const string CaseEvidenceVerified = "casefiles.evidence-verified";
+
     /// <summary>Stored file of a document lost or changed.</summary>
     public const string DocumentIntegrityFailed = "documents.integrity-failed";
 

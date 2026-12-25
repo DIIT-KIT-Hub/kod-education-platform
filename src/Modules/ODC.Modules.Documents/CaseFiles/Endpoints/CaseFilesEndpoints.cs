@@ -13,6 +13,8 @@ using ODC.Modules.Documents.CaseFiles.Commands.RefuseDestructionAct;
 using ODC.Modules.Documents.CaseFiles.Commands.RollOverCaseFiles;
 using ODC.Modules.Documents.CaseFiles.Commands.TransferCaseFile;
 using ODC.Modules.Documents.CaseFiles.Commands.UpdateCaseFile;
+using ODC.Modules.Documents.CaseFiles.Preservation.Commands.VerifyCaseEvidence;
+using ODC.Modules.Documents.CaseFiles.Preservation.Queries.GetCaseEvidence;
 using ODC.Modules.Documents.CaseFiles.Queries.DownloadCaseArchive;
 using ODC.Modules.Documents.CaseFiles.Queries.GetCaseFile;
 using ODC.Modules.Documents.CaseFiles.Queries.GetCaseInventory;
@@ -49,6 +51,8 @@ internal static class CaseFilesEndpoints
             .MapEndpoint<GetCaseFileEndpoint>()
             .MapEndpoint<GetCaseInventoryEndpoint>()
             .MapEndpoint<DownloadCaseArchiveEndpoint>()
+            .MapEndpoint<GetCaseEvidenceEndpoint>()
+            .MapEndpoint<VerifyCaseEvidenceEndpoint>()
             .MapEndpoint<CreateCaseFileEndpoint>()
             .MapEndpoint<RollOverCaseFilesEndpoint>()
             .MapEndpoint<UpdateCaseFileEndpoint>()

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Acquaintance.Persistence;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Persistence;
+using ODC.Modules.Documents.CaseFiles.Preservation.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Import.Persistence;
 using ODC.Modules.Documents.Documents.Links.Persistence;
@@ -345,6 +346,9 @@ internal sealed partial class DocumentDestruction(
         {
             throw new InvalidOperationException("Documents are left in the case: an annex lies apart from its main document.");
         }
+
+        // The evidence record proves files that are gone; the act and the records of the destroyed documents stay.
+        _ = await db.CaseEvidence.Where(e => e.CaseFileId == caseFileId).ExecuteDeleteAsync(cancellationToken);
 
         var act = await db.DestructionActs.Include(static a => a.Cases).SingleAsync(a => a.Id == actId, cancellationToken);
         var caseFile = await db.CaseFiles.SingleAsync(c => c.Id == caseFileId, cancellationToken);

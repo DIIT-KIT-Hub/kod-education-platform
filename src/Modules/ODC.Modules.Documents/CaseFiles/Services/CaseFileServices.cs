@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.CaseFiles.Options;
+using ODC.Modules.Documents.CaseFiles.Preservation.Services;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
 
@@ -32,6 +33,7 @@ internal static class CaseFileServices
         services.AddSingleton<IntegrityAlerts>();
         services.AddHostedService<CaseFileIntegrityService>();
         services.AddHealthChecks().AddCheck<IntegrityHealthCheck>("documents-integrity", tags: [HealthCheckTags.Ready]);
+        services.AddPreservation();
 
         services.AddOptions<CaseFileRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<CaseFileRateLimitOptions>>(static (options, settings) =>
