@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ODC.Platform.Infrastructure;
 using ODC.Platform.Modules;
@@ -10,8 +11,8 @@ namespace ODC.Testing.Server;
 
 /// <summary>
 /// The real host without a database connection: the same service registration and the same pipeline as <c>Program</c>
-/// (<c>UseHostPipeline</c>, by <c>Hosting:Role</c>, in Development with a client folder, so the OpenAPI document, the hub and the client's page
-/// are mapped too). Its endpoints are what the cabinet answers.
+/// (<c>UseHostPipeline</c>, by the setting <c>Hosting:Role</c>; in Development with a client folder, so the OpenAPI document,
+/// the hub and the client's page are mapped too). Its endpoints are what the cabinet answers.
 /// </summary>
 internal sealed class RealPipeline : IAsyncDisposable
 {
@@ -49,6 +50,7 @@ internal sealed class RealPipeline : IAsyncDisposable
             .AddInfrastructure(builder.Configuration, builder.Environment)
             .AddHostServices(builder.Configuration);
 
+        Registrations = [.. builder.Services];
         App = builder.Build();
         App.UseHostPipeline();
     }
@@ -57,6 +59,11 @@ internal sealed class RealPipeline : IAsyncDisposable
     /// Gets the host.
     /// </summary>
     public WebApplication App { get; }
+
+    /// <summary>
+    /// Gets what was registered, in its order.
+    /// </summary>
+    public IReadOnlyList<ServiceDescriptor> Registrations { get; }
 
     /// <summary>
     /// Lists the endpoints with routes.

@@ -21,6 +21,7 @@ using ODC.Platform.Infrastructure.Media;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Modules;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Email;
 using ODC.Web.Composition;
@@ -675,6 +676,39 @@ public sealed class SettingsValidationTests
         {
             Assert.Contains("Organizations:SeparateRoles=false", result.FailureMessage, StringComparison.Ordinal);
         }
+    }
+
+    [Theory]
+    [InlineData(ProcessRole.All, 1, null, true)]
+    [InlineData(ProcessRole.All, 3, null, true)]
+    [InlineData(ProcessRole.All, 1, 2, true)]
+    [InlineData(ProcessRole.All, 3, 2, false)]
+    [InlineData(ProcessRole.Web, 1, null, false)]
+    [InlineData(ProcessRole.Worker, 2, 2, false)]
+    [InlineData(ProcessRole.Web, 1, 2, true)]
+    [InlineData(ProcessRole.Worker, 2, 3, true)]
+    public void The_processes_of_a_cabinet_are_its_servers_and_its_workers(ProcessRole role, int servers, int? processes, bool valid)
+    {
+        var validator = new SettingsValidation.OrganizationSettings(new ConfigurationBuilder().Build(), new CurrentProcessRole(role));
+
+        var result = validator.Validate(null, new OrganizationOptions { Servers = servers, Processes = processes });
+
+        Assert.Equal(valid, result.Succeeded);
+        if (!valid)
+        {
+            Assert.Contains("Organizations:Processes", result.FailureMessage, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData(ProcessRole.Worker, true)]
+    [InlineData(ProcessRole.Web, false)]
+    [InlineData(ProcessRole.All, false)]
+    public void Only_a_process_that_answers_requests_needs_the_signing_key(ProcessRole role, bool valid)
+    {
+        var validator = new SettingsValidation.JwtSettings(Host("Production"), Options.Create(new OrganizationOptions { Servers = 2 }), new CurrentProcessRole(role));
+
+        Assert.Equal(valid, validator.Validate(null, new JwtOptions()).Succeeded);
     }
 
     [Fact]
