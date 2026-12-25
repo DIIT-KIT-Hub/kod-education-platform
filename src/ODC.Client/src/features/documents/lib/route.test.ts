@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ParticipantRole } from "@/shared/api/schema";
+import { makeCondition } from "@/features/documents/testing/helpers";
 import {
     addMember,
     asksSomebody,
     canMoveMember,
     changeRole,
+    conditionsOf,
+    conditionStage,
     hasSigner,
     invitedMember,
     limitOf,
@@ -15,6 +18,7 @@ import {
     sameStages,
     stagesBody,
     stagesOfDocument,
+    withoutConditions,
     withoutInvited,
     type RouteMember,
     type RouteStages,
@@ -52,7 +56,7 @@ describe("the people without an account", () => {
 
     it("keep the place the server knows and go back to it by what the author typed", () => {
         const stages = stagesOfDocument([
-            { participants: [{ person: null, addressee: null, invitee: { id: "place-1", ...invitee }, role: "Sign" }], daysLimit: 3 },
+            { participants: [{ person: null, addressee: null, invitee: { id: "place-1", ...invitee }, role: "Sign" }], daysLimit: 3, conditions: [] },
         ]);
 
         expect(ids(stages)).toEqual(["place-1"]);
@@ -137,6 +141,32 @@ describe("the stages of a route", () => {
         expect(sameStages(limited, route)).toBe(false);
         expect(sameStages(limitStage(limited, 0, undefined), route)).toBe(true);
         expect(stagesBody(limited).map((stage) => stage.daysLimit)).toEqual([5, undefined]);
+    });
+
+    it("gives a stage conditions that stay with it and are sent without their names", () => {
+        const condition = makeCondition();
+        const conditional = conditionStage(route, 0, [condition]);
+        /**
+         * How many conditions every stage has.
+         * @param stages The stages.
+         * @returns The numbers.
+         */
+        const counts = (stages: RouteStages) => stages.map((stage) => conditionsOf(stage).length);
+
+        expect(counts(conditional)).toEqual([1, 0]);
+        expect(counts(removeMember(conditional, "a"))).toEqual([1, 0]);
+        expect(addMember(conditional, member("d"), 0)[0]?.map((item) => item.conditions?.length)).toEqual([1, 1, 1]);
+        expect(counts(moveMember(conditional, "a", -1))).toEqual([0, 1, 0]);
+        expect(moveMember(conditional, "a", 1)[1]?.map((item) => item.conditions)).toEqual([undefined, undefined]);
+        expect(counts(moveStage(conditional, 0, 1))).toEqual([0, 1]);
+        expect(sameStages(conditional, route)).toBe(false);
+        expect(sameStages(conditional, conditionStage(route, 0, [{ ...condition, label: "Інша назва" }]))).toBe(true);
+        expect(sameStages(conditional, conditionStage(route, 0, [{ ...condition, values: ["5"] }]))).toBe(false);
+        expect(sameStages(withoutConditions(conditional), route)).toBe(true);
+        expect(stagesBody(conditional).map((stage) => stage.conditions)).toEqual([
+            [{ field: "sum", operator: "GreaterThan", values: ["100000"] }],
+            undefined,
+        ]);
     });
 
     it("sends the people with their roles", () => {

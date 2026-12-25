@@ -36,6 +36,7 @@ export function makeCompletedDocument(changes: Partial<Schemas["DocumentDetailsD
         submittedAt: "2026-11-02T09:30:00Z",
         completedAt: "2026-11-03T10:00:00Z",
         stages: [],
+        skippedStages: [],
         signatures: [],
         actions: {
             canEdit: false,

@@ -66,8 +66,9 @@ function makeDocument(current: Partial<Schemas["DocumentStageDto"]> = {}, canMov
         registeredOn: null,
         submittedAt: "2027-01-08T09:00:00Z",
         completedAt: null,
+        skippedStages: [],
         stages: [
-            { number: 1, isCurrent: true, participants: [makeParticipant()], daysLimit: 4, dueAt, addressees: [], ...current },
+            { number: 1, isCurrent: true, participants: [makeParticipant()], daysLimit: 4, dueAt, addressees: [], conditions: [], ...current },
             {
                 number: 2,
                 isCurrent: false,
@@ -75,6 +76,7 @@ function makeDocument(current: Partial<Schemas["DocumentStageDto"]> = {}, canMov
                 daysLimit: 5,
                 dueAt: null,
                 addressees: [],
+                conditions: [],
             },
         ],
         signatures: [],

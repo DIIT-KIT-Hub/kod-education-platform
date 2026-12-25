@@ -303,7 +303,8 @@ export function skippedOf(stages: RouteStages, facts: DocumentFacts): { readonly
  * @returns The name of the field.
  */
 function labelOf({ field, label }: StageConditionDto, translate: Translate): string {
-    const builtIn = builtInNames[field];
+    // An own key never begins with "$", yet it may be the name of something every object has.
+    const builtIn = field.startsWith("$") ? builtInNames[field] : undefined;
     return builtIn ? translate(builtIn) : label;
 }
 

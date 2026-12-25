@@ -129,8 +129,8 @@ export function makeRouteMember(
  * @param people The people in order.
  * @returns The stages.
  */
-export function inTurn<T>(...people: T[]): { participants: T[]; daysLimit: null }[] {
-    return people.map((person) => ({ participants: [person], daysLimit: null }));
+export function inTurn<T>(...people: T[]): { participants: T[]; daysLimit: null; conditions: never[] }[] {
+    return people.map((person) => ({ participants: [person], daysLimit: null, conditions: [] }));
 }
 
 /**
@@ -146,8 +146,18 @@ export function makeRoute(changes: Partial<Schemas["SavedRouteDto"]> = {}): Sche
         signature: null,
         stages: inTurn(makeRouteMember("u-1", "Коваль Ірина Петрівна"), makeRouteMember("u-2", "Шевчук Петро")),
         canEdit: true,
+        forTypeId: null,
         ...changes,
     };
+}
+
+/**
+ * A condition of a stage: the own field «Сума» is above 100 000.
+ * @param changes What differs.
+ * @returns The condition.
+ */
+export function makeCondition(changes: Partial<Schemas["StageConditionDto"]> = {}): Schemas["StageConditionDto"] {
+    return { field: "sum", label: "Сума", operator: "GreaterThan", values: ["100000"], names: [], ...changes };
 }
 
 /**
