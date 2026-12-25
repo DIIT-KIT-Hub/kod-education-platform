@@ -45,6 +45,8 @@ export const notificationIcons: Record<NotificationKind, LucideIcon> = {
     DocumentDeadlineMoved: CalendarClock,
     DocumentTaskDone: UserCheck,
     DocumentStepUnfilled: UserX,
+    DocumentToAcquaint: BookOpenCheck,
+    AcquaintanceOverdue: CalendarX2,
 };
 
 /**
@@ -66,6 +68,8 @@ const titles = {
     DocumentOverdueForAuthor: msg`Учасники прострочили Ваш документ`,
     DocumentTaskDone: msg`Завдання за документом уже виконано`,
     DocumentStepUnfilled: msg`Етап документа нікому виконати`,
+    DocumentToAcquaint: msg`Вас просять ознайомитися з документом`,
+    AcquaintanceOverdue: msg`Строк минув: Ви ще не ознайомилися з документом`,
 } as const;
 
 /**
