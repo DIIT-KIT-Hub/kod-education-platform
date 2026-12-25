@@ -34,6 +34,17 @@
     cursor: pointer;
 }
 
+/* Blocked: the area itself takes the drag, to refuse it. */
+.drop:has(input:disabled) {
+    border-color: var(--ds-color-border);
+    background: var(--ds-color-surface-2);
+    color: var(--ds-color-text-muted);
+    cursor: not-allowed;
+}
+.drop input:disabled {
+    pointer-events: none;
+}
+
 .text {
     display: grid;
     gap: var(--ds-space-2);

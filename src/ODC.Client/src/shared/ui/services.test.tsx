@@ -218,6 +218,18 @@ describe("FileDrop", () => {
         fireEvent.dragLeave(zone);
         expect(zone).not.toHaveAttribute("data-dragover");
     });
+
+    it("refuses a file dragged over a blocked zone, so the browser does not open it", () => {
+        render(<FileDrop icon={Upload} title="Оберіть файл" disabled onFiles={vi.fn()} />);
+        const zone = screen.getByText("Оберіть файл").closest("label") as HTMLElement;
+        const dataTransfer = {};
+
+        fireEvent.dragEnter(zone);
+        expect(zone).not.toHaveAttribute("data-dragover");
+        // False: the default was prevented.
+        expect(fireEvent.dragOver(zone, { dataTransfer })).toBe(false);
+        expect(fireEvent.drop(zone, { dataTransfer })).toBe(false);
+    });
 });
 
 describe("Wizard", () => {
