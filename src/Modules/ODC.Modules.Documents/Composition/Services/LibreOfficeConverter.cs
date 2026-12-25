@@ -218,6 +218,60 @@ internal sealed partial class LibreOfficeConverter(IOptions<ConversionOptions> o
     }
 
     /// <summary>
+    /// Logs a program that could not be run.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The cause.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The converter of documents (Documents:Conversion:Command) could not be run")]
+    private static partial void LogFailed(ILogger logger, Exception exception);
+
+    /// <summary>
+    /// Logs a program that ended with an error.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exitCode">The exit code.</param>
+    /// <param name="said">What it wrote on its error stream.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The converter of documents ended with code {ExitCode}: {Said}")]
+    private static partial void LogExit(ILogger logger, int exitCode, string said);
+
+    /// <summary>
+    /// Logs a program ended for its time.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="seconds">The limit.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The converter of documents did not end within {Seconds} s and was stopped")]
+    private static partial void LogTimeout(ILogger logger, int seconds);
+
+    /// <summary>
+    /// Logs a program ended for the size of its result.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The converter of documents wrote more than a document's file may take and was stopped")]
+    private static partial void LogTooLarge(ILogger logger);
+
+    /// <summary>
+    /// Logs a run without a result.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The converter of documents ended without a PDF of an acceptable size")]
+    private static partial void LogNoResult(ILogger logger);
+
+    /// <summary>
+    /// Logs a result the strict reader refuses.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The converter of documents wrote a file the server does not read as a PDF")]
+    private static partial void LogUnreadableResult(ILogger logger);
+
+    /// <summary>
+    /// Logs a folder that stayed.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The reason.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A folder of a conversion could not be deleted")]
+    private static partial void LogNotDeleted(ILogger logger, Exception exception);
+
+    /// <summary>
     /// The folder of the conversions.
     /// </summary>
     /// <returns>The full path.</returns>
@@ -349,58 +403,4 @@ internal sealed partial class LibreOfficeConverter(IOptions<ConversionOptions> o
             LogNotDeleted(logger, exception);
         }
     }
-
-    /// <summary>
-    /// Logs a program that could not be run.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="exception">The cause.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The converter of documents (Documents:Conversion:Command) could not be run")]
-    private static partial void LogFailed(ILogger logger, Exception exception);
-
-    /// <summary>
-    /// Logs a program that ended with an error.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="exitCode">The exit code.</param>
-    /// <param name="said">What it wrote on its error stream.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The converter of documents ended with code {ExitCode}: {Said}")]
-    private static partial void LogExit(ILogger logger, int exitCode, string said);
-
-    /// <summary>
-    /// Logs a program ended for its time.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="seconds">The limit.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The converter of documents did not end within {Seconds} s and was stopped")]
-    private static partial void LogTimeout(ILogger logger, int seconds);
-
-    /// <summary>
-    /// Logs a program ended for the size of its result.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The converter of documents wrote more than a document's file may take and was stopped")]
-    private static partial void LogTooLarge(ILogger logger);
-
-    /// <summary>
-    /// Logs a run without a result.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The converter of documents ended without a PDF of an acceptable size")]
-    private static partial void LogNoResult(ILogger logger);
-
-    /// <summary>
-    /// Logs a result the strict reader refuses.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The converter of documents wrote a file the server does not read as a PDF")]
-    private static partial void LogUnreadableResult(ILogger logger);
-
-    /// <summary>
-    /// Logs a folder that stayed.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="exception">The reason.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "A folder of a conversion could not be deleted")]
-    private static partial void LogNotDeleted(ILogger logger, Exception exception);
 }
