@@ -1,0 +1,5 @@
+# The private authority, keys, passwords and hashes of the stack (stack-setup.sh), the choices of this machine and the
+# e-mails copied out of a trial: never committed.
+/state/
+/.env
+/mail/
