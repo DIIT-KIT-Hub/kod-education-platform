@@ -17,7 +17,7 @@ export function Content() {
                     Open <Ui>Integrations</Ui> and press <Ui>Create key</Ui>.
                 </li>
                 <li>
-                    Tick <Ui>Reading through MCP (for AI assistants)</Ui> and the permission to view documents.
+                    Tick <Ui>Reading through MCP (for AI assistants)</Ui> and <Ui>My documents</Ui>.
                 </li>
                 <li>Create the key and, if the cabinet asks, confirm that it is you.</li>
                 <li>
