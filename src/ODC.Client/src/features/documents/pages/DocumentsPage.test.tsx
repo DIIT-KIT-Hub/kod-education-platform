@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { makeTypeOptions, typeIds } from "@/features/documents/testing/helpers";
+import { makeCaseOption, makeTypeOptions, typeIds } from "@/features/documents/testing/helpers";
 import { makePage, makeUser, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem, type RecordedRequest } from "@/test/server";
@@ -686,5 +686,35 @@ describe("DocumentsPage", () => {
         await user.click(screen.getByRole("button", { name: "Показувати додатки окремо" }));
         await waitFor(() => expect(calls.at(-1)?.query.get("ShowAnnexes")).toBe("true"));
         expect(screen.getByRole("button", { name: "Показувати додатки окремо" })).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("puts several completed documents into a case, one after another", async () => {
+        mockList([
+            makeItem({ status: "Signed" }),
+            makeItem({ id: "doc-2", title: "Другий наказ", status: "Approved" }),
+            makeItem({ id: "doc-3", title: "Незавершений наказ" }),
+        ]);
+        mockApi("get", "/api/v1/case-files", makePage([makeCaseOption()]));
+        const put = mockApi("put", "/api/v1/documents/{id}/case-file", 204);
+        const { user } = renderList({ url: "/documents?scope=Accessible" });
+
+        await user.click(await screen.findByRole("button", { name: "Розкласти до справ" }));
+        expect(screen.queryByRole("checkbox", { name: "Вибрати документ «Незавершений наказ»" })).not.toBeInTheDocument();
+        await user.click(screen.getByRole("checkbox", { name: "Вибрати всі на сторінці" }));
+        await user.click(screen.getByRole("button", { name: "Покласти вибрані до справи" }));
+        const dialog = await screen.findByRole("dialog");
+        await user.click(await within(dialog).findByRole("button", { name: /Листування з установами/ }));
+        await user.click(within(dialog).getByRole("button", { name: "Покласти до справи" }));
+
+        expect(await screen.findByText("Документи покладено до справи 02-01")).toBeInTheDocument();
+        expect(put.map((call) => call.path)).toEqual(["/api/v1/documents/doc-1/case-file", "/api/v1/documents/doc-2/case-file"]);
+    });
+
+    it("offers the filing only to those who keep the cases", async () => {
+        mockList([makeItem({ status: "Signed" })]);
+        renderList({ url: "/documents?scope=Accessible", user: makeUser({ permissions: ["documents.view"] }) });
+
+        await screen.findByText("Про затвердження графіка відпусток");
+        expect(screen.queryByRole("button", { name: "Розкласти до справ" })).not.toBeInTheDocument();
     });
 });

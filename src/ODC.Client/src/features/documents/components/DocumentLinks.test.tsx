@@ -60,6 +60,7 @@ describe("DocumentLinks", () => {
     it("words a link by its direction and lets only the document that made it take it off", async () => {
         mockApi("get", "/api/v1/documents/{id}/links", {
             items: [makeLink(), makeLink({ id: "link-2", isIncoming: true, documentId: "doc-3", title: "Новий наказ" })],
+            destroyed: [],
             canEdit: true,
         });
         renderPage(<DocumentLinks documentId="doc-1" />);
@@ -72,8 +73,32 @@ describe("DocumentLinks", () => {
         expect(screen.getAllByRole("button", { name: /^Прибрати зв'язок/ })).toHaveLength(1);
     });
 
+    it("keeps the number of a linked document that was destroyed, with the act", async () => {
+        mockApi("get", "/api/v1/documents/{id}/links", {
+            items: [],
+            destroyed: [
+                {
+                    id: "gone-1",
+                    kind: "Replaces",
+                    isIncoming: false,
+                    registrationNumber: "2019/000004",
+                    title: "Давній наказ",
+                    actName: "2025/1",
+                    destroyedAt: "2025-03-01T10:00:00Z",
+                },
+            ],
+            canEdit: false,
+        });
+        renderPage(<DocumentLinks documentId="doc-1" />);
+
+        expect(await screen.findByText("Давній наказ")).toBeInTheDocument();
+        expect(screen.getByText("№ 2019/000004")).toBeInTheDocument();
+        expect(screen.getByText(/^Знищено за актом 2025\/1/)).toBeInTheDocument();
+        expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    });
+
     it("shows nothing to a reader of a document without links", async () => {
-        const calls = mockApi("get", "/api/v1/documents/{id}/links", { items: [], canEdit: false });
+        const calls = mockApi("get", "/api/v1/documents/{id}/links", { items: [], destroyed: [], canEdit: false });
         renderPage(<DocumentLinks documentId="doc-1" />);
 
         await waitFor(() => expect(calls).toHaveLength(1));
@@ -81,7 +106,7 @@ describe("DocumentLinks", () => {
     });
 
     it("finds a document by two letters, never the document itself, and links it", async () => {
-        mockApi("get", "/api/v1/documents/{id}/links", { items: [], canEdit: true });
+        mockApi("get", "/api/v1/documents/{id}/links", { items: [], destroyed: [], canEdit: true });
         const searched = mockApi("get", "/api/v1/documents", makePage([makeFound("doc-1", "Цей наказ"), makeFound("doc-2", "Торішній наказ")]));
         const added = mockApi("post", "/api/v1/documents/{id}/links", 204);
         const { user } = renderPage(<DocumentLinks documentId="doc-1" />);
@@ -101,7 +126,7 @@ describe("DocumentLinks", () => {
     });
 
     it("keeps the window open when the link is refused", async () => {
-        mockApi("get", "/api/v1/documents/{id}/links", { items: [], canEdit: true });
+        mockApi("get", "/api/v1/documents/{id}/links", { items: [], destroyed: [], canEdit: true });
         mockApi("get", "/api/v1/documents", makePage([makeFound("doc-2", "Торішній наказ")]));
         mockApi("post", "/api/v1/documents/{id}/links", () => problem(409, "document_link_exists", "Такий зв'язок уже є."));
         const { user } = renderPage(<DocumentLinks documentId="doc-1" />);
@@ -116,7 +141,7 @@ describe("DocumentLinks", () => {
     });
 
     it("takes a link off once it is confirmed", async () => {
-        mockApi("get", "/api/v1/documents/{id}/links", { items: [makeLink()], canEdit: true });
+        mockApi("get", "/api/v1/documents/{id}/links", { items: [makeLink()], destroyed: [], canEdit: true });
         const removed = mockApi("delete", "/api/v1/documents/{id}/links/{linkId}", 204);
         const { user } = renderPage(<DocumentLinks documentId="doc-1" />);
 

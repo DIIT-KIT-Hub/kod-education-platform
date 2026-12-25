@@ -117,6 +117,7 @@ export function exportDocuments(filters: DocumentFilters, format: RegisterFormat
                 unitId: filters.unitId,
                 participantId: filters.participantId,
                 counterpartyId: filters.counterpartyId,
+                caseFileId: filters.caseFileId,
                 overdue: filters.overdue,
                 showAnnexes: filters.showAnnexes,
                 search: filters.search,

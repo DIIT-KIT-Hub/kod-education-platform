@@ -2,10 +2,11 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authContextQuery } from "@/shared/session/session";
 import { captureDownloads } from "@/test/downloads";
-import { makeAuthContext, makeOrganization } from "@/test/factories";
+import { makeAuthContext, makeOrganization, makePage } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
 import type { DocumentFilters } from "@/features/documents/api/documentsApi";
+import { makeCaseOption } from "@/features/documents/testing/helpers";
 import { RegisterFilters } from "./RegisterFilters";
 
 /** The filters of a section without any narrowing. */
@@ -66,6 +67,24 @@ describe("RegisterFilters", () => {
 
         expect(calls.at(-1)?.query.get("term")).toBe("Бондар");
         expect(onFilter).toHaveBeenCalledWith("author", "u-7");
+    });
+
+    it("filters by a case and names it in the chip", async () => {
+        const options = mockApi("get", "/api/v1/case-files", makePage([makeCaseOption()]));
+        mockApi("get", "/api/v1/case-files/{id}", { id: "case-1", year: 2026, index: "01-05", title: "Накази" });
+        const { user, onFilter } = renderFilters({ caseFileId: "case-1" });
+
+        await user.click(await screen.findByRole("button", { name: "Прибрати фільтр: Справа: 01-05 (2026)" }));
+        expect(onFilter).toHaveBeenCalledWith("case", "");
+
+        await user.click(screen.getByRole("button", { name: "Більше фільтрів (1)" }));
+        expect(options).toHaveLength(0);
+        await user.type(screen.getByRole("searchbox", { name: "Справа: індекс або заголовок" }), "Лист");
+        await user.click(await screen.findByRole("button", { name: /Листування з установами/ }));
+
+        expect(options.at(-1)?.query.get("Search")).toBe("Лист");
+        expect(options.at(-1)?.query.has("Kept")).toBe(false);
+        expect(onFilter).toHaveBeenCalledWith("case", "case-7");
     });
 
     it("filters by a counterparty and names it in the chip", async () => {

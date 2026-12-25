@@ -1,0 +1,35 @@
+.case {
+    display: grid;
+    justify-items: start;
+    gap: var(--ds-space-1);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.holds {
+    display: grid;
+    gap: var(--ds-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.hold {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: var(--ds-space-3);
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+}
+
+.reason {
+    display: grid;
+    flex: 1 1 14rem;
+    gap: var(--ds-space-1);
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

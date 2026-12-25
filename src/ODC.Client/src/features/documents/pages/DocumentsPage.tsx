@@ -2,7 +2,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BookOpenCheck, FilePlus, FileText, Route, Search, Signature, Stamp, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, BookOpenCheck, FilePlus, FileText, FolderInput, Route, Search, Signature, Stamp, X, type LucideIcon } from "lucide-react";
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { isElsewhere } from "@/shared/api/organization";
 import type { DocumentListItemDto, DocumentScope, DocumentStatus, ParticipantRole } from "@/shared/api/schema";
@@ -29,12 +29,15 @@ import { AnnexCountBadge } from "@/features/documents/components/DocumentAnnexes
 import { ContentSearchSwitch } from "@/features/documents/components/ContentSearchSwitch";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { DocumentTags } from "@/features/documents/components/DocumentTags";
+import { FilingBar } from "@/features/documents/components/FilingBar";
 import { OverdueFilter } from "@/features/documents/components/OverdueFilter";
 import { RegisterFilters } from "@/features/documents/components/RegisterFilters";
 import { SelectDocument } from "@/features/documents/components/SelectDocument";
 import { SelectionBar } from "@/features/documents/components/SelectionBar";
+import { SelectToFile } from "@/features/documents/components/SelectToFile";
 import { TextSnippet } from "@/features/documents/components/TextSnippet";
 import { useDocumentSelection } from "@/features/documents/hooks/useDocumentSelection";
+import { useFilingSelection } from "@/features/documents/hooks/useFilingSelection";
 import { maxTags } from "@/features/documents/lib/tags";
 import styles from "./documents.module.css";
 
@@ -132,6 +135,7 @@ export function DocumentsPage() {
         unitId: params.get("unit") ?? undefined,
         participantId: params.get("participant") ?? undefined,
         counterpartyId: params.get("counterparty") ?? undefined,
+        caseFileId: params.get("case") ?? undefined,
         overdue: (!archive && params.get("overdue") === "true") || undefined,
         showAnnexes: params.get("annexes") === "true" || undefined,
         search: params.get("search") ?? undefined,
@@ -144,6 +148,9 @@ export function DocumentsPage() {
     const result = useQuery(documentListQuery(filters));
     const rows = result.data?.items ?? [];
     const selection = useDocumentSelection(rows);
+    const filing = useFilingSelection();
+    // Whoever keeps the cases puts completed documents into them from the sections that show everybody's.
+    const canFile = hasPermission(user, Permissions.documentsCaseFiles) && (archive || scope === "Accessible");
     const types = useQuery(documentTypesQuery).data ?? [];
     const narrowed = [
         filters.status,
@@ -156,6 +163,7 @@ export function DocumentsPage() {
         filters.unitId,
         filters.participantId,
         filters.counterpartyId,
+        filters.caseFileId,
         filters.overdue,
     ].some(Boolean);
     const unfiltered = !filters.search && !narrowed;
@@ -288,6 +296,10 @@ export function DocumentsPage() {
         columns.unshift({ key: "select", title: t`Вибір`, render: (item) => <SelectDocument item={item} selection={selection} /> });
     }
 
+    if (canFile && filing.on) {
+        columns.unshift({ key: "select", title: t`Вибір`, render: (item) => <SelectToFile item={item} selection={filing} /> });
+    }
+
     return (
         <>
             <PageHeader
@@ -373,6 +385,17 @@ export function DocumentsPage() {
                 )}
                 {!archive && <OverdueFilter on={filters.overdue === true} onChange={(on) => filter("overdue", on ? "true" : "")} />}
                 <AnnexesFilter on={filters.showAnnexes === true} onChange={(on) => filter("annexes", on ? "true" : "")} />
+                {canFile && (
+                    <Button
+                        variant={filing.on ? "primary" : "secondary"}
+                        size="sm"
+                        icon={FolderInput}
+                        aria-pressed={filing.on}
+                        onClick={filing.toggle}
+                    >
+                        {t`Розкласти до справ`}
+                    </Button>
+                )}
                 {/* An empty list offers the same itself. */}
                 {narrowed && !nothingFound && (
                     <Button variant="ghost" size="sm" icon={X} onClick={reset}>
@@ -384,6 +407,7 @@ export function DocumentsPage() {
             <RegisterFilters filters={filters} onFilter={filter} onTags={filterTags} />
 
             {scope === "AwaitingMe" && <SelectionBar rows={rows} selection={selection} />}
+            {canFile && filing.on && <FilingBar rows={rows} selection={filing} />}
 
             {result.isPending && <SkeletonTable rows={8} columns={3} />}
             {result.data && (
