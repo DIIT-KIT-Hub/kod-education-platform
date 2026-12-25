@@ -22,11 +22,11 @@ describe("AppealsPage", () => {
         const calls = mockApi("post", "/api/v1/appeals/searches", makePage([makeAppealRow()]));
         renderRegister();
 
-        const table = within(await screen.findByRole("table", { name: "В роботі" }));
+        const table = within(await screen.findByRole("table", { name: "У роботі" }));
         expect(table.getByRole("link", { name: "Ремонт тротуару" })).toHaveAttribute("href", "/appeals/appeal-1");
         expect(table.getByText("Заявник Перший")).toBeInTheDocument();
         expect(calls[0]?.body).toMatchObject({ view: "InWork", page: 1 });
-        expect(screen.getByRole("link", { name: "В роботі" })).toHaveAttribute("aria-current", "page");
+        expect(screen.getByRole("link", { name: "У роботі" })).toHaveAttribute("aria-current", "page");
         expect(await screen.findByRole("link", { name: "Зареєструвати звернення" })).toHaveAttribute("href", "/appeals/new");
         expect(screen.getByRole("link", { name: "Звіт" })).toHaveAttribute("href", "/appeals/report");
     });

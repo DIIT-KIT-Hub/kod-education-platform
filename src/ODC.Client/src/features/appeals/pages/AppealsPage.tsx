@@ -28,7 +28,7 @@ import { appealKinds, appealStates } from "@/features/appeals/lib/appeals";
 /** The tabs of the register in their order and what an empty one says. */
 const views: Record<AppealListView, { readonly tab: MessageDescriptor; readonly empty: MessageDescriptor }> = {
     InWork: {
-        tab: msg({ message: "В роботі", context: "appeal-list" }),
+        tab: msg({ message: "У роботі", context: "appeal-list" }),
         empty: msg`Тут будуть звернення, роботу над якими ще не завершено.`,
     },
     Overdue: {
