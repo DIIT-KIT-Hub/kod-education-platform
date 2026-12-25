@@ -87,8 +87,6 @@ internal sealed class ReassignDocumentsHandler(
     /// <returns>Whether it was done.</returns>
     private async Task<bool> ReplaceAsync(Guid documentId, ReassignDocumentsCommand request, Guid userId, List<ParticipantRole> allowed, CancellationToken cancellationToken)
     {
-        // Every document stands alone: what the one before left in the unit of work is saved already.
-        db.DiscardChanges();
         var document = await db.Documents.Include(static d => d.Signers).FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
         var now = timeProvider.GetUtcNow();
         if (document is null

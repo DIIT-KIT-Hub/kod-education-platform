@@ -229,7 +229,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var id = await CreateAsync(submit: false);
 
         var model = (await World.As(World.AuthorA).SendAsync(new GetDocumentForEditQuery(id))).Ok();
-        Assert.Equal([World.SignerA.Id, World.SignerA2.Id], model.Stages.Select(static s => Assert.Single(s.Participants).Person.Id));
+        Assert.Equal([World.SignerA.Id, World.SignerA2.Id], model.Stages.Select(static s => Assert.Single(s.Participants).Person!.Id));
         Assert.Equal(World.World.AHr.Id, model.Unit.Id);
 
         Assert.Equal(ErrorType.Forbidden, (await World.As(World.RegistrarA).SendAsync(new GetDocumentForEditQuery(id))).Failure());

@@ -40,6 +40,7 @@ public sealed class ModuleArchitectureTests
         "DeleteRoleCommand",
         "EndSessionCommand",
         "ImportUsersCommand",
+        "ReassignDocumentsCommand",
         "RemovePasskeyCommand",
         "ResetUserAuthenticatorCommand",
         "ResetUserPasswordCommand",

@@ -36,10 +36,13 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Links.Dtos;
+using ODC.Modules.Documents.Documents.Reassignment.Commands.ReassignDocuments;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.SavedRoutes.Dtos;
+using ODC.Modules.Documents.SignerGroups.Dtos;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
+using ODC.Modules.Documents.Substitution.Commands.RecordAbsence;
 using ODC.Modules.Identity.Auth.Queries.GetAuthContext;
 using ODC.Modules.Integrations.Webhooks.Domain;
 using ODC.Modules.Integrations.Webhooks.Dtos;
@@ -257,6 +260,11 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
         // A unit placed under a unit of the fund.
         await RefusedAsync("unit", "POST", "/api/v1/organization-units", Refusal.Invalid(NoSuchParent), () => director.PostAsync("/api/v1/organization-units", new UnitFormDto($"X{Guid.NewGuid():N}"[..8], "Чужа гілка", null, fund.UnitTypeId, fund.UnitId, 0, true)));
+
+        // An executor of the fund replaced, or made the new one.
+        await RefusedAsync("reassignment", "POST", "/api/v1/document-reassignments", Refusal.NotFound, () => director.PostAsync("/api/v1/document-reassignments", new ReassignDocumentsRequestDto(fund.EmployeeId, deputy.Context!.User!.Id)));
+        await RefusedAsync("reassignment to", "POST", "/api/v1/document-reassignments", Refusal.NotFound, () => director.PostAsync("/api/v1/document-reassignments", new ReassignDocumentsRequestDto(deputy.Context!.User!.Id, fund.EmployeeId)));
+        await RefusedAsync("reassignment preview", "GET", "/api/v1/document-reassignments/preview", Refusal.NotFound, () => director.GetAsync($"/api/v1/document-reassignments/preview?FromId={fund.EmployeeId}&ToId={deputy.Context!.User!.Id}"));
 
         Assert.True(refused.Count == 0, "Accepted an identifier of the fund or leaked:" + Environment.NewLine + string.Join(Environment.NewLine, refused));
 
@@ -929,6 +937,11 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("documents", "linkId") => fund.LinkId.ToString(),
             ("document-types", "id") => fund.DocumentTypeId.ToString(),
             ("saved-routes", "id") => fund.SavedRouteId.ToString(),
+            ("signer-groups", "id") => fund.SignerGroupId.ToString(),
+            ("members", "memberId") => fund.EmployeeId.ToString(),
+
+            // An absence made up: the person whose it would be is looked for first.
+            ("members", "id") => Guid.NewGuid().ToString(),
             ("chats", "id") => fund.ChatId.ToString(),
             ("chats", "messageId") => fund.MessageId.ToString(),
             ("chats", "userId") => fund.EmployeeId.ToString(),
@@ -990,6 +1003,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/documents/{id}/links") => Json(new DocumentLinkRequestDto(fund.DocumentId, DocumentLinkKind.Related)),
             ("PUT", "/api/v1/document-types/{id}") => Json(new DocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null)),
             ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)])),
+            ("PUT", "/api/v1/signer-groups/{id}") => Json(new SignerGroupRequestDto(Taken, [fund.EmployeeId])),
+            ("POST", "/api/v1/members/{memberId}/absences") => Json(new AbsenceRequestDto(fund.EmployeeId, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1), DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2), Taken)),
             ("POST", "/api/v1/documents/{id}/signatures") => Form(
                 [("Format", nameof(SignatureFormat.CAdES)), ("Packaging", nameof(SignaturePackaging.Detached)), ("KeyMedia", nameof(KeyMediaType.File))],
                 new UploadedFile("signature", "taken.p7s", [0x30, 0x03, 0x02, 0x01, 0x00], "application/pkcs7-signature")),
@@ -1131,6 +1146,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var document = await DocumentRegistry.SubmitAsync(head, SecretDocument, SecretDocument, employeeId);
         var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto($"Маршрут фонду {Guid.NewGuid():N}", true, null, null, null, [SignedBy(employeeId)]));
         var documentType = await head.PostAsync<CreatedIdDto>("/api/v1/document-types", new DocumentTypeRequestDto($"F{Guid.NewGuid():N}"[..12], $"Вид фонду {Guid.NewGuid():N}", null, 500, true, null, false, null, null));
+        var signerGroup = await head.PostAsync<CreatedIdDto>("/api/v1/signer-groups", new SignerGroupRequestDto($"Група фонду {Guid.NewGuid():N}", [employeeId]));
         using var drafted = await head.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
@@ -1191,7 +1207,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             savedRoute.Id,
             webhook.Id,
             documentType.Id,
-            link.Id);
+            link.Id,
+            signerGroup.Id);
     }
 
     /// <summary>
@@ -1268,6 +1285,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="WebhookId">A webhook of the fund, switched off.</param>
     /// <param name="DocumentTypeId">A document type of the fund's own.</param>
     /// <param name="LinkId">A link between two documents of the fund.</param>
+    /// <param name="SignerGroupId">A group of the fund a step of a route may be addressed to.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1285,5 +1303,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid SavedRouteId,
         Guid WebhookId,
         Guid DocumentTypeId,
-        Guid LinkId);
+        Guid LinkId,
+        Guid SignerGroupId);
 }
