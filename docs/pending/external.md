@@ -82,7 +82,7 @@ Switching the feature off closes every invitation at once; the background work s
 
 In the organization's trail: `documents.external-invited`, `-resent`, `-revoked`, `-expired`, `-identified`,
 `-identification-failed`, `-locked`, `-opened`, `-signed`, `-refused`. The invited person has no account, so the entry is the
-system's and names the invitation. Names, addresses and numbers are masked in the recorded changes.
+system's and names the invitation. Addresses, numbers, reasons, codes and proofs are masked in the recorded changes; names are not.
 
 ## For the operator: SPF, DKIM and DMARC
 
