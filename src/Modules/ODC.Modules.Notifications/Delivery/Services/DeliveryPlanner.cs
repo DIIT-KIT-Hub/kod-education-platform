@@ -17,9 +17,10 @@ internal sealed partial class DeliveryPlanner(IEnumerable<INotificationChannel> 
     /// Makes the deliveries of new notifications.
     /// </summary>
     /// <param name="notifications">The new notifications (not the ones that only repeat).</param>
+    /// <param name="later">How much later than usual they go.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The deliveries to save.</returns>
-    public async Task<List<NotificationDelivery>> PlanAsync(IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken)
+    public async Task<List<NotificationDelivery>> PlanAsync(IReadOnlyCollection<Notification> notifications, TimeSpan later, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notifications);
         var candidates = (from channel in channels
@@ -44,7 +45,7 @@ internal sealed partial class DeliveryPlanner(IEnumerable<INotificationChannel> 
             LogUnread(logger, exception);
         }
 
-        return [.. candidates.Select(static c => new NotificationDelivery(c.Notification.Id, c.Channel, c.Notification.CreatedAt))];
+        return [.. candidates.Select(c => new NotificationDelivery(c.Notification.Id, c.Channel, c.Notification.CreatedAt + later))];
     }
 
     /// <summary>

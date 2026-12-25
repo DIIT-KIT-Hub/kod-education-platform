@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Acquaintance.Domain;
 using ODC.Modules.Documents.Counterparties.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
@@ -163,7 +164,7 @@ internal sealed class DocumentRegister(
             "title" => documents.OrderByDirection(d => withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title, request.IsDescending),
             "status" => documents.OrderByDirection(static d => d.Status, request.IsDescending),
             "created" => documents.OrderByDirection(static d => d.CreatedAt, request.IsDescending),
-            "due" => ByDeadline(documents, request.IsDescending),
+            "due" => ByDeadline(documents, visibility.AwaitedRoundsOf(me), request.IsDescending),
             null when matches is not null => ByRelevance(documents, matches, request.ShowAnnexes == true),
             _ => documents.OrderByDescending(static d => d.CreatedAt),
         }).ThenById();
@@ -268,16 +269,19 @@ internal sealed class DocumentRegister(
     /// <param name="documents">The documents.</param>
     /// <param name="descending">Whether the latest deadline comes first.</param>
     /// <returns>The sorted query.</returns>
-    private IOrderedQueryable<Document> ByDeadline(IQueryable<Document> documents, bool descending)
+    private IOrderedQueryable<Document> ByDeadline(IQueryable<Document> documents, IQueryable<AcquaintanceRound> rounds, bool descending)
     {
         var all = db.Documents;
         var dated = documents.OrderByDescending(d => d.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt != null)
-            || all.Any(a => a.PackageId == d.Id && a.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt != null)));
+            || all.Any(a => a.PackageId == d.Id && a.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt != null))
+            || rounds.Any(r => r.DocumentId == d.Id && r.DueAt != null));
         var sorted = descending
             ? dated.ThenByDescending(d => d.Signers.Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt)
-                ?? all.Where(a => a.PackageId == d.Id).SelectMany(a => a.Signers).Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt))
+                ?? all.Where(a => a.PackageId == d.Id).SelectMany(a => a.Signers).Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt)
+                ?? rounds.Where(r => r.DocumentId == d.Id).Min(r => r.DueAt))
             : dated.ThenBy(d => d.Signers.Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt)
-                ?? all.Where(a => a.PackageId == d.Id).SelectMany(a => a.Signers).Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt));
+                ?? all.Where(a => a.PackageId == d.Id).SelectMany(a => a.Signers).Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt)
+                ?? rounds.Where(r => r.DocumentId == d.Id).Min(r => r.DueAt));
         return sorted.ThenByDescending(static d => d.CreatedAt);
     }
 
@@ -294,9 +298,10 @@ internal sealed class DocumentRegister(
         // What a substitute did in another's place is theirs here, and not the absent person's.
         var all = db.Documents;
         var awaited = visibility.AwaitedStepsOf(me).Select(static s => s.DocumentId);
+        var acquaintance = visibility.AwaitedRoundsOf(me).Select(static r => r.DocumentId);
         documents = request.Scope switch
         {
-            DocumentScope.AwaitingMe => documents.Where(d => awaited.Contains(d.Id) || all.Any(a => a.PackageId == d.Id && awaited.Contains(a.Id))),
+            DocumentScope.AwaitingMe => documents.Where(d => awaited.Contains(d.Id) || all.Any(a => a.PackageId == d.Id && awaited.Contains(a.Id)) || acquaintance.Contains(d.Id)),
             DocumentScope.Authored => documents.Where(d => d.AuthorId == me),
             DocumentScope.Involved => documents.Where(d => d.Signers.Any(s => s.UserId == me || (s.ActedById == me && s.Status != SignerStatus.Superseded))),
             DocumentScope.SignedByMe => documents.Where(d => d.Signers.Any(s => (s.ActedById ?? s.UserId) == me && s.Status == SignerStatus.Signed)),

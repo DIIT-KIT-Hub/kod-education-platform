@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Acquaintance.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Search.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
@@ -28,6 +29,7 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="AnnexCount">How many annexes the document has: its row stands for all of them.</param>
 /// <param name="PackageId">The main document of an annex, which is decided on there, else <see langword="null"/>.</param>
 /// <param name="Snippet">Where the searched words stand in the text, when the document was found by its text.</param>
+/// <param name="Acquaintance">The round of acquaintance that waits for the current user, if there is one (the earliest due).</param>
 public sealed record DocumentListItemDto(
     Guid Id,
     string RegistrationNumber,
@@ -48,4 +50,5 @@ public sealed record DocumentListItemDto(
     IReadOnlyList<string> Tags,
     int AnnexCount = 0,
     Guid? PackageId = null,
-    DocumentSnippetDto? Snippet = null);
+    DocumentSnippetDto? Snippet = null,
+    AwaitedAcquaintanceDto? Acquaintance = null);

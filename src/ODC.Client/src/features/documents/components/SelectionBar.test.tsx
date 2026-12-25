@@ -124,4 +124,24 @@ describe("SelectionBar", () => {
         expect(await dialog.findByText("Ознайомлено: 1 з 1")).toBeInTheDocument();
         expect(calls[0]?.body).toEqual({ submittedAt: "2026-11-02T08:00:00Z" });
     });
+
+    it("confirms a round of acquaintance and a step of a route in one go, each its own way", async () => {
+        const steps = mockApi("post", "/api/v1/documents/{id}/acknowledgement", 204);
+        const rounds = mockApi("post", "/api/v1/documents/{id}/acquaintance", 204);
+        const acquaintance = { roundId: "r1", dueAt: null, requiresSignature: false, fileSha256: "ab" };
+        const rows = [
+            makeAwaitingRow("a", { awaitedRole: "Acknowledge" }),
+            makeAwaitingRow("b", { awaitedRole: null, canAct: false, status: "Signed", acquaintance }),
+        ];
+        const { user } = renderPage(<Register rows={rows} />);
+        await user.click(await screen.findByRole("checkbox", { name: "Вибрати всі на сторінці" }));
+        await user.click(screen.getByRole("button", { name: "Ознайомитися з вибраними" }));
+        const heading = await screen.findByRole("heading", { name: "Підтвердити ознайомлення з вибраними документами?" });
+        const dialog = within(heading.closest("dialog") as HTMLElement);
+        await user.click(dialog.getByRole("button", { name: "Ознайомлений(а)" }));
+
+        expect(await dialog.findByText("Ознайомлено: 2 з 2")).toBeInTheDocument();
+        expect(steps).toHaveLength(1);
+        expect(rounds.map((call) => call.body)).toEqual([{ roundId: "r1", fileSha256: "ab" }]);
+    });
 });

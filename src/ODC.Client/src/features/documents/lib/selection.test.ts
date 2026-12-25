@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeAwaitingRow } from "@/features/documents/testing/helpers";
-import { askedOf, commonRole, maxSelected, stillChosen, withItems, withoutItems } from "./selection";
+import { askedOf, askingRound, commonRole, maxSelected, stillChosen, withItems, withoutItems } from "./selection";
 
 describe("the chosen documents", () => {
     it("takes only documents the person may act on, once, up to the most allowed", () => {
@@ -20,6 +20,20 @@ describe("the chosen documents", () => {
         expect(commonRole([sign, makeAwaitingRow("c")])).toBe("Sign");
         expect(commonRole([sign, approve])).toBeNull();
         expect(commonRole([])).toBeNull();
+    });
+
+    it("takes a completed document a round of acquaintance asks to read, unless it is signed", () => {
+        const round = { roundId: "r1", dueAt: null, requiresSignature: false, fileSha256: "ab" };
+        const completed = makeAwaitingRow("a", { awaitedRole: null, canAct: false, status: "Signed", acquaintance: round });
+        const signed = makeAwaitingRow("b", { awaitedRole: null, canAct: false, acquaintance: { ...round, requiresSignature: true } });
+
+        expect(askedOf(completed)).toBe("Acknowledge");
+        expect(askingRound(completed)).toEqual(round);
+        expect(askedOf(signed)).toBeNull();
+        expect(commonRole([completed, makeAwaitingRow("c", { awaitedRole: "Acknowledge" })])).toBe("Acknowledge");
+        // The route's own request comes first.
+        expect(askingRound(makeAwaitingRow("d", { acquaintance: round }))).toBeNull();
+        expect(stillChosen([completed], [{ ...completed, acquaintance: { ...round, roundId: "r2" } }])).toEqual([]);
     });
 
     it("drops a document that was sent again or asks for nothing now, and keeps one of another page", () => {

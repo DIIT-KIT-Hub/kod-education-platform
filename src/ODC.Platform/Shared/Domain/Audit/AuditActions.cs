@@ -338,6 +338,24 @@ public static class AuditActions
     /// <summary>Document register exported to a file.</summary>
     public const string DocumentsExported = "documents.exported";
 
+    /// <summary>Round of acquaintance with a document begun.</summary>
+    public const string AcquaintanceStarted = "acquaintance.started";
+
+    /// <summary>People added to a round of acquaintance.</summary>
+    public const string AcquaintanceRecipientsAdded = "acquaintance.recipients-added";
+
+    /// <summary>People of a round of acquaintance reminded by whoever keeps it.</summary>
+    public const string AcquaintanceReminded = "acquaintance.reminded";
+
+    /// <summary>Round of acquaintance closed.</summary>
+    public const string AcquaintanceClosed = "acquaintance.closed";
+
+    /// <summary>Sheet of a round of acquaintance, or a signature of it, saved to a file.</summary>
+    public const string AcquaintanceExported = "acquaintance.exported";
+
+    /// <summary>Document acknowledged by a person of a round of acquaintance.</summary>
+    public const string DocumentAcquainted = "documents.acquainted";
+
     /// <summary>Texts of the documents asked to be indexed anew.</summary>
     public const string DocumentsReindexRequested = "documents.reindex-requested";
 

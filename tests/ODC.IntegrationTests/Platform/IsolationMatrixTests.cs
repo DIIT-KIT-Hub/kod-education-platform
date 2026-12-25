@@ -25,6 +25,13 @@ using ODC.Modules.Communication.Tickets.Commands.ChangeTicketStatus;
 using ODC.Modules.Communication.Tickets.Commands.ClassifyTicket;
 using ODC.Modules.Communication.Tickets.Commands.SubmitTicket;
 using ODC.Modules.Communication.Tickets.Domain;
+using ODC.Modules.Documents.Acquaintance.Commands.ConfirmAcquaintance;
+using ODC.Modules.Documents.Acquaintance.Commands.SignAcquaintance;
+using ODC.Modules.Documents.Acquaintance.Commands.StartAcquaintance;
+using ODC.Modules.Documents.Acquaintance.Domain;
+using ODC.Modules.Documents.Acquaintance.Dtos;
+using ODC.Modules.Documents.Acquaintance.Queries.CountAcquaintanceRecipients;
+using ODC.Modules.Documents.Acquaintance.Queries.ExportAcquaintance;
 using ODC.Modules.Documents.Counterparties.Commands.SetCounterpartyStatus;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Dtos;
@@ -41,6 +48,7 @@ using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Links.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Commands.ReorderAnnexes;
 using ODC.Modules.Documents.Documents.Reassignment.Commands.ReassignDocuments;
+using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.SavedRoutes.Dtos;
@@ -943,6 +951,10 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("documents", "commentId") => Guid.NewGuid().ToString(),
             ("documents", "linkId") => fund.LinkId.ToString(),
             ("documents", "annexId") => fund.AnnexId.ToString(),
+
+            // Rounds of acquaintance made up: whoever does not see the document is refused before its round is looked for.
+            ("documents", "roundId") => Guid.NewGuid().ToString(),
+            ("documents", "entryId") => Guid.NewGuid().ToString(),
             ("document-types", "id") => fund.DocumentTypeId.ToString(),
             ("counterparties", "id") => fund.CounterpartyId.ToString(),
             ("document-templates", "id") => fund.TemplateId.ToString(),
@@ -1015,6 +1027,12 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/documents/{id}/annexes") => Form([("Title", Taken)], new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
             ("PUT", "/api/v1/documents/{id}/annexes/order") => Json(new AnnexOrderRequestDto([fund.AnnexId])),
             ("PUT", "/api/v1/documents/{id}/annexes/{annexId}") => Form([("Title", Taken), ("TypeId", BuiltInDocumentTypes.Order.ToString())], new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
+            ("POST", "/api/v1/documents/{id}/acquaintance") => Json(new ConfirmAcquaintanceRequestDto(Guid.NewGuid(), new string('0', 64))),
+            ("POST", "/api/v1/documents/{id}/acquaintance/statement") => Json(new ConfirmAcquaintanceRequestDto(Guid.NewGuid(), new string('0', 64))),
+            ("POST", "/api/v1/documents/{id}/acquaintance/signature") => Json(new SignAcquaintanceRequestDto(Guid.NewGuid(), Taken, "MAMCAQA=")),
+            ("POST", "/api/v1/documents/{id}/acquaintance/recipient-counts") => Json(new RecipientCountRequestDto([new AcquaintanceRecipientDto(AcquaintanceSourceKind.Person, fund.EmployeeId)])),
+            ("POST", "/api/v1/documents/{id}/acquaintance/rounds") => Json(new StartAcquaintanceRequestDto([new AcquaintanceRecipientDto(AcquaintanceSourceKind.Person, fund.EmployeeId)], Note: Taken)),
+            ("POST", "/api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports") => Json(new AcquaintanceExportRequestDto(RegisterFormat.Csv)),
             ("PUT", "/api/v1/document-types/{id}") => Json(new DocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null)),
             ("PUT", "/api/v1/document-templates/{id}") => Form([("Name", Taken), ("IsActive", "false")]),
             ("PUT", "/api/v1/counterparties/{id}") => Json(new CounterpartyRequestDto(CounterpartyKind.Individual, Taken, null, null, null, null, null)),

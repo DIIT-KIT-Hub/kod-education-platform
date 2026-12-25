@@ -35,6 +35,7 @@ import { SelectDocument } from "@/features/documents/components/SelectDocument";
 import { SelectionBar } from "@/features/documents/components/SelectionBar";
 import { TextSnippet } from "@/features/documents/components/TextSnippet";
 import { useDocumentSelection } from "@/features/documents/hooks/useDocumentSelection";
+import { askedOf } from "@/features/documents/lib/selection";
 import { maxTags } from "@/features/documents/lib/tags";
 import styles from "./documents.module.css";
 
@@ -70,7 +71,21 @@ const awaited: Record<
  * @returns The words and the icon, or null when it waits for nothing of theirs.
  */
 function awaitedOf(item: DocumentListItemDto) {
-    return item.awaitedRole && item.awaitedRole !== "Inform" ? awaited[item.awaitedRole] : null;
+    if (item.awaitedRole && item.awaitedRole !== "Inform") {
+        return awaited[item.awaitedRole];
+    }
+
+    // A completed document waits for nobody by its route: a round of acquaintance asks to read it.
+    return item.acquaintance ? awaited.Acknowledge : null;
+}
+
+/**
+ * Until when a document waits: by its route, else by the round of acquaintance that asks the person.
+ * @param item The document.
+ * @returns The deadline, or null without one.
+ */
+function dueOf(item: DocumentListItemDto): string | null {
+    return item.dueAt ?? item.acquaintance?.dueAt ?? null;
 }
 
 /**
@@ -254,13 +269,16 @@ export function DocumentsPage() {
     ];
 
     // Most documents have no deadline: the column is there once one of the page does, or the list is sorted by it.
-    if (filters.sortBy === "due" || result.data?.items.some((item) => item.dueAt)) {
+    if (filters.sortBy === "due" || result.data?.items.some((item) => dueOf(item))) {
         columns.push({
             key: "due",
             title: t`Строк`,
             sortKey: "due",
             nowrap: true,
-            render: (item) => (item.dueAt ? <DeadlineBadge dueAt={item.dueAt} /> : "—"),
+            render: (item) => {
+                const dueAt = dueOf(item);
+                return dueAt ? <DeadlineBadge dueAt={dueAt} /> : "—";
+            },
         });
     }
 
@@ -284,7 +302,7 @@ export function DocumentsPage() {
     }
 
     // Several documents are acted on together where all of them wait for the person.
-    if (scope === "AwaitingMe" && rows.some((item) => item.canAct)) {
+    if (scope === "AwaitingMe" && rows.some((item) => askedOf(item) !== null)) {
         columns.unshift({ key: "select", title: t`Вибір`, render: (item) => <SelectDocument item={item} selection={selection} /> });
     }
 

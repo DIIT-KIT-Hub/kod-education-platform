@@ -64,7 +64,7 @@ internal sealed class GetDashboardHandler(
 
             awaiting.AddRange(parts
                 .SelectMany(static p => p.Value.Awaiting.Select(d => new DashboardDocumentDto(d, p.Organization.Id, p.Organization.Code)))
-                .OrderBy(static d => d.Document.DueAt ?? DateTimeOffset.MaxValue)
+                .OrderBy(static d => d.Document.DueAt ?? d.Document.Acquaintance?.DueAt ?? DateTimeOffset.MaxValue)
                 .ThenByDescending(static d => d.Document.CreatedAt)
                 .Take(5));
             organizations.AddRange(parts.Select(static p => new DashboardOrganizationDto(

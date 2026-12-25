@@ -343,7 +343,7 @@ internal sealed partial class Notifier(
 
         // What also goes outside the cabinet is saved with the notifications and delivered in the background; one that only
         // repeats told its person already.
-        Db.Set<NotificationDelivery>().AddRange(await services.GetRequiredService<DeliveryPlanner>().PlanAsync(created, cancellationToken));
+        Db.Set<NotificationDelivery>().AddRange(await services.GetRequiredService<DeliveryPlanner>().PlanAsync(created, draft.DeliverAfter, cancellationToken));
         await Db.SaveChangesAsync(cancellationToken);
         return changed;
     }

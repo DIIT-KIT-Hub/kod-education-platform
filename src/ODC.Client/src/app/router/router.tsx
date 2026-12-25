@@ -211,6 +211,13 @@ const routes: RouteObject[] = [
                                                 }),
                                             },
                                             {
+                                                path: ":id/acquaintance/:roundId",
+                                                loader: requirePermission(Permissions.documentsView),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/AcquaintanceSheetPage")).AcquaintanceSheetPage,
+                                                }),
+                                            },
+                                            {
                                                 path: ":id/protocol",
                                                 loader: requirePermission(Permissions.documentsView),
                                                 lazy: async () => ({
