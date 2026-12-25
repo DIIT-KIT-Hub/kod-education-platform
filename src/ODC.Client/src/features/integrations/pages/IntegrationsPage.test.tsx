@@ -122,12 +122,38 @@ describe("the API keys", () => {
 
         const secret = await dialogOf("Ключ створено");
         expect(within(secret).getByText("odc_pat_new_secret")).toBeInTheDocument();
+        expect(within(secret).queryByText(/mcpServers/)).not.toBeInTheDocument();
         expect(created).toHaveLength(1);
         expect(created[0]?.body).toMatchObject({ name: "1С", lifetimeDays: 90 });
         expect(created[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
 
         await user.click(within(secret).getByRole("button", { name: "Збережено, закрити" }));
         await waitFor(() => expect(screen.queryByText("odc_pat_new_secret")).not.toBeInTheDocument());
+    });
+
+    it("shows the settings of an AI assistant only with a key that may read through MCP", async () => {
+        const created = mockApi("post", "/api/v1/integrations/api-keys", {
+            id: "k-4",
+            token: "odc_pat_assistant",
+            expiresAt: "2027-03-24T00:00:00Z",
+        });
+        const mcp = { code: "mcp.read", title: "Читання через MCP (для ШІ-асистентів)", description: "Лише читання." };
+        const { user } = renderKeys([], { ...options, scopes: [...options.scopes, mcp] });
+
+        await user.click(await screen.findByRole("button", { name: "Створити ключ" }));
+        const form = await dialogOf("Новий ключ API");
+        await user.type(within(form).getByLabelText(/Назва ключа/), "Асистент");
+        await user.click(within(form).getByLabelText(/Читання через MCP/));
+        await user.click(within(form).getByRole("button", { name: "Створити ключ" }));
+        expect(await within(form).findByText(/лише разом із переглядом/)).toBeInTheDocument();
+        await user.click(within(form).getByLabelText(/Перегляд документів/));
+        await user.click(within(form).getByRole("button", { name: "Створити ключ" }));
+
+        const secret = await dialogOf("Ключ створено");
+        expect(within(secret).getByRole("heading", { name: "Налаштування для ШІ-асистента" })).toBeInTheDocument();
+        expect(within(secret).getByText(/"Authorization": "Bearer odc_pat_assistant"/)).toBeInTheDocument();
+        expect(within(secret).getByRole("button", { name: "Скопіювати налаштування" })).toBeInTheDocument();
+        expect(created[0]?.body).toMatchObject({ scopes: expect.arrayContaining(["documents.view", "mcp.read"]) });
     });
 
     it("says why a key ended and offers to revoke only one in force", async () => {

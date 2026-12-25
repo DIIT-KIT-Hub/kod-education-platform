@@ -9,6 +9,7 @@ import { apiKeyOptionsQuery, apiKeysQuery, integrationKeys, memberKeysQuery } fr
 import { isInForce } from "@/features/integrations/lib/display";
 import { ApiKeyDialog } from "./ApiKeyDialog";
 import { ApiKeyTable } from "./ApiKeyTable";
+import { McpSetup } from "./McpSetup";
 import { SecretDialog } from "./SecretDialog";
 
 /**
@@ -21,7 +22,7 @@ export function ApiKeysTab() {
     const keys = useQuery(apiKeysQuery);
     const options = useQuery(apiKeyOptionsQuery);
     const [creating, setCreating] = useState(false);
-    const [token, setToken] = useState<string | null>(null);
+    const [created, setCreated] = useState<{ readonly token: string; readonly forAssistant: boolean } | null>(null);
 
     if (keys.isPending || options.isPending) {
         return <SkeletonTable rows={3} columns={4} />;
@@ -64,18 +65,20 @@ export function ApiKeysTab() {
                 open={creating}
                 options={options.data}
                 onClose={() => setCreating(false)}
-                onCreated={(created) => {
+                onCreated={(token, forAssistant) => {
                     setCreating(false);
-                    setToken(created);
+                    setCreated({ token, forAssistant });
                     void queryClient.invalidateQueries({ queryKey: integrationKeys.keys });
                 }}
             />
             <SecretDialog
-                secret={token}
+                secret={created?.token ?? null}
                 title={t`Ключ створено`}
                 text={t`Скопіюйте його в налаштування програми.`}
-                onClose={() => setToken(null)}
-            />
+                onClose={() => setCreated(null)}
+            >
+                {created?.forAssistant && <McpSetup token={created.token} />}
+            </SecretDialog>
         </div>
     );
 }

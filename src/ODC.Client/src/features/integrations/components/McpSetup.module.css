@@ -1,0 +1,31 @@
+/* The settings of an AI assistant under the new key. */
+.setup {
+    display: grid;
+    gap: var(--ds-space-3);
+    justify-items: start;
+    min-width: 0;
+}
+
+.title {
+    margin: 0;
+    font-weight: 700;
+    font-size: var(--ds-fs-md);
+}
+
+.text {
+    margin: 0;
+}
+
+/* Long lines break: a key is one word, and the dialog is narrow on a phone. */
+.snippet {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: var(--ds-space-4);
+    border: 1px solid var(--ds-color-border-field);
+    border-radius: var(--ds-radius-md);
+    font-family: var(--ds-font-mono);
+    font-size: var(--ds-fs-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

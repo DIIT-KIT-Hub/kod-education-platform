@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Check } from "lucide-react";
+import type { ReactNode } from "react";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
@@ -19,6 +20,8 @@ export interface SecretDialogProps {
     readonly text: string;
     /** Called once the person says they have kept it. */
     readonly onClose: () => void;
+    /** What else needs the secret while it is shown. */
+    readonly children?: ReactNode;
 }
 
 /**
@@ -26,7 +29,7 @@ export interface SecretDialogProps {
  * @param props The props.
  * @returns The dialog.
  */
-export function SecretDialog({ secret, title, text, onClose }: SecretDialogProps) {
+export function SecretDialog({ secret, title, text, onClose, children }: SecretDialogProps) {
     const { t } = useLingui();
     return (
         <Dialog
@@ -52,6 +55,7 @@ export function SecretDialog({ secret, title, text, onClose }: SecretDialogProps
                     <Alert tone="outline" title={t`Більше Ви його не побачите`}>
                         {t`Збережіть його в сховищі паролів або в налаштуваннях програми. Не надсилайте його поштою чи в чаті.`}
                     </Alert>
+                    {children}
                 </div>
             )}
         </Dialog>
