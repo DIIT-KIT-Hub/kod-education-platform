@@ -114,11 +114,13 @@ describe("AuditPage", () => {
                 }),
             ]),
         );
-        renderPage(<AuditPage />, { path: "/admin/audit" });
+        const { user } = renderPage(<AuditPage />, { path: "/admin/audit" });
 
         expect(await screen.findByText("Тип підрозділу, constructor")).toBeInTheDocument();
         // The command stands only in the dialog with the changes, for whoever looks into them.
-        expect(screen.getByText(/SaveSomething/).closest("dialog")).not.toBeNull();
+        expect(screen.queryByText(/SaveSomething/)).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: /^Зміни/ }));
+        expect((await screen.findByText(/SaveSomething/)).closest("dialog")).not.toBeNull();
     });
 
     it("ignores an unknown category kept in the view", async () => {

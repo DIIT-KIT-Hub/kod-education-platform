@@ -458,14 +458,14 @@ describe("DocumentEditorPage", () => {
 
         // Enveloped puts the signature inside an XML document: a .docx cannot take it, and the route is not saved.
         await chooseOption(page.user, "Розміщення підпису", "Підпис та дані в одному файлі (enveloped)");
-        expect(screen.getByText(/вкладає підпис у сам документ XML: оберіть файл XML/)).toBeInTheDocument();
+        expect(screen.getByText(/вкладається в сам документ XML\. Оберіть файл XML/)).toBeInTheDocument();
         expect(screen.getByRole("combobox", { name: "Розміщення підпису" })).toHaveAttribute("aria-invalid", "true");
         expect(screen.getByRole("button", { name: "Зберегти зміни" })).toBeDisabled();
         expect(screen.getByRole("button", { name: "Зберегти й надіслати на підпис" })).toBeDisabled();
 
         // An XML document takes it.
         await page.user.upload(fileInput(), new File(["<order/>"], "nakaz.xml", { type: "application/xml" }));
-        expect(screen.queryByText(/оберіть файл XML/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Оберіть файл XML/)).not.toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
         expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();

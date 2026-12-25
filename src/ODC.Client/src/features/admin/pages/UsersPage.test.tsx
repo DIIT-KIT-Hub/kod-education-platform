@@ -503,12 +503,13 @@ describe("UsersPage", () => {
         const { user } = renderUsers();
 
         await user.click(await screen.findByRole("button", { name: "Експорт XLSX" }));
-        await waitFor(() => expect(screen.getByRole("button", { name: "Експорт XLSX" })).toBeDisabled());
+        // A busy button keeps the focus: it is unavailable by aria-disabled, not by the attribute that would drop it.
+        await waitFor(() => expect(screen.getByRole("button", { name: "Експорт XLSX" })).toHaveAttribute("aria-disabled", "true"));
         expect(screen.queryByText(/Експорт завершено/)).not.toBeInTheDocument();
 
         finish();
         expect(await screen.findByText("Експорт завершено: файл users.xlsx завантажено.")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Експорт XLSX" })).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Експорт XLSX" })).not.toHaveAttribute("aria-disabled");
     });
 
     it("says why the export failed and saves nothing", async () => {

@@ -129,6 +129,6 @@ describe("DocumentHistory", () => {
         mockApi("get", "/api/v1/documents/{id}/history", { events: [makeEvent()], isWhole: false, isTruncated: false });
         renderPage(<DocumentHistory documentId="doc-1" />);
 
-        expect(await screen.findByText(/відколи Вас додано до маршруту/)).toBeInTheDocument();
+        expect(await screen.findByText(/відколи Вас до нього додано/)).toBeInTheDocument();
     });
 });

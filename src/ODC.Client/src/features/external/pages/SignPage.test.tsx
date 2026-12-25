@@ -256,7 +256,8 @@ describe("SignPage", () => {
 
     it("stays while the visit could not be ended", async () => {
         visit = { ...unproven, stage: "Document" };
-        mockApi("delete", "/api/v1/external-signing/session", problem(500, "error"));
+        // A failure without a message of its own: the page says what could not be done.
+        mockApi("delete", "/api/v1/external-signing/session", problem(500, "error", ""));
         const { user } = open();
         await user.click(await screen.findByRole("button", { name: "Завершити роботу із запрошенням" }));
 
