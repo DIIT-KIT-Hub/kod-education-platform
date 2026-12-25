@@ -188,6 +188,7 @@ internal sealed class ExportDocumentsHandler(
         Add("контрагент", filter.CounterpartyId);
         Add("підписані мною цього місяця", filter.SignedThisMonth == true ? "так" : null);
         Add("прострочені", filter.Overdue == true ? "так" : null);
+        Add("з моїми дорученнями", filter.WithMyResolutions == true ? "так" : null);
         Add("додатки окремо", filter.ShowAnnexes == true ? "так" : null);
         Add("пошук", filter.Search is null ? null : "так");
         Add("пошук у тексті", filter.Search is not null && filter.Content == true ? "так" : null);

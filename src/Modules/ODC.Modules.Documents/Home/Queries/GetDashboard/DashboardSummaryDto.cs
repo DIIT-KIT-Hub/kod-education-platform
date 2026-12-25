@@ -14,6 +14,7 @@ namespace ODC.Modules.Documents.Home.Queries.GetDashboard;
 /// The number of signatures of the file signing tool the user kept in the cabinet this month (verified by the server;
 /// what was signed and only downloaded is not known to the server).
 /// </param>
+/// <param name="ResolutionsToDo">The number of resolutions that wait for the user's report.</param>
 /// <param name="Awaiting">The documents waiting for the user's signature, approval or acknowledgement: the closest deadline
 /// first, then the newest ones without a deadline.</param>
 /// <param name="LatestNews">The latest published news.</param>
@@ -24,6 +25,7 @@ public sealed record DashboardSummaryDto(
     int MyInSigning,
     int SignedThisMonth,
     int FilesSignedThisMonth,
+    int ResolutionsToDo,
     IReadOnlyList<DashboardDocumentDto> Awaiting,
     IReadOnlyList<NewsListItemDto> LatestNews,
     IReadOnlyList<DashboardOrganizationDto> Organizations);

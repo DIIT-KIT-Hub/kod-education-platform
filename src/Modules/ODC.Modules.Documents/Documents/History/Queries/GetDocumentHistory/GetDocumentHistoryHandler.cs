@@ -19,7 +19,8 @@ namespace ODC.Modules.Documents.Documents.History.Queries.GetDocumentHistory;
 /// <param name="db">The organization's database.</param>
 /// <param name="directory">The positions of people.</param>
 /// <param name="access">How much of the document the user reads.</param>
-internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, PositionDirectory directory, DocumentAccess access)
+/// <param name="visibility">Whether the user is a guest, who is told nothing of the resolutions.</param>
+internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, PositionDirectory directory, DocumentAccess access, DocumentVisibility visibility)
     : IRequestHandler<GetDocumentHistoryQuery, Result<DocumentHistoryDto>>
 {
     /// <summary>
@@ -70,6 +71,10 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
             .Take(MaxEntries)
             .ToListAsync(cancellationToken);
         var events = HistoryTimeline.Of(document, [.. entries.Take(MaxEntries)], reading.Since, deadlines);
+        if (visibility.IsGuest)
+        {
+            events.RemoveAll(static e => HistoryTimeline.IsOfResolution(e.Type));
+        }
 
         // The names come from the profiles, never from the entries: a person whose data was erased is not named here.
         var actorIds = events.SelectMany(static e => new[] { e.ActorId, e.OnBehalfOf, e.ReplacedBy }).OfType<Guid>().Distinct().ToList();

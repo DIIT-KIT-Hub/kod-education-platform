@@ -52,4 +52,31 @@ public enum DocumentHistoryEventType
 
     /// <summary>A person was put in place of another one on its route.</summary>
     Reassigned = 15,
+
+    /// <summary>A resolution was written on it.</summary>
+    ResolutionCreated = 16,
+
+    /// <summary>A part of a resolution on it was handed on.</summary>
+    ResolutionDelegated = 17,
+
+    /// <summary>A report about a resolution on it was given.</summary>
+    ResolutionReported = 18,
+
+    /// <summary>A report about a resolution on it was accepted.</summary>
+    ResolutionAccepted = 19,
+
+    /// <summary>A report about a resolution on it was returned.</summary>
+    ResolutionReturned = 20,
+
+    /// <summary>A resolution on it was called off.</summary>
+    ResolutionCancelled = 21,
+
+    /// <summary>The last day of a resolution on it was moved.</summary>
+    ResolutionDueMoved = 22,
+
+    /// <summary>A resolution on it was taken under control or off it.</summary>
+    ResolutionControlChanged = 23,
+
+    /// <summary>The people of a resolution on it were changed.</summary>
+    ResolutionAssigneesChanged = 24,
 }

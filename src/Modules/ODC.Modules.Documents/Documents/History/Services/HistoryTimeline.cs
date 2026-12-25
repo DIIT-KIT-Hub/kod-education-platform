@@ -26,6 +26,15 @@ internal static class HistoryTimeline
         AuditActions.DocumentArchived,
         AuditActions.DocumentRestored,
         AuditActions.DocumentReassigned,
+        AuditActions.ResolutionCreated,
+        AuditActions.ResolutionDelegated,
+        AuditActions.ResolutionReported,
+        AuditActions.ResolutionAccepted,
+        AuditActions.ResolutionReturned,
+        AuditActions.ResolutionCancelled,
+        AuditActions.ResolutionDueMoved,
+        AuditActions.ResolutionControlChanged,
+        AuditActions.ResolutionAssigneesChanged,
     ];
 
     /// <summary>
@@ -40,6 +49,22 @@ internal static class HistoryTimeline
         AuditActions.DocumentAcknowledged,
         AuditActions.DocumentReassigned,
     ];
+
+    /// <summary>
+    /// The events of the resolutions by their audit actions.
+    /// </summary>
+    private static readonly Dictionary<string, DocumentHistoryEventType> Resolutions = new(StringComparer.Ordinal)
+    {
+        [AuditActions.ResolutionCreated] = DocumentHistoryEventType.ResolutionCreated,
+        [AuditActions.ResolutionDelegated] = DocumentHistoryEventType.ResolutionDelegated,
+        [AuditActions.ResolutionReported] = DocumentHistoryEventType.ResolutionReported,
+        [AuditActions.ResolutionAccepted] = DocumentHistoryEventType.ResolutionAccepted,
+        [AuditActions.ResolutionReturned] = DocumentHistoryEventType.ResolutionReturned,
+        [AuditActions.ResolutionCancelled] = DocumentHistoryEventType.ResolutionCancelled,
+        [AuditActions.ResolutionDueMoved] = DocumentHistoryEventType.ResolutionDueMoved,
+        [AuditActions.ResolutionControlChanged] = DocumentHistoryEventType.ResolutionControlChanged,
+        [AuditActions.ResolutionAssigneesChanged] = DocumentHistoryEventType.ResolutionAssigneesChanged,
+    };
 
     /// <summary>
     /// How far the entry of a sending may stand from the moment the document keeps of it.
@@ -165,6 +190,13 @@ internal static class HistoryTimeline
     }
 
     /// <summary>
+    /// Whether an event is one of a resolution on the document: none of a guest's business.
+    /// </summary>
+    /// <param name="type">The event.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsOfResolution(DocumentHistoryEventType type) => Resolutions.ContainsValue(type);
+
+    /// <summary>
     /// Whether a change is one of the route: a person, a position or a group put on it or taken off it, or their place
     /// changed. The people a position or a group led to are none of the author's changes.
     /// </summary>
@@ -214,7 +246,8 @@ internal static class HistoryTimeline
     /// <returns>Whether they are.</returns>
     private static bool IsForParticipants(DocumentHistoryEventType type)
         => type is DocumentHistoryEventType.Sent or DocumentHistoryEventType.Signed or DocumentHistoryEventType.Approved or DocumentHistoryEventType.Acknowledged
-            or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed or DocumentHistoryEventType.DeadlineMoved or DocumentHistoryEventType.Reassigned;
+            or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed or DocumentHistoryEventType.DeadlineMoved or DocumentHistoryEventType.Reassigned
+            || IsOfResolution(type);
 
     /// <summary>
     /// Whether a status is that of a route that came to its end: signed or approved.
@@ -278,6 +311,13 @@ internal static class HistoryTimeline
                     break;
                 case AuditActions.DocumentRestored:
                     yield return new HistoryEvent(DocumentHistoryEventType.Restored, entry.OccurredAt, entry.UserId);
+                    break;
+                default:
+                    if (Resolutions.TryGetValue(entry.Action, out var ofResolution))
+                    {
+                        yield return new HistoryEvent(ofResolution, entry.OccurredAt, entry.UserId);
+                    }
+
                     break;
             }
         }

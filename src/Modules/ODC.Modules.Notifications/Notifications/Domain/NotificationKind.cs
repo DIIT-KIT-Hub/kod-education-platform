@@ -66,4 +66,28 @@ public enum NotificationKind
     /// <summary>A step of a document is addressed to a position or a group nobody can act for (for the author and those who
     /// manage the document).</summary>
     DocumentStepUnfilled = 19,
+
+    /// <summary>A resolution on a document was given to the user.</summary>
+    ResolutionAssigned = 20,
+
+    /// <summary>A resolution of the user has a report to accept.</summary>
+    ResolutionReported = 21,
+
+    /// <summary>A report of the user was returned.</summary>
+    ResolutionReturned = 22,
+
+    /// <summary>A resolution the user worked on is done.</summary>
+    ResolutionDone = 23,
+
+    /// <summary>The last day of a resolution that waits for the user comes soon or is today.</summary>
+    ResolutionDueSoon = 24,
+
+    /// <summary>The last day of a resolution that waits for the user has passed.</summary>
+    ResolutionOverdue = 25,
+
+    /// <summary>A resolution of the user that is under control is overdue.</summary>
+    ResolutionOverdueForAuthor = 26,
+
+    /// <summary>The last day of a resolution that waits for the user was moved.</summary>
+    ResolutionDueMoved = 27,
 }

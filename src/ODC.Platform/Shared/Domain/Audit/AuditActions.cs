@@ -338,6 +338,36 @@ public static class AuditActions
     /// <summary>Document register exported to a file.</summary>
     public const string DocumentsExported = "documents.exported";
 
+    /// <summary>Resolution written on a document.</summary>
+    public const string ResolutionCreated = "resolutions.created";
+
+    /// <summary>Part of a resolution handed on by its responsible person.</summary>
+    public const string ResolutionDelegated = "resolutions.delegated";
+
+    /// <summary>Report about a resolution given.</summary>
+    public const string ResolutionReported = "resolutions.reported";
+
+    /// <summary>Report about a resolution accepted.</summary>
+    public const string ResolutionAccepted = "resolutions.accepted";
+
+    /// <summary>Report about a resolution returned.</summary>
+    public const string ResolutionReturned = "resolutions.returned";
+
+    /// <summary>Resolution called off.</summary>
+    public const string ResolutionCancelled = "resolutions.cancelled";
+
+    /// <summary>Last day of a resolution moved.</summary>
+    public const string ResolutionDueMoved = "resolutions.due-moved";
+
+    /// <summary>Resolution taken under control or off it.</summary>
+    public const string ResolutionControlChanged = "resolutions.control-changed";
+
+    /// <summary>People of a resolution changed.</summary>
+    public const string ResolutionAssigneesChanged = "resolutions.assignees-changed";
+
+    /// <summary>List of resolutions exported to a file.</summary>
+    public const string ResolutionsExported = "resolutions.exported";
+
     /// <summary>Texts of the documents asked to be indexed anew.</summary>
     public const string DocumentsReindexRequested = "documents.reindex-requested";
 

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Resolutions.Persistence;
 using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
@@ -57,9 +58,13 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)
             .ToList();
+        var resolutions = await db.Resolutions.AsNoTracking().Where(r => r.DocumentId == id).Select(static r => r.Id).ToListAsync(cancellationToken);
         var result = await DomainErrors.RunGuardedAsync(async () =>
         {
             package.EnsureCanBeDeleted();
+
+            // The resolutions go with the document, and the notifications about them too.
+            resolutions.ForEach(resolution => domainEvents.Raise(new ItemDeleted(resolution)));
             foreach (var document in package.Documents.Reverse())
             {
                 db.Documents.Remove(document);
