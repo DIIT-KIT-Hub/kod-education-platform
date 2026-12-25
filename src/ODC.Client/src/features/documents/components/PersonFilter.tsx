@@ -38,7 +38,7 @@ export function PersonFilter({ label, searchText, person, onPerson }: PersonFilt
 
     return (
         <div className={styles.person}>
-            <Field label={label}>{(ids) => <SearchInput id={ids.id} value={term} placeholder={searchText} onSearch={setTerm} />}</Field>
+            <Field label={label}>{(ids) => <SearchInput {...ids} value={term} placeholder={searchText} onSearch={setTerm} />}</Field>
             {person && !term && (
                 <div className={styles.chosen}>
                     <span className={styles.chosenBody}>

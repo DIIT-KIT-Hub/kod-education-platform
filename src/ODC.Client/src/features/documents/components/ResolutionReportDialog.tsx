@@ -150,7 +150,7 @@ function AnswerDocuments({ documentId, open, answers, onChange }: AnswerDocument
                 >
                     {(ids) => (
                         <SearchInput
-                            id={ids.id}
+                            {...ids}
                             value={term}
                             placeholder={t`Назва або реєстраційний номер`}
                             onSearch={(value) => {
