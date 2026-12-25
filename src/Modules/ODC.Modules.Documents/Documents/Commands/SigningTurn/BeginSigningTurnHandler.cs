@@ -51,7 +51,9 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
 
             if (await acting.FindAsync(document, me, ParticipantRole.Sign, cancellationToken) is not { } step)
             {
-                return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
+                return document.AnnulledAt is null
+                    ? Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."))
+                    : Error.Conflict(Texts.T("Документ анульовано за згодою сторін, тому підписати його не можна."));
             }
 
             // Without a taxpayer number the server would refuse the signature: the signer learns it before their key. An

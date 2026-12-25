@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Annulment.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -20,8 +21,9 @@ namespace ODC.Modules.Documents.Documents.Commands.RejectDocument;
 /// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="acting">Whose step the person decides.</param>
 /// <param name="packages">Records the decision on every document.</param>
+/// <param name="annulment">Leaves the document of a refused act of annulment in force.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, RouteActing acting, DocumentPackages packages, TimeProvider timeProvider)
+internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, RouteActing acting, DocumentPackages packages, AnnulmentOutcome annulment, TimeProvider timeProvider)
     : IRequestHandler<RejectDocumentCommand, Result>
 {
     /// <inheritdoc />
@@ -49,6 +51,7 @@ internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUs
             package.Reject(me, request.Reason, timeProvider.GetUtcNow(), step.ActedFor);
             await acting.TellSubstitutesAsync(package, me, step, cancellationToken);
             packages.Record(AuditActions.DocumentRejected, package, step);
+            await annulment.SettleAsync(package, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });

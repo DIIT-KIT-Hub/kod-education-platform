@@ -13,6 +13,8 @@ using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Endpoints;
 using ODC.Modules.Documents.Counterparties.Services;
+using ODC.Modules.Documents.Documents.Annulment.Endpoints;
+using ODC.Modules.Documents.Documents.Annulment.Services;
 using ODC.Modules.Documents.Documents.Comments.Domain;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Deadlines.Endpoints;
@@ -261,6 +263,7 @@ public sealed class DocumentsModule : IModule
         services.AddRegistration();
         services.AddCaseFiles();
         services.AddExternalSigning();
+        services.AddAnnulment();
     }
 
     /// <inheritdoc />
@@ -291,5 +294,6 @@ public sealed class DocumentsModule : IModule
         endpoints.MapRegistration();
         endpoints.MapCaseFiles();
         endpoints.MapExternalSigning();
+        endpoints.MapAnnulment();
     }
 }

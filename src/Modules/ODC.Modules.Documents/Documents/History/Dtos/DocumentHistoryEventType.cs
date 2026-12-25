@@ -85,4 +85,13 @@ public enum DocumentHistoryEventType
 
     /// <summary>A journal took it: it got its registration index.</summary>
     Registered = 26,
+
+    /// <summary>Its parties were asked to annul it: they have the act.</summary>
+    AnnulmentStarted = 27,
+
+    /// <summary>A party refused to annul it, or the act was withdrawn: it stays in force.</summary>
+    AnnulmentDeclined = 28,
+
+    /// <summary>Its parties agreed: it is annulled.</summary>
+    Annulled = 29,
 }

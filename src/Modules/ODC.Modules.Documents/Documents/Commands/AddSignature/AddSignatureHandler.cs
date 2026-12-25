@@ -101,7 +101,9 @@ internal sealed class AddSignatureHandler(
 
         if (await acting.FindAsync(document, me, ParticipantRole.Sign, cancellationToken) is not { } step)
         {
-            return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
+            return document.AnnulledAt is null
+                ? Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."))
+                : Error.Conflict(Texts.T("Документ анульовано за згодою сторін, тому підписати його не можна."));
         }
 
         // A signature in another format, packaging or level is refused before anything is read or verified.

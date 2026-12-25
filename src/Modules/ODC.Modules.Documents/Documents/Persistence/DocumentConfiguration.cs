@@ -33,6 +33,11 @@ internal sealed class DocumentConfiguration :
     /// </summary>
     public const string NumberIndex = "ix_documents_registration_number";
 
+    /// <summary>
+    /// The unique index of the acts of annulment: an act annuls one document.
+    /// </summary>
+    public const string AnnulmentIndex = "ix_documents_annulment_act_id";
+
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Document> builder)
     {
@@ -58,6 +63,16 @@ internal sealed class DocumentConfiguration :
 
             // A document lies in a case since a moment, put there by somebody.
             table.HasCheckConstraint("ck_documents_case_file", "(case_file_id IS NULL) = (filed_at IS NULL) AND (case_file_id IS NULL) = (filed_by_id IS NULL)");
+
+            // An annulled document, in the archive too, says since when; whatever is annulled was completed.
+            table.HasCheckConstraint(
+                "ck_documents_annulled",
+                "(status = 'Annulled' OR (status = 'Archived' AND archived_from IS NOT DISTINCT FROM 'Annulled')) = (annulled_at IS NOT NULL)");
+
+            // An act names the document it annuls and the reason; it is no annex, has none and is annulled by nothing.
+            table.HasCheckConstraint(
+                "ck_documents_annulment_act",
+                "(annuls_document_id IS NULL) = (annulment_grounds IS NULL) AND (annuls_document_id IS NULL OR (annulment_act_id IS NULL AND annulled_at IS NULL AND package_id IS NULL AND annex_count = 0))");
         });
         builder.Metadata.Model.AddSequence(NumberSequence);
         builder.Property(static d => d.RegistrationNumber).HasMaxLength(Document.RegistrationNumberMaxLength);
@@ -132,6 +147,16 @@ internal sealed class DocumentConfiguration :
             .WithMany()
             .HasForeignKey(static d => d.FiledById)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // The act that annuls the document. A destroyed act leaves the document annulled; the document an act was about has no
+        // foreign key, since the act stays one when that document is destroyed.
+        builder.Property(static d => d.AnnulmentGrounds).HasMaxLength(Document.AnnulmentGroundsMaxLength);
+        builder.HasIndex(static d => d.AnnulmentActId).IsUnique().HasDatabaseName(AnnulmentIndex);
+        builder.HasIndex(static d => d.AnnulsDocumentId);
+        builder.HasOne<Document>()
+            .WithMany()
+            .HasForeignKey(static d => d.AnnulmentActId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         // The documents finished within a period (the overview).
         builder.HasIndex(static d => d.CompletedAt);

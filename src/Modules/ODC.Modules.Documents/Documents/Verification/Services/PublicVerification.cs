@@ -77,6 +77,8 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
             DocumentStatus.Approved => VerifiedDocumentState.Approved,
             DocumentStatus.InSigning when document.AnnulledSignatures.Count > 0 => VerifiedDocumentState.SentAgain,
             DocumentStatus.InSigning => VerifiedDocumentState.InSigning,
+            DocumentStatus.Annulled => VerifiedDocumentState.Annulled,
+            DocumentStatus.Archived when document.ArchivedFrom == DocumentStatus.Annulled => VerifiedDocumentState.Annulled,
             DocumentStatus.Archived when document.ArchivedFrom is DocumentStatus.Signed or DocumentStatus.Approved => VerifiedDocumentState.Archived,
             DocumentStatus.Archived => VerifiedDocumentState.ArchivedUnfinished,
             _ => VerifiedDocumentState.NotInForce,
@@ -120,7 +122,8 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
             annexes,
             mainNumber,
             document.IsImported,
-            imported);
+            imported,
+            document.AnnulledAt);
     }
 
     /// <summary>

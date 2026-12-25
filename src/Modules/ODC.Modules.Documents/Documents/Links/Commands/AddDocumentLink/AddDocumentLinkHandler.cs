@@ -42,11 +42,21 @@ internal sealed class AddDocumentLinkHandler(OrganizationDbContext db, DocumentL
         }
 
         var target = await desk.IsVisibleAsync(request.ToId, cancellationToken)
-            ? await db.Documents.AsNoTracking().Where(d => d.Id == request.ToId).Select(static d => new { d.RegistrationNumber }).FirstOrDefaultAsync(cancellationToken)
+            ? await db.Documents.AsNoTracking().Where(d => d.Id == request.ToId).Select(static d => new { d.RegistrationNumber, d.AnnulledAt }).FirstOrDefaultAsync(cancellationToken)
             : null;
         if (target is null)
         {
             return DocumentService.NotFound();
+        }
+
+        if (request.Kind == DocumentLinkKind.Annuls)
+        {
+            return Error.Validation(Texts.T("Такий зв'язок створює лише кабінет, коли сторони підписали акт про анулювання."));
+        }
+
+        if (request.Kind == DocumentLinkKind.Replaces && target.AnnulledAt is not null)
+        {
+            return Error.Conflict(Texts.T("Анульований документ не можна замінити: він уже не чинний."));
         }
 
         var document = found.Value;

@@ -21,6 +21,7 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.VerifyDocument;
 /// <param name="IsImported">Whether the document was signed outside the cabinet and brought in: the cabinet vouches only for keeping the
 /// file as it came.</param>
 /// <param name="ImportedSignatures">What the server found in the signatures of such a document; empty for any other.</param>
+/// <param name="AnnulledAt">Since when the document is annulled by agreement of its parties; the reason and the act are not told.</param>
 public sealed record VerifiedDocumentDto(
     string OrganizationName,
     string? RegistrationNumber,
@@ -34,4 +35,5 @@ public sealed record VerifiedDocumentDto(
     IReadOnlyList<VerifiedAnnexDto> Annexes,
     string? MainDocumentNumber,
     bool IsImported,
-    IReadOnlyList<PublicImportedSignatureDto> ImportedSignatures);
+    IReadOnlyList<PublicImportedSignatureDto> ImportedSignatures,
+    DateTimeOffset? AnnulledAt);

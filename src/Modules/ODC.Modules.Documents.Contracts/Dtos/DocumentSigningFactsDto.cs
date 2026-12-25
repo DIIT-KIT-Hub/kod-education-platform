@@ -20,6 +20,7 @@ namespace ODC.Modules.Documents.Contracts.Dtos;
 /// <param name="AuthorSeesIt">Whether the author still sees it (not when they left the organization: what they wrote
 /// as a member is no longer theirs to read).</param>
 /// <param name="Substitutes">Who stands in today for the people it waits for: they are asked too.</param>
+/// <param name="Participants">Everybody on its route who sees it, whatever their role and decision.</param>
 public sealed record DocumentSigningFactsDto(
     Guid Id,
     string? RegistrationNumber,
@@ -35,4 +36,5 @@ public sealed record DocumentSigningFactsDto(
     DateTimeOffset? CompletedAt,
     string? RejectionComment,
     bool AuthorSeesIt,
-    IReadOnlyList<DocumentSubstituteDto>? Substitutes = null);
+    IReadOnlyList<DocumentSubstituteDto>? Substitutes = null,
+    IReadOnlyList<Guid>? Participants = null);

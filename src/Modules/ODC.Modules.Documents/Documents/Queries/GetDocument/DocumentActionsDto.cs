@@ -15,6 +15,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="CanRestore">Take back from the archive.</param>
 /// <param name="CanDelete">Delete.</param>
 /// <param name="CanMoveDeadline">Move the deadline of the current stage.</param>
+/// <param name="CanAnnul">Ask the parties to annul the completed document.</param>
 public sealed record DocumentActionsDto(
     bool CanEdit,
     bool CanSubmit,
@@ -26,4 +27,5 @@ public sealed record DocumentActionsDto(
     bool CanArchive,
     bool CanRestore,
     bool CanDelete,
-    bool CanMoveDeadline);
+    bool CanMoveDeadline,
+    bool CanAnnul);

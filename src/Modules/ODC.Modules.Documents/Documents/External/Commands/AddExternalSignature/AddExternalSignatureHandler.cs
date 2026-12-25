@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Annulment.Services;
 using ODC.Modules.Documents.Documents.Commands.AddSignature;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.External.Domain;
@@ -32,6 +33,7 @@ namespace ODC.Modules.Documents.Documents.External.Commands.AddExternalSignature
 /// <param name="checks">The server's lane of the signatures.</param>
 /// <param name="addressing">Finds who holds the places of the stage that opens.</param>
 /// <param name="packages">Writes the audit entry.</param>
+/// <param name="annulment">Annuls the document of an act this signature completes.</param>
 /// <param name="audit">The audit trail.</param>
 /// <param name="time">The clock.</param>
 internal sealed class AddExternalSignatureHandler(
@@ -44,6 +46,7 @@ internal sealed class AddExternalSignatureHandler(
     DocumentSignatureChecks checks,
     RouteAddressing addressing,
     DocumentPackages packages,
+    AnnulmentOutcome annulment,
     IAuditLogger audit,
     TimeProvider time) : IRequestHandler<AddExternalSignatureCommand, Result<Guid>>
 {
@@ -235,6 +238,7 @@ internal sealed class AddExternalSignatureHandler(
         _ = await addressing.OpenAsync(invited.Package, now, cancellationToken);
         var details = $"{document.RegistrationNumber}: {signer.Name}, {request.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}";
         packages.Record(AuditActions.ExternalSigned, invited.Package, document, details);
+        await annulment.SettleAsync(invited.Package, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return signature.Id;
     }

@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Counterparties.Dtos;
+using ODC.Modules.Documents.Documents.Annulment.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Dtos;
@@ -42,6 +43,8 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// by its import.</param>
 /// <param name="RegisteredOn">The day a journal took the document, or <see langword="null"/>: its number is then of the day it
 /// was created.</param>
+/// <param name="Annulment">Its annulment by agreement of the parties, under way or completed.</param>
+/// <param name="Annuls">The document this one is an act of annulment of, if it is one.</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
     string? RegistrationNumber,
@@ -70,4 +73,6 @@ public sealed record DocumentDetailsDto(
     MainDocumentDto? MainDocument,
     ActingForDto? ActingFor,
     DocumentOrigin Origin,
-    DateOnly? RegisteredOn);
+    DateOnly? RegisteredOn,
+    DocumentAnnulmentDto? Annulment,
+    AnnulledByActDto? Annuls);

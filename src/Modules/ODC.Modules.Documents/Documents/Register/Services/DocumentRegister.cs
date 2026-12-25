@@ -336,7 +336,7 @@ internal sealed class DocumentRegister(
         };
 
         // The archive is a section of its own: a working list leaves its documents out, unless they are asked for by
-        // their state, by the case they lie in or counted among those signed this month (the home page counts every signature).
+        // their state, by the case they lie in or counted among those signed this month (the home page counts every signature but those of annulled documents).
         if (request.Scope != DocumentScope.Archive && request.Status != DocumentStatus.Archived && request.SignedThisMonth != true && request.CaseFileId is null)
         {
             documents = documents.Where(static d => d.Status != DocumentStatus.Archived);
@@ -350,7 +350,9 @@ internal sealed class DocumentRegister(
         if (request.SignedThisMonth == true)
         {
             var monthStart = KyivTime.StartOfMonth(timeProvider.GetUtcNow());
-            documents = documents.Where(d => d.Signers.Any(s => (s.ActedById ?? s.UserId) == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart));
+            documents = documents
+                .Where(static d => d.AnnulledAt == null)
+                .Where(d => d.Signers.Any(s => (s.ActedById ?? s.UserId) == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart));
         }
 
         return documents;

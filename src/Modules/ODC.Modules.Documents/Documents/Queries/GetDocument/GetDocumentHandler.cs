@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Counterparties.Dtos;
+using ODC.Modules.Documents.Documents.Annulment.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.External.Services;
@@ -33,6 +34,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="acting">Whose step of the route the user may decide.</param>
 /// <param name="textSearch">Tells whether the text of the file can be searched.</param>
 /// <param name="externalInvitations">Tells where the invitations of people without an account stand.</param>
+/// <param name="annulment">Tells of the annulment of the document, or of the document an act annuls.</param>
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
 internal sealed class GetDocumentHandler(
     OrganizationDbContext db,
@@ -43,6 +45,7 @@ internal sealed class GetDocumentHandler(
     RouteActing acting,
     DocumentTextSearch textSearch,
     ExternalInvitations externalInvitations,
+    AnnulmentCard annulment,
     DomainEvents domainEvents) : IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>>
 {
     /// <inheritdoc />
@@ -175,7 +178,9 @@ internal sealed class GetDocumentHandler(
             await FindMainAsync(document, cancellationToken),
             DescribeActing(document, step),
             document.Origin,
-            document.RegisteredOn);
+            document.RegisteredOn,
+            await annulment.DescribeAsync(document, cancellationToken),
+            await annulment.FindOriginalAsync(document, cancellationToken));
     }
 
     /// <summary>
@@ -349,7 +354,7 @@ internal sealed class GetDocumentHandler(
         var signing = maySign ? await acting.FindAsync(document, me, ParticipantRole.Sign, cancellationToken) : null;
         if (document.IsAnnex)
         {
-            return (new DocumentActionsDto(false, false, false, signing is not null, false, false, false, false, false, false, false), signing);
+            return (new DocumentActionsDto(false, false, false, signing is not null, false, false, false, false, false, false, false, false), signing);
         }
 
         var whole = package ?? new DocumentPackage(document, []);
@@ -362,15 +367,16 @@ internal sealed class GetDocumentHandler(
         var actions = new DocumentActionsDto(
             CanEdit: isAuthor && document.IsEditable,
             CanSubmit: isAuthor && document.IsEditable && document.AsksSomebody,
-            CanWithdraw: isAuthor && document.Status == DocumentStatus.InSigning && !whole.HasSignatures,
+            CanWithdraw: isAuthor && document.Status == DocumentStatus.InSigning && (document.IsAnnulmentAct || !whole.HasSignatures),
             CanSign: signing is not null,
             CanReject: refusing is not null,
             CanApprove: approving is not null,
             CanAcknowledge: reading is not null,
             CanArchive: canManage && whole.CanBeArchived,
-            CanRestore: canManage && document.Status == DocumentStatus.Archived,
+            CanRestore: canManage && document.Status == DocumentStatus.Archived && !document.IsAnnulmentAct,
             CanDelete: canManage && whole.CanBeDeleted,
-            CanMoveDeadline: canManage && whole.CurrentStage is not null);
+            CanMoveDeadline: canManage && whole.CurrentStage is not null,
+            CanAnnul: canManage && !visibility.IsGuest && currentUser.Has(Permissions.Documents.Create) && document.MayBeAnnulled);
         return (actions, refusing ?? approving ?? reading);
     }
 

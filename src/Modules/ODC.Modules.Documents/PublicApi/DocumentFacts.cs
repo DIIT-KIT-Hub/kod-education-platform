@@ -40,6 +40,7 @@ internal sealed class DocumentFacts(OrganizationDbContext db, TimeProvider timeP
             DocumentStatus.Signed => DocumentSigningStage.Signed,
             DocumentStatus.Approved => DocumentSigningStage.Approved,
             DocumentStatus.Rejected => DocumentSigningStage.Rejected,
+            DocumentStatus.Annulled => DocumentSigningStage.Annulled,
             _ => DocumentSigningStage.Other,
         };
 
@@ -68,7 +69,8 @@ internal sealed class DocumentFacts(OrganizationDbContext db, TimeProvider timeP
             document.CompletedAt,
             rejection,
             !departures.ContainsKey(document.AuthorId),
-            await GetSubstitutesAsync([.. present.Where(s => package.IsAwaiting(s.UserId, s.Role)).Select(static s => s.UserId)], cancellationToken));
+            await GetSubstitutesAsync([.. present.Where(s => package.IsAwaiting(s.UserId, s.Role)).Select(static s => s.UserId)], cancellationToken),
+            [.. present.Where(static s => s.Status != SignerStatus.Superseded).Select(static s => s.UserId)]);
     }
 
     /// <inheritdoc />

@@ -16,4 +16,7 @@ public enum DocumentLinkKind
 
     /// <summary>The document answers the other one.</summary>
     AnswerTo = 3,
+
+    /// <summary>The document is the act that annulled the other one; the cabinet alone makes such a link.</summary>
+    Annuls = 4,
 }

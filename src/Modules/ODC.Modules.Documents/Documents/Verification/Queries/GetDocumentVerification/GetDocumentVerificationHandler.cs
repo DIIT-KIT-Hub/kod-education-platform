@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Annulment.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Import.Dtos;
@@ -23,8 +24,9 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerifi
 /// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="visibility">Which version of the document the user sees.</param>
 /// <param name="codes">Reads the public codes of the annexes.</param>
+/// <param name="annulment">Tells by which act the document is annulled.</param>
 /// <param name="time">The clock.</param>
-internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, DocumentService desk, DocumentVisibility visibility, VerificationCodeDesk codes, TimeProvider time)
+internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, DocumentService desk, DocumentVisibility visibility, VerificationCodeDesk codes, AnnulmentCard annulment, TimeProvider time)
     : IRequestHandler<GetDocumentVerificationQuery, Result<DocumentVerificationDto>>
 {
     /// <inheritdoc />
@@ -65,7 +67,9 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
             await ListAnnexesAsync(document, imported?.Count ?? 0, cancellationToken),
             await FindMainNumberAsync(document, cancellationToken),
             sent?.SignatureInternational ?? document.SignatureInternational,
-            imported);
+            imported,
+            document.AnnulledAt,
+            document.AnnulledAt is null ? null : (await annulment.DescribeAsync(document, cancellationToken))?.ActNumber);
     }
 
     /// <summary>

@@ -40,8 +40,14 @@ internal static class DocumentEvents
             return [];
         }
 
+        // An act of annulment its author takes back does not return to the drafts: it keeps the moment it was sent.
+        if (step == DocumentProgressStep.Withdrawn)
+        {
+            return [WebhookEvents.Withdrawn];
+        }
+
         var completed = document.CompletedAt is { } completedAt && completedAt <= occurredAt + SameRequest;
-        var finished = completed && document.Stage is DocumentSigningStage.Signed or DocumentSigningStage.Approved;
+        var finished = completed && document.Stage is DocumentSigningStage.Signed or DocumentSigningStage.Approved or DocumentSigningStage.Annulled;
         var sending = step is null ? byAuthor && occurredAt - submittedAt <= SameRequest : step == DocumentProgressStep.Sent;
         if (sending)
         {
