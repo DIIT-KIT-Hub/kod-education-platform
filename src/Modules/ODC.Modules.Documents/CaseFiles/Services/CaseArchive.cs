@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Dtos;
+using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Register.Dtos;
@@ -245,7 +246,7 @@ internal sealed class CaseArchive(
             throw new InvalidOperationException("The user no longer sees a document of the case.");
         }
 
-        var folder = string.Create(CultureInfo.InvariantCulture, $"documents/{position:0000}_{SafeName(document.RegistrationNumber, "document")}");
+        var folder = string.Create(CultureInfo.InvariantCulture, $"documents/{position:0000}_{SafeName(document.RegistrationNumber ?? string.Empty, "document")}");
         var name = $"{folder}/{SafeName(document.File.FileName, "document")}";
         await CopyAsync(zip, entries, name, document.File, cancellationToken);
         for (var index = 0; index < signatures.Count; index++)

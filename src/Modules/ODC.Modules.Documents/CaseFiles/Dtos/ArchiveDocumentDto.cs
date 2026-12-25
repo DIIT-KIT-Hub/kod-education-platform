@@ -14,7 +14,7 @@ namespace ODC.Modules.Documents.CaseFiles.Dtos;
 /// <param name="Signatures">Its signatures.</param>
 internal sealed record ArchiveDocumentDto(
     int Position,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     DateOnly RegisteredOn,
     string Title,
     string TypeName,

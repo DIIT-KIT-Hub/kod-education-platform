@@ -25,7 +25,7 @@ internal sealed class GetCaseInventoryEndpoint : IEndpoint
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <param name="page">The page.</param>
     /// <param name="pageSize">The size of a page.</param>
-    /// <returns>The page.</returns>
+    /// <returns>The lines of the page.</returns>
     private static async Task<Results<Ok<PagedResult<CaseInventoryItemDto>>, ProblemHttpResult>> HandleAsync(
         Guid id,
         IRequestHandler<GetCaseInventoryQuery, Result<PagedResult<CaseInventoryItemDto>>> handler,

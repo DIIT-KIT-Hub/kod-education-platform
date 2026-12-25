@@ -17,6 +17,16 @@ internal static class DestroyedFiles
     public static IEnumerable<string> KeysOf(Document document)
     {
         ArgumentNullException.ThrowIfNull(document);
+        return Keys(document);
+    }
+
+    /// <summary>
+    /// Goes through the storage keys of a document's files.
+    /// </summary>
+    /// <param name="document">The document with its signatures, annulled signatures and sent version.</param>
+    /// <returns>The keys.</returns>
+    private static IEnumerable<string> Keys(Document document)
+    {
         yield return document.File.StorageKey;
         if (document.SentVersion is { } sent)
         {

@@ -12,7 +12,7 @@ namespace ODC.Modules.Documents.CaseFiles.Queries.GetCaseInventory;
 /// <param name="FileSha256">The digest of the file of a destroyed document.</param>
 public sealed record CaseInventoryItemDto(
     int Position,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     DateTimeOffset RegisteredAt,
     Guid? DocumentId,
     string? Title,

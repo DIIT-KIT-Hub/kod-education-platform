@@ -146,6 +146,14 @@ internal sealed class AcquaintanceStatements(IDataProtectionProvider dataProtect
     }
 
     /// <summary>
+    /// Names a document by its number, or says that a journal has not taken it yet.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The number as the statement writes it.</returns>
+    private static string NumberOf(Document document)
+        => document.RegistrationNumber is { } number ? $"№ {OneLine(number)}" : "без номера";
+
+    /// <summary>
     /// Puts a text a person typed on one line, so that it cannot add lines of its own to the statement.
     /// </summary>
     /// <param name="value">The text.</param>
@@ -170,11 +178,11 @@ internal sealed class AcquaintanceStatements(IDataProtectionProvider dataProtect
         var text = new StringBuilder();
         text.Append("Заява про ознайомлення з документом\n\n");
         Line($"Кабінет: {TaxNumberChallenges.CabinetName}, {emailOptions.Value.SiteUrl.TrimEnd('/')}");
-        Line($"Документ: № {OneLine(document.RegistrationNumber)} «{OneLine(document.Title)}»");
+        Line($"Документ: {NumberOf(document)} «{OneLine(document.Title)}»");
         Line($"SHA-256 файлу документа: {document.File.Sha256}");
         foreach (var annex in annexes)
         {
-            Line($"Додаток № {OneLine(annex.RegistrationNumber)}, SHA-256 файлу: {annex.File.Sha256}");
+            Line($"Додаток {NumberOf(annex)}, SHA-256 файлу: {annex.File.Sha256}");
         }
 
         Line($"Ознайомлення: {round.Id:D}, розпочато {round.StartedAt.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}");

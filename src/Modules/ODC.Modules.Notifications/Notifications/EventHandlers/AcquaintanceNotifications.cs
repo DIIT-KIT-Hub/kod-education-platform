@@ -77,7 +77,7 @@ internal sealed class AcquaintanceNotifications(IAcquaintanceFacts facts, INotif
     /// <param name="round">The round.</param>
     /// <returns>The draft; its code is the Kyiv day of the deadline.</returns>
     private static NotificationDraft DraftOf(NotificationKind kind, Guid? actorId, AcquaintanceFactsDto round)
-        => new(kind, actorId, round.RoundId, $"{round.RegistrationNumber} · {round.Title}", null, $"/documents/{round.DocumentId}")
+        => new(kind, actorId, round.RoundId, DocumentSubject.Of(round.RegistrationNumber, round.Title), null, $"/documents/{round.DocumentId}")
         {
             Code = round.DueAt is { } due ? TimeZoneInfo.ConvertTime(due, KyivTime.Zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null,
             Collect = true,

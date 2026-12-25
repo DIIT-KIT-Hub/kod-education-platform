@@ -108,7 +108,7 @@ internal sealed class ResolutionNotifications(IResolutionFacts facts, INotifier 
     /// <param name="resolution">Its facts.</param>
     /// <returns>The draft.</returns>
     private static NotificationDraft DraftOf(NotificationKind kind, Guid? actorId, Guid id, ResolutionFactsDto resolution)
-        => new(kind, actorId, id, $"{resolution.RegistrationNumber} · {resolution.Title}", null, $"/documents/{resolution.DocumentId}#resolution-{id}");
+        => new(kind, actorId, id, DocumentSubject.Of(resolution.RegistrationNumber, resolution.Title), null, $"/documents/{resolution.DocumentId}#resolution-{id}");
 
     /// <summary>
     /// Today, in Kyiv time.

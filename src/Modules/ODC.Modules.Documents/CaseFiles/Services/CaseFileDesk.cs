@@ -50,7 +50,7 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
     /// <summary>
     /// The refusal of a case with a document whose work is not over.
     /// </summary>
-    /// <param name="number">The registration number of the document.</param>
+    /// <param name="number">The registration number of the document, or its title while it has none.</param>
     /// <returns>The error.</returns>
     public static Error Unfinished(string number)
         => Error.Conflict(Texts.T("Роботу з документом {0} ще не завершено. Спершу завершіть її.", number), UnfinishedCode);
@@ -137,7 +137,7 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
             .Where(static d => d.Status != DocumentStatus.Signed
                 && d.Status != DocumentStatus.Approved
                 && !(d.Status == DocumentStatus.Archived && (d.ArchivedFrom == DocumentStatus.Signed || d.ArchivedFrom == DocumentStatus.Approved)))
-            .Select(static d => (string?)d.RegistrationNumber)
+            .Select(static d => d.RegistrationNumber ?? d.Title)
             .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>

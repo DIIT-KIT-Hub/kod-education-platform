@@ -44,16 +44,15 @@ public sealed class DestroyedDocument : Entity
     /// </summary>
     private DestroyedDocument()
     {
-        RegistrationNumber = string.Empty;
         Title = string.Empty;
         TypeName = string.Empty;
         FileSha256 = string.Empty;
     }
 
     /// <summary>
-    /// Gets the registration number; no other document ever gets it.
+    /// Gets the registration number, if the document had one; no other document ever gets it.
     /// </summary>
-    public string RegistrationNumber { get; private set; }
+    public string? RegistrationNumber { get; private set; }
 
     /// <summary>
     /// Gets when the document was registered.

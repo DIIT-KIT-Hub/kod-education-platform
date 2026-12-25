@@ -18,7 +18,7 @@ namespace ODC.Modules.Documents.Contracts.Dtos;
 /// <param name="Substitutes">Who stands in today for the people it waits for.</param>
 public sealed record ResolutionFactsDto(
     Guid DocumentId,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     Guid AuthorId,
     bool AuthorWorksHere,

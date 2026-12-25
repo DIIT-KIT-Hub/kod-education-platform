@@ -60,7 +60,7 @@ internal sealed class ResolutionRegister(OrganizationDbContext db, ICurrentUser 
             var all = db.Documents;
             resolutions = resolutions.Where(r => EF.Functions.ILike(r.Text, pattern, SearchPattern.Escape)
                 || all.Any(d => d.Id == r.DocumentId
-                    && (EF.Functions.ILike(d.RegistrationNumber, pattern, SearchPattern.Escape)
+                    && ((d.RegistrationNumber != null && EF.Functions.ILike(d.RegistrationNumber, pattern, SearchPattern.Escape))
                         || EF.Functions.ILike(withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title, pattern, SearchPattern.Escape))));
         }
 

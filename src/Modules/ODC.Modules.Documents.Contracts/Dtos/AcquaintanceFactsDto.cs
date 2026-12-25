@@ -16,7 +16,7 @@ namespace ODC.Modules.Documents.Contracts.Dtos;
 public sealed record AcquaintanceFactsDto(
     Guid RoundId,
     Guid DocumentId,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     Guid StartedById,
     bool IsOpen,

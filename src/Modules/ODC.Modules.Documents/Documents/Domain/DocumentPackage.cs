@@ -172,7 +172,7 @@ public sealed class DocumentPackage
     /// number came from its former one.
     /// </summary>
     /// <param name="former">The former number of the main document, if it had one.</param>
-    internal void NumberAnnexes(string? former)
+    public void NumberAnnexes(string? former)
     {
         foreach (var annex in Annexes.Where(a => a.RegistrationNumber is not { } number || (former is not null && number.StartsWith($"{former}/", StringComparison.Ordinal))))
         {

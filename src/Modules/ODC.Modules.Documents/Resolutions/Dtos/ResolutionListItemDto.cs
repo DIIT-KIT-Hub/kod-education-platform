@@ -25,7 +25,7 @@ namespace ODC.Modules.Documents.Resolutions.Dtos;
 public sealed record ResolutionListItemDto(
     Guid Id,
     Guid DocumentId,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string DocumentTitle,
     string Text,
     UserRefDto Author,

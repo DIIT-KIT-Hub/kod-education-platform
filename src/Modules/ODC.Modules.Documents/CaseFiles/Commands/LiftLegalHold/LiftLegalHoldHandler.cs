@@ -67,8 +67,8 @@ internal sealed class LiftLegalHoldHandler(OrganizationDbContext db, CaseFileDes
 
         var document = await db.Documents.AsNoTracking()
             .Where(d => d.Id == hold.DocumentId)
-            .Select(static d => new { d.Id, d.OrganizationUnitId, d.RegistrationNumber })
+            .Select(static d => new { d.Id, d.OrganizationUnitId, Name = d.RegistrationNumber ?? d.Title })
             .FirstOrDefaultAsync(cancellationToken);
-        return document is null ? null : (document.OrganizationUnitId, nameof(Document), document.Id, document.RegistrationNumber);
+        return document is null ? null : (document.OrganizationUnitId, nameof(Document), document.Id, document.Name);
     }
 }

@@ -82,8 +82,9 @@ internal sealed class JournalBook(OrganizationDbContext db, DocumentVisibility v
             .Where(m => registrars.Contains(m.Id))
             .Select(static m => new { m.Id, Name = m.LastName + " " + m.FirstName })
             .ToDictionaryAsync(static m => m.Id, static m => m.Name, cancellationToken);
-        return [.. lines.Select(r => documents.TryGetValue(r.DocumentId, out var document)
+        var entries = lines.Select(r => documents.TryGetValue(r.DocumentId, out var document)
             ? new JournalEntryDto(r.Index, r.RegisteredOn, IsWithheld: false, r.DocumentId, document.Title, r.Summary, r.CorrespondentName, r.CorrespondentNumber, r.CorrespondentDate, r.Way, document.Status, r.RegisteredById is { } id ? names.GetValueOrDefault(id) : null)
-            : new JournalEntryDto(r.Index, r.RegisteredOn, IsWithheld: true, null, null, null, null, null, null, null, null, null))];
+            : new JournalEntryDto(r.Index, r.RegisteredOn, IsWithheld: true, null, null, null, null, null, null, null, null, null));
+        return [.. entries];
     }
 }

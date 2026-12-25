@@ -175,7 +175,7 @@ internal sealed partial class DocumentIntegrity(
     /// <param name="verifiableUntil">Until when its signatures can be verified.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when it is saved.</returns>
-    private async Task SaveAsync(Guid id, string number, IntegrityFailure? failure, DateTimeOffset? verifiableUntil, CancellationToken cancellationToken)
+    private async Task SaveAsync(Guid id, string? number, IntegrityFailure? failure, DateTimeOffset? verifiableUntil, CancellationToken cancellationToken)
     {
         var check = await db.DocumentIntegrityChecks.FirstOrDefaultAsync(c => c.DocumentId == id, cancellationToken);
         if (check is null)

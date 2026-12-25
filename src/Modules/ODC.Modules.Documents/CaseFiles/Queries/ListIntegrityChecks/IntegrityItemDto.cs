@@ -17,7 +17,7 @@ namespace ODC.Modules.Documents.CaseFiles.Queries.ListIntegrityChecks;
 /// <param name="VerifiableUntil">Until when its signatures can be verified by the certificates they carry.</param>
 public sealed record IntegrityItemDto(
     Guid DocumentId,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string? Title,
     CaseFileRefDto CaseFile,
     IntegrityFailure? Failure,

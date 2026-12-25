@@ -16,7 +16,7 @@ public sealed record DestroyedLinkDto(
     Guid Id,
     DocumentLinkKind Kind,
     bool IsIncoming,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     string ActName,
     DateTimeOffset DestroyedAt);

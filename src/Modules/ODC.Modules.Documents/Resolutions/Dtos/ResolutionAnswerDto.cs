@@ -6,4 +6,4 @@ namespace ODC.Modules.Documents.Resolutions.Dtos;
 /// <param name="DocumentId">The document.</param>
 /// <param name="RegistrationNumber">Its registration number.</param>
 /// <param name="Title">Its title.</param>
-public sealed record ResolutionAnswerDto(Guid DocumentId, string RegistrationNumber, string Title);
+public sealed record ResolutionAnswerDto(Guid DocumentId, string? RegistrationNumber, string Title);

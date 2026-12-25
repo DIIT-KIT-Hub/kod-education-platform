@@ -62,7 +62,7 @@ internal sealed class ResolutionRows(OrganizationDbContext db, DocumentVisibilit
             rows.Add(new ResolutionListItemDto(
                 resolution.Id,
                 resolution.DocumentId,
-                document?.RegistrationNumber ?? string.Empty,
+                document?.RegistrationNumber,
                 document?.Title ?? string.Empty,
                 resolution.Text,
                 NameOf(names, resolution.AuthorId),

@@ -23,7 +23,7 @@ internal sealed class UpdateCaseFileEndpoint : IEndpoint
     /// Changes an open case (409 <c>casefile_index_taken</c>).
     /// </summary>
     /// <param name="id">The case.</param>
-    /// <param name="body">The case.</param>
+    /// <param name="body">What it becomes.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>204.</returns>

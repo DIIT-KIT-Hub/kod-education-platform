@@ -5,7 +5,7 @@ namespace ODC.Modules.Documents.Acquaintance.Queries.GetAcquaintanceSheet;
 /// <summary>
 /// The head of a round's sheet.
 /// </summary>
-/// <param name="RegistrationNumber">The document's number.</param>
+/// <param name="RegistrationNumber">The document's number, if it has one yet.</param>
 /// <param name="Title">Its title.</param>
 /// <param name="CompletedAt">When its route ended.</param>
 /// <param name="FileSha256">The digest of its file.</param>
@@ -15,7 +15,7 @@ namespace ODC.Modules.Documents.Acquaintance.Queries.GetAcquaintanceSheet;
 /// <param name="NewEmployees">How many people joined those units, positions and groups since and are not in the round.</param>
 /// <param name="RemindedToday">Whether its people were reminded today, so no other reminder goes.</param>
 public sealed record AcquaintanceSheetDto(
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     DateTimeOffset? CompletedAt,
     string FileSha256,

@@ -20,7 +20,7 @@ internal sealed class GetCaseFileEndpoint : IEndpoint
     /// <param name="id">The case.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The case.</returns>
+    /// <returns>Its details.</returns>
     private static async Task<Results<Ok<CaseFileDetailsDto>, ProblemHttpResult>> HandleAsync(
         Guid id,
         IRequestHandler<GetCaseFileQuery, Result<CaseFileDetailsDto>> handler,

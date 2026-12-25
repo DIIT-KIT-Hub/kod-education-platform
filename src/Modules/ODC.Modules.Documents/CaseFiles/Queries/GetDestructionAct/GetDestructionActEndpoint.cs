@@ -22,7 +22,7 @@ internal sealed class GetDestructionActEndpoint : IEndpoint
     /// <param name="id">The act.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The act.</returns>
+    /// <returns>Its details.</returns>
     private static async Task<Results<Ok<DestructionActDto>, ProblemHttpResult>> HandleAsync(
         Guid id,
         IRequestHandler<GetDestructionActQuery, Result<DestructionActDto>> handler,
