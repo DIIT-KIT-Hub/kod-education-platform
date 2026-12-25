@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Eye } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router";
+import { isRefusal } from "@/shared/api/loadErrors";
 import type { AppealDto } from "@/shared/api/schema";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
@@ -35,7 +36,8 @@ export function AppealPage() {
         return <SkeletonPage />;
     }
 
-    if (appeal.isError) {
+    // A refresh that merely failed keeps what is shown; a refusal means the item is gone or no longer the person's.
+    if (!appeal.data || isRefusal(appeal.error)) {
         return <AppealMissing error={appeal.error} />;
     }
 

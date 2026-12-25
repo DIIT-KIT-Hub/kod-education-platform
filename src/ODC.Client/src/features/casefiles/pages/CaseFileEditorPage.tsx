@@ -9,6 +9,7 @@ import { z } from "zod";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { CaseFileDetailsDto } from "@/shared/api/schema";
 import { caseRetentionKindNames } from "@/shared/i18n/display";
+import { kyivDay } from "@/shared/i18n/format";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import layout from "@/shared/styles/layout.module.css";
 import { Button, ButtonLink } from "@/shared/ui/Button";
@@ -40,7 +41,8 @@ export function CaseFileEditorPage() {
         return <SkeletonPage variant="form" />;
     }
 
-    if (caseFile.isError) {
+    // A failed refresh in the background keeps the form with what was typed.
+    if (!caseFile.data) {
         return <CaseMissing error={caseFile.error} />;
     }
 
@@ -93,7 +95,7 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
     const { register, control, handleSubmit, formState, setError } = useForm({
         resolver: zodResolver(schema),
         defaultValues: {
-            year: String(existing?.year ?? new Date().getFullYear()),
+            year: String(existing?.year ?? kyivDay(new Date()).slice(0, 4)),
             index: existing?.index ?? "",
             title: existing?.title ?? "",
             organizationUnitId: existing?.organizationUnitId ?? "",

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, CircleOff, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { CounterpartyDetailsDto } from "@/shared/api/schema";
 import { counterpartyKindNames } from "@/shared/i18n/display";
@@ -41,7 +42,8 @@ export function CounterpartyPage() {
         return <SkeletonPage />;
     }
 
-    if (counterparty.isError) {
+    // A refresh that merely failed keeps what is shown; a refusal means the item is gone or no longer the person's.
+    if (!counterparty.data || isRefusal(counterparty.error)) {
         return <CounterpartyMissing error={counterparty.error} />;
     }
 

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, CircleX, FilePlus, Pencil, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { isRefusal } from "@/shared/api/loadErrors";
 import type { ContractChangeDto, ContractClosure, ContractDto, ContractSupplementDto, ContractTermsDto } from "@/shared/api/schema";
 import { documentLinkNames, documentStatusNames } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
@@ -62,7 +63,12 @@ export function ContractCard({ documentId }: { readonly documentId: string }) {
         );
     }
 
-    if (contract.isError || (!contract.data.terms && !contract.data.canEdit && contract.data.related.length === 0)) {
+    // A refresh that merely failed keeps the section with its open window.
+    if (
+        !contract.data ||
+        isRefusal(contract.error) ||
+        (!contract.data.terms && !contract.data.canEdit && contract.data.related.length === 0)
+    ) {
         return null;
     }
 

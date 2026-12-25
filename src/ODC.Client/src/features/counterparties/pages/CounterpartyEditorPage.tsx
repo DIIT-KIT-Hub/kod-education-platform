@@ -48,7 +48,8 @@ export function CounterpartyEditorPage() {
         return <SkeletonPage variant="form" />;
     }
 
-    if (counterparty.isError) {
+    // A failed refresh in the background keeps the form with what was typed.
+    if (!counterparty.data) {
         return <CounterpartyMissing error={counterparty.error} />;
     }
 
