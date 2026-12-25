@@ -60,6 +60,8 @@
 .text {
     display: grid;
     gap: 0.125rem;
+    min-width: 0;
+    overflow-wrap: break-word;
 }
 .hint {
     color: var(--ds-color-text-muted);

@@ -45,6 +45,12 @@
     color: var(--ds-color-text);
 }
 
+/* Inside the tab: the scrolling row cuts whatever stands out of it. */
+.tab:focus-visible {
+    outline-offset: -2px;
+    border-radius: var(--ds-radius-pill);
+}
+
 /* A sheet on the strip: the ink belongs to the action of the page. */
 .tab[aria-current="page"] {
     background: var(--ds-color-selected);
