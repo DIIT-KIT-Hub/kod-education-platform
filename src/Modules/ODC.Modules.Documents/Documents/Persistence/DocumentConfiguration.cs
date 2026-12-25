@@ -46,6 +46,9 @@ internal sealed class DocumentConfiguration :
             table.HasCheckConstraint(
                 "ck_documents_source",
                 "(template_id IS NULL OR body_html IS NULL) AND (NOT awaits_file OR template_id IS NOT NULL OR body_html IS NOT NULL)");
+
+            // A document signed elsewhere never goes along a route.
+            table.HasCheckConstraint("ck_documents_imported", "origin <> 'Imported' OR (status IN ('Signed', 'Archived') AND submitted_at IS NULL)");
         });
         builder.Metadata.Model.AddSequence(NumberSequence);
         builder.Property(static d => d.RegistrationNumber).HasMaxLength(Document.RegistrationNumberMaxLength);
@@ -54,6 +57,7 @@ internal sealed class DocumentConfiguration :
         builder.Property(static d => d.Fields).HasJsonList();
         builder.Property(static d => d.BodyHtml).HasMaxLength(Document.BodyHtmlMaxLength);
         builder.Property(static d => d.AwaitsFile).HasDefaultValue(false);
+        builder.Property(static d => d.Origin).HasDefaultValue(DocumentOrigin.Created);
         builder.Property(static d => d.ComposedFrom).HasMaxLength(Document.ComposedFromLength).IsFixedLength();
         builder.HasOne<DocumentTemplate>()
             .WithMany()

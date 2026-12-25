@@ -33,7 +33,7 @@ internal sealed partial class DocumentSignatureVerifier
     /// <summary>
     /// The most signatures of one file.
     /// </summary>
-    public const int MaxInspectedSignatures = 100;
+    public const int MaxInspectedSignatures = DocumentImport.MaxSignatures;
 
     /// <summary>
     /// The entry of an ASiC container that names its media type.
@@ -314,7 +314,34 @@ internal sealed partial class DocumentSignatureVerifier
     /// <param name="certificate">The certificate.</param>
     /// <returns>The certificate.</returns>
     private static SignerCertificate Mask(X509Certificate2 certificate)
-        => Describe(certificate) with { SubjectTaxId = TaxNumberOf(certificate) is { } number ? $"******{number[^4..]}" : null };
+    {
+        var described = Describe(certificate);
+        return described with
+        {
+            SubjectFullName = Cut(described.SubjectFullName, 256) ?? string.Empty,
+            SubjectOrganization = Cut(described.SubjectOrganization, 256),
+            SubjectTaxId = TaxNumberOf(certificate) is { } number ? $"******{number[^4..]}" : null,
+            IssuerName = Cut(described.IssuerName, 256) ?? string.Empty,
+            SerialNumber = Cut(described.SerialNumber, 128) ?? string.Empty,
+        };
+    }
+
+    /// <summary>
+    /// A text of an outsider's certificate as it is kept: without control characters and not longer than its column.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="longest">The most characters.</param>
+    /// <returns>The text.</returns>
+    private static string? Cut(string? text, int longest)
+    {
+        if (text is null)
+        {
+            return null;
+        }
+
+        var clean = string.Concat(text.Where(static c => !char.IsControl(c)));
+        return clean.Length <= longest ? clean : clean[..longest];
+    }
 
     /// <summary>
     /// What a certificate is not fit for, for a signature nobody ties to an account: a seal is as good as a signature.
@@ -361,10 +388,10 @@ internal sealed partial class DocumentSignatureVerifier
     /// <param name="proven">The time a verified time-stamp proves, if any.</param>
     /// <param name="level">The level found, if it was read.</param>
     /// <returns>The signature.</returns>
-    private static InspectedSignature Judged(Found found, ImportVerdict verdict, ImportReason reason, DateTimeOffset? proven = null, string? level = null)
+    private static ImportedSignatureFindings Judged(Found found, ImportVerdict verdict, ImportReason reason, DateTimeOffset? proven = null, string? level = null)
     {
         var claimed = found.SigningTime is null ? ImportTimeSource.None : ImportTimeSource.SignatureAttribute;
-        return new InspectedSignature(
+        return new ImportedSignatureFindings(
             Mask(found.Certificate),
             QualifiedStatements.IsSeal(found.Certificate),
             level,
@@ -460,7 +487,7 @@ internal sealed partial class DocumentSignatureVerifier
             }
         }
 
-        var signatures = new List<InspectedSignature>();
+        var signatures = new List<ImportedSignatureFindings>();
         foreach (var mark in marks.Where(static m => !m.IsTimeStamp))
         {
             if (!mark.IsDetachedCms || ContentsOf(pdf, mark.Range) is not { } contents || Decode(contents) is not { SignerInfos.Count: 1 })
@@ -498,7 +525,7 @@ internal sealed partial class DocumentSignatureVerifier
     private async Task<Result<InspectedContainer>> JudgeAllAsync(SignedContainer container, Contents contents, CancellationToken cancellationToken)
     {
         var evidence = EvidenceOf(container, contents.Format);
-        var signatures = new List<InspectedSignature>();
+        var signatures = new List<ImportedSignatureFindings>();
         foreach (var reading in contents.Readings)
         {
             var judged = await JudgeReadingAsync(reading, evidence, cancellationToken);
@@ -520,7 +547,7 @@ internal sealed partial class DocumentSignatureVerifier
     /// <param name="evidence">The file.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The signature with its verdict, or why the file cannot be taken.</returns>
-    private async Task<Result<InspectedSignature>> JudgeReadingAsync(Reading reading, SignatureEvidence evidence, CancellationToken cancellationToken)
+    private async Task<Result<ImportedSignatureFindings>> JudgeReadingAsync(Reading reading, SignatureEvidence evidence, CancellationToken cancellationToken)
     {
         if (reading.Cms is { } cms)
         {
@@ -558,7 +585,7 @@ internal sealed partial class DocumentSignatureVerifier
     /// <param name="changedLater">Whether what the file shows was changed after it.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The signature with its verdict, or why the file cannot be taken.</returns>
-    private async Task<Result<InspectedSignature>> JudgeAsync(Found found, SignatureEvidence evidence, DateTimeOffset? documentStamp, bool changedLater, CancellationToken cancellationToken)
+    private async Task<Result<ImportedSignatureFindings>> JudgeAsync(Found found, SignatureEvidence evidence, DateTimeOffset? documentStamp, bool changedLater, CancellationToken cancellationToken)
     {
         var certificate = found.Certificate;
         var usesNational = UsesNational(found);

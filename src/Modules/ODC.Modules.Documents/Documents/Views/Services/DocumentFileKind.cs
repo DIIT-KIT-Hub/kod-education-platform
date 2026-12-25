@@ -16,4 +16,7 @@ internal enum DocumentFileKind
 
     /// <summary>The version of the document an annulled signature signed.</summary>
     AnnulledVersion = 3,
+
+    /// <summary>The file an imported document came in.</summary>
+    ImportedContainer = 4,
 }

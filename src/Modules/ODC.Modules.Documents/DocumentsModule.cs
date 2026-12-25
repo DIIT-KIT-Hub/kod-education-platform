@@ -13,6 +13,9 @@ using ODC.Modules.Documents.Documents.Deadlines.Endpoints;
 using ODC.Modules.Documents.Documents.Deadlines.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Endpoints;
+using ODC.Modules.Documents.Documents.Import.Domain;
+using ODC.Modules.Documents.Documents.Import.Endpoints;
+using ODC.Modules.Documents.Documents.Import.Services;
 using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Packages.Endpoints;
@@ -66,7 +69,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate)],
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate), typeof(DocumentImport), typeof(ImportedSignature)],
         static builder =>
         {
             builder.Properties<CounterpartyKind>().HaveConversion<string>().HaveMaxLength(32);
@@ -83,6 +86,10 @@ public sealed class DocumentsModule : IModule
             builder.Properties<AnnulmentReason>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<DeadlineNoticeKind>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<DocumentTextState>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<DocumentOrigin>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<ImportVerdict>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<ImportReason>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<ImportTimeSource>().HaveConversion<string>().HaveMaxLength(32);
         })
     {
         AppendOnly = [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
@@ -116,6 +123,7 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton(static _ => new PdfInspection(PdfLimits.Default));
         services.AddSingleton(static _ => new XadesInspection(XadesLimits.Default));
         services.AddSingleton<ISignatureVerifier, DocumentSignatureVerifier>();
+        services.AddSingleton<ISignatureInspector, DocumentSignatureVerifier>();
 
         // The signatures of documents: one at a time per person (refused before the upload is read), the server's lane.
         services.AddOptions<RateLimiterOptions>().Configure(static options =>
@@ -213,6 +221,7 @@ public sealed class DocumentsModule : IModule
         services.AddDocumentSearch();
         services.AddDocumentTemplates();
         services.AddComposition();
+        services.AddDocumentImport();
     }
 
     /// <inheritdoc />
@@ -236,5 +245,6 @@ public sealed class DocumentsModule : IModule
         endpoints.MapDocumentSearch();
         endpoints.MapDocumentTemplates();
         endpoints.MapComposition();
+        endpoints.MapDocumentImport();
     }
 }

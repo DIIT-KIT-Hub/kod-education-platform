@@ -97,6 +97,7 @@ internal sealed partial class DocumentActivity(OrganizationDbContext db, ICurren
         DocumentFileKind.Document => "файл документа",
         DocumentFileKind.Signature => "файл підпису",
         DocumentFileKind.AnnulledSignature => "файл анульованого підпису",
+        DocumentFileKind.ImportedContainer => "оригінал імпортованого файлу",
         _ => "версія документа з анульованим підписом",
     };
 

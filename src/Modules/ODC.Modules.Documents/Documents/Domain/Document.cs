@@ -262,7 +262,7 @@ public sealed partial class Document : AuditableEntity
     /// did not end with an approval. A draft whose signatures were annulled keeps them as evidence, so it is archived
     /// instead (review M7).
     /// </summary>
-    public bool CanBeDeleted => _signatures.Count == 0 && _annulled.Count == 0 && Status is not (DocumentStatus.Approved or DocumentStatus.Archived);
+    public bool CanBeDeleted => !IsImported && _signatures.Count == 0 && _annulled.Count == 0 && Status is not (DocumentStatus.Approved or DocumentStatus.Archived);
 
     /// <summary>
     /// Gets a value indicating whether the document may be archived: signed, approved, rejected, or a draft that keeps annulled
