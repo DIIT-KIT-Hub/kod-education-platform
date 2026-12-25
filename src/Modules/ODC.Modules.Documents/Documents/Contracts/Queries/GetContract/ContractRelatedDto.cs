@@ -12,4 +12,4 @@ namespace ODC.Modules.Documents.Documents.Contracts.Queries.GetContract;
 /// <param name="Kind">What it is to the contract.</param>
 /// <param name="Status">Its state.</param>
 /// <param name="CompletedAt">When it was signed or approved.</param>
-public sealed record ContractRelatedDto(Guid Id, string RegistrationNumber, string Title, DocumentLinkKind Kind, DocumentStatus Status, DateTimeOffset? CompletedAt);
+public sealed record ContractRelatedDto(Guid Id, string? RegistrationNumber, string Title, DocumentLinkKind Kind, DocumentStatus Status, DateTimeOffset? CompletedAt);

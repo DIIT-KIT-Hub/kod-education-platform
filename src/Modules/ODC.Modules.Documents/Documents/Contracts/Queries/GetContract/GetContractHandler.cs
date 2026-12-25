@@ -106,12 +106,13 @@ internal sealed class GetContractHandler(OrganizationDbContext db, ICurrentUser 
     /// <param name="field">The term.</param>
     /// <returns>The identifiers.</returns>
     private static List<Guid> IdsOf(List<ContractTermChange> changes, ContractField field)
-        => [.. changes
+        => changes
             .Where(c => c.Field == field)
             .SelectMany(static c => new[] { c.Before, c.After })
             .Where(static value => value is not null)
             .Select(static value => Guid.Parse(value!))
-            .Distinct()];
+            .Distinct()
+            .ToList();
 
     /// <summary>
     /// A kept value as it is shown: a person and a unit by their names.
@@ -119,7 +120,7 @@ internal sealed class GetContractHandler(OrganizationDbContext db, ICurrentUser 
     /// <param name="change">The change.</param>
     /// <param name="value">The value.</param>
     /// <param name="names">The names of the people and the units by their identifiers.</param>
-    /// <returns>The value.</returns>
+    /// <returns>What is shown in its place.</returns>
     private static string? NameOf(ContractTermChange change, string? value, Dictionary<string, string> names)
     {
         var isNamed = change.Field is ContractField.Responsible or ContractField.Unit;

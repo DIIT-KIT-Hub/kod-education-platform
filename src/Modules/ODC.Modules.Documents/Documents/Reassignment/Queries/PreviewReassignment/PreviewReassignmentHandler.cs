@@ -59,6 +59,7 @@ internal sealed class PreviewReassignmentHandler(OrganizationDbContext db, Manag
                 IsBeingSigned = documents.Any(d => (d.Id == m.Id || d.PackageId == m.Id) && d.SigningTurnUserId != null && d.SigningTurnExpiresAt > now),
             })
             .ToPagedResultAsync(request, cancellationToken);
+
         // The seal of the document's own organization: whoever keeps that of another one could not put it.
         var sealable = new HashSet<Guid>();
         foreach (var unitId in page.Items.Where(static d => d.Role == ParticipantRole.Seal).Select(static d => d.OrganizationUnitId).Distinct())

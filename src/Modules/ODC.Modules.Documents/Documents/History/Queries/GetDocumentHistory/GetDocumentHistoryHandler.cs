@@ -101,6 +101,21 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
     }
 
     /// <summary>
+    /// Names the actor of an event.
+    /// </summary>
+    /// <param name="happened">The event.</param>
+    /// <param name="actors">The people by their identifiers.</param>
+    /// <param name="positions">Their positions.</param>
+    /// <returns>The event as it is shown.</returns>
+    private static DocumentHistoryEventDto ToDto(HistoryEvent happened, Dictionary<Guid, UserRefDto> actors, Dictionary<Guid, HeldPosition> positions)
+    {
+        var actor = happened.ActorId is { } id ? actors.GetValueOrDefault(id) : null;
+        string? NameOf(Guid? person) => person is { } named ? actors.GetValueOrDefault(named)?.FullName : null;
+        var position = actor is null ? null : positions.GetValueOrDefault(actor.Id)?.InUnit;
+        return new DocumentHistoryEventDto(happened.Type, happened.Moment, actor, position, happened.Reason, happened.Count, happened.DueAt, happened.Note, NameOf(happened.OnBehalfOf), NameOf(happened.ReplacedBy));
+    }
+
+    /// <summary>
     /// What became of the contract of the document: the changes of its terms, those of one moment as one event, and its
     /// closing. Whoever is not shown the card is told nothing of it.
     /// </summary>
@@ -132,20 +147,5 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
         }
 
         return events;
-    }
-
-    /// <summary>
-    /// Names the actor of an event.
-    /// </summary>
-    /// <param name="happened">The event.</param>
-    /// <param name="actors">The people by their identifiers.</param>
-    /// <param name="positions">Their positions.</param>
-    /// <returns>The event as it is shown.</returns>
-    private static DocumentHistoryEventDto ToDto(HistoryEvent happened, Dictionary<Guid, UserRefDto> actors, Dictionary<Guid, HeldPosition> positions)
-    {
-        var actor = happened.ActorId is { } id ? actors.GetValueOrDefault(id) : null;
-        string? NameOf(Guid? person) => person is { } named ? actors.GetValueOrDefault(named)?.FullName : null;
-        var position = actor is null ? null : positions.GetValueOrDefault(actor.Id)?.InUnit;
-        return new DocumentHistoryEventDto(happened.Type, happened.Moment, actor, position, happened.Reason, happened.Count, happened.DueAt, happened.Note, NameOf(happened.OnBehalfOf), NameOf(happened.ReplacedBy));
     }
 }

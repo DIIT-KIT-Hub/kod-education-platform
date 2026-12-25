@@ -158,12 +158,12 @@ public sealed class ContractTermsTests
     public void The_days_of_the_reminders_are_sorted_and_checked()
     {
         var options = new ContractOptions();
-        Assert.Equal([7, 30, 60], options.Reminders);
+        Assert.Equal([7, 30, 60], options.GetReminders());
         Assert.Equal(60, options.SoonDays);
 
         options.RemindDays.Add(14);
         options.RemindDays.Add(3);
-        Assert.Equal([3, 14], options.Reminders);
+        Assert.Equal([3, 14], options.GetReminders());
         Assert.Empty(options.Validate(new(options)));
         options.RemindDays.Add(0);
         Assert.Single(options.Validate(new(options)));

@@ -25,7 +25,7 @@ namespace ODC.Modules.Documents.Documents.Contracts.Dtos;
 /// <param name="Unit">The responsible unit, else that of the document.</param>
 public sealed record ContractListItemDto(
     Guid DocumentId,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     string? Number,
     string Subject,

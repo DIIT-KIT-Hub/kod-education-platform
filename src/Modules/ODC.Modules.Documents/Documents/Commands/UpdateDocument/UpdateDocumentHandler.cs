@@ -39,9 +39,9 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="externalInvitations">Whether people without an account may be invited.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="scan">Looks for malware in a new file.</param>
-/// <param name="seals">Whether the document moves to another organization, whose seal is another one.</param>
 /// <param name="packages">Records the change on every document.</param>
 /// <param name="registration">Saves the change and gives the document the number it is due.</param>
+/// <param name="seals">Whether the document moves to another organization, whose seal is another one.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class UpdateDocumentHandler(
     OrganizationDbContext db,

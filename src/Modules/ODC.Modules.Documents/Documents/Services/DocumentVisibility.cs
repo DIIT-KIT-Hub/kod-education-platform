@@ -123,6 +123,7 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
 
         // A resolution stands on the main document and opens its annexes with it, those that were sent.
         var resolved = ResolutionPartsOf(userId).Select(static a => a.Resolution!.DocumentId);
+
         // Whoever is responsible for a completed contract opens it with its annexes: they are reminded of its end.
         var kept = KeptContracts(userId).Select(static t => t.DocumentId);
         if (scope.Count > 0)

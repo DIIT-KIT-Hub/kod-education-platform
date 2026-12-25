@@ -152,7 +152,7 @@ internal sealed class ContractRegister(
             var pattern = SearchPattern.Containing(search);
             cards = cards.Where(t => EF.Functions.ILike(t.Subject, pattern, SearchPattern.Escape)
                 || EF.Functions.ILike(t.Number!, pattern, SearchPattern.Escape)
-                || EF.Functions.ILike(t.Document!.RegistrationNumber, pattern, SearchPattern.Escape)
+                || EF.Functions.ILike(t.Document!.RegistrationNumber!, pattern, SearchPattern.Escape)
                 || EF.Functions.ILike(t.Document.Title, pattern, SearchPattern.Escape));
         }
 

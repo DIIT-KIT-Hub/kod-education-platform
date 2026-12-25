@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Documents.Documents.Persistence;
 

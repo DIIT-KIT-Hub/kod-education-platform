@@ -76,7 +76,7 @@ internal sealed class SealJournal(OrganizationDbContext db, ICurrentUser current
             {
                 Id = s.Id,
                 DocumentId = s.DocumentId,
-                UserId = s.UserId,
+                UserId = s.UserId!.Value,
                 SignedAt = s.SignedAt,
                 OrganizationCode = s.OrganizationCode,
                 OrganizationName = s.OrganizationName,
@@ -87,7 +87,7 @@ internal sealed class SealJournal(OrganizationDbContext db, ICurrentUser current
             {
                 Id = s.Id,
                 DocumentId = s.DocumentId,
-                UserId = s.UserId,
+                UserId = s.UserId!.Value,
                 SignedAt = s.SignedAt,
                 OrganizationCode = s.OrganizationCode,
                 OrganizationName = s.OrganizationName,

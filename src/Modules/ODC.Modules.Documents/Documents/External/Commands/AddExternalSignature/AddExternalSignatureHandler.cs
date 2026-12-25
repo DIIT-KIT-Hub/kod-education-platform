@@ -225,7 +225,7 @@ internal sealed class AddExternalSignatureHandler(
     /// <returns>The identifier of the signature.</returns>
     private async Task<Guid> AttachAsync(ExternalCase invited, AddExternalSignatureCommand request, VerifiedSignature verified, StoredFile signedFile, StoredBlob blob, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var (certificate, signedAt, check, level) = verified;
+        var (certificate, signedAt, check, level, _) = verified;
         var document = invited.Document;
         var signer = invited.Signer;
         var file = new StoredFile(SignedFileName.For(signedFile.FileName, request.Format), DocumentService.GetSignatureContentType(request.Format), blob.Size, blob.Sha256, blob.StorageKey);

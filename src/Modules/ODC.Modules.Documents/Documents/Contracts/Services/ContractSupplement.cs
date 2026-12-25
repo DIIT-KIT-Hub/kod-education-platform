@@ -7,4 +7,4 @@ namespace ODC.Modules.Documents.Documents.Contracts.Services;
 /// <param name="RegistrationNumber">Its number.</param>
 /// <param name="Title">Its title.</param>
 /// <param name="AuthorId">Its author.</param>
-internal sealed record ContractSupplement(Guid Id, string RegistrationNumber, string Title, Guid AuthorId);
+internal sealed record ContractSupplement(Guid Id, string? RegistrationNumber, string Title, Guid AuthorId);

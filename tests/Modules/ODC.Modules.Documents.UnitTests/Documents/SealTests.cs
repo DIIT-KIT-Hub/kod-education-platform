@@ -19,8 +19,8 @@ using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
-using ODC.SharedKernel.Security;
 
 namespace ODC.Modules.Documents.UnitTests.Documents;
 
@@ -55,7 +55,7 @@ public sealed class SealTests(PostgresDatabase database) : DocumentCardTestBase(
         Assert.Equal((Code, World.World.A.Name), (session.Seal?.Code, session.Seal?.Name));
         (await SignAsync(keeper, id)).Ok();
 
-        Assert.Equal(Code, World.Verifier.Last!.SealOf);
+        Assert.Equal(Code, World.Verifier.Last.SealOf);
         var done = await GetAsync(World.AuthorA, id);
         Assert.Equal(DocumentStatus.Signed, done.Status);
         var seal = Assert.Single(done.Signatures, static s => s.Kind == SignatureKind.Seal);

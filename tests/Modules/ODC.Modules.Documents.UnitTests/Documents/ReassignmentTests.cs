@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.History.Dtos;
 using ODC.Modules.Documents.Documents.History.Queries.GetDocumentHistory;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
@@ -63,7 +64,7 @@ public sealed class ReassignmentTests(PostgresDatabase database) : DocumentTestB
             var entry = new AuditEntry(World.Clock.Now, AuditActions.DocumentReassigned, World.RegistrarA.Id, null, nameof(Document), id.ToString(), null, null);
             db.AuditEntries.Add(entry);
             db.Entry(entry).Property(static e => e.Changes).CurrentValue = JsonSerializer.Serialize<List<AuditChange>>([place], AuditChange.Json);
-            await db.SaveChangesAsync(Token);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         var replaced = Assert.Single((await World.As(World.AuthorA).SendAsync(new GetDocumentHistoryQuery(id))).Ok().Events, static e => e.Type == DocumentHistoryEventType.Reassigned);

@@ -28,14 +28,15 @@ public sealed class ContractOptions : IValidatableObject
     public IList<int> RemindDays { get; } = [];
 
     /// <summary>
-    /// Gets the reminders in force, the closest to the end first.
-    /// </summary>
-    public IReadOnlyList<int> Reminders => [.. (RemindDays.Count > 0 ? RemindDays : DefaultRemindDays).Distinct().Order()];
-
-    /// <summary>
     /// Gets how many days ahead the end of a contract counts as close: the earliest reminder.
     /// </summary>
-    public int SoonDays => Reminders[^1];
+    public int SoonDays => GetReminders()[^1];
+
+    /// <summary>
+    /// The reminders in force, the closest to the end first.
+    /// </summary>
+    /// <returns>How many days before the end each one is sent.</returns>
+    public IReadOnlyList<int> GetReminders() => [.. (RemindDays.Count > 0 ? RemindDays : DefaultRemindDays).Distinct().Order()];
 
     /// <inheritdoc />
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

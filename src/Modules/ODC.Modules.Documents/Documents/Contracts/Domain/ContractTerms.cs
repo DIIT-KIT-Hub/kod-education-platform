@@ -1,4 +1,5 @@
 using System.Globalization;
+using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Events;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Platform.Shared.Domain.Organization;

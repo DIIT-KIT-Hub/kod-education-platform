@@ -55,7 +55,7 @@ internal sealed class ContractReminders(OrganizationDbContext db, IAuditLogger a
         // Only the closest reminder reached is sent: a contract with 20 days left gets that of 30 days, not that of 60 too.
         var reminded = 0;
         var from = today;
-        foreach (var days in options.Value.Reminders)
+        foreach (var days in options.Value.GetReminders())
         {
             var first = from;
             var last = today.AddDays(days);
