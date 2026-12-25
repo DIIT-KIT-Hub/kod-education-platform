@@ -40,6 +40,13 @@ export function Content() {
                 someone to stand in.
             </p>
 
+            <h2>Search in document text</h2>
+            <p>
+                The <Ui>Search in document text</Ui> card shows how many files the cabinet can search and how many have no text layer or
+                couldn't be read. Click <Ui>Reindex</Ui> to have the texts read again. You don't normally need to: new files are read
+                automatically. Learn more about the search: <Ref to="documents-list" />.
+            </p>
+
             <Related topics={["documents-deadlines", "documents-filters", "documents-visibility"]} />
         </>
     );

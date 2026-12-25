@@ -52,6 +52,7 @@ function makeFound(id: string, title: string): Schemas["DocumentListItemDto"] {
         dueAt: null,
         annexCount: 0,
         packageId: null,
+        snippet: null,
     };
 }
 

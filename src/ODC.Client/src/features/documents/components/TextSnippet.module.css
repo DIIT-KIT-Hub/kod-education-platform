@@ -1,0 +1,19 @@
+/* A piece of a document's text under its title: two lines at most, the found words marked. */
+.snippet {
+    display: -webkit-box;
+    margin-top: var(--ds-space-1);
+    overflow: hidden;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+.snippet mark {
+    padding-inline: 0.1em;
+    border-radius: 0.2em;
+    background: var(--ds-color-warning-surface);
+    color: var(--ds-color-text);
+    font-weight: 650;
+}

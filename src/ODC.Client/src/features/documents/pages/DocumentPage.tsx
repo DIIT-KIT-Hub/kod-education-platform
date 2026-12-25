@@ -64,6 +64,7 @@ import { DocumentLinks } from "@/features/documents/components/DocumentLinks";
 import { DocumentOwnDetails } from "@/features/documents/components/DocumentOwnDetails";
 import { DocumentViews } from "@/features/documents/components/DocumentViews";
 import { SeveralSigningDialog } from "@/features/documents/components/SeveralSigningDialog";
+import { TextStatus } from "@/features/documents/components/TextStatus";
 import { useRecordedView } from "@/features/documents/hooks/useRecordedView";
 import styles from "./documents.module.css";
 
@@ -585,6 +586,16 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                         <span key="hash" className={[layout.mono, styles.hash].join(" ")}>
                                             {document.file.sha256}
                                         </span>,
+                                    ],
+                                    [
+                                        t`Пошук у тексті`,
+                                        document.file.textStatus && (
+                                            <TextStatus
+                                                key="text"
+                                                status={document.file.textStatus}
+                                                truncated={document.file.isTextTruncated === true}
+                                            />
+                                        ),
                                     ],
                                 ]}
                             />

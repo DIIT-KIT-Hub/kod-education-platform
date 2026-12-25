@@ -26,12 +26,14 @@ import { documentListQuery, type DocumentFilters } from "@/features/documents/ap
 import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
 import { AnnexesFilter } from "@/features/documents/components/AnnexesFilter";
 import { AnnexCountBadge } from "@/features/documents/components/DocumentAnnexes";
+import { ContentSearchSwitch } from "@/features/documents/components/ContentSearchSwitch";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { DocumentTags } from "@/features/documents/components/DocumentTags";
 import { OverdueFilter } from "@/features/documents/components/OverdueFilter";
 import { RegisterFilters } from "@/features/documents/components/RegisterFilters";
 import { SelectDocument } from "@/features/documents/components/SelectDocument";
 import { SelectionBar } from "@/features/documents/components/SelectionBar";
+import { TextSnippet } from "@/features/documents/components/TextSnippet";
 import { useDocumentSelection } from "@/features/documents/hooks/useDocumentSelection";
 import { maxTags } from "@/features/documents/lib/tags";
 import styles from "./documents.module.css";
@@ -113,6 +115,9 @@ export function DocumentsPage() {
     const archive = scope === "Archive";
     // Every document waiting for somebody is on a route now, and the archived ones have the archive's state.
     const oneStatus = archive || scope === "AwaitingMe";
+    // A guest searches titles and numbers alone: the server refuses them the texts.
+    const searchesTexts = useOrganization()?.access !== "Guest";
+    const inTexts = searchesTexts && params.get("content") === "true";
     const canCreate = hasPermission(user, Permissions.documentsCreate);
     const chosenTags = params.getAll("tag").slice(0, maxTags);
     const filters: DocumentFilters = {
@@ -130,6 +135,7 @@ export function DocumentsPage() {
         overdue: (!archive && params.get("overdue") === "true") || undefined,
         showAnnexes: params.get("annexes") === "true" || undefined,
         search: params.get("search") ?? undefined,
+        content: (inTexts && Boolean(params.get("search"))) || undefined,
         page: positive(params.get("page"), 1),
         pageSize: pageSizeOf(params),
         sortBy: params.get("sortBy") ?? undefined,
@@ -213,6 +219,7 @@ export function DocumentsPage() {
                     <AnnexCountBadge count={item.annexCount} />
                     {item.packageId && <Badge tone="outline">{t`Додаток`}</Badge>}
                     <DocumentTags tags={item.tags} />
+                    {item.snippet && <TextSnippet snippet={item.snippet} />}
                 </>
             ),
         },
@@ -326,9 +333,10 @@ export function DocumentsPage() {
             <div className={styles.toolbar}>
                 <SearchInput
                     value={filters.search ?? ""}
-                    placeholder={t`Назва або реєстраційний номер`}
+                    placeholder={inTexts ? t`Слова з тексту, назва або номер` : t`Назва або реєстраційний номер`}
                     onSearch={(value) => filter("search", value)}
                 />
+                {searchesTexts && <ContentSearchSwitch on={inTexts} onChange={(on) => filter("content", on ? "true" : "")} />}
                 {!oneStatus && (
                     <Select
                         compact
@@ -397,16 +405,22 @@ export function DocumentsPage() {
                     emptyText={
                         unfiltered
                             ? t(emptySection[filters.scope])
-                            : archive
-                              ? t`Змініть пошук або фільтри.`
-                              : t`Змініть пошук або фільтри. Документ також може бути на вкладці «Архів».`
+                            : filters.content
+                              ? t`Документ має містити всі введені слова. Можна вводити лише початок слова. У сканах без текстового шару кабінет не шукає.`
+                              : archive
+                                ? t`Змініть пошук або фільтри.`
+                                : t`Змініть пошук або фільтри. Документ також може бути на вкладці «Архів».`
                     }
                     emptyAction={
                         !unfiltered ? (
                             <>
                                 {filters.search && scope !== "Accessible" && (
                                     <ButtonLink
-                                        to={`/documents?${new URLSearchParams({ scope: "Accessible", search: filters.search })}`}
+                                        to={`/documents?${new URLSearchParams({
+                                            scope: "Accessible",
+                                            search: filters.search,
+                                            ...(filters.content && { content: "true" }),
+                                        })}`}
                                         icon={Search}
                                     >
                                         {t`Шукати в усіх доступних`}

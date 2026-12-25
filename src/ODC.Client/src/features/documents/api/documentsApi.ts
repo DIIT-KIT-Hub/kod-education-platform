@@ -35,6 +35,8 @@ export interface DocumentFilters {
     /** Whether the annexes are rows of their own; otherwise the row of their main document counts them. */
     readonly showAnnexes?: true | undefined;
     readonly search?: string | undefined;
+    /** Whether the words are looked for in the texts of the files too. */
+    readonly content?: true | undefined;
     readonly page: number;
     readonly pageSize: number;
     readonly sortBy?: string | undefined;
@@ -91,6 +93,7 @@ export function documentListQuery(filters: DocumentFilters) {
                             Overdue: filters.overdue,
                             ShowAnnexes: filters.showAnnexes,
                             Search: filters.search,
+                            Content: filters.content,
                             Page: filters.page,
                             PageSize: filters.pageSize,
                             SortBy: filters.sortBy,

@@ -16,6 +16,7 @@ import { Segmented } from "@/shared/ui/Segmented";
 import { SkeletonCards, SkeletonTable } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
 import { documentsOverviewQuery, overviewPeriods, type OverviewPeriod } from "@/features/documents/api/deadlinesApi";
+import { SearchIndexPanel } from "@/features/documents/components/SearchIndexPanel";
 import styles from "./DocumentsOverviewPage.module.css";
 
 /**
@@ -78,6 +79,7 @@ export function DocumentsOverviewPage() {
                     <Card title={t`Прострочені документи за людьми`} subtitle={t`До десяти людей, на яких чекає найбільше прострочених документів.`}>
                         <MostOverdue items={overview.data.mostOverdue} />
                     </Card>
+                    <SearchIndexPanel />
                 </div>
             )}
         </>

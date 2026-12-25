@@ -120,6 +120,7 @@ export function exportDocuments(filters: DocumentFilters, format: RegisterFormat
                 overdue: filters.overdue,
                 showAnnexes: filters.showAnnexes,
                 search: filters.search,
+                content: filters.content,
                 sortBy: filters.sortBy,
                 descending: filters.descending,
             },
