@@ -38,6 +38,7 @@ public sealed class ApiKeySurfaceTests : IAsyncDisposable
     [InlineData("/api/v1/users")]
     [InlineData("/api/v1/chats")]
     [InlineData("/api/v1/organizations")]
+    [InlineData("/api/v1/verification")]
     public void The_sign_in_the_keys_the_relay_and_the_administration_are_closed(string prefix)
         => Assert.DoesNotContain(ApiKeySurface.Addresses, a => a.Split(' ')[1].StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 

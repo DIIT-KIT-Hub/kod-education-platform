@@ -85,7 +85,7 @@ public sealed class ApiKeySliceTests : IClassFixture<PostgresDatabase>, IDisposa
     {
         var me = User(_cabinet.EmployeeA, Permissions.Integrations.Use, Permissions.Documents.View, Permissions.Documents.Create, Permissions.Users.Manage, Permissions.Administration.AllOrganizations);
 
-        foreach (var scopes in new string[][] { [], [Permissions.Documents.Manage, Permissions.Documents.View], [Permissions.Users.Manage], [Permissions.Administration.AllOrganizations], [Permissions.Documents.Create] })
+        foreach (var scopes in new string[][] { [], [Permissions.Documents.Manage, Permissions.Documents.View], [Permissions.Users.Manage], [Permissions.Administration.AllOrganizations], [Permissions.Documents.Create], [ApiKeyScopes.Mcp] })
         {
             Assert.Equal(CreateApiKeyHandler.ScopeCode, (await me.SendAsync(new CreateApiKeyCommand("Ключ", scopes, 30))).Error?.Code);
         }

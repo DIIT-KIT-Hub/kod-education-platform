@@ -64,7 +64,7 @@ internal sealed partial class McpServer(McpTools tools, McpActivity activity, IL
         var message = McpMessage.Read(sent);
         return message.Kind switch
         {
-            McpMessageKind.Request => new McpAnswer(StatusCodes.Status200OK, await AnswerAsync(message, key, cancellationToken)),
+            McpMessageKind.Request => new McpAnswer(StatusCodes.Status200OK, await AnswerRequestAsync(message, key, cancellationToken)),
             McpMessageKind.Silent => new McpAnswer(StatusCodes.Status202Accepted, null),
             _ => new McpAnswer(StatusCodes.Status400BadRequest, Invalid(message)),
         };
@@ -170,7 +170,7 @@ internal sealed partial class McpServer(McpTools tools, McpActivity activity, IL
         {
             // The protocol keeps the handshake out of batches: nothing may be asked before it is answered.
             var refused = message.Kind == McpMessageKind.Invalid || message.Method == "initialize";
-            answers.Add(refused ? Invalid(message) : await AnswerAsync(message, key, cancellationToken));
+            answers.Add(refused ? Invalid(message) : await AnswerRequestAsync(message, key, cancellationToken));
         }
 
         return answers.Count == 0 ? new McpAnswer(StatusCodes.Status202Accepted, null) : new McpAnswer(StatusCodes.Status200OK, answers);
@@ -183,7 +183,7 @@ internal sealed partial class McpServer(McpTools tools, McpActivity activity, IL
     /// <param name="key">The API key.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The message of the answer.</returns>
-    private async Task<JsonObject> AnswerAsync(McpMessage message, Guid key, CancellationToken cancellationToken)
+    private async Task<JsonObject> AnswerRequestAsync(McpMessage message, Guid key, CancellationToken cancellationToken)
     {
         var isCall = message.Method == "tools/call";
         var tool = isCall ? tools.All.FirstOrDefault(t => t.Name == TextOf(message.Params, "name")) : null;
@@ -199,7 +199,7 @@ internal sealed partial class McpServer(McpTools tools, McpActivity activity, IL
         return message.Method switch
         {
             "initialize" => Initialize(message),
-            "ping" => McpJson.Result(message.Id, []),
+            "ping" => McpJson.Result(message.Id, new JsonObject()),
             "tools/list" => List(message),
             "tools/call" => await CallAsync(message, tool, key, cancellationToken),
             _ => McpJson.Error(message.Id, McpJson.MethodNotFound, "Method not found."),
