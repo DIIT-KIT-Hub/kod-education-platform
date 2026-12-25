@@ -32,7 +32,7 @@ export function makeTypeOption(
     name: string,
     changes: Partial<Schemas["DocumentTypeOptionDto"]> = {},
 ): Schemas["DocumentTypeOptionDto"] {
-    return { id, name, description: null, isActive: true, defaultRouteId: null, numberedAt: "OnCreation", fields: [], ...changes };
+    return { id, name, description: null, isActive: true, isContract: false, defaultRouteId: null, numberedAt: "OnCreation", fields: [], ...changes };
 }
 
 /**
@@ -61,6 +61,7 @@ export function makeManagedType(changes: Partial<Schemas["DocumentTypeDto"]> = {
         description: "Рахунки постачальників",
         sortOrder: 200,
         isActive: true,
+        isContract: false,
         isBuiltIn: false,
         numberTemplate: "{yyyy}/{n}",
         hasOwnNumbers: false,

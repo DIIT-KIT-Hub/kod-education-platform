@@ -32,6 +32,7 @@ describe("navigationFor", () => {
             "/",
             "/documents",
             "/documents/resolutions",
+            "/contracts",
             "/chats",
             "/news",
             "/requests",

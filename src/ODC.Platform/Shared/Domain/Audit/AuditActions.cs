@@ -482,6 +482,21 @@ public static class AuditActions
     /// <summary>List of resolutions exported to a file.</summary>
     public const string ResolutionsExported = "resolutions.exported";
 
+    /// <summary>Terms of a contract filled in.</summary>
+    public const string ContractTermsSet = "contracts.terms-set";
+
+    /// <summary>Terms of a contract changed, by a person or by its automatic prolongation.</summary>
+    public const string ContractTermsChanged = "contracts.terms-changed";
+
+    /// <summary>Contract ended early.</summary>
+    public const string ContractTerminated = "contracts.terminated";
+
+    /// <summary>Contract carried out.</summary>
+    public const string ContractCompleted = "contracts.completed";
+
+    /// <summary>Register of contracts exported to a file.</summary>
+    public const string ContractsExported = "contracts.exported";
+
     /// <summary>Texts of the documents asked to be indexed anew.</summary>
     public const string DocumentsReindexRequested = "documents.reindex-requested";
 

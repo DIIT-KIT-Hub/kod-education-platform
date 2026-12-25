@@ -17,10 +17,12 @@ import {
     Eraser,
     Eye,
     FileInput,
+    FileCheck2,
     FilePlus,
     FileUp,
     Pencil,
     Route,
+    ScrollText,
     Send,
     Signature,
     ThumbsUp,
@@ -76,6 +78,8 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     ResolutionControlChanged: { title: msg({ message: "Контроль доручення змінено", context: "document-history" }), icon: Eye },
     ResolutionAssigneesChanged: { title: msg({ message: "Виконавців доручення змінено", context: "document-history" }), icon: UserCog },
     Registered: { title: msg({ message: "Зареєстровано в журналі", context: "document-history" }), icon: BookMarked },
+    ContractTermsChanged: { title: msg({ message: "Умови договору змінено", context: "document-history" }), icon: ScrollText },
+    ContractClosed: { title: msg({ message: "Договір завершено або розірвано", context: "document-history" }), icon: FileCheck2 },
 };
 
 /**

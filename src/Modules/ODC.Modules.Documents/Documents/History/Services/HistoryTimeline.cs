@@ -118,8 +118,9 @@ internal static class HistoryTimeline
     /// </param>
     /// <param name="deadlines">The changes of its deadlines.</param>
     /// <param name="registration">What a journal says of it, if one holds it.</param>
+    /// <param name="contract">What became of its contract: the changes of the terms and the closing.</param>
     /// <returns>The events.</returns>
-    public static List<HistoryEvent> Of(Document document, IReadOnlyCollection<HistoryEntry> entries, DateTimeOffset? since, IReadOnlyCollection<DocumentDeadlineChange> deadlines, DocumentRegistration? registration)
+    public static List<HistoryEvent> Of(Document document, IReadOnlyCollection<HistoryEntry> entries, DateTimeOffset? since, IReadOnlyCollection<DocumentDeadlineChange> deadlines, DocumentRegistration? registration, IReadOnlyCollection<HistoryEvent>? contract = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(entries);
@@ -127,6 +128,7 @@ internal static class HistoryTimeline
         List<HistoryEvent> events = [.. OfEntries(document, entries), .. OfSignatures(document), .. OfRefusals(document)];
 
         events.AddRange(deadlines.Select(static c => new HistoryEvent(DocumentHistoryEventType.DeadlineMoved, c.ChangedAt, c.UserId, DueAt: c.DueAt, Note: c.Reason)));
+        events.AddRange(contract ?? []);
 
         if (registration is not null)
         {
@@ -278,7 +280,7 @@ internal static class HistoryTimeline
     private static bool IsForParticipants(DocumentHistoryEventType type)
         => type is DocumentHistoryEventType.Sent or DocumentHistoryEventType.Signed or DocumentHistoryEventType.Sealed or DocumentHistoryEventType.Approved or DocumentHistoryEventType.Acknowledged
             or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed or DocumentHistoryEventType.DeadlineMoved or DocumentHistoryEventType.Reassigned
-            or DocumentHistoryEventType.Registered
+            or DocumentHistoryEventType.Registered or DocumentHistoryEventType.ContractTermsChanged or DocumentHistoryEventType.ContractClosed
             || IsOfResolution(type);
 
     /// <summary>

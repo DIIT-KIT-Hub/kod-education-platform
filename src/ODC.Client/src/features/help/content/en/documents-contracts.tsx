@@ -1,0 +1,98 @@
+import { Note, Ref, Related, Steps, Table, Ui, Warning } from "@/features/help/components/Manual";
+
+/**
+ * The manual page "documents-contracts" (English).
+ * @returns The page content.
+ */
+export function Content() {
+    return (
+        <>
+            <p>
+                The register gathers the contracts among the documents you can see: the subject, the parties, the amount, the dates and the
+                person responsible. The cabinet reminds people when a contract is about to end.
+            </p>
+
+            <h2>Fill in the contract terms</h2>
+            <Steps>
+                <li>
+                    Create a document of the type <Ui>Contract</Ui> or of another type marked as a contract. Enter the parties as{" "}
+                    <Ref to="documents-counterparties">counterparties</Ref>.
+                </li>
+                <li>
+                    In the section <Ui>Contract terms</Ui> enter the subject. The other fields are optional, but without the last day in
+                    force the cabinet cannot remind anyone of it.
+                </li>
+                <li>
+                    If the contract renews itself, turn on <Ui>Renews automatically</Ui>. Enter for how many months and how many days of
+                    notice are needed to stop the renewal.
+                </li>
+                <li>Save the draft or send the document.</li>
+            </Steps>
+            <p>
+                The terms cannot be changed while the document is on its route. In a completed contract they are changed by whoever manages
+                the document, with the button <Ui>Change terms</Ui> on the card. The earlier values stay in the list{" "}
+                <Ui>Changes of terms</Ui>.
+            </p>
+
+            <h2>Find a contract</h2>
+            <p>
+                Open <Ui>Contracts</Ui> in the menu. You can narrow the list by state, end date, counterparty, person responsible, unit,
+                amount and currency. Under the filters the cabinet shows the total of the contracts in each currency separately.
+            </p>
+            <Table caption="Contract states" columns={["State", "What it means"]}>
+                <tr>
+                    <th scope="row">Not concluded yet</th>
+                    <td>The document is not completed yet</td>
+                </tr>
+                <tr>
+                    <th scope="row">In force</th>
+                    <td>The contract has not ended, or has no end date</td>
+                </tr>
+                <tr>
+                    <th scope="row">Ending soon</th>
+                    <td>The contract, or the time to give notice of non-renewal, is about to end</td>
+                </tr>
+                <tr>
+                    <th scope="row">Expired</th>
+                    <td>The last day in force has passed, and the contract does not renew itself</td>
+                </tr>
+                <tr>
+                    <th scope="row">Terminated, Completed</th>
+                    <td>Whoever manages the document marked the contract so</td>
+                </tr>
+            </Table>
+            <p>
+                The buttons <Ui>Export XLSX</Ui> and <Ui>Export CSV</Ui> save what the filters leave.
+            </p>
+
+            <h2>Carry over the changes of a supplementary agreement</h2>
+            <Steps>
+                <li>
+                    Create the supplementary agreement as a document of its own and link it to the contract on its card: the link{" "}
+                    <Ui>Supplementary agreement to</Ui>. For acts there is the link <Ui>Act of acceptance for</Ui>.
+                </li>
+                <li>
+                    Once the agreement is completed, its author or the person responsible sees the button <Ui>Update contract terms</Ui>.
+                </li>
+                <li>Enter the new amount, end date or other terms and save. The contract card shows which agreement they are based on.</li>
+            </Steps>
+            <Note>The cabinet does not read the terms from the file of the agreement and does not change them by itself.</Note>
+
+            <h2>Reminders</h2>
+            <p>
+                The person responsible and the author are notified in advance: usually 60, 30 and 7 days before the contract ends or before
+                the last day to give notice of non-renewal. A contract that renews itself gets a new end date after its last day, and the
+                changes of terms show it.
+            </p>
+
+            <h2>Close a contract</h2>
+            <p>
+                When the obligations are fulfilled or the contract is terminated, whoever manages the document presses{" "}
+                <Ui>Mark as completed</Ui> or <Ui>Mark as terminated</Ui> on the card. The reminders stop.
+            </p>
+            <Warning>This cannot be undone, and the terms can no longer be changed afterwards.</Warning>
+
+            <Related topics={["documents-counterparties", "documents-card", "documents-visibility", "notifications-kinds"]} />
+        </>
+    );
+}

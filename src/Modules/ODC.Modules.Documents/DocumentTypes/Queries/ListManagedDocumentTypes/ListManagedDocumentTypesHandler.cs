@@ -42,6 +42,7 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
                 t.Fields,
                 t.NumberedAt,
                 t.JournalId,
+                t.IsContract,
                 Count = documents.Count(d => d.DocumentTypeId == t.Id),
                 WasSent = sent.Any(v => v.DocumentTypeId == t.Id),
                 HasTemplates = templates.Any(x => x.DocumentTypeId == t.Id),
@@ -62,6 +63,7 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
             t.Count,
             !t.IsBuiltIn && t.Count == 0 && !t.WasSent && !t.HasTemplates,
             t.NumberedAt,
-            t.JournalId));
+            t.JournalId,
+            t.IsContract));
     }
 }

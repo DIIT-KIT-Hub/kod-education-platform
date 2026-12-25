@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Contracts.Persistence;
+using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.History.Dtos;
@@ -20,7 +22,7 @@ namespace ODC.Modules.Documents.Documents.History.Queries.GetDocumentHistory;
 /// <param name="db">The organization's database.</param>
 /// <param name="directory">The positions of people.</param>
 /// <param name="access">How much of the document the user reads.</param>
-/// <param name="visibility">Whether the user is a guest, who is told nothing of the resolutions.</param>
+/// <param name="visibility">Whether the user is a guest, who is told nothing of the resolutions, and whether they are shown the card of the contract.</param>
 internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, PositionDirectory directory, DocumentAccess access, DocumentVisibility visibility)
     : IRequestHandler<GetDocumentHistoryQuery, Result<DocumentHistoryDto>>
 {
@@ -45,7 +47,9 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
                 .Include(static d => d.Signers)
                 .Include(static d => d.Signatures)
                 .Include(static d => d.AnnulledSignatures)
-                .Include(static d => d.Refusals),
+                .Include(static d => d.Refusals)
+                .Include(static d => d.DocumentType)
+                .Include(static d => d.SentVersion),
             d => d.Id == id,
             cancellationToken);
         if (document is null)
@@ -72,7 +76,7 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
             .Take(MaxEntries)
             .ToListAsync(cancellationToken);
         var registration = await db.DocumentRegistrations.AsNoTracking().FirstOrDefaultAsync(r => r.DocumentId == id, cancellationToken);
-        var events = HistoryTimeline.Of(document, [.. entries.Take(MaxEntries)], reading.Since, deadlines, registration);
+        var events = HistoryTimeline.Of(document, [.. entries.Take(MaxEntries)], reading.Since, deadlines, registration, await ReadContractAsync(document, cancellationToken));
         if (visibility.IsGuest)
         {
             events.RemoveAll(static e => HistoryTimeline.IsOfResolution(e.Type));
@@ -94,6 +98,40 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
             [.. events.Select(e => ToDto(e, actors, positions))],
             reading.IsWhole,
             isTruncated && reading.IsWhole);
+    }
+
+    /// <summary>
+    /// What became of the contract of the document: the changes of its terms, those of one moment as one event, and its
+    /// closing. Whoever is not shown the card is told nothing of it.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The events.</returns>
+    private async Task<List<HistoryEvent>> ReadContractAsync(Document document, CancellationToken cancellationToken)
+    {
+        if (visibility.IsGuest || !ContractDesk.HasCard(document) || await visibility.FindShownVersionAsync(document, cancellationToken) is not null)
+        {
+            return [];
+        }
+
+        var changes = await db.ContractTermChanges.AsNoTracking()
+            .Where(c => c.DocumentId == document.Id)
+            .GroupBy(static c => new { c.ChangedAt, c.UserId })
+            .Select(static g => new { g.Key.ChangedAt, g.Key.UserId })
+            .OrderByDescending(static c => c.ChangedAt)
+            .Take(MaxEntries)
+            .ToListAsync(cancellationToken);
+        var events = changes.ConvertAll(static c => new HistoryEvent(DocumentHistoryEventType.ContractTermsChanged, c.ChangedAt, c.UserId));
+        var closing = await db.ContractTerms.AsNoTracking()
+            .Where(t => t.DocumentId == document.Id && t.ClosedAt != null)
+            .Select(static t => new { t.ClosedAt, t.ClosedById })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (closing is { ClosedAt: { } moment })
+        {
+            events.Add(new HistoryEvent(DocumentHistoryEventType.ContractClosed, moment, closing.ClosedById));
+        }
+
+        return events;
     }
 
     /// <summary>

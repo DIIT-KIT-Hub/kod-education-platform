@@ -9,6 +9,7 @@ using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Documents.Composition.Options;
+using ODC.Modules.Documents.Documents.Contracts.Options;
 using ODC.Modules.Documents.Documents.External.Options;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Signing.Options;
@@ -313,6 +314,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton(Options.Create(new ExternalSigningOptions()));
         services.AddSingleton(Options.Create(new ExternalRateLimitOptions()));
         services.AddSingleton<IDataProtectionProvider, EphemeralDataProtectionProvider>();
+        services.AddSingleton(Options.Create(new ContractOptions()));
         services.AddSingleton<AccountAddresses>();
         services.AddSingleton<SignInStandings>();
         services.AddSingleton<AccountSaves>();

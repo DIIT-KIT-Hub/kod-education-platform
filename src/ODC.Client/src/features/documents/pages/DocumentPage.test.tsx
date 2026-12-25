@@ -229,6 +229,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         combinedSignatureId: null,
         annulledSignatures: [],
         refusals: [],
+        isContract: false,
         annexCount: 0,
         mainDocument: null,
         actingFor: null,

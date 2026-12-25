@@ -25,6 +25,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { DocumentDetailsDto } from "@/shared/api/schema";
+import { ContractCard } from "@/shared/contracts/ContractCard";
 import { documentStatusNames, numberLabel, packagingNames } from "@/shared/i18n/display";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
@@ -57,6 +58,7 @@ import { AnnulledSignatures, DocumentRefusals, DocumentSignatures } from "@/feat
 import { DecisionDialog } from "@/features/documents/components/DecisionDialog";
 import { DocumentAcquaintance } from "@/features/documents/components/DocumentAcquaintance";
 import { DocumentAnnexes } from "@/features/documents/components/DocumentAnnexes";
+import { CompletedSupplement } from "@/features/documents/components/CompletedSupplement";
 import { SignatureSheetLink } from "@/features/documents/components/DocumentPaperLinks";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { SigningRoute } from "@/features/documents/components/SigningRoute";
@@ -529,6 +531,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         </Alert>
                     )}
 
+                    <CompletedSupplement document={document} />
+
                     <DocumentAcquaintance document={document} />
 
                     <Card title={t`Файл документа`}>
@@ -683,6 +687,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                 )}
 
                 <div className={[styles.cardWide, layout.stackLg].join(" ")}>
+                    {document.isContract && !main && <ContractCard documentId={document.id} />}
                     {!main && <DocumentResolutions documentId={document.id} />}
                     <DocumentCase document={{ id: document.id, title: document.title, registrationNumber: document.registrationNumber }} />
                     <DocumentLinks documentId={document.id} />

@@ -298,6 +298,13 @@ const routes: RouteObject[] = [
                                         ],
                                     },
                                     {
+                                        path: "contracts",
+                                        loader: requirePermission(Permissions.documentsView),
+                                        lazy: async () => ({
+                                            Component: (await import("@/features/contracts/pages/ContractsPage")).ContractsPage,
+                                        }),
+                                    },
+                                    {
                                         path: "counterparties",
                                         children: [
                                             {

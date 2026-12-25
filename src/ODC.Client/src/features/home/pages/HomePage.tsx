@@ -14,6 +14,7 @@ import {
     Newspaper,
     Pencil,
     Pin,
+    ScrollText,
     Signature,
 } from "lucide-react";
 import { dashboardQuery } from "@/shared/api/dashboard";
@@ -144,6 +145,15 @@ export function HomePage() {
                                     value={formatNumber(summary.data.filesSignedThisMonth)}
                                     icon={FileSignature}
                                     {...target((item) => item.filesSignedThisMonth, "/signing")}
+                                />
+                            )}
+                            {summary.data.expiringContracts > 0 && (
+                                <StatCard
+                                    label={t`Договори, що спливають`}
+                                    value={formatNumber(summary.data.expiringContracts)}
+                                    icon={ScrollText}
+                                    {...target((item) => item.expiringContracts, `/contracts?state=Expiring&responsible=${user.id}`)}
+                                    inverse
                                 />
                             )}
                         </section>

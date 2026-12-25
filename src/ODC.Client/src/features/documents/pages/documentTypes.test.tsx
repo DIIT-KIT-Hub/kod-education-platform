@@ -97,6 +97,7 @@ describe("DocumentTypeEditorPage", () => {
             description: null,
             sortOrder: 200,
             isActive: true,
+            isContract: false,
             numberTemplate: "{code}/{n}",
             hasOwnNumbers: false,
             numberedAt: "OnCreation",

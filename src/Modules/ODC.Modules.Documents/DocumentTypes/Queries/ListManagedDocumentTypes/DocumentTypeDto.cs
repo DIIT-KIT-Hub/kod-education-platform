@@ -21,6 +21,7 @@ namespace ODC.Modules.Documents.DocumentTypes.Queries.ListManagedDocumentTypes;
 /// <param name="CanDelete">Whether it may be deleted now.</param>
 /// <param name="NumberedAt">When its documents get their numbers.</param>
 /// <param name="JournalId">The journal its documents are registered in, if any.</param>
+/// <param name="IsContract">Whether its documents are contracts.</param>
 public sealed record DocumentTypeDto(
     Guid Id,
     string Code,
@@ -36,4 +37,5 @@ public sealed record DocumentTypeDto(
     int DocumentsCount,
     bool CanDelete,
     DocumentNumbering NumberedAt,
-    Guid? JournalId);
+    Guid? JournalId,
+    bool IsContract);

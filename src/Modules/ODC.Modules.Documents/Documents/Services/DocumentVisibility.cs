@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Acquaintance.Domain;
 using ODC.Modules.Documents.Acquaintance.Services;
+using ODC.Modules.Documents.Documents.Contracts.Domain;
+using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -121,17 +123,21 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
 
         // A resolution stands on the main document and opens its annexes with it, those that were sent.
         var resolved = ResolutionPartsOf(userId).Select(static a => a.Resolution!.DocumentId);
+        // Whoever is responsible for a completed contract opens it with its annexes: they are reminded of its end.
+        var kept = KeptContracts(userId).Select(static t => t.DocumentId);
         if (scope.Count > 0)
         {
             var units = scope.ToList();
             return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id) || units.Contains(d.OrganizationUnitId)
                 || acquainted.Contains(d.Id) || (d.PackageId != null && acquainted.Contains(d.PackageId.Value))
-                || (d.SubmittedAt != null && resolved.Contains(d.PackageId ?? d.Id)));
+                || (d.SubmittedAt != null && resolved.Contains(d.PackageId ?? d.Id))
+                || kept.Contains(d.Id) || (d.PackageId != null && kept.Contains(d.PackageId.Value)));
         }
 
         return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id)
             || acquainted.Contains(d.Id) || (d.PackageId != null && acquainted.Contains(d.PackageId.Value))
-            || (d.SubmittedAt != null && resolved.Contains(d.PackageId ?? d.Id)));
+            || (d.SubmittedAt != null && resolved.Contains(d.PackageId ?? d.Id))
+            || kept.Contains(d.Id) || (d.PackageId != null && kept.Contains(d.PackageId.Value)));
     }
 
     /// <summary>
@@ -186,6 +192,17 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
     {
         var entries = AcquaintanceGround.EntriesOpening(db, userId);
         return IsGuest ? entries.Where(static _ => false) : entries;
+    }
+
+    /// <summary>
+    /// The completed contracts the current user is responsible for (<see cref="ContractGround.KeptBy"/>); none for a guest.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <returns>The cards.</returns>
+    public IQueryable<ContractTerms> KeptContracts(Guid userId)
+    {
+        var contracts = ContractGround.KeptBy(db, userId);
+        return IsGuest ? contracts.Where(static _ => false) : contracts;
     }
 
     /// <summary>

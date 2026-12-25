@@ -1,0 +1,742 @@
+[
+    {
+        "uk": "Договори",
+        "en": "Contracts"
+    },
+    {
+        "uk": "Договір",
+        "en": "Contract"
+    },
+    {
+        "uk": "Документ і умови договору збережено, але документ не надіслано. {reason}",
+        "en": "The document and the contract terms were saved, but the document was not sent. {reason}"
+    },
+    {
+        "uk": "Документ збережено, але умови договору — ні. {reason}",
+        "en": "The document was saved, but the contract terms were not. {reason}"
+    },
+    {
+        "uk": "Документ збережено як чернетку, але не надіслано. {reason}",
+        "en": "The document was saved as a draft but not sent. {reason}"
+    },
+    {
+        "uk": "Документ збережено як чернетку без умов договору й додатків. {reason}",
+        "en": "The document was saved as a draft without the contract terms and annexes. {reason}"
+    },
+    {
+        "uk": "Чернетку збережено, але умови договору — ні. {reason}",
+        "en": "The draft was saved, but the contract terms were not. {reason}"
+    },
+    {
+        "uk": "Умови договору",
+        "en": "Contract terms"
+    },
+    {
+        "uk": "Необов'язково. За ними договір потрапляє до реєстру, а кабінет нагадує про строки. Умови можна заповнити й пізніше.",
+        "en": "Optional. The terms put the contract in the register and let the cabinet remind you of its dates. You can also fill them in later."
+    },
+    {
+        "uk": "Такий документ має умови: сторони, суму, строк. Він потрапляє до реєстру договорів, а кабінет нагадує про його строк.",
+        "en": "Such a document has terms: the parties, an amount and a period. It appears in the register of contracts, and the cabinet reminds people when it is about to end."
+    },
+    {
+        "uk": "Це договір",
+        "en": "This is a contract"
+    },
+    {
+        "uk": "Договори, що спливають",
+        "en": "Contracts ending soon"
+    },
+    {
+        "uk": "Строк дії договору минув",
+        "en": "A contract has expired"
+    },
+    {
+        "uk": "Договір діє до {day}",
+        "en": "A contract ends on {day}"
+    },
+    {
+        "uk": "Строк дії договору закінчується",
+        "en": "A contract is about to end"
+    },
+    {
+        "uk": "Договір продовжиться сам. Повідомити про непродовження можна до {day}",
+        "en": "A contract will renew itself. You can give notice of non-renewal until {day}"
+    },
+    {
+        "uk": "Договір скоро продовжиться сам",
+        "en": "A contract will soon renew itself"
+    },
+    {
+        "uk": "Експорт договорів розпочато. Файл завантажиться, щойно буде готовий.",
+        "en": "The export of contracts has started. The file will download as soon as it is ready."
+    },
+    {
+        "uk": "Не вдалося експортувати договори. Спробуйте ще раз.",
+        "en": "The contracts could not be exported. Please try again."
+    },
+    {
+        "uk": "Відповідальна особа: {personName}",
+        "en": "Person responsible: {personName}"
+    },
+    {
+        "uk": "Сума від {from}",
+        "en": "Amount from {from}"
+    },
+    {
+        "uk": "Сума до {to}",
+        "en": "Amount up to {to}"
+    },
+    {
+        "uk": "Валюта: {currency}",
+        "en": "Currency: {currency}"
+    },
+    {
+        "uk": "Відповідальна особа",
+        "en": "Person responsible"
+    },
+    {
+        "uk": "Сума від",
+        "en": "Amount from"
+    },
+    {
+        "uk": "Сума до",
+        "en": "Amount up to"
+    },
+    {
+        "uk": "Валюта",
+        "en": "Currency"
+    },
+    {
+        "uk": "Усі валюти",
+        "en": "All currencies"
+    },
+    {
+        "uk": "Прибрати фільтр «{label}»",
+        "en": "Remove the filter “{label}”"
+    },
+    {
+        "uk": "Вкажіть суму числом.",
+        "en": "Enter the amount as a number."
+    },
+    {
+        "uk": "Разом за валютами",
+        "en": "Totals by currency"
+    },
+    {
+        "uk": "Сума",
+        "en": "Amount"
+    },
+    {
+        "uk": "Укладено",
+        "en": "Signed"
+    },
+    {
+        "uk": "Реєстр договорів недоступний",
+        "en": "The register of contracts is not available"
+    },
+    {
+        "uk": "Його бачать працівники організації. Договори, до яких Вас додано, шукайте серед документів.",
+        "en": "Only people who work in the organization can see it. Look for the contracts you were added to among the documents."
+    },
+    {
+        "uk": "Договори з документів, які Ви бачите: строки, суми й відповідальні.",
+        "en": "Contracts among the documents you can see: their dates, amounts and the people responsible."
+    },
+    {
+        "uk": "Номер, предмет або назва",
+        "en": "Number, subject or title"
+    },
+    {
+        "uk": "Стан договору",
+        "en": "Contract state"
+    },
+    {
+        "uk": "Усі стани",
+        "en": "All states"
+    },
+    {
+        "uk": "Коли закінчується",
+        "en": "When it ends"
+    },
+    {
+        "uk": "Будь-який строк",
+        "en": "Any end date"
+    },
+    {
+        "uk": "Закінчуються за {days} дн.",
+        "en": "End within {days} days"
+    },
+    {
+        "uk": "Договорів не знайдено",
+        "en": "No contracts found"
+    },
+    {
+        "uk": "Договорів ще немає",
+        "en": "There are no contracts yet"
+    },
+    {
+        "uk": "Тут з'являться договори, у картці яких заповнено умови.",
+        "en": "Contracts whose terms are filled in will appear here."
+    },
+    {
+        "uk": "Продовжиться; повідомити до {notice}",
+        "en": "Renews; give notice by {notice}"
+    },
+    {
+        "uk": "Продовжиться автоматично",
+        "en": "Renews automatically"
+    },
+    {
+        "uk": "Не вдалося закрити договір. Спробуйте ще раз.",
+        "en": "The contract could not be closed. Please try again."
+    },
+    {
+        "uk": "Договір позначено розірваним",
+        "en": "The contract was marked as terminated"
+    },
+    {
+        "uk": "Договір позначено виконаним",
+        "en": "The contract was marked as completed"
+    },
+    {
+        "uk": "Позначити договір розірваним?",
+        "en": "Mark the contract as terminated?"
+    },
+    {
+        "uk": "Позначити договір виконаним?",
+        "en": "Mark the contract as completed?"
+    },
+    {
+        "uk": "Умови більше не можна буде змінити, а нагадування припиняться. Скасувати це не можна.",
+        "en": "The terms can no longer be changed and the reminders will stop. This cannot be undone."
+    },
+    {
+        "uk": "Дата розірвання",
+        "en": "Termination date"
+    },
+    {
+        "uk": "Дата виконання",
+        "en": "Completion date"
+    },
+    {
+        "uk": "Оберіть день, не пізніший за сьогодні.",
+        "en": "Choose a day no later than today."
+    },
+    {
+        "uk": "Вкажіть причину розірвання.",
+        "en": "Enter the reason for the termination."
+    },
+    {
+        "uk": "Розірвано",
+        "en": "Terminated"
+    },
+    {
+        "uk": "Змінити умови",
+        "en": "Change terms"
+    },
+    {
+        "uk": "Заповнити умови",
+        "en": "Fill in terms"
+    },
+    {
+        "uk": "Позначити виконаним",
+        "en": "Mark as completed"
+    },
+    {
+        "uk": "Позначити розірваним",
+        "en": "Mark as terminated"
+    },
+    {
+        "uk": "з {day}",
+        "en": "since {day}"
+    },
+    {
+        "uk": "Умов ще не заповнено. Без них договір не потрапить до реєстру, а кабінет не нагадає про строк.",
+        "en": "The terms are not filled in yet. Without them the contract is not in the register, and the cabinet will not remind anyone of its end."
+    },
+    {
+        "uk": "Додаткову угоду № {number} завершено",
+        "en": "Supplementary agreement No. {number} is complete"
+    },
+    {
+        "uk": "Якщо вона змінює суму, строк або інші умови, перенесіть зміни до картки договору.",
+        "en": "If it changes the amount, the end date or other terms, carry the changes over to the contract card."
+    },
+    {
+        "uk": "Оновити умови договору",
+        "en": "Update contract terms"
+    },
+    {
+        "uk": "Предмет договору",
+        "en": "Subject of the contract"
+    },
+    {
+        "uk": "Номер договору",
+        "en": "Contract number"
+    },
+    {
+        "uk": "Дата укладення",
+        "en": "Date signed"
+    },
+    {
+        "uk": "{money} з ПДВ",
+        "en": "{money} including VAT"
+    },
+    {
+        "uk": "{money} без ПДВ",
+        "en": "{money} excluding VAT"
+    },
+    {
+        "uk": "Діє з",
+        "en": "In force from"
+    },
+    {
+        "uk": "Продовження",
+        "en": "Renewal"
+    },
+    {
+        "uk": "автоматично, щоразу на {months} міс.",
+        "en": "automatic, {months} months each time"
+    },
+    {
+        "uk": "Останній день, щоб повідомити про непродовження",
+        "en": "Last day to give notice of non-renewal"
+    },
+    {
+        "uk": "Відповідальний підрозділ",
+        "en": "Unit responsible"
+    },
+    {
+        "uk": "Нотатки",
+        "en": "Notes"
+    },
+    {
+        "uk": "Документи до договору",
+        "en": "Documents of the contract"
+    },
+    {
+        "uk": "Зміни умов",
+        "en": "Changes of terms"
+    },
+    {
+        "uk": "{name}: змінено",
+        "en": "{name}: changed"
+    },
+    {
+        "uk": "На підставі додаткової угоди № {number}",
+        "en": "Based on supplementary agreement No. {number}"
+    },
+    {
+        "uk": "Кабінет продовжив договір автоматично",
+        "en": "The cabinet renewed the contract automatically"
+    },
+    {
+        "uk": "Не вдалося зберегти умови договору. Спробуйте ще раз.",
+        "en": "The contract terms could not be saved. Please try again."
+    },
+    {
+        "uk": "Умови договору збережено",
+        "en": "Contract terms saved"
+    },
+    {
+        "uk": "Перенесіть зміни з додаткової угоди № {number}. У картці договору буде видно, що змінилося й на підставі чого.",
+        "en": "Carry over the changes from supplementary agreement No. {number}. The contract card will show what changed and on what basis."
+    },
+    {
+        "uk": "Це відомості для реєстру й нагадувань. Файл документа не зміниться.",
+        "en": "These details are for the register and the reminders. The document file will not change."
+    },
+    {
+        "uk": "Зберегти умови",
+        "en": "Save terms"
+    },
+    {
+        "uk": "Коротко: що постачають, виконують чи орендують.",
+        "en": "In brief: what is supplied, done or rented."
+    },
+    {
+        "uk": "Номер, про який домовилися сторони.",
+        "en": "The number the parties agreed on."
+    },
+    {
+        "uk": "Залиште порожнім, якщо договір не має суми.",
+        "en": "Leave empty if the contract has no amount."
+    },
+    {
+        "uk": "Код валюти",
+        "en": "Currency code"
+    },
+    {
+        "uk": "Сума з ПДВ",
+        "en": "The amount includes VAT"
+    },
+    {
+        "uk": "Останній день дії. Залиште порожнім для безстрокового договору.",
+        "en": "The last day in force. Leave empty for a contract without an end date."
+    },
+    {
+        "uk": "Кабінет сам перенесе останній день, якщо договір не розірвано.",
+        "en": "The cabinet moves the last day by itself unless the contract is terminated."
+    },
+    {
+        "uk": "Продовжується автоматично",
+        "en": "Renews automatically"
+    },
+    {
+        "uk": "На скільки місяців",
+        "en": "For how many months"
+    },
+    {
+        "uk": "За скільки днів повідомити про непродовження",
+        "en": "Days of notice for non-renewal"
+    },
+    {
+        "uk": "Бачитиме завершений договір і отримуватиме нагадування про строки.",
+        "en": "Will see the completed contract and get reminders of its dates."
+    },
+    {
+        "uk": "Їх бачать автор, відповідальна особа й ті, хто керує документом. Учасники маршруту їх не бачать.",
+        "en": "The author, the person responsible and those who manage the document see them. The participants of the route do not."
+    },
+    {
+        "uk": "Чи змінює угода умови договору?",
+        "en": "Does the agreement change the contract terms?"
+    },
+    {
+        "uk": "Перенесіть нову суму, строк або інші зміни до картки договору: кабінет не робить цього сам.",
+        "en": "Carry the new amount, end date or other changes over to the contract card: the cabinet does not do it by itself."
+    },
+    {
+        "uk": "Вкажіть предмет договору.",
+        "en": "Enter the subject of the contract."
+    },
+    {
+        "uk": "Вкажіть суму числом, наприклад 12 500,50.",
+        "en": "Enter the amount as a number, for example 12 500.50."
+    },
+    {
+        "uk": "Вкажіть код валюти з трьох латинських літер, наприклад CHF.",
+        "en": "Enter a currency code of three Latin letters, for example CHF."
+    },
+    {
+        "uk": "Договір не може закінчитися раніше, ніж починає діяти.",
+        "en": "A contract cannot end before it takes effect."
+    },
+    {
+        "uk": "Вкажіть останній день: від нього договір продовжується.",
+        "en": "Enter the last day: the contract is renewed from it."
+    },
+    {
+        "uk": "Вкажіть від 1 до 120 місяців.",
+        "en": "Enter 1 to 120 months."
+    },
+    {
+        "uk": "Вкажіть від 1 до 365 днів.",
+        "en": "Enter 1 to 365 days."
+    },
+    {
+        "uk": "{count, plural, one {# договір} few {# договори} many {# договорів} other {# договору}}",
+        "en": "{count, plural, one {# contract} other {# contracts}}"
+    },
+    {
+        "uk": "Умови договору змінено",
+        "en": "Contract terms changed",
+        "context": "document-history"
+    },
+    {
+        "uk": "Договір завершено або розірвано",
+        "en": "Contract completed or terminated",
+        "context": "document-history"
+    },
+    {
+        "uk": "Умови договору",
+        "en": "Contract terms",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Зміна умови договору",
+        "en": "Change of a contract term",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Стало",
+        "en": "After",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Сума",
+        "en": "Amount",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Додаткова угода",
+        "en": "Supplementary agreement",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Було",
+        "en": "Before",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Причина або примітка",
+        "en": "Reason or note",
+        "context": "audit-field"
+    },
+    {
+        "uk": "День завершення договору",
+        "en": "Day the contract ended",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Як завершено договір",
+        "en": "How the contract ended",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Валюта",
+        "en": "Currency",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Умова",
+        "en": "Term",
+        "context": "audit-field"
+    },
+    {
+        "uk": "З ПДВ",
+        "en": "Including VAT",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Є договором",
+        "en": "Is a contract",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Нотатки",
+        "en": "Notes",
+        "context": "audit-field"
+    },
+    {
+        "uk": "За скільки днів повідомити",
+        "en": "Days of notice",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Останній день повідомлення",
+        "en": "Last day of notice",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Продовження договору",
+        "en": "Contract renewal",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Період продовження, місяців",
+        "en": "Renewal period, months",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Відповідальна особа",
+        "en": "Person responsible",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Дата укладення",
+        "en": "Date signed",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Додаткова угода до",
+        "en": "Supplementary agreement to",
+        "context": "document-link"
+    },
+    {
+        "uk": "Має додаткову угоду",
+        "en": "Has a supplementary agreement",
+        "context": "document-link"
+    },
+    {
+        "uk": "Акт до",
+        "en": "Act of acceptance for",
+        "context": "document-link"
+    },
+    {
+        "uk": "Має акт",
+        "en": "Has an act of acceptance",
+        "context": "document-link"
+    },
+    {
+        "uk": "Умови договору заповнено",
+        "en": "Contract terms filled in",
+        "context": "audit"
+    },
+    {
+        "uk": "Умови договору змінено",
+        "en": "Contract terms changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Договір позначено розірваним",
+        "en": "Contract marked as terminated",
+        "context": "audit"
+    },
+    {
+        "uk": "Договір позначено виконаним",
+        "en": "Contract marked as completed",
+        "context": "audit"
+    },
+    {
+        "uk": "Реєстр договорів вивантажено",
+        "en": "Register of contracts exported",
+        "context": "audit"
+    },
+    {
+        "uk": "Не вказано",
+        "en": "Not specified",
+        "context": "contract-unit"
+    },
+    {
+        "uk": "Інша",
+        "en": "Other",
+        "context": "currency"
+    },
+    {
+        "uk": "Ще не укладено",
+        "en": "Not concluded yet",
+        "context": "contract-state"
+    },
+    {
+        "uk": "Діє",
+        "en": "In force",
+        "context": "contract-state"
+    },
+    {
+        "uk": "Спливає",
+        "en": "Ending soon",
+        "context": "contract-state"
+    },
+    {
+        "uk": "Строк минув",
+        "en": "Expired",
+        "context": "contract-state"
+    },
+    {
+        "uk": "Розірвано",
+        "en": "Terminated",
+        "context": "contract-state"
+    },
+    {
+        "uk": "Виконано",
+        "en": "Completed",
+        "context": "contract-state"
+    },
+    {
+        "uk": "безстроково",
+        "en": "no end date",
+        "context": "contract"
+    },
+    {
+        "uk": "Не продовжується",
+        "en": "Not renewed",
+        "context": "contract"
+    },
+    {
+        "uk": "Продовжується автоматично",
+        "en": "Renews automatically",
+        "context": "contract"
+    },
+    {
+        "uk": "Номер договору",
+        "en": "Contract number",
+        "context": "contract"
+    },
+    {
+        "uk": "Дата укладення",
+        "en": "Date signed",
+        "context": "contract"
+    },
+    {
+        "uk": "Предмет договору",
+        "en": "Subject of the contract",
+        "context": "contract"
+    },
+    {
+        "uk": "Сума",
+        "en": "Amount",
+        "context": "contract"
+    },
+    {
+        "uk": "Валюта",
+        "en": "Currency",
+        "context": "contract"
+    },
+    {
+        "uk": "ПДВ",
+        "en": "VAT",
+        "context": "contract"
+    },
+    {
+        "uk": "Діє з",
+        "en": "In force from",
+        "context": "contract"
+    },
+    {
+        "uk": "Діє до",
+        "en": "In force until",
+        "context": "contract"
+    },
+    {
+        "uk": "Продовження",
+        "en": "Renewal",
+        "context": "contract"
+    },
+    {
+        "uk": "Період продовження, місяців",
+        "en": "Renewal period, months",
+        "context": "contract"
+    },
+    {
+        "uk": "Повідомити про непродовження, днів",
+        "en": "Days of notice for non-renewal",
+        "context": "contract"
+    },
+    {
+        "uk": "Відповідальна особа",
+        "en": "Person responsible",
+        "context": "contract"
+    },
+    {
+        "uk": "Відповідальний підрозділ",
+        "en": "Unit responsible",
+        "context": "contract"
+    },
+    {
+        "uk": "Нотатки",
+        "en": "Notes",
+        "context": "contract"
+    },
+    {
+        "uk": "з ПДВ",
+        "en": "including VAT",
+        "context": "contract"
+    },
+    {
+        "uk": "без ПДВ",
+        "en": "excluding VAT",
+        "context": "contract"
+    },
+    {
+        "uk": "Реєстр договорів",
+        "en": "Register of contracts",
+        "context": "help"
+    },
+    {
+        "uk": "Як вести умови договорів, стежити за строками й переносити зміни з додаткових угод.",
+        "en": "How to keep contract terms, follow their dates and carry over the changes of supplementary agreements.",
+        "context": "help"
+    }
+]

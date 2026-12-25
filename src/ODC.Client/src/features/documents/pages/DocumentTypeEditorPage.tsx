@@ -138,6 +138,7 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
                 .min(0, t`Вкажіть число від 0 до 10 000.`)
                 .max(10_000, t`Вкажіть число від 0 до 10 000.`),
             isActive: z.boolean(),
+            isContract: z.boolean(),
             numberTemplate: z.string().trim().max(maxTemplateLength),
             hasOwnNumbers: z.boolean(),
             numberedAt: z.enum(["OnCreation", "OnRegistration"]),
@@ -159,6 +160,7 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
             description: existing?.description ?? "",
             sortOrder: existing?.sortOrder ?? 200,
             isActive: existing?.isActive ?? true,
+            isContract: existing?.isContract ?? false,
             numberTemplate: existing?.numberTemplate ?? defaultTemplate,
             hasOwnNumbers: existing?.hasOwnNumbers ?? false,
             numberedAt: existing?.numberedAt ?? "OnCreation",
@@ -380,6 +382,14 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
                                     hint={t`Неактивний вид не можна обрати для нового документа. Наявні документи його зберігають.`}
                                 >
                                     {t`Активний`}
+                                </Checkbox>
+                            </div>
+                            <div className={grid.full}>
+                                <Checkbox
+                                    {...register("isContract")}
+                                    hint={t`Такий документ має умови: сторони, суму, строк. Він потрапляє до реєстру договорів, а кабінет нагадує про його строк.`}
+                                >
+                                    {t`Це договір`}
                                 </Checkbox>
                             </div>
                         </div>

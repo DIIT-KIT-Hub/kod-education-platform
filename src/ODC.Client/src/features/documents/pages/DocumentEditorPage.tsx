@@ -9,6 +9,7 @@ import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type {
+    ContractTermsRequestDto,
     CounterpartyRefDto,
     DocumentEditModelDto,
     DocumentTypeOptionDto,
@@ -16,6 +17,9 @@ import type {
     SignatureProfileDto,
     UnitOptionDto,
 } from "@/shared/api/schema";
+import { contractQuery, contractsApi } from "@/shared/contracts/contractsApi";
+import { ContractTermsFields } from "@/shared/contracts/ContractTermsFields";
+import { contractFormOf, contractProblems, contractRequest, type ContractForm } from "@/shared/contracts/contractTerms";
 import { numberLabel } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
@@ -50,7 +54,7 @@ import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Progress } from "@/shared/ui/Progress";
 import { Select } from "@/shared/ui/Select";
-import { SkeletonPage } from "@/shared/ui/Skeleton";
+import { SkeletonList, SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
@@ -285,6 +289,9 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     // What is wrong with the type's own fields shows once the person tried to save.
     const [checked, setChecked] = useState(false);
     const detailsCard = useRef<HTMLElement>(null);
+    const contractCard = useRef<HTMLElement>(null);
+    // The terms of a contract as typed; null while they are as the server has them (or not begun at all).
+    const [contractForm, setContractForm] = useState<ContractForm | null>(null);
     const [stages, setStages] = useState<RouteStages>(start.stages);
     const [applied, setApplied] = useState<Applied | null>(start.routeId ? { routeId: start.routeId, before: null, turn: 0 } : null);
     const [savingRoute, setSavingRoute] = useState(false);
@@ -327,6 +334,12 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     const typeId = useWatch({ control, name: "typeId" });
     const type = types.find((item) => item.id === typeId);
     const typeFields = type?.fields ?? [];
+    const hasContract = existing !== null && types.some((item) => item.id === existing.type.id && item.isContract);
+    const contract = useQuery({ ...contractQuery(existing?.id ?? ""), enabled: hasContract });
+    const savedTerms = contractFormOf(contract.data?.terms);
+    // The terms are for a document whose type is a contract. Without the saved ones there is nothing to change safely.
+    const offersContract = type?.isContract === true && (!hasContract || contract.isPending || contract.data?.canEdit === true);
+    const typedTerms = offersContract ? contractForm : null;
     const templates = useQuery(documentTemplatesQuery(typeId));
     const offeredTemplates = templateOptions(templates.data ?? [], typeId, existing, t`Обраний шаблон`);
     // An inactive type is offered only to the document that has it.
@@ -388,7 +401,8 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         fieldValues !== start.fields ||
         tags !== start.tags ||
         counterparties !== start.counterparties;
-    useUnsavedChanges(() => dirty && !saved.current);
+    // The terms are kept beside the file, so a change of them alone asks for no new one.
+    useUnsavedChanges(() => (dirty || typedTerms !== null) && !saved.current);
 
     // The file the cabinet made holds what the form holds: only then the document may be sent.
     const composedNow = composing && existing !== null && !existing.awaitsFile && !dirty;
@@ -557,6 +571,14 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     }
 
     /**
+     * Changes the terms of the contract; the ones the form began with are no change.
+     * @param next The terms.
+     */
+    function changeContract(next: ContractForm): void {
+        setContractForm(JSON.stringify(next) === JSON.stringify(savedTerms) ? null : next);
+    }
+
+    /**
      * Saves the document, optionally sending it along its route or making its file to read.
      * @param values The form values.
      * @param intent What the person asked for.
@@ -574,12 +596,18 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             return;
         }
 
+        if (typedTerms && Object.keys(contractProblems(typedTerms)).length > 0) {
+            requestAnimationFrame(() => contractCard.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+            return;
+        }
+
         if (staged.some((annex) => !annex.title.trim())) {
             toast(t`Вкажіть назву кожного додатка.`, { tone: "warning" });
             return;
         }
 
         setSubmitting(intent);
+        const terms = typedTerms && contractRequest(typedTerms, contract.data?.changedAt ?? null, null);
         const form = {
             title: values.title,
             description: values.description,
@@ -596,12 +624,17 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         };
         try {
             if (composing) {
-                await saveComposed(form, intent);
+                await saveComposed(form, intent, terms);
                 return;
             }
 
-            if (!existing && staged.length > 0) {
-                await createWithAnnexes(form);
+            if (!existing && (staged.length > 0 || terms)) {
+                await createInSteps(form, terms);
+                return;
+            }
+
+            if (existing && terms) {
+                await updateWithTerms(existing.id, form, terms);
                 return;
             }
 
@@ -618,16 +651,68 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     }
 
     /**
-     * Creates a document with its annexes: a draft first, then the annexes in their order, and only then it is sent. A
-     * failure in between leaves the draft with the annexes added so far, open in its editor.
-     * @param form The document.
+     * Changes a document and the terms of its contract, and only then sends it: on its route nobody may change the terms. After
+     * a failure the form stays as it is, so nothing typed is lost and saving again repeats the rest.
+     * @param documentId The document.
+     * @param form The document's new content.
+     * @param terms The terms.
      */
-    async function createWithAnnexes(form: Parameters<typeof documentsApi.create>[0]): Promise<void> {
+    async function updateWithTerms(
+        documentId: string,
+        form: Parameters<typeof documentsApi.create>[0],
+        terms: ContractTermsRequestDto,
+    ): Promise<void> {
+        await documentsApi.update(documentId, { ...form, submit: false });
+        let termsSaved = false;
+        try {
+            await contractsApi.setTerms(documentId, terms);
+            termsSaved = true;
+            if (form.submit) {
+                await documentsApi.setStatus(documentId, "InSigning");
+            }
+        } catch (failure) {
+            const reason = describeError(failure, t`Спробуйте ще раз.`);
+            toast(
+                termsSaved
+                    ? t`Документ і умови договору збережено, але документ не надіслано. ${reason}`
+                    : t`Документ збережено, але умови договору — ні. ${reason}`,
+                { tone: "error" },
+            );
+            await refreshDocuments(queryClient);
+            if (termsSaved) {
+                setContractForm(null);
+            }
+
+            return;
+        }
+
+        saved.current = true;
+        await refreshDocuments(queryClient);
+        toast(savedText(form.submit));
+        await navigate(`/documents/${documentId}`, { replace: true });
+    }
+
+    /**
+     * Creates a document with the terms of its contract and its annexes: a draft first, then the terms, the annexes in their
+     * order, and only then it is sent. A failure in between leaves the draft with what was added so far, open in its editor.
+     * @param form The document.
+     * @param terms The terms of the contract, or null.
+     */
+    async function createInSteps(
+        form: Parameters<typeof documentsApi.create>[0],
+        terms: ContractTermsRequestDto | null,
+    ): Promise<void> {
         const documentId = await documentsApi.create({ ...form, submit: false });
         // From here on the document is on the server: the form has nothing left to lose.
         saved.current = true;
         let added = 0;
+        let termsSaved = terms === null;
         try {
+            if (terms) {
+                await contractsApi.setTerms(documentId, terms);
+                termsSaved = true;
+            }
+
             for (const annex of staged) {
                 await annexesApi.add(documentId, annex.title.trim(), annex.file);
                 added++;
@@ -643,12 +728,11 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         } catch (failure) {
             const total = staged.length;
             const reason = describeError(failure, t`Спробуйте ще раз.`);
-            toast(
+            const incomplete =
                 added < total
                     ? t`Документ збережено як чернетку, але додано не всі додатки (${added} з ${total}). ${reason}`
-                    : t`Документ із додатками збережено як чернетку, але не надіслано. ${reason}`,
-                { tone: "error" },
-            );
+                    : t`Документ збережено як чернетку, але не надіслано. ${reason}`;
+            toast(termsSaved ? incomplete : t`Документ збережено як чернетку без умов договору й додатків. ${reason}`, { tone: "error" });
             await refreshDocuments(queryClient);
             await navigate(`/documents/${documentId}/edit`, { replace: true });
         }
@@ -660,9 +744,21 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
      * between leaves the draft, open in its editor.
      * @param form The document.
      * @param intent What the person asked for.
+     * @param terms The changed terms of the contract, or null.
      */
-    async function saveComposed(form: Parameters<typeof documentsApi.create>[0], intent: SaveIntent): Promise<void> {
+    async function saveComposed(
+        form: Parameters<typeof documentsApi.create>[0],
+        intent: SaveIntent,
+        terms: ContractTermsRequestDto | null,
+    ): Promise<void> {
         if (existing && composedNow && intent === "submit") {
+            if (terms) {
+                await contractsApi.setTerms(existing.id, terms);
+                // Saved whatever the sending answers: a second try begins from them.
+                await queryClient.invalidateQueries({ queryKey: contractQuery(existing.id).queryKey });
+                setContractForm(null);
+            }
+
             await documentsApi.setStatus(existing.id, "InSigning");
             saved.current = true;
             await refreshDocuments(queryClient);
@@ -675,6 +771,18 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         const documentId = existing ? (await documentsApi.update(existing.id, draft), existing.id) : await documentsApi.create(draft);
         saved.current = true;
         let made = false;
+        let termsSaved = true;
+        if (terms) {
+            try {
+                await contractsApi.setTerms(documentId, terms);
+            } catch (failure) {
+                // The file does not depend on them: it is made all the same, and the editor opens again for the terms.
+                termsSaved = false;
+                const reason = describeError(failure, t`Спробуйте ще раз.`);
+                toast(t`Чернетку збережено, але умови договору — ні. ${reason}`, { tone: "error" });
+            }
+        }
+
         try {
             if (!existing) {
                 for (const annex of staged) {
@@ -690,7 +798,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         }
 
         await refreshDocuments(queryClient);
-        if (made && intent === "draft") {
+        if (made && termsSaved && intent === "draft") {
             toast(savedText(false));
             await navigate(`/documents/${documentId}`, { replace: true });
             return;
@@ -938,6 +1046,24 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                             />
                         </div>
                     </Card>
+
+                    {offersContract && (
+                        <Card
+                            ref={contractCard}
+                            title={t`Умови договору`}
+                            subtitle={t`Необов'язково. За ними договір потрапляє до реєстру, а кабінет нагадує про строки. Умови можна заповнити й пізніше.`}
+                        >
+                            {hasContract && contract.isPending ? (
+                                <SkeletonList rows={3} media="none" />
+                            ) : (
+                                <ContractTermsFields
+                                    form={contractForm ?? savedTerms}
+                                    checked={checked && contractForm !== null}
+                                    onChange={changeContract}
+                                />
+                            )}
+                        </Card>
+                    )}
 
                     {existing ? (
                         <AnnexesEditor

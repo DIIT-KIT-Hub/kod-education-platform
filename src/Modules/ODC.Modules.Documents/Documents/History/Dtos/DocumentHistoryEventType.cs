@@ -88,4 +88,10 @@ public enum DocumentHistoryEventType
 
     /// <summary>A person put the seal of the organization on it.</summary>
     Sealed = 27,
+
+    /// <summary>The terms of the contract were changed after it was completed.</summary>
+    ContractTermsChanged = 28,
+
+    /// <summary>The contract was terminated or carried out.</summary>
+    ContractClosed = 29,
 }

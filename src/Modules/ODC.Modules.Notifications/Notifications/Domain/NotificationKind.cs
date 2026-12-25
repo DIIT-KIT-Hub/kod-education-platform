@@ -99,4 +99,13 @@ public enum NotificationKind
 
     /// <summary>A document waits for the user to put the organization's electronic seal on it.</summary>
     DocumentToSeal = 30,
+
+    /// <summary>A contract the user is responsible for, or the author of, ends soon.</summary>
+    ContractExpiring = 31,
+
+    /// <summary>It is the last day to refuse the automatic prolongation of such a contract.</summary>
+    ContractNoticeDeadline = 32,
+
+    /// <summary>The term of such a contract is over.</summary>
+    ContractExpired = 33,
 }

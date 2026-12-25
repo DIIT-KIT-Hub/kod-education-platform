@@ -56,7 +56,8 @@ public sealed class DocumentType : Entity
     /// <param name="code">The code.</param>
     /// <param name="name">The Ukrainian name (translated when shown).</param>
     /// <param name="sortOrder">The place in lists.</param>
-    internal DocumentType(Guid id, string code, string name, int sortOrder)
+    /// <param name="isContract">Whether its documents are contracts.</param>
+    internal DocumentType(Guid id, string code, string name, int sortOrder, bool isContract = false)
     {
         Id = id;
         Code = code;
@@ -64,6 +65,7 @@ public sealed class DocumentType : Entity
         SortOrder = sortOrder;
         IsActive = true;
         IsBuiltIn = true;
+        IsContract = isContract;
         NumberTemplate = NumberTemplates.Default;
         Fields = [];
     }
@@ -141,6 +143,12 @@ public sealed class DocumentType : Entity
     public Guid? JournalId { get; private set; }
 
     /// <summary>
+    /// Gets a value indicating whether the documents of the type are contracts: they have a card of terms and stand in the
+    /// register of contracts.
+    /// </summary>
+    public bool IsContract { get; private set; }
+
+    /// <summary>
     /// Changes the name of an own type; a built-in one keeps its name.
     /// </summary>
     /// <param name="name">The name.</param>
@@ -197,6 +205,19 @@ public sealed class DocumentType : Entity
     /// </summary>
     /// <param name="routeId">A base route of the organization, or none.</param>
     public void OfferRoute(Guid? routeId) => DefaultRouteId = routeId;
+
+    /// <summary>
+    /// Sets whether the documents of an own type are contracts; a built-in one stays what the cabinet made it. The cards
+    /// filled in before are kept, and shown again once the type is a contract again.
+    /// </summary>
+    /// <param name="isContract">Whether they are.</param>
+    public void TreatAsContract(bool isContract)
+    {
+        if (!IsBuiltIn)
+        {
+            IsContract = isContract;
+        }
+    }
 
     /// <summary>
     /// Replaces the fields; the documents saved before keep their values until they are saved again.

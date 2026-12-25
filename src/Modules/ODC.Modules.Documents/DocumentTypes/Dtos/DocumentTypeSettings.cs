@@ -14,6 +14,7 @@ namespace ODC.Modules.Documents.DocumentTypes.Dtos;
 /// <param name="Fields">The own fields in their order.</param>
 /// <param name="NumberedAt">When its documents get their numbers.</param>
 /// <param name="JournalId">The journal its documents are registered in, if any.</param>
+/// <param name="IsContract">Whether its documents are contracts.</param>
 public sealed record DocumentTypeSettings(
     string? Description,
     int SortOrder,
@@ -23,7 +24,8 @@ public sealed record DocumentTypeSettings(
     Guid? DefaultRouteId,
     IReadOnlyList<DocumentFieldDefinition> Fields,
     DocumentNumbering NumberedAt = DocumentNumbering.OnCreation,
-    Guid? JournalId = null)
+    Guid? JournalId = null,
+    bool IsContract = false)
 {
     /// <summary>
     /// Sets them on a type.
@@ -37,5 +39,6 @@ public sealed record DocumentTypeSettings(
         type.OfferRoute(DefaultRouteId);
         type.Define(Fields);
         type.RegisterIn(NumberedAt, JournalId);
+        type.TreatAsContract(IsContract);
     }
 }

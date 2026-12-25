@@ -12,4 +12,5 @@ namespace ODC.Modules.Documents.Home.Queries.GetDashboard;
 /// <param name="SignedThisMonth">The documents the user signed there this month.</param>
 /// <param name="FilesSignedThisMonth">The verified signatures of the file signing tool the user kept there this month.</param>
 /// <param name="ResolutionsToDo">The resolutions there that wait for the user's report.</param>
-internal sealed record DashboardFigures(IReadOnlyList<DocumentListItemDto> Awaiting, int AwaitingCount, int Drafts, int InSigning, int SignedThisMonth, int FilesSignedThisMonth, int ResolutionsToDo);
+/// <param name="ExpiringContracts">The contracts there the user is responsible for that end soon.</param>
+internal sealed record DashboardFigures(IReadOnlyList<DocumentListItemDto> Awaiting, int AwaitingCount, int Drafts, int InSigning, int SignedThisMonth, int FilesSignedThisMonth, int ResolutionsToDo, int ExpiringContracts);

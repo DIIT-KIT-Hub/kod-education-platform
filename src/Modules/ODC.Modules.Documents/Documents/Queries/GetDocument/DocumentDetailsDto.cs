@@ -42,6 +42,8 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// by its import.</param>
 /// <param name="RegisteredOn">The day a journal took the document, or <see langword="null"/>: its number is then of the day it
 /// was created.</param>
+/// <param name="IsContract">Whether the document has a card of a contract the user is shown
+/// (<c>GET /documents/{id}/contract</c>).</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
     string? RegistrationNumber,
@@ -70,4 +72,5 @@ public sealed record DocumentDetailsDto(
     MainDocumentDto? MainDocument,
     ActingForDto? ActingFor,
     DocumentOrigin Origin,
-    DateOnly? RegisteredOn);
+    DateOnly? RegisteredOn,
+    bool IsContract);
