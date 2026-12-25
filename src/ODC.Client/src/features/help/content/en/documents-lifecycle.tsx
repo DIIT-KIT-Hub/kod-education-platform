@@ -41,6 +41,11 @@ export function Content() {
                     <td>The author corrects the document and sends it again, or moves it to the archive.</td>
                 </tr>
                 <tr>
+                    <th scope="row">Annulled</th>
+                    <td>All parties agreed that the document is no longer in force.</td>
+                    <td>You can download the file and the signatures. The document can be moved to the archive.</td>
+                </tr>
+                <tr>
                     <th scope="row">Archived</th>
                     <td>The document is only on the “Archive” tab. Its files and signatures are kept.</td>
                     <td>The document can be restored. It then gets its former status back.</td>
@@ -59,6 +64,9 @@ export function Content() {
                     “Rejected”;
                 </li>
                 <li>the author withdrew the document — “Draft” again;</li>
+                <li>
+                    all parties signed the <Ref to="documents-annulment">act of annulment</Ref> — “Annulled”;
+                </li>
                 <li>
                     the document was <Ref to="documents-archive">moved to the archive</Ref> — “Archived”.
                 </li>

@@ -1,0 +1,208 @@
+[
+    {
+        "uk": "Анулювати за згодою сторін",
+        "en": "Annul by agreement of the parties"
+    },
+    {
+        "uk": "Вкажіть причину: її побачать сторони.",
+        "en": "Enter the reason: the parties will see it."
+    },
+    {
+        "uk": "Не вдалося розпочати анулювання. Спробуйте ще раз.",
+        "en": "Couldn't start the annulment. Try again."
+    },
+    {
+        "uk": "Акт про анулювання надіслано сторонам",
+        "en": "Act of annulment sent to the parties"
+    },
+    {
+        "uk": "Анулювати документ за згодою сторін?",
+        "en": "Annul the document by agreement of the parties?"
+    },
+    {
+        "uk": "Кабінет складе акт про анулювання й надішле його сторонам. Документ залишиться чинним, доки акт не погодять усі.",
+        "en": "The cabinet will draw up an act of annulment and send it to the parties. The document stays in force until everyone approves the act."
+    },
+    {
+        "uk": "Кабінет складе акт про анулювання й надішле його сторонам. Документ залишиться чинним, доки акт не підпишуть усі.",
+        "en": "The cabinet will draw up an act of annulment and send it to the parties. The document stays in force until everyone signs the act."
+    },
+    {
+        "uk": "Акт мають погодити:",
+        "en": "The act must be approved by:"
+    },
+    {
+        "uk": "Акт мають підписати:",
+        "en": "The act must be signed by:"
+    },
+    {
+        "uk": "Разом із документом буде анульовано всі його додатки.",
+        "en": "All annexes of the document will be annulled with it."
+    },
+    {
+        "uk": "Причина анулювання",
+        "en": "Reason for the annulment"
+    },
+    {
+        "uk": "Її буде записано в акті, який побачать усі сторони.",
+        "en": "It will be written in the act, which all parties will see."
+    },
+    {
+        "uk": "Надіслати акт сторонам",
+        "en": "Send the act to the parties"
+    },
+    {
+        "uk": "Акт про анулювання № {actNumber}",
+        "en": "Act of annulment No. {actNumber}"
+    },
+    {
+        "uk": "Акт про анулювання",
+        "en": "Act of annulment"
+    },
+    {
+        "uk": "Документ анульовано за згодою сторін",
+        "en": "Document annulled by agreement of the parties"
+    },
+    {
+        "uk": "Не чинний з {moment}, як і основний документ.",
+        "en": "Not in force since {moment}, like the main document."
+    },
+    {
+        "uk": "Не чинний з {moment}.",
+        "en": "Not in force since {moment}."
+    },
+    {
+        "uk": "Триває анулювання: погодили {agreed} з {parties}",
+        "en": "Annulment in progress: {agreed} of {parties} approved"
+    },
+    {
+        "uk": "Триває анулювання: підписали {agreed} з {parties}",
+        "en": "Annulment in progress: {agreed} of {parties} signed"
+    },
+    {
+        "uk": "Документ залишається чинним, доки згоду не дадуть усі сторони.",
+        "en": "The document stays in force until all parties agree."
+    },
+    {
+        "uk": "Усі сторони дали згоду, тому документ більше не чинний.",
+        "en": "All parties agreed, so the document is no longer in force."
+    },
+    {
+        "uk": "Акт відхилили або відкликали, тому за ним документ не анульовано.",
+        "en": "The act was declined or withdrawn, so it did not annul the document."
+    },
+    {
+        "uk": "Документ втратить чинність, щойно згоду дадуть усі сторони.",
+        "en": "The document will cease to be in force as soon as all parties agree."
+    },
+    {
+        "uk": "Акт анулює документ № {number}",
+        "en": "The act annuls document No. {number}"
+    },
+    {
+        "uk": "Акт про анулювання документа",
+        "en": "Act of annulment of a document"
+    },
+    {
+        "uk": "Відкрити документ, якого стосується акт",
+        "en": "Open the document the act is about"
+    },
+    {
+        "uk": "Розпочато анулювання за згодою сторін",
+        "en": "Annulment by agreement of the parties started",
+        "context": "document-history"
+    },
+    {
+        "uk": "Анулювання не відбулося",
+        "en": "Annulment did not take place",
+        "context": "document-history"
+    },
+    {
+        "uk": "Документ анульовано за згодою сторін",
+        "en": "Document annulled by agreement of the parties",
+        "context": "document-history"
+    },
+    {
+        "uk": "Документ анульовано",
+        "en": "Document annulled"
+    },
+    {
+        "uk": "За згодою сторін він не чинний з {moment}.",
+        "en": "By agreement of the parties it is not in force since {moment}."
+    },
+    {
+        "uk": "Документ більше не чинний. Підписи, накладені на нього раніше, цього не змінюють.",
+        "en": "The document is no longer in force. The signatures made on it earlier do not change that."
+    },
+    {
+        "uk": "Відкликати акт про анулювання?",
+        "en": "Withdraw the act of annulment?"
+    },
+    {
+        "uk": "Документ, якого стосується акт, залишиться чинним. Щоб анулювати його, анулювання доведеться розпочати знову.",
+        "en": "The document the act is about stays in force. To annul it, you will have to start the annulment again."
+    },
+    {
+        "uk": "Акт про анулювання відкликано",
+        "en": "Act of annulment withdrawn"
+    },
+    {
+        "uk": "Акт не набуде чинності, а документ, якого він стосується, залишиться чинним. Автор побачить причину.",
+        "en": "The act will not take effect, and the document it is about stays in force. The author will see the reason."
+    },
+    {
+        "uk": "Анулювання документа за згодою сторін",
+        "en": "Annulment of a document by agreement of its parties",
+        "context": "help"
+    },
+    {
+        "uk": "Як припинити дію підписаного документа, коли всі, хто його підписав, згодні.",
+        "en": "How to end the force of a signed document when everyone who signed it agrees.",
+        "context": "help"
+    },
+    {
+        "uk": "Акт про анулювання",
+        "en": "Act of annulment",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Причина анулювання",
+        "en": "Reason for the annulment",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Документ, який анулює акт",
+        "en": "Document the act annuls",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Анулює документ",
+        "en": "Annuls the document",
+        "context": "document-link"
+    },
+    {
+        "uk": "Анульовано актом",
+        "en": "Annulled by the act",
+        "context": "document-link"
+    },
+    {
+        "uk": "Анульовано",
+        "en": "Annulled",
+        "context": "document-status"
+    },
+    {
+        "uk": "Розпочато анулювання документа",
+        "en": "Annulment of the document started",
+        "context": "audit"
+    },
+    {
+        "uk": "Анулювання документа не відбулося",
+        "en": "Annulment of the document did not take place",
+        "context": "audit"
+    },
+    {
+        "uk": "Документ анульовано за згодою сторін",
+        "en": "Document annulled by agreement of the parties",
+        "context": "audit"
+    }
+]
