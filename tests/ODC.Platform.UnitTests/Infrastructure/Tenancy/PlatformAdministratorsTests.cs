@@ -323,6 +323,9 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
         Assert.False(await saved.UserTokens.AnyAsync(Token));
         Assert.Equal([photo], world.GetRequiredService<Images>().Deleted);
 
+        // What the modules keep about the person goes in every organization, a suspended one's too.
+        Assert.Equal([id, id], world.GetRequiredService<RecordingTraces>().Forgotten);
+
         // Every copy follows; the entries say who was erased by the identifier alone.
         await using var suspended = new OrganizationDbContext(database.OrganizationOptions);
         var copies = (await world.GetRequiredService<OrganizationScopes>().RunAsync(a, static services => services.GetRequiredService<OrganizationDbContext>().Members.ToListAsync(Token)))
@@ -604,6 +607,8 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
                 provider.GetRequiredService<AuditChainKeys>(),
                 provider.GetRequiredService<IServiceScopeFactory>(),
                 TimeProvider.System))
+            .AddSingleton<RecordingTraces>()
+            .AddSingleton<IMemberTraces>(static provider => provider.GetRequiredService<RecordingTraces>())
             .AddSingleton<AccountAnonymization>()
             .BuildServiceProvider();
         services.GetRequiredService<AuditChainKeys>().Use(new AuditChainKey(new byte[32]));

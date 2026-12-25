@@ -23,13 +23,15 @@ namespace ODC.Modules.Documents.SavedRoutes.Queries.ListSavedRoutes;
 /// <param name="desk">The shared document rules (who may take part).</param>
 /// <param name="directory">The positions of people.</param>
 /// <param name="external">Describes people of other organizations.</param>
+/// <param name="addressing">The positions and groups a route is addressed to.</param>
 internal sealed class ListSavedRoutesHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
     SavedRouteService routes,
     DocumentService desk,
     PositionDirectory directory,
-    ExternalParticipants external) : IRequestHandler<ListSavedRoutesQuery, IReadOnlyList<SavedRouteDto>>
+    ExternalParticipants external,
+    RouteAddressing addressing) : IRequestHandler<ListSavedRoutesQuery, IReadOnlyList<SavedRouteDto>>
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<SavedRouteDto>> HandleAsync(ListSavedRoutesQuery request, CancellationToken cancellationToken)
@@ -45,9 +47,10 @@ internal sealed class ListSavedRoutesHandler(
             return [];
         }
 
-        var named = saved.SelectMany(static r => r.Signers).Select(static s => new RouteParticipant(s.UserId, s.Role)).ToHashSet();
+        var named = saved.SelectMany(static r => r.Signers).Where(static s => s.SourceKind == RouteSourceKind.Person).Select(static s => s.Place).ToHashSet();
         var possible = await desk.GetPossibleParticipantsAsync(named, cancellationToken);
         var people = await FindPeopleAsync([.. named.Select(static p => p.UserId).Distinct()], possible, cancellationToken);
+        var addresses = await addressing.FindStandingAsync([.. saved.SelectMany(static r => r.Signers).Select(static s => s.Address).OfType<RouteAddress>()], cancellationToken);
         return
         [
             .. saved
@@ -63,7 +66,7 @@ internal sealed class ListSavedRoutesHandler(
                         .. r.Signers
                             .OrderBy(static s => s.Order)
                             .GroupBy(static s => s.Stage)
-                            .Select(stage => new SavedRouteStageDto([.. stage.Select(s => Describe(new RouteParticipant(s.UserId, s.Role), people, possible))], stage.First().DaysLimit)),
+                            .Select(stage => new SavedRouteStageDto([.. stage.Select(s => s.Address is null ? Describe(s.Place, people, possible) : Describe(s, addresses))], stage.First().DaysLimit)),
                     ],
                     !r.IsShared || routes.MayShare)),
         ];
@@ -96,7 +99,21 @@ internal sealed class ListSavedRoutesHandler(
             string.IsNullOrEmpty(person?.Position) ? null : person.Position,
             person?.PhotoId,
             participant.Role,
-            possible.Contains(participant));
+            possible.Contains(participant),
+            RouteSourceKind.Person,
+            RoleId: null);
+    }
+
+    /// <summary>
+    /// Describes a place addressed to a position or a group.
+    /// </summary>
+    /// <param name="place">The place.</param>
+    /// <param name="names">The positions and groups that still exist, as they are called now.</param>
+    /// <returns>What the route shows of it.</returns>
+    private static SavedRouteParticipantDto Describe(SavedRouteSigner place, IReadOnlyDictionary<RouteAddress, string> names)
+    {
+        var name = names.GetValueOrDefault(place.Address!);
+        return new SavedRouteParticipantDto(place.SourceId!.Value, name ?? place.SourceName, null, null, null, place.Role, name is not null, place.SourceKind, place.RoleId);
     }
 
     /// <summary>

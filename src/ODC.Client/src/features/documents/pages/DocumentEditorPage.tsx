@@ -76,7 +76,7 @@ import { TagsField } from "@/features/documents/components/TagsField";
 import type { StagedAnnex } from "@/features/documents/lib/annexes";
 import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
 import { memoTypeId } from "@/features/documents/lib/documentTypes";
-import { asksSomebody, hasSigner, membersOf, sameStages, stagesOfDocument, type RouteStages } from "@/features/documents/lib/route";
+import { asksSomebody, hasSigner, membersOf, placeOf, sameStages, stagesOfDocument, type RouteStages } from "@/features/documents/lib/route";
 import { followsRoute, signatureToSave, stagesOf } from "@/features/documents/lib/savedRoutes";
 import styles from "./documents.module.css";
 
@@ -309,7 +309,7 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
     const beginsAbroad = international && !existing?.signature.international;
 
     const signedBy = new Set(existing?.signedBy ?? []);
-    const signerIds = people.filter((member) => member.role === "Sign").map((member) => member.person.id);
+    const signerIds = people.filter((member) => member.role === "Sign").map(placeOf);
     // A person who signed and now has another role is no signer of the route any more either.
     const offRoute = existing ? existing.signedBy.filter((userId) => !signerIds.includes(userId)).length : 0;
     // In a cumulative format every later signature file contains the earlier ones, so taking one signer off the route
@@ -860,8 +860,8 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
                         <RouteField
                             stages={stages}
                             onChange={changeStages}
-                            noteOf={({ person }) =>
-                                kept.includes(person.id) && (
+                            noteOf={(member) =>
+                                kept.includes(placeOf(member)) && (
                                     <Badge tone="inverse" icon={BadgeCheck}>
                                         {t`Підпис збережеться`}
                                     </Badge>

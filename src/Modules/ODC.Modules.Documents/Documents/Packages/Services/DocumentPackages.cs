@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.SharedKernel.Localization;
@@ -76,6 +77,22 @@ internal sealed class DocumentPackages(OrganizationDbContext db, IAuditLogger au
         foreach (var document in package.Documents)
         {
             Record(action, package, document, document.RegistrationNumber);
+        }
+    }
+
+    /// <summary>
+    /// Records a decision on every document of a package, with the absent participant it was made for.
+    /// </summary>
+    /// <param name="action">The audit action code.</param>
+    /// <param name="package">The package.</param>
+    /// <param name="step">Whose step was decided.</param>
+    public void Record(string action, DocumentPackage package, ActingStep step)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        ArgumentNullException.ThrowIfNull(step);
+        foreach (var document in package.Documents)
+        {
+            Record(action, package, document, step.Describe(document.RegistrationNumber));
         }
     }
 

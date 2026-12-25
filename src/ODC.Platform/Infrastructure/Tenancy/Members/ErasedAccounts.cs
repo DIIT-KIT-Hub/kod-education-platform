@@ -26,16 +26,18 @@ internal static class ErasedAccounts
 
     /// <summary>
     /// Erases in an organization's database whoever is erased in the master: the profile, the positions (nobody with one is
-    /// erased, so those of a backup are of before) and the individual permissions.
+    /// erased, so those of a backup are of before), the individual permissions and what the modules keep about the person.
     /// </summary>
     /// <param name="organization">The organization's database.</param>
     /// <param name="erased">The empty profiles (<see cref="ReadAsync"/>).</param>
+    /// <param name="traces">What the modules keep about people there.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How many copies held data.</returns>
-    public static async Task<int> ApplyAsync(OrganizationDbContext organization, IReadOnlyCollection<MemberProfile> erased, CancellationToken cancellationToken)
+    public static async Task<int> ApplyAsync(OrganizationDbContext organization, IReadOnlyCollection<MemberProfile> erased, IEnumerable<IMemberTraces> traces, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
         ArgumentNullException.ThrowIfNull(erased);
+        ArgumentNullException.ThrowIfNull(traces);
         if (erased.Count == 0)
         {
             return 0;
@@ -57,6 +59,11 @@ internal static class ErasedAccounts
 
         organization.StaffPositions.RemoveRange(await organization.StaffPositions.Where(p => ids.Contains(p.UserId)).ToListAsync(cancellationToken));
         organization.UserPermissionOverrides.RemoveRange(await organization.UserPermissionOverrides.Where(o => ids.Contains(o.UserId)).ToListAsync(cancellationToken));
+        foreach (var module in traces)
+        {
+            await module.ForgetAsync(organization, ids, cancellationToken);
+        }
+
         await organization.SaveChangesAsync(cancellationToken);
         return count;
     }

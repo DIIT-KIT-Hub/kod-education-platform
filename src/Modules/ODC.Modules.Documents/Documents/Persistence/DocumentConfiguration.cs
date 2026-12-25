@@ -113,6 +113,14 @@ internal sealed class DocumentConfiguration :
             .HasForeignKey(static s => s.DocumentId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasMany(static d => d.Addresses)
+            .WithOne()
+            .HasForeignKey(static a => a.DocumentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Read with every document: a route moved on without them would go past a step nobody was found for yet.
+        builder.Navigation(static d => d.Addresses).AutoInclude();
+
         builder.HasMany(static d => d.Signatures)
             .WithOne()
             .HasForeignKey(static s => s.DocumentId)
@@ -180,7 +188,13 @@ internal sealed class DocumentConfiguration :
             table.HasCheckConstraint("ck_document_sent_version_signers_days_limit", "days_limit BETWEEN 1 AND 365");
         });
         builder.Property(static s => s.Comment).HasMaxLength(DocumentSigner.CommentMaxLength);
+        builder.Property(static s => s.AddressName).HasMaxLength(RouteAddress.NameMaxLength);
         builder.HasIndex(static s => new { s.SentVersionId, s.Order }).IsUnique();
+
+        builder.HasOne(static s => s.ActedBy)
+            .WithMany()
+            .HasForeignKey(static s => s.ActedById)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(static s => s.User)
             .WithMany()
@@ -213,6 +227,11 @@ internal sealed class DocumentConfiguration :
         builder.ToTable("document_refusals");
         builder.Property(static r => r.Reason).HasMaxLength(DocumentSigner.CommentMaxLength);
         builder.HasIndex(static r => r.DocumentId);
+
+        builder.HasOne(static r => r.ActedForUser)
+            .WithMany()
+            .HasForeignKey(static r => r.ActedForUserId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(static r => r.User)
             .WithMany()
@@ -252,6 +271,11 @@ internal sealed class DocumentConfiguration :
             .WithMany()
             .HasForeignKey(static s => s.UserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(static s => s.ActedForUser)
+            .WithMany()
+            .HasForeignKey(static s => s.ActedForUserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 
     /// <inheritdoc />
@@ -272,6 +296,12 @@ internal sealed class DocumentConfiguration :
         builder.HasOne(static s => s.User)
             .WithMany()
             .HasForeignKey(static s => s.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // The step of an address (address_id) is no foreign key: both are rows of one document and go together.
+        builder.HasOne(static s => s.ActedBy)
+            .WithMany()
+            .HasForeignKey(static s => s.ActedById)
             .OnDelete(DeleteBehavior.Restrict);
     }
 
@@ -299,6 +329,11 @@ internal sealed class DocumentConfiguration :
         builder.HasOne(static s => s.User)
             .WithMany()
             .HasForeignKey(static s => s.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(static s => s.ActedForUser)
+            .WithMany()
+            .HasForeignKey(static s => s.ActedForUserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 

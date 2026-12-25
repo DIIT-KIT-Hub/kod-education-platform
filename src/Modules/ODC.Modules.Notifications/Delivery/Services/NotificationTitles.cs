@@ -38,6 +38,8 @@ internal static class NotificationTitles
         NotificationKind.DocumentOverdue => Texts.T("Строк минув: документ чекає на Вас"),
         NotificationKind.DocumentOverdueForAuthor => Texts.T("Учасники прострочили Ваш документ"),
         NotificationKind.DocumentDeadlineMoved => Texts.T("Строк документа змінено"),
+        NotificationKind.DocumentTaskDone => Texts.T("Завдання за документом уже виконано"),
+        NotificationKind.DocumentStepUnfilled => Texts.T("Етап документа нікому виконати"),
         _ when NotificationCategories.Of(kind) == NotificationCategory.DocumentsAction => Texts.T("Документ чекає на Вас"),
         _ => Texts.T("Нове в документі"),
     };

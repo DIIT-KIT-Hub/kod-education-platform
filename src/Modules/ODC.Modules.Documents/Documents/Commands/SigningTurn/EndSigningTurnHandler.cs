@@ -14,7 +14,8 @@ namespace ODC.Modules.Documents.Documents.Commands.SigningTurn;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
-internal sealed class EndSigningTurnHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk) : IRequestHandler<EndSigningTurnCommand, Result>
+/// <param name="visibility">Whether the user stands in for a signer of the document.</param>
+internal sealed class EndSigningTurnHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, DocumentVisibility visibility) : IRequestHandler<EndSigningTurnCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(EndSigningTurnCommand request, CancellationToken cancellationToken)
@@ -27,9 +28,11 @@ internal sealed class EndSigningTurnHandler(OrganizationDbContext db, ICurrentUs
 
         var document = await db.Documents.Include(static d => d.Signers).FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
 
-        // Only a signer of the document who still sees it holds a turn on it; for anyone else it is not there (as when
-        // opening it), a former member let in again as a guest included (review R7-N02).
-        if (document is null || !document.Signers.Any(s => s.UserId == me) || !await desk.IsVisibleAsync(document.Id, cancellationToken))
+        // Only a signer of the document (or their substitute) who still sees it holds a turn on it; for anyone else it is
+        // not there (as when opening it), a former member let in again as a guest included (review R7-N02).
+        if (document is null
+            || !await desk.IsVisibleAsync(document.Id, cancellationToken)
+            || !(document.Signers.Any(s => s.UserId == me) || await visibility.SubstituteSteps(me).AnyAsync(s => s.DocumentId == request.Id, cancellationToken)))
         {
             return DocumentService.NotFound();
         }

@@ -174,6 +174,21 @@ const routes: RouteObject[] = [
                                                 ],
                                             },
                                             {
+                                                path: "groups",
+                                                loader: requirePermission(Permissions.documentsRoutes),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/SignerGroupsPage")).SignerGroupsPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "reassignment",
+                                                loader: requirePermission(Permissions.documentsManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/ReassignDocumentsPage"))
+                                                        .ReassignDocumentsPage,
+                                                }),
+                                            },
+                                            {
                                                 path: "overview",
                                                 loader: requirePermission(Permissions.documentsManage),
                                                 lazy: async () => ({

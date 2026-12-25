@@ -111,9 +111,10 @@ public sealed partial class Document
         KeepSentVersion();
         OrganizationUnitId = main.OrganizationUnitId;
 
-        var admitted = main._signers.ToDictionary(static s => s.UserId, static s => s.AdmittedAt);
-        List<RouteStep> steps = [.. main._signers.OrderBy(static s => s.Order).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order, s.DaysLimit))];
-        Annul(LayRoute(steps, userId => admitted[userId]), File, AnnulmentReason.RouteChanged, moment);
+        // The positions and groups the route is addressed to are copied, not the people they led to: those are found for the
+        // whole package when its route reaches the step.
+        var admitted = main._signers.Where(static s => s.AddressId is null).ToDictionary(static s => s.UserId, static s => s.AdmittedAt);
+        Annul(ChangeRoute(main.RouteSteps(), userId => admitted[userId], moment), File, AnnulmentReason.RouteChanged, moment);
 
         // An annex that cannot be signed like the main document (no PDF under PAdES) gets the default of its own type, which
         // for recipients in the EU is one they can read too.
@@ -139,6 +140,128 @@ public sealed partial class Document
     /// </summary>
     /// <returns>The stage, or <see langword="null"/> when nobody is left to act on it.</returns>
     internal int? OwnStage() => FirstWaitingStage();
+
+    /// <summary>
+    /// The route as its author wrote it: the people named on it and the steps addressed to positions and groups, without
+    /// the people those led to.
+    /// </summary>
+    /// <returns>The steps in route order.</returns>
+    internal List<RouteStep> RouteSteps()
+    {
+        var steps = _signers.Where(static s => s.AddressId is null).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order, s.DaysLimit)).ToList();
+        steps.AddRange(_addresses.Select(static a => new RouteStep(Guid.Empty, a.Role, a.Stage, a.Order, a.DaysLimit, a.Address)));
+        steps.Sort(static (a, b) => a.Order.CompareTo(b.Order));
+        return steps;
+    }
+
+    /// <summary>
+    /// The steps addressed to positions and groups up to a stage whose people are not known yet.
+    /// </summary>
+    /// <param name="stage">The stage the package has reached, or <see langword="null"/> at the end of its route.</param>
+    /// <returns>The steps in route order; none while the document is not with its participants.</returns>
+    internal IReadOnlyList<DocumentRouteAddress> UnknownUpTo(int? stage)
+        => IsSent ? [.. _addresses.Where(a => a.ResolvedAt is null && (stage is null || a.Stage <= stage)).OrderBy(static a => a.Order)] : [];
+
+    /// <summary>
+    /// Whether the route may go on with these people on a step addressed to a position or a group: somebody of them is not
+    /// on the route yet, or has already done there what the step asks. Whoever is only told of the document is never waited for.
+    /// </summary>
+    /// <param name="address">The step.</param>
+    /// <param name="people">Who holds the position or belongs to the group, and may act in the role.</param>
+    /// <returns><see langword="true"/> when the step does not have to wait for somebody else.</returns>
+    internal bool CanFill(DocumentRouteAddress address, IReadOnlyCollection<Guid> people)
+        => !RouteRules.IsBlocking(address.Role)
+            || FindDone(address, people) is not null
+            || people.Any(id => !_signers.Exists(s => s.UserId == id));
+
+    /// <summary>
+    /// Puts on the route the people a step addressed to a position or a group leads to; the first of them to act does it
+    /// for all. A person the route names already is not put on it twice: when they have done there what this step asks, the
+    /// step is done, too. The package moves the route on afterwards.
+    /// </summary>
+    /// <param name="address">The step.</param>
+    /// <param name="people">Who holds the position or belongs to the group, and may act in the role.</param>
+    /// <param name="moment">The current moment.</param>
+    /// <returns>Who was put on the route.</returns>
+    internal List<Guid> Fill(DocumentRouteAddress address, IReadOnlyCollection<Guid> people, DateTimeOffset moment)
+    {
+        var added = FindDone(address, people) is null
+            ? people.Distinct().Where(id => !_signers.Exists(s => s.UserId == id)).ToList()
+            : [];
+        address.Resolve(moment);
+        AddAddressees(address, added, moment);
+        UpdatedAt = moment;
+        return added;
+    }
+
+    /// <summary>
+    /// Puts on the route the people a step was filled with on another document of the package while somebody has already
+    /// signed this one for it: they have nothing left to do here, but see the whole package like everybody it is asked of.
+    /// </summary>
+    /// <param name="step">The step as its author wrote it.</param>
+    /// <param name="added">Who was put on the route of another document for it.</param>
+    /// <param name="people">Everybody the step leads to.</param>
+    /// <param name="moment">The current moment.</param>
+    internal void Cover(RouteAddress step, IReadOnlyCollection<Guid> added, IReadOnlyCollection<Guid> people, DateTimeOffset moment)
+    {
+        var missing = added.Where(id => !_signers.Exists(s => s.UserId == id)).ToList();
+        if (missing.Count == 0 || _addresses.Find(a => a.Address == step) is not { } address)
+        {
+            return;
+        }
+
+        var done = _signers.Find(s => s.AddressId == address.Id && s.Status == SignerStatus.Signed)
+            ?? FindDone(address, people);
+        if (done is null)
+        {
+            return;
+        }
+
+        AddAddressees(address, missing, moment);
+        _signers.FindAll(s => missing.Contains(s.UserId)).ForEach(s => s.Supersede(done.SubstituteId ?? done.UserId, moment));
+        UpdatedAt = moment;
+    }
+
+    /// <summary>
+    /// Marks that nobody can act on a step addressed to a position or a group.
+    /// </summary>
+    /// <param name="step">The step as its author wrote it.</param>
+    /// <param name="moment">The current moment.</param>
+    /// <returns>Whether this is news.</returns>
+    internal bool MarkUnfilled(RouteAddress step, DateTimeOffset moment)
+        => _addresses.Find(a => a.ResolvedAt is null && a.Address == step) is { } address && address.MarkUnfilled(moment);
+
+    /// <summary>
+    /// Tells the author and those who manage documents that nobody can act on a step the route has reached.
+    /// </summary>
+    /// <param name="name">What the step is called.</param>
+    internal void TellOfUnfilled(string name) => Raise(new DocumentStepUnfilled(Id, name));
+
+    /// <summary>
+    /// Gives a participant's place on the route to another person. The role, the stage and the deadline stay.
+    /// </summary>
+    /// <param name="fromId">The participant, who decided nothing here.</param>
+    /// <param name="toId">The person asked from now on.</param>
+    /// <param name="moment">The current moment.</param>
+    internal void HandOver(Guid fromId, Guid toId, DateTimeOffset moment)
+    {
+        _signers.First(s => s.UserId == fromId && s.Status is SignerStatus.Pending or SignerStatus.Superseded).Reassign(toId, moment);
+        Withhold([fromId]);
+
+        // Touching the root makes the replacement collide with a decision made at the same moment.
+        UpdatedAt = moment;
+    }
+
+    /// <summary>
+    /// Everybody a step is asked of: the participant, and the others of the position or the group they act for.
+    /// </summary>
+    /// <param name="stepUserId">The participant.</param>
+    /// <returns>The people, the participant first.</returns>
+    internal List<Guid> AskedWith(Guid stepUserId)
+    {
+        var address = _signers.Find(s => s.UserId == stepUserId)?.AddressId;
+        return [stepUserId, .. _signers.Where(s => address is not null && s.AddressId == address && s.UserId != stepUserId).Select(static s => s.UserId)];
+    }
 
     /// <summary>
     /// Moves the route to where the whole package is.
@@ -204,6 +327,15 @@ public sealed partial class Document
         ArgumentNullException.ThrowIfNull(change);
         Raise(new DocumentDeadlineMoved(Id, change.Id, change.UserId));
     }
+
+    /// <summary>
+    /// The person among some who has already done on the route what a step asks.
+    /// </summary>
+    /// <param name="address">The step.</param>
+    /// <param name="people">The people the step leads to.</param>
+    /// <returns>Their place on the route, or <see langword="null"/>.</returns>
+    private DocumentSigner? FindDone(DocumentRouteAddress address, IReadOnlyCollection<Guid> people)
+        => _signers.Find(s => people.Contains(s.UserId) && s.Role == address.Role && s.Status is SignerStatus.Signed or SignerStatus.Approved or SignerStatus.Acknowledged);
 
     /// <summary>
     /// Tells of a step of the route; the steps of a package are told of by the package (<see cref="TellOfPackage"/>).

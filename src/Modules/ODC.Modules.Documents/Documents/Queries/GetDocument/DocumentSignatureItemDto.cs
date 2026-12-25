@@ -17,6 +17,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="FileName">The signature file name.</param>
 /// <param name="Size">The signature file size.</param>
 /// <param name="Check">Who verified the signature when it was received: the server, or only the signer's browser.</param>
+/// <param name="ActedFor">The absent participant in whose place the signer signed, with a key of their own.</param>
 public sealed record DocumentSignatureItemDto(
     Guid Id,
     Guid UserId,
@@ -29,4 +30,5 @@ public sealed record DocumentSignatureItemDto(
     DateTimeOffset SignedAt,
     string FileName,
     long Size,
-    SignatureCheck Check);
+    SignatureCheck Check,
+    string? ActedFor);

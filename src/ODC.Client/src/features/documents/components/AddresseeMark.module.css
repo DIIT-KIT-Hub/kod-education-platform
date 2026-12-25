@@ -1,0 +1,39 @@
+/* A position or a group among the photos: square where the people are round. */
+.mark {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--ds-color-border-field);
+    border-radius: var(--ds-radius-sm);
+    background: var(--ds-color-surface-3);
+    color: var(--ds-color-text);
+}
+
+.md {
+    width: 2.5rem;
+    height: 2.5rem;
+}
+
+.addressee {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    min-width: 0;
+}
+
+.text {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.name {
+    font-weight: 650;
+}
+
+.meta {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+}

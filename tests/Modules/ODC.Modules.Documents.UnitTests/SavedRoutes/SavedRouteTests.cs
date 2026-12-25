@@ -260,7 +260,7 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
         Assert.Equal(
             [(World.SignerA.FullName, true), (World.SignerA2.FullName, false), (World.SignerS.FullName, false)],
             People(routes[0]).Select(static s => (s.FullName!, s.CanTakePart)));
-        Assert.Equal(new SavedRouteParticipantDto(unknown, null, null, null, null, ParticipantRole.Sign, false), Assert.Single(People(routes[1])));
+        Assert.Equal(new SavedRouteParticipantDto(unknown, null, null, null, null, ParticipantRole.Sign, false, RouteSourceKind.Person, null), Assert.Single(People(routes[1])));
 
         Assert.Equal(ErrorType.Validation, (await author.SendAsync(Update(id, "Накази", World.SignerA, World.SignerA2))).Failure());
         Assert.Equal(ErrorType.Validation, (await author.SendAsync(Create("Нові", World.SignerS))).Failure());
@@ -281,7 +281,7 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
         (await World.As(World.AuthorA).SendAsync(Create("Договори", World.SignerA, guest))).Ok();
         var signer = People(Assert.Single(await ListAsync(World.AuthorA)))[1];
 
-        Assert.Equal(new SavedRouteParticipantDto(guest.Id, guest.FullName, null, World.World.B.Name, null, ParticipantRole.Sign, true), signer);
+        Assert.Equal(new SavedRouteParticipantDto(guest.Id, guest.FullName, null, World.World.B.Name, null, ParticipantRole.Sign, true, RouteSourceKind.Person, null), signer);
         Assert.False(await World.Db.Members.AsNoTracking().AnyAsync(m => m.Id == guest.Id, TestContext.Current.CancellationToken));
         Assert.False(await World.World.Master.Participations.AsNoTracking().AnyAsync(p => p.UserId == guest.Id, TestContext.Current.CancellationToken));
 
@@ -303,7 +303,7 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
         World.Db.SavedRoutes.Add(Route(World.AuthorA.Id, "Старий", isShared: false, guest.Id));
         await World.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(new SavedRouteParticipantDto(guest.Id, null, null, null, null, ParticipantRole.Sign, false), Assert.Single(People(Assert.Single(await ListAsync(World.AuthorA)))));
+        Assert.Equal(new SavedRouteParticipantDto(guest.Id, null, null, null, null, ParticipantRole.Sign, false, RouteSourceKind.Person, null), Assert.Single(People(Assert.Single(await ListAsync(World.AuthorA)))));
         Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(Create("Новий", guest))).Failure());
     }
 

@@ -20,7 +20,7 @@ internal sealed class ApproveDocumentHandler(RouteDecisions decisions) : IReques
             request.Id,
             ParticipantRole.Approve,
             request.ShownSending,
-            (package, me, moment) => package.Approve(me, request.Comment, moment),
+            (package, me, actedFor, moment) => package.Approve(me, request.Comment, moment, actedFor),
             AuditActions.DocumentApproved,
             cancellationToken);
     }

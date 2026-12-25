@@ -381,7 +381,11 @@ function SaveRouteForm({
     return (
         <form className={layout.stack} noValidate onSubmit={(event) => void save(event)}>
             <div className={styles.preview}>
-                <RouteLine stages={draft.stages.map((stage) => stage.map(({ person, role }) => ({ ...person, role })))} />
+                <RouteLine
+                    stages={draft.stages.map((stage) =>
+                        stage.map(({ person, addressee, role }) => ({ ...person, role, sourceKind: addressee?.kind })),
+                    )}
+                />
             </div>
             <Field
                 label={t`Назва маршруту`}

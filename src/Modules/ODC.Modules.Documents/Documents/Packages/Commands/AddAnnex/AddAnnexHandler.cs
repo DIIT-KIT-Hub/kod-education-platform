@@ -6,6 +6,7 @@ using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -24,6 +25,7 @@ namespace ODC.Modules.Documents.Documents.Packages.Commands.AddAnnex;
 /// <param name="annexes">The rules of annexes.</param>
 /// <param name="types">The types of documents.</param>
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
+/// <param name="scan">Looks for malware in the file.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -32,6 +34,7 @@ internal sealed class AddAnnexHandler(
     DocumentAnnexes annexes,
     DocumentTypeService types,
     DocumentFiles files,
+    UploadScan scan,
     IFileStorage fileStorage,
     IAuditLogger audit,
     TimeProvider timeProvider) : IRequestHandler<AddAnnexCommand, Result<Guid>>
@@ -87,6 +90,11 @@ internal sealed class AddAnnexHandler(
         }
 
         await using var space = reserved.Value;
+        if (await scan.RefuseAsync(request.File, "document", AuditTrail.Organization, cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
         var blob = await fileStorage.SaveAsync(request.File.Content, DocumentFiles.Category, DocumentFileRules.MaxDocumentSize, cancellationToken);
         var saved = false;
         try

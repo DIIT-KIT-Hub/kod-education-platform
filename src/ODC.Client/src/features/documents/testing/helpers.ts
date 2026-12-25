@@ -95,7 +95,7 @@ export function makeRouteMember(
     canTakePart = true,
     role: ParticipantRole = "Sign",
 ): Schemas["SavedRouteParticipantDto"] {
-    return { id, fullName, email: `${id}@example.com`, position: "Директор", photoId: null, role, canTakePart };
+    return { id, fullName, email: `${id}@example.com`, position: "Директор", photoId: null, role, canTakePart, sourceKind: "Person", roleId: null };
 }
 
 /**
@@ -127,15 +127,15 @@ export function makeRoute(changes: Partial<Schemas["SavedRouteDto"]> = {}): Sche
 /**
  * The route a multipart form carries.
  * @param form The form.
- * @returns The people of every stage, as `identifier role`.
+ * @returns The people of every stage, as `identifier role`; a position or a group by its source.
  */
 export function routeOf(form: FormData): string[][] {
     const stages: string[][] = [];
-    for (let stage = 0; form.has(`stages[${stage}].participants[0].userId`); stage++) {
+    for (let stage = 0; form.has(`stages[${stage}].participants[0].role`); stage++) {
         const people: string[] = [];
-        for (let place = 0; form.has(`stages[${stage}].participants[${place}].userId`); place++) {
+        for (let place = 0; form.has(`stages[${stage}].participants[${place}].role`); place++) {
             const name = `stages[${stage}].participants[${place}]`;
-            people.push([form.get(`${name}.userId`), form.get(`${name}.role`)].map(String).join(" "));
+            people.push([form.get(`${name}.userId`) ?? form.get(`${name}.sourceId`), form.get(`${name}.role`)].map(String).join(" "));
         }
 
         stages.push(people);

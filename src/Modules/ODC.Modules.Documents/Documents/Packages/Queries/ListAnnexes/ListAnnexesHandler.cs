@@ -22,7 +22,8 @@ namespace ODC.Modules.Documents.Documents.Packages.Queries.ListAnnexes;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">Who sees a document.</param>
 /// <param name="visibility">Which version of a document the user sees.</param>
-internal sealed class ListAnnexesHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, DocumentVisibility visibility)
+/// <param name="acting">Whose step the user may take: their own, or that of an absent colleague.</param>
+internal sealed class ListAnnexesHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, DocumentVisibility visibility, RouteActing acting)
     : IRequestHandler<ListAnnexesQuery, Result<IReadOnlyList<AnnexDto>>>
 {
     /// <inheritdoc />
@@ -60,7 +61,8 @@ internal sealed class ListAnnexesHandler(OrganizationDbContext db, ICurrentUser 
         foreach (var annex in annexes)
         {
             var sent = await visibility.FindShownVersionAsync(annex, cancellationToken);
-            rows.Add(Describe(annex, sent, maySign && annex.IsAwaitingSignatureFrom(me)));
+            var canSign = maySign && await acting.FindAsync(annex, me, ParticipantRole.Sign, cancellationToken) is not null;
+            rows.Add(Describe(annex, sent, canSign));
         }
 
         return Result<IReadOnlyList<AnnexDto>>.Success(rows);
@@ -71,15 +73,17 @@ internal sealed class ListAnnexesHandler(OrganizationDbContext db, ICurrentUser 
     /// </summary>
     /// <param name="annex">The annex.</param>
     /// <param name="sent">The version it is shown from, or <see langword="null"/> for the document as it is.</param>
-    /// <param name="canSign">Whether it waits for the signature of the current user.</param>
+    /// <param name="canSign">Whether it waits for the signature of the current user, their own or in another's place.</param>
     /// <returns>The description.</returns>
     private static AnnexDto Describe(Document annex, SentVersion? sent, bool canSign)
     {
         var file = sent?.File ?? annex.File;
         var type = sent?.DocumentType ?? annex.DocumentType!;
+
+        // The members of a group another one signed for are asked for nothing any more.
         var signers = sent is null
-            ? annex.Signers.Where(static s => s.Role == ParticipantRole.Sign).Select(static s => s.Status).ToList()
-            : sent.Signers.Where(static s => s.Role == ParticipantRole.Sign).Select(static s => s.Status).ToList();
+            ? annex.Signers.Where(static s => s.Role == ParticipantRole.Sign && s.Status != SignerStatus.Superseded).Select(static s => s.Status).ToList()
+            : sent.Signers.Where(static s => s.Role == ParticipantRole.Sign && s.Status != SignerStatus.Superseded).Select(static s => s.Status).ToList();
         var combined = annex.FirstSignature is { } first && SignatureChain.IsCumulative(first.Format) ? annex.LatestSignature?.Id : null;
         return new AnnexDto(
             annex.Id,

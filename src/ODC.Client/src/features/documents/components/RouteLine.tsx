@@ -1,8 +1,10 @@
 import { Plural, useLingui } from "@lingui/react/macro";
-import type { ParticipantRole, SavedRouteDto } from "@/shared/api/schema";
+import type { ParticipantRole, RouteSourceKind, SavedRouteDto } from "@/shared/api/schema";
 import { participantRoleNames } from "@/shared/i18n/display";
 import { Avatar } from "@/shared/ui/Avatar";
+import { isAddressee } from "@/features/documents/lib/addressees";
 import { peopleOf, shortName } from "@/features/documents/lib/savedRoutes";
+import { AddresseeMark } from "./AddresseeMark";
 import styles from "./RouteLine.module.css";
 
 /**
@@ -19,6 +21,35 @@ export interface Stop {
     readonly role: ParticipantRole;
     /** False for a person who may not take part now. */
     readonly canTakePart?: boolean;
+    /** What stands in the place; a person when left out. */
+    readonly sourceKind?: RouteSourceKind | undefined;
+    /** The role of a position: the same unit may stand on the route with several of them. */
+    readonly roleId?: string | null | undefined;
+}
+
+/**
+ * By what the places of a route are told apart.
+ * @param stop The person, the position or the group.
+ * @returns The key.
+ */
+function keyOf({ id, roleId }: Stop): string {
+    return roleId ? `${id}:${roleId}` : id;
+}
+
+/**
+ * The photo of a person, or the picture of a position or a group.
+ * @param props The props.
+ * @param props.stop The place of the route.
+ * @param props.small Whether it stands on the small line.
+ * @returns The picture.
+ */
+function StopMark({ stop, small }: { readonly stop: Stop; readonly small?: boolean }) {
+    const size = small ? "sm" : "md";
+    return isAddressee(stop.sourceKind) ? (
+        <AddresseeMark kind={stop.sourceKind} size={size} />
+    ) : (
+        <Avatar name={stop.fullName ?? ""} photoId={stop.photoId} size={size} decorative />
+    );
 }
 
 /**
@@ -69,10 +100,10 @@ export function RouteLine({ stages }: RouteLineProps) {
     return (
         <span className={styles.line} aria-hidden="true">
             {shown.map((stage) => (
-                <span key={stage[0]?.id} className={styles.station}>
+                <span key={stage[0] && keyOf(stage[0])} className={styles.station}>
                     {stage.map((person) => (
-                        <span key={person.id} className={styles.stop} data-closed={person.canTakePart === false || undefined}>
-                            <Avatar name={person.fullName ?? ""} photoId={person.photoId} size="sm" decorative />
+                        <span key={keyOf(person)} className={styles.stop} data-closed={person.canTakePart === false || undefined}>
+                            <StopMark stop={person} small />
                         </span>
                     ))}
                 </span>
@@ -107,12 +138,14 @@ export function RouteStops({ stages }: RouteLineProps) {
                         <ul className={styles.people}>
                             {stage.map((person) => {
                                 const closed = person.canTakePart === false;
+                                // Only a person's name is cut to the initial.
+                                const name = isAddressee(person.sourceKind) ? person.fullName : person.fullName && shortName(person.fullName);
                                 return (
-                                    <li key={person.id} className={styles.named} data-closed={closed || undefined}>
-                                        <Avatar name={person.fullName ?? ""} photoId={person.photoId} decorative />
+                                    <li key={keyOf(person)} className={styles.named} data-closed={closed || undefined}>
+                                        <StopMark stop={person} />
                                         <span className={styles.about}>
                                             <span className={styles.name} title={person.fullName ?? undefined}>
-                                                {person.fullName ? shortName(person.fullName) : t`Недоступний`}
+                                                {name || t`Недоступний`}
                                             </span>
                                             <span className={styles.role}>{t(participantRoleNames[person.role])}</span>
                                             {closed && person.fullName && <span className={styles.closed}>{t`не може взяти участь`}</span>}

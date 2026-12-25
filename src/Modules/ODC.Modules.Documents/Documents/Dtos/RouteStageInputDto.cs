@@ -33,7 +33,7 @@ public sealed class RouteStageInputDto
         =>
         [
             .. (stages ?? []).OfType<RouteStageInputDto>().Select(static stage => new RouteStage(
-                [.. stage.Participants.OfType<RouteParticipantInputDto>().Select(static p => new RouteParticipant(p.UserId, p.Role!.Value))],
+                [.. stage.Participants.OfType<RouteParticipantInputDto>().Select(static p => p.ToParticipant())],
                 stage.DaysLimit)),
         ];
 }

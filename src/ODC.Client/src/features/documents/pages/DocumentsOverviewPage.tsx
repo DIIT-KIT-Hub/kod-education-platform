@@ -1,11 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, FileCheck2, Hourglass, TriangleAlert } from "lucide-react";
+import { CircleCheck, FileCheck2, Hourglass, TriangleAlert, UserCog } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { DocumentsOverviewDto, OverduePersonDto, WaitingDocumentDto } from "@/shared/api/schema";
 import { formatDay, formatDuration, formatNumber } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
+import { ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { DeadlineBadge } from "@/shared/ui/DeadlineBadge";
@@ -44,6 +45,11 @@ export function DocumentsOverviewPage() {
                 title={t`Огляд документів`}
                 subtitle={t`Де зупинилися документи, якими Ви керуєте, і скільки часу займає їхній маршрут.`}
                 breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t`Огляд` }]}
+                actions={
+                    <ButtonLink to="/documents/reassignment" variant="secondary" icon={UserCog}>
+                        {t`Замінити учасника`}
+                    </ButtonLink>
+                }
             />
             {overview.isPending && (
                 <div className={layout.stackLg}>

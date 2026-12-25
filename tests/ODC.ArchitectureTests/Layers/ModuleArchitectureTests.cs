@@ -42,6 +42,7 @@ public sealed class ModuleArchitectureTests
         "DeleteSignInProviderCommand",
         "EndSessionCommand",
         "ImportUsersCommand",
+        "ReassignDocumentsCommand",
         "RemovePasskeyCommand",
         "RemoveSignInLinkCommand",
         "RemoveUserSignInLinkCommand",

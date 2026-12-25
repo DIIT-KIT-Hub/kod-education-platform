@@ -2,6 +2,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Register.Services;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -21,7 +22,8 @@ namespace ODC.Modules.Documents.Documents.Queries.ListDocuments;
 /// <param name="db">The organization's database (the annexes of the rows).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="register">The filters and the sorting of the register.</param>
-internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentRegister register) : IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>>
+/// <param name="visibility">What waits for the user, their own or as a substitute.</param>
+internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentRegister register, DocumentVisibility visibility) : IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>>
 {
     /// <inheritdoc />
     public async Task<Result<PagedResult<DocumentListItemDto>>> HandleAsync(ListDocumentsQuery request, CancellationToken cancellationToken)
@@ -40,7 +42,7 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
 
         var withheld = found.Value.Withheld;
         var all = db.Documents;
-        var awaiting = register.AwaitingDocuments(me);
+        var awaited = visibility.AwaitedStepsOf(me);
 
         // The counts of the participants, and the tags after them, are read for the page's rows only.
         var page = await found.Value.Documents.ToPagedResultAsync(
@@ -61,9 +63,17 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
                     ? d.SentVersion!.Signers.Count(static s => s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged)
                     : d.Signers.Count(s => (s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged)
                         && !all.Any(a => a.PackageId == d.Id && a.Signers.Any(o => o.UserId == s.UserId && o.Status == SignerStatus.Pending))),
-                withheld.Contains(d.Id) ? d.SentVersion!.Signers.Count(static s => s.Role != ParticipantRole.Inform) : d.Signers.Count(static s => s.Role != ParticipantRole.Inform),
-                d.Signers
-                    .Where(s => d.PackageId == null && s.UserId == me && s.Role != ParticipantRole.Inform && awaiting.Any(a => a.Id == d.Id || a.PackageId == d.Id))
+
+                // The members of a group another one acted for are asked for nothing any more.
+                withheld.Contains(d.Id)
+                    ? d.SentVersion!.Signers.Count(static s => s.Role != ParticipantRole.Inform && s.Status != SignerStatus.Superseded)
+                    : d.Signers.Count(static s => s.Role != ParticipantRole.Inform && s.Status != SignerStatus.Superseded),
+
+                // The main document stands for its annexes: a step only an annex still waits for is offered on its row.
+                awaited
+                    .Where(s => d.PackageId == null && (s.DocumentId == d.Id || all.Any(a => a.Id == s.DocumentId && a.PackageId == d.Id)))
+                    .OrderBy(s => s.UserId == me ? 0 : 1)
+                    .ThenBy(static s => s.Order)
                     .Select(static s => (ParticipantRole?)s.Role)
                     .FirstOrDefault(),
                 false,

@@ -15,5 +15,10 @@ internal static class SavedRoutesData
         /// Gets the saved signing routes.
         /// </summary>
         public DbSet<SavedRoute> SavedRoutes => db.Set<SavedRoute>();
+
+        /// <summary>
+        /// Gets the places of the saved routes.
+        /// </summary>
+        public DbSet<SavedRouteSigner> SavedRouteSigners => db.Set<SavedRouteSigner>();
     }
 }

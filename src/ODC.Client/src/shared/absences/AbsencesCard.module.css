@@ -1,0 +1,23 @@
+.others {
+    display: grid;
+    gap: var(--ds-space-2);
+    margin-block-start: var(--ds-space-4);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--ds-fs-sm);
+    font-weight: 700;
+}
+
+.about {
+    display: grid;
+    overflow-wrap: anywhere;
+}
+
+/* The first and the last day: side by side while both fit. */
+.days {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: var(--ds-space-3);
+}

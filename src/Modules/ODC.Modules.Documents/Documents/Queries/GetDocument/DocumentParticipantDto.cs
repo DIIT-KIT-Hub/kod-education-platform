@@ -14,6 +14,10 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="Comment">The comment (the reason of a refusal, or what an approver added).</param>
 /// <param name="PhotoId">The profile photo.</param>
 /// <param name="WaitingSince">Since when the document waits for them (only while it does).</param>
+/// <param name="ActedBy">Who acted when it was not the participant: their substitute, or, of a superseded step, whoever of
+/// the group was first.</param>
+/// <param name="AddressId">The step addressed to a position or a group they were found for, if any.</param>
+/// <param name="AddressName">What that position or group is called.</param>
 public sealed record DocumentParticipantDto(
     Guid UserId,
     string FullName,
@@ -23,4 +27,7 @@ public sealed record DocumentParticipantDto(
     DateTimeOffset? DecidedAt,
     string? Comment,
     Guid? PhotoId,
-    DateTimeOffset? WaitingSince);
+    DateTimeOffset? WaitingSince,
+    string? ActedBy,
+    Guid? AddressId,
+    string? AddressName);

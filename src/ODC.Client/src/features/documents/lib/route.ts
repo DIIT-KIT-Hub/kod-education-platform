@@ -1,4 +1,11 @@
-import type { ParticipantRole, RouteStageEditDto, RouteStageInputDto, UserLookupItemDto } from "@/shared/api/schema";
+import type {
+    ParticipantRole,
+    RouteAddresseeDto,
+    RouteParticipantInputDto,
+    RouteStageEditDto,
+    RouteStageInputDto,
+    UserLookupItemDto,
+} from "@/shared/api/schema";
 
 /** The most people on a route (matches Document.MaxSigners). */
 export const maxParticipants = 50;
@@ -7,8 +14,10 @@ export const maxParticipants = 50;
  * A person of a route in a form.
  */
 export interface RouteMember {
-    /** The person. */
+    /** The person; of a position or a group, how it is shown among the people. */
     readonly person: UserLookupItemDto;
+    /** The position or the group the step is addressed to, instead of a person. */
+    readonly addressee?: RouteAddresseeDto | undefined;
     /** What the route asks of them. */
     readonly role: ParticipantRole;
     /** The deadline of their stage in calendar days, if it has one: everybody of a stage carries the same. */
@@ -23,6 +32,36 @@ export type RouteStages = readonly RouteStage[];
 
 /** The longest deadline of a stage in days (matches DeadlineRules.MaxDays). */
 export const maxDaysLimit = 365;
+
+/**
+ * A position or a group in the place of a person on a route.
+ * @param addressee The position or the group.
+ * @returns What a form shows and tells it apart by.
+ */
+export function addresseeAsPerson(addressee: RouteAddresseeDto): UserLookupItemDto {
+    // The same unit may stand on a route with several of its positions.
+    const id = addressee.roleId ? `${addressee.sourceId}:${addressee.roleId}` : addressee.sourceId;
+    return { id, fullName: addressee.name, email: "", position: null, photoId: null };
+}
+
+/**
+ * The step of a position or a group.
+ * @param addressee The position or the group.
+ * @param role What is asked of whoever acts for it.
+ * @returns The member of a route.
+ */
+export function addresseeMember(addressee: RouteAddresseeDto, role: ParticipantRole): RouteMember {
+    return { person: addresseeAsPerson(addressee), addressee, role };
+}
+
+/**
+ * By what the server names whose signatures are kept: the person, or the group or the unit of the position.
+ * @param member The member of a route.
+ * @returns The identifier.
+ */
+export function placeOf({ person, addressee }: RouteMember): string {
+    return addressee?.sourceId ?? person.id;
+}
 
 /**
  * The deadline of a stage.
@@ -50,7 +89,27 @@ export function limitStage(stages: RouteStages, index: number, daysLimit: number
  * @returns The stages.
  */
 export function stagesOfDocument(stages: readonly RouteStageEditDto[]): RouteStages {
-    return stages.map((stage) => stage.participants.map(({ person, role }) => ({ person, role, daysLimit: stage.daysLimit ?? undefined })));
+    return stages.map((stage) =>
+        stage.participants.flatMap(({ person, addressee, role }): RouteMember[] => {
+            const daysLimit = stage.daysLimit ?? undefined;
+            if (addressee) {
+                return [{ ...addresseeMember(addressee, role), daysLimit }];
+            }
+
+            return person ? [{ person, role, daysLimit }] : [];
+        }),
+    );
+}
+
+/**
+ * A step as the API takes it.
+ * @param member The member of the route.
+ * @returns The person, or the position or the group, with the role.
+ */
+function participantBody({ person, addressee, role }: RouteMember): RouteParticipantInputDto {
+    return addressee
+        ? { sourceKind: addressee.kind, sourceId: addressee.sourceId, roleId: addressee.roleId ?? undefined, role }
+        : { userId: person.id, role };
 }
 
 /**
@@ -59,7 +118,7 @@ export function stagesOfDocument(stages: readonly RouteStageEditDto[]): RouteSta
  * @returns The stages to send.
  */
 export function stagesBody(stages: RouteStages): RouteStageInputDto[] {
-    return stages.map((stage) => ({ participants: stage.map(({ person, role }) => ({ userId: person.id, role })), daysLimit: limitOf(stage) }));
+    return stages.map((stage) => ({ participants: stage.map(participantBody), daysLimit: limitOf(stage) }));
 }
 
 /**
