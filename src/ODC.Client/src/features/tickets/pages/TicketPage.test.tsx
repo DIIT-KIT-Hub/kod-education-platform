@@ -196,7 +196,15 @@ describe("TicketPage", () => {
     it("lets a handler change the state, the assignee, the category and the priority", async () => {
         const status = mockApi("put", "/api/v1/tickets/{id}/status");
         const assignee = mockApi("put", "/api/v1/tickets/{id}/assignee");
-        const classification = mockApi("put", "/api/v1/tickets/{id}/classification");
+        let finish = () => {};
+        const held = new Promise<Response>((resolve) => {
+            finish = () => resolve(new Response(null, { status: 204 }));
+        });
+        let changes = 0;
+        const classification = mockApi("put", "/api/v1/tickets/{id}/classification", () => {
+            changes++;
+            return changes === 1 ? held : new Response(null, { status: 204 });
+        });
         const page = renderTicket();
         await screen.findByText("Опрацювання");
 
@@ -209,8 +217,10 @@ describe("TicketPage", () => {
         await choose(page, "Категорія", "Доступ і права");
         await waitFor(() => expect(classification[0]?.body).toEqual({ category: "Access", priority: "High" }));
 
+        // The first change is still under way: the second one carries it along instead of taking it back.
         await choose(page, "Пріоритет", "Критичний");
-        await waitFor(() => expect(classification[1]?.body).toEqual({ category: "Bug", priority: "Critical" }));
+        await waitFor(() => expect(classification[1]?.body).toEqual({ category: "Access", priority: "Critical" }));
+        finish();
     });
 
     it("lets a handler take a request and hides the button once it is theirs", async () => {

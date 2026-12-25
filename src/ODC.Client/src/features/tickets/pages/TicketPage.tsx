@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, LifeBuoy, Lock, UserCheck } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
@@ -126,6 +126,8 @@ export function TicketPage() {
                     />
                     {data.canReply ? (
                         <ReplyBox
+                            // Of its own for every request: a reply begun in one must not go to the next.
+                            key={data.id}
                             ticketId={data.id}
                             placeholder={data.isMine ? t`Додайте подробиці або дайте відповідь…` : t`Відповідь автору звернення…`}
                         />
@@ -200,6 +202,22 @@ function ManageCard({ ticket }: { readonly ticket: TicketDetailsDto }) {
     const { t } = useLingui();
     const run = useTicketChange();
     const handlers = useQuery(handlersQuery);
+    // The category and the priority go together: a change made while the former one is under way carries it along (null
+    // while nothing is, and the request shown is current).
+    const underWay = useRef<{ readonly category: TicketCategory; readonly priority: TicketPriority } | null>(null);
+
+    /**
+     * Changes the category or the priority.
+     * @param change The new value.
+     */
+    async function classify(change: { readonly category: TicketCategory } | { readonly priority: TicketPriority }): Promise<void> {
+        const next = { category: ticket.category, priority: ticket.priority, ...underWay.current, ...change };
+        underWay.current = next;
+        await run(() => ticketApi.classify(ticket.id, next.category, next.priority));
+        if (underWay.current === next) {
+            underWay.current = null;
+        }
+    }
 
     return (
         <Card title={t`Опрацювання`}>
@@ -235,7 +253,7 @@ function ManageCard({ ticket }: { readonly ticket: TicketDetailsDto }) {
                         <Select
                             {...ids}
                             value={ticket.category}
-                            onChange={(value) => void run(() => ticketApi.classify(ticket.id, value as TicketCategory, ticket.priority))}
+                            onChange={(value) => void classify({ category: value as TicketCategory })}
                             options={(Object.keys(ticketCategoryNames) as TicketCategory[]).map((category) => ({
                                 value: category,
                                 label: t(ticketCategoryNames[category]),
@@ -248,7 +266,7 @@ function ManageCard({ ticket }: { readonly ticket: TicketDetailsDto }) {
                         <Select
                             {...ids}
                             value={ticket.priority}
-                            onChange={(value) => void run(() => ticketApi.classify(ticket.id, ticket.category, value as TicketPriority))}
+                            onChange={(value) => void classify({ priority: value as TicketPriority })}
                             options={(Object.keys(ticketPriorityNames) as TicketPriority[]).map((priority) => ({
                                 value: priority,
                                 label: t(ticketPriorityNames[priority]),
