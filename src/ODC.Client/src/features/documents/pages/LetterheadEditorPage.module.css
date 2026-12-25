@@ -1,0 +1,12 @@
+/* The names of the types may be long. */
+.note {
+    overflow-wrap: anywhere;
+}
+
+/* The save button and the sample stay in sight beside a long form. */
+@media (min-width: 1280px) and (min-height: 700px) {
+    .side {
+        position: sticky;
+        top: var(--ds-space-6);
+    }
+}

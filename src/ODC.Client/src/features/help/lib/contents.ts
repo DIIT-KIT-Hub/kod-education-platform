@@ -871,6 +871,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.types"],
             },
             {
+                id: "admin-letterheads",
+                title: msg({ message: "Бланки документів", context: "help" }),
+                summary: msg({ message: "Як підготувати бланк організації й обрати його для виду документа.", context: "help" }),
+                permissions: ["documents.types"],
+            },
+            {
                 id: "admin-registration-journals",
                 title: msg({ message: "Налаштування журналів реєстрації", context: "help" }),
                 summary: msg({ message: "Як створити журнал, задати шаблон індексу й обмежити його підрозділами.", context: "help" }),

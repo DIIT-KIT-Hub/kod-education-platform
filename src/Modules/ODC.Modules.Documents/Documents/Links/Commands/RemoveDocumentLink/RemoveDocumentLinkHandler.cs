@@ -3,6 +3,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Links.Persistence;
 using ODC.Modules.Documents.Documents.Links.Services;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Letterheads.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -42,6 +43,7 @@ internal sealed class RemoveDocumentLinkHandler(OrganizationDbContext db, Docume
         return await DomainErrors.RunGuardedAsync(async () =>
         {
             db.DocumentLinks.Remove(link);
+            await LetterheadFiles.FollowLinkAsync(db, link, cancellationToken);
             audit.Add(AuditActions.DocumentUnlinked, nameof(Document), document.Id.ToString(), $"{document.NumberInTrail}: {link.Kind} → {target ?? Document.NoNumber}");
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();

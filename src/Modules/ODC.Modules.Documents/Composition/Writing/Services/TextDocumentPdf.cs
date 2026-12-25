@@ -8,7 +8,7 @@ namespace ODC.Modules.Documents.Composition.Writing.Services;
 
 /// <summary>
 /// Writes a text of the cabinet as a PDF: the title, the date and the number above it, the organization at the top and
-/// «Сторінка N з M» at the bottom of every page. The same text gives the same pages: no moment but the document's own is
+/// «Сторінка N з M» at the bottom of every page, or the letterhead of its type. The same text gives the same pages: no moment but the document's own is
 /// written into the file.
 /// </summary>
 internal static class TextDocumentPdf
@@ -28,14 +28,15 @@ internal static class TextDocumentPdf
         var bold = new PdfFontUse(fonts.Bold);
         var breaker = new LineBreaker(regular, bold);
         var pages = new PageWriter(breaker);
-        pages.Lay([new TextParagraph([new TextSpan(document.Title, TextStyle.Bold)], TextAlignment.Center, 1, 0, null)]);
-        if (document.Day is { } day)
+        if (document.Letterhead is { } letterhead)
         {
-            pages.LaySides(UkrainianDates.Long(day), $"№ {document.Number}");
+            new LetterheadPages(pages, breaker).Lay(document, letterhead);
+        }
+        else
+        {
+            LayPlain(document, pages);
         }
 
-        pages.Lay([new TextParagraph([], TextAlignment.Left, 0, 0, null), .. TextDocumentReader.Read(document.Html)]);
-        pages.Finish(document.Organization);
         if (breaker.Missing.Count > 0)
         {
             throw new DomainException(Texts.T("Шрифт документа не має символів: {0}. Замініть або приберіть їх.", string.Join(' ', breaker.Missing.Take(10).Select(char.ConvertFromUtf32))));
@@ -67,5 +68,22 @@ internal static class TextDocumentPdf
         var moment = document.Day is { } registered ? string.Create(CultureInfo.InvariantCulture, $" /CreationDate (D:{registered:yyyyMMdd}000000Z)") : string.Empty;
         var info = pdf.Add($"<< /Title <FEFF{Convert.ToHexString(Encoding.BigEndianUnicode.GetBytes(document.Title))}> /Producer (ODC){moment} >>");
         return pdf.Write(catalog, info, document.Digest()[..32]);
+    }
+
+    /// <summary>
+    /// Lays a document whose type has no letterhead.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="pages">The pages.</param>
+    private static void LayPlain(TextDocument document, PageWriter pages)
+    {
+        pages.Lay([new TextParagraph([new TextSpan(document.Title, TextStyle.Bold)], TextAlignment.Center, 1, 0, null)]);
+        if (document.Day is { } day)
+        {
+            pages.LaySides(UkrainianDates.Long(day), $"№ {document.Number}");
+        }
+
+        pages.Lay([new TextParagraph([], TextAlignment.Left, 0, 0, null), .. TextDocumentReader.Read(document.Html)]);
+        pages.Finish(document.Organization);
     }
 }

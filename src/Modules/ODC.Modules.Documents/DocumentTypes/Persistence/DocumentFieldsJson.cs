@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace ODC.Modules.Documents.DocumentTypes.Persistence;
 
 /// <summary>
-/// Keeps a list of field definitions or values in a <c>jsonb</c> column. A list is replaced whole and never changed in
-/// place, so its snapshot is the list itself.
+/// Keeps a list of field definitions or values, or a record, in a <c>jsonb</c> column. Either is replaced whole and never
+/// changed in place, so its snapshot is the list or the record itself.
 /// </summary>
 internal static class DocumentFieldsJson
 {
@@ -36,6 +36,37 @@ internal static class DocumentFieldsJson
                     static (left, right) => AreEqual(left, right),
                     static list => HashOf(list),
                     static list => list));
+
+    /// <summary>
+    /// Maps a record to a <c>jsonb</c> column that is empty without one. Records are compared by their values.
+    /// </summary>
+    /// <typeparam name="T">The record.</typeparam>
+    /// <param name="property">The property to map.</param>
+    public static void HasJsonRecord<T>(this PropertyBuilder<T?> property)
+        where T : class
+        => property
+            .HasColumnType("jsonb")
+            .HasConversion(static value => WriteRecord(value!), static text => ReadRecord<T>(text));
+
+    /// <summary>
+    /// Writes a record.
+    /// </summary>
+    /// <typeparam name="T">The record.</typeparam>
+    /// <param name="record">The record to write.</param>
+    /// <returns>The JSON object.</returns>
+    private static string WriteRecord<T>(T record)
+        where T : class
+        => JsonSerializer.Serialize(record, Options);
+
+    /// <summary>
+    /// Reads a record.
+    /// </summary>
+    /// <typeparam name="T">The record.</typeparam>
+    /// <param name="text">The JSON object.</param>
+    /// <returns>The record.</returns>
+    private static T? ReadRecord<T>(string text)
+        where T : class
+        => JsonSerializer.Deserialize<T>(text, Options);
 
     /// <summary>
     /// Writes a list.

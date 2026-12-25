@@ -1,0 +1,18 @@
+{
+  "Бланк не знайдено.": "Letterhead not found.",
+  "Бланк із такою назвою вже є. Вкажіть іншу.": "A letterhead with this name already exists. Enter another one.",
+  "В організації вже {0} бланків. Видаліть непотрібні, щоб додати новий.": "The organization already has {0} letterheads. Delete the ones you do not need to add a new one.",
+  "Цей бланк обрано для виду документа, тому його не можна видалити. Зробіть його неактивним, щоб його більше не обирали.": "A document type uses this letterhead, so it cannot be deleted. Make it inactive so that nobody chooses it again.",
+  "Оберіть бланк зі списку.": "Choose a letterhead from the list.",
+  "Назва бланка": "Letterhead name",
+  "Призначення бланка": "Letterhead purpose",
+  "Розміщення реквізитів": "Layout of the details",
+  "Установа вищого рівня": "Higher body",
+  "Повна назва організації": "Full name of the organization",
+  "Скорочена назва організації": "Short name of the organization",
+  "Структурний підрозділ": "Structural unit",
+  "Назва виду на бланку": "Document type name on the letterhead",
+  "Поштова адреса": "Postal address",
+  "Вебсайт": "Website",
+  "Місце складання": "Place of issue"
+}

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Persistence;
+using ODC.Modules.Documents.Letterheads.Persistence;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Modules.Documents.Registration.Persistence;
 using ODC.Modules.Documents.SavedRoutes.Persistence;
@@ -117,6 +118,13 @@ internal sealed class DocumentTypeService(OrganizationDbContext db, IAuditLogger
         if (type.JournalId is { } journal && !journals.Exists(j => j.Id == journal && j.Flow != DocumentFlow.Incoming))
         {
             return Error.Validation(Texts.T("Оберіть журнал вихідних або внутрішніх документів зі списку."));
+        }
+
+        // An inactive letterhead stays with a type that has it already and is not chosen anew.
+        if (type.LetterheadId is { } letterhead
+            && !await db.Letterheads.AnyAsync(l => l.Id == letterhead && (l.IsActive || db.Set<DocumentType>().Any(t => t.Id == type.Id && t.LetterheadId == letterhead)), cancellationToken))
+        {
+            return Error.Validation(Texts.T("Оберіть бланк зі списку."));
         }
 
         var longest = await db.OrganizationUnits.AsNoTracking()

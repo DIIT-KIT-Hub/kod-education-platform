@@ -1,0 +1,358 @@
+[
+  {
+    "uk": "Дата й реєстраційний індекс",
+    "en": "Date and registration index"
+  },
+  {
+    "uk": "Доки документ не зареєстровано, на їхньому місці порожні лінії.",
+    "en": "Until the document is registered, blank lines stand in their place."
+  },
+  {
+    "uk": "Посилання на документ, на який відповідають",
+    "en": "Reference to the document being answered"
+  },
+  {
+    "uk": "Рядок «На № … від …». Кабінет бере дані зі зв'язку «Відповідь на».",
+    "en": "The line “На № … від …” (reply to No. … of …). The cabinet takes the data from the link “Reply to”."
+  },
+  {
+    "uk": "Контрагенти документа з їхніми адресами.",
+    "en": "The counterparties of the document with their addresses."
+  },
+  {
+    "uk": "Заголовок до тексту",
+    "en": "Heading of the text"
+  },
+  {
+    "uk": "Назва документа.",
+    "en": "The title of the document."
+  },
+  {
+    "uk": "Посади й імена підписантів",
+    "en": "Positions and names of the signers"
+  },
+  {
+    "uk": "Люди з маршруту, які підписують. Запрошених без облікового запису й адресатів за посадою тут немає.",
+    "en": "The people on the route who sign. People invited without an account and steps addressed to a position are not listed."
+  },
+  {
+    "uk": "Прізвище та ім'я автора внизу листа.",
+    "en": "The author's name at the bottom of the letter."
+  },
+  {
+    "uk": "Місце складання",
+    "en": "Place of issue"
+  },
+  {
+    "uk": "Номер документа, на який відповідаємо",
+    "en": "Number of the document we answer"
+  },
+  {
+    "uk": "Дата документа, на який відповідаємо",
+    "en": "Date of the document we answer"
+  },
+  {
+    "uk": "Телефон виконавця",
+    "en": "Phone of the person who prepared it"
+  },
+  {
+    "uk": "Загальний",
+    "en": "General",
+    "context": "letterhead-kind"
+  },
+  {
+    "uk": "Для листів",
+    "en": "For letters",
+    "context": "letterhead-kind"
+  },
+  {
+    "uk": "Для одного виду документа",
+    "en": "For one document type",
+    "context": "letterhead-kind"
+  },
+  {
+    "uk": "По центру",
+    "en": "Centred",
+    "context": "letterhead-layout"
+  },
+  {
+    "uk": "У лівому куті",
+    "en": "In the left corner",
+    "context": "letterhead-layout"
+  },
+  {
+    "uk": "Виконавець",
+    "en": "Prepared by",
+    "context": "letterhead"
+  },
+  {
+    "uk": "Без бланка",
+    "en": "No letterhead"
+  },
+  {
+    "uk": "Обраний бланк",
+    "en": "Chosen letterhead"
+  },
+  {
+    "uk": "Бланк",
+    "en": "Letterhead"
+  },
+  {
+    "uk": "На ньому кабінет друкує документи, текст яких написано в редакторі. Завантажених файлів і файлів із шаблонів DOCX бланк не змінює.",
+    "en": "The cabinet prints documents written in the editor on it. A letterhead does not change uploaded files or files made from DOCX templates."
+  },
+  {
+    "uk": "Бланк для документів із редактора",
+    "en": "Letterhead for documents written in the editor"
+  },
+  {
+    "uk": "Бланків ще немає. Створіть їх на сторінці «Бланки» серед видів документів.",
+    "en": "There are no letterheads yet. Create them on the page “Letterheads” under the document types."
+  },
+  {
+    "uk": "Уже сформовані файли не змінюються, доки автор не сформує документ знову.",
+    "en": "Files already made do not change until the author makes the document again."
+  },
+  {
+    "uk": "Назва виду на бланку",
+    "en": "Type name on the letterhead"
+  },
+  {
+    "uk": "Наприклад, НАКАЗ. Без назви цей рядок не друкується.",
+    "en": "For example, НАКАЗ. Without a name this line is not printed."
+  },
+  {
+    "uk": "Наприклад, Київ. Без назви цей рядок не друкується.",
+    "en": "For example, Київ. Without a name this line is not printed."
+  },
+  {
+    "uk": "Реквізити на бланку",
+    "en": "Details on the letterhead"
+  },
+  {
+    "uk": "Поля для бланка",
+    "en": "Fields for the letterhead"
+  },
+  {
+    "uk": "Щоб автор сам вписував реквізит, додайте для нього власне поле. Заповнене поле друкується замість даних кабінету.",
+    "en": "To let the author type a detail, add a custom field for it. A filled-in field is printed instead of the cabinet's own data."
+  },
+  {
+    "uk": "Розміщення реквізитів",
+    "en": "Layout of the details"
+  },
+  {
+    "uk": "Бланки",
+    "en": "Letterheads"
+  },
+  {
+    "uk": "На них кабінет друкує документи, текст яких написано в редакторі. Бланк обирають у налаштуваннях виду документа.",
+    "en": "The cabinet prints documents written in the editor on them. A letterhead is chosen in the settings of a document type."
+  },
+  {
+    "uk": "Новий бланк",
+    "en": "New letterhead"
+  },
+  {
+    "uk": "Бланків ще немає",
+    "en": "No letterheads yet"
+  },
+  {
+    "uk": "Створіть бланк, щоб документи з редактора мали назву й дані організації.",
+    "en": "Create a letterhead so that documents written in the editor carry the organization's name and details."
+  },
+  {
+    "uk": "Бланк не знайдено",
+    "en": "Letterhead not found"
+  },
+  {
+    "uk": "До бланків",
+    "en": "To the letterheads"
+  },
+  {
+    "uk": "Вкажіть назву виду документа.",
+    "en": "Enter the name of the document type."
+  },
+  {
+    "uk": "Бланк збережено",
+    "en": "Letterhead saved"
+  },
+  {
+    "uk": "Не вдалося зберегти бланк. Спробуйте ще раз.",
+    "en": "Could not save the letterhead. Try again."
+  },
+  {
+    "uk": "Не вдалося створити зразок. Спробуйте ще раз.",
+    "en": "Could not make the sample. Try again."
+  },
+  {
+    "uk": "Видалити бланк?",
+    "en": "Delete the letterhead?"
+  },
+  {
+    "uk": "Бланк «{name}» зникне з переліку. Уже сформовані документи не зміняться.",
+    "en": "The letterhead “{name}” will disappear from the list. Documents already made will not change."
+  },
+  {
+    "uk": "Бланк видалено",
+    "en": "Letterhead deleted"
+  },
+  {
+    "uk": "Не вдалося видалити бланк. Спробуйте ще раз.",
+    "en": "Could not delete the letterhead. Try again."
+  },
+  {
+    "uk": "Її бачать лише ті, хто налаштовує види документів.",
+    "en": "Only people who set up document types see it."
+  },
+  {
+    "uk": "Бланк для листів має ще адресу й контакти організації.",
+    "en": "A letterhead for letters also has the organization's address and contacts."
+  },
+  {
+    "uk": "Наприклад, НАКАЗ.",
+    "en": "For example, НАКАЗ."
+  },
+  {
+    "uk": "Неактивний бланк не можна обрати для виду документа. Види, які вже його мають, друкують на ньому далі.",
+    "en": "An inactive letterhead cannot be chosen for a document type. Types that already have it keep using it."
+  },
+  {
+    "uk": "Порожні рядки не друкуються.",
+    "en": "Empty lines are not printed."
+  },
+  {
+    "uk": "Установа вищого рівня",
+    "en": "Higher body"
+  },
+  {
+    "uk": "Повна назва організації",
+    "en": "Full name of the organization"
+  },
+  {
+    "uk": "Якщо залишити порожньою, кабінет візьме назву організації зі структури.",
+    "en": "If you leave it empty, the cabinet takes the organization's name from the structure."
+  },
+  {
+    "uk": "Скорочена назва організації",
+    "en": "Short name of the organization"
+  },
+  {
+    "uk": "Кабінет надрукує підрозділ, від якого створено документ.",
+    "en": "The cabinet prints the unit the document is made for."
+  },
+  {
+    "uk": "Друкувати підрозділ документа",
+    "en": "Print the document's unit"
+  },
+  {
+    "uk": "Структурний підрозділ",
+    "en": "Structural unit"
+  },
+  {
+    "uk": "Довідкові дані",
+    "en": "Reference details"
+  },
+  {
+    "uk": "Адреса й контакти під назвою організації. Код ЄДРПОУ кабінет бере з картки організації.",
+    "en": "The address and contacts under the organization's name. The cabinet takes the EDRPOU code from the organization's card."
+  },
+  {
+    "uk": "Поштова адреса",
+    "en": "Postal address"
+  },
+  {
+    "uk": "Вебсайт",
+    "en": "Website"
+  },
+  {
+    "uk": "Переглянути зразок",
+    "en": "View a sample"
+  },
+  {
+    "uk": "Видалити бланк",
+    "en": "Delete the letterhead"
+  },
+  {
+    "uk": "Бланк обрано для видів: {usedBy}. Тому видалити його не можна, але можна зробити неактивним.",
+    "en": "These types use the letterhead: {usedBy}. It cannot be deleted, but you can make it inactive."
+  },
+  {
+    "uk": "Реквізити розміщуються за схемою з ДСТУ 4163:2020. Перевірте зразок за інструкцією з діловодства Вашої організації.",
+    "en": "The details are placed as in the layout of DSTU 4163:2020. Check the sample against your organization's records management rules."
+  },
+  {
+    "uk": "Зразок документа",
+    "en": "Sample document"
+  },
+  {
+    "uk": "Бланк",
+    "en": "Letterhead",
+    "context": "audit-entity"
+  },
+  {
+    "uk": "Установа вищого рівня",
+    "en": "Higher body",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Назва виду на бланку",
+    "en": "Type name on the letterhead",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Розміщення реквізитів",
+    "en": "Layout of the details",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Бланк",
+    "en": "Letterhead",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Реквізити на бланку",
+    "en": "Details on the letterhead",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Структурний підрозділ",
+    "en": "Structural unit",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Підрозділ документа на бланку",
+    "en": "Document's unit on the letterhead",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Вебсайт",
+    "en": "Website",
+    "context": "audit-field"
+  },
+  {
+    "uk": "Бланк додано",
+    "en": "Letterhead added",
+    "context": "audit"
+  },
+  {
+    "uk": "Бланк змінено",
+    "en": "Letterhead changed",
+    "context": "audit"
+  },
+  {
+    "uk": "Бланк видалено",
+    "en": "Letterhead deleted",
+    "context": "audit"
+  },
+  {
+    "uk": "Бланки документів",
+    "en": "Document letterheads",
+    "context": "help"
+  },
+  {
+    "uk": "Як підготувати бланк організації й обрати його для виду документа.",
+    "en": "How to prepare your organization's letterhead and choose it for a document type.",
+    "context": "help"
+  }
+]

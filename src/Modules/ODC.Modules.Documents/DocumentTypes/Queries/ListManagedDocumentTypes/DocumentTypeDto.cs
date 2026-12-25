@@ -1,5 +1,6 @@
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
+using ODC.Modules.Documents.Letterheads.Dtos;
 
 namespace ODC.Modules.Documents.DocumentTypes.Queries.ListManagedDocumentTypes;
 
@@ -22,6 +23,7 @@ namespace ODC.Modules.Documents.DocumentTypes.Queries.ListManagedDocumentTypes;
 /// <param name="NumberedAt">When its documents get their numbers.</param>
 /// <param name="JournalId">The journal its documents are registered in, if any.</param>
 /// <param name="IsContract">Whether its documents are contracts.</param>
+/// <param name="Letterhead">The letterhead of its documents written in the cabinet, if any.</param>
 public sealed record DocumentTypeDto(
     Guid Id,
     string Code,
@@ -38,4 +40,5 @@ public sealed record DocumentTypeDto(
     bool CanDelete,
     DocumentNumbering NumberedAt,
     Guid? JournalId,
-    bool IsContract);
+    bool IsContract,
+    DocumentTypeLetterheadDto? Letterhead);

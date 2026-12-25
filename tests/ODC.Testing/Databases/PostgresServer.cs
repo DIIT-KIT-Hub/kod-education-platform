@@ -176,6 +176,12 @@ public sealed class PostgresServer : IAsyncLifetime
             + "WHERE t.code = v.code AND t.sort_order <> v.sort_order;";
 
         /// <summary>
+        /// Takes the letterheads off the built-in document types: those rows stay, so a letterhead a test chose for one could
+        /// not be deleted.
+        /// </summary>
+        private const string NoLetterheads = "UPDATE document_types SET letterhead_id = NULL, letterhead_requisites = NULL WHERE letterhead_id IS NOT NULL;";
+
+        /// <summary>
         /// The session that holds the slot's lock (on the server's <c>postgres</c> database, outside every pool).
         /// </summary>
         private readonly NpgsqlConnection _lock;
@@ -203,7 +209,7 @@ public sealed class PostgresServer : IAsyncLifetime
             using var master = new MasterDbContext(MasterOptions);
             MasterReset = DeleteAll(DependantsFirst(master.GetService<IDesignTimeModel>().Model));
             using var organization = new OrganizationDbContext(OrganizationOptions);
-            OrganizationReset = DeleteAll(DependantsFirst(organization.GetService<IDesignTimeModel>().Model)) + BuiltInTypesOnly;
+            OrganizationReset = NoLetterheads + DeleteAll(DependantsFirst(organization.GetService<IDesignTimeModel>().Model)) + BuiltInTypesOnly;
         }
 
         /// <summary>

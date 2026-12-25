@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Modules.Documents.Letterheads.Domain;
 
 namespace ODC.Modules.Documents.DocumentTypes.Dtos;
 
@@ -15,6 +16,8 @@ namespace ODC.Modules.Documents.DocumentTypes.Dtos;
 /// <param name="NumberedAt">When its documents get their numbers.</param>
 /// <param name="JournalId">The journal its documents are registered in, if any.</param>
 /// <param name="IsContract">Whether its documents are contracts.</param>
+/// <param name="LetterheadId">The letterhead of its documents written in the cabinet, if any.</param>
+/// <param name="LetterheadRequisites">What is printed on the letterhead besides it.</param>
 public sealed record DocumentTypeSettings(
     string? Description,
     int SortOrder,
@@ -25,7 +28,9 @@ public sealed record DocumentTypeSettings(
     IReadOnlyList<DocumentFieldDefinition> Fields,
     DocumentNumbering NumberedAt = DocumentNumbering.OnCreation,
     Guid? JournalId = null,
-    bool IsContract = false)
+    bool IsContract = false,
+    Guid? LetterheadId = null,
+    LetterheadRequisites? LetterheadRequisites = null)
 {
     /// <summary>
     /// Sets them on a type.
@@ -40,5 +45,6 @@ public sealed record DocumentTypeSettings(
         type.Define(Fields);
         type.RegisterIn(NumberedAt, JournalId);
         type.TreatAsContract(IsContract);
+        type.PrintOn(LetterheadId, LetterheadRequisites);
     }
 }

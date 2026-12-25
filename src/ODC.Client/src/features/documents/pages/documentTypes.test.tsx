@@ -46,6 +46,7 @@ beforeEach(() => {
         makeJournal({ id: "j-out", code: "OUT", name: "Вихідні документи", flow: "Outgoing" }),
     ]);
     mockApi("get", "/api/v1/document-templates/all", []);
+    mockApi("get", "/api/v1/letterheads", []);
     mockApi("get", "/api/v1/document-templates/fields", []);
     mockApi("get", "/api/v1/saved-routes", [
         makeRoute({ id: "r-1", name: "Базовий", isShared: true }),
@@ -109,6 +110,7 @@ describe("DocumentTypeEditorPage", () => {
             fields: [
                 { key: "riznovyd", label: "Різновид", kind: "Choice", isRequired: true, maxLength: null, options: ["Разовий", "Рамковий"] },
             ],
+            letterhead: null,
         });
     });
 

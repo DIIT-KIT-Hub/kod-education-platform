@@ -106,6 +106,7 @@ export function Content() {
             <Related
                 topics={[
                     "admin-document-packs",
+                    "admin-letterheads",
                     "documents-fields",
                     "documents-saved-routes",
                     "admin-registration-journals",

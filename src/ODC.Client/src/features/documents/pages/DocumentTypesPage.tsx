@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Files, Library, Plus } from "lucide-react";
+import { Files, Library, PanelTop, Plus } from "lucide-react";
 import type { DocumentTypeDto } from "@/shared/api/schema";
 import { kyivDay } from "@/shared/i18n/format";
 import { pageOf } from "@/shared/lib/pagedList";
@@ -14,6 +14,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { managedTypesQuery } from "@/features/documents/api/documentTypesApi";
 import { numberOf } from "@/features/documents/lib/documentTypes";
+import { letterheadsAddress } from "@/features/documents/lib/letterheads";
 
 /**
  * The types of documents of the organization: their numbers, own fields and state. The name opens a type.
@@ -60,6 +61,9 @@ export function DocumentTypesPage() {
                 breadcrumbs={[...hub, { text: t`Види документів` }]}
                 actions={
                     <>
+                        <ButtonLink to={letterheadsAddress} variant="secondary" icon={PanelTop}>
+                            {t`Бланки`}
+                        </ButtonLink>
                         <ButtonLink to="/admin/document-types/packs" variant="secondary" icon={Library}>
                             {t`Готові набори`}
                         </ButtonLink>
