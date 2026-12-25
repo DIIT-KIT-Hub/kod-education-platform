@@ -83,7 +83,7 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
             appeal.ErasedAt,
             appeal.AnswerDocumentId is { } answer ? documents.GetValueOrDefault(answer) : null,
             [.. appeal.Files.OrderBy(static f => f.LinkedAt).Select(f => documents.GetValueOrDefault(f.DocumentId)).OfType<AppealDocumentDto>()],
-            [.. appeal.Actions.OrderBy(static a => a.At).ThenBy(static a => a.Id).Select(a => new AppealActionDto(a.Id, a.Kind, a.ActorId is { } actor ? AppealNames.NameOf(people, actor) : null, a.At, isShown ? a.Note : null, a.Day))],
+            [.. appeal.Actions.OrderBy(static a => a.At).ThenBy(static a => a.Kind).ThenBy(static a => a.Id).Select(a => new AppealActionDto(a.Id, a.Kind, a.ActorId is { } actor ? AppealNames.NameOf(people, actor) : null, a.At, isShown ? a.Note : null, a.Day))],
             appeal.Revision,
             RightsOf(reader, appeal, latest, redirectBy, now));
     }

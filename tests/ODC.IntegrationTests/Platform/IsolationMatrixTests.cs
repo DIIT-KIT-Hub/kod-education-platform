@@ -32,6 +32,14 @@ using ODC.Modules.Documents.Acquaintance.Domain;
 using ODC.Modules.Documents.Acquaintance.Dtos;
 using ODC.Modules.Documents.Acquaintance.Queries.CountAcquaintanceRecipients;
 using ODC.Modules.Documents.Acquaintance.Queries.ExportAcquaintance;
+using ODC.Modules.Documents.Appeals.Commands.AssignAppeal;
+using ODC.Modules.Documents.Appeals.Commands.CloseAppeal;
+using ODC.Modules.Documents.Appeals.Commands.EraseAppealApplicant;
+using ODC.Modules.Documents.Appeals.Commands.ExtendAppeal;
+using ODC.Modules.Documents.Appeals.Commands.RedirectAppeal;
+using ODC.Modules.Documents.Appeals.Commands.ReopenAppeal;
+using ODC.Modules.Documents.Appeals.Domain;
+using ODC.Modules.Documents.Appeals.Dtos;
 using ODC.Modules.Documents.CaseFiles.Commands.ApproveDestructionAct;
 using ODC.Modules.Documents.CaseFiles.Commands.ExecuteDestructionAct;
 using ODC.Modules.Documents.CaseFiles.Commands.FileDocument;
@@ -985,6 +993,12 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("resolutions", "id") => fund.ResolutionId.ToString(),
             ("resolutions", "userId") => fund.EmployeeId.ToString(),
             ("case-files", "id") => fund.CaseFileId.ToString(),
+            ("appeals", "id") => fund.AppealId.ToString(),
+            ("appeals", "documentId") => fund.DocumentId.ToString(),
+
+            // A topic and a day nobody works made up: they are looked for by their identifier alone.
+            ("appeal-topics", "id") => Guid.NewGuid().ToString(),
+            ("non-working-days", "id") => Guid.NewGuid().ToString(),
             ("document-integrity", "id") => fund.DocumentId.ToString(),
 
             // An act and a hold made up: preparing an act needs a case whose retention is over.
@@ -1087,6 +1101,16 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/destruction-acts/{id}/approvals") => Json(new DestructionApprovalRequestDto(DestructionApprover.Head)),
             ("POST", "/api/v1/destruction-acts/{id}/refusal") => Json(new DestructionRefusalRequestDto(Taken)),
             ("POST", "/api/v1/destruction-acts/{id}/execution") => Json(new DestructionExecutionRequestDto("2026/1")),
+            ("PUT", "/api/v1/appeals/{id}/assignment") => Json(new AppealAssignmentRequestDto(fund.UnitId, fund.EmployeeId, false, Taken, 1)),
+            ("POST", "/api/v1/appeals/{id}/extension") => Json(new AppealExtensionRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(40), Taken, DateOnly.FromDateTime(DateTime.UtcNow), 1)),
+            ("POST", "/api/v1/appeals/{id}/redirection") => Json(new AppealRedirectionRequestDto(Taken, DateOnly.FromDateTime(DateTime.UtcNow), null, 1)),
+            ("PUT", "/api/v1/appeals/{id}/answer") => Json(new AppealDocumentRequestDto(fund.DocumentId, 1)),
+            ("POST", "/api/v1/appeals/{id}/closing") => Json(new AppealClosingRequestDto(AppealOutcome.Satisfied, DateOnly.FromDateTime(DateTime.UtcNow), Taken, 1)),
+            ("POST", "/api/v1/appeals/{id}/reopening") => Json(new AppealReopeningRequestDto(Taken, 1)),
+            ("POST", "/api/v1/appeals/{id}/erasure") => Json(new AppealErasureRequestDto(1)),
+            ("POST", "/api/v1/appeals/{id}/files") => Json(new AppealDocumentRequestDto(fund.DocumentId, 1)),
+            ("PUT", "/api/v1/appeal-topics/{id}") => Json(new AppealTopicRequestDto(Taken, 10, true)),
+            ("PUT", "/api/v1/non-working-days/{id}") => Json(new NonWorkingDayRequestDto(DateOnly.FromDateTime(DateTime.UtcNow), Taken)),
             ("PUT", "/api/v1/counterparties/{id}") => Json(new CounterpartyRequestDto(CounterpartyKind.Individual, Taken, null, null, null, null, null)),
             ("PUT", "/api/v1/counterparties/{id}/status") => Json(new CounterpartyStatusRequestDto(false)),
             ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)])),
@@ -1236,7 +1260,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
     /// <summary>
     /// Creates the fund's work: a document of its head for its employee to sign (and with it the employee's
-    /// notification), a resolution on it, a shared signing route, a document type of the fund's own, a counterparty, a case of the nomenclature, a link between two documents, a chat of the two with a message, an
+    /// notification), a resolution on it, a shared signing route, a document type of the fund's own, a counterparty, a case of the nomenclature, a citizen's appeal, a link between two documents, a chat of the two with a message, an
     /// image of a news editor in no article yet, a request of the employee to the support, and finds a unit and the employee.
     /// </summary>
     /// <returns>The identifiers.</returns>
@@ -1303,6 +1327,30 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var signedFile = (await ApiClient.ReadAsync<CreatedIdDto>(signedUpload)).Id;
         var signedFiles = await employee.GetAsync<SignedFilesDto>("/api/v1/signing/files");
         var signedOriginal = signedFiles.Files.Items.Single(f => f.Id == signedFile).Originals[0].Id;
+        var appeal = await head.PostAsync<CreatedIdDto>("/api/v1/appeals", new AppealRegistrationRequestDto(
+            AppealKind.Statement,
+            AppealWay.Post,
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            "Заявник фонду",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            "Звернення до фонду",
+            null,
+            null,
+            unit.GetProperty("id").GetGuid(),
+            null,
+            null,
+            null));
 
         return new FundWork(
             document,
@@ -1329,7 +1377,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             resolution.Id,
             journal.Id,
             caseFile.Id,
-            invitation);
+            invitation,
+            appeal.Id);
     }
 
     /// <summary>
@@ -1414,6 +1463,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="JournalId">A registration journal of the fund's own.</param>
     /// <param name="CaseFileId">A case of the fund's nomenclature.</param>
     /// <param name="InvitationId">An invitation of a person without an account to sign for the fund.</param>
+    /// <param name="AppealId">A citizen's appeal registered in the unit.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1439,5 +1489,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid ResolutionId,
         Guid JournalId,
         Guid CaseFileId,
-        Guid InvitationId);
+        Guid InvitationId,
+        Guid AppealId);
 }

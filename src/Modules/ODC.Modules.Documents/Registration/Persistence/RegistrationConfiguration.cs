@@ -20,12 +20,12 @@ internal sealed class RegistrationConfiguration :
     IEntityTypeConfiguration<DocumentRegistration>
 {
     /// <summary>
-    /// The unique index of the codes.
+    /// The unique index of the codes: one for the journals of documents, one for those of the appeals.
     /// </summary>
     public const string CodeIndex = "ix_registration_journals_code";
 
     /// <summary>
-    /// The unique index of the names.
+    /// The unique index of the names, apart in the same way.
     /// </summary>
     public const string NameIndex = "ix_registration_journals_name";
 
@@ -61,8 +61,10 @@ internal sealed class RegistrationConfiguration :
         // PostgreSQL "xmin" system column as the optimistic concurrency token.
         builder.Property<uint>("Version").IsRowVersion();
 
-        builder.HasIndex(static j => j.Code).IsUnique().HasDatabaseName(CodeIndex);
-        builder.HasIndex(static j => j.Name).IsUnique().HasDatabaseName(NameIndex);
+        // The journals of the citizens' appeals are apart from the others here too: an organization that already has a journal
+        // of its own with the same code or name keeps it.
+        builder.HasIndex(static j => new { j.Code, j.IsForAppeals }).IsUnique().HasDatabaseName(CodeIndex);
+        builder.HasIndex(static j => new { j.Name, j.IsForAppeals }).IsUnique().HasDatabaseName(NameIndex);
 
         builder.HasMany(static j => j.Units)
             .WithOne()

@@ -46,6 +46,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         ("Absences", "Відсутності та заміщення"),
         ("DocumentReassignments", "Передавання документів"),
         ("Counterparties", "Контрагенти"),
+        ("Appeals", "Звернення громадян"),
         ("Signing", "Підпис"),
         ("News", "Новини"),
         ("NewsDiscussion", "Обговорення новин"),

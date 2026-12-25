@@ -10,6 +10,9 @@ using ODC.Modules.Documents.Appeals.Commands.ReopenAppeal;
 using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Dtos;
 using ODC.Modules.Documents.Appeals.Queries.FindAppealDuplicates;
+using ODC.Modules.Documents.Registration.Commands.CreateRegistrationJournal;
+using ODC.Modules.Documents.Registration.Domain;
+using ODC.Modules.Documents.Registration.Dtos;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Results;
 
@@ -33,6 +36,21 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
         Assert.Equal(new DateOnly(2026, 10, 28), request.DueOn);
         Assert.Equal(3, World.Audit.Entries.Count(static e => e.Action == AuditActions.AppealRegistered));
         Assert.DoesNotContain(World.Audit.Entries, static e => e.Details?.Contains(Applicant, StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
+    public async Task A_journal_of_the_organization_s_own_may_have_the_code_and_the_name_of_one_of_the_appeals()
+    {
+        var seeded = BuiltInAppealJournals.All.Single(static j => j.Id == BuiltInAppealJournals.Of(AppealKind.Statement));
+        await using (var db = World.OpenContext())
+        {
+            db.Add(new RegistrationJournal(seeded.Code, seeded.Name, DocumentFlow.Incoming));
+            await db.SaveChangesAsync(Token);
+        }
+
+        // Taken among the journals of documents now, and the appeals go on in theirs.
+        Assert.Equal(ErrorType.Conflict, (await Member(World.RegistrarA).SendAsync(new CreateRegistrationJournalCommand(seeded.Code, "Інший", DocumentFlow.Incoming, new RegistrationJournalSettingsDto(null, 100, true, [])))).Failure());
+        Assert.Equal("ЗА-2026/000001", (await CardAsync(Manager, await TakeAsync(Manager, Received(World.World.A)))).Index);
     }
 
     [Fact]
