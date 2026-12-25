@@ -63,6 +63,7 @@ import { DocumentCounterparties } from "@/features/documents/components/Document
 import { DocumentHistory } from "@/features/documents/components/DocumentHistory";
 import { DocumentLinks } from "@/features/documents/components/DocumentLinks";
 import { DocumentOwnDetails } from "@/features/documents/components/DocumentOwnDetails";
+import { DocumentRegistration } from "@/features/documents/components/DocumentRegistration";
 import { DocumentViews } from "@/features/documents/components/DocumentViews";
 import { SeveralSigningDialog } from "@/features/documents/components/SeveralSigningDialog";
 import { TextStatus } from "@/features/documents/components/TextStatus";
@@ -555,6 +556,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                 </div>
 
                 <div className={[layout.stackLg, layout.stagger].join(" ")}>
+                    <DocumentRegistration documentId={document.id} />
                     <Card title={t`Відомості`}>
                         <DescriptionList
                             items={[

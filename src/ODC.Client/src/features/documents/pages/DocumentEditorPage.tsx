@@ -29,7 +29,6 @@ import {
     defaultRouteFormat,
     effectivePackaging,
     isXmlFile,
-    maxDataBytes,
     packagingProblem,
     routeFormats,
     signatureName,
@@ -79,14 +78,12 @@ import { StagedAnnexes } from "@/features/documents/components/StagedAnnexes";
 import { TagsField } from "@/features/documents/components/TagsField";
 import type { StagedAnnex } from "@/features/documents/lib/annexes";
 import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
+import { accept, fileProblem } from "@/features/documents/lib/documentFiles";
 import { sameSource, sourceOf, sourceToSend, templateOptions } from "@/features/documents/lib/documentSource";
 import { memoTypeId } from "@/features/documents/lib/documentTypes";
 import { asksSomebody, hasSigner, membersOf, placeOf, sameStages, stagesOfDocument, type RouteStages } from "@/features/documents/lib/route";
 import { followsRoute, signatureToSave, stagesOf } from "@/features/documents/lib/savedRoutes";
 import styles from "./documents.module.css";
-
-/** The accepted document types (matches FileRules.DocumentTypes). */
-const accept = ".doc,.docx,.jpeg,.jpg,.odt,.ods,.pdf,.png,.ppt,.pptx,.rtf,.txt,.xls,.xlsx,.xml,.zip";
 
 /**
  * What the history keeps when the editor opens again after it saved a document whose file the cabinet makes.
@@ -399,15 +396,9 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             return;
         }
 
-        const extension = chosen.name.slice(chosen.name.lastIndexOf(".")).toLowerCase();
-        if (!accept.split(",").includes(extension)) {
-            toast(t`Цей тип файлу не підтримується.`, { tone: "warning" });
-            setFile(null);
-            return;
-        }
-
-        if (chosen.size > maxDataBytes) {
-            toast(t`Файл більший за 25 МБ. Оберіть менший.`, { tone: "warning" });
+        const problem = fileProblem(chosen);
+        if (problem) {
+            toast(t(problem), { tone: "warning" });
             setFile(null);
             return;
         }

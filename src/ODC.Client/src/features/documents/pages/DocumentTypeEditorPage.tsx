@@ -9,6 +9,7 @@ import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { describeError } from "@/shared/api/problem";
 import type { DocumentTypeDto } from "@/shared/api/schema";
+import { documentFlowNames } from "@/shared/i18n/display";
 import { kyivDay } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
@@ -30,6 +31,7 @@ import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { savedRoutesQuery } from "@/features/documents/api/documentsApi";
 import { documentTypesApi, managedTypesQuery, refreshDocumentTypes } from "@/features/documents/api/documentTypesApi";
+import { journalsQuery } from "@/features/documents/api/registrationApi";
 import { DocumentTemplates } from "@/features/documents/components/DocumentTemplates";
 import { TypeFieldsBuilder } from "@/features/documents/components/TypeFieldsBuilder";
 import {
@@ -97,6 +99,7 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
     // The base routes are read by whoever creates documents; without that right the chosen one only stays as it is.
     const readsRoutes = hasPermission(useCurrentUser(), Permissions.documentsCreate);
     const routes = useQuery({ ...savedRoutesQuery, enabled: readsRoutes });
+    const journals = useQuery(journalsQuery);
     const form = useRef<HTMLFormElement>(null);
     const leaving = useRef(false);
     const [deleting, setDeleting] = useState(false);
@@ -137,6 +140,8 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
             isActive: z.boolean(),
             numberTemplate: z.string().trim().max(maxTemplateLength),
             hasOwnNumbers: z.boolean(),
+            numberedAt: z.enum(["OnCreation", "OnRegistration"]),
+            journalId: z.string(),
             defaultRouteId: z.string(),
         })
         .superRefine((values, context) => {
@@ -156,10 +161,16 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
             isActive: existing?.isActive ?? true,
             numberTemplate: existing?.numberTemplate ?? defaultTemplate,
             hasOwnNumbers: existing?.hasOwnNumbers ?? false,
+            numberedAt: existing?.numberedAt ?? "OnCreation",
+            journalId: existing?.journalId ?? "",
             defaultRouteId: existing?.defaultRouteId ?? "",
         },
     });
-    const [code, numberTemplate, hasOwnNumbers] = useWatch({ control, name: ["code", "numberTemplate", "hasOwnNumbers"] });
+    const [code, numberTemplate, hasOwnNumbers, numberedAt, journalId] = useWatch({
+        control,
+        name: ["code", "numberTemplate", "hasOwnNumbers", "numberedAt", "journalId"],
+    });
+    const onRegistration = numberedAt === "OnRegistration";
     const example = exampleOf(code);
     const wrongTemplate = templateProblem(numberTemplate, hasOwnNumbers, example);
     const { isDirty, isSubmitting } = formState;
@@ -175,6 +186,19 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
             ? [{ value: chosenRouteId, label: t`Обраний маршрут` }]
             : []),
         ...baseRoutes.map((route) => ({ value: route.id, label: route.name })),
+    ];
+
+    // The end of a route registers only what the organization itself made: incoming documents have a form of their own.
+    const ownJournals = (journals.data ?? []).filter(
+        (journal) => journal.flow !== "Incoming" && (journal.isActive || journal.id === existing?.journalId),
+    );
+    const journalOptions = [
+        { value: "", label: t`Обирає реєстратор` },
+        // The chosen journal stays on offer while its name is not known here.
+        ...(journalId && !ownJournals.some((journal) => journal.id === journalId)
+            ? [{ value: journalId, label: t`Обраний журнал` }]
+            : []),
+        ...ownJournals.map((journal) => ({ value: journal.id, label: `${journal.name} · ${t(documentFlowNames[journal.flow])}` })),
     ];
 
     /**
@@ -200,6 +224,7 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
             ...values,
             description: values.description || null,
             defaultRouteId: values.defaultRouteId || null,
+            journalId: (values.numberedAt === "OnRegistration" && values.journalId) || null,
             fields: definitionsOf(fields),
         };
         try {
@@ -365,6 +390,62 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
                         subtitle={t`Як виглядає реєстраційний номер нового документа. Уже видані номери не змінюються.`}
                     >
                         <div className={layout.stack}>
+                            <Field
+                                label={t`Номер присвоюється`}
+                                hint={
+                                    onRegistration
+                                        ? t`До реєстрації документ не має номера й показується як «Проєкт».`
+                                        : t`Документ має номер від самого початку.`
+                                }
+                            >
+                                {(ids) => (
+                                    <Controller
+                                        control={control}
+                                        name="numberedAt"
+                                        render={({ field }) => (
+                                            <Select
+                                                {...ids}
+                                                ref={field.ref}
+                                                value={field.value}
+                                                onChange={field.onChange}
+                                                onBlur={field.onBlur}
+                                                options={[
+                                                    { value: "OnCreation", label: t`Під час створення документа` },
+                                                    { value: "OnRegistration", label: t`Під час реєстрації в журналі` },
+                                                ]}
+                                            />
+                                        )}
+                                    />
+                                )}
+                            </Field>
+                            {onRegistration && (
+                                <Field
+                                    label={t`Журнал реєстрації`}
+                                    hint={t`Документ зареєструють у ньому, щойно маршрут завершиться. Без журналу документ чекатиме на реєстратора.`}
+                                >
+                                    {(ids) => (
+                                        <Controller
+                                            control={control}
+                                            name="journalId"
+                                            render={({ field }) => (
+                                                <Select
+                                                    {...ids}
+                                                    ref={field.ref}
+                                                    value={field.value}
+                                                    onChange={field.onChange}
+                                                    onBlur={field.onBlur}
+                                                    options={journalOptions}
+                                                />
+                                            )}
+                                        />
+                                    )}
+                                </Field>
+                            )}
+                            {onRegistration && (
+                                <p className={[layout.textSm, layout.muted].join(" ")}>
+                                    {t`Індекс складає журнал за своїм шаблоном. Шаблон нижче діє для документів із номером від створення.`}
+                                </p>
+                            )}
                             <Field label={t`Шаблон номера`} required error={wrongTemplate ? t(wrongTemplate) : undefined}>
                                 {(ids) => (
                                     <TextInput
