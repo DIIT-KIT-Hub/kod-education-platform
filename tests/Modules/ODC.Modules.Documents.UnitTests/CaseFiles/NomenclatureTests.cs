@@ -6,6 +6,7 @@ using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Queries.GetCaseFile;
 using ODC.Modules.Documents.CaseFiles.Queries.GetCaseInventory;
 using ODC.Modules.Documents.CaseFiles.Queries.ListCaseFiles;
+using ODC.Modules.Documents.CaseFiles.Queries.ListCaseFileUnits;
 using ODC.Modules.Documents.CaseFiles.Services;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Access;
@@ -41,6 +42,15 @@ public sealed class NomenclatureTests(PostgresDatabase database) : CaseFileTestB
         Assert.Equal(ErrorType.NotFound, (await Member(stranger).SendAsync(new GetCaseFileQuery(id))).Failure());
         Assert.Equal(ErrorType.Validation, (await Member(stranger).SendAsync(new CreateCaseFileCommand(Year, Details("09-01")))).Failure());
         Assert.Empty((await Member(stranger).SendAsync(new ListCaseFilesQuery())).Items);
+    }
+
+    [Fact]
+    public async Task A_case_is_offered_only_the_units_its_keeper_keeps_cases_of()
+    {
+        var units = (await Member(Keeper).SendAsync(new ListCaseFileUnitsQuery())).Select(static u => u.Id).ToList();
+
+        Assert.Contains(World.World.A.Id, units);
+        Assert.DoesNotContain(World.World.B.Id, units);
     }
 
     [Fact]

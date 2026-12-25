@@ -19,6 +19,7 @@ using ODC.Modules.Documents.CaseFiles.Queries.GetCaseInventory;
 using ODC.Modules.Documents.CaseFiles.Queries.GetDestructionAct;
 using ODC.Modules.Documents.CaseFiles.Queries.GetDocumentCaseFile;
 using ODC.Modules.Documents.CaseFiles.Queries.ListCaseFiles;
+using ODC.Modules.Documents.CaseFiles.Queries.ListCaseFileUnits;
 using ODC.Modules.Documents.CaseFiles.Queries.ListCaseFileYears;
 using ODC.Modules.Documents.CaseFiles.Queries.ListDestructionActs;
 using ODC.Modules.Documents.CaseFiles.Queries.ListIntegrityChecks;
@@ -44,6 +45,7 @@ internal static class CaseFilesEndpoints
             .RequirePermission(Permissions.Documents.View)
             .MapEndpoint<ListCaseFilesEndpoint>()
             .MapEndpoint<ListCaseFileYearsEndpoint>()
+            .MapEndpoint<ListCaseFileUnitsEndpoint>()
             .MapEndpoint<GetCaseFileEndpoint>()
             .MapEndpoint<GetCaseInventoryEndpoint>()
             .MapEndpoint<DownloadCaseArchiveEndpoint>()
