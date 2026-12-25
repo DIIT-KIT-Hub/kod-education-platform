@@ -25,6 +25,14 @@ msgstr "“{0}”"
 msgid "«{0}» буде видалено з кабінету разом із підписом. Збережені на пристрої копії залишаться."
 msgstr "“{0}” will be deleted from the cabinet with its signature. Copies saved on your device stay."
 
+#: src/features/documents/lib/stageConditions.ts
+msgid "«{label}» не позначено"
+msgstr "“{label}” is not ticked"
+
+#: src/features/documents/lib/stageConditions.ts
+msgid "«{label}» позначено"
+msgstr "“{label}” is ticked"
+
 #: src/features/help/components/Manual.tsx
 msgid "«{name}»"
 msgstr "“{name}”"
@@ -164,6 +172,10 @@ msgstr "{count, plural, one {# type added} other {# types added}}"
 msgid "{counterNumber} / {counterTotal}"
 msgstr "{counterNumber} / {counterTotal}"
 
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
+msgid "{date} знову вважатиметься робочим днем. Уже встановлені строки не зміняться."
+msgstr "{date} will count as a working day again. Deadlines already set do not change."
+
 #: src/features/documents/components/StageDeadline.tsx
 msgid "{days, plural, one {чекає # день} few {чекає # дні} many {чекає # днів} other {чекає # дня}}"
 msgstr "{days, plural, one {waiting # day} other {waiting # days}}"
@@ -200,6 +212,10 @@ msgstr "{index} ({year}), {unitName}. Destruction is forbidden, so the case cann
 #: src/features/casefiles/pages/LongTermPage.tsx
 msgid "{item} міс. наперед"
 msgstr "{item} months ahead"
+
+#: src/features/documents/lib/stageConditions.ts
+msgid "{label} — одне з: {values}"
+msgstr "{label} is one of: {values}"
 
 #: src/shared/ui/DeadlineBadge.tsx
 msgid "{late, plural, one {Прострочено на # день} few {Прострочено на # дні} many {Прострочено на # днів} other {Прострочено на # дня}}"
@@ -438,6 +454,10 @@ msgstr "JPEG, PNG, WebP, AVIF or GIF up to 15 MB. The photo is compressed and it
 #: src/features/contracts/pages/ContractsPage.tsx
 msgid "№ {0}"
 msgstr "No. {0}"
+
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "№ {forwardedNumber}"
+msgstr "No. {forwardedNumber}"
 
 #: src/features/documents/components/ResolutionReportDialog.tsx
 #: src/features/documents/pages/SealUsesPage.tsx
@@ -762,6 +782,8 @@ msgid "Адміністрування в межах організацій"
 msgstr "Administration within organizations"
 
 #: src/features/admin/pages/OrganizationPage.tsx
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
 #: src/features/counterparties/pages/CounterpartyPage.tsx
 #: src/features/integrations/components/WebhookDialog.tsx
@@ -785,6 +807,11 @@ msgstr "The address leads to a private network"
 #: src/features/external/pages/AboutEmailsPage.tsx
 msgid "Адреса відправника закінчується саме доменом, указаним вище, а не схожим на нього."
 msgstr "The sender's address ends with exactly the domain named above, not with a similar one."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Адреса заявника"
+msgstr "Applicant's address"
 
 #: src/features/external/pages/AboutEmailsPage.tsx
 msgid "Адреса кабінету"
@@ -865,14 +892,30 @@ msgstr "Act"
 msgid "Акт {name}"
 msgstr "Act {name}"
 
+#: src/features/documents/components/AnnulmentNotes.tsx
+msgid "Акт анулює документ № {number}"
+msgstr "The act annuls document No. {number}"
+
 #: src/features/casefiles/pages/DestructionActPage.tsx
 msgid "Акт відхилено"
 msgstr "The act has been refused"
+
+#: src/features/documents/components/AnnulmentNotes.tsx
+msgid "Акт відхилили або відкликали, тому за ним документ не анульовано."
+msgstr "The act was declined or withdrawn, so it did not annul the document."
 
 #: src/shared/i18n/display.ts
 msgctxt "document-link"
 msgid "Акт до"
 msgstr "Act of acceptance for"
+
+#: src/features/documents/components/AnnulDocument.tsx
+msgid "Акт мають підписати:"
+msgstr "The act must be signed by:"
+
+#: src/features/documents/components/AnnulDocument.tsx
+msgid "Акт мають погодити:"
+msgstr "The act must be approved by:"
 
 #: src/features/casefiles/pages/DestructionActEditorPage.tsx
 msgid "Акт надіслано на погодження"
@@ -882,6 +925,10 @@ msgstr "The act has been sent for approval"
 msgid "Акт не знайдено"
 msgstr "Act not found"
 
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Акт не набуде чинності, а документ, якого він стосується, залишиться чинним. Автор побачить причину."
+msgstr "The act will not take effect, and the document it is about stays in force. The author will see the reason."
+
 #: src/features/casefiles/pages/DestructionActPage.tsx
 msgid "Акт погоджено"
 msgstr "The act has been approved"
@@ -889,6 +936,32 @@ msgstr "The act has been approved"
 #: src/features/casefiles/pages/DestructionActPage.tsx
 msgid "Акт погоджено двома людьми"
 msgstr "The act has been approved by two people"
+
+#: src/features/documents/components/AnnulmentNotes.tsx
+msgid "Акт про анулювання"
+msgstr "Act of annulment"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Акт про анулювання"
+msgstr "Act of annulment"
+
+#: src/features/documents/components/AnnulmentNotes.tsx
+#: src/features/documents/components/PaperPage.tsx
+msgid "Акт про анулювання № {actNumber}"
+msgstr "Act of annulment No. {actNumber}"
+
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Акт про анулювання відкликано"
+msgstr "Act of annulment withdrawn"
+
+#: src/features/documents/components/AnnulmentNotes.tsx
+msgid "Акт про анулювання документа"
+msgstr "Act of annulment of a document"
+
+#: src/features/documents/components/AnnulDocument.tsx
+msgid "Акт про анулювання надіслано сторонам"
+msgstr "Act of annulment sent to the parties"
 
 #: src/features/casefiles/components/CaseMissing.tsx
 #: src/features/casefiles/pages/CaseFilePage.tsx
@@ -981,6 +1054,11 @@ msgctxt "help"
 msgid "Активація, вхід, резервні коди, паролі та вихід із кабінету."
 msgstr "Activation, signing in, recovery codes, passwords and signing out."
 
+#: src/features/appeals/components/TopicDialog.tsx
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Активна"
+msgstr "Active"
+
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitsPage.tsx
@@ -1059,8 +1137,19 @@ msgstr "Annulled signatures"
 
 #: src/features/documents/components/DocumentSignatures.tsx
 #: src/features/documents/pages/DocumentProtocolPage.tsx
+#: src/features/documents/pages/VerifyDocumentPage.tsx
 msgid "Анульовано"
 msgstr "Annulled"
+
+#: src/shared/i18n/display.ts
+msgctxt "document-status"
+msgid "Анульовано"
+msgstr "Annulled"
+
+#: src/shared/i18n/display.ts
+msgctxt "document-link"
+msgid "Анульовано актом"
+msgstr "Annulled by the act"
 
 #: src/features/documents/pages/DocumentSheetPage.tsx
 #: src/features/documents/pages/VerifyDocumentPage.tsx
@@ -1070,6 +1159,34 @@ msgstr "Signatures annulled after the document changed: {annulled}"
 #: src/features/documents/pages/SealUsesPage.tsx
 msgid "Анульовано після змін документа"
 msgstr "Annulled after the document changed"
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
+msgid "Анулювання документа за згодою сторін"
+msgstr "Annulment of a document by agreement of its parties"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Анулювання документа не відбулося"
+msgstr "Annulment of the document did not take place"
+
+#: src/features/documents/components/DocumentHistory.tsx
+msgctxt "document-history"
+msgid "Анулювання не відбулося"
+msgstr "Annulment did not take place"
+
+#: src/features/documents/components/AnnulDocument.tsx
+msgid "Анулювати документ за згодою сторін?"
+msgstr "Annul the document by agreement of the parties?"
+
+#: src/features/documents/components/AnnulDocument.tsx
+msgid "Анулювати за згодою сторін"
+msgstr "Annul by agreement of the parties"
+
+#: src/shared/i18n/display.ts
+msgctxt "document-link"
+msgid "Анулює документ"
+msgstr "Annuls the document"
 
 #: src/features/documents/components/DocumentPaperLinks.tsx
 #: src/features/documents/pages/DocumentSheetPage.tsx
@@ -1228,6 +1345,10 @@ msgctxt "audit-field"
 msgid "Без виконавця від"
 msgstr "Without a performer since"
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Без імені або без підпису. Таке звернення реєструється, але не розглядається."
+msgstr "Without a name or a signature. Such an appeal is registered but not considered."
+
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 msgid "Без маршруту"
 msgstr "No route"
@@ -1262,6 +1383,15 @@ msgctxt "contract"
 msgid "без ПДВ"
 msgstr "excluding VAT"
 
+#: src/features/appeals/components/ApplicantLabel.tsx
+msgid "Без підпису"
+msgstr "Unsigned"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Без підпису"
+msgstr "Unsigned"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Без посади користувач не матиме доступу до розділів кабінету."
 msgstr "Without a position, the user won't have access to the cabinet's sections."
@@ -1282,6 +1412,10 @@ msgstr "No deadline"
 #: src/features/documents/components/SearchIndexPanel.tsx
 msgid "Без текстового шару"
 msgstr "Without a text layer"
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Без тематики"
+msgstr "No topic"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Без фото"
@@ -1336,6 +1470,11 @@ msgstr "You will not see it again"
 #: src/features/chats/components/Conversation.tsx
 msgid "Більше не працює в цій організації"
 msgstr "No longer works in this organization"
+
+#: src/features/documents/lib/stageConditions.ts
+msgctxt "stage-condition"
+msgid "більше ніж"
+msgstr "more than"
 
 #: src/features/contracts/components/ContractFilters.tsx
 #: src/features/documents/components/RegisterFilters.tsx
@@ -1453,6 +1592,16 @@ msgstr "The archive has no documents with this counterparty"
 msgid "В організації немає власного адміністратора: нею керують адміністратори всіх організацій."
 msgstr "The organization has no administrator of its own: the administrators of all organizations manage it."
 
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "В роботі"
+msgstr "In progress"
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgctxt "appeal-list"
+msgid "В роботі"
+msgstr "In progress"
+
 #: src/features/help/components/Manual.tsx
 msgid "Важливо"
 msgstr "Important"
@@ -1483,6 +1632,10 @@ msgstr "You were given an assignment"
 #: src/features/notifications/lib/display.ts
 msgid "Вам призначено звернення"
 msgstr "A request is assigned to you"
+
+#: src/features/notifications/lib/display.ts
+msgid "Вам призначено звернення громадянина"
+msgstr "A citizen's appeal was assigned to you"
 
 #: src/features/documents/lib/documentTypes.ts
 msgid "Варіант не може бути довшим за {maxLabelLength} символів."
@@ -1732,6 +1885,8 @@ msgstr "Version after this signature"
 msgid "Взяти до відома"
 msgstr "Note the damage"
 
+#: src/features/appeals/components/AssignDialog.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/documents/components/ResolutionDialog.tsx
 #: src/features/documents/components/ResolutionItem.tsx
 msgid "Взяти на контроль"
@@ -1851,10 +2006,14 @@ msgstr "Choose a longer time to see the documents with a later date."
 msgid "Виберіть завершені документи."
 msgstr "Choose completed documents."
 
+#: src/features/appeals/components/AssignDialog.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
 msgid "Виберіть підрозділ"
 msgstr "Choose a unit"
 
+#: src/features/appeals/components/AssignDialog.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
 msgid "Виберіть підрозділ."
 msgstr "Choose a unit."
@@ -1962,6 +2121,11 @@ msgctxt "audit-field"
 msgid "Вид документа"
 msgstr "Document type"
 
+#: src/features/documents/lib/stageConditions.ts
+msgctxt "stage-condition"
+msgid "Вид документа"
+msgstr "Document type"
+
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 msgid "Вид документа видалено"
 msgstr "Document type deleted"
@@ -1988,6 +2152,21 @@ msgstr "Document type changed"
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 msgid "Вид документа не знайдено"
 msgstr "Document type not found"
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Вид документів маршруту"
+msgstr "Document type of the route"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Вид документів маршруту"
+msgstr "Document type of the route"
+
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Вид звернення"
+msgstr "Kind of appeal"
 
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
@@ -2120,6 +2299,14 @@ msgstr "Delete the group “{name}”"
 msgid "Видалити групу?"
 msgstr "Delete the group?"
 
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
+msgid "Видалити день"
+msgstr "Delete the day"
+
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
+msgid "Видалити день {date}"
+msgstr "Delete the day {date}"
+
 #: src/features/chats/components/MessageList.tsx
 msgid "Видалити для всіх учасників"
 msgstr "Delete for all members"
@@ -2169,6 +2356,10 @@ msgstr "Delete route"
 msgid "Видалити маршрут?"
 msgstr "Delete the route?"
 
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Видалити можна лише тематику, якої не має жодне звернення: «{name}»."
+msgstr "Only a topic that no appeal has can be deleted: “{name}”."
+
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Видалити назавжди"
 msgstr "Delete permanently"
@@ -2176,6 +2367,10 @@ msgstr "Delete permanently"
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Видалити негайно"
 msgstr "Delete right away"
+
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
+msgid "Видалити неробочий день?"
+msgstr "Delete the non-working day?"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Видалити новину?"
@@ -2243,6 +2438,18 @@ msgstr "Also delete for the other person: {0}"
 #: src/features/chats/components/MessageList.tsx
 msgid "Видалити також у співрозмовника: {peerName}"
 msgstr "Also delete for the other person: {peerName}"
+
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Видалити тематику"
+msgstr "Delete the topic"
+
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Видалити тематику «{name}»"
+msgstr "Delete the topic “{name}”"
+
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Видалити тематику?"
+msgstr "Delete the topic?"
 
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Видалити тип"
@@ -2347,6 +2554,9 @@ msgstr "Sign out on all other devices?"
 msgid "Вийти на інших пристроях"
 msgstr "Sign out on other devices"
 
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/components/ExecutorField.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Виконавець"
@@ -2361,6 +2571,10 @@ msgstr "Assignee"
 msgctxt "audit-entity"
 msgid "Виконавець доручення"
 msgstr "Assignee of an assignment"
+
+#: src/features/appeals/components/AssignDialog.tsx
+msgid "Виконавець отримає сповіщення зі строком розгляду."
+msgstr "The assignee is notified of the deadline."
 
 #. placeholder {0}: message.body
 #: src/features/tickets/components/TicketThread.tsx
@@ -2406,6 +2620,11 @@ msgstr "Assignees changed"
 msgctxt "audit-field"
 msgid "Виконавця визначено"
 msgstr "Performer found"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Виконавця звернення призначено"
+msgstr "Appeal assigned"
 
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Виконавця знято"
@@ -2518,6 +2737,14 @@ msgstr "Remove"
 msgid "Вилучити з чату: {0}"
 msgstr "Remove from the chat: {0}"
 
+#: src/features/appeals/components/AppealActions.tsx
+msgid "Вилучити персональні дані"
+msgstr "Erase personal data"
+
+#: src/features/appeals/components/AppealActions.tsx
+msgid "Вилучити персональні дані?"
+msgstr "Erase the personal data?"
+
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Вилучити учасника з чату?"
 msgstr "Remove this member from the chat?"
@@ -2625,9 +2852,26 @@ msgstr "Found"
 msgid "Від"
 msgstr "From"
 
+#: src/features/appeals/components/DuplicateNotice.tsx
+msgid "від {day}, стан: {state}"
+msgstr "of {day}, state: {state}"
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Від дати"
+msgstr "From"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Від іншого органу"
+msgstr "From another body"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Від чийого імені документ. Його керівництво бачитиме документ, але рішення щодо нього ухвалюватимуть лише додані учасники маршруту."
 msgstr "On whose behalf the document is. Its management will see the document, but only the participants added to the route will decide on it."
+
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Від чого залежить етап"
+msgstr "What the stage depends on"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -2688,6 +2932,10 @@ msgstr "Revoked"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Відкликати"
 msgstr "Withdraw"
+
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Відкликати акт про анулювання?"
+msgstr "Withdraw the act of annulment?"
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Відкликати документ?"
@@ -2769,6 +3017,10 @@ msgstr "Open the document"
 #: src/features/documents/components/ImportItemCard.tsx
 msgid "Відкрити документ № {number}"
 msgstr "Open document No. {number}"
+
+#: src/features/documents/components/AnnulmentNotes.tsx
+msgid "Відкрити документ, якого стосується акт"
+msgstr "Open the document the act is about"
 
 #: src/features/documents/components/DuplicateWarning.tsx
 msgid "Відкрити його може той, хто має до нього доступ."
@@ -2855,6 +3107,11 @@ msgstr "Refuse to sign"
 msgid "Відмовитися від підпису?"
 msgstr "Refuse to sign?"
 
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Відмовлено"
+msgstr "Refused"
+
 #: src/features/documents/components/DocumentHistory.tsx
 msgctxt "document-history"
 msgid "Відмовлено"
@@ -2887,6 +3144,7 @@ msgid "Відомостей про копії ще немає."
 msgstr "Nothing is known about backups yet."
 
 #: src/features/admin/pages/OrganizationPage.tsx
+#: src/features/appeals/components/AppealFacts.tsx
 #: src/features/casefiles/pages/CaseFilePage.tsx
 #: src/features/casefiles/pages/DestructionActPage.tsx
 #: src/features/counterparties/pages/CounterpartyPage.tsx
@@ -2939,10 +3197,19 @@ msgstr "Person responsible"
 msgid "Відповідальна особа: {personName}"
 msgstr "Person responsible: {personName}"
 
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/components/AssignDialog.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
 #: src/shared/contracts/ContractCard.tsx
 #: src/shared/contracts/ContractTermsFields.tsx
 msgid "Відповідальний підрозділ"
 msgstr "Unit responsible"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Відповідальний підрозділ"
+msgstr "Responsible unit"
 
 #: src/shared/contracts/contractTerms.ts
 msgctxt "contract"
@@ -2984,6 +3251,10 @@ msgctxt "help"
 msgid "Відповіді, статуси та закриття"
 msgstr "Replies, statuses and closing"
 
+#: src/features/appeals/components/AppealDocuments.tsx
+msgid "Відповідь"
+msgstr "Answer"
+
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Відповідь автору звернення…"
 msgstr "Reply to the author of the request…"
@@ -3005,6 +3276,11 @@ msgstr "Answer to an incoming document"
 msgid "Відповідь на документ:"
 msgstr "Answer to the document:"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Відповідь на звернення підписано"
+msgstr "Answer to the appeal signed"
+
 #: src/features/news/components/Discussion.tsx
 msgid "Відповідь на коментар"
 msgstr "Reply to the comment"
@@ -3013,10 +3289,40 @@ msgstr "Reply to the comment"
 msgid "відповідь на коментар: {parentName}"
 msgstr "in reply to: {parentName}"
 
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Відповідь надано"
+msgstr "Answered"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Відповідь надано"
+msgstr "Answered"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Відповідь підписано"
+msgstr "Answer signed"
+
+#: src/features/appeals/components/DeadlinePreview.tsx
+msgid "Відповідь потрібно дати до {day}"
+msgstr "The answer is due by {day}"
+
 #: src/shared/i18n/display.ts
 msgctxt "document-link"
 msgid "Відповідь у документі"
 msgstr "Answered in"
+
+#: src/features/appeals/components/CloseDialog.tsx
+msgid "Відповідь уже підписано. Залишилося вказати підсумок розгляду."
+msgstr "The answer is signed. Only the outcome is left to enter."
+
+#: src/features/appeals/pages/AppealReportPage.tsx
+msgid "Відповіли вчасно"
+msgstr "Answered in time"
+
+#: src/features/appeals/pages/AppealReportPage.tsx
+msgid "Відповіли із запізненням"
+msgstr "Answered late"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Відповісти"
@@ -3171,6 +3477,18 @@ msgstr "Enter 1 to 120 months."
 msgid "Вкажіть від 1 до 365 днів."
 msgstr "Enter 1 to 365 days."
 
+#: src/features/appeals/components/CloseDialog.tsx
+msgid "Вкажіть день відповіді."
+msgstr "Enter the day of the answer."
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Вкажіть день надходження: не пізніше сьогодні й не раніше, ніж рік тому."
+msgstr "Enter the day of receipt: no later than today and no earlier than a year ago."
+
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Вкажіть день пересилання."
+msgstr "Enter the day of forwarding."
+
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/LoginPage.tsx
@@ -3193,6 +3511,10 @@ msgstr "Enter the client identifier."
 #: src/features/admin/pages/SignInProvidersPage.tsx
 msgid "Вкажіть її в налаштуваннях провайдера (redirect URI). Вона одна для всіх провайдерів."
 msgstr "Enter it in the provider's settings (redirect URI). It is the same for every provider."
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Вкажіть ім'я заявника або позначте, що звернення без підпису."
+msgstr "Enter the applicant's name or mark the appeal as unsigned."
 
 #: src/features/counterparties/lib/counterparties.ts
 msgid "Вкажіть ім'я контактної особи."
@@ -3260,6 +3582,10 @@ msgstr "Enter a field name."
 msgid "Вкажіть назву ролі."
 msgstr "Enter the role name."
 
+#: src/features/appeals/components/TopicDialog.tsx
+msgid "Вкажіть назву тематики."
+msgstr "Enter the name of the topic."
+
 #: src/features/admin/components/SignInProviderDialog.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
@@ -3322,10 +3648,16 @@ msgstr "Enter the reason for the termination."
 msgid "Вкажіть причину: її побачать виконавці."
 msgstr "Give the reason: the assignees will see it."
 
+#: src/features/documents/components/AnnulDocument.tsx
+msgid "Вкажіть причину: її побачать сторони."
+msgstr "Enter the reason: the parties will see it."
+
 #: src/features/documents/components/MoveDeadline.tsx
 msgid "Вкажіть причину: її побачать учасники."
 msgstr "Give the reason: the participants will see it."
 
+#: src/features/appeals/components/ExtendDialog.tsx
+#: src/features/appeals/components/ReopenDialog.tsx
 #: src/features/casefiles/components/ReasonDialog.tsx
 #: src/features/documents/components/HoldDocumentDialog.tsx
 msgid "Вкажіть причину."
@@ -3368,9 +3700,17 @@ msgstr "Enter the amount as a number, for example 12 500.50."
 msgid "Вкажіть суму числом."
 msgstr "Enter the amount as a number."
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Вкажіть тему звернення."
+msgstr "Enter the subject of the appeal."
+
 #: src/features/tickets/pages/NewTicketPage.tsx
 msgid "Вкажіть тему."
 msgstr "Enter the subject."
+
+#: src/features/appeals/components/TopicDialog.tsx
+msgid "Вкажіть ціле число від 0 до {maxSortOrder}."
+msgstr "Enter a whole number from 0 to {maxSortOrder}."
 
 #: src/features/documents/lib/registration.ts
 msgid "Вкажіть ціле число від 0 до 100 000."
@@ -3385,12 +3725,17 @@ msgstr "Enter a whole number from 1 to {most}."
 msgid "Вкажіть ціле число."
 msgstr "Enter a whole number."
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Вкажіть час: строк термінового запиту рахується в годинах."
+msgstr "Enter the time: the deadline of an urgent request is counted in hours."
+
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 #: src/features/documents/pages/JournalEditorPage.tsx
 msgid "Вкажіть число від 0 до 10 000."
 msgstr "Enter a number from 0 to 10,000."
 
 #: src/features/documents/lib/documentFields.ts
+#: src/features/documents/lib/stageConditions.ts
 msgid "Вкажіть число, наприклад 1250,50."
 msgstr "Enter a number, for example 1250.50."
 
@@ -3404,6 +3749,22 @@ msgstr "Enter a number."
 #: src/features/documents/lib/registration.ts
 msgid "Вкажіть, від кого надійшов документ."
 msgstr "Enter who the document came from."
+
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Вкажіть, коли повідомили заявника."
+msgstr "Enter when the applicant was told."
+
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Вкажіть, кому переслано звернення."
+msgstr "Enter whom the appeal was forwarded to."
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Вкажіть, хто переслав звернення."
+msgstr "Enter who forwarded the appeal."
+
+#: src/features/appeals/components/NonWorkingDayDialog.tsx
+msgid "Вкажіть, чому день неробочий."
+msgstr "Enter why the day is non-working."
 
 #: src/features/documents/components/ResolutionReasonDialog.tsx
 msgid "Вкажіть, що потрібно доробити."
@@ -3719,6 +4080,8 @@ msgstr "Signed in within the last 30 days"
 msgid "Входів не було"
 msgstr "Never signed in"
 
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealReportPage.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx
 msgid "Вчасно"
 msgstr "In time"
@@ -3874,9 +4237,21 @@ msgctxt "audit-entity"
 msgid "Дані автентифікатора"
 msgstr "Authenticator data"
 
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Дані вилучено"
+msgstr "Data erased"
+
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Дані для перевірки"
 msgstr "Validation data"
+
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Дані заявника бачать лише ті, хто працює зі зверненням, і відповідальний підрозділ."
+msgstr "Only those who work on the appeal and the responsible unit see the applicant's data."
+
+#: src/features/appeals/components/ApplicantLabel.tsx
+msgid "Дані заявника приховано"
+msgstr "Applicant's data is hidden"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -4008,25 +4383,66 @@ msgctxt "help"
 msgid "Де шукати новини та як відкрити фото на весь екран."
 msgstr "Where to find news and how to open photos full screen."
 
+#: src/features/appeals/components/NonWorkingDayDialog.tsx
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
+msgid "День"
+msgstr "Day"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "День"
+msgstr "Day"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "День виконання"
 msgstr "Day of execution"
+
+#: src/features/appeals/components/CloseDialog.tsx
+msgid "День відповіді"
+msgstr "Day of the answer"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "День відповіді"
+msgstr "Day of the answer"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "День завершення договору"
 msgstr "Day the contract ended"
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "День надходження"
+msgstr "Day of receipt"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "День надходження"
+msgstr "Day of receipt"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "День останнього листа"
 msgstr "Day of the last e-mail"
 
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "День пересилання"
+msgstr "Day of forwarding"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "День пересилання"
+msgstr "Day of forwarding"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Дерево організацій і підрозділів"
 msgstr "Tree of organizations and units"
+
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Деякі етапи маршруту є лише для документів, що відповідають умовам: {rules}. Інакше етап буде пропущено. Чи буде етап у маршруті, видно під час редагування документа."
+msgstr "Some stages of the route are only for documents that meet the conditions: {rules}. Otherwise the stage is skipped. Whether a stage will be on the route is shown when you edit the document."
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -4083,6 +4499,9 @@ msgid "Діє за (заміщення)"
 msgstr "Acts for (substitution)"
 
 #: src/features/admin/pages/BackupsPage.tsx
+#: src/features/appeals/components/AppealActions.tsx
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
 #: src/features/casefiles/pages/LongTermPage.tsx
 #: src/features/documents/components/DocumentSignatures.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
@@ -4136,6 +4555,10 @@ msgstr "This action affects security, so the cabinet asks for the second factor.
 msgctxt "audit-field"
 msgid "Діяв заступник"
 msgstr "Acted as a substitute"
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Для будь-якого виду"
+msgstr "For any type"
 
 #: src/features/auth/components/SsoRefusal.tsx
 msgid "Для Вашої адреси немає облікового запису в КОД. Його створює адміністратор Вашої організації."
@@ -4241,6 +4664,10 @@ msgstr "For information"
 msgid "До всіх коментарів"
 msgstr "Back to all comments"
 
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "До дати"
+msgstr "To"
+
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 msgid "До десяти документів, які найдовше стоять на своєму етапі."
 msgstr "Up to ten documents that have been on their stage the longest."
@@ -4276,6 +4703,10 @@ msgstr "No documents can be added to a closed case, and its details do not chang
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "До звернень"
 msgstr "Back to requests"
+
+#: src/features/appeals/components/AppealMissing.tsx
+msgid "До звернень громадян"
+msgstr "To the citizens' appeals"
 
 #: src/features/documents/pages/ImportDocumentsPage.tsx
 msgid "До імпортованих документів"
@@ -4396,6 +4827,11 @@ msgstr "Help"
 msgctxt "help"
 msgid "Довідник контрагентів"
 msgstr "Directory of counterparties"
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
+msgid "Довідники для звернень громадян"
+msgstr "Lists for citizens' appeals"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -4519,6 +4955,10 @@ msgstr "Add the fields authors will fill in for documents of this type: counterp
 msgid "Додайте працівників на сторінці користувачів організації."
 msgstr "Add employees on the organization's users page."
 
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Додайте тематики, з якими до організації звертаються найчастіше."
+msgstr "Add the topics people write to the organization about most often."
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Додайте тих, хто має погодити чи підписати документ, ознайомитися з ним або отримати копію. Наступний етап відкривається, коли завершено попередній."
 msgstr "Add those who are to approve or sign the document, acknowledge it or get a copy. The next stage opens when the one before it is complete."
@@ -4581,6 +5021,11 @@ msgstr "Added {added} · Last sign-in {used}"
 msgid "Додано {added} · Ще не використовувався"
 msgstr "Added {added} · Not used yet"
 
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Додано документ"
+msgstr "Document added"
+
 #. placeholder {0}: route.name
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Додано маршрут за замовчуванням: {0}"
@@ -4620,6 +5065,10 @@ msgstr "Added: {names}"
 msgid "Додати"
 msgstr "Add"
 
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
+msgid "Додати день"
+msgstr "Add a day"
+
 #: src/features/documents/components/InviteSigner.tsx
 msgid "Додати до маршруту"
 msgstr "Add to the route"
@@ -4628,6 +5077,19 @@ msgstr "Add to the route"
 #: src/features/documents/components/StagedAnnexes.tsx
 msgid "Додати додатки"
 msgstr "Add annexes"
+
+#: src/features/appeals/components/AppealDocuments.tsx
+#: src/features/appeals/components/LinkDocumentDialog.tsx
+msgid "Додати документ"
+msgstr "Add a document"
+
+#: src/features/appeals/components/LinkDocumentDialog.tsx
+msgid "Додати документ до звернення"
+msgstr "Add a document to the appeal"
+
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Додати значення"
+msgstr "Add a value"
 
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Додати ключ доступу"
@@ -4677,6 +5139,10 @@ msgstr "Add a provider"
 #: src/features/documents/components/TagsField.tsx
 msgid "Додати тег"
 msgstr "Add tag"
+
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Додати умову до етапу {number}"
+msgstr "Add a condition to stage {number}"
 
 #: src/features/documents/components/RouteField.tsx
 msgid "Додати учасника до етапу {number}"
@@ -4860,6 +5326,7 @@ msgctxt "case-file"
 msgid "Доки не мине потреба"
 msgstr "Until no longer needed"
 
+#: src/features/appeals/components/LinkDocumentDialog.tsx
 #: src/features/casefiles/components/CaseInventory.tsx
 #: src/features/casefiles/pages/LongTermPage.tsx
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
@@ -4891,6 +5358,27 @@ msgstr "Document {number}"
 msgid "Документ № {number}"
 msgstr "Document No. {number}"
 
+#: src/features/documents/components/PaperPage.tsx
+#: src/features/notifications/lib/display.ts
+msgid "Документ анульовано"
+msgstr "Document annulled"
+
+#: src/features/documents/components/AnnulmentNotes.tsx
+#: src/features/documents/lib/verification.ts
+#: src/features/integrations/lib/display.ts
+msgid "Документ анульовано за згодою сторін"
+msgstr "Document annulled by agreement of the parties"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Документ анульовано за згодою сторін"
+msgstr "Document annulled by agreement of the parties"
+
+#: src/features/documents/components/DocumentHistory.tsx
+msgctxt "document-history"
+msgid "Документ анульовано за згодою сторін"
+msgstr "Document annulled by agreement of the parties"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Документ архівовано"
@@ -4900,9 +5388,17 @@ msgstr "Document archived"
 msgid "Документ без номера"
 msgstr "Document without a number"
 
+#: src/features/documents/lib/verification.ts
+msgid "Документ більше не чинний. Підписи, накладені на нього раніше, цього не змінюють."
+msgstr "The document is no longer in force. The signatures made on it earlier do not change that."
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Документ в архіві. Знайти й повернути його можна на вкладці «Архів»."
 msgstr "The document is archived. You can find and restore it on the “Archive” tab."
+
+#: src/features/appeals/components/AppealDocuments.tsx
+msgid "Документ Вам недоступний"
+msgstr "You cannot open this document"
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Документ видалено"
@@ -4938,10 +5434,23 @@ msgstr "Document rejected"
 msgid "Документ відхилено, або автор забрав його, щоб виправити."
 msgstr "The document was refused, or its author took it back to correct it."
 
+#: src/features/documents/components/AnnulmentNotes.tsx
+msgid "Документ втратить чинність, щойно згоду дадуть усі сторони."
+msgstr "The document will cease to be in force as soon as all parties agree."
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
 msgid "Документ до звіту"
 msgstr "Document of a report"
+
+#: src/features/appeals/components/LinkDocumentDialog.tsx
+msgid "Документ додано до звернення"
+msgstr "Document added to the appeal"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Документ додано до звернення"
+msgstr "Document added to the appeal"
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Документ з усіма підписами"
@@ -4950,6 +5459,10 @@ msgstr "Document with all signatures"
 #: src/features/documents/pages/AcquaintanceSheetPage.tsx
 msgid "Документ завершено"
 msgstr "Document completed"
+
+#: src/features/documents/components/AnnulmentNotes.tsx
+msgid "Документ залишається чинним, доки згоду не дадуть усі сторони."
+msgstr "The document stays in force until all parties agree."
 
 #: src/features/external/components/InvitedDocument.tsx
 msgid "Документ зараз не очікує Вашого підпису"
@@ -4988,6 +5501,11 @@ msgstr "The document was saved as a draft but not sent. {reason}"
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Документ збережено, але умови договору — ні. {reason}"
 msgstr "The document was saved, but the contract terms were not. {reason}"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Документ звернення громадянина"
+msgstr "Document of a citizen's appeal"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -5208,6 +5726,20 @@ msgstr "Document put into a case"
 msgid "Документ покладено до справи {index}"
 msgstr "The document has been put into case {index}"
 
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Документ прибрано"
+msgstr "Document removed"
+
+#: src/features/appeals/components/AppealDocuments.tsx
+msgid "Документ прибрано зі звернення"
+msgstr "Document removed from the appeal"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Документ прибрано зі звернення"
+msgstr "Document removed from the appeal"
+
 #: src/features/documents/pages/ReassignDocumentsPage.tsx
 msgid "Документ саме підписують"
 msgstr "The document is being signed right now"
@@ -5276,6 +5808,29 @@ msgstr "The document is still being signed"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
+msgid "Документ-відповідь"
+msgstr "Answer document"
+
+#: src/features/appeals/components/LinkDocumentDialog.tsx
+msgid "Документ-відповідь обрано"
+msgstr "Answer document chosen"
+
+#: src/features/appeals/components/AppealDocuments.tsx
+msgid "Документ-відповідь прибрано"
+msgstr "Answer document removed"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Документ-відповідь прибрано"
+msgstr "Answer document removed"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Документ-відповідь прибрано зі звернення"
+msgstr "Answer document removed from the appeal"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Документ, з якого зроблено зв'язок"
 msgstr "Document the link was made from"
 
@@ -5284,6 +5839,15 @@ msgctxt "help"
 msgid "Документ, набраний у кабінеті"
 msgstr "A document written in the cabinet"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Документ, який анулює акт"
+msgstr "Document the act annuls"
+
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Документ, якого стосується акт, залишиться чинним. Щоб анулювати його, анулювання доведеться розпочати знову."
+msgstr "The document the act is about stays in force. To annul it, you will have to start the annulment again."
+
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Документ: перед підписом його контрольна сума має збігтися із зареєстрованою."
 msgstr "The document: before signing, its checksum must match the registered one."
@@ -5291,6 +5855,10 @@ msgstr "The document: before signing, its checksum must match the registered one
 #: src/features/documents/components/DocumentRegistration.tsx
 msgid "Документа ще немає в журналах реєстрації."
 msgstr "The document is not in the registration journals yet."
+
+#: src/features/appeals/components/AppealDocuments.tsx
+msgid "Документа-відповіді немає."
+msgstr "There is no answer document."
 
 #: src/app/layout/navigation.ts
 #: src/features/admin/pages/OrganizationPage.tsx
@@ -5356,6 +5924,10 @@ msgstr "The documents stay, and the cases can be added to a new act. Everyone wh
 #: src/features/casefiles/pages/DestructionActPage.tsx
 msgid "Документи залишаться, а справи можна буде внести до нового акта. Сам акт збережеться як скасований."
 msgstr "The documents stay, and the cases can be added to a new act. The act itself is kept as cancelled."
+
+#: src/features/appeals/components/AppealDocuments.tsx
+msgid "Документи звернення"
+msgstr "Documents of the appeal"
 
 #: src/features/casefiles/pages/DestructionActsPage.tsx
 msgid "Документи знищують лише за актом, який склала одна людина, а погодили дві інші."
@@ -5444,12 +6016,17 @@ msgstr "Documents to sign: {count}. Each gets a signature of its own in the form
 msgid "Документів із цим контрагентом немає"
 msgstr "No documents with this counterparty"
 
+#: src/features/appeals/components/LinkDocumentDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 #: src/features/documents/components/AnsweredDocumentField.tsx
 #: src/features/documents/components/ResolutionReportDialog.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Документів не знайдено"
 msgstr "No documents found"
+
+#: src/features/appeals/components/AppealDocuments.tsx
+msgid "Документів ще не додано."
+msgstr "No documents added yet."
 
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Документів ще немає"
@@ -5496,6 +6073,11 @@ msgstr "E-mail domains"
 msgctxt "audit-field"
 msgid "Допущено"
 msgstr "Admitted"
+
+#: src/features/documents/lib/stageConditions.ts
+msgctxt "stage-condition"
+msgid "дорівнює"
+msgstr "equals"
 
 #: src/app/layout/navigation.ts
 #: src/features/documents/pages/ResolutionsPage.tsx
@@ -5627,6 +6209,10 @@ msgstr "Access and permissions"
 msgid "Доступ обмежено"
 msgstr "Access restricted"
 
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Дотримання строку"
+msgstr "Deadline met"
+
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Дочекайтеся, поки завантажаться фото."
 msgstr "Wait until the photos are uploaded."
@@ -5671,6 +6257,7 @@ msgstr "Export"
 msgid "Експорт {0}"
 msgstr "Export {0}"
 
+#: src/features/appeals/pages/AppealReportPage.tsx
 #: src/features/contracts/components/ContractExport.tsx
 #: src/features/documents/components/AcquaintanceTools.tsx
 #: src/features/documents/components/JournalExport.tsx
@@ -5693,6 +6280,7 @@ msgid "Експорт документів розпочато. Файл зава
 msgstr "The export of documents has started. The file downloads as soon as it is ready."
 
 #: src/features/admin/components/UserExportButtons.tsx
+#: src/features/appeals/pages/AppealReportPage.tsx
 #: src/features/contracts/components/ContractExport.tsx
 #: src/features/documents/components/AcquaintanceTools.tsx
 #: src/features/documents/components/JournalExport.tsx
@@ -5726,6 +6314,8 @@ msgstr "The organization's electronic seal"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/admin/pages/UsersImportPage.tsx
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/LoginPage.tsx
 #: src/features/counterparties/components/ContactsField.tsx
@@ -5750,6 +6340,11 @@ msgstr "E-mail"
 msgid "Електронна пошта (логін)"
 msgstr "Email (sign-in name)"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Електронна пошта заявника"
+msgstr "Applicant's email"
+
 #: src/features/auth/components/AuthLayout.tsx
 msgid "Електронний документообіг для будь-якої організації: структура, маршрути підписання та електронний підпис."
 msgstr "Electronic document management for any organization: structure, signing routes and electronic signatures."
@@ -5761,6 +6356,11 @@ msgstr "Electronic signature"
 #: src/features/documents/components/DocumentSignatures.tsx
 msgid "Електронні підписи, накладені на документ"
 msgstr "Electronic signatures on the document"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Електронною поштою"
+msgstr "By e-mail"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -5777,9 +6377,33 @@ msgstr "Stage {from} is now stage {to}"
 msgid "Етап {number}"
 msgstr "Stage {number}"
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "етап {number} ({names}), бо він лише для документів, де {rules}"
+msgstr "stage {number} ({names}), because it is only for documents where {rules}"
+
+#: src/features/documents/components/StageConditionState.tsx
+msgid "Етап буде в маршруті"
+msgstr "The stage will be on the route"
+
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Етап буде в маршруті, лише якщо документ відповідає всім умовам."
+msgstr "The stage is on the route only if the document meets all the conditions."
+
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Етап буде в маршруті, лише якщо документ відповідає умові."
+msgstr "The stage is on the route only if the document meets the condition."
+
+#: src/features/documents/components/StageConditionState.tsx
+msgid "Етап буде пропущено"
+msgstr "The stage will be skipped"
+
 #: src/features/notifications/lib/display.ts
 msgid "Етап документа нікому виконати"
 msgstr "Nobody can complete a stage of a document"
+
+#: src/features/documents/components/SigningRoute.tsx
+msgid "Етап з умовою: {rules}"
+msgstr "Conditional stage: {rules}"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -5789,6 +6413,11 @@ msgstr "Stage of the route"
 #: src/features/documents/pages/SignerGroupsPage.tsx
 msgid "Етап маршруту можна адресувати групі: документ отримають усі її учасники, а діє будь-хто один."
 msgstr "A stage of a route can be addressed to a group: everyone in it gets the document, and any one of them acts."
+
+#: src/features/documents/components/DocumentHistory.tsx
+msgctxt "document-history"
+msgid "Етап пропущено"
+msgstr "Stage skipped"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -5929,6 +6558,11 @@ msgstr "Delivery log of “{name}”"
 #: src/features/documents/pages/JournalEditorPage.tsx
 msgid "Журнал збережено"
 msgstr "Journal saved"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Журнал звернень громадян"
+msgstr "Journal of citizens' appeals"
 
 #: src/features/documents/pages/JournalEditorPage.tsx
 msgid "Журнал має записи або його обрано для виду документа, тому видалити його не можна. Зробіть його неактивним, якщо він більше не потрібен."
@@ -6106,6 +6740,10 @@ msgstr "By Ukrainian law a signature made with a file key is an advanced electro
 msgid "За замовчуванням"
 msgstr "Default"
 
+#: src/features/documents/components/PaperPage.tsx
+msgid "За згодою сторін він не чинний з {moment}."
+msgstr "By agreement of the parties it is not in force since {moment}."
+
 #: src/features/profile/components/NotificationSettingsCard.tsx
 msgid "За київським часом. Зведення — один лист на день із непрочитаними сповіщеннями; якщо нових немає, лист не надходить."
 msgstr "Kyiv time. The digest is one e-mail a day with the unread notifications; when there are no new ones, no e-mail comes."
@@ -6128,6 +6766,10 @@ msgstr "Align left"
 #: src/features/documents/pages/ControlBoardPage.tsx
 msgid "За людьми"
 msgstr "By person"
+
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "За ними групують звернення громадян у реєстрі та звіті."
+msgstr "Citizens' appeals are grouped by them in the register and the report."
 
 #: src/features/documents/pages/ReassignDocumentsPage.tsx
 msgid "За один раз буде змінено щонайбільше {maxReassigned} документів. Ті, де заміна неможлива, залишаться без змін."
@@ -6176,9 +6818,17 @@ msgstr "by file type"
 msgid "За типом файлу"
 msgstr "By file type"
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "За умовами маршруту буде пропущено: {list}."
+msgstr "By the route's conditions these will be skipped: {list}."
+
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 msgid "За цей період документів не завершено"
 msgstr "No documents finished in this period"
+
+#: src/features/appeals/pages/AppealReportPage.tsx
+msgid "За цей період звернень не було"
+msgstr "No appeals in this period"
 
 #: src/features/documents/components/DocumentTextEditor.tsx
 #: src/features/news/components/RichTextEditor.tsx
@@ -6442,6 +7092,10 @@ msgstr "End the sign-in “{device}”?"
 msgid "Завершити роботу із запрошенням"
 msgstr "Finish with this invitation"
 
+#: src/features/documents/components/StageConditionState.tsx
+msgid "Завжди включати"
+msgstr "Always include"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Загальний розмір"
@@ -6481,6 +7135,11 @@ msgstr "Title or summary"
 msgid "Заголовок не може бути довшим за 200 символів."
 msgstr "The title cannot be longer than 200 characters."
 
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Задоволено"
+msgstr "Satisfied"
+
 #: src/shared/signing/TaxNumberStatus.tsx
 msgid "закінчується на {lastDigits}"
 msgstr "ends in {lastDigits}"
@@ -6515,9 +7174,20 @@ msgstr "Close"
 msgid "Закрити звернення"
 msgstr "Close request"
 
+#: src/features/appeals/components/AppealActions.tsx
+#: src/features/appeals/components/CloseDialog.tsx
+msgctxt "appeal"
+msgid "Закрити звернення"
+msgstr "Close the appeal"
+
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Закрити звернення?"
 msgstr "Close the request?"
+
+#: src/features/appeals/components/CloseDialog.tsx
+msgctxt "appeal"
+msgid "Закрити звернення?"
+msgstr "Close the appeal?"
 
 #: src/app/layout/AppShell.tsx
 msgid "Закрити меню"
@@ -6539,8 +7209,14 @@ msgstr "Close the case"
 msgid "Закрити справу?"
 msgstr "Close the case?"
 
+#: src/features/appeals/components/AppealFacts.tsx
 #: src/features/casefiles/pages/CaseFilePage.tsx
 #: src/features/documents/components/RoundBadges.tsx
+msgid "Закрито"
+msgstr "Closed"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
 msgid "Закрито"
 msgstr "Closed"
 
@@ -6563,6 +7239,10 @@ msgstr "Pinned"
 msgctxt "audit-field"
 msgid "Закріплено"
 msgstr "Pinned"
+
+#: src/features/documents/components/StageConditionState.tsx
+msgid "Залежить від даних документа"
+msgstr "Depends on the document's data"
 
 #: src/features/documents/pages/ReassignDocumentsPage.tsx
 msgid "Залишено без змін: {skipped}. Причину вказано біля кожного документа."
@@ -6670,6 +7350,10 @@ msgstr "Record"
 msgid "Записати відсутність"
 msgstr "Record an absence"
 
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Записати пересилання"
+msgstr "Record the forwarding"
+
 #: src/features/documents/pages/JournalsAdminPage.tsx
 #: src/features/documents/pages/RegistrationJournalsPage.tsx
 msgid "Записів"
@@ -6692,6 +7376,11 @@ msgstr "Entries: {0}"
 msgctxt "backup"
 msgid "Запит адміністратора"
 msgstr "Administrator's request"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Запит на інформацію"
+msgstr "Information request"
 
 #: src/shared/i18n/display.ts
 msgid "Запитання"
@@ -6801,9 +7490,15 @@ msgstr "Cannot take part in the route now: {missingNames}. They will not be on t
 msgid "Зараз не можуть взяти участь у маршруті: {names}. За потреби додайте замість них інших людей."
 msgstr "Cannot take part in the route now: {names}. Add other people in their place if needed."
 
+#: src/features/appeals/components/AppealFacts.tsx
 #: src/features/casefiles/components/CaseInventory.tsx
 #: src/features/documents/components/DocumentRegistration.tsx
 #: src/features/documents/pages/JournalBookPage.tsx
+msgid "Зареєстровано"
+msgstr "Registered"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
 msgid "Зареєстровано"
 msgstr "Registered"
 
@@ -6812,10 +7507,12 @@ msgctxt "document-history"
 msgid "Зареєстровано в журналі"
 msgstr "Registered in a journal"
 
+#: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/documents/pages/JournalBookPage.tsx
 msgid "Зареєстровано від"
 msgstr "Registered from"
 
+#: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/documents/pages/JournalBookPage.tsx
 msgid "Зареєстровано до"
 msgstr "Registered to"
@@ -6834,6 +7531,11 @@ msgstr "Register an incoming document"
 #: src/features/documents/components/RegistrationDialog.tsx
 msgid "Зареєструвати документ?"
 msgstr "Register the document?"
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Зареєструвати звернення"
+msgstr "Register an appeal"
 
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Засвідчує, кому належить ключ, хто його видав і до якої дати він чинний. Зазвичай діє 1–2 роки."
@@ -6877,6 +7579,29 @@ msgstr "Waiting for your turn"
 msgctxt "audit-field"
 msgid "Зашифрований код перевірки"
 msgstr "Encrypted verification code"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Заява"
+msgstr "Statement"
+
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Заявник"
+msgstr "Applicant"
+
+#: src/features/appeals/components/ApplicantLabel.tsx
+msgid "Заявник (дані вилучено)"
+msgstr "Applicant (data erased)"
+
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Заявника повідомлено"
+msgstr "Applicant told on"
+
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Заявника повідомлено про продовження"
+msgstr "Applicant told of the extension"
 
 #: src/features/documents/components/AcquaintanceSigningDialog.tsx
 #: src/features/external/components/Identification.tsx
@@ -6922,6 +7647,10 @@ msgstr "Save anyway"
 #: src/features/documents/components/SignerGroupDialog.tsx
 msgid "Зберегти групу"
 msgstr "Save group"
+
+#: src/features/appeals/components/NonWorkingDayDialog.tsx
+msgid "Зберегти день"
+msgstr "Save the day"
 
 #: src/features/documents/components/AnnexDialog.tsx
 msgid "Зберегти додаток"
@@ -6971,6 +7700,10 @@ msgstr "Save password"
 msgid "Зберегти після перевірки сервером"
 msgstr "Keep after the server's check"
 
+#: src/features/appeals/components/AssignDialog.tsx
+msgid "Зберегти призначення"
+msgstr "Save the assignment"
+
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
 msgid "Зберегти справу"
 msgstr "Save the case"
@@ -6979,6 +7712,10 @@ msgstr "Save the case"
 #: src/features/documents/components/ResolutionDueDialog.tsx
 msgid "Зберегти строк"
 msgstr "Save deadline"
+
+#: src/features/appeals/components/TopicDialog.tsx
+msgid "Зберегти тематику"
+msgstr "Save the topic"
 
 #: src/shared/contracts/ContractTermsDialog.tsx
 msgid "Зберегти умови"
@@ -7152,6 +7889,12 @@ msgstr "Link removed"
 msgid "Звернення"
 msgstr "Requests"
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
+msgctxt "appeal"
+msgid "Звернення"
+msgstr "Appeal"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
 msgid "Звернення"
@@ -7162,6 +7905,54 @@ msgctxt "audit-field"
 msgid "Звернення"
 msgstr "Request"
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Звернення без підпису"
+msgstr "Unsigned appeal"
+
+#: src/features/appeals/components/AssignDialog.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Звернення буде у списку «На контролі»."
+msgstr "The appeal will be in the “Under control” list."
+
+#: src/app/layout/navigation.ts
+#: src/features/appeals/components/AppealMissing.tsx
+#: src/features/appeals/pages/AppealPage.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+#: src/features/appeals/pages/AppealReportPage.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
+#: src/shared/i18n/display.ts
+msgid "Звернення громадян"
+msgstr "Citizens' appeals"
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
+msgid "Звернення громадян"
+msgstr "Citizens' appeals"
+
+#: src/features/appeals/components/AppealMissing.tsx
+msgid "Звернення громадянина"
+msgstr "Citizen's appeal"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Звернення громадянина"
+msgstr "Citizen's appeal"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Звернення громадянина"
+msgstr "Citizen's appeal"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Звернення громадянина закрито"
+msgstr "Citizen's appeal closed"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Звернення громадянина зареєстровано"
+msgstr "Citizen's appeal registered"
+
 #: src/features/tickets/pages/TicketPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 #: src/shared/i18n/display.ts
@@ -7169,13 +7960,36 @@ msgstr "Request"
 msgid "Звернення до підтримки"
 msgstr "Support requests"
 
+#: src/features/appeals/components/CloseDialog.tsx
+msgid "Звернення закриється без документа-відповіді, тому вкажіть, коли та як відповіли заявнику."
+msgstr "The appeal will be closed without an answer document, so enter when and how the applicant was answered."
+
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Звернення закрито"
 msgstr "Request closed"
 
+#: src/features/appeals/components/CloseDialog.tsx
+msgctxt "appeal"
+msgid "Звернення закрито"
+msgstr "Appeal closed"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Звернення закрито"
+msgstr "Appeal closed"
+
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Звернення закрито: відповісти на нього не можна. Якщо питання лишилося, створіть нове звернення."
 msgstr "The request is closed, so you cannot reply to it. If the question remains, create a new request."
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Звернення зареєстровано"
+msgstr "Appeal registered"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Звернення зареєстровано"
+msgstr "Appeal registered"
 
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Звернення користувачів"
@@ -7189,18 +8003,58 @@ msgstr "Request sent"
 msgid "Звернення не знайдено"
 msgstr "Request not found"
 
+#: src/features/appeals/components/AppealMissing.tsx
+msgctxt "appeal"
+msgid "Звернення не знайдено"
+msgstr "Appeal not found"
+
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Звернення не існує або у Вас немає до нього доступу."
 msgstr "The request doesn't exist or you don't have access to it."
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Звернення не розглядатиметься"
+msgstr "The appeal will not be considered"
+
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Звернення переслано"
+msgstr "Appeal forwarded"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Звернення переслано за належністю"
+msgstr "Appeal forwarded to the proper body"
 
 #: src/features/tickets/pages/NewTicketPage.tsx
 msgid "Звернення побачить служба підтримки кабінету. Про відповідь Ви дізнаєтеся зі сповіщення."
 msgstr "The cabinet's support team will see the request. A notification will tell you about the reply."
 
+#: src/features/appeals/components/ReopenDialog.tsx
+msgid "Звернення повернуто до роботи"
+msgstr "Appeal reopened"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Звернення повернуто до роботи"
+msgstr "Appeal reopened"
+
+#: src/features/appeals/pages/AppealReportPage.tsx
+msgid "Звернення, зареєстровані за період. Форму державної статистичної звітності цей звіт не замінює."
+msgstr "Appeals registered in the period. This report does not replace the state statistical form."
+
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Звернень не знайдено"
 msgstr "No requests found"
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgctxt "appeal"
+msgid "Звернень не знайдено"
+msgstr "No appeals found"
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Звернень немає"
+msgstr "No appeals"
 
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Звернень ще немає"
@@ -7241,6 +8095,11 @@ msgstr "Where the e-mails come from"
 #: src/features/documents/pages/VerifyDocumentPage.tsx
 msgid "Звірте їх із папером, який маєте."
 msgstr "Compare them with the paper you have."
+
+#: src/features/appeals/pages/AppealReportPage.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Звіт"
+msgstr "Report"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -7314,6 +8173,15 @@ msgstr "Report on the assignment"
 msgctxt "audit-field"
 msgid "Звіт про виконання"
 msgstr "Report"
+
+#: src/features/appeals/pages/AppealReportPage.tsx
+msgid "Звіт про звернення громадян"
+msgstr "Report on citizens' appeals"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Звіт про звернення громадян експортовано"
+msgstr "Report on citizens' appeals exported"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Згорнути гілку"
@@ -7486,6 +8354,10 @@ msgstr "Change password"
 msgid "Змінити посади можна в адмініструванні, на сторінці «Користувачі»."
 msgstr "You can change positions in the administration, on the “Users” page."
 
+#: src/features/appeals/components/AppealActions.tsx
+msgid "Змінити призначення"
+msgstr "Change the assignment"
+
 #: src/features/admin/pages/SignInProvidersPage.tsx
 msgid "Змінити провайдера «{name}»"
 msgstr "Change the provider “{name}”"
@@ -7555,6 +8427,7 @@ msgstr "Change the search or open the other tab: it has matches."
 msgid "Змініть пошук або стан."
 msgstr "Change the search or the state."
 
+#: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/contracts/pages/ContractsPage.tsx
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
@@ -7590,10 +8463,16 @@ msgstr "Change the file, the details or the route, then save the document or sen
 msgid "Зміст довідки"
 msgstr "Help contents"
 
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Зміст звернення"
+msgstr "Content of the appeal"
+
 #: src/features/documents/components/RecipientsField.tsx
 msgid "Знайдені адресати"
 msgstr "Recipients found"
 
+#: src/features/appeals/components/LinkDocumentDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 #: src/features/documents/components/AnsweredDocumentField.tsx
 #: src/features/documents/components/ResolutionReportDialog.tsx
@@ -7631,6 +8510,10 @@ msgstr "Find a participant"
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Знайшли помилку чи маєте ідею? Створіть звернення — його побачить служба підтримки кабінету."
 msgstr "Found a bug or have an idea? Create a request — the cabinet's support team will see it."
+
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Значення"
+msgstr "Value"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -7862,6 +8745,8 @@ msgctxt "audit-field"
 msgid "Ідентифікатор клієнта"
 msgstr "Client identifier"
 
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealReportPage.tsx
 #: src/features/documents/components/ResolutionItem.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx
 #: src/features/documents/pages/ResolutionsPage.tsx
@@ -7883,6 +8768,10 @@ msgstr "Authors see it when they choose a template."
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
 msgid "Її бачать усі, хто створює документи."
 msgstr "Everyone who creates documents sees it."
+
+#: src/features/documents/components/AnnulDocument.tsx
+msgid "Її буде записано в акті, який побачать усі сторони."
+msgstr "It will be written in the act, which all parties will see."
 
 #: src/features/admin/components/SignInProviderDialog.tsx
 msgid "Її видно на кнопці сторінки входу."
@@ -7922,12 +8811,21 @@ msgstr "Sign-in name"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
+msgid "Ім'я заявника"
+msgstr "Applicant's name"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Ім'я зовнішнього підписанта"
 msgstr "External signer's name"
 
 #: src/features/documents/components/InviteSigner.tsx
 msgid "Ім'я не може бути довшим за {maxNameLength} символів."
 msgstr "The name cannot be longer than {maxNameLength} characters."
+
+#: src/features/appeals/components/AppealActions.tsx
+msgid "Ім'я, контакти, зміст звернення та примітки буде стерто назавжди. Тема, строки й підсумок залишаться для звітів. Документи звернення не зміняться."
+msgstr "The name, the contacts, the content of the appeal and the notes will be erased for good. The subject, the deadlines and the outcome stay for the reports. The documents of the appeal do not change."
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Ім'я, пошта або посада"
@@ -8035,6 +8933,7 @@ msgstr "Import ({accepted})"
 msgid "Імпортувати інші файли"
 msgstr "Import other files"
 
+#: src/features/appeals/components/AppealFacts.tsx
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
 #: src/features/casefiles/pages/CaseFilePage.tsx
 #: src/features/casefiles/pages/CaseFilesPage.tsx
@@ -8074,6 +8973,10 @@ msgstr "The journal makes the index by its own template. The template below is f
 msgid "Індекс, назва або зміст"
 msgstr "Index, title or summary"
 
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Індекс, тема або заявник"
+msgstr "Index, subject or applicant"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
 msgid "Індивідуальний дозвіл"
@@ -8103,9 +9006,18 @@ msgctxt "help"
 msgid "Інтеграції"
 msgstr "Integrations"
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Інформація стосується життя чи свободи людини, довкілля, аварії або іншої загрози. Строк — 48 годин."
+msgstr "The information concerns a person's life or freedom, the environment, an accident or another danger. The deadline is 48 hours."
+
 #: src/shared/contracts/ContractTermsFields.tsx
 msgctxt "currency"
 msgid "Інша"
+msgstr "Other"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Інше"
 msgstr "Other"
 
 #: src/shared/i18n/display.ts
@@ -8146,6 +9058,10 @@ msgstr "History cleared up to message"
 #: src/features/documents/components/DocumentHistory.tsx
 msgid "Історія"
 msgstr "History"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgid "Історія звернення"
+msgstr "History of the appeal"
 
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Історія зникне у Вас, а чат повернеться до списку з новим повідомленням."
@@ -8256,6 +9172,10 @@ msgstr "The cabinet finds words only in indexed files. It doesn't read scans wit
 msgid "Кабінет знову прочитає тексти всіх документів, якими Ви керуєте. Це може тривати довго, але пошук працюватиме й далі."
 msgstr "The cabinet will read the texts of all documents you manage again. This may take a long time, but the search will keep working."
 
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Кабінет лише запише пересилання: сам лист надішліть окремо та повідомте заявника. Останній день для пересилання — {until}."
+msgstr "The cabinet only records the forwarding: send the letter itself separately and tell the applicant. The last day to forward is {until}."
+
 #: src/features/documents/components/StartAcquaintanceDialog.tsx
 msgid "Кабінет нагадає тим, хто не встиг."
 msgstr "The cabinet will remind those who have not read it."
@@ -8319,6 +9239,14 @@ msgstr "The cabinet offers these routes in a new document to everyone who create
 #: src/shared/contracts/ContractTermsFields.tsx
 msgid "Кабінет сам перенесе останній день, якщо договір не розірвано."
 msgstr "The cabinet moves the last day by itself unless the contract is terminated."
+
+#: src/features/documents/components/AnnulDocument.tsx
+msgid "Кабінет складе акт про анулювання й надішле його сторонам. Документ залишиться чинним, доки акт не підпишуть усі."
+msgstr "The cabinet will draw up an act of annulment and send it to the parties. The document stays in force until everyone signs the act."
+
+#: src/features/documents/components/AnnulDocument.tsx
+msgid "Кабінет складе акт про анулювання й надішле його сторонам. Документ залишиться чинним, доки акт не погодять усі."
+msgstr "The cabinet will draw up an act of annulment and send it to the parties. The document stays in force until everyone approves the act."
 
 #: src/features/admin/pages/BackupsPage.tsx
 msgid "Кабінет створює копії щодня о {hour} за Києвом."
@@ -9007,6 +9935,23 @@ msgstr "Every organization has its own database, PostgreSQL roles and file encry
 msgid "Колеги бачать Ваше фото в документах, новинах і структурі. Без фото кабінетом користуватися не можна."
 msgstr "Colleagues see your photo in documents, news and the structure. The cabinet cannot be used without a photo."
 
+#: src/features/appeals/pages/AppealPage.tsx
+msgid "Колективне"
+msgstr "Collective"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Колективне"
+msgstr "Collective"
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Колективне звернення"
+msgstr "Collective appeal"
+
+#: src/features/appeals/pages/AppealReportPage.tsx
+msgid "Колективні"
+msgstr "Collective"
+
 #: src/features/admin/pages/BackupsPage.tsx
 #: src/features/documents/pages/SealUsesPage.tsx
 msgid "Коли"
@@ -9067,6 +10012,11 @@ msgstr "When signed"
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Коли підписуєте кілька файлів або не знаєте, що обрати."
 msgstr "When you sign several files or are not sure what to choose."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Коли повідомлено заявника"
+msgstr "Applicant told on"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -9209,6 +10159,15 @@ msgstr "Who can open the conversation and its files."
 #: src/features/documents/pages/IncomingDocumentPage.tsx
 msgid "Кому належить документ."
 msgstr "Whose document it is."
+
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Кому переслано"
+msgstr "Forwarded to"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Кому переслано"
+msgstr "Forwarded to"
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Контакти"
@@ -9802,6 +10761,14 @@ msgstr "Only while signing"
 msgid "Лише підрозділи організацій, структурою яких Ви керуєте."
 msgstr "Only units of organizations whose structure you manage."
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Лише якщо вона потрібна для розгляду або звітності."
+msgstr "Only if it is needed for the work on the appeal or for reports."
+
+#: src/features/documents/components/StageConditionState.tsx
+msgid "Лише якщо: {rules}"
+msgstr "Only if: {rules}"
+
 #: src/features/profile/lib/palettes.ts
 msgid "Ліс"
 msgstr "Forest"
@@ -10028,10 +10995,19 @@ msgctxt "help"
 msgid "Межі повноважень адміністраторів"
 msgstr "Limits of administrator powers"
 
+#: src/features/documents/lib/stageConditions.ts
+msgctxt "stage-condition"
+msgid "менше ніж"
+msgstr "less than"
+
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 #: src/features/documents/pages/JournalEditorPage.tsx
 msgid "Менше число — вище в переліку."
 msgstr "A smaller number is higher in the list."
+
+#: src/features/appeals/components/TopicDialog.tsx
+msgid "Менші числа йдуть першими."
+msgstr "Smaller numbers come first."
 
 #: src/app/layout/AppShell.tsx
 msgid "Меню"
@@ -10150,6 +11126,7 @@ msgstr "The link may be outdated or the page has moved."
 msgid "Можливо, посилання застаріло. Скористайтеся пошуком або відкрийте зміст довідки."
 msgstr "The link may be out of date. Use the search or open the contents of the manual."
 
+#: src/features/appeals/components/AppealMissing.tsx
 #: src/features/casefiles/components/CaseMissing.tsx
 msgid "Можливо, посилання неправильне або Ви не маєте доступу."
 msgstr "The link may be wrong, or you do not have access."
@@ -10245,8 +11222,15 @@ msgstr "A stage can have one seal, and a route no more than {maxSeals}. Choose a
 msgid "На кого чекає"
 msgstr "Waiting for"
 
+#: src/features/appeals/pages/AppealPage.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/documents/components/ResolutionItem.tsx
 #: src/features/documents/pages/ResolutionsPage.tsx
+msgid "На контролі"
+msgstr "Under control"
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgctxt "appeal-list"
 msgid "На контролі"
 msgstr "Under control"
 
@@ -10322,6 +11306,10 @@ msgstr "Your assignment is due soon"
 msgid "Наближається строк документа, який чекає на Вас"
 msgstr "The deadline of a document waiting for you is near"
 
+#: src/features/notifications/lib/display.ts
+msgid "Наближається строк розгляду звернення громадянина"
+msgstr "The deadline of a citizen's appeal is near"
+
 #: src/shared/session/adminSections.ts
 msgid "Набори дозволів, які дають посади."
 msgstr "The permission sets that positions give."
@@ -10366,6 +11354,11 @@ msgstr "Key provider"
 msgid "Надавач не повідомив, чи не відкликано сертифікат."
 msgstr "The provider did not say whether the certificate has been revoked."
 
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Надано роз'яснення"
+msgstr "Explained"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Надати"
 msgstr "Grant"
@@ -10373,6 +11366,11 @@ msgstr "Grant"
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Надати або заборонити окремі дозволи поверх ролей посад."
 msgstr "Grant or deny specific permissions on top of position roles."
+
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealReportPage.tsx
+msgid "Надійшло"
+msgstr "Received"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -10396,10 +11394,24 @@ msgstr "Sent along the route"
 
 #: src/features/chats/components/Composer.tsx
 #: src/features/documents/components/DocumentComments.tsx
+#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/pages/DocumentPage.tsx
 #: src/features/news/components/Discussion.tsx
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Надіслати"
 msgstr "Send"
+
+#: src/features/documents/components/AnnulDocument.tsx
+msgid "Надіслати акт сторонам"
+msgstr "Send the act to the parties"
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Надіслати без умовних етапів?"
+msgstr "Send without the conditional stages?"
+
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Надіслати документ?"
+msgstr "Send the document?"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
@@ -10509,6 +11521,9 @@ msgstr "Back"
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitsPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
+#: src/features/appeals/components/NonWorkingDayDialog.tsx
+#: src/features/appeals/components/TopicDialog.tsx
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
 #: src/features/counterparties/pages/CounterpartiesImportPage.tsx
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
 #: src/features/documents/components/ImportItemCard.tsx
@@ -10543,6 +11558,7 @@ msgstr "Name or EDRPOU code"
 msgid "Назва або код ролі"
 msgstr "Role name or code"
 
+#: src/features/appeals/components/LinkDocumentDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 #: src/features/documents/components/AnsweredDocumentField.tsx
 #: src/features/documents/components/ResolutionReportDialog.tsx
@@ -10818,6 +11834,10 @@ msgstr "For example, 01-05."
 msgid "Наприклад, назва програми, якій він потрібен."
 msgstr "For example, the name of the program that needs it."
 
+#: src/features/appeals/components/NonWorkingDayDialog.tsx
+msgid "Наприклад, назва свята."
+msgstr "For example, the name of a holiday."
+
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Наприклад, Робочий ноутбук"
 msgstr "For example, Work laptop"
@@ -10906,6 +11926,10 @@ msgstr "Couldn't delete the document type. Try again."
 msgid "Не вдалося видалити групу. Спробуйте ще раз."
 msgstr "Couldn't delete the group. Try again."
 
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
+msgid "Не вдалося видалити день. Спробуйте ще раз."
+msgstr "Could not delete the day. Try again."
+
 #: src/features/documents/pages/JournalEditorPage.tsx
 msgid "Не вдалося видалити журнал. Спробуйте ще раз."
 msgstr "Couldn't delete the journal. Try again."
@@ -10938,6 +11962,10 @@ msgstr "Could not delete the message."
 msgid "Не вдалося видалити провайдера. Спробуйте ще раз."
 msgstr "The provider could not be deleted. Try again."
 
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Не вдалося видалити тематику. Спробуйте ще раз."
+msgstr "Could not delete the topic. Try again."
+
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Не вдалося видалити файл."
 msgstr "Could not delete the file."
@@ -10958,6 +11986,7 @@ msgstr "Could not leave the chat."
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
+#: src/features/appeals/hooks/useAppealChange.ts
 #: src/features/casefiles/components/ReasonDialog.tsx
 #: src/features/casefiles/pages/DestructionActPage.tsx
 #: src/features/documents/components/AcquaintanceTools.tsx
@@ -11064,6 +12093,10 @@ msgstr "The seal journal could not be exported. Try again."
 #: src/features/documents/components/JournalExport.tsx
 msgid "Не вдалося експортувати журнал. Спробуйте ще раз."
 msgstr "Couldn't export the journal. Try again."
+
+#: src/features/appeals/pages/AppealReportPage.tsx
+msgid "Не вдалося експортувати звіт. Спробуйте ще раз."
+msgstr "Could not export the report. Try again."
 
 #: src/features/admin/components/UserExportButtons.tsx
 msgid "Не вдалося експортувати користувачів. Спробуйте ще раз."
@@ -11207,6 +12240,10 @@ msgstr "Couldn't record the absence. Try again."
 msgid "Не вдалося зареєструвати документ. Спробуйте ще раз."
 msgstr "Couldn't register the document. Try again."
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Не вдалося зареєструвати звернення. Спробуйте ще раз."
+msgstr "Could not register the appeal. Try again."
+
 #: src/features/integrations/components/WebhookDialog.tsx
 msgid "Не вдалося зберегти вебхук. Спробуйте ще раз."
 msgstr "Could not save the webhook. Try again."
@@ -11218,6 +12255,10 @@ msgstr "Couldn't save the document type. Try again."
 #: src/features/documents/components/SignerGroupDialog.tsx
 msgid "Не вдалося зберегти групу. Спробуйте ще раз."
 msgstr "Couldn't save the group. Try again."
+
+#: src/features/appeals/components/NonWorkingDayDialog.tsx
+msgid "Не вдалося зберегти день. Спробуйте ще раз."
+msgstr "Could not save the day. Try again."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Не вдалося зберегти документ. Спробуйте ще раз."
@@ -11294,6 +12335,10 @@ msgstr "Could not save the role. Try again."
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
 msgid "Не вдалося зберегти справу. Спробуйте ще раз."
 msgstr "The case could not be saved. Try again."
+
+#: src/features/appeals/components/TopicDialog.tsx
+msgid "Не вдалося зберегти тематику. Спробуйте ще раз."
+msgstr "Could not save the topic. Try again."
 
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Не вдалося зберегти тип підрозділу. Спробуйте ще раз."
@@ -11554,6 +12599,10 @@ msgstr "Could not read the file"
 msgid "Не вдалося прочитати цей PDF: можливо, файл пошкоджено. Завантажте його й спробуйте відкрити у своїй програмі."
 msgstr "Could not read this PDF: the file may be damaged. Download it and try to open it in your own program."
 
+#: src/features/documents/components/AnnulDocument.tsx
+msgid "Не вдалося розпочати анулювання. Спробуйте ще раз."
+msgstr "Couldn't start the annulment. Try again."
+
 #: src/features/documents/components/SearchIndexPanel.tsx
 msgid "Не вдалося розпочати переіндексацію. Спробуйте ще раз."
 msgstr "Reindexing couldn't be started. Please try again."
@@ -11671,6 +12720,11 @@ msgstr "Not added: you don't have permission to manage base routes"
 msgid "Не додано, бо такі види вже з'явилися: {skipped}."
 msgstr "Not added, because these types have appeared meanwhile: {skipped}."
 
+#: src/features/documents/lib/stageConditions.ts
+msgctxt "stage-condition"
+msgid "не дорівнює"
+msgstr "does not equal"
+
 #: src/features/integrations/lib/display.ts
 msgid "Не доставлено"
 msgstr "Not delivered"
@@ -11690,6 +12744,11 @@ msgstr "Didn't find the answer?"
 #: src/features/documents/components/StartAcquaintanceDialog.tsx
 msgid "Не мають дозволу переглядати документи: {withoutAccess}"
 msgstr "May not view documents: {withoutAccess}"
+
+#: src/features/documents/lib/stageConditions.ts
+msgctxt "stage-condition"
+msgid "не менше ніж"
+msgstr "at least"
 
 #: src/features/documents/components/RouteLine.tsx
 msgid "не може взяти участь"
@@ -11746,6 +12805,10 @@ msgstr "Not verified"
 msgid "Не перевірено сервером: прийнято без криптографічної перевірки"
 msgstr "Not verified by the server: accepted without a cryptographic check"
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Не пишіть тут персональних даних: тема залишиться у звітах і після їх вилучення."
+msgstr "Do not put personal data here: the subject stays in the reports even after the data is erased."
+
 #: src/features/documents/components/ProgressList.tsx
 #: src/features/documents/components/SigningRoute.tsx
 msgid "Не підписано"
@@ -11786,9 +12849,23 @@ msgstr "Not approved"
 msgid "Не подобається"
 msgstr "Dislike"
 
+#: src/features/documents/lib/stageConditions.ts
+msgctxt "stage-condition"
+msgid "не позначено"
+msgstr "is not ticked"
+
 #: src/features/documents/components/ProgressList.tsx
 msgid "Не покладено"
 msgstr "Not put into the case"
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Не потребує додаткового вивчення"
+msgstr "Needs no additional study"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Не потребує додаткового вивчення"
+msgstr "Needs no additional study"
 
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Не призначено"
@@ -11799,6 +12876,15 @@ msgctxt "contract"
 msgid "Не продовжується"
 msgstr "Not renewed"
 
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Не розглядається"
+msgstr "Not considered"
+
+#: src/features/appeals/pages/AppealReportPage.tsx
+msgid "Не розглядалися"
+msgstr "Not considered"
+
 #: src/features/documents/components/ProgressList.tsx
 msgid "Не розпочато"
 msgstr "Not started"
@@ -11806,6 +12892,18 @@ msgstr "Not started"
 #: src/features/documents/components/ResolutionReasonDialog.tsx
 msgid "Не скасовувати"
 msgstr "Don't cancel"
+
+#: src/features/documents/components/AnnulmentNotes.tsx
+msgid "Не чинний з {moment}, як і основний документ."
+msgstr "Not in force since {moment}, like the main document."
+
+#: src/features/documents/components/AnnulmentNotes.tsx
+msgid "Не чинний з {moment}."
+msgstr "Not in force since {moment}."
+
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Неактивна"
+msgstr "Inactive"
 
 #: src/features/admin/pages/UnitsPage.tsx
 #: src/features/counterparties/pages/CounterpartyPage.tsx
@@ -11837,6 +12935,10 @@ msgstr "Inactive"
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Неактивні підрозділи зберігаються для історії документів."
 msgstr "Inactive units are kept for the document history."
+
+#: src/features/appeals/components/TopicDialog.tsx
+msgid "Неактивну тематику не можна обрати для нового звернення."
+msgstr "An inactive topic cannot be chosen for a new appeal."
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -12001,6 +13103,43 @@ msgstr "Unread"
 msgid "Непрочитані ({unread})"
 msgstr "Unread ({unread})"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Неробочий день"
+msgstr "Non-working day"
+
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
+msgid "Неробочий день видалено"
+msgstr "Non-working day deleted"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Неробочий день видалено"
+msgstr "Non-working day deleted"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Неробочий день додано"
+msgstr "Non-working day added"
+
+#: src/features/appeals/components/NonWorkingDayDialog.tsx
+msgid "Неробочий день збережено"
+msgstr "Non-working day saved"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Неробочий день змінено"
+msgstr "Non-working day changed"
+
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
+msgid "Неробочих днів ще не додано"
+msgstr "No non-working days added yet"
+
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
+#: src/shared/session/adminSections.ts
+msgid "Неробочі дні"
+msgstr "Non-working days"
+
 #: src/shared/signing/certificates.ts
 msgid "Неспростовність"
 msgstr "Non-repudiation"
@@ -12099,6 +13238,11 @@ msgstr "New role"
 msgid "Нова справа"
 msgstr "New case"
 
+#: src/features/appeals/components/TopicDialog.tsx
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Нова тематика"
+msgstr "New topic"
+
 #: src/shared/i18n/display.ts
 msgctxt "ticket-status"
 msgid "Нове"
@@ -12118,6 +13262,10 @@ msgstr "New request"
 msgctxt "help"
 msgid "Нове звернення"
 msgstr "New request"
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Нове звернення громадянина"
+msgstr "New citizen's appeal"
 
 #: src/features/notifications/lib/display.ts
 msgid "Нове повідомлення"
@@ -12207,6 +13355,10 @@ msgstr "New user"
 msgid "Новий маршрут"
 msgstr "New route"
 
+#: src/features/appeals/components/NonWorkingDayDialog.tsx
+msgid "Новий неробочий день"
+msgstr "New non-working day"
+
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/ChangePasswordPage.tsx
 msgid "Новий пароль"
@@ -12231,6 +13383,7 @@ msgstr "New unit"
 msgid "Новий провайдер входу"
 msgstr "New sign-in provider"
 
+#: src/features/appeals/components/ExtendDialog.tsx
 #: src/features/documents/components/MoveDeadline.tsx
 #: src/features/documents/components/ResolutionDueDialog.tsx
 msgid "Новий строк"
@@ -12244,6 +13397,7 @@ msgstr "New deadline of a document: by {day}"
 msgid "Новий строк доручення: до {day}"
 msgstr "New due date of an assignment: {day}"
 
+#: src/features/appeals/components/AppealTimeline.tsx
 #: src/features/documents/components/DocumentHistory.tsx
 msgid "Новий строк: до {day}"
 msgstr "New deadline: by {day}"
@@ -12514,6 +13668,15 @@ msgstr "The certificate number"
 msgid "Номер сторінки"
 msgstr "Page number"
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Номер супровідного листа"
+msgstr "Number of the cover letter"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Номер супровідного листа"
+msgstr "Number of the cover letter"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Номер у чаті"
@@ -12599,6 +13762,14 @@ msgstr "Choose a date"
 msgid "Оберіть двох різних людей."
 msgstr "Choose two different people."
 
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Оберіть день від {from} до {to}."
+msgstr "Choose a day from {from} to {to}."
+
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Оберіть день від надходження звернення, але не пізніше {until} і не пізніше сьогодні."
+msgstr "Choose a day from the receipt of the appeal, no later than {until} and no later than today."
+
 #: src/features/documents/components/ResolutionDialog.tsx
 msgid "Оберіть день від сьогодні, не пізніше за найпізніший дозволений."
 msgstr "Choose a day from today up to the latest day allowed."
@@ -12609,17 +13780,42 @@ msgstr "Choose a day from today up to the latest day allowed."
 msgid "Оберіть день від сьогодні, щонайбільше на рік уперед."
 msgstr "Choose a day from today, at most a year ahead."
 
+#: src/features/appeals/components/CloseDialog.tsx
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Оберіть день між надходженням звернення та сьогодні."
+msgstr "Choose a day between the receipt of the appeal and today."
+
 #: src/shared/contracts/CloseContractDialog.tsx
 msgid "Оберіть день, не пізніший за сьогодні."
 msgstr "Choose a day no later than today."
+
+#: src/features/appeals/components/NonWorkingDayDialog.tsx
+msgid "Оберіть день."
+msgstr "Choose a day."
 
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 msgid "Оберіть довший період або поверніться, коли документи пройдуть свій маршрут."
 msgstr "Choose a longer period or come back when documents have finished their route."
 
+#: src/features/appeals/components/LinkDocumentDialog.tsx
+msgid "Оберіть документ організації, не вхідний. Коли його підпишуть, звернення отримає стан «Відповідь надано»."
+msgstr "Choose a document of the organization, not an incoming one. Once it is signed, the appeal becomes “Answered”."
+
+#: src/features/appeals/components/LinkDocumentDialog.tsx
+msgid "Оберіть зареєстрований вхідний документ, наприклад лист заявника. Виконавець звернення теж зможе його відкрити."
+msgstr "Choose a registered incoming document, for example the applicant's letter. The assignee of the appeal will be able to open it too."
+
 #: src/features/documents/components/DocumentTypeFields.tsx
 msgid "Оберіть зі списку"
 msgstr "Choose from the list"
+
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Оберіть значення"
+msgstr "Choose a value"
+
+#: src/features/documents/lib/stageConditions.ts
+msgid "Оберіть значення зі списку."
+msgstr "Choose a value from the list."
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Оберіть зображення"
@@ -12629,6 +13825,7 @@ msgstr "Choose an image"
 msgid "Оберіть категорію."
 msgstr "Choose a category."
 
+#: src/features/appeals/components/ExtendDialog.tsx
 #: src/features/documents/components/MoveDeadline.tsx
 #: src/features/documents/components/ResolutionDueDialog.tsx
 msgid "Оберіть новий строк."
@@ -12641,6 +13838,10 @@ msgstr "Choose one person for a one-to-one chat or several for a group chat."
 #: src/shared/absences/AbsenceDialog.tsx
 msgid "Оберіть останній день."
 msgstr "Choose the last day."
+
+#: src/features/appeals/pages/AppealReportPage.tsx
+msgid "Оберіть період до п'яти років. Останній день не може бути раніше першого."
+msgstr "Choose a period of up to five years. The last day cannot be earlier than the first."
 
 #: src/shared/absences/AbsenceDialog.tsx
 msgid "Оберіть перший день."
@@ -12655,6 +13856,18 @@ msgstr "Select a unit"
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Оберіть підрозділ."
 msgstr "Select a unit."
+
+#: src/features/appeals/components/CloseDialog.tsx
+msgid "Оберіть підсумок"
+msgstr "Choose the outcome"
+
+#: src/features/appeals/components/CloseDialog.tsx
+msgid "Оберіть підсумок розгляду."
+msgstr "Choose the outcome."
+
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Оберіть поле"
+msgstr "Choose a field"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Оберіть роль."
@@ -12708,6 +13921,10 @@ msgstr "Choose a document template."
 #: src/features/documents/components/DocumentSourceField.tsx
 msgid "Оберіть шаблон."
 msgstr "Choose a template."
+
+#: src/features/documents/lib/stageConditions.ts
+msgid "Оберіть, від чого залежить етап."
+msgstr "Choose what the stage depends on."
 
 #: src/shared/signing/SignatureChoice.tsx
 msgid "Оберіть, у якому форматі підписати документ"
@@ -12783,6 +14000,7 @@ msgid "Обліковий запис не існує або у Вас немає
 msgstr "The account doesn't exist or you don't have access to it."
 
 #: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/components/SkippedStages.tsx
 #: src/features/documents/pages/SavedRouteEditorPage.tsx
 msgid "обліковий запис недоступний"
 msgstr "account unavailable"
@@ -12840,18 +14058,42 @@ msgstr "The chosen route will replace the one in the document. You will be able 
 msgid "Обраний шаблон"
 msgstr "The chosen template"
 
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Обрані значення"
+msgstr "Chosen values"
+
 #: src/features/chats/components/PeoplePicker.tsx
 msgid "Обрані люди"
 msgstr "Chosen people"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Обрано документ-відповідь"
+msgstr "Answer document chosen"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Обрано документ-відповідь на звернення"
+msgstr "Answer document of the appeal chosen"
 
 #: src/features/documents/components/CorrespondentField.tsx
 msgid "Обрано з довідника контрагентів."
 msgstr "Chosen from the directory of counterparties."
 
+#: src/features/appeals/components/AppealDocuments.tsx
+#: src/features/appeals/components/LinkDocumentDialog.tsx
+msgid "Обрати документ"
+msgstr "Choose the document"
+
+#: src/features/appeals/components/LinkDocumentDialog.tsx
+msgid "Обрати документ-відповідь"
+msgstr "Choose the answer document"
+
 #: src/features/documents/components/SavedRoutes.tsx
 msgid "Обрати збережений маршрут"
 msgstr "Choose a saved route"
 
+#: src/features/appeals/components/LinkDocumentDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 msgid "Обрати інший документ"
 msgstr "Choose another document"
@@ -12914,6 +14156,11 @@ msgstr "One file holds both the document and the signature, so they cannot be se
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Один файл, що містить документ і всі накладені підписи."
 msgstr "One file that holds the document and every signature applied to it."
+
+#: src/features/documents/lib/stageConditions.ts
+msgctxt "stage-condition"
+msgid "одне з"
+msgstr "is one of"
 
 #: src/features/documents/components/SelectionBar.tsx
 msgid "Одночасно можна вибрати не більше {most} документів."
@@ -13145,6 +14392,10 @@ msgstr "Describe the request in more detail."
 #: src/features/tickets/pages/NewTicketPage.tsx
 msgid "Опишіть звернення."
 msgstr "Describe the request."
+
+#: src/features/appeals/components/CloseDialog.tsx
+msgid "Опишіть, як заявнику надали відповідь."
+msgstr "Describe how the applicant was answered."
 
 #: src/shared/i18n/display.ts
 msgid "Оплески"
@@ -13398,6 +14649,11 @@ msgid "Особисті дані, фото, оформлення, способи
 msgstr "Personal data, photo, appearance, ways to sign in and other devices."
 
 #: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Особисто"
+msgstr "In person"
+
+#: src/shared/i18n/display.ts
 msgctxt "correspondence-way"
 msgid "Особисто"
 msgstr "In person"
@@ -13439,6 +14695,7 @@ msgstr "Last sign-in"
 msgid "Останній вхід: {0}"
 msgstr "Last sign-in: {0}"
 
+#: src/features/appeals/pages/AppealReportPage.tsx
 #: src/shared/absences/AbsenceDialog.tsx
 msgid "Останній день"
 msgstr "Last day"
@@ -13519,6 +14776,10 @@ msgstr "The last attempt failed"
 #: src/features/documents/components/SigningRoute.tsx
 msgid "Отримає копію, коли відкриється етап"
 msgstr "Will get a copy when the stage opens"
+
+#: src/features/appeals/components/ExecutorField.tsx
+msgid "Отримає сповіщення та побачить дані заявника. Можна призначити пізніше."
+msgstr "Will be notified and see the applicant's data. You can assign one later."
 
 #: src/features/documents/components/ImportNote.tsx
 msgid "Отриманий файл"
@@ -14153,6 +15414,15 @@ msgctxt "backup"
 msgid "Перервано"
 msgstr "Interrupted"
 
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Переслано"
+msgstr "Forwarded"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Переслано"
+msgstr "Forwarded"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Переслано від"
@@ -14163,6 +15433,16 @@ msgstr "Forwarded from"
 msgid "Переслано від: {0}"
 msgstr "Forwarded from: {0}"
 
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Переслано за належністю"
+msgstr "Forwarded to the proper body"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Переслано за належністю"
+msgstr "Forwarded to the proper body"
+
 #: src/features/chats/components/MessageItem.tsx
 msgid "Переслати"
 msgstr "Forward"
@@ -14170,6 +15450,14 @@ msgstr "Forward"
 #: src/features/chats/components/ForwardDialog.tsx
 msgid "Переслати в чат"
 msgstr "Forward to a chat"
+
+#: src/features/appeals/components/AppealActions.tsx
+msgid "Переслати за належністю"
+msgstr "Forward to the proper body"
+
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Переслати за належністю?"
+msgstr "Forward to the proper body?"
 
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "Перетягніть підписаний файл (і за потреби оригінал)"
@@ -14212,10 +15500,25 @@ msgctxt "contract"
 msgid "Період продовження, місяців"
 msgstr "Renewal period, months"
 
+#: src/features/appeals/components/AppealActions.tsx
+msgid "Персональні дані вилучено"
+msgstr "Personal data erased"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Персональні дані вилучено"
+msgstr "Personal data erased"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Персональні дані заявника вилучено"
+msgstr "Applicant's personal data erased"
+
 #: src/features/documents/components/ResolutionPeople.tsx
 msgid "Перша додана людина стане відповідальною. Роль кожного можна змінити."
 msgstr "The first person you add becomes responsible. You can change everyone's role."
 
+#: src/features/appeals/pages/AppealReportPage.tsx
 #: src/shared/absences/AbsenceDialog.tsx
 msgid "Перший день"
 msgstr "First day"
@@ -14307,6 +15610,7 @@ msgstr "The seal has not been used yet"
 msgid "Питання вирішилося або звернення більше не актуальне?"
 msgstr "Is the issue resolved, or is the request no longer relevant?"
 
+#: src/features/appeals/components/AppealFacts.tsx
 #: src/shared/signing/signatureRows.ts
 msgid "ПІБ"
 msgstr "Full name"
@@ -14314,6 +15618,10 @@ msgstr "Full name"
 #: src/features/admin/pages/UsersPage.tsx
 msgid "ПІБ або електронна пошта"
 msgstr "Full name or email"
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "ПІБ заявника"
+msgstr "Applicant's full name"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -14919,6 +16227,11 @@ msgctxt "audit-field"
 msgid "Підрозділ"
 msgstr "Unit"
 
+#: src/features/documents/lib/stageConditions.ts
+msgctxt "stage-condition"
+msgid "Підрозділ"
+msgstr "Unit"
+
 #: src/features/documents/components/DocumentPackDialog.tsx
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 #: src/features/documents/pages/DocumentTypesPage.tsx
@@ -14953,6 +16266,16 @@ msgstr "Unit not found"
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Підрозділ не існує або у Вас немає до нього доступу."
 msgstr "The unit doesn't exist or you don't have access to it."
+
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Підрозділ реєстрації"
+msgstr "Registering unit"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Підрозділ реєстрації"
+msgstr "Registering unit"
 
 #: src/features/documents/components/RecipientsField.tsx
 msgid "Підрозділ, посада, група або людина"
@@ -14999,6 +16322,20 @@ msgstr "The grounds for the period: the article of the retention schedule your o
 #: src/features/documents/pages/AcquaintanceSheetPage.tsx
 msgid "Підсумок"
 msgstr "Result"
+
+#: src/features/appeals/components/ReopenDialog.tsx
+msgid "Підсумок і відповідь буде прибрано зі звернення, а строк залишиться таким, як був."
+msgstr "The outcome and the answer will be removed from the appeal, and the deadline stays as it was."
+
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/components/CloseDialog.tsx
+msgid "Підсумок розгляду"
+msgstr "Outcome"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Підсумок розгляду"
+msgstr "Outcome"
 
 #: src/features/auth/pages/TwoFactorPage.tsx
 msgid "Підтвердження входу"
@@ -15144,6 +16481,14 @@ msgstr "Tags cannot be changed after the import."
 msgid "Після публікації новину побачать усі користувачі кабінету в кожній організації."
 msgstr "Once published, the post is seen by every user of the cabinet in every organization."
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Після реєстрації воно одразу отримає стан «Не розглядається», виконавця не призначають."
+msgstr "Once registered, it becomes “Not considered” at once, and nobody is assigned."
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Після реєстрації звернення отримає індекс, а кабінет стежитиме за строком."
+msgstr "Once registered, the appeal gets an index and the cabinet watches its deadline."
+
 #: src/features/documents/pages/JournalEditorPage.tsx
 msgid "Після створення журналу не змінюється."
 msgstr "Cannot be changed once the journal is created."
@@ -15212,9 +16557,18 @@ msgstr "Link"
 msgid "Пов'язати документ"
 msgstr "Link a document"
 
+#: src/features/appeals/components/AppealActions.tsx
+#: src/features/appeals/components/ReopenDialog.tsx
+msgid "Повернути до роботи"
+msgstr "Reopen"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Повернути з архіву"
 msgstr "Restore from the archive"
+
+#: src/features/appeals/components/ReopenDialog.tsx
+msgid "Повернути звернення до роботи?"
+msgstr "Reopen the appeal?"
 
 #: src/features/documents/components/ResolutionItem.tsx
 #: src/features/documents/components/ResolutionReasonDialog.tsx
@@ -15233,6 +16587,11 @@ msgstr "Go back"
 #: src/features/help/components/HelpLayout.tsx
 msgid "Повернутися до кабінету"
 msgstr "Back to the cabinet"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Повернуто до роботи"
+msgstr "Reopened"
 
 #: src/features/documents/components/DocumentHistory.tsx
 msgctxt "document-history"
@@ -15352,6 +16711,23 @@ msgstr "Confirm new password"
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Повторіть пароль"
 msgstr "Confirm password"
+
+#: src/features/appeals/pages/AppealPage.tsx
+msgid "Повторне"
+msgstr "Repeated"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Повторне"
+msgstr "Repeated"
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Повторне звернення"
+msgstr "Repeated appeal"
+
+#: src/features/appeals/pages/AppealReportPage.tsx
+msgid "Повторні"
+msgstr "Repeated"
 
 #: src/features/casefiles/pages/DestructionActEditorPage.tsx
 #: src/features/casefiles/pages/DestructionActPage.tsx
@@ -15501,6 +16877,11 @@ msgctxt "audit-field"
 msgid "Подія"
 msgstr "Event"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Подія звернення громадянина"
+msgstr "Event of a citizen's appeal"
+
 #: src/shared/i18n/display.ts
 msgid "Подобається"
 msgstr "Like"
@@ -15509,6 +16890,11 @@ msgstr "Like"
 #: src/features/admin/pages/BackupsPage.tsx
 msgid "Позначені нижче не мають свіжої вдалої копії: остання спроба не вдалася, копія неповна або старша за {0} год."
 msgstr "Those marked below have no fresh good backup: the last attempt failed, or the backup is incomplete or older than {0} h."
+
+#: src/features/documents/lib/stageConditions.ts
+msgctxt "stage-condition"
+msgid "позначено"
+msgstr "is ticked"
 
 #: src/shared/contracts/ContractCard.tsx
 msgid "Позначити виконаним"
@@ -15623,6 +17009,7 @@ msgstr "Show as a table"
 msgid "Показати як текст"
 msgstr "Show as text"
 
+#: src/features/appeals/pages/AppealReportPage.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 #: src/features/home/pages/HomePage.tsx
@@ -15851,9 +17238,17 @@ msgstr "Comparing…"
 msgid "Порівняйте електронний файл, який маєте, з оригіналом, зареєстрованим у кабінеті. Файл не залишає Вашого браузера."
 msgstr "Compare the electronic file you have with the original registered in the cabinet. The file never leaves your browser."
 
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Порівняння"
+msgstr "Comparison"
+
 #: src/features/documents/lib/documentTypes.ts
 msgid "порядковий номер (обов'язково)"
 msgstr "sequence number (required)"
+
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Порядок"
+msgstr "Order"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -15883,6 +17278,10 @@ msgstr "Root unit's order"
 #: src/features/documents/pages/JournalEditorPage.tsx
 msgid "Порядок у списках"
 msgstr "Order in lists"
+
+#: src/features/appeals/components/TopicDialog.tsx
+msgid "Порядок у списку"
+msgstr "Order in the list"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -16136,6 +17535,11 @@ msgctxt "correspondence-way"
 msgid "Пошта"
 msgstr "Post"
 
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Поштою"
+msgstr "By post"
+
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Пошту підтверджено. Пароль знатимете лише Ви: адміністратори його не бачать."
 msgstr "Email confirmed. Only you will know the password: administrators never see it."
@@ -16300,9 +17704,18 @@ msgstr "Remove annex: {title}"
 msgid "Прибрати додаток?"
 msgstr "Remove the annex?"
 
+#: src/features/appeals/components/AppealDocuments.tsx
 #: src/features/documents/components/AnsweredDocumentField.tsx
 msgid "Прибрати документ"
 msgstr "Remove the document"
+
+#: src/features/appeals/components/AppealDocuments.tsx
+msgid "Прибрати документ «{name}»"
+msgstr "Remove the document “{name}”"
+
+#: src/features/appeals/components/AppealDocuments.tsx
+msgid "Прибрати документ зі звернення?"
+msgstr "Remove the document from the appeal?"
 
 #: src/features/documents/components/ResolutionReportDialog.tsx
 msgid "Прибрати документ: {title}"
@@ -16328,6 +17741,10 @@ msgstr "Remove the link: {title}"
 #: src/features/documents/components/DocumentLinks.tsx
 msgid "Прибрати зв'язок?"
 msgstr "Remove the link?"
+
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Прибрати значення «{name}»"
+msgstr "Remove the value “{name}”"
 
 #: src/features/counterparties/components/ContactsField.tsx
 msgid "Прибрати контактну особу: {name}"
@@ -16357,6 +17774,10 @@ msgstr "Remove link"
 #: src/features/documents/components/TagsField.tsx
 msgid "Прибрати тег «{tag}»"
 msgstr "Remove the tag “{tag}”"
+
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Прибрати умову {number}"
+msgstr "Remove condition {number}"
 
 #. placeholder {0}: file.name
 #: src/features/tickets/components/FilePicker.tsx
@@ -16407,9 +17828,23 @@ msgctxt "audit-field"
 msgid "Призначення"
 msgstr "Purpose"
 
+#: src/features/appeals/components/AssignDialog.tsx
+msgid "Призначення збережено"
+msgstr "Assignment saved"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Призначення змінено"
+msgstr "Assignment changed"
+
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Призначити видалення"
 msgstr "Schedule deletion"
+
+#: src/features/appeals/components/AppealActions.tsx
+#: src/features/appeals/components/AssignDialog.tsx
+msgid "Призначити виконавця"
+msgstr "Assign"
 
 #: src/shared/i18n/display.ts
 msgctxt "organization-state"
@@ -16451,6 +17886,9 @@ msgstr "Example number"
 msgid "Приклад номера: {example}"
 msgstr "Example number: {example}"
 
+#: src/features/appeals/components/AssignDialog.tsx
+#: src/features/appeals/components/CloseDialog.tsx
+#: src/features/appeals/components/RedirectDialog.tsx
 #: src/features/casefiles/pages/DestructionActPage.tsx
 #: src/features/counterparties/components/ContactsField.tsx
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
@@ -16493,6 +17931,8 @@ msgctxt "audit-entity"
 msgid "Приховане повідомлення"
 msgstr "Hidden message"
 
+#: src/features/appeals/components/ExtendDialog.tsx
+#: src/features/appeals/components/ReopenDialog.tsx
 #: src/features/casefiles/components/ReasonDialog.tsx
 #: src/features/documents/components/DecisionDialog.tsx
 #: src/features/documents/components/HoldDocumentDialog.tsx
@@ -16516,6 +17956,15 @@ msgstr "Reason (optional)"
 msgctxt "audit-field"
 msgid "Причина або примітка"
 msgstr "Reason or note"
+
+#: src/features/documents/components/AnnulDocument.tsx
+msgid "Причина анулювання"
+msgstr "Reason for the annulment"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Причина анулювання"
+msgstr "Reason for the annulment"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -16543,7 +17992,13 @@ msgstr "Reason for the end"
 msgid "Причина не може бути довшою за {maxLength} символів."
 msgstr "The reason cannot be longer than {maxLength} characters."
 
+#: src/features/appeals/components/ExtendDialog.tsx
+#: src/features/appeals/components/ReopenDialog.tsx
+msgid "Причина не може бути довшою за {maxNoteLength} символів."
+msgstr "The reason cannot be longer than {maxNoteLength} characters."
+
 #: src/features/casefiles/components/ReasonDialog.tsx
+#: src/features/documents/components/AnnulDocument.tsx
 #: src/features/documents/components/MoveDeadline.tsx
 #: src/features/documents/components/ResolutionDueDialog.tsx
 #: src/features/documents/components/ResolutionReasonDialog.tsx
@@ -16564,6 +18019,7 @@ msgstr "Reason for the cancellation"
 msgid "Причина скасування: {cancelReason}"
 msgstr "Reason for the cancellation: {cancelReason}"
 
+#: src/features/documents/components/AnnulmentNotes.tsx
 #: src/features/documents/components/DocumentHistory.tsx
 msgid "Причина: {reason}"
 msgstr "Reason: {reason}"
@@ -16746,6 +18202,15 @@ msgstr "Continue this thread ({replyCount}) →"
 msgid "Продовжити роботу"
 msgstr "Continue working"
 
+#: src/features/appeals/components/AppealActions.tsx
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Продовжити строк"
+msgstr "Extend the deadline"
+
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Продовжити строк розгляду?"
+msgstr "Extend the deadline?"
+
 #: src/features/contracts/pages/ContractsPage.tsx
 msgid "Продовжиться автоматично"
 msgstr "Renews automatically"
@@ -16776,9 +18241,26 @@ msgstr "Indexed"
 msgid "Проіндексовано лише початок тексту"
 msgstr "Only the beginning of the text is indexed"
 
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Пропозиції, заяви, скарги та запити на інформацію зі строками розгляду."
+msgstr "Proposals, statements, complaints and information requests with their deadlines."
+
 #: src/shared/i18n/display.ts
 msgid "Пропозиція"
 msgstr "Suggestion"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Пропозиція"
+msgstr "Proposal"
+
+#: src/features/documents/components/SkippedStages.tsx
+msgid "Пропущені етапи"
+msgstr "Skipped stages"
+
+#: src/features/documents/components/SkippedStages.tsx
+msgid "Пропущено за умовою маршруту"
+msgstr "Skipped by the route's condition"
 
 #: src/features/documents/components/DocumentAcquaintance.tsx
 msgid "Просить: {starter}"
@@ -16792,6 +18274,11 @@ msgstr "No overdue documents"
 msgid "Прострочені"
 msgstr "Overdue"
 
+#: src/features/appeals/pages/AppealsPage.tsx
+msgctxt "appeal-list"
+msgid "Прострочені"
+msgstr "Overdue"
+
 #: src/features/documents/pages/ResolutionsPage.tsx
 msgctxt "resolution-list"
 msgid "Прострочені"
@@ -16801,6 +18288,7 @@ msgstr "Overdue"
 msgid "Прострочені документи за людьми"
 msgstr "Overdue documents by person"
 
+#: src/features/appeals/pages/AppealReportPage.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx
 msgid "Прострочено"
 msgstr "Overdue"
@@ -16877,6 +18365,10 @@ msgstr "At most {most} documents can be signed at once, annexes included. Left o
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Разом із документом або копією"
 msgstr "Together with the document or the copy"
+
+#: src/features/documents/components/AnnulDocument.tsx
+msgid "Разом із документом буде анульовано всі його додатки."
+msgstr "All annexes of the document will be annulled with it."
 
 #: src/features/documents/components/RecipientsField.tsx
 #: src/features/documents/components/RegisterFilters.tsx
@@ -16968,6 +18460,10 @@ msgstr "Edit document"
 msgid "Редагування маршруту"
 msgstr "Edit route"
 
+#: src/features/appeals/components/NonWorkingDayDialog.tsx
+msgid "Редагування неробочого дня"
+msgstr "Edit the non-working day"
+
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Редагування новини"
 msgstr "Edit post"
@@ -16975,6 +18471,10 @@ msgstr "Edit post"
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
 msgid "Редагування справи"
 msgstr "Edit the case"
+
+#: src/features/appeals/components/TopicDialog.tsx
+msgid "Редагування тематики"
+msgstr "Edit the topic"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -16997,6 +18497,14 @@ msgstr "Edit group"
 #: src/features/documents/pages/SignerGroupsPage.tsx
 msgid "Редагувати групу «{name}»"
 msgstr "Edit the group “{name}”"
+
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
+msgid "Редагувати день {date}"
+msgstr "Edit the day {date}"
+
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Редагувати тематику «{name}»"
+msgstr "Edit the topic “{name}”"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -17340,6 +18848,14 @@ msgstr "Unblock"
 msgid "Розблокувати обліковий запис?"
 msgstr "Unblock this account?"
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Розгляд"
+msgstr "Consideration"
+
+#: src/features/notifications/lib/display.ts
+msgid "Розгляньте звернення громадянина до {day}"
+msgstr "Answer a citizen's appeal by {day}"
+
 #: src/app/layout/AppShell.tsx
 msgid "Розгорнути меню"
 msgstr "Expand menu"
@@ -17429,6 +18945,16 @@ msgstr "Signature placement"
 #: src/features/documents/components/DocumentAcquaintance.tsx
 msgid "Розпочато {day}, {starter}"
 msgstr "Started on {day}, {starter}"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Розпочато анулювання документа"
+msgstr "Annulment of the document started"
+
+#: src/features/documents/components/DocumentHistory.tsx
+msgctxt "document-history"
+msgid "Розпочато анулювання за згодою сторін"
+msgstr "Annulment by agreement of the parties started"
 
 #: src/features/admin/pages/RolesPage.tsx
 msgid "Ролей не знайдено"
@@ -17568,6 +19094,10 @@ msgctxt "document-field"
 msgid "Рядок тексту"
 msgstr "Line of text"
 
+#: src/features/appeals/components/AppealDocuments.tsx
+msgid "Сам документ залишиться в кабінеті. Виконавець більше не бачитиме його через це звернення."
+msgstr "The document itself stays in the cabinet. The assignee no longer sees it through this appeal."
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Світла"
 msgstr "Light"
@@ -17579,6 +19109,14 @@ msgstr "Whether an assignment was done in time is judged by the day of the repor
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Свою адресу змінюйте в профілі: там кабінет перевірить, що це Ви."
 msgstr "Change your own address in the profile: the cabinet checks there that it is you."
+
+#: src/shared/session/adminSections.ts
+msgid "Свята й перенесені вихідні, які не входять до строків у робочих днях."
+msgstr "Holidays and moved days off left out of deadlines in working days."
+
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
+msgid "Свята й перенесені вихідні. Їх не враховують у строках, які рахуються в робочих днях."
+msgstr "Holidays and moved days off. Deadlines counted in working days skip them."
 
 #: src/features/external/pages/SignPage.tsx
 msgid "Сеанс завершено"
@@ -17807,6 +19345,11 @@ msgstr "A scan or an electronic document · PDF, JPG, DOCX and others · up to 2
 msgid "Скануйте QR-код з паперової копії або введіть код, надрукований під ним."
 msgstr "Scan the QR code on the paper copy or enter the code from the address printed beside it."
 
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Скарга"
+msgstr "Complaint"
+
 #: src/features/casefiles/pages/DestructionActPage.tsx
 msgid "Скасовано"
 msgstr "Cancelled"
@@ -17827,6 +19370,15 @@ msgstr "Canceled."
 
 #: src/features/admin/components/OrganizationActions.tsx
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/appeals/components/AssignDialog.tsx
+#: src/features/appeals/components/CloseDialog.tsx
+#: src/features/appeals/components/ExtendDialog.tsx
+#: src/features/appeals/components/LinkDocumentDialog.tsx
+#: src/features/appeals/components/NonWorkingDayDialog.tsx
+#: src/features/appeals/components/RedirectDialog.tsx
+#: src/features/appeals/components/ReopenDialog.tsx
+#: src/features/appeals/components/TopicDialog.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/casefiles/components/ExecuteActDialog.tsx
 #: src/features/casefiles/components/ReasonDialog.tsx
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
@@ -17835,6 +19387,7 @@ msgstr "Canceled."
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 #: src/features/documents/components/AnnexDialog.tsx
+#: src/features/documents/components/AnnulDocument.tsx
 #: src/features/documents/components/DecisionDialog.tsx
 #: src/features/documents/components/DocumentComments.tsx
 #: src/features/documents/components/DocumentPackDialog.tsx
@@ -17938,6 +19491,7 @@ msgid "Скинути пароль?"
 msgstr "Reset the password?"
 
 #: src/features/admin/components/ResetFilters.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/casefiles/pages/CaseFilesPage.tsx
 #: src/features/contracts/pages/ContractsPage.tsx
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
@@ -18049,6 +19603,16 @@ msgstr "Funny"
 msgid "Сортувати"
 msgstr "Sort"
 
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Соціальна категорія"
+msgstr "Social category"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Соціальна категорія"
+msgstr "Social category"
+
 #: src/features/casefiles/pages/CaseFilePage.tsx
 msgid "Спершу завантажте архівний пакет і передайте його архіву. Документи залишаться в кабінеті, але внести справу до акта про знищення вже не можна."
 msgstr "Download the archive package and hand it over to the archive first. The documents stay in the cabinet, but the case can no longer be added to an act of destruction."
@@ -18057,9 +19621,17 @@ msgstr "Download the archive package and hand it over to the archive first. The 
 msgid "Спершу зчитайте ключ."
 msgstr "Read the key first."
 
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Спершу повідомте заявника про продовження та його причину. Найпізніший строк — {to}."
+msgstr "First tell the applicant of the extension and its reason. The latest deadline is {to}."
+
 #: src/features/documents/pages/ResolutionsPage.tsx
 msgid "Списки доручень"
 msgstr "Lists of assignments"
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Списки звернень громадян"
+msgstr "Lists of citizens' appeals"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -18183,6 +19755,8 @@ msgstr "No notifications"
 msgid "Спосіб надсилання"
 msgstr "Way of dispatch"
 
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/documents/components/DocumentRegistration.tsx
 #: src/features/documents/components/RegistrationFactsFields.tsx
 msgid "Спосіб надходження"
@@ -18211,6 +19785,10 @@ msgstr "Connection methods"
 #: src/features/documents/components/DocumentAcquaintance.tsx
 msgid "Спочатку відкрийте або завантажте файл документа."
 msgstr "Open or download the file of the document first."
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgid "Спочатку найновіше."
+msgstr "Newest first."
 
 #: src/features/casefiles/pages/DestructionActsPage.tsx
 msgid "Справ"
@@ -18394,6 +19972,8 @@ msgstr "After"
 
 #: src/features/admin/components/OrganizationBackupCard.tsx
 #: src/features/admin/pages/BackupsPage.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
+#: src/features/appeals/pages/AppealTopicsPage.tsx
 #: src/features/casefiles/pages/CaseFilesPage.tsx
 #: src/features/casefiles/pages/DestructionActPage.tsx
 #: src/features/casefiles/pages/DestructionActsPage.tsx
@@ -18413,6 +19993,10 @@ msgstr "Contract state"
 #: src/features/documents/pages/ResolutionsPage.tsx
 msgid "Стан доручення"
 msgstr "State of the assignment"
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Стан звернення"
+msgstr "State of the appeal"
 
 #: src/features/casefiles/pages/CaseFilesPage.tsx
 msgid "Стан справи"
@@ -18704,6 +20288,10 @@ msgstr "Create account"
 msgid "Створити резервну копію зараз"
 msgstr "Make a backup now"
 
+#: src/features/appeals/components/AppealDocuments.tsx
+msgid "Створіть відповідь у розділі «Документи» та оберіть її тут. Після підписання строк буде виконано."
+msgstr "Create the answer in “Documents” and choose it here. Once it is signed, the deadline is met."
+
 #: src/features/documents/pages/SignerGroupsPage.tsx
 msgid "Створіть групу з людей, які виконують те саме: наприклад, бухгалтерію або канцелярію."
 msgstr "Create a group of people who do the same work, for example accounting or the records office."
@@ -18799,6 +20387,7 @@ msgstr "Page not found"
 msgid "Стосується ключів ДСТУ 4145; ключі ECDSA та RSA підписують своїм алгоритмом."
 msgstr "Applies to DSTU 4145 keys; ECDSA and RSA keys sign with their own algorithm."
 
+#: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/documents/pages/ReassignDocumentsPage.tsx
@@ -18904,6 +20493,11 @@ msgctxt "audit-field"
 msgid "Строк зберігання, років"
 msgstr "Retention period, years"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Строк звернення продовжено"
+msgstr "Deadline of the appeal extended"
+
 #: src/features/documents/components/MoveDeadline.tsx
 msgid "Строк змінено"
 msgstr "Deadline changed"
@@ -18935,6 +20529,10 @@ msgstr "Overdue: you have not read the document yet"
 msgid "Строк минув: документ чекає на Вас"
 msgstr "Deadline passed: a document is waiting for you"
 
+#: src/features/notifications/lib/display.ts
+msgid "Строк минув: звернення громадянина без відповіді"
+msgstr "Overdue: a citizen's appeal has no answer"
+
 #: src/features/documents/pages/ControlBoardPage.tsx
 msgid "Строк невдовзі"
 msgstr "Due soon"
@@ -18944,9 +20542,31 @@ msgctxt "resolution-list"
 msgid "Строк невдовзі"
 msgstr "Due soon"
 
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Строк продовжено"
+msgstr "Deadline extended"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Строк продовжено"
+msgstr "Extended"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Строк продовжено"
+msgstr "Deadline extended"
+
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
 msgid "Строк рахується з 1 січня року, що настає після закриття справи."
 msgstr "The period is counted from 1 January of the year after the case is closed."
+
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Строк розгляду"
+msgstr "Deadline"
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Строк скорочується з місяця до 15 днів."
+msgstr "The deadline is cut from a month to 15 days."
 
 #: src/features/documents/components/ResolutionItem.tsx
 #: src/shared/ui/DeadlineBadge.tsx
@@ -18983,6 +20603,14 @@ msgstr "Structure changed"
 msgid "Структуру ще не заповнено"
 msgstr "The structure has not been filled in yet"
 
+#: src/features/appeals/components/NonWorkingDayDialog.tsx
+msgid "Суботи й неділі вже враховано. Зміна вплине лише на строки, які обчислять після неї."
+msgstr "Saturdays and Sundays are already counted. The change affects only the deadlines worked out after it."
+
+#: src/features/appeals/pages/NonWorkingDaysPage.tsx
+msgid "Суботи й неділі враховано й так. Додайте свята та інші неробочі дні організації."
+msgstr "Saturdays and Sundays are already counted. Add the holidays and other non-working days of the organization."
+
 #: src/features/contracts/pages/ContractsPage.tsx
 #: src/shared/contracts/ContractCard.tsx
 #: src/shared/contracts/ContractTermsFields.tsx
@@ -19014,6 +20642,11 @@ msgstr "Amount up to"
 #: src/features/contracts/components/ContractFilters.tsx
 msgid "Сума до {to}"
 msgstr "Amount up to {to}"
+
+#: src/features/documents/lib/stageConditions.ts
+msgctxt "stage-condition"
+msgid "Сума договору"
+msgstr "Contract amount"
 
 #: src/shared/contracts/ContractTermsFields.tsx
 msgid "Сума з ПДВ"
@@ -19059,6 +20692,10 @@ msgstr "A Java key store. PrivatBank, among others, issues keys in this kind of 
 #: src/shared/i18n/display.ts
 msgid "Сховище файлів"
 msgstr "File storage"
+
+#: src/features/appeals/components/DuplicateNotice.tsx
+msgid "Схоже на повторне звернення"
+msgstr "This looks like a repeated appeal"
 
 #: src/features/chats/components/MessageList.tsx
 #: src/shared/ui/DatePicker.tsx
@@ -19217,6 +20854,8 @@ msgid "Текст ще не проіндексовано"
 msgstr "The text is not indexed yet"
 
 #: src/features/admin/pages/UserEditorPage.tsx
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/counterparties/components/ContactsField.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 #: src/features/structure/pages/UnitPage.tsx
@@ -19230,8 +20869,22 @@ msgstr "Phone"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
+msgid "Телефон заявника"
+msgstr "Applicant's phone"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Телефон підтверджено"
 msgstr "Phone confirmed"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Телефоном"
+msgstr "By phone"
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Тема"
+msgstr "Subject"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -19260,13 +20913,76 @@ msgctxt "audit-field"
 msgid "Тема оформлення"
 msgstr "Theme"
 
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Тематик ще немає"
+msgstr "No topics yet"
+
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Тематика"
+msgstr "Topic"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Тематика"
+msgstr "Topic"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Тематика звернень"
+msgstr "Topic of appeals"
+
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+#: src/shared/session/adminSections.ts
+msgid "Тематики звернень"
+msgstr "Topics of appeals"
+
+#: src/features/appeals/pages/AppealTopicsPage.tsx
+msgid "Тематику видалено"
+msgstr "Topic deleted"
+
+#: src/features/appeals/components/TopicDialog.tsx
+msgid "Тематику збережено"
+msgstr "Topic saved"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Тематику звернень видалено"
+msgstr "Topic of appeals deleted"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Тематику звернень змінено"
+msgstr "Topic of appeals changed"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Тематику звернень створено"
+msgstr "Topic of appeals created"
+
 #: src/features/help/components/HelpNav.tsx
 msgid "Теми розділу «{title}»"
 msgstr "Topics in “{title}”"
 
+#: src/shared/session/adminSections.ts
+msgid "Теми, за якими групують звернення громадян у реєстрі та звіті."
+msgstr "What citizens' appeals are grouped by in the register and the report."
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Темна"
 msgstr "Dark"
+
+#: src/features/appeals/pages/AppealPage.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Терміновий запит"
+msgstr "Urgent request"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Терміновий запит"
+msgstr "Urgent request"
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Технічні відомості"
@@ -19394,6 +21110,18 @@ msgstr "The issuer of the certificate is not in the current trust list."
 msgid "той самий для кожного документа"
 msgstr "the same for every document"
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Той самий, що й реєстрації"
+msgstr "The same as the registering one"
+
+#: src/features/documents/components/AnnulmentNotes.tsx
+msgid "Триває анулювання: підписали {agreed} з {parties}"
+msgstr "Annulment in progress: {agreed} of {parties} signed"
+
+#: src/features/documents/components/AnnulmentNotes.tsx
+msgid "Триває анулювання: погодили {agreed} з {parties}"
+msgstr "Annulment in progress: {agreed} of {parties} approved"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Тривалість входу та вихід із кабінету"
@@ -19427,6 +21155,14 @@ msgstr "Assignments given to you will be here."
 msgid "Тут будуть доручення, які дасте Ви. Дати доручення можна на сторінці документа."
 msgstr "Assignments you give will be here. You can give one on a document's page."
 
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Тут будуть звернення, роботу над якими ще не завершено."
+msgstr "Appeals still being worked on will be here."
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Тут будуть звернення, які взято на контроль."
+msgstr "Appeals put under control will be here."
+
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
 msgid "Тут будуть контрагенти, яких більше не пропонують авторам документів."
 msgstr "Counterparties no longer offered to the authors of documents will be here."
@@ -19434,6 +21170,10 @@ msgstr "Counterparties no longer offered to the authors of documents will be her
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Тут будуть усі документи, які Ви можете переглядати."
 msgstr "All documents you can view will appear here."
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Тут будуть усі звернення громадян, які Ви можете бачити."
+msgstr "All citizens' appeals you can see will be here."
 
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
 msgid "Тут видно лише ті документи, які Ви можете переглядати."
@@ -19476,6 +21216,10 @@ msgstr "Documents that completed their route and have no index yet will appear h
 #: src/features/casefiles/pages/CaseFilesPage.tsx
 msgid "Тут з'являться закриті справи, строк зберігання яких минув і які ще не внесено до акта."
 msgstr "Closed cases whose retention period is over and which are in no act yet will appear here."
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Тут з'являться звернення, на які не відповіли вчасно."
+msgstr "Appeals not answered in time will appear here."
 
 #: src/features/admin/pages/BackupsPage.tsx
 msgid "Тут з'являться копії за розкладом, на запит і створені командою оператора."
@@ -19588,9 +21332,14 @@ msgstr "No employees in this unit yet"
 msgid "У РНОКПП помилка: контрольна цифра не збігається. Перевірте номер."
 msgstr "The taxpayer ID has a mistake: the check digit does not match. Check the number."
 
+#: src/features/appeals/pages/AppealReportPage.tsx
 #: src/shared/i18n/display.ts
 msgid "У роботі"
 msgstr "In progress"
+
+#: src/features/appeals/pages/AppealReportPage.tsx
+msgid "У роботі, строк не минув"
+msgstr "In progress, not due yet"
 
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 msgid "У середньому"
@@ -19752,6 +21501,10 @@ msgctxt "audit-field"
 msgid "Умова"
 msgstr "Term"
 
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Умова {number}"
+msgstr "Condition {number}"
+
 #: src/shared/contracts/CloseContractDialog.tsx
 msgid "Умови більше не можна буде змінити, а нагадування припиняться. Скасувати це не можна."
 msgstr "The terms can no longer be changed and the reminders will stop. This cannot be undone."
@@ -19786,6 +21539,23 @@ msgctxt "document-history"
 msgid "Умови договору змінено"
 msgstr "Contract terms changed"
 
+#: src/features/documents/components/OwnRouteNote.tsx
+msgid "Умови етапів зберігає лише базовий маршрут. У Вашому власному ці етапи будуть завжди."
+msgstr "Only a base route keeps the conditions of its stages. In your own route these stages are always there."
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Умови етапів можуть залежати від власних полів цього виду. Для договорів — ще й від суми в гривнях."
+msgstr "The conditions of the stages can depend on this type's own fields. For contracts, also on the amount in hryvnias."
+
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Умови етапу {number}"
+msgstr "Conditions of stage {number}"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Умовні етапи"
+msgstr "Conditional stages"
+
 #: src/features/documents/components/DocumentViews.tsx
 msgid "Уперше: {first}"
 msgstr "First: {first}"
@@ -19805,6 +21575,11 @@ msgstr "Everything found is already on the route"
 msgid "Усі"
 msgstr "All"
 
+#: src/features/appeals/pages/AppealsPage.tsx
+msgctxt "appeal-list"
+msgid "Усі"
+msgstr "All"
+
 #: src/features/documents/components/SavedRoutes.tsx
 msgid "Усі ({count})"
 msgstr "All ({count})"
@@ -19813,6 +21588,7 @@ msgstr "All ({count})"
 msgid "Усі валюти"
 msgstr "All currencies"
 
+#: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Усі види"
 msgstr "All types"
@@ -19892,6 +21668,7 @@ msgid "Усі підписи, передбачені маршрутом доку
 msgstr "All the signatures its route asks for have been collected."
 
 #: src/features/admin/pages/UsersPage.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/contracts/components/ContractFilters.tsx
 #: src/features/documents/components/AcquaintanceTools.tsx
 #: src/features/documents/components/RegisterFilters.tsx
@@ -19936,6 +21713,7 @@ msgstr "All notifications"
 msgid "Усі сповіщення й далі з'являтимуться в кабінеті, хоч би що Ви обрали тут."
 msgstr "Every notification still appears in the cabinet, whatever you choose here."
 
+#: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/contracts/pages/ContractsPage.tsx
 #: src/features/documents/pages/ResolutionsPage.tsx
 msgid "Усі стани"
@@ -19952,6 +21730,14 @@ msgstr "All states"
 #: src/shared/i18n/display.ts
 msgid "Усі статуси"
 msgstr "All statuses"
+
+#: src/features/documents/components/AnnulmentNotes.tsx
+msgid "Усі сторони дали згоду, тому документ більше не чинний."
+msgstr "All parties agreed, so the document is no longer in force."
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Усі тематики"
+msgstr "All topics"
 
 #: src/features/admin/pages/UnitsPage.tsx
 msgid "Усі типи"
@@ -20484,6 +22270,11 @@ msgstr "Executed by"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
+msgid "Хто виконав дію"
+msgstr "Who did it"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Хто вирішив"
 msgstr "Decided by"
 
@@ -20586,6 +22377,16 @@ msgctxt "audit-field"
 msgid "Хто передав до архіву"
 msgstr "Transferred to the archive by"
 
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Хто переслав"
+msgstr "Forwarded by"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Хто переслав"
+msgstr "Forwarded by"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Хто погоджує, підписує й читає документ і в якій послідовності."
@@ -20595,6 +22396,11 @@ msgstr "Who approves, signs and reads the document, and in what order."
 msgctxt "audit-field"
 msgid "Хто поклав до справи"
 msgstr "Filed by"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Хто призначив"
+msgstr "Assigned by"
 
 #: src/features/documents/pages/AcquaintanceSheetPage.tsx
 msgid "Хто розпочав"
@@ -20691,6 +22497,10 @@ msgstr "There are documents of this type, so it can't be deleted. Make it inacti
 msgid "Цей документ"
 msgstr "This document"
 
+#: src/features/appeals/components/DuplicateNotice.tsx
+msgid "Цей заявник уже звертався з такою темою протягом року. Перевірте та, якщо це так, позначте звернення повторним."
+msgstr "This applicant has already appealed on this subject within a year. Check it and, if so, mark the appeal as repeated."
+
 #: src/shared/signing/InternationalKeyAlert.tsx
 msgid "Цей ключ не підходить для отримувачів у ЄС"
 msgstr "This key does not suit recipients in the EU"
@@ -20734,6 +22544,10 @@ msgstr "Quote"
 msgid "Цифровий підпис"
 msgstr "Digital signature"
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Ці дані побачать ті, хто працює зі зверненням, і відповідальний підрозділ."
+msgstr "Those who work on the appeal and the responsible unit will see this data."
+
 #: src/features/documents/components/SeveralSigningDialog.tsx
 msgid "Ці документи вже не очікують на Ваш підпис."
 msgstr "These documents no longer wait for your signature."
@@ -20754,12 +22568,21 @@ msgstr "Integrity confirmed"
 msgid "Цього місяця"
 msgstr "This month"
 
+#: src/features/documents/lib/stageConditions.ts
+msgid "Цього поля немає в обраному виді документів. Оберіть інше."
+msgstr "The chosen document type doesn't have this field. Choose another one."
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Цю посаду змінює адміністратор організації."
 msgstr "An administrator of the organization changes this position."
 
 #: src/features/admin/pages/AuditPage.tsx
 #: src/features/integrations/components/DeliveriesDialog.tsx
+msgid "Час"
+msgstr "Time"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Час"
 msgstr "Time"
 
@@ -20777,6 +22600,11 @@ msgstr "Deletion time"
 msgctxt "audit-field"
 msgid "Час виконання"
 msgstr "Executed at"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час вилучення даних"
+msgstr "Time of erasure"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -20885,6 +22713,15 @@ msgstr "Time the document was sent"
 msgctxt "audit-field"
 msgid "Час надсилання на підпис"
 msgstr "Sent for signing at"
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Час надходження"
+msgstr "Time of receipt"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час надходження"
+msgstr "Time of receipt"
 
 #: src/features/documents/pages/DocumentSheetPage.tsx
 msgid "Час накладання"
@@ -21188,6 +23025,11 @@ msgstr "Order"
 msgid "Через кабінет отримує два запити: чи чинний сертифікат і позначка часу для підпису. Самого файлу в них немає."
 msgstr "Receives two requests through the cabinet: whether the certificate is valid, and a timestamp for the signature. Neither contains the file."
 
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Через онлайн-сервіс"
+msgstr "Through an online service"
+
 #: src/features/news/pages/ArticlePage.tsx
 #: src/features/news/pages/NewsManagePage.tsx
 #: src/shared/i18n/display.ts
@@ -21281,6 +23123,10 @@ msgstr "Valid signatures"
 #: src/features/documents/pages/VerifyDocumentPage.tsx
 msgid "Чинних підписів немає."
 msgstr "There are no valid signatures."
+
+#: src/features/documents/components/StageConditionsField.tsx
+msgid "Число"
+msgstr "Number"
 
 #: src/shared/i18n/display.ts
 msgctxt "document-field"
@@ -21730,6 +23576,7 @@ msgstr "Daily backups are off: the operator turns them on in the server's settin
 msgid "Щонайменше 12 символів. Найкраще — фраза з кількох слів, будь-якими літерами. Поширені паролі й паролі з відомих витоків не приймаються."
 msgstr "At least 12 characters. A phrase of several words in any alphabet works best. Common passwords and passwords from known data breaches are not accepted."
 
+#: src/features/appeals/components/LinkDocumentDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 msgid "Щонайменше два символи назви або номера. Пошук — серед документів, які Ви бачите."
 msgstr "At least two characters of the title or number. Only the documents you can see are searched."
@@ -21946,6 +23793,10 @@ msgctxt "help"
 msgid "Як знайти чат і почати розмову з колегою."
 msgstr "How to find a chat and start talking to a colleague."
 
+#: src/features/appeals/components/CloseDialog.tsx
+msgid "Як надали відповідь"
+msgstr "How the answer was given"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Як надати або заборонити один дозвіл окремій людині."
@@ -22032,6 +23883,11 @@ msgstr "How to prepare a post, publish it and correct it."
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
+msgid "Як підготувати тематики, неробочі дні та дозволи."
+msgstr "How to prepare the topics, the non-working days and the permissions."
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
 msgid "Як підписати власні файли, які не є документами кабінету."
 msgstr "How to sign your own files that are not documents of the cabinet."
 
@@ -22077,8 +23933,18 @@ msgstr "How electronic signatures work"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
+msgid "Як припинити дію підписаного документа, коли всі, хто його підписав, згодні."
+msgstr "How to end the force of a signed document when everyone who signed it agrees."
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
 msgid "Як прочитати, позначити прочитаними та видалити сповіщення."
 msgstr "How to read notifications, mark them as read and delete them."
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
+msgid "Як реєструвати листи людей, стежити за строком відповіді та скласти звіт."
+msgstr "How to register people's letters, watch the deadline of the answer and make a report."
 
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Як рівень називається у Вашій організації: «Департамент», «Кафедра», «Відділення», «Цех»…"
@@ -22201,6 +24067,10 @@ msgstr "If it changes the amount, the end date or other terms, carry the changes
 msgctxt "help"
 msgid "Якщо забули пароль або змінили телефон"
 msgstr "If you forgot your password or changed your phone"
+
+#: src/features/appeals/components/DeadlinePreview.tsx
+msgid "Якщо звернення стосується іншого органу, перешліть його до {last}."
+msgstr "If the appeal concerns another body, forward it by {last}."
 
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Якщо ключ загублено або його міг скопіювати хтось інший, одразу зверніться до надавача, щоб заблокувати сертифікат."
