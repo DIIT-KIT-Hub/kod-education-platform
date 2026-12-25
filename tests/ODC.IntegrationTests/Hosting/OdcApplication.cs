@@ -448,6 +448,8 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         ["Signing:TrustList:CacheFolder"] = Path.Combine(_folder, "eusign"),
         ["Signing:AdditionalTrustAnchors:0"] = Path.Combine(_folder, "test-ca.pem"),
         ["Signing:CheckRevocation"] = "false",
+        ["Documents:External:Enabled"] = "true",
+        ["Documents:External:SenderDomainVerified"] = "true",
         ["Signing:AllowedHosts:0"] = CaServers.Host,
         ["Signing:ProxyTimeoutSeconds"] = "5",
         ["Logs:FilePath"] = Path.Combine(_folder, "logs", "odc-.log"),

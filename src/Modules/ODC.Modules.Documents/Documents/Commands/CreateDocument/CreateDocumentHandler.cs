@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.External.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
@@ -32,6 +33,7 @@ namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 /// <param name="counterparties">The directory of counterparties.</param>
 /// <param name="sources">Checks the template or the text the file is made of.</param>
 /// <param name="submissions">How often documents may be sent.</param>
+/// <param name="externalInvitations">Whether people without an account may be invited.</param>
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="scan">Looks for malware in the file.</param>
@@ -47,6 +49,7 @@ internal sealed class CreateDocumentHandler(
     CounterpartyDesk counterparties,
     DocumentSources sources,
     SubmissionLimits submissions,
+    ExternalInvitations externalInvitations,
     DocumentFiles files,
     IFileStorage fileStorage,
     UploadScan scan,
@@ -138,8 +141,14 @@ internal sealed class CreateDocumentHandler(
             return invalidRoute;
         }
 
+        var invited = route.Count(static p => p.Invitee is not null);
+        if ((command.Submit ? await externalInvitations.CheckSendingAsync(invited, cancellationToken) : externalInvitations.CheckInviting(invited)) is { } uninvited)
+        {
+            return uninvited;
+        }
+
         // A new document sent at once asks its participants like one sent again (review R4-C04).
-        if (command.Submit && route.Count > 0 && submissions.Count(me, document: null, route.Where(static p => p.Address is null).Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
+        if (command.Submit && route.Count > 0 && submissions.Count(me, document: null, route.Where(static p => p.IsPerson).Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
         {
             return tooOften.Error;
         }

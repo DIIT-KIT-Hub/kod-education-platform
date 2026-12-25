@@ -93,6 +93,31 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         Assert.Equal(Now.AddMinutes(-1).ToUnixTimeSeconds(), verified.SignedAt.ToUnixTimeSeconds());
     }
 
+    /// <summary>
+    /// A person without an account: every number the author named must be in the certificate, and once they proved who they
+    /// are, it must be the very certificate of the proof.
+    /// </summary>
+    /// <param name="taxNumber">The taxpayer number the author named.</param>
+    /// <param name="edrpou">The code of the organization the author named.</param>
+    /// <param name="sameCertificate">Whether the proof was made with this certificate (<see langword="null"/>: there was none yet).</param>
+    /// <param name="accepted">Whether the signature is theirs.</param>
+    [Theory]
+    [InlineData("1234567899", null, null, true)]
+    [InlineData("1234567899", null, true, true)]
+    [InlineData("1234567899", null, false, false)]
+    [InlineData("3000011113", null, null, false)]
+    [InlineData("1234567899", "00032112", null, false)]
+    [InlineData(null, "00032112", null, false)]
+    [InlineData(null, null, null, false)]
+    public void An_invited_person_signs_with_the_key_the_author_named_only(string? taxNumber, string? edrpou, bool? sameCertificate, bool accepted)
+    {
+        var evidence = Evidence(SignatureFormat.CAdES, Cades(Document, _signer), taxNumber: string.Empty);
+        var own = Verifier().Verify(evidence with { Invited = new ExpectedSigner("1234567899", null) }).Value!.Certificate;
+        var expected = sameCertificate is { } same ? new ExpectedSigner(taxNumber, edrpou, own.IssuerName, same ? own.SerialNumber : "00") : new ExpectedSigner(taxNumber, edrpou);
+
+        Assert.Equal(accepted ? null : "certificate_other_person", Code(Verifier().Verify(evidence with { Invited = expected })));
+    }
+
     [Fact]
     public void An_rsa_signature_is_verified_too()
     {

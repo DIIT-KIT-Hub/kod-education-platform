@@ -132,6 +132,11 @@ describe("an answer that ends the sign-in", () => {
         expect(endsSignIn(500, "/api/v1/auth/session")).toBe(false);
     });
 
+    it("is never the end of a visit without an account", () => {
+        expect(endsSignIn(401, "/api/v1/external-signing/document")).toBe(false);
+        expect(endsSignIn(401, "/o/ORG/api/v1/external-signing/eusign/proxy")).toBe(false);
+    });
+
     it("is a 401 of the session and of the confirmation, never of another step", () => {
         expect(endsSignIn(401, "/api/v1/auth/session")).toBe(true);
         expect(endsSignIn(401, "/api/v1/auth/session/activity")).toBe(true);

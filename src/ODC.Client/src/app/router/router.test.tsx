@@ -269,6 +269,18 @@ describe("sign-in pages", () => {
         }
     });
 
+    it("opens the signing by invitation and the page about the letters to anybody", async () => {
+        for (const user of [null, makeUser({ photoId: null }), makeUser()]) {
+            signedIn(user);
+            for (const url of ["/sign", "/about-emails"]) {
+                const router = await open(url);
+
+                expect(at(router)).toBe(url);
+                expect(leafOf(router).element).toBeTruthy();
+            }
+        }
+    });
+
     it("opens the activation for a visitor and leads a signed-in user on", async () => {
         signedIn(null);
         expect(at(await open("/account/activate"))).toBe("/account/activate");

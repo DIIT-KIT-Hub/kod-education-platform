@@ -23,7 +23,7 @@ internal static class WebhookPayload
     /// <param name="occurredAt">When it happened.</param>
     /// <param name="organization">The organization.</param>
     /// <param name="document">Where the document stands.</param>
-    /// <param name="actorId">Who acted, or <see langword="null"/> for the cabinet itself.</param>
+    /// <param name="actorId">Who acted, or <see langword="null"/> for the cabinet itself or a person without an account.</param>
     /// <returns>The JSON.</returns>
     public static string OfDocument(Guid id, string type, DateTimeOffset occurredAt, Organization organization, DocumentSigningFactsDto document, Guid? actorId)
         => Write(id, type, occurredAt, organization, new

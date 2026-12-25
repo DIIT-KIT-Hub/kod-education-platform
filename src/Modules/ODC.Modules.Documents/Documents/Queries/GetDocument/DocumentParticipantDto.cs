@@ -5,7 +5,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <summary>
 /// A participant of a document's route.
 /// </summary>
-/// <param name="UserId">The participant's user identifier.</param>
+/// <param name="UserId">The participant's user identifier; of a person without an account their place on the route.</param>
 /// <param name="FullName">The full name.</param>
 /// <param name="Position">The primary position.</param>
 /// <param name="Role">What the route asks of them.</param>
@@ -18,6 +18,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// the group was first.</param>
 /// <param name="AddressId">The step addressed to a position or a group they were found for, if any.</param>
 /// <param name="AddressName">What that position or group is called.</param>
+/// <param name="External">Set for a person without an account.</param>
 public sealed record DocumentParticipantDto(
     Guid UserId,
     string FullName,
@@ -30,4 +31,5 @@ public sealed record DocumentParticipantDto(
     DateTimeOffset? WaitingSince,
     string? ActedBy,
     Guid? AddressId,
-    string? AddressName);
+    string? AddressName,
+    ExternalParticipantDto? External);

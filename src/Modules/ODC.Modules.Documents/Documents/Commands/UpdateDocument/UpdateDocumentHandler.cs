@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.External.Services;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
@@ -34,6 +35,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="sources">Checks the template or the text the file is made of.</param>
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
 /// <param name="submissions">How often documents may be sent.</param>
+/// <param name="externalInvitations">Whether people without an account may be invited.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="scan">Looks for malware in a new file.</param>
 /// <param name="packages">Records the change on every document.</param>
@@ -49,6 +51,7 @@ internal sealed class UpdateDocumentHandler(
     DocumentSources sources,
     DocumentFiles files,
     SubmissionLimits submissions,
+    ExternalInvitations externalInvitations,
     IFileStorage fileStorage,
     UploadScan scan,
     DocumentPackages packages,
@@ -137,7 +140,13 @@ internal sealed class UpdateDocumentHandler(
             return Error.Validation(RouteRules.NobodyActsMessage());
         }
 
-        if (command.Submit && submissions.Count(me, document.Id, route.Where(static p => p.Address is null).Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
+        var invited = route.Count(static p => p.Invitee is not null);
+        if ((command.Submit ? await externalInvitations.CheckSendingAsync(invited, cancellationToken) : externalInvitations.CheckInviting(invited)) is { } uninvited)
+        {
+            return uninvited;
+        }
+
+        if (command.Submit && submissions.Count(me, document.Id, route.Where(static p => p.IsPerson).Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
         {
             return tooOften;
         }

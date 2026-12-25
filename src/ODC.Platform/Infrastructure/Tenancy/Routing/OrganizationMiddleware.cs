@@ -66,6 +66,13 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
 
         var user = context.User;
         Organization? chosen = null;
+        if (user.ExternalInvitationId is not null)
+        {
+            await EnterInvitedAsync(context, registry, organization, schema);
+            await next(context);
+            return;
+        }
+
         if (context.Items[OrganizationPathMiddleware.CodeItem] is string code)
         {
             chosen = await registry.FindByCodeAsync(code, cancellationToken);
@@ -313,6 +320,30 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
             // What the answering organizations confirm, as the next token will say (its renewal reads the same).
             return (await permissions.GetUnionAsync(userId, context.RequestAborted)).ToHashSet(StringComparer.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// Enters the organization that invited a person without an account, whatever address the request came by. When it does
+    /// not work, or the address names another one, the invitation opens nothing: the request goes on as nobody's, so a new
+    /// code can still be entered.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="registry">The registry of organizations.</param>
+    /// <param name="organization">The organization of the unit of work.</param>
+    /// <param name="schema">Which organizations work.</param>
+    /// <returns>A task.</returns>
+    private static async Task EnterInvitedAsync(HttpContext context, OrganizationRegistry registry, OrganizationContext organization, OrganizationSchema schema)
+    {
+        var invitedBy = ExternalSignerDefaults.OrganizationOf(context.User) is { } id ? await registry.FindAsync(id, context.RequestAborted) : null;
+        if (invitedBy is { IsActive: true }
+            && schema.IsCurrent(invitedBy)
+            && (context.Items[OrganizationPathMiddleware.CodeItem] is not string code || string.Equals(code, invitedBy.Code, StringComparison.OrdinalIgnoreCase)))
+        {
+            organization.Enter(invitedBy, OrganizationAccess.Anonymous);
+            return;
+        }
+
+        context.User = new ClaimsPrincipal(new ClaimsIdentity());
     }
 
     /// <summary>

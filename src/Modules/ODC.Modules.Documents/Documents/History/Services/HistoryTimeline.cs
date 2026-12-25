@@ -163,6 +163,30 @@ internal static class HistoryTimeline
     }
 
     /// <summary>
+    /// What the people without an account are called who acted on a document: those on its route, and those whose signatures
+    /// and refusals outlived their place on it.
+    /// </summary>
+    /// <param name="document">The document with its signatures, annulled signatures and refusals.</param>
+    /// <returns>The names by the identifiers the events carry.</returns>
+    internal static Dictionary<Guid, string> InvitedNames(Document document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var names = document.InvitedSigners.ToDictionary(static i => i.Id, static i => i.Name);
+        var acted = document.Refusals.Select(static r => (Id: r.InvitedSignerId, Name: r.InvitedName))
+            .Concat(document.AnnulledSignatures.Select(static s => (Id: s.InvitedSignerId, Name: s.InvitedName)))
+            .Concat(document.Signatures.Select(static s => (Id: s.InvitedSignerId, Name: s.InvitedName)));
+        foreach (var (id, name) in acted)
+        {
+            if (id is { } invited && name is not null)
+            {
+                names[invited] = name;
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>
     /// What the author changed, by the record of an entry's changes: the file, the route, the details.
     /// </summary>
     /// <param name="changes">The record (JSON).</param>
@@ -212,7 +236,7 @@ internal static class HistoryTimeline
     private static bool ChangesRoute(AuditChange change)
     {
         var allowed = change.Entity == nameof(DocumentRouteAddress) ? Opening : Decisions;
-        if (change.Entity is not (nameof(DocumentSigner) or nameof(DocumentRouteAddress)) || (change.After ?? change.Before)?.GetValueOrDefault(nameof(DocumentSigner.AddressId)) is not null)
+        if (change.Entity is not (nameof(DocumentSigner) or nameof(DocumentRouteAddress) or nameof(InvitedSigner)) || (change.After ?? change.Before)?.GetValueOrDefault(nameof(DocumentSigner.AddressId)) is not null)
         {
             return false;
         }
@@ -349,8 +373,8 @@ internal static class HistoryTimeline
     private static IEnumerable<HistoryEvent> OfSignatures(Document document)
         =>
         [
-            .. document.Signatures.Select(static s => new HistoryEvent(DocumentHistoryEventType.Signed, s.SignedAt, s.UserId, OnBehalfOf: s.ActedForUserId)),
-            .. document.AnnulledSignatures.Select(static s => new HistoryEvent(DocumentHistoryEventType.Signed, s.SignedAt, s.UserId, OnBehalfOf: s.ActedForUserId)),
+            .. document.Signatures.Select(static s => new HistoryEvent(DocumentHistoryEventType.Signed, s.SignedAt, s.SignerId, OnBehalfOf: s.ActedForUserId)),
+            .. document.AnnulledSignatures.Select(static s => new HistoryEvent(DocumentHistoryEventType.Signed, s.SignedAt, s.SignerId, OnBehalfOf: s.ActedForUserId)),
             .. document.AnnulledSignatures
                 .GroupBy(static s => (s.AnnulledAt, s.Reason))
                 .Select(g => new HistoryEvent(DocumentHistoryEventType.SignaturesAnnulled, g.Key.AnnulledAt, document.AuthorId, g.Key.Reason, g.Count())),
@@ -362,7 +386,10 @@ internal static class HistoryTimeline
     /// <param name="document">The document.</param>
     /// <returns>The events.</returns>
     private static IEnumerable<HistoryEvent> OfRefusals(Document document)
-        => document.Refusals.Select(static r => (r.UserId, Absent: r.ActedForUserId, Moment: r.RefusedAt))
+        => document.Refusals.Select(static r => (UserId: r.RefuserId, Absent: r.ActedForUserId, Moment: r.RefusedAt))
+            .Concat(document.InvitedSigners
+                .Where(static i => i is { Status: SignerStatus.Rejected, DecidedAt: not null })
+                .Select(static i => (UserId: i.Id, Absent: (Guid?)null, Moment: i.DecidedAt!.Value)))
             .Concat(document.Signers
                 .Where(static s => s is { Status: SignerStatus.Rejected, DecidedAt: not null })
                 .Select(static s => (UserId: s.SubstituteId ?? s.UserId, Absent: s.SubstituteId is null ? (Guid?)null : s.UserId, Moment: s.DecidedAt!.Value)))

@@ -6,6 +6,7 @@ using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Xml;
+using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Localization;
@@ -53,6 +54,21 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     /// The ДРФО code (the taxpayer number, РНОКПП) among the subject directory attributes (ДСТУ 4145 profile).
     /// </summary>
     private const string DrfoOid = "1.2.804.2.1.1.1.11.1.4.1.1";
+
+    /// <summary>
+    /// The ЄДРПОУ code of the organization among the same attributes.
+    /// </summary>
+    private const string EdrpouOid = "1.2.804.2.1.1.1.11.1.4.2.1";
+
+    /// <summary>
+    /// The organizationIdentifier of the subject (ETSI EN 319 412-1: «NTRUA-…» for a Ukrainian organization).
+    /// </summary>
+    private const string OrganizationIdentifierOid = "2.5.4.97";
+
+    /// <summary>
+    /// The beginning of the national identifier of a Ukrainian organization.
+    /// </summary>
+    private const string OrganizationIdentifierPrefix = "NTRUA-";
 
     /// <summary>
     /// The key algorithms of ДСТУ 4145 (the polynomial and the optimal normal basis), whose XML signatures the
@@ -126,6 +142,35 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
             }
         }
 
+        return DirectoryAttributeOf(certificate, DrfoOid) is { } drfo && TaxNumber.IsValid(drfo) ? drfo : null;
+    }
+
+    /// <summary>
+    /// Reads the code of the organization (ЄДРПОУ) a certificate carries: the subject's organizationIdentifier «NTRUA-…», else
+    /// the ЄДРПОУ code of the subject directory attributes.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>The code, or <see langword="null"/>.</returns>
+    internal static string? EdrpouOf(X509Certificate2 certificate)
+    {
+        if (Attribute(certificate.SubjectName, OrganizationIdentifierOid)?.Trim() is { } identifier
+            && identifier.StartsWith(OrganizationIdentifierPrefix, StringComparison.OrdinalIgnoreCase)
+            && EdrpouCode.IsValid(identifier.AsSpan(OrganizationIdentifierPrefix.Length)))
+        {
+            return identifier[OrganizationIdentifierPrefix.Length..];
+        }
+
+        return DirectoryAttributeOf(certificate, EdrpouOid) is { } code && EdrpouCode.IsValid(code) ? code : null;
+    }
+
+    /// <summary>
+    /// Reads a text of the subject directory attributes.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <param name="oid">The attribute.</param>
+    /// <returns>The text, or <see langword="null"/> without one.</returns>
+    internal static string? DirectoryAttributeOf(X509Certificate2 certificate, string oid)
+    {
         if (certificate.Extensions[SubjectDirectoryAttributesOid] is not { } extension)
         {
             return null;
@@ -139,14 +184,14 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
                 var attribute = attributes.ReadSequence();
                 var type = attribute.ReadObjectIdentifier();
                 var values = attribute.ReadSetOf();
-                if (type == DrfoOid && values.HasData && values.ReadCharacterString(values.PeekTag().TagValue switch
+                if (type == oid && values.HasData)
+                {
+                    return values.ReadCharacterString(values.PeekTag().TagValue switch
                     {
                         (int)UniversalTagNumber.UTF8String => UniversalTagNumber.UTF8String,
                         (int)UniversalTagNumber.IA5String => UniversalTagNumber.IA5String,
                         _ => UniversalTagNumber.PrintableString,
-                    }).Trim() is var drfo && TaxNumber.IsValid(drfo))
-                {
-                    return drfo;
+                    }).Trim();
                 }
             }
         }
@@ -968,6 +1013,48 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     }
 
     /// <summary>
+    /// The refusal of a certificate of another person than the account's. The taxpayer number identifies the owner: a
+    /// namesake's certificate carries another one, and a certificate without one cannot be tied to the account at all
+    /// (review C1).
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <param name="taxNumber">The number of the account.</param>
+    /// <returns>The error, or <see langword="null"/> for the person's own certificate.</returns>
+    private static Error? ForeignToAccount(X509Certificate2 certificate, string taxNumber)
+    {
+        if (TaxNumberOf(certificate) is not { } carried)
+        {
+            return Refused("certificate_other_person", Texts.T("У сертифікаті ключа немає РНОКПП, тому підпис не можна пов'язати з Вашим обліковим записом. Підпишіть ключем, у сертифікаті якого є Ваш РНОКПП."));
+        }
+
+        return string.Equals(carried, taxNumber, StringComparison.Ordinal)
+            ? null
+            : Refused("certificate_other_person", Texts.T("Сертифікат ключа видано іншій особі: РНОКПП у сертифікаті не збігається з указаним у картці працівника."));
+    }
+
+    /// <summary>
+    /// The refusal of a certificate that is not the invited person's: every number the author named must be in it, and once
+    /// the person proved who they are, it must be the certificate of that proof. One message for every reason: it never tells
+    /// which number was expected.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <param name="described">What the cabinet keeps of it.</param>
+    /// <param name="expected">Whose it must be.</param>
+    /// <returns>The error, or <see langword="null"/> for the invited person's certificate.</returns>
+    private static Error? ForeignToInvited(X509Certificate2 certificate, SignerCertificate described, ExpectedSigner expected)
+    {
+        var named = expected.TaxNumber is not null || expected.Edrpou is not null;
+        var matches = named
+            && (expected.TaxNumber is null || string.Equals(TaxNumberOf(certificate), expected.TaxNumber, StringComparison.Ordinal))
+            && (expected.Edrpou is null || string.Equals(EdrpouOf(certificate), expected.Edrpou, StringComparison.Ordinal))
+            && (expected.SerialNumber is null
+                || (string.Equals(described.SerialNumber, expected.SerialNumber, StringComparison.OrdinalIgnoreCase) && string.Equals(described.IssuerName, expected.Issuer, StringComparison.Ordinal)));
+        return matches
+            ? null
+            : Refused("certificate_other_person", Texts.T("Цей ключ не належить особі, яку запросили підписати документ."));
+    }
+
+    /// <summary>
     /// An attribute of a distinguished name.
     /// </summary>
     /// <param name="name">The name.</param>
@@ -1307,17 +1394,10 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
             return unqualified;
         }
 
-        // The taxpayer number identifies the owner: a namesake's certificate carries another one, and a certificate
-        // without one cannot be tied to the account at all (review C1).
         var described = Describe(certificate);
-        if (TaxNumberOf(certificate) is not { } carried)
+        if ((evidence.Invited is { } invited ? ForeignToInvited(certificate, described, invited) : ForeignToAccount(certificate, evidence.TaxNumber)) is { } otherPerson)
         {
-            return Refused("certificate_other_person", Texts.T("У сертифікаті ключа немає РНОКПП, тому підпис не можна пов'язати з Вашим обліковим записом. Підпишіть ключем, у сертифікаті якого є Ваш РНОКПП."));
-        }
-
-        if (!string.Equals(carried, evidence.TaxNumber, StringComparison.Ordinal))
-        {
-            return Refused("certificate_other_person", Texts.T("Сертифікат ключа видано іншій особі: РНОКПП у сертифікаті не збігається з указаним у картці працівника."));
+            return otherPerson;
         }
 
         // A verified time-stamp of a trusted authority is the best evidence of the time — .NET verifies one of SHA-2,

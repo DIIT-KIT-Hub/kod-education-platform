@@ -488,6 +488,36 @@ public static class AuditActions
     /// <summary>Public verification code of a document revoked.</summary>
     public const string DocumentVerificationCodeRevoked = "documents.verification-code-revoked";
 
+    /// <summary>Person without an account invited to sign a document.</summary>
+    public const string ExternalInvited = "documents.external-invited";
+
+    /// <summary>New code sent to a person without an account.</summary>
+    public const string ExternalInvitationResent = "documents.external-resent";
+
+    /// <summary>Invitation of a person without an account ended before a decision.</summary>
+    public const string ExternalInvitationRevoked = "documents.external-revoked";
+
+    /// <summary>Invitation of a person without an account ran out of time.</summary>
+    public const string ExternalInvitationExpired = "documents.external-expired";
+
+    /// <summary>Person without an account proved with their key who they are.</summary>
+    public const string ExternalIdentified = "documents.external-identified";
+
+    /// <summary>Key of another person shown with the code of an invitation.</summary>
+    public const string ExternalIdentificationFailed = "documents.external-identification-failed";
+
+    /// <summary>Invitation locked for a while after several keys of other people.</summary>
+    public const string ExternalLocked = "documents.external-locked";
+
+    /// <summary>Document first opened by a person without an account.</summary>
+    public const string ExternalOpened = "documents.external-opened";
+
+    /// <summary>Document signed by a person without an account.</summary>
+    public const string ExternalSigned = "documents.external-signed";
+
+    /// <summary>Signing refused by a person without an account.</summary>
+    public const string ExternalRefused = "documents.external-refused";
+
     /// <summary>News article created, changed or published.</summary>
     public const string NewsChanged = "news.changed";
 

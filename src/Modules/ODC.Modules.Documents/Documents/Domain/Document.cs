@@ -329,12 +329,14 @@ public sealed partial class Document : AuditableEntity
     /// <summary>
     /// Gets a value indicating whether the route asks somebody to act, a person, a position or a group.
     /// </summary>
-    public bool AsksSomebody => _signers.Exists(static s => RouteRules.IsBlocking(s.Role)) || _addresses.Exists(static a => RouteRules.IsBlocking(a.Role));
+    public bool AsksSomebody => _invited.Count > 0 || _signers.Exists(static s => RouteRules.IsBlocking(s.Role)) || _addresses.Exists(static a => RouteRules.IsBlocking(a.Role));
 
     /// <summary>
     /// Gets the deadline of those the document waits for now, or <see langword="null"/> without one.
     /// </summary>
-    public DateTimeOffset? CurrentDueAt => CurrentStage is { } stage ? _signers.Where(s => s.Stage == stage && s.Status == SignerStatus.Pending).Max(static s => s.DueAt) : null;
+    public DateTimeOffset? CurrentDueAt => CurrentStage is { } stage
+        ? _signers.Where(s => s.Stage == stage && s.Status == SignerStatus.Pending).Select(static s => s.DueAt).Concat(InvitedWaitingOn(stage).Select(static i => i.DueAt)).Max()
+        : null;
 
     /// <summary>
     /// What a signer hears whose signature is of a file the document no longer has.
@@ -437,7 +439,9 @@ public sealed partial class Document : AuditableEntity
     {
         ArgumentNullException.ThrowIfNull(stages);
         EnsureEditable();
-        return ChangeRoute(RouteRules.Lay(stages), _ => moment, moment);
+        var steps = RouteRules.Lay(stages);
+        EnsureNoneInvitedToPackage(steps);
+        return ChangeRoute(steps, _ => moment, moment);
     }
 
     /// <summary>
@@ -554,10 +558,11 @@ public sealed partial class Document : AuditableEntity
             else
             {
                 signer.MarkSigned(signature.SignedAt);
-                signer.TakeActor(signature.UserId);
+                signer.TakeActor(signature.UserId ?? signer.UserId);
             }
         }
 
+        AskInvited();
         SentVersion = null;
         Status = DocumentStatus.InSigning;
         SubmittedAt = moment;
@@ -587,6 +592,7 @@ public sealed partial class Document : AuditableEntity
         ForgetAddressees();
         Withhold(previous);
         _signers.ForEach(static s => s.Reset());
+        _invited.ForEach(static i => i.Reset());
         Status = DocumentStatus.Draft;
         WaitsForPackage = false;
         SubmittedAt = null;
@@ -610,7 +616,8 @@ public sealed partial class Document : AuditableEntity
     public bool IsAwaiting(Guid userId, ParticipantRole role)
         => RouteRules.IsBlocking(role)
             && CurrentStage is { } stage
-            && _signers.Exists(s => s.UserId == userId && s.Role == role && s.Stage == stage && s.Status == SignerStatus.Pending);
+            && (_signers.Exists(s => s.UserId == userId && s.Role == role && s.Stage == stage && s.Status == SignerStatus.Pending)
+                || (role == ParticipantRole.Sign && InvitedWaitingOn(stage).Exists(i => i.Id == userId)));
 
     /// <summary>
     /// Determines whether another signer holds the signing turn right now.
@@ -687,7 +694,8 @@ public sealed partial class Document : AuditableEntity
     /// <summary>
     /// Attaches a signature created by the current signer and advances the route.
     /// </summary>
-    /// <param name="userId">The signer's user identifier.</param>
+    /// <param name="userId">The signer's user identifier, or the step's of a person without an account
+    /// (<see cref="InvitedSigner"/>).</param>
     /// <param name="format">The signature format.</param>
     /// <param name="packaging">The signature packaging.</param>
     /// <param name="level">The level the server found in the signature: the route's or a higher one.</param>
@@ -757,14 +765,23 @@ public sealed partial class Document : AuditableEntity
             throw new DomainException(Texts.T("Поки Ви підписували, документ підписав інший підписант. Підпишіть останню версію ще раз."));
         }
 
-        var signature = new DocumentSignature(Id, userId, format, packaging, level, keyMedia, file, certificate, signedAt, moment, check, baseSignatureId, File.Sha256, step == userId ? null : step);
+        var invited = FindInvited(step);
+        var signature = new DocumentSignature(Id, userId, format, packaging, level, keyMedia, file, certificate, signedAt, moment, check, baseSignatureId, File.Sha256, step == userId ? null : step, invited);
         _signatures.Add(signature);
         EndSigning(userId);
 
         // Touching the root makes concurrent signers collide on the optimistic concurrency token.
         UpdatedAt = moment;
-        StepOf(step).MarkSigned(moment);
-        Settle(step, userId, moment);
+        if (invited is null)
+        {
+            StepOf(step).MarkSigned(moment);
+            Settle(step, userId, moment);
+        }
+        else
+        {
+            invited.MarkSigned(moment);
+        }
+
         Advance(moment);
         Tell(userId, DocumentProgressStep.Signed);
         return signature;
@@ -893,13 +910,15 @@ public sealed partial class Document : AuditableEntity
 
         var due = DeadlineRules.EndOf(day);
         var waiting = _signers.Where(s => s.Stage == stage && s.Status == SignerStatus.Pending && RouteRules.IsBlocking(s.Role)).ToList();
-        if (waiting.TrueForAll(s => s.DueAt == due))
+        var invited = InvitedWaitingOn(stage);
+        if (waiting.TrueForAll(s => s.DueAt == due) && invited.TrueForAll(i => i.DueAt == due))
         {
             throw new DomainException(Texts.T("Цей етап уже має такий строк. Оберіть інший день."));
         }
 
-        var change = new DocumentDeadlineChange(Id, stage, userId, waiting.Max(static s => s.DueAt), due, reason, moment);
+        var change = new DocumentDeadlineChange(Id, stage, userId, waiting.Select(static s => s.DueAt).Concat(invited.Select(static i => i.DueAt)).Max(), due, reason, moment);
         waiting.ForEach(s => s.MoveDeadline(due));
+        invited.ForEach(i => i.MoveDeadline(due));
 
         // Touching the root makes the change collide with a decision made at the same moment.
         UpdatedAt = moment;
@@ -1006,7 +1025,7 @@ public sealed partial class Document : AuditableEntity
         }
 
         // Someone who stays on the route but is no longer asked to sign it has no place for a signature on it either.
-        var signing = _signers.Where(static s => s.Role == ParticipantRole.Sign).Select(static s => s.UserId).ToHashSet();
+        var signing = _signers.Where(static s => s.Role == ParticipantRole.Sign).Select(static s => s.UserId).Concat(_invited.Select(static i => i.Id)).ToHashSet();
         var removed = _signatures.Where(s => !signing.Contains(s.StepUserId)).ToList();
 
         // In a cumulative format every later signature file contains the removed signature, so the whole chain goes.
@@ -1026,6 +1045,7 @@ public sealed partial class Document : AuditableEntity
     private int? FirstWaitingStage()
         => _signers.Where(static s => s.Status == SignerStatus.Pending && RouteRules.IsBlocking(s.Role)).Select(static s => (int?)s.Stage)
             .Concat(_addresses.Where(static a => a.ResolvedAt is null && RouteRules.IsBlocking(a.Role)).Select(static a => (int?)a.Stage))
+            .Concat(_invited.Where(static i => i.Status == SignerStatus.Pending).Select(static i => (int?)i.Stage))
             .Min();
 
     /// <summary>
@@ -1070,10 +1090,15 @@ public sealed partial class Document : AuditableEntity
             step.Open(moment);
         }
 
+        foreach (var invited in InvitedWaitingOn(current).Where(static i => i.WaitingSince is null))
+        {
+            invited.Open(moment);
+        }
+
         // The people who are only told of the document may be found after the route has come to its end.
         if (current is null && Status == DocumentStatus.InSigning)
         {
-            Status = _signers.Exists(static s => s.Role == ParticipantRole.Sign) ? DocumentStatus.Signed : DocumentStatus.Approved;
+            Status = _invited.Count > 0 || _signers.Exists(static s => s.Role == ParticipantRole.Sign) ? DocumentStatus.Signed : DocumentStatus.Approved;
             CompletedAt = moment;
         }
     }
@@ -1113,7 +1138,8 @@ public sealed partial class Document : AuditableEntity
             .ToList();
         _signers.Clear();
         _addresses.Clear();
-        foreach (var step in steps)
+        LayInvited(steps);
+        foreach (var step in steps.Where(static s => s.Invitee is null))
         {
             if (step.Address is null)
             {
@@ -1144,7 +1170,7 @@ public sealed partial class Document : AuditableEntity
     /// <param name="moment">When they are admitted.</param>
     private void AddAddressees(DocumentRouteAddress address, IEnumerable<Guid> people, DateTimeOffset moment)
     {
-        var order = Math.Max(_signers.Max(static s => (int?)s.Order) ?? 0, _addresses.Max(static a => a.Order));
+        var order = Math.Max(_signers.Max(static s => (int?)s.Order) ?? 0, Math.Max(_addresses.Max(static a => a.Order), _invited.Max(static i => (int?)i.Order) ?? 0));
         foreach (var person in people)
         {
             order++;
@@ -1187,12 +1213,19 @@ public sealed partial class Document : AuditableEntity
     /// <param name="moment">The current moment.</param>
     private void Refuse(Guid userId, Guid stepUserId, string reason, DateTimeOffset moment)
     {
-        var refused = StepOf(stepUserId);
-        refused.MarkRejected(reason, moment);
-        refused.TakeActor(userId);
-        if (!IsInPackage)
+        if (FindInvited(stepUserId) is { } invited)
         {
-            AnnounceTaskDone(userId, AskedWith(stepUserId));
+            invited.MarkRejected(reason, moment);
+        }
+        else
+        {
+            var refused = StepOf(stepUserId);
+            refused.MarkRejected(reason, moment);
+            refused.TakeActor(userId);
+            if (!IsInPackage)
+            {
+                AnnounceTaskDone(userId, AskedWith(stepUserId));
+            }
         }
 
         EndSigning(userId);
@@ -1213,6 +1246,11 @@ public sealed partial class Document : AuditableEntity
         foreach (var step in _signers.Where(static s => s.Status == SignerStatus.Pending))
         {
             step.Close();
+        }
+
+        foreach (var invited in _invited.Where(static i => i.Status == SignerStatus.Pending))
+        {
+            invited.Close();
         }
     }
 
@@ -1256,7 +1294,10 @@ public sealed partial class Document : AuditableEntity
     /// Keeps the refusals of the route that is about to change or to begin again.
     /// </summary>
     private void KeepRefusals()
-        => _refusals.AddRange(_signers.Where(static s => s.Status == SignerStatus.Rejected).Select(static s => new DocumentRefusal(s)));
+    {
+        _refusals.AddRange(_signers.Where(static s => s.Status == SignerStatus.Rejected).Select(static s => new DocumentRefusal(s)));
+        _refusals.AddRange(_invited.Where(static i => i.Status == SignerStatus.Rejected).Select(static i => new DocumentRefusal(i)));
+    }
 
     /// <summary>
     /// Throws when the document is not in the expected state.

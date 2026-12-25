@@ -18,6 +18,7 @@ import { SearchInput } from "@/shared/ui/SearchInput";
 import { Timeline, TimelineItem, type TimelineState } from "@/shared/ui/Timeline";
 import { isBlocking } from "@/features/documents/lib/route";
 import { ActedFor } from "./ActedFor";
+import { ExternalInvitation } from "./ExternalInvitation";
 import { StageAddressees } from "./StageAddressees";
 import { StageDeadline, WaitingDays } from "./StageDeadline";
 import styles from "./SigningRoute.module.css";
@@ -303,6 +304,13 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
                                                     <WaitingDays since={participant.waitingSince} />
                                                     {participant.decidedAt && ` · ${formatDateTime(participant.decidedAt)}`}
                                                 </span>
+                                                {participant.external && (
+                                                    <ExternalInvitation
+                                                        documentId={document.id}
+                                                        name={participant.fullName}
+                                                        external={participant.external}
+                                                    />
+                                                )}
                                                 {participant.actedBy && participant.status !== "Superseded" && (
                                                     <ActedFor actor={participant.actedBy} absent={participant.fullName} />
                                                 )}

@@ -21,6 +21,8 @@ public sealed class AnnulledSignature : Entity
     {
         DocumentId = signature.DocumentId;
         UserId = signature.UserId;
+        InvitedSignerId = signature.InvitedSignerId;
+        InvitedName = signature.InvitedName;
         ActedForUserId = signature.ActedForUserId;
         Format = signature.Format;
         Packaging = signature.Packaging;
@@ -50,9 +52,29 @@ public sealed class AnnulledSignature : Entity
     public Guid DocumentId { get; private set; }
 
     /// <summary>
-    /// Gets the signer's user identifier.
+    /// Gets the signer's user identifier; <see langword="null"/> for a person without an account.
     /// </summary>
-    public Guid UserId { get; private set; }
+    public Guid? UserId { get; private set; }
+
+    /// <summary>
+    /// Gets the step of the person without an account who signed (<see cref="DocumentSignature.InvitedSignerId"/>).
+    /// </summary>
+    public Guid? InvitedSignerId { get; private set; }
+
+    /// <summary>
+    /// Gets the name of the person without an account, from the certificate of their key.
+    /// </summary>
+    public string? InvitedName { get; private set; }
+
+    /// <summary>
+    /// Gets who signed: the user, or the step of the person without an account.
+    /// </summary>
+    public Guid SignerId => UserId ?? InvitedSignerId ?? Guid.Empty;
+
+    /// <summary>
+    /// Gets the name of the signer (of a user, when <see cref="User"/> is loaded).
+    /// </summary>
+    public string SignerName => InvitedName ?? User?.FullName ?? string.Empty;
 
     /// <summary>
     /// Gets the signer.

@@ -13,6 +13,10 @@ import styles from "./Signing.module.css";
 export interface TaxNumberStatementProps {
     /** The statement the key is about to sign, exactly as it will be signed. */
     readonly text: string;
+    /** The heading of another statement than the one of the taxpayer number (a person without an account proves who they are). */
+    readonly title?: string;
+    /** What that statement is for. */
+    readonly description?: string;
     /** Called with the person's answer: `true` to sign the statement, `false` to sign nothing. */
     readonly onAnswer: (agreed: boolean) => void;
 }
@@ -25,7 +29,7 @@ export interface TaxNumberStatementProps {
  * @param props The props.
  * @returns The dialog.
  */
-export function TaxNumberStatement({ text, onAnswer }: TaxNumberStatementProps) {
+export function TaxNumberStatement({ text, title, description, onAnswer }: TaxNumberStatementProps) {
     const { t } = useLingui();
     const [read, setRead] = useState(false);
     const [answered, setAnswered] = useState(false);
@@ -46,8 +50,11 @@ export function TaxNumberStatement({ text, onAnswer }: TaxNumberStatementProps) 
             open={!answered}
             onClose={() => answer(false)}
             wide
-            title={t`Підписати заяву про РНОКПП?`}
-            description={t`Перед першим підписом у кабінеті Ваш ключ один раз підписує цю заяву: так кабінет переконується, що РНОКПП у Вашому обліковому записі належить Вам. Підписано буде саме цей текст.`}
+            title={title ?? t`Підписати заяву про РНОКПП?`}
+            description={
+                description ??
+                t`Перед першим підписом у кабінеті Ваш ключ один раз підписує цю заяву: так кабінет переконується, що РНОКПП у Вашому обліковому записі належить Вам. Підписано буде саме цей текст.`
+            }
             actions={
                 <>
                     <Button variant="secondary" onClick={() => answer(false)}>

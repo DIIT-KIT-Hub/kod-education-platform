@@ -145,6 +145,7 @@ internal sealed class DocumentRegister(
             var all = db.Documents;
             documents = documents.Where(d => d.Status == DocumentStatus.InSigning
                 && (d.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt < now)
+                    || d.InvitedSigners.Any(i => i.Status == SignerStatus.Pending && i.DueAt < now)
                     || all.Any(a => a.PackageId == d.Id && a.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt < now))));
         }
 
@@ -293,13 +294,18 @@ internal sealed class DocumentRegister(
     {
         var all = db.Documents;
         var dated = documents.OrderByDescending(d => d.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt != null)
+            || d.InvitedSigners.Any(i => i.Status == SignerStatus.Pending && i.DueAt != null)
             || all.Any(a => a.PackageId == d.Id && a.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt != null))
             || rounds.Any(r => r.DocumentId == d.Id && r.DueAt != null));
         var sorted = descending
-            ? dated.ThenByDescending(d => d.Signers.Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt)
+            ? dated.ThenByDescending(d => d.Signers.Where(s => s.Status == SignerStatus.Pending).Select(s => s.DueAt)
+                    .Concat(d.InvitedSigners.Where(i => i.Status == SignerStatus.Pending).Select(i => i.DueAt))
+                    .Min()
                 ?? all.Where(a => a.PackageId == d.Id).SelectMany(a => a.Signers).Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt)
                 ?? rounds.Where(r => r.DocumentId == d.Id).Min(r => r.DueAt))
-            : dated.ThenBy(d => d.Signers.Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt)
+            : dated.ThenBy(d => d.Signers.Where(s => s.Status == SignerStatus.Pending).Select(s => s.DueAt)
+                    .Concat(d.InvitedSigners.Where(i => i.Status == SignerStatus.Pending).Select(i => i.DueAt))
+                    .Min()
                 ?? all.Where(a => a.PackageId == d.Id).SelectMany(a => a.Signers).Where(s => s.Status == SignerStatus.Pending).Min(s => s.DueAt)
                 ?? rounds.Where(r => r.DocumentId == d.Id).Min(r => r.DueAt));
         return sorted.ThenByDescending(static d => d.CreatedAt);

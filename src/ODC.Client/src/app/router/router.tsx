@@ -41,6 +41,16 @@ const routes: RouteObject[] = [
                 ],
             },
             {
+                // A letter's invitation to sign without an account: open to everybody, whoever is signed in here.
+                path: "sign",
+                lazy: async () => ({ Component: (await import("@/features/external/pages/SignPage")).SignPage }),
+            },
+            {
+                // How to recognize the cabinet's letters: every one leads here.
+                path: "about-emails",
+                lazy: async () => ({ Component: (await import("@/features/external/pages/AboutEmailsPage")).AboutEmailsPage }),
+            },
+            {
                 // The QR code of a printed copy: open to everybody, signed in or not. Without a code the page asks for it.
                 path: "verify",
                 children: [

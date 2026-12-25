@@ -1,4 +1,5 @@
 import type {
+    InviteeEditDto,
     ParticipantRole,
     RouteAddresseeDto,
     RouteParticipantInputDto,
@@ -10,6 +11,14 @@ import type {
 /** The most people on a route (matches Document.MaxSigners). */
 export const maxParticipants = 50;
 
+/** The most people without an account on a route (matches Invitee.MaxPerDocument). */
+export const maxInvited = 10;
+
+/**
+ * A person without an account whom the author invites to sign: a key that carries one of the numbers proves who they are.
+ */
+export type Invitee = Omit<InviteeEditDto, "id">;
+
 /**
  * A person of a route in a form.
  */
@@ -18,6 +27,8 @@ export interface RouteMember {
     readonly person: UserLookupItemDto;
     /** The position or the group the step is addressed to, instead of a person. */
     readonly addressee?: RouteAddresseeDto | undefined;
+    /** The person without an account the step is for, instead of one of the cabinet. */
+    readonly invitee?: Invitee | undefined;
     /** What the route asks of them. */
     readonly role: ParticipantRole;
     /** The deadline of their stage in calendar days, if it has one: everybody of a stage carries the same. */
@@ -52,6 +63,30 @@ export function addresseeAsPerson(addressee: RouteAddresseeDto): UserLookupItemD
  */
 export function addresseeMember(addressee: RouteAddresseeDto, role: ParticipantRole): RouteMember {
     return { person: addresseeAsPerson(addressee), addressee, role };
+}
+
+/**
+ * The step of a person without an account: they only ever sign.
+ * @param invitee The person.
+ * @param id The place the server knows; a new one is told apart by its address.
+ * @returns The member of a route.
+ */
+export function invitedMember(invitee: Invitee, id = `invited:${invitee.email.toLowerCase()}`): RouteMember {
+    const { name, email, taxNumber, edrpou } = invitee;
+    return {
+        person: { id, fullName: name, email, position: null, photoId: null },
+        invitee: { name, email, taxNumber, edrpou },
+        role: "Sign",
+    };
+}
+
+/**
+ * A route without the people who have no account: a saved route never keeps them.
+ * @param stages The stages.
+ * @returns The stages; one left empty goes away.
+ */
+export function withoutInvited(stages: RouteStages): RouteStages {
+    return stages.map((stage) => stage.filter((member) => !member.invitee)).filter((stage) => stage.length > 0);
 }
 
 /**
@@ -90,8 +125,12 @@ export function limitStage(stages: RouteStages, index: number, daysLimit: number
  */
 export function stagesOfDocument(stages: readonly RouteStageEditDto[]): RouteStages {
     return stages.map((stage) =>
-        stage.participants.flatMap(({ person, addressee, role }): RouteMember[] => {
+        stage.participants.flatMap(({ person, addressee, invitee, role }): RouteMember[] => {
             const daysLimit = stage.daysLimit ?? undefined;
+            if (invitee) {
+                return [{ ...invitedMember(invitee, invitee.id), daysLimit }];
+            }
+
             if (addressee) {
                 return [{ ...addresseeMember(addressee, role), daysLimit }];
             }
@@ -104,9 +143,19 @@ export function stagesOfDocument(stages: readonly RouteStageEditDto[]): RouteSta
 /**
  * A step as the API takes it.
  * @param member The member of the route.
- * @returns The person, or the position or the group, with the role.
+ * @returns The person, the position or the group, or the person without an account, with the role.
  */
-function participantBody({ person, addressee, role }: RouteMember): RouteParticipantInputDto {
+function participantBody({ person, addressee, invitee, role }: RouteMember): RouteParticipantInputDto {
+    if (invitee) {
+        return {
+            invitedName: invitee.name,
+            invitedEmail: invitee.email,
+            invitedTaxNumber: invitee.taxNumber ?? undefined,
+            invitedEdrpou: invitee.edrpou ?? undefined,
+            role,
+        };
+    }
+
     return addressee
         ? { sourceKind: addressee.kind, sourceId: addressee.sourceId, roleId: addressee.roleId ?? undefined, role }
         : { userId: person.id, role };
@@ -201,14 +250,14 @@ export function removeMember(stages: RouteStages, id: string): RouteStages {
 }
 
 /**
- * Gives a person another role.
+ * Gives a person another role; one without an account keeps signing.
  * @param stages The stages.
  * @param id The person.
  * @param role The role.
  * @returns The changed stages.
  */
 export function changeRole(stages: RouteStages, id: string, role: ParticipantRole): RouteStages {
-    return stages.map((stage) => stage.map((member) => (member.person.id === id ? { ...member, role } : member)));
+    return stages.map((stage) => stage.map((member) => (member.person.id === id && !member.invitee ? { ...member, role } : member)));
 }
 
 /**

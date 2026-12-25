@@ -124,6 +124,24 @@ afterEach(() => {
 });
 
 describe("SigningClient", () => {
+    it("goes to the addresses of a visit without an account, with the token of that visit", () => {
+        setAntiforgeryToken("token-of-the-account");
+        const client = new SigningClient({
+            proxy: "/visit/proxy",
+            providers: "/visit/providers",
+            certificates: "/visit/certificates",
+            antiforgery: () => "token-of-the-visit",
+        });
+
+        void client.init();
+        expect(worker().last().params).toMatchObject({
+            proxy: `${window.location.origin}/visit/proxy`,
+            casUrl: `${window.location.origin}/visit/providers`,
+            certificatesUrl: `${window.location.origin}/visit/certificates`,
+            antiforgery: "token-of-the-visit",
+        });
+    });
+
     it("starts one worker with the library, the relay and the trust list of this site", async () => {
         setAntiforgeryToken("token-1");
         const client = new SigningClient();

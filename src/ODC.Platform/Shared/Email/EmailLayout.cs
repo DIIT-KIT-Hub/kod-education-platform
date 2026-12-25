@@ -12,6 +12,22 @@ namespace ODC.Platform.Shared.Email;
 public static class EmailLayout
 {
     /// <summary>
+    /// The page of the cabinet that tells a real letter from a forged one: every letter links to it.
+    /// </summary>
+    public const string AboutPath = "/about-emails";
+
+    /// <summary>
+    /// What stands for the address of <see cref="AboutPath"/> in a rendered letter: <see cref="WithSite"/>, called as a
+    /// letter is queued, puts the cabinet's own address in its place, so that no composer of a letter can forget it.
+    /// </summary>
+    internal const string AboutPlaceholder = "https://site.invalid" + AboutPath;
+
+    /// <summary>
+    /// The longest code shown in large spaced digits; a longer one takes a smaller type to stay on two lines.
+    /// </summary>
+    private const int LongestLargeCode = 14;
+
+    /// <summary>
     /// The font stack: Manrope where it is installed, then the system sans-serif fonts.
     /// </summary>
     private const string Font = "Manrope,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
@@ -28,6 +44,24 @@ public static class EmailLayout
     {
         ArgumentNullException.ThrowIfNull(content);
         return new EmailMessage(to, toName, content.Subject, Html(content), Text(content), priority);
+    }
+
+    /// <summary>
+    /// Puts the address of this cabinet into the link every letter ends with.
+    /// </summary>
+    /// <param name="message">The letter.</param>
+    /// <param name="siteUrl">The address of the cabinet.</param>
+    /// <returns>The letter to queue.</returns>
+    public static EmailMessage WithSite(EmailMessage message, string siteUrl)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(siteUrl);
+        var address = siteUrl.TrimEnd('/') + AboutPath;
+        return message with
+        {
+            Html = message.Html.Replace(AboutPlaceholder, E(address), StringComparison.Ordinal),
+            Text = message.Text.Replace(AboutPlaceholder, address, StringComparison.Ordinal),
+        };
     }
 
     /// <summary>
@@ -124,7 +158,7 @@ public static class EmailLayout
 
         html.Append(CultureInfo.InvariantCulture, $"""
             </td></tr>
-            <tr><td style="padding:20px 8px 0;font-size:12px;line-height:1.6;color:#757575;">{E(content.Footer)}{FooterLinks(content.FooterLinks)}</td></tr>
+            <tr><td style="padding:20px 8px 0;font-size:12px;line-height:1.6;color:#757575;">{E(content.Footer)}{FooterLinks([.. content.FooterLinks ?? [], AboutLink()])}</td></tr>
             </table>
             </td></tr>
             </table>
@@ -164,22 +198,34 @@ public static class EmailLayout
         => string.IsNullOrEmpty(link.Note) ? string.Empty : $"""<div style="font-size:12px;color:#757575;">{E(link.Note)}</div>""";
 
     /// <summary>
-    /// Renders the links under the footer, a line each.
+    /// The link to the page about the cabinet's letters.
     /// </summary>
-    /// <param name="links">The links, or <see langword="null"/>.</param>
-    /// <returns>The HTML, or an empty string.</returns>
-    private static string FooterLinks(IReadOnlyList<EmailLink>? links)
-        => string.Concat((links ?? []).Select(static link => $"""<br><a href="{E(link.Url)}" style="color:#555555;text-decoration:underline;">{E(link.Text)}</a>"""));
+    /// <returns>The link.</returns>
+    private static EmailLink AboutLink() => new(Texts.T("Як відрізнити лист кабінету від підробки"), AboutPlaceholder);
 
     /// <summary>
-    /// Renders the one-time code: large digits in a grey box, spaced so they read and copy easily.
+    /// Renders the links under the footer, a line each.
+    /// </summary>
+    /// <param name="links">The links.</param>
+    /// <returns>The HTML.</returns>
+    private static string FooterLinks(IReadOnlyList<EmailLink> links)
+        => string.Concat(links.Select(static link => $"""<br><a href="{E(link.Url)}" style="color:#555555;text-decoration:underline;">{E(link.Text)}</a>"""));
+
+    /// <summary>
+    /// Renders the one-time code in a grey box: large digits, spaced so they read and copy easily, and a long code smaller.
     /// </summary>
     /// <param name="code">The code, or <see langword="null"/>.</param>
     /// <returns>The HTML, or an empty string.</returns>
     private static string CodeBlock(string? code)
-        => string.IsNullOrEmpty(code)
-            ? string.Empty
-            : $"""<div style="margin:0 0 8px;padding:20px;background:#f5f5f5;border-radius:16px;text-align:center;font-size:34px;font-weight:800;letter-spacing:0.3em;font-family:Consolas,Menlo,monospace;">{E(code)}</div>""";
+    {
+        if (string.IsNullOrEmpty(code))
+        {
+            return string.Empty;
+        }
+
+        var type = code.Length > LongestLargeCode ? "font-size:18px;line-height:1.6;letter-spacing:0.06em" : "font-size:34px;letter-spacing:0.3em";
+        return $"""<div style="margin:0 0 8px;padding:20px;background:#f5f5f5;border-radius:16px;text-align:center;{type};font-weight:800;font-family:Consolas,Menlo,monospace;">{E(code)}</div>""";
+    }
 
     /// <summary>
     /// Renders the plain text body.
@@ -226,7 +272,7 @@ public static class EmailLayout
         }
 
         text.AppendLine().AppendLine("—").Append(content.Footer);
-        foreach (var link in content.FooterLinks ?? [])
+        foreach (var link in (content.FooterLinks ?? []).Append(AboutLink()))
         {
             text.AppendLine().Append(link.Text).Append(": ").Append(link.Url);
         }

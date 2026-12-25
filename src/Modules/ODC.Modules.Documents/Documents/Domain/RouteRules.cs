@@ -38,8 +38,8 @@ public static class RouteRules
             number++;
             foreach (var participant in stage.Participants)
             {
-                var person = participant.Address is null ? participant.UserId : Guid.Empty;
-                steps.Add(new RouteStep(person, participant.Role, number, steps.Count + 1, stage.DaysLimit, participant.Address));
+                var person = participant.IsPerson ? participant.UserId : Guid.Empty;
+                steps.Add(new RouteStep(person, participant.Role, number, steps.Count + 1, stage.DaysLimit, participant.Address, participant.Invitee));
             }
         }
 
@@ -63,12 +63,38 @@ public static class RouteRules
             throw new DomainException(Texts.T("Оберіть посаду або групу для кожного етапу, який адресовано не людині."));
         }
 
-        if (steps.DistinctBy(static s => (s.UserId, s.Address)).Count() != steps.Count)
+        CheckInvited(steps);
+        if (steps.DistinctBy(static s => (s.UserId, s.Address, s.Invitee)).Count() != steps.Count)
         {
             throw new DomainException(Texts.T("Кожного учасника можна додати до маршруту лише один раз."));
         }
 
         return steps;
+    }
+
+    /// <summary>
+    /// Checks the people without an account on a route: they only sign, there are not many of them, and each has an address and
+    /// a key of their own.
+    /// </summary>
+    /// <param name="steps">The steps.</param>
+    private static void CheckInvited(List<RouteStep> steps)
+    {
+        var invited = steps.FindAll(static s => s.Invitee is not null);
+        if (invited.Count > Invitee.MaxPerDocument)
+        {
+            throw new DomainException(Texts.T("Без облікового запису документ можуть підписати не більше {0} людей.", Invitee.MaxPerDocument));
+        }
+
+        if (invited.Exists(static s => s.Role != ParticipantRole.Sign || s.Address is not null))
+        {
+            throw new DomainException(Texts.T("Людина без облікового запису може лише підписати документ."));
+        }
+
+        if (invited.DistinctBy(static s => s.Invitee!.Email).Count() != invited.Count
+            || invited.DistinctBy(static s => (s.Invitee!.TaxNumber, s.Invitee.Edrpou)).Count() != invited.Count)
+        {
+            throw new DomainException(Texts.T("Кожного зовнішнього підписанта можна додати лише один раз: у кожного своя адреса пошти й свій ключ."));
+        }
     }
 
     /// <summary>

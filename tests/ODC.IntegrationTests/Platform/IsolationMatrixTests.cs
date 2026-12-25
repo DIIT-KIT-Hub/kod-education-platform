@@ -975,6 +975,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             // Rounds of acquaintance made up: whoever does not see the document is refused before its round is looked for.
             ("documents", "roundId") => Guid.NewGuid().ToString(),
             ("documents", "entryId") => Guid.NewGuid().ToString(),
+            ("documents", "invitationId") => fund.InvitationId.ToString(),
             ("document-types", "id") => fund.DocumentTypeId.ToString(),
             ("registration-journals", "id") => fund.JournalId.ToString(),
             ("counterparties", "id") => fund.CounterpartyId.ToString(),
@@ -1261,6 +1262,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var link = await head.PostAsync<CreatedIdDto>($"/api/v1/documents/{draft}/links", new DocumentLinkRequestDto(document, DocumentLinkKind.Related));
         using var annexed = await head.SendFormAsync(HttpMethod.Post, $"/api/v1/documents/{draft}/annexes", [("Title", "Додаток фонду")], UploadedFile.Text("file", "annex.txt", "Додаток"));
         var annex = (await ApiClient.ReadAsync<CreatedIdDto>(annexed)).Id;
+        var invited = await InvitedSigners.SubmitAsync(head, "Договір фонду", SecretDocument, $"partner-{Guid.NewGuid():N}@example.com", "3000011113");
+        var invitation = (await InvitedSigners.InvitationAsync(head, invited)).GetProperty("id").GetGuid();
         var chat = await head.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(employeeId));
         using var sent = await head.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{chat.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{SecretMessage}</p>")]);
         var message = await ApiClient.ReadAsync<ChatMessageDto>(sent);
@@ -1323,7 +1326,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             template,
             resolution.Id,
             journal.Id,
-            caseFile.Id);
+            caseFile.Id,
+            invitation);
     }
 
     /// <summary>
@@ -1407,6 +1411,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="ResolutionId">A resolution of the head on the document for the employee.</param>
     /// <param name="JournalId">A registration journal of the fund's own.</param>
     /// <param name="CaseFileId">A case of the fund's nomenclature.</param>
+    /// <param name="InvitationId">An invitation of a person without an account to sign for the fund.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1431,5 +1436,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid TemplateId,
         Guid ResolutionId,
         Guid JournalId,
-        Guid CaseFileId);
+        Guid CaseFileId,
+        Guid InvitationId);
 }

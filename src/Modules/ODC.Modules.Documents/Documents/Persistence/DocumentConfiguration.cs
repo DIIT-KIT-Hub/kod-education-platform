@@ -159,6 +159,13 @@ internal sealed class DocumentConfiguration :
         // Read with every document: a route moved on without them would go past a step nobody was found for yet.
         builder.Navigation(static d => d.Addresses).AutoInclude();
 
+        // The people without an account hold the route the same way.
+        builder.HasMany(static d => d.InvitedSigners)
+            .WithOne()
+            .HasForeignKey(static i => i.DocumentId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(static d => d.InvitedSigners).AutoInclude();
+
         builder.HasMany(static d => d.Signatures)
             .WithOne()
             .HasForeignKey(static s => s.DocumentId)
@@ -215,6 +222,12 @@ internal sealed class DocumentConfiguration :
             .WithOne()
             .HasForeignKey(static s => s.SentVersionId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(static v => v.InvitedSigners)
+            .WithOne()
+            .HasForeignKey(static s => s.SentVersionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(static v => v.InvitedSigners).AutoInclude();
     }
 
     /// <inheritdoc />
@@ -262,8 +275,9 @@ internal sealed class DocumentConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<DocumentRefusal> builder)
     {
-        builder.ToTable("document_refusals");
+        builder.ToTable("document_refusals", static table => table.HasCheckConstraint("ck_document_refusals_signer", InvitedSignerConfiguration.SignerCheck));
         builder.Property(static r => r.Reason).HasMaxLength(DocumentSigner.CommentMaxLength);
+        builder.Property(static r => r.InvitedName).HasMaxLength(Invitee.NameMaxLength);
         builder.HasIndex(static r => r.DocumentId);
 
         builder.HasOne(static r => r.ActedForUser)
@@ -280,8 +294,9 @@ internal sealed class DocumentConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<AnnulledSignature> builder)
     {
-        builder.ToTable("annulled_signatures");
+        builder.ToTable("annulled_signatures", static table => table.HasCheckConstraint("ck_annulled_signatures_signer", InvitedSignerConfiguration.SignerCheck));
         builder.Property(static s => s.Level).HasMaxLength(DocumentSignature.LevelMaxLength);
+        builder.Property(static s => s.InvitedName).HasMaxLength(Invitee.NameMaxLength);
         builder.HasIndex(static s => s.DocumentId);
 
         ConfigureFile(builder.ComplexProperty(static s => s.File));
@@ -346,8 +361,9 @@ internal sealed class DocumentConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<DocumentSignature> builder)
     {
-        builder.ToTable("document_signatures");
+        builder.ToTable("document_signatures", static table => table.HasCheckConstraint("ck_document_signatures_signer", InvitedSignerConfiguration.SignerCheck));
         builder.Property(static s => s.Level).HasMaxLength(DocumentSignature.LevelMaxLength);
+        builder.Property(static s => s.InvitedName).HasMaxLength(Invitee.NameMaxLength);
         builder.Property(static s => s.SignedFileSha256).HasMaxLength(64).IsFixedLength();
         builder.HasIndex(static s => s.DocumentId);
         builder.HasIndex(static s => s.UserId);

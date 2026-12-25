@@ -12,6 +12,7 @@ import type {
     DocumentFlow,
     DocumentLinkKind,
     DocumentStatus,
+    ExternalInvitationState,
     IntegrityFailure,
     NotificationCategory,
     OrganizationCreationStep,
@@ -273,6 +274,18 @@ export const signatureCheckNames: Record<SignatureCheck, MessageDescriptor> = {
 };
 
 /**
+ * Where the invitation of a person without an account stands.
+ */
+export const invitationStateNames: Record<ExternalInvitationState, MessageDescriptor> = {
+    Pending: msg({ message: "Запрошено", context: "invitation" }),
+    Identified: msg({ message: "Особу підтверджено", context: "invitation" }),
+    Signed: msg({ message: "Підписано", context: "invitation" }),
+    Refused: msg({ message: "Відмовлено", context: "invitation" }),
+    Revoked: msg({ message: "Відкликано", context: "invitation" }),
+    Expired: msg({ message: "Строк минув", context: "invitation" }),
+};
+
+/**
  * The reactions in the order of the picker: their names (for assistive technology and tooltips) and emojis.
  */
 export const reactions: readonly { readonly kind: ReactionKind; readonly name: MessageDescriptor; readonly emoji: string }[] = [
@@ -492,6 +505,19 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.imported": msg({ message: "Підписаний документ імпортовано", context: "audit" }),
     "documents.import-refused": msg({ message: "Імпорт підписаних файлів відхилено", context: "audit" }),
     "documents.import-rechecked": msg({ message: "Підписи імпортованого документа перевірено знову", context: "audit" }),
+    "documents.external-invited": msg({ message: "Зовнішнього підписанта запрошено", context: "audit" }),
+    "documents.external-resent": msg({ message: "Зовнішньому підписанту надіслано новий код", context: "audit" }),
+    "documents.external-revoked": msg({ message: "Запрошення зовнішнього підписанта припинено", context: "audit" }),
+    "documents.external-expired": msg({ message: "Строк запрошення зовнішнього підписанта минув", context: "audit" }),
+    "documents.external-identified": msg({ message: "Зовнішній підписант підтвердив особу ключем", context: "audit" }),
+    "documents.external-identification-failed": msg({
+        message: "За кодом запрошення показали чужий ключ",
+        context: "audit",
+    }),
+    "documents.external-locked": msg({ message: "Запрошення тимчасово заблоковано", context: "audit" }),
+    "documents.external-opened": msg({ message: "Зовнішній підписант відкрив документ", context: "audit" }),
+    "documents.external-signed": msg({ message: "Документ підписав зовнішній підписант", context: "audit" }),
+    "documents.external-refused": msg({ message: "Зовнішній підписант відмовився підписати", context: "audit" }),
     "documents.linked": msg({ message: "Документи пов'язано", context: "audit" }),
     "documents.unlinked": msg({ message: "Зв'язок документів видалено", context: "audit" }),
     "documents.annex-added": msg({ message: "Додаток до документа додано", context: "audit" }),

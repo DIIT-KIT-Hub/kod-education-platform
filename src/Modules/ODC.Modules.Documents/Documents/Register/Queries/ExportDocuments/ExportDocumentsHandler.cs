@@ -80,7 +80,9 @@ internal sealed class ExportDocumentsHandler(
                 d.CreatedAt,
                 d.SubmittedAt,
                 d.CompletedAt,
-                DueAt = d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt)
+                DueAt = d.Signers.Where(static s => s.Status == SignerStatus.Pending).Select(static s => s.DueAt)
+                    .Concat(d.InvitedSigners.Where(static i => i.Status == SignerStatus.Pending).Select(static i => i.DueAt))
+                    .Min()
                     ?? all.Where(a => a.PackageId == d.Id).SelectMany(static a => a.Signers).Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt),
 
                 // Whoever sees the document as it was sent is not told of the annexes its author is adding.
@@ -106,6 +108,22 @@ internal sealed class ExportDocumentsHandler(
                 .SelectMany(static v => v.Signers, static (v, s) => new { v.DocumentId, s.Order, Name = s.User!.LastName + " " + s.User.FirstName, s.Status, Actor = s.ActedBy != null ? s.ActedBy.LastName + " " + s.ActedBy.FirstName : null })
                 .OrderBy(static s => s.Order)
                 .Select(static s => new { s.DocumentId, s.Name, s.Status, s.Actor })
+                .ToListAsync(cancellationToken));
+        }
+
+        var invited = await db.Set<InvitedSigner>().AsNoTracking()
+            .Where(s => current.Contains(s.DocumentId))
+            .OrderBy(static s => s.Order)
+            .Select(static s => new { s.DocumentId, s.Name, s.Status, Actor = (string?)null })
+            .ToListAsync(cancellationToken);
+        routes.AddRange(invited);
+        if (corrected.Count > 0)
+        {
+            routes.AddRange(await db.SentVersions.AsNoTracking()
+                .Where(v => corrected.Contains(v.DocumentId))
+                .SelectMany(static v => v.InvitedSigners, static (v, s) => new { v.DocumentId, s.Order, s.Name, s.Status })
+                .OrderBy(static s => s.Order)
+                .Select(static s => new { s.DocumentId, s.Name, s.Status, Actor = (string?)null })
                 .ToListAsync(cancellationToken));
         }
 

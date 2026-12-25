@@ -61,6 +61,13 @@ public sealed class EmailOptions
     public string FromName { get; set; } = "КОД";
 
     /// <summary>
+    /// Gets or sets the selector of the DKIM key the mail server signs with; when set, the command <c>email domain</c>
+    /// checks its record too.
+    /// </summary>
+    [RegularExpression("^[A-Za-z0-9]([A-Za-z0-9._-]{0,61}[A-Za-z0-9])?$")]
+    public string? DkimSelector { get; set; }
+
+    /// <summary>
     /// Gets or sets the public address of the cabinet, used in the links of e-mails and named by the statement that binds a
     /// taxpayer number (at most <see cref="SiteUrlMaxLength"/> bytes).
     /// </summary>

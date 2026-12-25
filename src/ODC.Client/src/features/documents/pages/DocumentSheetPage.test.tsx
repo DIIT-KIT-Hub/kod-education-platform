@@ -31,6 +31,7 @@ function makeParticipant(overrides: Partial<Schemas["DocumentParticipantDto"]> =
         actedBy: null,
         addressId: null,
         addressName: null,
+        external: null,
         ...overrides,
     };
 }
@@ -104,6 +105,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
                 fileName: "order.pdf.p7s",
                 size: 4096,
                 actedFor: null,
+                isExternal: false,
             },
         ],
         actions: {

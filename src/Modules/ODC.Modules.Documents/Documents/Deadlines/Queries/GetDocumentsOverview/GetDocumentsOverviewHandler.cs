@@ -70,6 +70,7 @@ internal sealed class GetDocumentsOverviewHandler(
             await inWork.CountAsync(cancellationToken),
             await inWork.CountAsync(
                 d => d.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt < now)
+                    || d.InvitedSigners.Any(i => i.Status == SignerStatus.Pending && i.DueAt < now)
                     || all.Any(a => a.PackageId == d.Id && a.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt < now)),
                 cancellationToken),
             finishedCount,
@@ -139,10 +140,14 @@ internal sealed class GetDocumentsOverviewHandler(
                 d.Id,
                 d.RegistrationNumber,
                 d.Title,
-                Since = d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.WaitingSince)
+                Since = d.Signers.Where(static s => s.Status == SignerStatus.Pending).Select(static s => s.WaitingSince)
+                    .Concat(d.InvitedSigners.Where(static i => i.Status == SignerStatus.Pending).Select(static i => i.WaitingSince))
+                    .Min()
                     ?? all.Where(a => a.PackageId == d.Id).SelectMany(static a => a.Signers).Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.WaitingSince)
                     ?? d.SubmittedAt,
-                DueAt = d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt)
+                DueAt = d.Signers.Where(static s => s.Status == SignerStatus.Pending).Select(static s => s.DueAt)
+                    .Concat(d.InvitedSigners.Where(static i => i.Status == SignerStatus.Pending).Select(static i => i.DueAt))
+                    .Min()
                     ?? all.Where(a => a.PackageId == d.Id).SelectMany(static a => a.Signers).Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt),
             })
             .OrderBy(static d => d.Since)
@@ -155,6 +160,11 @@ internal sealed class GetDocumentsOverviewHandler(
             .OrderBy(static s => s.Order)
             .Select(s => new { DocumentId = all.Where(d => d.Id == s.DocumentId).Select(static d => d.PackageId ?? d.Id).First(), s.Stage, Person = new UserRefDto(s.UserId, s.User!.LastName + " " + s.User.FirstName, s.User.PhotoId) })
             .ToListAsync(cancellationToken);
+        pending.AddRange(await db.Set<InvitedSigner>().AsNoTracking()
+            .Where(i => i.Status == SignerStatus.Pending && ids.Contains(i.DocumentId))
+            .OrderBy(static i => i.Order)
+            .Select(static i => new { i.DocumentId, i.Stage, Person = new UserRefDto(i.Id, i.Name, null) })
+            .ToListAsync(cancellationToken));
         var waiting = pending.ToLookup(static s => s.DocumentId);
         return documents.ConvertAll(d =>
         {

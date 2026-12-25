@@ -6,6 +6,7 @@ import {
     canMoveMember,
     changeRole,
     hasSigner,
+    invitedMember,
     limitOf,
     limitStage,
     moveMember,
@@ -13,6 +14,8 @@ import {
     removeMember,
     sameStages,
     stagesBody,
+    stagesOfDocument,
+    withoutInvited,
     type RouteMember,
     type RouteStages,
 } from "./route";
@@ -36,6 +39,46 @@ const ids = (stages: RouteStages) => stages.map((stage) => stage.map((item) => i
 
 /** Two people at once, then one. */
 const route: RouteStages = [[member("a"), member("b", "Approve")], [member("c")]];
+
+describe("the people without an account", () => {
+    /** Such a person. */
+    const invitee = { name: "Мельник Анна", email: "Anna@example.com", taxNumber: null, edrpou: "12345678" };
+
+    it("only ever sign", () => {
+        const stages: RouteStages = [[invitedMember(invitee)]];
+
+        expect(changeRole(stages, "invited:anna@example.com", "Approve")).toEqual(stages);
+    });
+
+    it("keep the place the server knows and go back to it by what the author typed", () => {
+        const stages = stagesOfDocument([
+            { participants: [{ person: null, addressee: null, invitee: { id: "place-1", ...invitee }, role: "Sign" }], daysLimit: 3 },
+        ]);
+
+        expect(ids(stages)).toEqual(["place-1"]);
+        expect(stagesBody(stages)).toEqual([
+            {
+                participants: [
+                    {
+                        invitedName: "Мельник Анна",
+                        invitedEmail: "Anna@example.com",
+                        invitedTaxNumber: undefined,
+                        invitedEdrpou: "12345678",
+                        role: "Sign",
+                    },
+                ],
+                daysLimit: 3,
+            },
+        ]);
+    });
+
+    it("are left out of a saved route", () => {
+        expect(ids(withoutInvited([[member("a"), invitedMember(invitee)], [invitedMember(invitee, "place-2")], [member("c")]]))).toEqual([
+            "a",
+            "c",
+        ]);
+    });
+});
 
 describe("the stages of a route", () => {
     it("adds a person to a stage or to a new one", () => {

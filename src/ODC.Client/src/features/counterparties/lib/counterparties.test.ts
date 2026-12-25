@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { codeProblem, contactProblems, contactsOf, emptyContact, isEdrpou } from "./counterparties";
+import { isEdrpou } from "@/shared/lib/edrpou";
+import { codeProblem, contactProblems, contactsOf, emptyContact } from "./counterparties";
 
 describe("counterparties", () => {
     it.each(["12345678", "34567896"])("takes the code %s with a right check digit", (code) => {

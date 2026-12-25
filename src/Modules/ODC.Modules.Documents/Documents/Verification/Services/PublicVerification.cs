@@ -99,8 +99,8 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
         var signatures = document.Signatures
             .OrderBy(static s => s.SignedAt)
             .Select(signature => new PublicSignatureDto(
-                signature.User!.FullName,
-                document.Signers.FirstOrDefault(s => s.UserId == signature.UserId)?.Role ?? ParticipantRole.Sign,
+                signature.SignerName,
+                document.Signers.FirstOrDefault(s => s.UserId == signature.SignerId)?.Role ?? ParticipantRole.Sign,
                 signature.SignedAt,
                 signature.Certificate.IssuerName,
                 signature.Certificate.SerialNumber,

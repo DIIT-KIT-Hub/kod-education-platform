@@ -81,10 +81,11 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
             key: "signer",
             title: t`Підписант`,
             primary: true,
-            render: ({ signature: { certificate, userName, actedFor } }) => (
+            render: ({ signature: { certificate, userName, actedFor, isExternal } }) => (
                 <span className={styles.cell}>
                     <span className={styles.name}>{certificate.subjectFullName}</span>
                     {certificate.subjectTaxId && <span className={styles.detail}>{certificate.subjectTaxId}</span>}
+                    {isExternal && <span className={styles.detail}>{t`Без облікового запису, за запрошенням`}</span>}
                     {actedFor && <ActedFor actor={userName} absent={actedFor} />}
                 </span>
             ),

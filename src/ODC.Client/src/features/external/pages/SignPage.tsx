@@ -1,0 +1,167 @@
+import { useLingui } from "@lingui/react/macro";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleX, LogOut, RotateCw, ShieldAlert, TimerOff } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { describeError } from "@/shared/api/problem";
+import { signingPageInfoQuery } from "@/shared/api/signingPageInfo";
+import layout from "@/shared/styles/layout.module.css";
+import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/Button";
+import { Card } from "@/shared/ui/Card";
+import { DocumentTitle } from "@/shared/ui/DocumentTitle";
+import { EmptyState } from "@/shared/ui/EmptyState";
+import { SkeletonText } from "@/shared/ui/Skeleton";
+import { externalDocumentQuery, externalSessionQuery } from "@/features/external/api/externalSigningApi";
+import { CodeForm } from "@/features/external/components/CodeForm";
+import { PublicHeading, PublicPage } from "@/features/external/components/PublicPage";
+import { Visit, type VisitEnd } from "@/features/external/components/Visit";
+import { codeOfFragment } from "@/features/external/lib/invitationCode";
+
+/**
+ * The page a letter of invitation leads to: a person without an account enters the code, proves who they are with their
+ * key, reads the document and signs it or refuses. The code stands in the fragment of the address, which the page takes
+ * away at once, so it stays neither in the address bar nor in the browser's history.
+ * @returns The page.
+ */
+export function SignPage() {
+    const { t } = useLingui();
+    const { hash, pathname, search } = useLocation();
+    const navigate = useNavigate();
+    const queryClient = useQueryClient();
+    const session = useQuery(externalSessionQuery);
+    const info = useQuery(signingPageInfoQuery);
+    const [code, setCode] = useState("");
+    // A code of a letter is asked for even while an earlier visit is open: it may be another invitation.
+    const [asking, setAsking] = useState(false);
+    const [end, setEnd] = useState<VisitEnd | null>(null);
+    const [round, setRound] = useState(0);
+
+    const brought = codeOfFragment(hash);
+    if (brought && !(asking && brought === code)) {
+        setCode(brought);
+        setAsking(true);
+        setEnd(null);
+    }
+
+    useEffect(() => {
+        if (hash) {
+            void navigate({ pathname, search }, { replace: true });
+        }
+    }, [hash, navigate, pathname, search]);
+
+    /**
+     * Goes on once the server took the code: the visit has another identity, so everything read before is forgotten.
+     */
+    async function enter(): Promise<void> {
+        queryClient.removeQueries({ queryKey: externalDocumentQuery.queryKey });
+        await queryClient.refetchQueries({ queryKey: externalSessionQuery.queryKey });
+        setRound((value) => value + 1);
+        setCode("");
+        setAsking(false);
+        setEnd(null);
+    }
+
+    /**
+     * Shows how the visit ended. The next code needs the token of whoever the browser is now.
+     * @param how How it ended.
+     */
+    function finish(how: VisitEnd): void {
+        setEnd(how);
+        queryClient.removeQueries({ queryKey: externalDocumentQuery.queryKey });
+        void queryClient.refetchQueries({ queryKey: externalSessionQuery.queryKey });
+    }
+
+    if (session.error && !session.data) {
+        return (
+            <PublicPage>
+                <DocumentTitle>{t`Підписання за запрошенням`}</DocumentTitle>
+                <Card>
+                    <EmptyState
+                        page
+                        icon={ShieldAlert}
+                        title={t`Сторінка зараз недоступна`}
+                        text={describeError(session.error, t`Спробуйте ще раз трохи пізніше.`)}
+                    >
+                        <Button icon={RotateCw} busy={session.isFetching} onClick={() => void session.refetch()}>
+                            {t`Спробувати ще раз`}
+                        </Button>
+                    </EmptyState>
+                </Card>
+            </PublicPage>
+        );
+    }
+
+    if (!session.data) {
+        return (
+            <PublicPage>
+                <PublicHeading title={t`Підписання за запрошенням`} />
+                <Card>
+                    <SkeletonText lines={4} />
+                </Card>
+            </PublicPage>
+        );
+    }
+
+    const { visit } = session.data;
+    if (visit && !asking && !end) {
+        return (
+            <PublicPage>
+                <Visit key={round} visit={visit} onEnd={finish} />
+            </PublicPage>
+        );
+    }
+
+    if (end === "refused") {
+        return (
+            <PublicPage>
+                <DocumentTitle>{t`Ви відмовилися від підпису`}</DocumentTitle>
+                <Card>
+                    <EmptyState
+                        page
+                        icon={CircleX}
+                        title={t`Ви відмовилися від підпису`}
+                        text={t`Автор отримав причину. Якщо він виправить документ і надішле його знову, Вам надійде новий лист.`}
+                    />
+                </Card>
+            </PublicPage>
+        );
+    }
+
+    return (
+        <PublicPage>
+            <PublicHeading title={t`Підписання за запрошенням`}>
+                {t`Введіть код із листа. Обліковий запис не потрібен: знадобиться лише Ваш ключ кваліфікованого електронного підпису.`}
+            </PublicHeading>
+            {end === "closed" && (
+                <Alert tone="danger" icon={TimerOff} title={t`Сеанс завершено`}>
+                    {t`Минув час очікування або запрошення більше не діє. Введіть код ще раз; якщо він не підходить, зверніться до відправника.`}
+                </Alert>
+            )}
+            {end === "left" && (
+                <Alert icon={LogOut} title={t`Роботу із запрошенням завершено`}>
+                    {t`Щоб повернутися до документа, введіть код із листа.`}
+                </Alert>
+            )}
+            {info.data?.externalSigning === false ? (
+                <Alert tone="outline" title={t`Підписання за запрошенням вимкнено`}>
+                    {t`Зверніться до людини, яка Вас запросила.`}
+                </Alert>
+            ) : (
+                <CodeForm key={code} initial={code} onEntered={enter} />
+            )}
+            <Card title={t`Що буде далі`}>
+                <ol className={layout.stack}>
+                    <li>{t`Ви зчитаєте свій ключ і підпишете коротку заяву: так кабінет переконається, що запрошення надіслано саме Вам.`}</li>
+                    <li>{t`Відкриється документ: його можна прочитати й завантажити.`}</li>
+                    <li>{t`Ви підпишете документ або відмовитеся й назвете причину.`}</li>
+                </ol>
+            </Card>
+            <p className={[layout.textSm, layout.muted].join(" ")}>
+                <Link className={layout.link} to="/about-emails">
+                    {t`Як упізнати справжній лист кабінету`}
+                </Link>
+            </p>
+        </PublicPage>
+    );
+}

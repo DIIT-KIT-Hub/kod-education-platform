@@ -27,6 +27,7 @@ function makeParticipant(overrides: Partial<Schemas["DocumentParticipantDto"]> =
         actedBy: null,
         addressId: null,
         addressName: null,
+        external: null,
         ...overrides,
     };
 }

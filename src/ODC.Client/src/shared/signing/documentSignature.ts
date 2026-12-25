@@ -6,7 +6,14 @@ import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
 import type { SignatureProfileDto, SigningSessionDto } from "@/shared/api/schema";
 import { readFileBytes } from "@/shared/lib/download";
-import { SigningCancelledError, type SignAlgorithm, type SigningClient } from "./client";
+import {
+    SigningCancelledError,
+    type SignAlgorithm,
+    type SignFormat,
+    type SigningClient,
+    type SignLevel,
+    type SignPackaging,
+} from "./client";
 import { asLevel, effectivePackaging, maxDataBytes, sha256, signatureFileName } from "./formats";
 import { isCumulative } from "./previousVersion";
 
@@ -77,6 +84,52 @@ export class SigningTurn {
 }
 
 /**
+ * What the server is sent with a signature.
+ */
+export interface SignatureUpload {
+    /** The format the route asks for. */
+    readonly format: SignFormat;
+    /** The packaging. */
+    readonly packaging: SignPackaging;
+    /** The level. */
+    readonly level: SignLevel;
+    /** Where the key was: only file keys are supported. */
+    readonly keyMedia: "File";
+    /** The signature. */
+    readonly signature: File;
+    /** The signed version it was added to, or null for a signature of the document alone. */
+    readonly baseSignatureId: string | null;
+}
+
+/**
+ * How a document is reached while it is signed: a person of the cabinet and one without an account have different
+ * addresses, but the steps and the checks are the same ({@link signAtDesk}).
+ */
+export interface SigningDesk {
+    /** The address of the document's file. */
+    readonly fileUrl: string;
+    /**
+     * The address of the signed version the signature is added to.
+     * @param signatureId The newest signature.
+     * @returns The address.
+     */
+    readonly versionUrl: (signatureId: string) => string;
+    /**
+     * Takes the turn to sign, or renews it.
+     * @returns The signing session.
+     */
+    readonly takeTurn: () => Promise<SigningSessionDto>;
+    /**
+     * Stores the signature, which ends the turn.
+     * @param body The signature with its parameters.
+     * @returns Settles once it is stored.
+     */
+    readonly upload: (body: SignatureUpload) => Promise<unknown>;
+    /** Lets the turn go when nothing was stored. It must bear that no turn was taken. */
+    readonly giveUp: () => void;
+}
+
+/**
  * Signs one document with the key the worker holds, by the steps and the checks of the window that signs a single one
  * (`SigningWizard`): takes the turn, checks the SHA-256 of the file and of the version the signature is added to, signs
  * and uploads. The turn never outlives the call. The key stays in the worker: whoever read it releases it.
@@ -93,6 +146,38 @@ export async function signDocument(
     turn: SigningTurn,
     left: () => boolean,
 ): Promise<void> {
+    const params = { path: { id: target.id } };
+    await signAtDesk(client, target, algorithm, left, {
+        fileUrl: apiUrl(`/api/v1/documents/${target.id}/file`),
+        versionUrl: (signatureId) => apiUrl(`/api/v1/documents/${target.id}/signatures/${signatureId}/file`),
+        takeTurn: async () => {
+            const session = await unwrap(api.POST("/api/v1/documents/{id}/signing-session", { params }));
+            turn.take(target.id);
+            return session;
+        },
+        upload: async (body) => {
+            await unwrap(api.POST("/api/v1/documents/{id}/signatures", { params, body, bodySerializer: toFormData }));
+            turn.end();
+        },
+        giveUp: () => turn.giveUp(),
+    });
+}
+
+/**
+ * The steps of {@link signDocument} at any desk.
+ * @param client The worker client.
+ * @param target The document as the person reviewed it.
+ * @param algorithm The algorithm of a DSTU 4145 key.
+ * @param left Whether the window was left: nothing more is signed or sent then.
+ * @param desk How the document is reached.
+ */
+export async function signAtDesk(
+    client: SigningClient,
+    target: Omit<DocumentToSign, "id">,
+    algorithm: SignAlgorithm,
+    left: () => boolean,
+    desk: SigningDesk,
+): Promise<void> {
     /**
      * Stops once the window was left.
      */
@@ -103,8 +188,7 @@ export async function signDocument(
     }
 
     goOn();
-    const session = await unwrap(api.POST("/api/v1/documents/{id}/signing-session", { params: { path: { id: target.id } } }));
-    turn.take(target.id);
+    const session = await desk.takeTurn();
     try {
         goOn();
         const { format } = session.profile;
@@ -117,9 +201,9 @@ export async function signDocument(
             );
         }
 
-        const data = await readDocument(target);
+        const data = await readDocument(desk.fileUrl, target.sha256);
         goOn();
-        const previous = await readPrevious(target.id, session);
+        const previous = await readPrevious(desk, session);
         goOn();
         await client.init();
         const signed = await client.sign(
@@ -132,25 +216,16 @@ export async function signDocument(
             international,
         );
         goOn();
-        await unwrap(
-            api.POST("/api/v1/documents/{id}/signatures", {
-                params: { path: { id: target.id } },
-                body: {
-                    format,
-                    packaging,
-                    level,
-                    keyMedia: "File",
-                    signature: new File([signed.signature], signatureFileName(format, [target.fileName]), {
-                        type: "application/octet-stream",
-                    }),
-                    baseSignatureId: previous && isCumulative(format) ? session.baseSignatureId : null,
-                },
-                bodySerializer: toFormData,
-            }),
-        );
-        turn.end();
+        await desk.upload({
+            format,
+            packaging,
+            level,
+            keyMedia: "File",
+            signature: new File([signed.signature], signatureFileName(format, [target.fileName]), { type: "application/octet-stream" }),
+            baseSignatureId: previous && isCumulative(format) ? session.baseSignatureId : null,
+        });
     } finally {
-        turn.giveUp();
+        desk.giveUp();
     }
 }
 
@@ -171,18 +246,19 @@ function sameSignature(one: SignatureProfileDto, other: SignatureProfileDto): bo
 
 /**
  * Loads the file of a document and compares it with the registered checksum.
- * @param target The document.
+ * @param url The address of the file.
+ * @param registered The registered SHA-256.
  * @returns The bytes to sign.
  */
-async function readDocument(target: DocumentToSign): Promise<ArrayBuffer> {
-    const buffer = await readFileBytes(apiUrl(`/api/v1/documents/${target.id}/file`)).catch(() => {
+async function readDocument(url: string, registered: string): Promise<ArrayBuffer> {
+    const buffer = await readFileBytes(url).catch(() => {
         throw new DocumentNotSigned(i18n._(msg`Не вдалося завантажити файл документа.`));
     });
     if (buffer.byteLength > maxDataBytes) {
         throw new DocumentNotSigned(i18n._(msg`Файл завеликий для підписання у браузері (понад 25 МБ).`));
     }
 
-    if ((await sha256(buffer)) !== target.sha256.toLowerCase()) {
+    if ((await sha256(buffer)) !== registered.toLowerCase()) {
         throw new DocumentNotSigned(
             i18n._(
                 msg`Контрольна сума файлу не збігається із зареєстрованою, тому підписати його не можна. Повідомте адміністратора.`,
@@ -195,16 +271,16 @@ async function readDocument(target: DocumentToSign): Promise<ArrayBuffer> {
 
 /**
  * Loads the signed version the signature is added to and compares it with its registered checksum.
- * @param documentId The document.
+ * @param desk How the document is reached.
  * @param session The signing session.
  * @returns The bytes, or null when the document itself is signed.
  */
-async function readPrevious(documentId: string, session: SigningSessionDto): Promise<ArrayBuffer | null> {
+async function readPrevious(desk: SigningDesk, session: SigningSessionDto): Promise<ArrayBuffer | null> {
     if (!session.baseSignatureId) {
         return null;
     }
 
-    const buffer = await readFileBytes(apiUrl(`/api/v1/documents/${documentId}/signatures/${session.baseSignatureId}/file`)).catch(() => {
+    const buffer = await readFileBytes(desk.versionUrl(session.baseSignatureId)).catch(() => {
         throw new DocumentNotSigned(i18n._(msg`Не вдалося завантажити останню підписану версію документа.`));
     });
     if ((await sha256(buffer)) !== (session.baseSha256 ?? "").toLowerCase()) {

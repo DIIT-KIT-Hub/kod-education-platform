@@ -25,6 +25,19 @@ public sealed class DocumentRefusal : Entity
     }
 
     /// <summary>
+    /// Initializes a new instance of the <see cref="DocumentRefusal"/> class for a person without an account.
+    /// </summary>
+    /// <param name="signer">The step of the route that holds the refusal.</param>
+    internal DocumentRefusal(InvitedSigner signer)
+    {
+        DocumentId = signer.DocumentId;
+        InvitedSignerId = signer.Id;
+        InvitedName = signer.Name;
+        Reason = signer.Comment ?? string.Empty;
+        RefusedAt = signer.DecidedAt!.Value;
+    }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="DocumentRefusal"/> class for EF Core.
     /// </summary>
     private DocumentRefusal()
@@ -38,9 +51,29 @@ public sealed class DocumentRefusal : Entity
     public Guid DocumentId { get; private set; }
 
     /// <summary>
-    /// Gets who refused.
+    /// Gets who refused; <see langword="null"/> for a person without an account.
     /// </summary>
-    public Guid UserId { get; private set; }
+    public Guid? UserId { get; private set; }
+
+    /// <summary>
+    /// Gets the step of the person without an account who refused. No foreign key: the refusal outlives the step.
+    /// </summary>
+    public Guid? InvitedSignerId { get; private set; }
+
+    /// <summary>
+    /// Gets what the author called the person without an account.
+    /// </summary>
+    public string? InvitedName { get; private set; }
+
+    /// <summary>
+    /// Gets who refused: the user, or the step of the person without an account.
+    /// </summary>
+    public Guid RefuserId => UserId ?? InvitedSignerId ?? Guid.Empty;
+
+    /// <summary>
+    /// Gets the name of whoever refused (of a user, when <see cref="User"/> is loaded).
+    /// </summary>
+    public string RefuserName => InvitedName ?? User?.FullName ?? string.Empty;
 
     /// <summary>
     /// Gets the person who refused.
@@ -71,5 +104,5 @@ public sealed class DocumentRefusal : Entity
     /// <summary>
     /// Gets the participant whose step of the route was refused.
     /// </summary>
-    internal Guid StepUserId => ActedForUserId ?? UserId;
+    internal Guid StepUserId => ActedForUserId ?? RefuserId;
 }

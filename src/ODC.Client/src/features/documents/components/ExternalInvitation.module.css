@@ -1,0 +1,8 @@
+/* The state of an invitation with the author's actions; they wrap under each other on a phone. */
+.invitation {
+    display: grid;
+    gap: var(--ds-space-2);
+    justify-items: start;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
