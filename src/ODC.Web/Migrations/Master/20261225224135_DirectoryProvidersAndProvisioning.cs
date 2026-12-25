@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace ODC.Web.Migrations.Master;
 
 /// <inheritdoc />
-public partial class _20261225223017_DirectoryProvidersAndProvisioning : Migration
+public partial class _20261225224135_DirectoryProvidersAndProvisioning : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -22,17 +22,19 @@ public partial class _20261225223017_DirectoryProvidersAndProvisioning : Migrati
             maxLength: 512,
             nullable: true);
 
-        migrationBuilder.AddColumn<int>(
+        migrationBuilder.AddColumn<string>(
             name: "kind",
             table: "identity_providers",
-            type: "integer",
+            type: "character varying(16)",
+            maxLength: 16,
             nullable: false,
-            defaultValue: 0);
+            defaultValue: "OpenIdConnect");
 
-        migrationBuilder.AddColumn<int>(
+        migrationBuilder.AddColumn<string>(
             name: "mail_attribute",
             table: "identity_providers",
-            type: "integer",
+            type: "character varying(32)",
+            maxLength: 32,
             nullable: true);
 
         migrationBuilder.CreateTable(
@@ -110,12 +112,12 @@ public partial class _20261225223017_DirectoryProvidersAndProvisioning : Migrati
         migrationBuilder.AddCheckConstraint(
             name: "ck_identity_providers_kind",
             table: "identity_providers",
-            sql: "\"kind\" IN (0, 1)");
+            sql: "\"kind\" IN ('OpenIdConnect', 'Directory')");
 
         migrationBuilder.AddCheckConstraint(
             name: "ck_identity_providers_mail_attribute",
             table: "identity_providers",
-            sql: "\"mail_attribute\" IN (0, 1)");
+            sql: "\"mail_attribute\" IN ('Mail', 'UserPrincipalName')");
 
         migrationBuilder.CreateIndex(
             name: "ix_provisioned_accounts_connection_id_external_id",

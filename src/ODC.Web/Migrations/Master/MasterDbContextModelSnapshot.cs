@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225223017_DirectoryProvidersAndProvisioning";
+    public override string LastMigrationId => "20261225224135_DirectoryProvidersAndProvisioning";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -896,14 +896,17 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(500)")
                     .HasColumnName("issuer");
 
-                b.Property<int>("Kind")
+                b.Property<string>("Kind")
+                    .IsRequired()
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("integer")
-                    .HasDefaultValue(0)
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("OpenIdConnect")
                     .HasColumnName("kind");
 
-                b.Property<int?>("MailAttribute")
-                    .HasColumnType("integer")
+                b.Property<string>("MailAttribute")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
                     .HasColumnName("mail_attribute");
 
                 b.Property<string>("Name")
@@ -939,9 +942,9 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_identity_providers_issuer", "(kind = 'OpenIdConnect' AND issuer LIKE 'https://%' AND base_dn IS NULL AND mail_attribute IS NULL) OR (kind = 'Directory' AND (issuer LIKE 'ldaps://%' OR issuer LIKE 'ldap://%') AND base_dn IS NOT NULL AND mail_attribute IS NOT NULL)");
 
-                        t.HasCheckConstraint("ck_identity_providers_kind", "\"kind\" IN (0, 1)");
+                        t.HasCheckConstraint("ck_identity_providers_kind", "\"kind\" IN ('OpenIdConnect', 'Directory')");
 
-                        t.HasCheckConstraint("ck_identity_providers_mail_attribute", "\"mail_attribute\" IN (0, 1)");
+                        t.HasCheckConstraint("ck_identity_providers_mail_attribute", "\"mail_attribute\" IN ('Mail', 'UserPrincipalName')");
 
                         t.HasCheckConstraint("ck_identity_providers_name_length", "char_length(\"name\") <= 64");
                     });

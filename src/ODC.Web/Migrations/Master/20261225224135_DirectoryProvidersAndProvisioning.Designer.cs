@@ -12,8 +12,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Master;
 
 [DbContext(typeof(MasterDbContext))]
-[Migration("20261225223017_DirectoryProvidersAndProvisioning")]
-partial class _20261225223017_DirectoryProvidersAndProvisioning
+[Migration("20261225224135_DirectoryProvidersAndProvisioning")]
+partial class _20261225224135_DirectoryProvidersAndProvisioning
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -894,14 +894,17 @@ partial class _20261225223017_DirectoryProvidersAndProvisioning
                     .HasColumnType("character varying(500)")
                     .HasColumnName("issuer");
 
-                b.Property<int>("Kind")
+                b.Property<string>("Kind")
+                    .IsRequired()
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("integer")
-                    .HasDefaultValue(0)
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("OpenIdConnect")
                     .HasColumnName("kind");
 
-                b.Property<int?>("MailAttribute")
-                    .HasColumnType("integer")
+                b.Property<string>("MailAttribute")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
                     .HasColumnName("mail_attribute");
 
                 b.Property<string>("Name")
@@ -937,9 +940,9 @@ partial class _20261225223017_DirectoryProvidersAndProvisioning
                     {
                         t.HasCheckConstraint("ck_identity_providers_issuer", "(kind = 'OpenIdConnect' AND issuer LIKE 'https://%' AND base_dn IS NULL AND mail_attribute IS NULL) OR (kind = 'Directory' AND (issuer LIKE 'ldaps://%' OR issuer LIKE 'ldap://%') AND base_dn IS NOT NULL AND mail_attribute IS NOT NULL)");
 
-                        t.HasCheckConstraint("ck_identity_providers_kind", "\"kind\" IN (0, 1)");
+                        t.HasCheckConstraint("ck_identity_providers_kind", "\"kind\" IN ('OpenIdConnect', 'Directory')");
 
-                        t.HasCheckConstraint("ck_identity_providers_mail_attribute", "\"mail_attribute\" IN (0, 1)");
+                        t.HasCheckConstraint("ck_identity_providers_mail_attribute", "\"mail_attribute\" IN ('Mail', 'UserPrincipalName')");
 
                         t.HasCheckConstraint("ck_identity_providers_name_length", "char_length(\"name\") <= 64");
                     });

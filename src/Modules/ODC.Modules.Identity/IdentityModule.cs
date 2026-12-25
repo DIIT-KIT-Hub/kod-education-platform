@@ -7,6 +7,7 @@ using ODC.Modules.Identity.Auth.Activation.Endpoints;
 using ODC.Modules.Identity.Auth.Activation.Options;
 using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Endpoints;
+using ODC.Modules.Identity.Auth.Ldap.Domain;
 using ODC.Modules.Identity.Auth.Ldap.Options;
 using ODC.Modules.Identity.Auth.Ldap.Services;
 using ODC.Modules.Identity.Auth.Options;
@@ -36,7 +37,12 @@ public sealed class IdentityModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(ActivationChallenge), typeof(UserPalette), typeof(IdentityProvider), typeof(IdentityProviderDomain)],
-        []);
+        [],
+        static builder =>
+        {
+            builder.Properties<IdentityProviderKind>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<DirectoryMailAttribute>().HaveConversion<string>().HaveMaxLength(32);
+        });
 
     /// <inheritdoc />
     public void AddServices(IServiceCollection services)
