@@ -55,6 +55,7 @@ import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { adminApi, adminKeys, permissionsQuery, userQuery, userRolesQuery, userUnitsQuery } from "@/features/admin/api/adminApi";
 import { PermissionModules } from "@/features/admin/components/PermissionModules";
+import { ProvisionedBy } from "@/features/admin/components/ProvisionedBy";
 import { hasTaxNumberCard, TaxNumberCard } from "@/features/admin/components/TaxNumberCard";
 import { UserSignInLinks } from "@/features/admin/components/UserSignInLinks";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
@@ -920,6 +921,9 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                 <DescriptionList
                                     items={[
                                         [t`Створено`, formatDateTime(existing.createdAt)],
+                                        ...(existing.provisionedBy
+                                            ? [[t`Створено системою організації`, <ProvisionedBy source={existing.provisionedBy} />] as const]
+                                            : []),
                                         [t`Останній вхід`, formatDateTime(existing.lastSignInAt)],
                                         ...(!existing.emailConfirmed && !existing.awaitsActivation
                                             ? [[t`Електронна пошта`, t`Не підтверджено власником`] as const]

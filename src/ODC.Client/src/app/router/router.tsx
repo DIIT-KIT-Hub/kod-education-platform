@@ -557,7 +557,11 @@ const routes: RouteObject[] = [
                                     },
                                     {
                                         path: "integrations",
-                                        loader: requirePermission(Permissions.integrationsUse, Permissions.integrationsManage),
+                                        loader: requirePermission(
+                                            Permissions.integrationsUse,
+                                            Permissions.integrationsManage,
+                                            Permissions.usersManage,
+                                        ),
                                         lazy: async () => ({
                                             Component: (await import("@/features/integrations/pages/IntegrationsPage")).IntegrationsPage,
                                         }),

@@ -726,7 +726,7 @@ export const helpChapters: readonly HelpChapter[] = [
         title: msg({ message: "Інтеграції", context: "help" }),
         icon: Webhook,
         summary: msg({ message: "Як з'єднати кабінет з іншими програмами організації.", context: "help" }),
-        permissions: ["integrations.use", "integrations.manage"],
+        permissions: ["integrations.use", "integrations.manage", "users.manage"],
         topics: [
             {
                 id: "integrations-keys",
@@ -745,6 +745,15 @@ export const helpChapters: readonly HelpChapter[] = [
                 title: msg({ message: "Вебхуки", context: "help" }),
                 summary: msg({ message: "Як повідомляти іншу систему про події з документами організації.", context: "help" }),
                 permissions: ["integrations.manage"],
+            },
+            {
+                id: "integrations-provisioning",
+                title: msg({ message: "Облікові записи із системи організації", context: "help" }),
+                summary: msg({
+                    message: "Як Entra ID, Okta чи інша система сама створює й блокує облікові записи (SCIM).",
+                    context: "help",
+                }),
+                permissions: ["users.manage"],
             },
         ],
     },
