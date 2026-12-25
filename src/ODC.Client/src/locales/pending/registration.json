@@ -631,5 +631,25 @@
     {
         "uk": "Журнали вхідних, вихідних і внутрішніх документів: індекси, підрозділи, порядок.",
         "en": "Journals of incoming, outgoing and internal documents: indexes, units, order."
+    },
+    {
+        "uk": "Реєстрація документів у журналах",
+        "en": "Registering documents in journals",
+        "context": "help"
+    },
+    {
+        "uk": "Як зареєструвати вхідний, вихідний чи внутрішній документ і знайти його за індексом.",
+        "en": "How to register an incoming, outgoing or internal document and find it by its index.",
+        "context": "help"
+    },
+    {
+        "uk": "Налаштування журналів реєстрації",
+        "en": "Setting up registration journals",
+        "context": "help"
+    },
+    {
+        "uk": "Як створити журнал, задати шаблон індексу й обмежити його підрозділами.",
+        "en": "How to create a journal, set its index template and limit it to units.",
+        "context": "help"
     }
 ]

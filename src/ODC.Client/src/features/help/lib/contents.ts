@@ -240,6 +240,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["counterparties.manage"],
             },
             {
+                id: "documents-registration",
+                title: msg({ message: "Реєстрація документів у журналах", context: "help" }),
+                summary: msg({ message: "Як зареєструвати вхідний, вихідний чи внутрішній документ і знайти його за індексом.", context: "help" }),
+                permissions: ["documents.register", "documents.manage"],
+            },
+            {
                 id: "documents-annexes",
                 title: msg({ message: "Документ із додатками", context: "help" }),
                 summary: msg({ message: "Як додати до документа інші файли й підписати їх усі за один раз.", context: "help" }),
@@ -670,6 +676,7 @@ export const helpChapters: readonly HelpChapter[] = [
             "roles.manage",
             "structure.manage",
             "documents.types",
+            "documents.journals",
             "news.manage",
             "audit.view",
             "tickets.manage",
@@ -771,6 +778,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 title: msg({ message: "Види документів", context: "help" }),
                 summary: msg({ message: "Як налаштувати поля, номер і маршрут для наказів, договорів та інших видів.", context: "help" }),
                 permissions: ["documents.types"],
+            },
+            {
+                id: "admin-registration-journals",
+                title: msg({ message: "Налаштування журналів реєстрації", context: "help" }),
+                summary: msg({ message: "Як створити журнал, задати шаблон індексу й обмежити його підрозділами.", context: "help" }),
+                permissions: ["documents.journals"],
             },
             {
                 id: "admin-requests",

@@ -72,6 +72,13 @@ export function Content() {
                     <td>“Document types”</td>
                 </tr>
                 <tr>
+                    <th scope="row">Registration journals</th>
+                    <td>
+                        Set up the <Ref to="admin-registration-journals">journals and their indexes</Ref>.
+                    </td>
+                    <td>“Registration journals”</td>
+                </tr>
+                <tr>
                     <th scope="row">News</th>
                     <td>
                         Write and <Ref to="news-list">publish news</Ref> for the whole cabinet.
