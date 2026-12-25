@@ -82,18 +82,20 @@ import {
 } from "@/features/documents/api/documentsApi";
 import { annexesApi } from "@/features/documents/api/annexesApi";
 import { documentTemplatesQuery } from "@/features/documents/api/documentTemplatesApi";
-import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
+import { documentLinksApi, documentTypesQuery } from "@/features/documents/api/documentTypesApi";
 import { AnnexesEditor } from "@/features/documents/components/AnnexesEditor";
 import { ComposedFile } from "@/features/documents/components/ComposedFile";
 import { DocumentSourceField } from "@/features/documents/components/DocumentSourceField";
 import { DocumentTypeFields } from "@/features/documents/components/DocumentTypeFields";
 import { InternationalSignature } from "@/features/documents/components/InternationalSignature";
+import { ProtocolNotice } from "@/features/documents/components/ProtocolNotice";
 import { RouteField } from "@/features/documents/components/RouteField";
 import { AppliedRoute, SavedRouteChoice, SaveRouteDialog } from "@/features/documents/components/SavedRoutes";
 import { CounterpartiesField } from "@/features/documents/components/CounterpartiesField";
 import { StageConditionState } from "@/features/documents/components/StageConditionState";
 import { StagedAnnexes } from "@/features/documents/components/StagedAnnexes";
 import { TagsField } from "@/features/documents/components/TagsField";
+import { useProtocolStart, type ProtocolStart } from "@/features/documents/hooks/useProtocolStart";
 import type { StagedAnnex } from "@/features/documents/lib/annexes";
 import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
 import { accept, fileProblem } from "@/features/documents/lib/documentFiles";
@@ -151,6 +153,8 @@ export function DocumentEditorPage() {
     const arrived = useNavigationType() !== "POP";
     // A new document may start from a saved route (the page of the routes leads here).
     const startRouteId = id === undefined ? params.get("route") : null;
+    // Or from a contract, as a protocol of its disagreements (the card of the contract leads here).
+    const protocol = useProtocolStart(params, id === undefined);
     const units = useQuery(authorUnitsQuery);
     const routes = useQuery(savedRoutesQuery);
     const types = useQuery(documentTypesQuery);
@@ -160,7 +164,7 @@ export function DocumentEditorPage() {
     const existing = useQuery({ ...documentEditQuery(id ?? ""), enabled: id !== undefined, meta: { loadErrors: "refusal-is-content" } });
 
     // A new document may start with the default route of its type, so it waits for the routes too.
-    const waits = id === undefined ? profile.isPending || routes.isPending : existing.isPending;
+    const waits = id === undefined ? profile.isPending || routes.isPending || protocol.isPending : existing.isPending;
     if (units.isPending || types.isPending || waits) {
         return <SkeletonPage variant="form" />;
     }
@@ -199,6 +203,7 @@ export function DocumentEditorPage() {
             types={types.data ?? []}
             savedRoutes={routes.data ?? []}
             startRouteId={startRouteId}
+            protocol={protocol.start}
         />
     );
 }
@@ -256,6 +261,8 @@ interface DocumentFormProps {
     readonly savedRoutes: readonly SavedRouteDto[];
     /** The saved route a new document starts from, or null. */
     readonly startRouteId: string | null;
+    /** The contract a new document is a protocol to, with what it brings, or null. */
+    readonly protocol: ProtocolStart | null;
 }
 
 /**
@@ -263,7 +270,7 @@ interface DocumentFormProps {
  * @param props The props.
  * @returns The form.
  */
-function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedRoutes, startRouteId }: DocumentFormProps) {
+function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedRoutes, startRouteId, protocol }: DocumentFormProps) {
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -282,11 +289,13 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     const [start] = useState(() => {
         const active = types.filter((type) => type.isActive);
         const type = active.find(({ id }) => id === memoTypeId) ?? active[0];
-        const route = existing ? undefined : savedRoutes.find((item) => item.id === (startRouteId ?? type?.defaultRouteId));
+        // The parties of the contract come before the default route of a type.
+        const hasRoute = existing !== null || (protocol !== null && protocol.stages.length > 0);
+        const route = hasRoute ? undefined : savedRoutes.find((item) => item.id === (startRouteId ?? type?.defaultRouteId));
         const signature = existing?.signature ?? route?.signature;
         return {
             routeId: route?.id ?? null,
-            stages: existing ? stagesOfDocument(existing.stages) : route ? stagesOf(route) : [],
+            stages: existing ? stagesOfDocument(existing.stages) : route ? stagesOf(route) : (protocol?.stages ?? []),
             format: signature?.format ?? null,
             packaging: signature?.packaging ?? "Enveloped",
             level: signature?.level ?? null,
@@ -294,7 +303,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             typeId: existing?.type.id ?? type?.id ?? "",
             fields: Object.fromEntries((existing?.fields ?? []).map(({ key, value }) => [key, value])),
             tags: existing?.tags ?? [],
-            counterparties: existing?.counterparties ?? [],
+            counterparties: existing?.counterparties ?? protocol?.counterparties ?? [],
         };
     });
     const [fieldValues, setFieldValues] = useState<FieldValues>(start.fields);
@@ -337,7 +346,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     const { register, control, handleSubmit, formState, getValues, setValue } = useForm({
         resolver: zodResolver(schema),
         defaultValues: {
-            title: existing?.title ?? "",
+            title: existing?.title ?? protocol?.title ?? "",
             description: existing?.description ?? "",
             typeId: start.typeId,
             unitId:
@@ -679,7 +688,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                 return;
             }
 
-            if (!existing && (staged.length > 0 || changedTerms)) {
+            if (!existing && (staged.length > 0 || changedTerms || protocol)) {
                 await createInSteps(form, changedTerms);
                 return;
             }
@@ -744,6 +753,28 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     }
 
     /**
+     * Links a protocol of disagreements just created to its contract, before anybody gets it: the parties are told of the link
+     * only when it was there as the document was sent.
+     * @param documentId The new document.
+     * @returns False when it could not be linked; the person is told so.
+     */
+    async function linkToContract(documentId: string): Promise<boolean> {
+        if (!protocol) {
+            return true;
+        }
+
+        try {
+            await documentLinksApi.add(documentId, protocol.contractId, protocol.kind);
+            await queryClient.invalidateQueries({ queryKey: ["contracts"] });
+            return true;
+        } catch (failure) {
+            const reason = describeError(failure, t`Спробуйте ще раз.`);
+            toast(t`Чернетку збережено, але не пов'язано з договором. Додайте зв'язок на картці документа. ${reason}`, { tone: "error" });
+            return false;
+        }
+    }
+
+    /**
      * Creates a document with the terms of its contract and its annexes: a draft first, then the terms, the annexes in their
      * order, and only then it is sent. A failure in between leaves the draft with what was added so far, open in its editor.
      * @param form The document.
@@ -753,6 +784,12 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         const documentId = await documentsApi.create({ ...form, submit: false });
         // From here on the document is on the server: the form has nothing left to lose.
         saved.current = true;
+        if (!(await linkToContract(documentId))) {
+            await refreshDocuments(queryClient);
+            await navigate(`/documents/${documentId}`, { replace: true });
+            return;
+        }
+
         let added = 0;
         let termsSaved = terms === null;
         try {
@@ -818,6 +855,10 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         const draft = { ...form, submit: false };
         const documentId = existing ? (await documentsApi.update(existing.id, draft), existing.id) : await documentsApi.create(draft);
         saved.current = true;
+        if (!existing) {
+            await linkToContract(documentId);
+        }
+
         let made = false;
         let termsSaved = true;
         if (terms) {
@@ -941,6 +982,8 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                                 : t`Виправте його та надішліть повторно. Погодження та ознайомлення потрібно буде підтвердити ще раз.`}
                         </Alert>
                     )}
+
+                    {protocol && <ProtocolNotice protocol={protocol} />}
 
                     <Card ref={fileCard} title={t`Файл`}>
                         {existing && !(composing && startSource.kind !== "file") && (
