@@ -31,7 +31,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <param name="national">The server-side verifier of the national algorithms.</param>
 /// <param name="pdfInspection">Checks the structure of signed PDFs within its limits.</param>
 /// <param name="xadesInspection">Reads and verifies XML signatures within their limits.</param>
-internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INationalSignatures national, PdfInspection pdfInspection, XadesInspection xadesInspection) : ISignatureVerifier
+internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust, INationalSignatures national, PdfInspection pdfInspection, XadesInspection xadesInspection) : ISignatureVerifier, ISignatureInspector
 {
     /// <summary>
     /// The refusal while the server is checking too many PDFs or XML signatures at once (503: try again; nothing is

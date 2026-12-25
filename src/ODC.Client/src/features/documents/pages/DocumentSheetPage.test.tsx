@@ -123,6 +123,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         annexCount: 0,
         mainDocument: null,
         actingFor: null,
+        origin: "Created",
         ...overrides,
     } as Schemas["DocumentDetailsDto"];
 }
@@ -264,6 +265,7 @@ describe("DocumentSheetPage", () => {
                 },
             ],
             mainDocumentNumber: null,
+            importedSignatures: null,
         });
         renderSheet();
 

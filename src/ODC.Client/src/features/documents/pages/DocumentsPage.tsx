@@ -2,10 +2,10 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BookOpenCheck, FilePlus, FileText, Route, Search, Signature, Stamp, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, BookOpenCheck, FileInput, FilePlus, FileText, Route, Search, Signature, Stamp, X, type LucideIcon } from "lucide-react";
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { isElsewhere } from "@/shared/api/organization";
-import type { DocumentListItemDto, DocumentScope, DocumentStatus, ParticipantRole } from "@/shared/api/schema";
+import type { DocumentListItemDto, DocumentOrigin, DocumentScope, DocumentStatus, ParticipantRole } from "@/shared/api/schema";
 import { documentStatusNames } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
@@ -54,6 +54,9 @@ const emptySection: Record<DocumentScope, MessageDescriptor> = {
 
 /** The states, in the order of the filter (the archived documents have a section of their own). */
 const statuses: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Approved", "Rejected"];
+
+/** Where a document comes from. */
+const origins: readonly DocumentOrigin[] = ["Created", "Imported"];
 
 /** What a document asks of the person now: the badge beside its state, and the button that leads to it. */
 const awaited: Record<
@@ -134,6 +137,7 @@ export function DocumentsPage() {
     const searchesTexts = useOrganization()?.access !== "Guest";
     const inTexts = searchesTexts && params.get("content") === "true";
     const canCreate = hasPermission(user, Permissions.documentsCreate);
+    const canImport = hasPermission(user, Permissions.documentsImport);
     const chosenTags = params.getAll("tag").slice(0, maxTags);
     const filters: DocumentFilters = {
         scope,
@@ -149,6 +153,7 @@ export function DocumentsPage() {
         counterpartyId: params.get("counterparty") ?? undefined,
         overdue: (!archive && params.get("overdue") === "true") || undefined,
         showAnnexes: params.get("annexes") === "true" || undefined,
+        origin: oneOf(params.get("origin"), origins),
         search: params.get("search") ?? undefined,
         content: (inTexts && Boolean(params.get("search"))) || undefined,
         page: positive(params.get("page"), 1),
@@ -172,6 +177,7 @@ export function DocumentsPage() {
         filters.participantId,
         filters.counterpartyId,
         filters.overdue,
+        filters.origin,
     ].some(Boolean);
     const unfiltered = !filters.search && !narrowed;
     const nothingToSign = filters.scope === "AwaitingMe" && unfiltered;
@@ -233,6 +239,7 @@ export function DocumentsPage() {
                     </GridPrimary>
                     <AnnexCountBadge count={item.annexCount} />
                     {item.packageId && <Badge tone="outline">{t`Додаток`}</Badge>}
+                    {item.origin === "Imported" && <Badge tone="outline">{t`Імпортовано`}</Badge>}
                     <DocumentTags tags={item.tags} />
                     {item.snippet && <TextSnippet snippet={item.snippet} />}
                 </>
@@ -257,7 +264,12 @@ export function DocumentsPage() {
                 );
             },
         },
-        { key: "signatures", title: t`Виконано`, nowrap: true, render: (item) => `${item.signedCount} / ${item.signersCount}` },
+        {
+            key: "signatures",
+            title: t`Виконано`,
+            nowrap: true,
+            render: (item) => (item.origin === "Imported" ? "—" : `${item.signedCount} / ${item.signersCount}`),
+        },
         { key: "author", title: t`Автор`, render: (item) => <PersonName name={item.authorName} photoId={item.authorPhotoId} /> },
         {
             key: "created",
@@ -312,16 +324,23 @@ export function DocumentsPage() {
                 title={t`Документи`}
                 subtitle={t`Погоджуйте й підписуйте документи та стежте, на кому вони зараз.`}
                 actions={
-                    canCreate && (
-                        <>
-                            <ButtonLink to="/documents/routes" variant="secondary" icon={Route}>
-                                {t`Збережені маршрути`}
+                    <>
+                        {canImport && (
+                            <ButtonLink to="/documents/import" variant="secondary" icon={FileInput}>
+                                {t`Імпорт`}
                             </ButtonLink>
-                            <ButtonLink to="/documents/new" icon={FilePlus}>
-                                {t`Новий документ`}
-                            </ButtonLink>
-                        </>
-                    )
+                        )}
+                        {canCreate && (
+                            <>
+                                <ButtonLink to="/documents/routes" variant="secondary" icon={Route}>
+                                    {t`Збережені маршрути`}
+                                </ButtonLink>
+                                <ButtonLink to="/documents/new" icon={FilePlus}>
+                                    {t`Новий документ`}
+                                </ButtonLink>
+                            </>
+                        )}
+                    </>
                 }
             />
 

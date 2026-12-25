@@ -45,6 +45,11 @@ internal static class QualifiedStatements
     private const string SealUsageOid = "1.2.804.2.1.1.1.3.9";
 
     /// <summary>
+    /// The ETSI certificate type "electronic seal" (<c>id-etsi-qct-eseal</c>).
+    /// </summary>
+    private const string SealTypeOid = "0.4.0.1862.1.6.2";
+
+    /// <summary>
     /// Whether a certificate states that it is a qualified one.
     /// </summary>
     /// <param name="certificate">The certificate.</param>
@@ -66,6 +71,18 @@ internal static class QualifiedStatements
         }
 
         return Read(certificate) is { } statements && statements.TryGetValue(TypeOid, out var types) && !Names(types, SignatureTypeOid);
+    }
+
+    /// <summary>
+    /// Whether a certificate was issued for an electronic seal (of an organization, not of a person).
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>Whether it was.</returns>
+    public static bool IsSeal(X509Certificate2 certificate)
+    {
+        ArgumentNullException.ThrowIfNull(certificate);
+        return certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().Any(static u => u.EnhancedKeyUsages.OfType<Oid>().Any(static o => o.Value == SealUsageOid))
+            || (Read(certificate) is { } statements && statements.TryGetValue(TypeOid, out var types) && Names(types, SealTypeOid));
     }
 
     /// <summary>

@@ -65,6 +65,7 @@ import { DocumentHistory } from "@/features/documents/components/DocumentHistory
 import { DocumentLinks } from "@/features/documents/components/DocumentLinks";
 import { DocumentOwnDetails } from "@/features/documents/components/DocumentOwnDetails";
 import { DocumentViews } from "@/features/documents/components/DocumentViews";
+import { ImportNote, ImportSignaturesCard } from "@/features/documents/components/ImportNote";
 import { SeveralSigningDialog } from "@/features/documents/components/SeveralSigningDialog";
 import { TextStatus } from "@/features/documents/components/TextStatus";
 import { useRecordedView } from "@/features/documents/hooks/useRecordedView";
@@ -159,6 +160,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const mainTitle = insideQuotes(main?.title ?? "");
     const formerStatus = document.archivedFrom ? t(documentStatusNames[document.archivedFrom]) : undefined;
     const rejected = document.status === "Rejected";
+    const isImported = document.origin === "Imported";
     const participants = document.stages.flatMap((stage) => stage.participants);
     const refusal = participants.find((participant) => participant.status === "Rejected");
     // A route without a signer asks for approvals and acknowledgements only: nothing about it is called signing.
@@ -434,6 +436,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
 
             <div className={styles.card}>
                 <div className={[layout.stackLg, layout.stagger].join(" ")}>
+                    {isImported && <ImportNote documentId={document.id} />}
                     {document.actingFor && <ActingForNotice actingFor={document.actingFor} />}
                     {canSign && !partlySigned && (
                         <Alert tone="inverse" icon={Signature} title={t`Документ очікує Вашого підпису`}>
@@ -565,9 +568,11 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                     {hasAnnexes && <DocumentAnnexes documentId={document.id} />}
                 </div>
 
-                <div className={styles.cardRoute}>
-                    <SigningRoute document={document} />
-                </div>
+                {!isImported && (
+                    <div className={styles.cardRoute}>
+                        <SigningRoute document={document} />
+                    </div>
+                )}
 
                 <div className={[layout.stackLg, layout.stagger].join(" ")}>
                     <Card title={t`Відомості`}>
@@ -597,7 +602,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         <Disclosure title={t`Технічні відомості`}>
                             <DescriptionList
                                 items={[
-                                    [t`Підпис`, isSigned ? signatureText : null],
+                                    [t`Підпис`, isSigned && !isImported ? signatureText : null],
                                     [t`Профіль`, isSigned && document.signature.international ? t`для ЄС` : null],
                                     [
                                         "SHA-256",
@@ -620,6 +625,12 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         </Disclosure>
                     </Card>
                 </div>
+
+                {isImported && (
+                    <div className={styles.cardWide}>
+                        <ImportSignaturesCard documentId={document.id} />
+                    </div>
+                )}
 
                 {document.signatures.length + document.annulledSignatures.length + document.refusals.length > 0 && (
                     <div className={[styles.cardWide, layout.stackLg].join(" ")}>

@@ -11,6 +11,7 @@ using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Documents.Composition.Options;
 using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Import.Options;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
@@ -87,7 +88,7 @@ internal sealed class DocumentWorld : IDisposable
         _masterOptions = master;
         World = new TwoOrganizations(master, organization);
         Clerk = Role("clerk", Permissions.Documents.View, Permissions.Documents.Create, Permissions.Documents.Sign);
-        Registrar = Role("registrar", Permissions.Documents.View, Permissions.Documents.ViewOrganization, Permissions.Documents.Create, Permissions.Documents.Sign, Permissions.Documents.Manage, Permissions.Documents.ManageRoutes, Permissions.Documents.ManageTypes, Permissions.Counterparties.Manage);
+        Registrar = Role("registrar", Permissions.Documents.View, Permissions.Documents.ViewOrganization, Permissions.Documents.Create, Permissions.Documents.Sign, Permissions.Documents.Manage, Permissions.Documents.ManageRoutes, Permissions.Documents.ManageTypes, Permissions.Counterparties.Manage, Permissions.Documents.Import);
         UnitViewer = Role("unit-viewer", Permissions.Documents.View, Permissions.Documents.ViewUnit);
         Auditor = Role("auditor", Permissions.Documents.View, Permissions.Documents.ViewAll);
         Reader = Role("reader", Permissions.Documents.View);
@@ -183,6 +184,16 @@ internal sealed class DocumentWorld : IDisposable
 
     /// <summary>Gets the scripted signature inspector.</summary>
     public ScriptedSignatureVerifier Verifier { get; } = new();
+
+    /// <summary>
+    /// Gets the inspection of files signed outside the cabinet.
+    /// </summary>
+    public ScriptedInspector Inspector { get; } = new();
+
+    /// <summary>
+    /// Gets the settings of the import, read when a session is built.
+    /// </summary>
+    public ImportOptions Import { get; } = new();
 
     /// <summary>Gets the signing settings the handlers read (the quotas of the signed files).</summary>
     public SigningOptions Signing { get; } = new();
@@ -374,6 +385,8 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<IMarkdownRenderer, PlainMarkdown>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton<ISignatureVerifier>(Verifier);
+        services.AddSingleton<ISignatureInspector>(Inspector);
+        services.AddSingleton(Options.Create(Import));
         services.AddSingleton(DataProtection);
         services.AddSingleton(Options.Create(Signing));
         services.AddSingleton(Options.Create(RateLimits));

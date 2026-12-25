@@ -55,6 +55,7 @@ function makeProtocol(overrides: Partial<Schemas["DocumentVerificationDto"]> = {
         annexes: [],
         mainDocumentNumber: null,
         international: false,
+        importedSignatures: null,
         ...overrides,
     };
 }

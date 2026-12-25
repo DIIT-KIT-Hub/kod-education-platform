@@ -49,7 +49,7 @@ internal sealed class CreateVerificationCodeHandler(OrganizationDbContext db, IC
             return await desk.DescribeAsync(document, existing, cancellationToken);
         }
 
-        if (document.Signatures.Count == 0)
+        if (!VerificationCodeDesk.IsSigned(document))
         {
             return Error.Conflict(Texts.T("Код перевірки можна створити лише для документа, який хтось уже підписав."), "verification_unsigned");
         }

@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Import.Dtos;
 
 namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerification;
 
@@ -14,6 +15,8 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerifi
 /// <param name="Annexes">The annexes the user sees, in their order.</param>
 /// <param name="MainDocumentNumber">The registration number of the document this one is an annex of, if it is one.</param>
 /// <param name="International">Whether the route is for recipients in the EU.</param>
+/// <param name="ImportedSignatures">What the last check found in the signatures of a document signed outside the cabinet; <see langword="null"/> for a
+/// document made here.</param>
 public sealed record DocumentVerificationDto(
     string RegistrationNumber,
     string Title,
@@ -23,4 +26,5 @@ public sealed record DocumentVerificationDto(
     DateTimeOffset PreparedAt,
     IReadOnlyList<VerificationAnnexDto> Annexes,
     string? MainDocumentNumber,
-    bool International = false);
+    bool International = false,
+    IReadOnlyList<ImportedSignatureDto>? ImportedSignatures = null);

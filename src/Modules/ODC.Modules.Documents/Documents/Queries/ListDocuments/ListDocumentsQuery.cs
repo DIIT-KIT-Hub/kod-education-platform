@@ -88,4 +88,9 @@ public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult
     /// guests).
     /// </summary>
     public bool? Content { get; init; }
+
+    /// <summary>
+    /// Gets the origin filter: the documents made in the cabinet or those signed elsewhere and brought in.
+    /// </summary>
+    public DocumentOrigin? Origin { get; init; }
 }

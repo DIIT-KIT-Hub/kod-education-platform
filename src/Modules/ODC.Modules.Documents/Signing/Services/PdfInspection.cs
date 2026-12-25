@@ -63,6 +63,36 @@ internal sealed class PdfInspection(PdfLimits limits, SemaphoreSlim gate) : IDis
         }
     }
 
+    /// <summary>
+    /// Reads every signature of a finished PDF that was signed elsewhere (<see cref="PdfIncrement.CheckAll"/>).
+    /// </summary>
+    /// <param name="pdf">The whole file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The signatures and what the file's security store says of revocation, or why the file cannot be taken.</returns>
+    public async Task<PdfMarks> InspectAsync(byte[] pdf, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        if (!await gate.WaitAsync(limits.QueueWait, cancellationToken))
+        {
+            return new PdfMarks(PdfCheck.Busy, PdfPart.Signature, [], []);
+        }
+
+        try
+        {
+            var budget = new PdfBudget(limits);
+            var (verdict, part, marks) = PdfIncrement.CheckAll(pdf, budget);
+            return new PdfMarks(verdict, part, marks, verdict == PdfCheck.Accepted && marks.Count > 0 ? RevocationIn(pdf, budget) : []);
+        }
+        catch (PdfStructureException exception)
+        {
+            return new PdfMarks(exception.TooComplex ? PdfCheck.TooComplex : PdfCheck.Malformed, PdfPart.Signature, [], []);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
     /// <inheritdoc />
     public void Dispose() => gate.Dispose();
 

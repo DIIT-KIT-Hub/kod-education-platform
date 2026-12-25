@@ -1,7 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import type { DocumentDetailsDto, DocumentParticipantDto, DocumentVerificationCodeDto, VerificationAnnexDto } from "@/shared/api/schema";
+import type {
+    DocumentDetailsDto,
+    DocumentParticipantDto,
+    DocumentVerificationCodeDto,
+    ImportedSignatureDto,
+    VerificationAnnexDto,
+} from "@/shared/api/schema";
 import {
     documentStatusNames,
     participantDecisionNames,
@@ -15,6 +21,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { documentQuery } from "@/features/documents/api/documentsApi";
 import { documentVerificationQuery, qrCodeUrl, verificationCodeQuery } from "@/features/documents/api/documentVerificationApi";
 import { PaperAnnexes } from "@/features/documents/components/PaperAnnexes";
+import { PaperImportedSignatures } from "@/features/documents/components/PaperImportedSignatures";
 import {
     PaperBlock,
     PaperBlocks,
@@ -38,17 +45,24 @@ export function DocumentSheetPage() {
     const code = useQuery(verificationCodeQuery(id));
     // The protocol names the annexes with their files and the addresses they are verified at.
     const hasAnnexes = (document.data?.annexCount ?? 0) > 0;
-    const protocol = useQuery({ ...documentVerificationQuery(id), enabled: hasAnnexes });
+    const isImported = document.data?.origin === "Imported";
+    const needsProtocol = hasAnnexes || isImported;
+    const protocol = useQuery({ ...documentVerificationQuery(id), enabled: needsProtocol });
 
     // The sheet waits for the code and the annexes: printed without them, the paper could not be verified.
-    if (document.isPending || (document.isSuccess && (code.isPending || (hasAnnexes && protocol.isPending)))) {
+    if (document.isPending || (document.isSuccess && (code.isPending || (needsProtocol && protocol.isPending)))) {
         return <SkeletonPage />;
     }
 
     return document.isError ? (
         <PaperUnavailable title={t`Аркуш підписів`} error={document.error} />
     ) : (
-        <Sheet document={document.data} code={code.data} annexes={hasAnnexes ? protocol.data?.annexes : []} />
+        <Sheet
+            document={document.data}
+            code={code.data}
+            annexes={hasAnnexes ? protocol.data?.annexes : []}
+            imported={isImported ? (protocol.data?.importedSignatures ?? null) : undefined}
+        />
     );
 }
 
@@ -62,6 +76,8 @@ interface SheetProps {
     readonly code: DocumentVerificationCodeDto | undefined;
     /** Its annexes, absent when they could not be read. */
     readonly annexes: readonly VerificationAnnexDto[] | undefined;
+    /** The signatures of an imported document (null when they could not be read); absent for a document made here. */
+    readonly imported: readonly ImportedSignatureDto[] | null | undefined;
 }
 
 /**
@@ -69,7 +85,7 @@ interface SheetProps {
  * @param props The props.
  * @returns The page.
  */
-function Sheet({ document, code, annexes }: SheetProps) {
+function Sheet({ document, code, annexes, imported }: SheetProps) {
     const { t } = useLingui();
     const organization = useOrganization();
     const participants = document.stages.flatMap((stage) => stage.participants);
@@ -101,33 +117,41 @@ function Sheet({ document, code, annexes }: SheetProps) {
                 ]}
             />
 
-            <PaperSection title={t`Підписи`}>
-                {document.signatures.length === 0 && <p>{t`Документ ще ніхто не підписав.`}</p>}
-                {document.signatures.length > 0 && (
-                    <PaperBlocks>
-                        {document.signatures.map((signature) => {
-                            const signer = people.get(signature.userId);
-                            return (
-                                <PaperBlock key={signature.id} title={signature.userName}>
-                                    <PaperFacts
-                                        facts={[
-                                            [t`Посада`, signer?.position],
-                                            [t`Діє за (заміщення)`, signature.actedFor],
-                                            [t`Роль`, t(participantRoleNames[signer?.role ?? "Sign"])],
-                                            [t`Час підписання`, formatDateTime(signature.signedAt)],
-                                            [t`Сертифікат видав`, signature.certificate.issuerName],
-                                            [t`Серійний номер`, signature.certificate.serialNumber, true],
-                                            [t`Рівень підпису`, signatureName(signature.format, signature.level)],
-                                            [t`Перевірка`, t(signatureCheckNames[signature.check])],
-                                        ]}
-                                    />
-                                </PaperBlock>
-                            );
-                        })}
-                    </PaperBlocks>
-                )}
-                {annulled > 0 && <p>{t`Анульовано підписів після змін документа: ${annulled}`}</p>}
-            </PaperSection>
+            {imported && <PaperImportedSignatures signatures={imported} />}
+            {imported === null && (
+                <PaperSection title={t`Підписи`}>
+                    <p>{t`Не вдалося завантажити підписи. Оновіть сторінку, перш ніж друкувати аркуш.`}</p>
+                </PaperSection>
+            )}
+            {imported === undefined && (
+                <PaperSection title={t`Підписи`}>
+                    {document.signatures.length === 0 && <p>{t`Документ ще ніхто не підписав.`}</p>}
+                    {document.signatures.length > 0 && (
+                        <PaperBlocks>
+                            {document.signatures.map((signature) => {
+                                const signer = people.get(signature.userId);
+                                return (
+                                    <PaperBlock key={signature.id} title={signature.userName}>
+                                        <PaperFacts
+                                            facts={[
+                                                [t`Посада`, signer?.position],
+                                                [t`Діє за (заміщення)`, signature.actedFor],
+                                                [t`Роль`, t(participantRoleNames[signer?.role ?? "Sign"])],
+                                                [t`Час підписання`, formatDateTime(signature.signedAt)],
+                                                [t`Сертифікат видав`, signature.certificate.issuerName],
+                                                [t`Серійний номер`, signature.certificate.serialNumber, true],
+                                                [t`Рівень підпису`, signatureName(signature.format, signature.level)],
+                                                [t`Перевірка`, t(signatureCheckNames[signature.check])],
+                                            ]}
+                                        />
+                                    </PaperBlock>
+                                );
+                            })}
+                        </PaperBlocks>
+                    )}
+                    {annulled > 0 && <p>{t`Анульовано підписів після змін документа: ${annulled}`}</p>}
+                </PaperSection>
+            )}
 
             {decided.length > 0 && (
                 <PaperSection title={t`Погодження та ознайомлення`}>

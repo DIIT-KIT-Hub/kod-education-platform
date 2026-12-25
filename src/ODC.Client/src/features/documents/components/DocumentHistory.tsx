@@ -10,6 +10,7 @@ import {
     CircleCheck,
     Eraser,
     Eye,
+    FileInput,
     FilePlus,
     FileUp,
     Pencil,
@@ -57,6 +58,7 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     Acknowledged: { title: msg({ message: "Ознайомлено", context: "document-history" }), icon: Eye },
     DeadlineMoved: { title: msg({ message: "Строк змінено", context: "document-history" }), icon: CalendarClock },
     Reassigned: { title: msg({ message: "Учасника замінено", context: "document-history" }), icon: UserCog },
+    Imported: { title: msg({ message: "Документ імпортовано", context: "document-history" }), icon: FileInput },
 };
 
 /**

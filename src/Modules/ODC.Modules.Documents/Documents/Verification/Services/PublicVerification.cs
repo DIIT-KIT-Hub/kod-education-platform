@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Import.Persistence;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Verification.Dtos;
 using ODC.Modules.Documents.Documents.Verification.Persistence;
@@ -53,11 +54,12 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
             return null;
         }
 
-        var annexes = document.AnnexCount == 0 ? [] : await ListAnnexesAsync(document.Id, cancellationToken);
+        var imported = document.IsImported ? await ListImportedAsync(document.PackageId ?? document.Id, cancellationToken) : [];
+        var annexes = document.AnnexCount == 0 ? [] : await ListAnnexesAsync(document.Id, imported.Count, cancellationToken);
         var mainNumber = document.PackageId is { } mainId
             ? await db.Documents.AsNoTracking().Where(d => d.Id == mainId).Select(static d => d.RegistrationNumber).FirstOrDefaultAsync(cancellationToken)
             : null;
-        return Describe(document, organization.Require().Name, annexes, mainNumber);
+        return Describe(document, organization.Require().Name, annexes, mainNumber, imported);
     }
 
     /// <summary>
@@ -87,8 +89,9 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
     /// <param name="organizationName">The organization's name.</param>
     /// <param name="annexes">Its annexes.</param>
     /// <param name="mainNumber">The number of the document it is an annex of, if it is one.</param>
+    /// <param name="imported">The signatures of an imported document.</param>
     /// <returns>The description.</returns>
-    private static VerifiedDocumentDto Describe(Document document, string organizationName, IReadOnlyList<VerifiedAnnexDto> annexes, string? mainNumber)
+    private static VerifiedDocumentDto Describe(Document document, string organizationName, IReadOnlyList<VerifiedAnnexDto> annexes, string? mainNumber, IReadOnlyList<PublicImportedSignatureDto> imported)
     {
         var file = document.SentVersion?.File ?? document.File;
         var type = document.SentVersion is { } sent ? sent.DocumentType : document.DocumentType;
@@ -114,28 +117,52 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
             signatures,
             document.AnnulledSignatures.Count,
             annexes,
-            mainNumber);
+            mainNumber,
+            document.IsImported,
+            imported);
+    }
+
+    /// <summary>
+    /// Lists what the last check found in the signatures of an imported document.
+    /// </summary>
+    /// <param name="mainId">The main document of the package.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The signatures in the order of the file.</returns>
+    private async Task<IReadOnlyList<PublicImportedSignatureDto>> ListImportedAsync(Guid mainId, CancellationToken cancellationToken)
+    {
+        var imports = db.DocumentImports.AsNoTracking().Where(i => i.DocumentId == mainId).Select(static i => i.Id);
+        var found = await db.ImportedSignatures.AsNoTracking().Where(s => imports.Contains(s.ImportId)).OrderBy(static s => s.Order).ToListAsync(cancellationToken);
+        return found.ConvertAll(static s => new PublicImportedSignatureDto(
+            s.Certificate.SubjectFullName,
+            s.SignedAt,
+            s.TimeSource,
+            s.Certificate.IssuerName,
+            s.Certificate.SerialNumber,
+            s.Level,
+            s.Verdict,
+            s.Reason));
     }
 
     /// <summary>
     /// Lists the annexes that were sent with a document, by the files they were sent with while the author corrects them.
     /// </summary>
     /// <param name="mainId">The document.</param>
+    /// <param name="importedSignatures">How many signatures the import of the package has, if it is an imported one.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The annexes in their order.</returns>
-    private async Task<IReadOnlyList<VerifiedAnnexDto>> ListAnnexesAsync(Guid mainId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<VerifiedAnnexDto>> ListAnnexesAsync(Guid mainId, int importedSignatures, CancellationToken cancellationToken)
     {
         var inForce = db.DocumentVerificationCodes;
         var rows = await db.Documents
             .AsNoTracking()
-            .Where(d => d.PackageId == mainId && d.SubmittedAt != null)
+            .Where(d => d.PackageId == mainId && (d.SubmittedAt != null || d.Origin == DocumentOrigin.Imported))
             .OrderBy(static d => d.PackageOrder)
             .Select(d => new
             {
                 d.RegistrationNumber,
                 Sha256 = d.SentVersion != null ? d.SentVersion.File.Sha256 : d.File.Sha256,
                 Size = d.SentVersion != null ? d.SentVersion.File.Size : d.File.Size,
-                Signatures = d.Signatures.Count,
+                Signatures = d.Origin == DocumentOrigin.Imported ? importedSignatures : d.Signatures.Count,
                 Code = inForce.Where(c => c.DocumentId == d.Id && c.RevokedAt == null).Select(static c => c.EncryptedCode).FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);

@@ -296,6 +296,15 @@ public static class AuditActions
     /// <summary>File of a document made from its template or text.</summary>
     public const string DocumentComposed = "documents.composed";
 
+    /// <summary>A document signed outside the cabinet was brought in.</summary>
+    public const string DocumentImported = "documents.imported";
+
+    /// <summary>Files signed outside the cabinet were refused.</summary>
+    public const string DocumentImportRefused = "documents.import-refused";
+
+    /// <summary>The signatures of an imported document were checked again.</summary>
+    public const string DocumentImportRechecked = "documents.import-rechecked";
+
     /// <summary>Document linked to another one.</summary>
     public const string DocumentLinked = "documents.linked";
 

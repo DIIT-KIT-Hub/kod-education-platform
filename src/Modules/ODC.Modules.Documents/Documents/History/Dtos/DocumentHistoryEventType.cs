@@ -52,4 +52,7 @@ public enum DocumentHistoryEventType
 
     /// <summary>A person was put in place of another one on its route.</summary>
     Reassigned = 15,
+
+    /// <summary>It was signed outside the cabinet and brought in.</summary>
+    Imported = 16,
 }

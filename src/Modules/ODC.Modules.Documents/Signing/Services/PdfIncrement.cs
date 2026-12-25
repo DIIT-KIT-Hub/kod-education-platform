@@ -24,7 +24,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// (<see cref="CheckValidationData(byte[], int, int, PdfBudget)"/>) and document time-stamps, each an update under the
 /// same rules.
 /// </summary>
-internal static class PdfIncrement
+internal static partial class PdfIncrement
 {
     /// <summary>
     /// The entries of the document information a signer may write again.

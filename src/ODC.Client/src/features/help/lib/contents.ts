@@ -351,6 +351,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: [],
             },
             {
+                id: "documents-import",
+                title: msg({ message: "Імпорт підписаних документів", context: "help" }),
+                summary: msg({ message: "Як перенести до кабінету документи, підписані в інших сервісах, і що означають результати перевірки.", context: "help" }),
+                permissions: ["documents.import"],
+            },
+            {
                 id: "documents-archive",
                 title: msg({ message: "Архівування та видалення", context: "help" }),
                 summary: msg({ message: "Що можна видалити, що — лише архівувати, і як повернути документ з архіву.", context: "help" }),

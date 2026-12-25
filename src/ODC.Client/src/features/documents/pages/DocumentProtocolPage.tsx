@@ -9,6 +9,7 @@ import { signatureName } from "@/shared/signing/formats";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { documentVerificationQuery } from "@/features/documents/api/documentVerificationApi";
 import { PaperAnnexes } from "@/features/documents/components/PaperAnnexes";
+import { PaperImportedSignatures } from "@/features/documents/components/PaperImportedSignatures";
 import {
     PaperBlock,
     PaperBlocks,
@@ -55,7 +56,11 @@ function Protocol({ documentId, protocol }: { readonly documentId: string; reado
             number={protocol.registrationNumber}
             title={t`Протокол перевірки`}
             organization={organization?.name}
-            lead={t`Що сервер кабінету встановив, коли отримав кожен підпис. Протокол складено ${prepared}, підписи повторно не перевірялися.`}
+            lead={
+                protocol.importedSignatures
+                    ? t`Що сервер кабінету встановив під час останньої перевірки підписів. Протокол складено ${prepared}.`
+                    : t`Що сервер кабінету встановив, коли отримав кожен підпис. Протокол складено ${prepared}, підписи повторно не перевірялися.`
+            }
         >
             <PaperFacts
                 facts={[
@@ -69,17 +74,21 @@ function Protocol({ documentId, protocol }: { readonly documentId: string; reado
                 ]}
             />
 
-            <PaperSection title={t`Підписи`}>
-                {protocol.signatures.length === 0 ? (
-                    <p>{t`Чинних підписів немає.`}</p>
-                ) : (
-                    <PaperBlocks>
-                        {protocol.signatures.map((signature) => (
-                            <Evidence key={signature.id} signature={signature} />
-                        ))}
-                    </PaperBlocks>
-                )}
-            </PaperSection>
+            {protocol.importedSignatures ? (
+                <PaperImportedSignatures signatures={protocol.importedSignatures} />
+            ) : (
+                <PaperSection title={t`Підписи`}>
+                    {protocol.signatures.length === 0 ? (
+                        <p>{t`Чинних підписів немає.`}</p>
+                    ) : (
+                        <PaperBlocks>
+                            {protocol.signatures.map((signature) => (
+                                <Evidence key={signature.id} signature={signature} />
+                            ))}
+                        </PaperBlocks>
+                    )}
+                </PaperSection>
+            )}
 
             {protocol.annulledSignatures.length > 0 && (
                 <PaperSection title={t`Анульовані підписи`}>

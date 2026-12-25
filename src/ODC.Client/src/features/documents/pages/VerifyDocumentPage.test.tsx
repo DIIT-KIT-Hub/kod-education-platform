@@ -52,6 +52,8 @@ function makeVerified(overrides: Partial<Schemas["VerifiedDocumentDto"]> = {}): 
         annulledSignatures: 0,
         annexes: [],
         mainDocumentNumber: null,
+        isImported: false,
+        importedSignatures: [],
         ...overrides,
     };
 }
@@ -201,5 +203,34 @@ describe("VerifyDocumentPage", () => {
         expect(await screen.findByRole("heading", { name: "Додаток № 2026/0001/1" })).toBeInTheDocument();
         expect(screen.getByText("cd".repeat(32))).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Перевірити додаток № 2026/0001/1" })).toHaveAttribute("href", annex.verificationAddress);
+    });
+
+    it("never says that everybody signed a document that was imported", async () => {
+        mockApi(
+            "get",
+            "/api/v1/verification/{code}",
+            makeVerified({
+                isImported: true,
+                signatures: [],
+                importedSignatures: [
+                    {
+                        signerName: "КОВАЛЕНКО МАРІЯ АНДРІЇВНА",
+                        signedAt: "2026-11-03T10:00:00Z",
+                        timeSource: "SignatureAttribute",
+                        certificateIssuer: "КНЕДП ДПС",
+                        certificateSerialNumber: "58E2D9E7F900DD6E",
+                        level: "B-B",
+                        verdict: "ValidNoTimeProof",
+                        reason: "None",
+                    },
+                ],
+            }),
+        );
+        renderCode();
+
+        expect(await screen.findByText("Документ підписали поза кабінетом")).toBeInTheDocument();
+        expect(screen.getByText("Дійсний, час не доведено")).toBeInTheDocument();
+        expect(screen.queryByText("Документ чинний: його підписали всі")).not.toBeInTheDocument();
+        expect(screen.queryByText("Перевірено")).not.toBeInTheDocument();
     });
 });
