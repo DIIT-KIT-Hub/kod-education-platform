@@ -23,7 +23,7 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.VerifyDocument;
 /// <param name="ImportedSignatures">What the server found in the signatures of such a document; empty for any other.</param>
 public sealed record VerifiedDocumentDto(
     string OrganizationName,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     DateTimeOffset RegisteredAt,
     string? TypeName,
     VerifiedDocumentState State,

@@ -23,7 +23,7 @@ namespace ODC.Modules.Documents.Documents.Packages.Dtos;
 /// <param name="CanBeDeleted">Whether removing it deletes it: one that keeps signatures becomes a document of its own.</param>
 public sealed record AnnexDto(
     Guid Id,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     string? Description,
     DocumentTypeRefDto Type,

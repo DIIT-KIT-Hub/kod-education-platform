@@ -49,7 +49,7 @@ internal sealed class DocumentNotifications(IDocumentFacts facts, INotifier noti
             await notifier.SettleAsync(document.Id, kind, people, cancellationToken);
         }
 
-        var subject = $"{document.RegistrationNumber} · {document.Title}";
+        var subject = DocumentSubject.Of(document.RegistrationNumber, document.Title);
         var link = $"/documents/{document.Id}";
 
         // Nobody is told of a document they no longer see (a former member, review R2-T02): the facts leave them out.

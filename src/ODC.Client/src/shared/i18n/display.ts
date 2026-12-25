@@ -3,8 +3,10 @@ import type { MessageDescriptor } from "@lingui/core";
 import type {
     AnnulmentReason,
     AppModule,
+    CorrespondenceWay,
     CounterpartyKind,
     DocumentFieldKind,
+    DocumentFlow,
     DocumentLinkKind,
     DocumentStatus,
     NotificationCategory,
@@ -48,6 +50,46 @@ export const notificationCategoryNames: Record<NotificationCategory, MessageDesc
     Chats: msg`Чати`,
     News: msg`Відповіді в новинах`,
     Requests: msg`Звернення до підтримки`,
+};
+
+/**
+ * The number of a document in a line of text; one that waits for its registration has none.
+ * @param number The registration number, or null.
+ * @returns The descriptor: «№ 2026/000123», or «Проєкт».
+ */
+export function numberLabel(number: string | null): MessageDescriptor {
+    return number ? msg`№ ${number}` : msg({ message: "Проєкт", context: "document-number" });
+}
+
+/**
+ * The number of a document in a cell of its own.
+ * @param number The registration number, or null.
+ * @param translate Translates a name.
+ * @returns The number itself, or «Проєкт».
+ */
+export function numberName(number: string | null, translate: (name: MessageDescriptor) => string): string {
+    return number ?? translate(msg({ message: "Проєкт", context: "document-number" }));
+}
+
+/**
+ * Where documents come from and go to: the kinds of registration journals.
+ */
+export const documentFlowNames: Record<DocumentFlow, MessageDescriptor> = {
+    Incoming: msg({ message: "Вхідні", context: "document-flow" }),
+    Outgoing: msg({ message: "Вихідні", context: "document-flow" }),
+    Internal: msg({ message: "Внутрішні", context: "document-flow" }),
+};
+
+/**
+ * How a document was received or sent.
+ */
+export const correspondenceWayNames: Record<CorrespondenceWay, MessageDescriptor> = {
+    Email: msg({ message: "Електронна пошта", context: "correspondence-way" }),
+    Post: msg({ message: "Пошта", context: "correspondence-way" }),
+    Courier: msg({ message: "Кур'єр", context: "correspondence-way" }),
+    InPerson: msg({ message: "Особисто", context: "correspondence-way" }),
+    ElectronicSystem: msg({ message: "Система електронної взаємодії", context: "correspondence-way" }),
+    Other: msg({ message: "Інший спосіб", context: "correspondence-way" }),
 };
 
 /**
@@ -219,6 +261,7 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "documents.", name: msg`Документи` },
     { prefix: "acquaintance.", name: msg`Ознайомлення працівників` },
     { prefix: "resolutions.", name: msg`Доручення` },
+    { prefix: "registration.", name: msg`Журнали реєстрації` },
     { prefix: "counterparties.", name: msg`Контрагенти` },
     { prefix: "users.", name: msg`Користувачі` },
     { prefix: "roles.", platform: true, name: msg`Ролі` },
@@ -364,6 +407,12 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.type-created": msg({ message: "Вид документа додано", context: "audit" }),
     "documents.type-updated": msg({ message: "Вид документа змінено", context: "audit" }),
     "documents.type-deleted": msg({ message: "Вид документа видалено", context: "audit" }),
+    "documents.registered": msg({ message: "Документ зареєстровано", context: "audit" }),
+    "documents.registration-changed": msg({ message: "Відомості реєстрації змінено", context: "audit" }),
+    "registration.journal-created": msg({ message: "Журнал реєстрації додано", context: "audit" }),
+    "registration.journal-updated": msg({ message: "Журнал реєстрації змінено", context: "audit" }),
+    "registration.journal-deleted": msg({ message: "Журнал реєстрації видалено", context: "audit" }),
+    "registration.book-exported": msg({ message: "Книгу журналу експортовано", context: "audit" }),
     "counterparties.created": msg({ message: "Контрагента додано", context: "audit" }),
     "counterparties.updated": msg({ message: "Контрагента змінено", context: "audit" }),
     "counterparties.deactivated": msg({ message: "Контрагента зроблено неактивним", context: "audit" }),

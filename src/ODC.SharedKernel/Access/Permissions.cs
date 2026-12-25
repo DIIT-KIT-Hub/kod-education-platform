@@ -25,6 +25,8 @@ public static class Permissions
         new(Documents.Import, AppModule.Documents, "Імпортувати підписані документи", "Перенесення до кабінету документів, підписаних в інших сервісах: сервер перевіряє їхні підписи й показує, що вдалося підтвердити."),
         new(Documents.Resolve, AppModule.Documents, "Доручення до документів", "Доручення працівникам за документами підрозділу, у якому діє посада, та вкладених підрозділів."),
         new(Documents.Control, AppModule.Documents, "Контроль виконання доручень", "Перегляд стану доручень на контролі за доступними документами організації та їх експорт."),
+        new(Documents.Register, AppModule.Documents, "Реєстрація документів", "Реєстрація вхідних, вихідних і внутрішніх документів у журналах організації та перегляд цих журналів."),
+        new(Documents.ManageJournals, AppModule.Documents, "Журнали реєстрації", "Створення та зміна журналів реєстрації організації: їхніх індексів, порядку та підрозділів."),
         new(Counterparties.Manage, AppModule.Documents, "Довідник контрагентів", "Додавання, зміна, імпорт та експорт контрагентів організації з їхніми кодами й контактними особами."),
         new(Signing.Use, AppModule.Signing, "Підписання та перевірка файлів", "Підписання та перевірка будь-яких файлів у браузері."),
         new(News.Manage, AppModule.News, "Керування новинами", "Створення, редагування та публікація новин, які бачать усі користувачі кабінету в кожній організації."),
@@ -92,6 +94,12 @@ public static class Permissions
 
         /// <summary>Watch how the resolutions under control are carried out in the organization.</summary>
         public const string Control = "documents.control";
+
+        /// <summary>Register documents in the journals of the organization and read the books.</summary>
+        public const string Register = "documents.register";
+
+        /// <summary>Keep the registration journals of the organization.</summary>
+        public const string ManageJournals = "documents.journals";
     }
 
     /// <summary>

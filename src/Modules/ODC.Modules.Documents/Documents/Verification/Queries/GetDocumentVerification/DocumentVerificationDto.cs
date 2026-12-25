@@ -18,7 +18,7 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerifi
 /// <param name="ImportedSignatures">What the last check found in the signatures of a document signed outside the cabinet; <see langword="null"/> for a
 /// document made here.</param>
 public sealed record DocumentVerificationDto(
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     DocumentFileInfoDto File,
     IReadOnlyList<SignatureEvidenceDto> Signatures,

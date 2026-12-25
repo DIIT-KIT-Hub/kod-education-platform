@@ -11,4 +11,4 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerifi
 /// <param name="File">Its file with the SHA-256.</param>
 /// <param name="SignatureCount">How many signatures under it count.</param>
 /// <param name="VerificationAddress">The public address that verifies it, or <see langword="null"/> without a code in force.</param>
-public sealed record VerificationAnnexDto(Guid Id, string RegistrationNumber, string Title, DocumentFileInfoDto File, int SignatureCount, string? VerificationAddress);
+public sealed record VerificationAnnexDto(Guid Id, string? RegistrationNumber, string Title, DocumentFileInfoDto File, int SignatureCount, string? VerificationAddress);

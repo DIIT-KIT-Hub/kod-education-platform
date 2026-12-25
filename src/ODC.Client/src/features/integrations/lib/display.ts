@@ -20,6 +20,7 @@ export const webhookEvents: readonly { readonly name: string; readonly title: Me
     { name: "document.acknowledged", title: msg`Учасник ознайомився з документом` },
     { name: "document.completed", title: msg`Маршрут документа завершено` },
     { name: "document.acquaintance-completed", title: msg`Усі працівники ознайомилися з документом` },
+    { name: "document.registered", title: msg`Документ зареєстровано в журналі` },
     { name: "document.refused", title: msg`Учасник відмовився підписати чи погодити` },
     { name: "document.withdrawn", title: msg`Автор відкликав документ` },
 ];

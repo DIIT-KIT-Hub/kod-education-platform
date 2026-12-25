@@ -146,6 +146,6 @@ public sealed class DocumentNumberTests : DocumentCardTestBase, IClassFixture<Po
     private async Task<string> RegisterNumberAsync(Guid? type = null)
     {
         var id = (await Member(World.AuthorA).SendAsync(Create([World.SignerA]) with { DocumentTypeId = type ?? BuiltInDocumentTypes.Order })).Ok();
-        return (await Member(World.AuthorA).SendAsync(new GetDocumentQuery(id))).Ok().RegistrationNumber;
+        return (await Member(World.AuthorA).SendAsync(new GetDocumentQuery(id))).Ok().RegistrationNumber ?? string.Empty;
     }
 }

@@ -1,0 +1,63 @@
+/* The search, the filters and the exports above a book. */
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--ds-space-3);
+    margin-bottom: var(--ds-space-4);
+}
+
+.search {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+.day {
+    flex: 0 1 11rem;
+    min-width: 9rem;
+}
+
+.exports {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+    margin-inline-start: auto;
+}
+
+/* A line of the book the reader may not open. */
+.withheld {
+    color: var(--ds-color-text-muted);
+}
+
+.section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-4);
+    margin-top: var(--ds-space-8);
+}
+
+.section > h2 {
+    margin: 0;
+    font-size: var(--ds-fs-lg);
+}
+
+.units {
+    display: grid;
+    gap: var(--ds-space-2);
+    max-height: 20rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+@media (max-width: 479.98px) {
+    .search,
+    .day {
+        flex: 1 1 100%;
+    }
+
+    .exports {
+        margin-inline-start: 0;
+    }
+}

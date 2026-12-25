@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { Link } from "react-router";
 import { loadErrorMessage } from "@/shared/api/loadErrors";
 import type { DocumentDetailsDto, SignatureProfileDto } from "@/shared/api/schema";
-import { packagingNames } from "@/shared/i18n/display";
+import { numberLabel, packagingNames } from "@/shared/i18n/display";
 import { signatureName } from "@/shared/signing/formats";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
@@ -68,7 +68,6 @@ export function SigningReview({ documents, agreed, onAgree, onRemove }: SigningR
                 {documents.map(({ item, card }, index) => {
                     const { data, error } = card;
                     const title = data?.title ?? item.title;
-                    const number = item.registrationNumber;
                     // The annexes leave the list with the document they came with: the first of them has the button.
                     const removable = onRemove && documents[index - 1]?.item.chosenId !== item.chosenId;
                     return (
@@ -79,7 +78,7 @@ export function SigningReview({ documents, agreed, onAgree, onRemove }: SigningR
                                     <span className={layout.visuallyHidden}> {t`(відкриється в новій вкладці)`}</span>
                                 </Link>
                                 <span className={[layout.textSm, layout.muted].join(" ")}>
-                                    {t`№ ${number}`} · {item.id === item.chosenId ? t`Ваш підпис` : t`Додаток, Ваш підпис`}
+                                    {t(numberLabel(item.registrationNumber))} · {item.id === item.chosenId ? t`Ваш підпис` : t`Додаток, Ваш підпис`}
                                 </span>
                                 {data && (
                                     <span className={[layout.textSm, layout.muted].join(" ")}>

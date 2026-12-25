@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Persistence;
+using ODC.Modules.Documents.Registration.Domain;
+using ODC.Modules.Documents.Registration.Persistence;
 using ODC.Modules.Documents.SavedRoutes.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
@@ -61,6 +63,20 @@ internal sealed class DocumentTypeService(OrganizationDbContext db, IAuditLogger
     }
 
     /// <summary>
+    /// The flow of the documents of a type: that of the journal they are registered in.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The flow (internal without a journal).</returns>
+    public async Task<DocumentFlow> GetFlowAsync(DocumentType type, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return type.JournalId is { } journal
+            ? await db.RegistrationJournals.Where(j => j.Id == journal).Select(static j => j.Flow).FirstOrDefaultAsync(cancellationToken)
+            : DocumentFlow.Internal;
+    }
+
+    /// <summary>
     /// Checks what a type needs of the others: room for one more, a free code and name, numbers of its own and a base route
     /// of the organization.
     /// </summary>
@@ -89,6 +105,18 @@ internal sealed class DocumentTypeService(OrganizationDbContext db, IAuditLogger
         if (others.Exists(t => (t.HasOwnNumbers || type.HasOwnNumbers) && NumberTemplates.Resolve(t.NumberTemplate, t.Code) == numbers))
         {
             return Error.Conflict(Texts.T("Інший вид документа вже має такий шаблон номера, тому номери збігалися б. Додайте до шаблону позначку {0} або власний префікс.", "{code}"), TemplateTakenErrorCode);
+        }
+
+        // A journal gives the numbers of its documents to the same register, so the two never read the same.
+        var journals = await db.RegistrationJournals.AsNoTracking().ToListAsync(cancellationToken);
+        if (journals.Exists(j => NumberTemplates.Resolve(NumberTemplates.OfJournal(j.IndexTemplate, j.Code), type.Code) == numbers))
+        {
+            return Error.Conflict(Texts.T("Журнал реєстрації вже має такий шаблон номера, тому номери збігалися б. Додайте до шаблону власний префікс."), TemplateTakenErrorCode);
+        }
+
+        if (type.JournalId is { } journal && !journals.Exists(j => j.Id == journal && j.Flow != DocumentFlow.Incoming))
+        {
+            return Error.Validation(Texts.T("Оберіть журнал вихідних або внутрішніх документів зі списку."));
         }
 
         var longest = await db.OrganizationUnits.AsNoTracking()

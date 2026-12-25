@@ -11,7 +11,7 @@ namespace ODC.Modules.Documents.Contracts.Dtos;
 /// document).</param>
 /// <param name="Participants">The people of the route who see the document and the comment, the author aside.</param>
 public sealed record DocumentCommentFactsDto(
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     Guid? AuthorId,
     string SentTitle,

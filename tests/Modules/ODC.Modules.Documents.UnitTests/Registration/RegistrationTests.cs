@@ -1,0 +1,178 @@
+using System.Text;
+using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Queries.ListDocuments;
+using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
+using ODC.Modules.Documents.Registration.Commands.DeleteRegistrationJournal;
+using ODC.Modules.Documents.Registration.Commands.RegisterDocument;
+using ODC.Modules.Documents.Registration.Commands.UpdateDocumentRegistration;
+using ODC.Modules.Documents.Registration.Domain;
+using ODC.Modules.Documents.Registration.Dtos;
+using ODC.Modules.Documents.Registration.Queries.ExportJournal;
+using ODC.Modules.Documents.Registration.Queries.GetDocumentRegistration;
+using ODC.Modules.Documents.Registration.Queries.ListAwaitingRegistration;
+using ODC.Modules.Documents.Registration.Queries.ListJournalEntries;
+using ODC.Modules.Documents.Registration.Services;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.SharedKernel.Paging;
+using ODC.SharedKernel.Results;
+
+namespace ODC.Modules.Documents.UnitTests.Registration;
+
+/// <summary>
+/// The registration of documents through the pipeline: types numbered at their registration, registrations by hand, the
+/// journals of units and what a book shows to whom.
+/// </summary>
+/// <param name="database">The test databases of the class.</param>
+public sealed class RegistrationTests(PostgresDatabase database) : RegistrationTestBase(database), IClassFixture<PostgresDatabase>
+{
+    [Fact]
+    public async Task A_document_numbered_at_its_registration_gets_the_index_when_its_route_ends()
+    {
+        await NumberOnRegistrationAsync(BuiltInRegistrationJournals.Internal);
+        var id = await RegisterAsync(true, World.SignerA);
+
+        var draft = (await Member(World.AuthorA).SendAsync(new GetDocumentRegistrationQuery(id))).Ok();
+        Assert.Null((await GetAsync(World.AuthorA, id)).RegistrationNumber);
+        Assert.Null(draft.Registration);
+        Assert.False(draft.Awaits);
+
+        (await SignAsync(World.SignerA, id)).Ok();
+
+        var signed = await GetAsync(World.AuthorA, id);
+        Assert.Equal((DocumentStatus.Signed, "ВН-2026/000001"), (signed.Status, signed.RegistrationNumber));
+        Assert.Equal(DateOnly.FromDateTime(World.Clock.Now.UtcDateTime), signed.RegisteredOn);
+        var line = Assert.Single((await ReadAsync(World.RegistrarA, BuiltInRegistrationJournals.Internal)).Items);
+        Assert.Equal(("ВН-2026/000001", (Guid?)id), (line.Index, line.DocumentId));
+        Assert.Null(line.Registrar);
+        Assert.Contains(AuditActions.DocumentRegistered, World.Audit.Actions());
+    }
+
+    [Fact]
+    public async Task Without_a_journal_a_signed_document_waits_for_a_registrar()
+    {
+        await NumberOnRegistrationAsync(journal: null);
+        var id = await RegisterAsync(true, World.SignerA);
+        (await SignAsync(World.SignerA, id)).Ok();
+
+        Assert.Null((await GetAsync(World.AuthorA, id)).RegistrationNumber);
+        Assert.Equal(id, Assert.Single((await Member(World.RegistrarA).SendAsync(new ListAwaitingRegistrationQuery(new PageRequest()))).Items).Id);
+        var state = (await Member(World.RegistrarA).SendAsync(new GetDocumentRegistrationQuery(id))).Ok();
+        Assert.True(state is { Awaits: true, CanRegister: true });
+        Assert.DoesNotContain(state.Journals, static j => j.Flow == DocumentFlow.Incoming);
+
+        Assert.True((await TakeInAsync(id, BuiltInRegistrationJournals.Outgoing, new RegistrationFacts(CorrespondentName: "Міністерство"))).IsSuccess);
+
+        Assert.Equal("ВИХ-2026/000001", (await GetAsync(World.AuthorA, id)).RegistrationNumber);
+        Assert.Empty((await Member(World.RegistrarA).SendAsync(new ListAwaitingRegistrationQuery(new PageRequest()))).Items);
+        Assert.Equal(ErrorType.Validation, (await TakeInAsync(id, BuiltInRegistrationJournals.Outgoing)).Failure());
+    }
+
+    [Fact]
+    public async Task A_journal_that_cannot_take_the_document_never_keeps_a_signature_back()
+    {
+        var journal = await OpenJournalAsync("DEV", DocumentFlow.Internal, World.World.SDev.Id);
+        await NumberOnRegistrationAsync(journal);
+        var id = await RegisterAsync(true, World.SignerA);
+
+        // The journal is for another unit: the document is signed all the same and waits.
+        (await SignAsync(World.SignerA, id)).Ok();
+
+        var signed = await GetAsync(World.AuthorA, id);
+        Assert.Equal(DocumentStatus.Signed, signed.Status);
+        Assert.Null(signed.RegistrationNumber);
+    }
+
+    [Fact]
+    public async Task Every_reader_copes_with_a_document_that_has_no_number()
+    {
+        await NumberOnRegistrationAsync(journal: null);
+        var id = await RegisterAsync(true, World.SignerA);
+        (await SignAsync(World.SignerA, id)).Ok();
+
+        var exported = (await Member(World.RegistrarA).SendAsync(new ExportDocumentsQuery(new ListDocumentsQuery(), RegisterFormat.Csv))).Ok();
+        using var reader = new StreamReader(exported.Content);
+        Assert.Contains("Наказ про відпустки", await reader.ReadToEndAsync(Token), StringComparison.Ordinal);
+        Assert.Contains(World.Audit.Entries, static e => e.Details?.Contains(Document.NoNumber, StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
+    public async Task A_registered_document_stays_and_its_facts_change()
+    {
+        var id = await ReceiveAsync("5");
+
+        Assert.False((await Member(World.RegistrarA).SendAsync(new DeleteDocumentCommand(id))).IsSuccess);
+        Assert.True((await Member(World.RegistrarA).SendAsync(new UpdateDocumentRegistrationCommand(id, Letter("6") with { SheetCount = 3 }))).IsSuccess);
+
+        var registration = (await Member(World.RegistrarA).SendAsync(new GetDocumentRegistrationQuery(id))).Ok().Registration;
+        Assert.Equal(("ВХ-2026/000001", "6", 3), (registration?.Index, registration?.CorrespondentNumber, registration?.SheetCount));
+        Assert.Contains(AuditActions.DocumentRegistrationChanged, World.Audit.Actions());
+    }
+
+    [Fact]
+    public async Task Nobody_registers_what_they_do_not_see_or_outside_their_units()
+    {
+        var id = await RegisterAsync(true, World.SignerA);
+        var desk = World.Person("desk@example.com", "Мельник", "Марія", World.World.AHr, World.Desk);
+        var command = new RegisterDocumentCommand(id, BuiltInRegistrationJournals.Internal, new RegistrationFacts(), null);
+
+        Assert.Equal(ErrorType.NotFound, (await Member(desk).SendAsync(command)).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await Member(World.AuthorA).SendAsync(command)).Failure());
+
+        // A journal of incoming documents takes only what was received.
+        Assert.Equal(ErrorType.Validation, (await TakeInAsync(id, BuiltInRegistrationJournals.Incoming)).Failure());
+    }
+
+    [Fact]
+    public async Task A_journal_of_some_units_takes_only_their_documents()
+    {
+        var journal = await OpenJournalAsync("DEV", DocumentFlow.Incoming, World.World.SDev.Id);
+
+        Assert.Equal(ErrorType.Validation, (await Member(World.RegistrarA).SendAsync(Incoming(Letter("1"), journal))).Failure());
+
+        var own = await OpenJournalAsync("HR", DocumentFlow.Incoming, World.World.AHr.Id);
+        Assert.True((await Member(World.RegistrarA).SendAsync(Incoming(Letter("1"), own))).IsSuccess);
+        Assert.Equal("HR-2026/000001", Assert.Single((await ReadAsync(World.RegistrarA, own)).Items).Index);
+        Assert.Equal(RegistrationJournalDesk.InUseErrorCode, (await Member(World.RegistrarA).SendAsync(new DeleteRegistrationJournalCommand(own))).Error?.Code);
+        Assert.True((await Member(World.RegistrarA).SendAsync(new DeleteRegistrationJournalCommand(journal))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_book_names_every_index_and_tells_nothing_of_what_the_reader_does_not_see()
+    {
+        await ReceiveAsync("55-А");
+        var desk = World.Person("desk@example.com", "Мельник", "Марія", World.World.AHr, World.Desk);
+        var own = (await Member(desk).SendAsync(Incoming(Letter("56-Б")))).Ok();
+
+        var book = await ReadAsync(desk, BuiltInRegistrationJournals.Incoming);
+        Assert.Equal([true, false], book.Items.Select(static e => e.IsWithheld));
+        var hidden = book.Items[0];
+        Assert.Equal("ВХ-2026/000001", hidden.Index);
+        Assert.Null(hidden.DocumentId);
+        Assert.All([hidden.Title, hidden.Summary, hidden.Correspondent, hidden.CorrespondentNumber, hidden.Registrar], static text => Assert.Null(text));
+        Assert.Equal(own, book.Items[1].DocumentId);
+
+        // Neither the search nor the correspondent finds a hidden line by what it withholds.
+        Assert.Empty((await ReadAsync(desk, BuiltInRegistrationJournals.Incoming, new JournalFilterDto { Search = "55-А" })).Items);
+        Assert.Equal(own, Assert.Single((await ReadAsync(desk, BuiltInRegistrationJournals.Incoming, new JournalFilterDto { Correspondent = "промінь" })).Items).DocumentId);
+        Assert.Equal(2, (await ReadAsync(World.RegistrarA, BuiltInRegistrationJournals.Incoming, new JournalFilterDto { Correspondent = "промінь" })).TotalCount);
+
+        Assert.Equal(ErrorType.Forbidden, (await Member(World.ReaderA).SendAsync(new ListJournalEntriesQuery(BuiltInRegistrationJournals.Incoming, new JournalFilterDto()))).Failure());
+    }
+
+    [Fact]
+    public async Task An_export_withholds_the_same_and_is_audited()
+    {
+        await ReceiveAsync("55-А");
+        var desk = World.Person("desk@example.com", "Мельник", "Марія", World.World.AHr, World.Desk);
+
+        var file = (await Member(desk).SendAsync(new ExportJournalQuery(BuiltInRegistrationJournals.Incoming, new JournalExportRequestDto(RegisterFormat.Csv)))).Ok();
+
+        using var reader = new StreamReader(file.Content, Encoding.UTF8);
+        var text = await reader.ReadToEndAsync(Token);
+        Assert.Contains("ВХ-2026/000001", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("55-А", text, StringComparison.Ordinal);
+        Assert.Contains(AuditActions.RegistrationBookExported, World.Audit.Actions());
+    }
+}

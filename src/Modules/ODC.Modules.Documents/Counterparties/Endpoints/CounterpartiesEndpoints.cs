@@ -25,11 +25,17 @@ internal static class CounterpartiesEndpoints
     /// </summary>
     /// <param name="endpoints">The secure addresses of the modules.</param>
     public static void MapCounterparties(this IEndpointRouteBuilder endpoints)
-        => endpoints.MapGroup($"{ApiRoutes.Root}/counterparties")
+    {
+        // Whoever registers correspondence picks a correspondent without reading the rest of the directory.
+        endpoints.MapGroup($"{ApiRoutes.Root}/counterparties")
+            .WithTags("Counterparties")
+            .RequirePermission(Permissions.Documents.Create, Permissions.Counterparties.Manage, Permissions.Documents.Register)
+            .MapEndpoint<ListCounterpartyOptionsEndpoint>();
+
+        endpoints.MapGroup($"{ApiRoutes.Root}/counterparties")
             .WithTags("Counterparties")
             .RequirePermission(Permissions.Documents.Create, Permissions.Counterparties.Manage)
             .MapEndpoint<ListCounterpartiesEndpoint>()
-            .MapEndpoint<ListCounterpartyOptionsEndpoint>()
             .MapEndpoint<ListCounterpartyContactsEndpoint>()
             .MapEndpoint<ExportCounterpartiesEndpoint>()
             .MapEndpoint<GetCounterpartyImportTemplateEndpoint>()
@@ -40,4 +46,5 @@ internal static class CounterpartiesEndpoints
             .MapEndpoint<UpdateCounterpartyEndpoint>()
             .MapEndpoint<SetCounterpartyStatusEndpoint>()
             .MapEndpoint<DeleteCounterpartyEndpoint>();
+    }
 }

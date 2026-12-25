@@ -45,14 +45,19 @@ internal sealed class CompositionFactsReader(OrganizationDbContext db, Catalog c
         List<Guid> people = [document.AuthorId, .. signers];
         var names = (await db.Members.AsNoTracking().Where(m => people.Contains(m.Id)).ToListAsync(cancellationToken)).ToDictionary(static m => m.Id, static m => m.FullName);
         var held = await positions.GetPrimaryAsync(people, cancellationToken);
-        var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(document.CreatedAt, KyivTime.Zone).DateTime);
+
+        // A document numbered at its registration is signed before it has a number: its file leaves both places empty.
+        var number = document.RegistrationNumber ?? string.Empty;
+        DateOnly? day = document.RegistrationNumber is null
+            ? null
+            : document.RegisteredOn ?? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(document.CreatedAt, KyivTime.Zone).DateTime);
 
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [TemplateFields.Title] = document.Title,
-            [TemplateFields.Number] = document.RegistrationNumber,
-            [TemplateFields.Date] = UkrainianDates.Short(day),
-            [TemplateFields.DateLong] = UkrainianDates.Long(day),
+            [TemplateFields.Number] = number,
+            [TemplateFields.Date] = day is { } dated ? UkrainianDates.Short(dated) : string.Empty,
+            [TemplateFields.DateLong] = day is { } written ? UkrainianDates.Long(written) : string.Empty,
             [TemplateFields.AuthorName] = names.GetValueOrDefault(document.AuthorId, string.Empty),
             [TemplateFields.AuthorPosition] = PositionOf(held, document.AuthorId),
             [TemplateFields.Unit] = unit,
@@ -71,7 +76,7 @@ internal sealed class CompositionFactsReader(OrganizationDbContext db, Catalog c
             values[field.Key] = document.Fields.FirstOrDefault(f => f.Key == field.Key) is { } value ? Write(value) : string.Empty;
         }
 
-        return new CompositionFacts(document.Title, document.RegistrationNumber, day, organization, values);
+        return new CompositionFacts(document.Title, number, day, organization, values);
     }
 
     /// <summary>

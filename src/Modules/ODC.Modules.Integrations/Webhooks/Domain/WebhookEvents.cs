@@ -36,11 +36,14 @@ public static class WebhookEvents
     /// </summary>
     public const string AcquaintanceCompleted = "document.acquaintance-completed";
 
+    /// <summary>A journal took a document: its number is the registration index.</summary>
+    public const string Registered = "document.registered";
+
     /// <summary>A test asked for by a person; no subscription names it.</summary>
     public const string Ping = "ping";
 
     /// <summary>
     /// Gets the events a subscription chooses from.
     /// </summary>
-    public static IReadOnlyList<string> All { get; } = [Submitted, Signed, Approved, Acknowledged, Completed, Refused, Withdrawn, AcquaintanceCompleted];
+    public static IReadOnlyList<string> All { get; } = [Submitted, Signed, Approved, Acknowledged, Completed, Refused, Withdrawn, AcquaintanceCompleted, Registered];
 }

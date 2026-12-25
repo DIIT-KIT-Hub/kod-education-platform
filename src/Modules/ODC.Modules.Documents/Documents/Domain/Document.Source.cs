@@ -72,6 +72,11 @@ public sealed partial class Document
             throw new DomainException(Texts.T("Файл додатка можна лише завантажити."));
         }
 
+        if (!source.IsEmpty)
+        {
+            EnsureFileMayChange();
+        }
+
         TemplateId = source.TemplateId;
         BodyHtml = Guard.OptionalText(source.BodyHtml, BodyHtmlMaxLength, "Текст документа");
         AwaitsFile = IsComposed;

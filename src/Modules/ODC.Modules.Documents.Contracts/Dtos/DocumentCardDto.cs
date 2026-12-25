@@ -23,7 +23,7 @@ namespace ODC.Modules.Documents.Contracts.Dtos;
 /// <param name="MainDocumentId">The main document of an annex.</param>
 public sealed record DocumentCardDto(
     Guid Id,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     Guid TypeId,
     string Type,

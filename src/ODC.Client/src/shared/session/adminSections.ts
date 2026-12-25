@@ -1,6 +1,7 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
+    BookMarked,
     Building2,
     DatabaseBackup,
     Files,
@@ -103,6 +104,13 @@ const sections: readonly AdminSection[] = [
         description: msg`Власні поля, нумерація та маршрути за замовчуванням для кожного виду документа.`,
         icon: Files,
         permissions: [Permissions.documentsTypes],
+    },
+    {
+        to: "/admin/registration-journals",
+        title: msg`Журнали реєстрації`,
+        description: msg`Журнали вхідних, вихідних і внутрішніх документів: індекси, підрозділи, порядок.`,
+        icon: BookMarked,
+        permissions: [Permissions.documentsJournals],
     },
     {
         to: "/news/manage",

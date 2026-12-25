@@ -1,6 +1,7 @@
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.History.Dtos;
+using ODC.Modules.Documents.Registration.Domain;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 
@@ -113,11 +114,12 @@ internal static class HistoryTimeline
     /// <param name="entries">The audit entries about it of <see cref="Actions"/>.</param>
     /// <param name="since">
     /// The admission of a participant, who reads only the sending, the signatures, the other decisions, the refusals, the moved
-    /// deadlines and the completion since then; <see langword="null"/> for everything.
+    /// deadlines, the registration and the completion since then; <see langword="null"/> for everything.
     /// </param>
     /// <param name="deadlines">The changes of its deadlines.</param>
+    /// <param name="registration">What a journal says of it, if one holds it.</param>
     /// <returns>The events.</returns>
-    public static List<HistoryEvent> Of(Document document, IReadOnlyCollection<HistoryEntry> entries, DateTimeOffset? since, IReadOnlyCollection<DocumentDeadlineChange> deadlines)
+    public static List<HistoryEvent> Of(Document document, IReadOnlyCollection<HistoryEntry> entries, DateTimeOffset? since, IReadOnlyCollection<DocumentDeadlineChange> deadlines, DocumentRegistration? registration)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(entries);
@@ -125,6 +127,11 @@ internal static class HistoryTimeline
         List<HistoryEvent> events = [.. OfEntries(document, entries), .. OfSignatures(document), .. OfRefusals(document)];
 
         events.AddRange(deadlines.Select(static c => new HistoryEvent(DocumentHistoryEventType.DeadlineMoved, c.ChangedAt, c.UserId, DueAt: c.DueAt, Note: c.Reason)));
+
+        if (registration is not null)
+        {
+            events.Add(new HistoryEvent(DocumentHistoryEventType.Registered, registration.RegisteredAt, registration.RegisteredById));
+        }
 
         // The document itself knows its last sending: the trail may have been archived, and a document sent as it was
         // created has no entry of its own for it.
@@ -247,6 +254,7 @@ internal static class HistoryTimeline
     private static bool IsForParticipants(DocumentHistoryEventType type)
         => type is DocumentHistoryEventType.Sent or DocumentHistoryEventType.Signed or DocumentHistoryEventType.Approved or DocumentHistoryEventType.Acknowledged
             or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed or DocumentHistoryEventType.DeadlineMoved or DocumentHistoryEventType.Reassigned
+            or DocumentHistoryEventType.Registered
             || IsOfResolution(type);
 
     /// <summary>

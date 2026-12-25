@@ -5,7 +5,7 @@ import { makeUser, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
-import { answerQuestion, makeField, makeManagedType, makeRoute } from "@/features/documents/testing/helpers";
+import { answerQuestion, makeField, makeJournal, makeManagedType, makeRoute } from "@/features/documents/testing/helpers";
 import { DocumentTypeEditorPage } from "./DocumentTypeEditorPage";
 import { DocumentTypesPage } from "./DocumentTypesPage";
 
@@ -41,6 +41,7 @@ function fieldNames(): (string | null)[] {
 }
 
 beforeEach(() => {
+    mockApi("get", "/api/v1/registration-journals", [makeJournal(), makeJournal({ id: "j-out", code: "OUT", name: "Вихідні документи", flow: "Outgoing" })]);
     mockApi("get", "/api/v1/document-templates/all", []);
     mockApi("get", "/api/v1/document-templates/fields", []);
     mockApi("get", "/api/v1/saved-routes", [
@@ -98,11 +99,27 @@ describe("DocumentTypeEditorPage", () => {
             isActive: true,
             numberTemplate: "{code}/{n}",
             hasOwnNumbers: false,
+            numberedAt: "OnCreation",
+            journalId: null,
             defaultRouteId: "r-1",
             fields: [
                 { key: "riznovyd", label: "Різновид", kind: "Choice", isRequired: true, maxLength: null, options: ["Разовий", "Рамковий"] },
             ],
         });
+    });
+
+    it("numbers a type at the registration in a journal, never in one of incoming documents", async () => {
+        const saved = mockApi("put", "/api/v1/document-types/{id}", 204);
+        const { user } = renderExisting(makeManagedType());
+
+        await screen.findByRole("textbox", { name: "Назва" });
+        expect(screen.queryByRole("combobox", { name: "Журнал реєстрації" })).not.toBeInTheDocument();
+        await chooseOption(user, "Номер присвоюється", "Під час реєстрації в журналі");
+        await chooseOption(user, "Журнал реєстрації", /Вихідні документи/);
+        await user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await screen.findByText("Вид документа збережено")).toBeInTheDocument();
+        expect(saved[0]?.body).toMatchObject({ numberedAt: "OnRegistration", journalId: "j-out" });
     });
 
     it("says what is wrong with the template and the fields and saves nothing", async () => {

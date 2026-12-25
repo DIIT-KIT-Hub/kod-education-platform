@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, FileCheck2, Hourglass, TriangleAlert, UserCog } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { DocumentsOverviewDto, OverduePersonDto, WaitingDocumentDto } from "@/shared/api/schema";
+import { numberLabel } from "@/shared/i18n/display";
 import { formatDay, formatDuration, formatNumber } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
@@ -181,7 +182,7 @@ function LongestWaiting({ items }: { readonly items: readonly WaitingDocumentDto
             title: t`Документ`,
             primary: true,
             render: (item) => (
-                <GridPrimary to={`/documents/${item.id}`} secondary={t`№ ${item.registrationNumber}`}>
+                <GridPrimary to={`/documents/${item.id}`} secondary={t(numberLabel(item.registrationNumber))}>
                     {item.title}
                 </GridPrimary>
             ),

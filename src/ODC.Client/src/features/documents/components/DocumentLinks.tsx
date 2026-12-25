@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { DocumentLinkDto } from "@/shared/api/schema";
-import { documentLinkNames } from "@/shared/i18n/display";
+import { documentLinkNames, numberLabel } from "@/shared/i18n/display";
 import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
@@ -105,7 +105,7 @@ export function DocumentLinks({ documentId }: { readonly documentId: string }) {
                                     <Link className={layout.link} to={`/documents/${link.documentId}`}>
                                         {title}
                                     </Link>
-                                    <span className={[layout.textSm, layout.muted].join(" ")}>{t`№ ${registrationNumber}`}</span>
+                                    <span className={[layout.textSm, layout.muted].join(" ")}>{t(numberLabel(registrationNumber))}</span>
                                 </span>
                                 <DocumentStatusBadge status={link.status} />
                                 {canEdit && !link.isIncoming && (

@@ -88,7 +88,8 @@ internal sealed class DocumentWorld : IDisposable
         _masterOptions = master;
         World = new TwoOrganizations(master, organization);
         Clerk = Role("clerk", Permissions.Documents.View, Permissions.Documents.Create, Permissions.Documents.Sign);
-        Registrar = Role("registrar", Permissions.Documents.View, Permissions.Documents.ViewOrganization, Permissions.Documents.Create, Permissions.Documents.Sign, Permissions.Documents.Manage, Permissions.Documents.ManageRoutes, Permissions.Documents.ManageTypes, Permissions.Counterparties.Manage, Permissions.Documents.Import);
+        Registrar = Role("registrar", Permissions.Documents.View, Permissions.Documents.ViewOrganization, Permissions.Documents.Create, Permissions.Documents.Sign, Permissions.Documents.Manage, Permissions.Documents.ManageRoutes, Permissions.Documents.ManageTypes, Permissions.Documents.Register, Permissions.Documents.ManageJournals, Permissions.Counterparties.Manage, Permissions.Documents.Import);
+        Desk = Role("desk", Permissions.Documents.View, Permissions.Documents.Register);
         UnitViewer = Role("unit-viewer", Permissions.Documents.View, Permissions.Documents.ViewUnit);
         Auditor = Role("auditor", Permissions.Documents.View, Permissions.Documents.ViewAll);
         Reader = Role("reader", Permissions.Documents.View);
@@ -121,6 +122,9 @@ internal sealed class DocumentWorld : IDisposable
 
     /// <summary>Gets the role that sees the documents of its organization and manages them.</summary>
     public Role Registrar { get; }
+
+    /// <summary>Gets the role that registers documents and sees only its own.</summary>
+    public Role Desk { get; }
 
     /// <summary>Gets the role that sees the documents of its units.</summary>
     public Role UnitViewer { get; }

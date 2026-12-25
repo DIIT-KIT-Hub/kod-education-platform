@@ -47,7 +47,7 @@ internal sealed class AddDocumentCommentHandler(OrganizationDbContext db, ICurre
         {
             var comment = new DocumentComment(document.Id, me, request.Body);
             db.DocumentComments.Add(comment);
-            audit.Add(AuditActions.DocumentCommentAdded, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+            audit.Add(AuditActions.DocumentCommentAdded, nameof(Document), document.Id.ToString(), document.NumberInTrail);
             await db.SaveChangesAsync(cancellationToken);
             return comment.Id;
         });

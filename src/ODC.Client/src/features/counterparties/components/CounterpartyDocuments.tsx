@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Archive, FileText } from "lucide-react";
 import type { DocumentListItemDto } from "@/shared/api/schema";
-import { documentStatusNames } from "@/shared/i18n/display";
+import { documentStatusNames, numberName } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
@@ -59,7 +59,7 @@ export function CounterpartyDocuments({ id }: CounterpartyDocumentsProps) {
                 </GridPrimary>
             ),
         },
-        { key: "number", title: t`Номер`, numeric: true, render: (item) => item.registrationNumber },
+        { key: "number", title: t`Номер`, numeric: true, render: (item) => numberName(item.registrationNumber, t) },
         {
             key: "status",
             title: archive ? t`Статус до архіву` : t`Статус`,

@@ -24,7 +24,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { DocumentDetailsDto } from "@/shared/api/schema";
-import { documentStatusNames, packagingNames } from "@/shared/i18n/display";
+import { documentStatusNames, numberLabel, packagingNames } from "@/shared/i18n/display";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
 import { viewTarget } from "@/shared/lib/viewParams";
@@ -64,6 +64,7 @@ import { DocumentCounterparties } from "@/features/documents/components/Document
 import { DocumentHistory } from "@/features/documents/components/DocumentHistory";
 import { DocumentLinks } from "@/features/documents/components/DocumentLinks";
 import { DocumentOwnDetails } from "@/features/documents/components/DocumentOwnDetails";
+import { DocumentRegistration } from "@/features/documents/components/DocumentRegistration";
 import { DocumentResolutions } from "@/features/documents/components/DocumentResolutions";
 import { DocumentViews } from "@/features/documents/components/DocumentViews";
 import { ImportNote, ImportSignaturesCard } from "@/features/documents/components/ImportNote";
@@ -310,7 +311,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
         <>
             <PageHeader
                 title={document.title}
-                breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t`№ ${number}` }]}
+                breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t(numberLabel(number)) }]}
                 actions={
                     <>
                         {canSign && (
@@ -576,6 +577,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                 )}
 
                 <div className={[layout.stackLg, layout.stagger].join(" ")}>
+                    <DocumentRegistration documentId={document.id} />
                     <Card title={t`Відомості`}>
                         <DescriptionList
                             items={[
@@ -667,7 +669,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                     locked={signingBusy}
                     onClose={closeSigning}
                     title={t`Підписання документа`}
-                    description={`${t`№ ${number}`} · ${document.file.fileName}`}
+                    description={`${t(numberLabel(number))} · ${document.file.fileName}`}
                     actions={
                         signed && (
                             <>

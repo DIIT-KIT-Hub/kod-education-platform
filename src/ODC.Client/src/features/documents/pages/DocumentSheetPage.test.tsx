@@ -65,6 +65,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
             isTextTruncated: false,
         },
         createdAt: "2026-11-01T09:30:00Z",
+        registeredOn: null,
         submittedAt: "2026-11-02T09:30:00Z",
         completedAt: "2026-11-03T10:00:00Z",
         stages: [

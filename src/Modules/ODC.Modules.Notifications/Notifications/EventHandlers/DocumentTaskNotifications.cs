@@ -26,7 +26,7 @@ internal sealed class DocumentTaskNotifications(IDocumentFacts facts, IRouteFact
             return;
         }
 
-        var draft = new NotificationDraft(NotificationKind.DocumentTaskDone, domainEvent.ActorId, document.Id, $"{document.RegistrationNumber} · {document.Title}", null, $"/documents/{document.Id}");
+        var draft = new NotificationDraft(NotificationKind.DocumentTaskDone, domainEvent.ActorId, document.Id, DocumentSubject.Of(document.RegistrationNumber, document.Title), null, $"/documents/{document.Id}");
         await notifier.NotifyAsync(draft, domainEvent.UserIds, cancellationToken);
     }
 
@@ -39,7 +39,7 @@ internal sealed class DocumentTaskNotifications(IDocumentFacts facts, IRouteFact
             return;
         }
 
-        var draft = new NotificationDraft(NotificationKind.DocumentStepUnfilled, null, domainEvent.DocumentId, $"{document.RegistrationNumber} · {document.Title}", domainEvent.Step, $"/documents/{domainEvent.DocumentId}");
+        var draft = new NotificationDraft(NotificationKind.DocumentStepUnfilled, null, domainEvent.DocumentId, DocumentSubject.Of(document.RegistrationNumber, document.Title), domainEvent.Step, $"/documents/{domainEvent.DocumentId}");
         await notifier.NotifyAsync(draft, document.People, cancellationToken);
     }
 

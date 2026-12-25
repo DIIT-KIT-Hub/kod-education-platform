@@ -142,14 +142,14 @@ internal sealed partial class DocumentActivity(OrganizationDbContext db, ICurren
     /// <returns>A task.</returns>
     private async Task AuditDownloadAsync(Guid documentId, Guid me, DocumentFileKind kind, CancellationToken cancellationToken)
     {
-        var number = await db.Documents.AsNoTracking().Where(d => d.Id == documentId).Select(static d => d.RegistrationNumber).FirstOrDefaultAsync(cancellationToken);
-        if (number is null)
+        var document = await db.Documents.AsNoTracking().Where(d => d.Id == documentId).Select(static d => new { d.RegistrationNumber }).FirstOrDefaultAsync(cancellationToken);
+        if (document is null)
         {
             return;
         }
 
         var id = documentId.ToString();
-        var details = $"{number}: {NameOf(kind)}";
+        var details = $"{document.RegistrationNumber ?? Document.NoNumber}: {NameOf(kind)}";
         var since = timeProvider.GetUtcNow() - AuditInterval;
         var known = await db.AuditEntries.AsNoTracking().AnyAsync(
             e => e.EntityType == nameof(Document)

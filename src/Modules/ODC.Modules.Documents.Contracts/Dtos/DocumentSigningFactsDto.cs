@@ -22,7 +22,7 @@ namespace ODC.Modules.Documents.Contracts.Dtos;
 /// <param name="Substitutes">Who stands in today for the people it waits for: they are asked too.</param>
 public sealed record DocumentSigningFactsDto(
     Guid Id,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     string? Description,
     DocumentSigningStage Stage,

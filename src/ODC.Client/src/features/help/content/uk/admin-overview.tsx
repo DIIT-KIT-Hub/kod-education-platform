@@ -72,6 +72,13 @@ export function Content() {
                     <td>«Види документів»</td>
                 </tr>
                 <tr>
+                    <th scope="row">Журнали реєстрації</th>
+                    <td>
+                        Налаштовують <Ref to="admin-registration-journals">журнали та їхні індекси</Ref>.
+                    </td>
+                    <td>«Журнали реєстрації»</td>
+                </tr>
+                <tr>
                     <th scope="row">Новини</th>
                     <td>
                         Пишуть і <Ref to="news-list">публікують новини</Ref> для всього кабінету.

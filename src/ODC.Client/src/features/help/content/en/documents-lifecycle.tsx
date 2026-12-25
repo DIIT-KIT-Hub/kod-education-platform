@@ -99,8 +99,12 @@ export function Content() {
 
             <h2>Registration number</h2>
             <p>
-                Every document gets a number as soon as it's created, even as a draft. The number consists of the year and a sequence
+                A document usually gets a number as soon as it's created, even as a draft. The number consists of the year and a sequence
                 number, for example <Code>2026/000123</Code>. It doesn't change when the document is edited or sent again.
+            </p>
+            <p>
+                Documents of some types get a number only when they are <Ref to="documents-registration">registered in a journal</Ref>. Until
+                then they are shown as “Draft, no number”.
             </p>
 
             <Related topics={["documents-list", "documents-card", "documents-author"]} />

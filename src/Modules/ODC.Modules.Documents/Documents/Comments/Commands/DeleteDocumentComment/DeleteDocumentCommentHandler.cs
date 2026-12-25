@@ -54,7 +54,7 @@ internal sealed class DeleteDocumentCommentHandler(
             comment.Delete(timeProvider.GetUtcNow());
 
             // The trail names whose comment it was, never its words.
-            var details = own ? document.RegistrationNumber : $"{document.RegistrationNumber}: коментар автора {comment.AuthorId}";
+            var details = own ? document.NumberInTrail : $"{document.NumberInTrail}: коментар автора {comment.AuthorId}";
             audit.Add(AuditActions.DocumentCommentDeleted, nameof(Document), document.Id.ToString(), details);
             domainEvents.Raise(new ContentDeleted(comment.Id));
             await db.SaveChangesAsync(cancellationToken);

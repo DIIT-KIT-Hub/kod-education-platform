@@ -219,6 +219,30 @@ const routes: RouteObject[] = [
                                                 }),
                                             },
                                             {
+                                                path: "journals",
+                                                loader: requirePermission(Permissions.documentsRegister, Permissions.documentsManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/RegistrationJournalsPage"))
+                                                        .RegistrationJournalsPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "journals/:id",
+                                                loader: requirePermission(Permissions.documentsRegister, Permissions.documentsManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/JournalBookPage"))
+                                                        .JournalBookPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "incoming/new",
+                                                loader: requirePermission(Permissions.documentsRegister),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/IncomingDocumentPage"))
+                                                        .IncomingDocumentPage,
+                                                }),
+                                            },
+                                            {
                                                 path: ":id",
                                                 loader: requirePermission(Permissions.documentsView),
                                                 lazy: async () => ({
@@ -610,6 +634,30 @@ const routes: RouteObject[] = [
                                                 lazy: async () => ({
                                                     Component: (await import("@/features/documents/pages/DocumentTypeEditorPage"))
                                                         .DocumentTypeEditorPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "registration-journals",
+                                                loader: requirePermission(Permissions.documentsJournals),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/JournalsAdminPage"))
+                                                        .JournalsAdminPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "registration-journals/new",
+                                                loader: requirePermission(Permissions.documentsJournals),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/JournalEditorPage"))
+                                                        .JournalEditorPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "registration-journals/:id",
+                                                loader: requirePermission(Permissions.documentsJournals),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/JournalEditorPage"))
+                                                        .JournalEditorPage,
                                                 }),
                                             },
                                             {

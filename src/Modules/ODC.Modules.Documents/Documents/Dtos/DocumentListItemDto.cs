@@ -33,7 +33,7 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="Acquaintance">The round of acquaintance that waits for the current user, if there is one (the earliest due).</param>
 public sealed record DocumentListItemDto(
     Guid Id,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     DocumentTypeRefDto Type,
     DocumentStatus Status,

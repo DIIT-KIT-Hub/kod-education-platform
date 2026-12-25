@@ -4,6 +4,7 @@ import { Download, Signature } from "lucide-react";
 import { Link } from "react-router";
 import { apiUrl } from "@/shared/api/organization";
 import type { AnnexDto } from "@/shared/api/schema";
+import { numberLabel } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
@@ -59,7 +60,7 @@ function AnnexRow({ annex }: { readonly annex: AnnexDto }) {
                     {title}
                 </Link>
                 <span className={[layout.textSm, layout.muted].join(" ")}>
-                    {t`№ ${registrationNumber}`} · {annex.file.fileName} · {formatFileSize(annex.file.size)}
+                    {t(numberLabel(registrationNumber))} · {annex.file.fileName} · {formatFileSize(annex.file.size)}
                 </span>
                 {signersCount > 0 && annex.status !== "Draft" && (
                     <span className={[layout.textSm, layout.muted].join(" ")}>{t`Підписано: ${signedCount} з ${signersCount}`}</span>

@@ -82,4 +82,7 @@ public enum DocumentHistoryEventType
 
     /// <summary>The people of a resolution on it were changed.</summary>
     ResolutionAssigneesChanged = 25,
+
+    /// <summary>A journal took it: it got its registration index.</summary>
+    Registered = 26,
 }

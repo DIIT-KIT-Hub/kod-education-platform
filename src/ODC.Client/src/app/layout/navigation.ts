@@ -1,6 +1,7 @@
 import { msg } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import {
+    BookMarked,
     BookOpen,
     Briefcase,
     Building2,
@@ -75,6 +76,7 @@ export const adminPermissions: readonly string[] = [
     Permissions.rolesManage,
     Permissions.structureManage,
     Permissions.documentsTypes,
+    Permissions.documentsJournals,
     Permissions.newsManage,
     Permissions.auditView,
     Permissions.ticketsManage,
@@ -120,6 +122,13 @@ const groups: readonly NavigationGroup[] = [
                 text: msg`Огляд документів`,
                 icon: ChartNoAxesColumn,
                 permissions: [Permissions.documentsManage],
+                tabBar: false,
+            },
+            {
+                to: "/documents/journals",
+                text: msg`Журнали реєстрації`,
+                icon: BookMarked,
+                permissions: [Permissions.documentsRegister, Permissions.documentsManage],
                 tabBar: false,
             },
             {

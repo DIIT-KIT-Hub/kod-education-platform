@@ -64,6 +64,7 @@ vi.mock("@/features/documents/components/DocumentComments", () => ({ DocumentCom
 vi.mock("@/features/documents/components/DocumentHistory", () => ({ DocumentHistory: () => null }));
 vi.mock("@/features/documents/components/DocumentLinks", () => ({ DocumentLinks: () => null }));
 vi.mock("@/features/documents/components/DocumentResolutions", () => ({ DocumentResolutions: () => null }));
+vi.mock("@/features/documents/components/DocumentRegistration", () => ({ DocumentRegistration: () => null }));
 vi.mock("@/features/documents/components/DocumentViews", () => ({ DocumentViews: () => null }));
 
 beforeEach(() => {
@@ -212,6 +213,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
             isTextTruncated: false,
         },
         createdAt: "2026-11-01T09:30:00Z",
+        registeredOn: null,
         submittedAt: null,
         completedAt: null,
         stages: [],

@@ -11,7 +11,7 @@ namespace ODC.Modules.Documents.Contracts.Dtos;
 /// <param name="Signatures">The signatures in force.</param>
 /// <param name="AnnulledSignatures">Those that no longer count.</param>
 public sealed record DocumentProtocolDto(
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     string FileSha256,
     long FileSize,

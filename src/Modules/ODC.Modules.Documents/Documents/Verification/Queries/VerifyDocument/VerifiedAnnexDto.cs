@@ -9,4 +9,4 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.VerifyDocument;
 /// <param name="FileSize">The size of the file in bytes.</param>
 /// <param name="SignatureCount">How many signatures under it count.</param>
 /// <param name="VerificationAddress">The public address of the annex, or <see langword="null"/> without a code in force.</param>
-public sealed record VerifiedAnnexDto(string RegistrationNumber, string FileSha256, long FileSize, int SignatureCount, string? VerificationAddress);
+public sealed record VerifiedAnnexDto(string? RegistrationNumber, string FileSha256, long FileSize, int SignatureCount, string? VerificationAddress);

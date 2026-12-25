@@ -1,0 +1,655 @@
+[
+    {
+        "uk": "Журнали реєстрації",
+        "en": "Registration journals"
+    },
+    {
+        "uk": "Відповідь на документ:",
+        "en": "Answer to the document:"
+    },
+    {
+        "uk": "Прибрати документ",
+        "en": "Remove the document"
+    },
+    {
+        "uk": "Відповідь на вхідний документ",
+        "en": "Answer to an incoming document"
+    },
+    {
+        "uk": "Необов'язково. Документи буде пов'язано.",
+        "en": "Optional. The documents will be linked."
+    },
+    {
+        "uk": "Введіть назву або оберіть контрагента з довідника.",
+        "en": "Type a name or choose a counterparty from the directory."
+    },
+    {
+        "uk": "Обрано з довідника контрагентів.",
+        "en": "Chosen from the directory of counterparties."
+    },
+    {
+        "uk": "Зареєстровано в журналі",
+        "en": "Registered in a journal",
+        "context": "document-history"
+    },
+    {
+        "uk": "Реєстрація",
+        "en": "Registration"
+    },
+    {
+        "uk": "Маршрут завершено. Номер з'явиться, коли документ зареєструють у журналі.",
+        "en": "The route is complete. The number will appear once the document is registered in a journal."
+    },
+    {
+        "uk": "Документа ще немає в журналах реєстрації.",
+        "en": "The document is not in the registration journals yet."
+    },
+    {
+        "uk": "Зареєструвати",
+        "en": "Register"
+    },
+    {
+        "uk": "Змінити відомості",
+        "en": "Change the details"
+    },
+    {
+        "uk": "Індекс",
+        "en": "Index"
+    },
+    {
+        "uk": "Адресат",
+        "en": "Addressee"
+    },
+    {
+        "uk": "Кореспондент",
+        "en": "Correspondent"
+    },
+    {
+        "uk": "Номер кореспондента",
+        "en": "Correspondent's number"
+    },
+    {
+        "uk": "Дата кореспондента",
+        "en": "Correspondent's date"
+    },
+    {
+        "uk": "Спосіб надсилання",
+        "en": "Way of dispatch"
+    },
+    {
+        "uk": "Спосіб надходження",
+        "en": "Way of receipt"
+    },
+    {
+        "uk": "Короткий зміст",
+        "en": "Summary"
+    },
+    {
+        "uk": "Аркушів",
+        "en": "Sheets"
+    },
+    {
+        "uk": "Додатків",
+        "en": "Annexes"
+    },
+    {
+        "uk": "Зареєстровано",
+        "en": "Registered"
+    },
+    {
+        "uk": "Автоматично, після завершення маршруту",
+        "en": "Automatically, when the route was completed"
+    },
+    {
+        "uk": "Такий документ уже зареєстровано",
+        "en": "This document is already registered"
+    },
+    {
+        "uk": "Документ цього кореспондента з таким номером і датою має індекс {index} від {day}.",
+        "en": "The document of this correspondent with this number and date has the index {index} of {day}."
+    },
+    {
+        "uk": "Відкрити документ",
+        "en": "Open the document"
+    },
+    {
+        "uk": "Відкрити його може той, хто має до нього доступ.",
+        "en": "Only a person with access to it can open it."
+    },
+    {
+        "uk": "Не вдалося експортувати журнал. Спробуйте ще раз.",
+        "en": "Couldn't export the journal. Try again."
+    },
+    {
+        "uk": "Відомості реєстрації збережено",
+        "en": "Registration details saved"
+    },
+    {
+        "uk": "Документ зареєстровано",
+        "en": "Document registered"
+    },
+    {
+        "uk": "Не вдалося зареєструвати документ. Спробуйте ще раз.",
+        "en": "Couldn't register the document. Try again."
+    },
+    {
+        "uk": "Змінити відомості реєстрації?",
+        "en": "Change the registration details?"
+    },
+    {
+        "uk": "Зареєструвати документ?",
+        "en": "Register the document?"
+    },
+    {
+        "uk": "Індекс і дата реєстрації не змінюються.",
+        "en": "The index and the registration date do not change."
+    },
+    {
+        "uk": "Документ отримає наступний індекс журналу й сьогоднішню дату. Змінити їх потім не можна.",
+        "en": "The document gets the next index of the journal and today's date. They cannot be changed later."
+    },
+    {
+        "uk": "Журнал реєстрації",
+        "en": "Registration journal"
+    },
+    {
+        "uk": "Вихідний номер, який стоїть на документі.",
+        "en": "The outgoing number written on the document."
+    },
+    {
+        "uk": "Що запише журнал про документ.",
+        "en": "What the journal will say about the document."
+    },
+    {
+        "uk": "У додатку",
+        "en": "In an annex"
+    },
+    {
+        "uk": "код журналу",
+        "en": "code of the journal"
+    },
+    {
+        "uk": "Індекс за цим шаблоном буде довшим за {maxIndexLength} символів. Скоротіть шаблон.",
+        "en": "This template makes an index longer than {maxIndexLength} characters. Shorten the template."
+    },
+    {
+        "uk": "Вкажіть, від кого надійшов документ.",
+        "en": "Enter who the document came from."
+    },
+    {
+        "uk": "Вкажіть ціле число від 0 до 100 000.",
+        "en": "Enter a whole number from 0 to 100,000."
+    },
+    {
+        "uk": "Обирає реєстратор",
+        "en": "Chosen by the registrar"
+    },
+    {
+        "uk": "Обраний журнал",
+        "en": "The chosen journal"
+    },
+    {
+        "uk": "Номер присвоюється",
+        "en": "The number is given"
+    },
+    {
+        "uk": "До реєстрації документ не має номера й показується як «Проєкт».",
+        "en": "Until it is registered, the document has no number and is shown as “Draft, no number”."
+    },
+    {
+        "uk": "Документ має номер від самого початку.",
+        "en": "The document has a number from the start."
+    },
+    {
+        "uk": "Під час створення документа",
+        "en": "When the document is created"
+    },
+    {
+        "uk": "Під час реєстрації в журналі",
+        "en": "When it is registered in a journal"
+    },
+    {
+        "uk": "Документ зареєструють у ньому, щойно маршрут завершиться. Без журналу документ чекатиме на реєстратора.",
+        "en": "The document is registered in it as soon as its route is complete. Without a journal the document waits for a registrar."
+    },
+    {
+        "uk": "Індекс складає журнал за своїм шаблоном. Шаблон нижче діє для документів із номером від створення.",
+        "en": "The journal makes the index by its own template. The template below is for documents numbered when they are created."
+    },
+    {
+        "uk": "Вхідний документ",
+        "en": "Incoming document"
+    },
+    {
+        "uk": "Немає журналу для вхідних документів",
+        "en": "No journal for incoming documents"
+    },
+    {
+        "uk": "Адміністратор організації має створити або ввімкнути журнал вхідних документів для Вашого підрозділу.",
+        "en": "The administrator of the organization has to create or enable a journal of incoming documents for your unit."
+    },
+    {
+        "uk": "До журналів",
+        "en": "To the journals"
+    },
+    {
+        "uk": "Документ отримає наступний індекс журналу й сьогоднішню дату.",
+        "en": "The document gets the next index of the journal and today's date."
+    },
+    {
+        "uk": "Скан або електронний документ · PDF, JPG, DOCX та інші · до 25 МБ.",
+        "en": "A scan or an electronic document · PDF, JPG, DOCX and others · up to 25 MB."
+    },
+    {
+        "uk": "Кореспонденція",
+        "en": "Correspondence"
+    },
+    {
+        "uk": "Відомості про документ",
+        "en": "About the document"
+    },
+    {
+        "uk": "Назва документа",
+        "en": "Title of the document"
+    },
+    {
+        "uk": "Оберіть вид",
+        "en": "Choose a type"
+    },
+    {
+        "uk": "Кому належить документ.",
+        "en": "Whose document it is."
+    },
+    {
+        "uk": "У цьому журналі немає Ваших підрозділів. Оберіть інший журнал.",
+        "en": "This journal has none of your units. Choose another journal."
+    },
+    {
+        "uk": "Журнал не знайдено",
+        "en": "Journal not found"
+    },
+    {
+        "uk": "Його видалено або Ви не маєте до нього доступу.",
+        "en": "It was deleted or you have no access to it."
+    },
+    {
+        "uk": "Немає доступу до документа",
+        "en": "No access to the document"
+    },
+    {
+        "uk": "Автоматично",
+        "en": "Automatically"
+    },
+    {
+        "uk": "Зареєструвати вхідний",
+        "en": "Register an incoming document"
+    },
+    {
+        "uk": "Індекс, назва або зміст",
+        "en": "Index, title or summary"
+    },
+    {
+        "uk": "Зареєстровано від",
+        "en": "Registered from"
+    },
+    {
+        "uk": "Зареєстровано до",
+        "en": "Registered to"
+    },
+    {
+        "uk": "Записів не знайдено",
+        "en": "No entries found"
+    },
+    {
+        "uk": "Записів ще немає",
+        "en": "No entries yet"
+    },
+    {
+        "uk": "Тут з'являться документи, зареєстровані в цьому журналі.",
+        "en": "Documents registered in this journal will appear here."
+    },
+    {
+        "uk": "Журнал збережено",
+        "en": "Journal saved"
+    },
+    {
+        "uk": "Не вдалося зберегти журнал. Спробуйте ще раз.",
+        "en": "Couldn't save the journal. Try again."
+    },
+    {
+        "uk": "Видалити журнал?",
+        "en": "Delete the journal?"
+    },
+    {
+        "uk": "Журнал «{name}» зникне для всіх реєстраторів організації.",
+        "en": "The journal “{name}” will disappear for all registrars of the organization."
+    },
+    {
+        "uk": "Журнал видалено",
+        "en": "Journal deleted"
+    },
+    {
+        "uk": "Не вдалося видалити журнал. Спробуйте ще раз.",
+        "en": "Couldn't delete the journal. Try again."
+    },
+    {
+        "uk": "Новий журнал",
+        "en": "New journal"
+    },
+    {
+        "uk": "Записів: {0}",
+        "en": "Entries: {0}"
+    },
+    {
+        "uk": "Назва й код вбудованого журналу не змінюються.",
+        "en": "The name and the code of a built-in journal do not change."
+    },
+    {
+        "uk": "Які документи реєструє",
+        "en": "Which documents it registers"
+    },
+    {
+        "uk": "Після створення журналу не змінюється.",
+        "en": "Cannot be changed once the journal is created."
+    },
+    {
+        "uk": "У неактивному журналі нові документи не реєструють, а його записи можна читати.",
+        "en": "No new documents are registered in an inactive journal, but its entries can be read."
+    },
+    {
+        "uk": "Індекс документа",
+        "en": "Index of a document"
+    },
+    {
+        "uk": "Лічильник починається щороку з одиниці й не має пропусків. Уже видані індекси не змінюються.",
+        "en": "The counter begins from one every year and has no gaps. Indexes already given do not change."
+    },
+    {
+        "uk": "Шаблон індексу",
+        "en": "Index template"
+    },
+    {
+        "uk": "Приклад індексу",
+        "en": "Example of an index"
+    },
+    {
+        "uk": "Документи яких підрозділів реєструє журнал, разом із підпорядкованими. Якщо не обрати жодного — усіх.",
+        "en": "The units whose documents the journal registers, with their subordinate ones. If you choose none, all of them."
+    },
+    {
+        "uk": "Видалити журнал",
+        "en": "Delete the journal"
+    },
+    {
+        "uk": "Вбудований журнал не видаляють. Зробіть його неактивним, якщо він не потрібен.",
+        "en": "A built-in journal cannot be deleted. Make it inactive if you do not need it."
+    },
+    {
+        "uk": "Журнал має записи або його обрано для виду документа, тому видалити його не можна. Зробіть його неактивним, якщо він більше не потрібен.",
+        "en": "The journal has entries or a document type uses it, so it cannot be deleted. Make it inactive if you no longer need it."
+    },
+    {
+        "uk": "ВИД",
+        "en": "TYPE",
+        "context": "document-number"
+    },
+    {
+        "uk": "Записів",
+        "en": "Entries"
+    },
+    {
+        "uk": "У яких журналах організація реєструє документи та який індекс вони отримують.",
+        "en": "In which journals the organization registers documents and which index they get."
+    },
+    {
+        "uk": "Журналів ще немає",
+        "en": "No journals yet"
+    },
+    {
+        "uk": "Створіть журнал, щоб реєструвати документи.",
+        "en": "Create a journal to register documents."
+    },
+    {
+        "uk": "Вхідні, вихідні та внутрішні документи організації з їхніми індексами й датами.",
+        "en": "Incoming, outgoing and internal documents of the organization with their indexes and dates."
+    },
+    {
+        "uk": "Налаштувати журнали",
+        "en": "Set up the journals"
+    },
+    {
+        "uk": "Журналів, які Ви можете читати, немає",
+        "en": "There are no journals you can read"
+    },
+    {
+        "uk": "Журнали створює адміністратор організації.",
+        "en": "Journals are created by the administrator of the organization."
+    },
+    {
+        "uk": "Очікують на реєстрацію",
+        "en": "Waiting for registration"
+    },
+    {
+        "uk": "Усі документи зареєстровано",
+        "en": "All documents are registered"
+    },
+    {
+        "uk": "Тут з'являться документи, які завершили маршрут і ще не мають індексу.",
+        "en": "Documents that completed their route and have no index yet will appear here."
+    },
+    {
+        "uk": "Документ без номера",
+        "en": "Document without a number"
+    },
+    {
+        "uk": "Додаток без номера",
+        "en": "Annex without a number"
+    },
+    {
+        "uk": "Перевірити додаток",
+        "en": "Verify the annex"
+    },
+    {
+        "uk": "Документ зареєстровано в журналі",
+        "en": "Document registered in a journal"
+    },
+    {
+        "uk": "Реєстрація документа",
+        "en": "Registration of a document",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Журнал реєстрації",
+        "en": "Registration journal",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Підрозділ журналу реєстрації",
+        "en": "Unit of a registration journal",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Дата кореспондента",
+        "en": "Correspondent's date",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Кореспондент із довідника",
+        "en": "Correspondent of the directory",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Кореспондент для пошуку",
+        "en": "Correspondent for the search",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Кореспондент",
+        "en": "Correspondent",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Номер кореспондента",
+        "en": "Correspondent's number",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Потік документів",
+        "en": "Kind of correspondence",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Індекс",
+        "en": "Index",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Шаблон індексу",
+        "en": "Index template",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Журнал реєстрації",
+        "en": "Registration journal",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Коли присвоюється номер",
+        "en": "When the number is given",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час реєстрації",
+        "en": "Registration time",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Реєстратор",
+        "en": "Registrar",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Дата реєстрації",
+        "en": "Registration date",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Кількість аркушів",
+        "en": "Number of sheets",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Спосіб надходження",
+        "en": "Way of receipt",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Рік",
+        "en": "Year",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Проєкт",
+        "en": "Draft, no number",
+        "context": "document-number"
+    },
+    {
+        "uk": "Вхідні",
+        "en": "Incoming",
+        "context": "document-flow"
+    },
+    {
+        "uk": "Вихідні",
+        "en": "Outgoing",
+        "context": "document-flow"
+    },
+    {
+        "uk": "Внутрішні",
+        "en": "Internal",
+        "context": "document-flow"
+    },
+    {
+        "uk": "Електронна пошта",
+        "en": "E-mail",
+        "context": "correspondence-way"
+    },
+    {
+        "uk": "Пошта",
+        "en": "Post",
+        "context": "correspondence-way"
+    },
+    {
+        "uk": "Кур'єр",
+        "en": "Courier",
+        "context": "correspondence-way"
+    },
+    {
+        "uk": "Особисто",
+        "en": "In person",
+        "context": "correspondence-way"
+    },
+    {
+        "uk": "Система електронної взаємодії",
+        "en": "Electronic interaction system",
+        "context": "correspondence-way"
+    },
+    {
+        "uk": "Інший спосіб",
+        "en": "Another way",
+        "context": "correspondence-way"
+    },
+    {
+        "uk": "Документ зареєстровано",
+        "en": "Document registered",
+        "context": "audit"
+    },
+    {
+        "uk": "Відомості реєстрації змінено",
+        "en": "Registration details changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Журнал реєстрації додано",
+        "en": "Registration journal created",
+        "context": "audit"
+    },
+    {
+        "uk": "Журнал реєстрації змінено",
+        "en": "Registration journal changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Журнал реєстрації видалено",
+        "en": "Registration journal deleted",
+        "context": "audit"
+    },
+    {
+        "uk": "Книгу журналу експортовано",
+        "en": "Journal book exported",
+        "context": "audit"
+    },
+    {
+        "uk": "Журнали вхідних, вихідних і внутрішніх документів: індекси, підрозділи, порядок.",
+        "en": "Journals of incoming, outgoing and internal documents: indexes, units, order."
+    },
+    {
+        "uk": "Реєстрація документів у журналах",
+        "en": "Registering documents in journals",
+        "context": "help"
+    },
+    {
+        "uk": "Як зареєструвати вхідний, вихідний чи внутрішній документ і знайти його за індексом.",
+        "en": "How to register an incoming, outgoing or internal document and find it by its index.",
+        "context": "help"
+    },
+    {
+        "uk": "Налаштування журналів реєстрації",
+        "en": "Setting up registration journals",
+        "context": "help"
+    },
+    {
+        "uk": "Як створити журнал, задати шаблон індексу й обмежити його підрозділами.",
+        "en": "How to create a journal, set its index template and limit it to units.",
+        "context": "help"
+    }
+]

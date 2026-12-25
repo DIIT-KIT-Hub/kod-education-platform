@@ -158,7 +158,8 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             await CountAnnexesAsync(document, sent, cancellationToken),
             await FindMainAsync(document, cancellationToken),
             DescribeActing(document, step),
-            document.Origin);
+            document.Origin,
+            document.RegisteredOn);
     }
 
     /// <summary>

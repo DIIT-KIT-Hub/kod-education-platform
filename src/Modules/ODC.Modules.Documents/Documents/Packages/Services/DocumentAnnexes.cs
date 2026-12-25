@@ -101,15 +101,20 @@ internal sealed class DocumentAnnexes(OrganizationDbContext db, ICurrentUser cur
     /// <param name="main">The main document.</param>
     /// <param name="type">The type of the annex.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The number.</returns>
-    public async Task<string> GetNextNumberAsync(Document main, DocumentType type, CancellationToken cancellationToken)
+    /// <returns>The number, or <see langword="null"/> while the main document has none: the annexes get theirs with it.</returns>
+    public async Task<string?> GetNextNumberAsync(Document main, DocumentType type, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(main);
-        var prefix = $"{main.RegistrationNumber}/";
+        if (main.RegistrationNumber is not { } mainNumber)
+        {
+            return null;
+        }
+
+        var prefix = $"{mainNumber}/";
         var taken = await db.Documents
             .AsNoTracking()
-            .Where(d => d.RegistrationNumber.StartsWith(prefix))
-            .Select(static d => d.RegistrationNumber)
+            .Where(d => d.RegistrationNumber!.StartsWith(prefix))
+            .Select(static d => d.RegistrationNumber!)
             .ToListAsync(cancellationToken);
         var last = 0;
         foreach (var number in taken)

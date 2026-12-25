@@ -6,6 +6,7 @@ import {
     Archive,
     ArchiveRestore,
     Ban,
+    BookMarked,
     CalendarClock,
     CircleCheck,
     ClipboardCheck,
@@ -72,6 +73,7 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     ResolutionDueMoved: { title: msg({ message: "Строк доручення змінено", context: "document-history" }), icon: CalendarClock },
     ResolutionControlChanged: { title: msg({ message: "Контроль доручення змінено", context: "document-history" }), icon: Eye },
     ResolutionAssigneesChanged: { title: msg({ message: "Виконавців доручення змінено", context: "document-history" }), icon: UserCog },
+    Registered: { title: msg({ message: "Зареєстровано в журналі", context: "document-history" }), icon: BookMarked },
 };
 
 /**

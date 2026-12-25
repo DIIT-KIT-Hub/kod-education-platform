@@ -141,6 +141,9 @@ describe("pages of the cabinet", () => {
         "/documents/overview",
         "/documents/resolutions",
         "/documents/control",
+        "/documents/journals",
+        "/documents/journals/5",
+        "/documents/incoming/new",
         "/documents/5",
         "/documents/5/edit",
         "/documents/5/sheet",
@@ -194,6 +197,9 @@ describe("pages of the cabinet", () => {
         "/admin/document-types",
         "/admin/document-types/new",
         "/admin/document-types/3",
+        "/admin/registration-journals",
+        "/admin/registration-journals/new",
+        "/admin/registration-journals/3",
         "/admin/requests",
         "/admin/audit",
     ];
@@ -322,6 +328,9 @@ describe("guards in the table", () => {
         "/documents/overview",
         "/documents/resolutions",
         "/documents/control",
+        "/documents/journals",
+        "/documents/journals/5",
+        "/documents/incoming/new",
         "/documents/5/edit",
         "/documents/5/sheet",
         "/documents/5/acquaintance/7",
@@ -352,6 +361,9 @@ describe("guards in the table", () => {
         "/admin/document-types",
         "/admin/document-types/new",
         "/admin/document-types/3",
+        "/admin/registration-journals",
+        "/admin/registration-journals/new",
+        "/admin/registration-journals/3",
         "/admin/requests",
         "/admin/audit",
     ];
@@ -372,6 +384,14 @@ describe("guards in the table", () => {
         expect(refusal(await open("/admin/users/9"))).toBeNull();
         expect(refusal(await open("/admin/users/new"))).toBe(403);
         expect(refusal(await open("/admin/roles"))).toBe(403);
+    });
+
+    it("lets whoever manages documents read the journals and only a registrar add to them", async () => {
+        signedIn(makeUser({ permissions: [Permissions.documentsManage] }));
+
+        expect(refusal(await open("/documents/journals"))).toBeNull();
+        expect(refusal(await open("/documents/journals/5"))).toBeNull();
+        expect(refusal(await open("/documents/incoming/new"))).toBe(403);
     });
 
     it("lets an author read the counterparties and only their keeper change them", async () => {

@@ -99,7 +99,7 @@ internal sealed class DocumentDeadlineNotifications(IDocumentFacts facts, INotif
     /// <param name="document">Its facts.</param>
     /// <returns>The draft.</returns>
     private static NotificationDraft DraftOf(NotificationKind kind, Guid? actorId, Guid documentId, DocumentDeadlineFactsDto document)
-        => new(kind, actorId, documentId, $"{document.RegistrationNumber} · {document.Title}", null, $"/documents/{documentId}");
+        => new(kind, actorId, documentId, DocumentSubject.Of(document.RegistrationNumber, document.Title), null, $"/documents/{documentId}");
 
     /// <summary>
     /// Marks read what the document no longer asks: of those who acted, and what another deadline made untrue.

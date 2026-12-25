@@ -40,9 +40,11 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="ActingFor">The absent participant in whose place the actions are, when they are not the user's own.</param>
 /// <param name="Origin">Whether it was made in the cabinet or signed elsewhere and brought in: then it has no route, and its signatures are told
 /// by its import.</param>
+/// <param name="RegisteredOn">The day a journal took the document, or <see langword="null"/>: its number is then of the day it
+/// was created.</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     string? Description,
     DocumentTypeRefDto Type,
@@ -67,4 +69,5 @@ public sealed record DocumentDetailsDto(
     int AnnexCount,
     MainDocumentDto? MainDocument,
     ActingForDto? ActingFor,
-    DocumentOrigin Origin);
+    DocumentOrigin Origin,
+    DateOnly? RegisteredOn);

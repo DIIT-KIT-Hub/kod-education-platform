@@ -66,6 +66,11 @@ describe("navigationFor", () => {
         expect(menuOf(permission)).toContain("/documents/control");
     });
 
+    it.each([Permissions.documentsRegister, Permissions.documentsManage])("adds the registration journals with %s", (permission) => {
+        expect(menuOf(Permissions.documentsView)).not.toContain("/documents/journals");
+        expect(menuOf(Permissions.documentsView, permission)).toContain("/documents/journals");
+    });
+
     it.each([Permissions.documentsCreate, Permissions.counterpartiesManage])("adds the counterparties with %s", (permission) => {
         expect(menuOf(permission)).toContain("/counterparties");
     });

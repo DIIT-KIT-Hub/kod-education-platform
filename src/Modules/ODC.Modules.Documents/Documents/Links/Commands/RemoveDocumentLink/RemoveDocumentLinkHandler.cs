@@ -42,7 +42,7 @@ internal sealed class RemoveDocumentLinkHandler(OrganizationDbContext db, Docume
         return await DomainErrors.RunGuardedAsync(async () =>
         {
             db.DocumentLinks.Remove(link);
-            audit.Add(AuditActions.DocumentUnlinked, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {link.Kind} → {target}");
+            audit.Add(AuditActions.DocumentUnlinked, nameof(Document), document.Id.ToString(), $"{document.NumberInTrail}: {link.Kind} → {target ?? Document.NoNumber}");
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });

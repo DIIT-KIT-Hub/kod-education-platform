@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Registration.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Errors;
@@ -24,6 +25,7 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <param name="addressing">Finds the people of the steps the route reaches.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="packages">Records the decision on every document.</param>
+/// <param name="registration">Saves the decision and registers the document whose route it ends.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class RouteDecisions(
     OrganizationDbContext db,
@@ -33,6 +35,7 @@ internal sealed class RouteDecisions(
     RouteAddressing addressing,
     IAuditLogger audit,
     DocumentPackages packages,
+    RegistrationCompletion registration,
     TimeProvider timeProvider)
 {
     /// <summary>
@@ -88,7 +91,7 @@ internal sealed class RouteDecisions(
                 packages.Record(auditAction, package, step);
                 try
                 {
-                    await db.SaveChangesAsync(cancellationToken);
+                    await registration.SaveAsync(package, cancellationToken);
                     return Result.Success();
                 }
                 catch (DbUpdateConcurrencyException) when (attempt < DocumentService.MaxSaveAttempts)

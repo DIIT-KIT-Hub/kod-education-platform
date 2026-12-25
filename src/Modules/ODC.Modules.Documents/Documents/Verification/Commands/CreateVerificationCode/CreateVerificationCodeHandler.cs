@@ -59,10 +59,10 @@ internal sealed class CreateVerificationCodeHandler(OrganizationDbContext db, IC
             return Error.Forbidden(Texts.T("Код перевірки створюють працівники організації, якій належить документ."));
         }
 
-        var code = existing ?? Add(document.Id, me, document.RegistrationNumber);
+        var code = existing ?? Add(document.Id, me, document.NumberInTrail);
         foreach (var (annexId, number) in annexes)
         {
-            _ = Add(annexId, me, $"{number} → {document.RegistrationNumber}");
+            _ = Add(annexId, me, $"{number ?? Document.NoNumber} → {document.NumberInTrail}");
         }
 
         try
