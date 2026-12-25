@@ -33,7 +33,7 @@ internal static class SignedElsewhere
         var cms = new SignedCms(new ContentInfo(content), detached);
         foreach (var signer in signers)
         {
-            cms.ComputeSignature(SignatureChecks.Signer(signer, signer.NotBefore.ToUniversalTime().AddHours(1)));
+            cms.ComputeSignature(SignatureChecks.Signer(signer, new DateTimeOffset(signer.NotBefore.ToUniversalTime()).AddHours(1)));
         }
 
         return cms.Encode();

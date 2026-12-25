@@ -19,6 +19,7 @@ namespace ODC.Modules.Documents.Registration.Dtos;
 /// <param name="Way">How it arrived or is sent.</param>
 /// <param name="Status">Where the document stands.</param>
 /// <param name="Registrar">Who registered it, or <see langword="null"/> when the cabinet did as its route ended.</param>
+/// <param name="DestructionAct">The number of the act the document was destroyed by, or <see langword="null"/> for one that exists.</param>
 public sealed record JournalEntryDto(
     string Index,
     DateOnly RegisteredOn,
@@ -31,4 +32,5 @@ public sealed record JournalEntryDto(
     DateOnly? CorrespondentDate,
     CorrespondenceWay? Way,
     DocumentStatus? Status,
-    string? Registrar);
+    string? Registrar,
+    string? DestructionAct);

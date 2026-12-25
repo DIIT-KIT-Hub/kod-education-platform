@@ -115,6 +115,16 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
         setParams(next, { replace: true });
     }
 
+    /**
+     * What stands in place of a document the reader does not get: destroyed by an act, or out of their reach.
+     *
+     * @param act The number of the act the document was destroyed by, if it was.
+     * @returns The note.
+     */
+    function withheldNote(act: string | null | undefined) {
+        return act ? t`Знищено за актом ${act}` : t`Немає доступу до документа`;
+    }
+
     const columns: GridColumn<JournalEntryDto>[] = [
         {
             key: "index",
@@ -157,7 +167,7 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
             title: t`Короткий зміст`,
             render: (entry) =>
                 entry.isWithheld ? (
-                    <span className={styles.withheld}>{t`Немає доступу до документа`}</span>
+                    <span className={styles.withheld}>{withheldNote(entry.destructionAct)}</span>
                 ) : (
                     (entry.summary ?? entry.title)
                 ),

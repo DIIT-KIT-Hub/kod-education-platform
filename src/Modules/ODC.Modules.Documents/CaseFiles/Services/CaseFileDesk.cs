@@ -1,9 +1,13 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Acquaintance.Domain;
+using ODC.Modules.Documents.Acquaintance.Persistence;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Resolutions.Domain;
+using ODC.Modules.Documents.Resolutions.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Auditing;
@@ -132,13 +136,19 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Its registration number, or <see langword="null"/>.</returns>
     public Task<string?> FindUnfinishedAsync(IReadOnlyCollection<Guid> caseIds, CancellationToken cancellationToken)
-        => db.Documents.AsNoTracking()
+    {
+        var rounds = db.AcquaintanceRounds;
+        var resolutions = db.Resolutions;
+        return db.Documents.AsNoTracking()
             .Where(d => d.CaseFileId != null && caseIds.Contains(d.CaseFileId.Value))
-            .Where(static d => d.Status != DocumentStatus.Signed
-                && d.Status != DocumentStatus.Approved
-                && !(d.Status == DocumentStatus.Archived && (d.ArchivedFrom == DocumentStatus.Signed || d.ArchivedFrom == DocumentStatus.Approved)))
+            .Where(d => (d.Status != DocumentStatus.Signed
+                    && d.Status != DocumentStatus.Approved
+                    && !(d.Status == DocumentStatus.Archived && (d.ArchivedFrom == DocumentStatus.Signed || d.ArchivedFrom == DocumentStatus.Approved)))
+                || rounds.Any(r => r.DocumentId == d.Id && r.State == AcquaintanceRoundState.Open)
+                || resolutions.Any(r => r.DocumentId == d.Id && r.State == ResolutionState.Active))
             .Select(static d => d.RegistrationNumber ?? d.Title)
             .FirstOrDefaultAsync(cancellationToken);
+    }
 
     /// <summary>
     /// Records an action on a case.

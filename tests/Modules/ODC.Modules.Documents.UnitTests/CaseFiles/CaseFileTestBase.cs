@@ -197,7 +197,7 @@ public abstract class CaseFileTestBase : DocumentCardTestBase
     /// Reads a case as the database has it.
     /// </summary>
     /// <param name="id">The case.</param>
-    /// <returns>The case.</returns>
+    /// <returns>Its row.</returns>
     private protected Task<CaseFile> CaseAsync(Guid id) => Dated.CaseFiles.AsNoTracking().SingleAsync(c => c.Id == id, Token);
 
     /// <summary>

@@ -67,7 +67,7 @@ public sealed class DocumentPackTests(PostgresDatabase database) : DocumentCardT
     {
         var first = (await InstallAsync("hr", ["hr-hire", "hr-leave"])).Ok();
         var hire = first.Types.Single(static t => t.Name == "Наказ про прийняття на роботу").Id;
-        var leave = first.Types.Single(static t => t.Id != hire).Id;
+        var leave = first.Types.Single(t => t.Id != hire).Id;
         Assert.True((await Keeper().SendAsync(new UpdateDocumentTypeCommand(hire, "Прийом на роботу", Plain))).IsSuccess);
         Assert.True((await Keeper().SendAsync(new DeleteDocumentTypeCommand(leave))).IsSuccess);
 

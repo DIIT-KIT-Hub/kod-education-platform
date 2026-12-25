@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.CaseFiles.Domain;
+using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Registration.Domain;
@@ -82,9 +84,14 @@ internal sealed class JournalBook(OrganizationDbContext db, DocumentVisibility v
             .Where(m => registrars.Contains(m.Id))
             .Select(static m => new { m.Id, Name = m.LastName + " " + m.FirstName })
             .ToDictionaryAsync(static m => m.Id, static m => m.Name, cancellationToken);
+        var acts = db.DestructionActs;
+        var destroyed = await db.DestroyedDocuments.AsNoTracking()
+            .Where(d => ids.Contains(d.Id))
+            .Join(acts, static d => d.ActId, static a => a.Id, static (d, a) => new { d.Id, a.Year, a.Number })
+            .ToDictionaryAsync(static d => d.Id, static d => DestructionAct.NameOf(d.Year, d.Number), cancellationToken);
         var entries = lines.Select(r => documents.TryGetValue(r.DocumentId, out var document)
-            ? new JournalEntryDto(r.Index, r.RegisteredOn, IsWithheld: false, r.DocumentId, document.Title, r.Summary, r.CorrespondentName, r.CorrespondentNumber, r.CorrespondentDate, r.Way, document.Status, r.RegisteredById is { } id ? names.GetValueOrDefault(id) : null)
-            : new JournalEntryDto(r.Index, r.RegisteredOn, IsWithheld: true, null, null, null, null, null, null, null, null, null));
+            ? new JournalEntryDto(r.Index, r.RegisteredOn, IsWithheld: false, r.DocumentId, document.Title, r.Summary, r.CorrespondentName, r.CorrespondentNumber, r.CorrespondentDate, r.Way, document.Status, r.RegisteredById is { } id ? names.GetValueOrDefault(id) : null, DestructionAct: null)
+            : new JournalEntryDto(r.Index, r.RegisteredOn, IsWithheld: true, null, null, null, null, null, null, null, null, null, destroyed.GetValueOrDefault(r.DocumentId)));
         return [.. entries];
     }
 }

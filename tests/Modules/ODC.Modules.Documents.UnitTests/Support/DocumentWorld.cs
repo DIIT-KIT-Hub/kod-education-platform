@@ -2,9 +2,11 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Chats.Services;
@@ -375,8 +377,11 @@ internal sealed class DocumentWorld : IDisposable
             ? new HashSet<string>()
             : Task.Run(() => new PermissionResolver(Db, new Catalog(World.Master)).GetEffectivePermissionsAsync(user.Id, CancellationToken.None)).GetAwaiter().GetResult();
         var services = new ServiceCollection()
-            .AddLogging()
+            .AddLogging(FileLogProvider.AddTo)
             .AddApplication();
+
+        // Options bound to a section of the settings read the configuration: the tests have none, so every default stands.
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
 
         services.AddSingleton(master);
         services.AddSingleton<SignInStandings>();

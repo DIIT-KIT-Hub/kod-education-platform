@@ -116,7 +116,8 @@ internal sealed class RegistrationConfiguration :
             table.HasCheckConstraint("ck_document_registrations_correspondent", "flow <> 'Incoming' OR (correspondent_name IS NOT NULL AND correspondent_key IS NOT NULL)");
         });
         builder.HasKey(static r => r.DocumentId);
-        builder.Property(static r => r.DocumentId).ValueGeneratedNever();
+        builder.Property(static r => r.DocumentId).ValueGeneratedNever()
+            .HasComment("documents.id; no foreign key: the line of the journal outlives a document destroyed by an act (destroyed_documents.id then).");
         builder.Property(static r => r.Index).HasColumnName("registration_index").HasMaxLength(Document.RegistrationNumberMaxLength);
         builder.Property(static r => r.CorrespondentName).HasMaxLength(DocumentRegistration.CorrespondentNameMaxLength);
         builder.Property(static r => r.CorrespondentKey).HasMaxLength(DocumentRegistration.CorrespondentNameMaxLength);
@@ -139,11 +140,6 @@ internal sealed class RegistrationConfiguration :
             .IsUnique()
             .HasFilter("flow = 'Incoming' AND correspondent_id IS NULL AND correspondent_number IS NOT NULL AND correspondent_date IS NOT NULL")
             .HasDatabaseName(NamedDuplicateIndex);
-
-        builder.HasOne<Document>()
-            .WithOne()
-            .HasForeignKey<DocumentRegistration>(static r => r.DocumentId)
-            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<RegistrationJournal>()
             .WithMany()

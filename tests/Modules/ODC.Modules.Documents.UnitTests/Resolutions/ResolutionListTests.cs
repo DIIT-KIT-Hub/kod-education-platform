@@ -79,8 +79,8 @@ public sealed class ResolutionListTests(PostgresDatabase database) : ResolutionT
     [Fact]
     public void A_guest_never_holds_the_permissions_of_resolutions()
     {
-        Assert.DoesNotContain(Permissions.Documents.Resolve, OrganizationPermissions.Participant);
-        Assert.DoesNotContain(Permissions.Documents.Control, OrganizationPermissions.Participant);
+        Assert.DoesNotContain(Permissions.Documents.Resolve, OrganizationPermissions.Participant.AsEnumerable());
+        Assert.DoesNotContain(Permissions.Documents.Control, OrganizationPermissions.Participant.AsEnumerable());
     }
 
     private async Task<(Guid Late, Guid Soon, Guid Reported)> PrepareAsync()

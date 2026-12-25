@@ -4,6 +4,7 @@ using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.CaseFiles.Queries.ListIntegrityChecks;
 using ODC.Modules.Documents.CaseFiles.Services;
+using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Platform.Shared.Domain.Audit;
 
 namespace ODC.Modules.Documents.UnitTests.CaseFiles;

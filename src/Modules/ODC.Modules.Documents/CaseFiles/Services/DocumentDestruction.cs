@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Acquaintance.Persistence;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Import.Persistence;
 using ODC.Modules.Documents.Documents.Links.Persistence;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -222,13 +224,21 @@ internal sealed partial class DocumentDestruction(
                 }
 
                 db.DestroyedDocumentLinks.AddRange(await ReadLinksAsync(ids, ct));
-                var keys = package.Documents.SelectMany(DestroyedFiles.KeysOf).Distinct(StringComparer.Ordinal).ToList();
+                var containers = await db.DocumentImports.Where(i => ids.Contains(i.DocumentId)).Select(static i => i.Container.StorageKey).ToListAsync(ct);
+                var keys = package.Documents.SelectMany(DestroyedFiles.KeysOf).Concat(containers).Distinct(StringComparer.Ordinal).ToList();
                 var known = await db.DestroyedFiles.Where(f => keys.Contains(f.StorageKey)).Select(static f => f.StorageKey).ToListAsync(ct);
                 db.DestroyedFiles.AddRange(keys.Except(known, StringComparer.Ordinal).Select(key => new DestroyedFile(actId, caseFileId, key)));
                 await db.SaveChangesAsync(ct);
 
                 // A hold in force is not deleted, so the database itself refuses to delete the document it names.
                 _ = await db.LegalHolds.Where(h => h.DocumentId != null && ids.Contains(h.DocumentId.Value) && h.LiftedAt != null).ExecuteDeleteAsync(ct);
+
+                // The sheets of acquaintance belong to the document and go with it; the database would refuse to delete it before them.
+                var rounds = db.AcquaintanceRounds.Where(r => ids.Contains(r.DocumentId));
+                var entries = db.AcquaintanceEntries.Where(e => ids.Contains(e.DocumentId) || rounds.Any(r => r.Id == e.RoundId));
+                _ = await db.AcquaintanceSignatures.Where(s => entries.Any(e => e.Id == s.EntryId)).ExecuteDeleteAsync(ct);
+                _ = await entries.ExecuteDeleteAsync(ct);
+                _ = await rounds.ExecuteDeleteAsync(ct);
                 var gone = await db.Documents.Where(d => d.PackageId == mainId).ExecuteDeleteAsync(ct);
                 gone += await db.Documents.Where(d => d.Id == mainId).ExecuteDeleteAsync(ct);
                 return gone == ids.Count ? gone : throw new InvalidOperationException("The package to destroy changed meanwhile.");
@@ -303,7 +313,7 @@ internal sealed partial class DocumentDestruction(
     }
 
     /// <summary>
-    /// Finds the files living documents, signatures, sent versions or templates still use.
+    /// Finds the files living documents, signatures, sent versions, imported containers or templates still use.
     /// </summary>
     /// <param name="keys">The storage keys.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -316,6 +326,7 @@ internal sealed partial class DocumentDestruction(
         used.UnionWith(await db.DocumentSignatures.Where(s => keys.Contains(s.File.StorageKey)).Select(static s => s.File.StorageKey).ToListAsync(cancellationToken));
         used.UnionWith(await db.Set<AnnulledSignature>().Where(s => keys.Contains(s.File.StorageKey)).Select(static s => s.File.StorageKey).ToListAsync(cancellationToken));
         used.UnionWith(await db.Set<AnnulledSignature>().Where(s => keys.Contains(s.SignedFile.StorageKey)).Select(static s => s.SignedFile.StorageKey).ToListAsync(cancellationToken));
+        used.UnionWith(await db.DocumentImports.Where(i => keys.Contains(i.Container.StorageKey)).Select(static i => i.Container.StorageKey).ToListAsync(cancellationToken));
         used.UnionWith(await db.DocumentTemplates.Where(t => keys.Contains(t.File.StorageKey)).Select(static t => t.File.StorageKey).ToListAsync(cancellationToken));
         return used;
     }

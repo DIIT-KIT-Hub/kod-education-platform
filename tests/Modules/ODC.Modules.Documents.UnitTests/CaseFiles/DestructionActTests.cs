@@ -27,7 +27,7 @@ public sealed class DestructionActTests
         var data = new TheoryData<int, int, int>();
         for (var combination = 0; combination < 27; combination++)
         {
-            data.Add(combination / 9, combination / 3 % 3, combination % 3);
+            data.Add(combination / 9, (combination / 3) % 3, combination % 3);
         }
 
         return data;

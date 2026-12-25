@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Chats.Dtos;
@@ -267,6 +268,9 @@ internal sealed class TwoOrganizations : IDisposable
         var services = new ServiceCollection()
             .AddLogging(FileLogProvider.AddTo)
             .AddApplication();
+
+        // Options bound to a section of the settings read the configuration: the tests have none, so every default stands.
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
 
         // The infrastructure of production (AddInfrastructure) is replaced by the shared in-memory database and fakes.
         services.AddSingleton(Master);

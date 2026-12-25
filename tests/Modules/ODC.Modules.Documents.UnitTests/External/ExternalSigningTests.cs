@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
@@ -15,6 +16,7 @@ using ODC.Modules.Documents.Documents.External.Queries.GetExternalDocument;
 using ODC.Modules.Documents.Documents.External.Queries.GetExternalSession;
 using ODC.Modules.Documents.Documents.External.Services;
 using ODC.Modules.Documents.Documents.Packages.Commands.AddAnnex;
+using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.Signing.Services;

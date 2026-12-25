@@ -889,6 +889,7 @@
         "dependencies": {
           "AWSSDK.S3": "[4.1.100.2, )",
           "ClosedXML": "[0.105.1, )",
+          "DnsClient": "[1.8.0, )",
           "EFCore.NamingConventions": "[11.0.0, )",
           "HtmlSanitizer": "[11.0.90, )",
           "MailKit": "[5.2.0, )",
@@ -966,6 +967,12 @@
         "requested": "[34.1.0, )",
         "resolved": "34.1.0",
         "contentHash": "h5nMzKDFkOE/rJs4HBa1Tlj+fFvJlO+XXJd8gvguaK3Gzm7rO14C0ljyZ8tMBHsfg0szoL5RIIpEMGnaslR1uA=="
+      },
+      "DnsClient": {
+        "type": "CentralTransitive",
+        "requested": "[1.8.0, )",
+        "resolved": "1.8.0",
+        "contentHash": "RRwtaCXkXWsx0mmsReGDqCbRLtItfUbkRJlet1FpdciVhyMGKcPd57T1+8Jki9ojHlq9fntVhXQroOOgRak8DQ=="
       },
       "EFCore.NamingConventions": {
         "type": "CentralTransitive",

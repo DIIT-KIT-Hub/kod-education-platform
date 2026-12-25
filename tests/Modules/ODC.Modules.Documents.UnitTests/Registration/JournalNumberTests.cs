@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Modules.Documents.Registration.Queries.CheckIncomingDuplicate;
 using ODC.Modules.Documents.Registration.Services;

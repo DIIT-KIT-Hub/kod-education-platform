@@ -48,7 +48,7 @@ public sealed class AcquaintanceConfirmationTests(PostgresDatabase database) : A
 
         var answer = await Guest(World.ReaderA).SendAsync(new GetDocumentAcquaintanceQuery(document));
 
-        Assert.Equal(ErrorType.NotFound, answer.Failure().Type);
+        Assert.Equal(ErrorType.NotFound, answer.Failure());
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public sealed class AcquaintanceConfirmationTests(PostgresDatabase database) : A
 
         var issued = await Member(World.ReaderA).SendAsync(new IssueAcquaintanceStatementCommand(document, round, Sha256));
 
-        Assert.Equal("tax_number_unconfirmed", issued.Failure().Code);
+        Assert.Equal("tax_number_unconfirmed", issued.Error?.Code);
     }
 
     [Fact]

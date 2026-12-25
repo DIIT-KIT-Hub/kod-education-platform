@@ -8,7 +8,6 @@ using ODC.Modules.Documents.Acquaintance.Queries.GetAcquaintanceSheet;
 using ODC.Modules.Documents.Acquaintance.Services;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Results;
-using ODC.Testing.Databases;
 
 namespace ODC.Modules.Documents.UnitTests.Acquaintance;
 
@@ -63,7 +62,7 @@ public sealed class AcquaintanceRoundTests(PostgresDatabase database) : Acquaint
         var document = await CompleteAsync();
         await World.Db.Members.Where(m => m.Id == World.ReaderA.Id).ExecuteUpdateAsync(static s => s.SetProperty(static m => m.IsActive, false), Token);
 
-        Assert.Equal(ErrorType.Validation, (await AskAsync(document, [Named(World.ReaderA)])).Failure().Type);
+        Assert.Equal(ErrorType.Validation, (await AskAsync(document, [Named(World.ReaderA)])).Failure());
     }
 
     [Fact]
@@ -86,7 +85,7 @@ public sealed class AcquaintanceRoundTests(PostgresDatabase database) : Acquaint
     {
         var document = await RegisterAsync();
 
-        Assert.Equal("acquaintance_not_completed", (await AskAsync(document, [Named(World.ReaderA)])).Failure().Code);
+        Assert.Equal("acquaintance_not_completed", (await AskAsync(document, [Named(World.ReaderA)])).Error?.Code);
     }
 
     [Fact]
@@ -96,8 +95,8 @@ public sealed class AcquaintanceRoundTests(PostgresDatabase database) : Acquaint
         var command = new StartAcquaintanceCommand(document, [Named(World.ReaderA)], null, null, false);
 
         // The approver of the route sees the document and creates documents of their own, but keeps no rounds of this one.
-        Assert.Equal(ErrorType.Forbidden, (await Member(World.SignerA).SendAsync(command)).Failure().Type);
-        Assert.Equal(ErrorType.NotFound, (await Member(World.SignerS).SendAsync(command)).Failure().Type);
+        Assert.Equal(ErrorType.Forbidden, (await Member(World.SignerA).SendAsync(command)).Failure());
+        Assert.Equal(ErrorType.NotFound, (await Member(World.SignerS).SendAsync(command)).Failure());
         Assert.True((await Member(World.RegistrarA).SendAsync(command)).IsSuccess);
     }
 
@@ -133,7 +132,7 @@ public sealed class AcquaintanceRoundTests(PostgresDatabase database) : Acquaint
 
         // The reader of the workshop is one person too many.
         var command = new StartAcquaintanceCommand(document, [Unit(Workshop.Id)], null, null, false);
-        Assert.Equal(AcquaintanceRecipients.TooManyCode, (await Member(World.AuthorA).SendAsync(command)).Failure().Code);
+        Assert.Equal(AcquaintanceRecipients.TooManyCode, (await Member(World.AuthorA).SendAsync(command)).Error?.Code);
 
         await World.Db.Members.Where(m => m.Id == WorkshopReader.Id).ExecuteUpdateAsync(static s => s.SetProperty(static m => m.IsActive, false), Token);
         var sql = new SqlRecorder();

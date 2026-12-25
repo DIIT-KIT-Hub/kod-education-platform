@@ -72,8 +72,8 @@ public sealed class AcquaintanceSheetTests(PostgresDatabase database) : Acquaint
         var document = await CompleteAsync();
         var round = (await AskAsync(document, [Named(World.SignerA), Named(World.SignerS)])).Ok();
 
-        Assert.Equal(ErrorType.Forbidden, (await Member(World.SignerS).SendAsync(new GetAcquaintanceSheetQuery(document, round))).Failure().Type);
-        Assert.Equal(ErrorType.NotFound, (await Member(World.AuthorA).SendAsync(new GetAcquaintanceSheetQuery(document, Guid.CreateVersion7()))).Failure().Type);
+        Assert.Equal(ErrorType.Forbidden, (await Member(World.SignerS).SendAsync(new GetAcquaintanceSheetQuery(document, round))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await Member(World.AuthorA).SendAsync(new GetAcquaintanceSheetQuery(document, Guid.CreateVersion7()))).Failure());
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class AcquaintanceSheetTests(PostgresDatabase database) : Acquaint
     /// <param name="unitId">Only people of this unit.</param>
     /// <param name="state">Only people in this state.</param>
     /// <param name="page">The page.</param>
-    /// <returns>The page.</returns>
+    /// <returns>The entries of that page.</returns>
     private async Task<PagedResult<AcquaintanceEntryDto>> ListAsync(Guid documentId, Guid roundId, Guid? unitId, AcquaintanceEntryState? state, int page = 1)
         => (await Member(World.AuthorA).SendAsync(new ListAcquaintanceEntriesQuery(documentId, roundId, unitId, state, page))).Ok();
 
