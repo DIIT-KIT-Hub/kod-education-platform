@@ -3,10 +3,14 @@ import type { MessageDescriptor } from "@lingui/core";
 import type {
     AnnulmentReason,
     AppModule,
+    CaseFileState,
+    CaseRetentionKind,
     CounterpartyKind,
+    DestructionActState,
     DocumentFieldKind,
     DocumentLinkKind,
     DocumentStatus,
+    IntegrityFailure,
     NotificationCategory,
     OrganizationCreationStep,
     OrganizationState,
@@ -55,6 +59,48 @@ export const counterpartyKindNames: Record<CounterpartyKind, MessageDescriptor> 
     LegalEntity: msg({ message: "Юридична особа", context: "counterparty" }),
     Entrepreneur: msg({ message: "ФОП", context: "counterparty" }),
     Individual: msg({ message: "Фізична особа", context: "counterparty" }),
+};
+
+/**
+ * The states of a case of the nomenclature.
+ */
+export const caseFileStateNames: Record<CaseFileState, MessageDescriptor> = {
+    Open: msg({ message: "Відкрита", context: "case-file" }),
+    Closed: msg({ message: "Закрита", context: "case-file" }),
+    Transferred: msg({ message: "Передана до архіву", context: "case-file" }),
+    Destroying: msg({ message: "Знищується", context: "case-file" }),
+    Destroyed: msg({ message: "Знищена", context: "case-file" }),
+};
+
+/**
+ * How long a case is kept.
+ */
+export const caseRetentionKindNames: Record<CaseRetentionKind, MessageDescriptor> = {
+    Years: msg({ message: "Певну кількість років", context: "case-file" }),
+    Permanent: msg({ message: "Постійно", context: "case-file" }),
+    UntilNoLongerNeeded: msg({ message: "Доки не мине потреба", context: "case-file" }),
+};
+
+/**
+ * The states of an act of destruction.
+ */
+export const destructionActStateNames: Record<DestructionActState, MessageDescriptor> = {
+    Pending: msg({ message: "На погодженні", context: "destruction-act" }),
+    Approved: msg({ message: "Погоджено", context: "destruction-act" }),
+    Refused: msg({ message: "Відхилено", context: "destruction-act" }),
+    Cancelled: msg({ message: "Скасовано", context: "destruction-act" }),
+    Executing: msg({ message: "Виконується", context: "destruction-act" }),
+    Executed: msg({ message: "Виконано", context: "destruction-act" }),
+};
+
+/**
+ * What the check of the kept files found wrong.
+ */
+export const integrityFailureNames: Record<IntegrityFailure, MessageDescriptor> = {
+    FileMissing: msg({ message: "Файл документа не вдалося прочитати", context: "integrity" }),
+    FileChanged: msg({ message: "Файл документа змінено", context: "integrity" }),
+    SignatureMissing: msg({ message: "Файл підпису не вдалося прочитати", context: "integrity" }),
+    SignatureChanged: msg({ message: "Файл підпису змінено", context: "integrity" }),
 };
 
 /**
@@ -216,6 +262,7 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "auth.", platform: true, name: msg`Автентифікація` },
     { prefix: "documents.", name: msg`Документи` },
     { prefix: "counterparties.", name: msg`Контрагенти` },
+    { prefix: "casefiles.", name: msg`Справи` },
     { prefix: "users.", name: msg`Користувачі` },
     { prefix: "roles.", platform: true, name: msg`Ролі` },
     { prefix: "structure.", name: msg`Структура` },
@@ -335,6 +382,24 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.type-created": msg({ message: "Вид документа додано", context: "audit" }),
     "documents.type-updated": msg({ message: "Вид документа змінено", context: "audit" }),
     "documents.type-deleted": msg({ message: "Вид документа видалено", context: "audit" }),
+    "casefiles.created": msg({ message: "Справу додано до номенклатури", context: "audit" }),
+    "casefiles.updated": msg({ message: "Справу змінено", context: "audit" }),
+    "casefiles.rolled-over": msg({ message: "Номенклатуру перенесено на наступний рік", context: "audit" }),
+    "casefiles.closed": msg({ message: "Справу закрито", context: "audit" }),
+    "casefiles.document-filed": msg({ message: "Документ покладено до справи", context: "audit" }),
+    "casefiles.archive-downloaded": msg({ message: "Архівний пакет справи завантажено", context: "audit" }),
+    "casefiles.transferred": msg({ message: "Справу передано до архіву", context: "audit" }),
+    "casefiles.hold-placed": msg({ message: "Знищення заборонено", context: "audit" }),
+    "casefiles.hold-lifted": msg({ message: "Заборону на знищення знято", context: "audit" }),
+    "casefiles.act-prepared": msg({ message: "Акт про знищення складено", context: "audit" }),
+    "casefiles.act-approved": msg({ message: "Акт про знищення погоджено", context: "audit" }),
+    "casefiles.act-refused": msg({ message: "Акт про знищення відхилено", context: "audit" }),
+    "casefiles.act-cancelled": msg({ message: "Акт про знищення скасовано", context: "audit" }),
+    "casefiles.destruction-started": msg({ message: "Знищення за актом розпочато", context: "audit" }),
+    "casefiles.destroyed": msg({ message: "Справу знищено", context: "audit" }),
+    "casefiles.act-executed": msg({ message: "Акт про знищення виконано", context: "audit" }),
+    "documents.integrity-failed": msg({ message: "Перевірка виявила пошкоджений файл", context: "audit" }),
+    "documents.integrity-acknowledged": msg({ message: "Пошкодження файлу взято до відома", context: "audit" }),
     "counterparties.created": msg({ message: "Контрагента додано", context: "audit" }),
     "counterparties.updated": msg({ message: "Контрагента змінено", context: "audit" }),
     "counterparties.deactivated": msg({ message: "Контрагента зроблено неактивним", context: "audit" }),
