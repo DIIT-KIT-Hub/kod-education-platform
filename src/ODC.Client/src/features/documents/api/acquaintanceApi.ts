@@ -136,7 +136,9 @@ export const acquaintanceApi = {
         unwrap(api.POST("/api/v1/documents/{id}/acquaintance/statement", { params: { path: { id } }, body: { roundId, fileSha256 } })),
     /** Sends the signed statement. */
     sign: (id: string, roundId: string, token: string, signature: string) =>
-        unwrap(api.POST("/api/v1/documents/{id}/acquaintance/signature", { params: { path: { id } }, body: { roundId, token, signature } })),
+        unwrap(
+            api.POST("/api/v1/documents/{id}/acquaintance/signature", { params: { path: { id } }, body: { roundId, token, signature } }),
+        ),
     /** Starts a round. */
     start: (id: string, body: StartAcquaintanceRequestDto) =>
         unwrap(api.POST("/api/v1/documents/{id}/acquaintance/rounds", { params: { path: { id } }, body })),

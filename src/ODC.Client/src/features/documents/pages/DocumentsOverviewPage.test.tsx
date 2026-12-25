@@ -109,7 +109,15 @@ describe("DocumentsOverviewPage", () => {
         mockApi(
             "get",
             "/api/v1/documents/overview",
-            makeOverview({ inWork: 0, overdue: 0, finished: 0, averageSeconds: null, medianSeconds: null, longestWaiting: [], mostOverdue: [] }),
+            makeOverview({
+                inWork: 0,
+                overdue: 0,
+                finished: 0,
+                averageSeconds: null,
+                medianSeconds: null,
+                longestWaiting: [],
+                mostOverdue: [],
+            }),
         );
         renderOverview();
 

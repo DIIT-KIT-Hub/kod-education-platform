@@ -97,13 +97,16 @@ export function AnnexesEditor({ documentId, types, accept, disabled, onBusyChang
             return;
         }
 
-        await run(async () => {
-            for (const file of fitting) {
-                await annexesApi.add(documentId, titleOfFile(file.name), file);
-            }
+        await run(
+            async () => {
+                for (const file of fitting) {
+                    await annexesApi.add(documentId, titleOfFile(file.name), file);
+                }
 
-            toast(fitting.length === 1 ? t`Додаток додано` : t`Додатки додано`);
-        }, t`Не вдалося додати додаток. Спробуйте ще раз.`);
+                toast(fitting.length === 1 ? t`Додаток додано` : t`Додатки додано`);
+            },
+            t`Не вдалося додати додаток. Спробуйте ще раз.`,
+        );
     }
 
     /**
@@ -121,18 +124,18 @@ export function AnnexesEditor({ documentId, types, accept, disabled, onBusyChang
             danger: true,
         });
         if (agreed) {
-            await run(async () => {
-                await annexesApi.remove(documentId, annex.id);
-                toast(t`Додаток прибрано`);
-            }, t`Не вдалося прибрати додаток. Спробуйте ще раз.`);
+            await run(
+                async () => {
+                    await annexesApi.remove(documentId, annex.id);
+                    toast(t`Додаток прибрано`);
+                },
+                t`Не вдалося прибрати додаток. Спробуйте ще раз.`,
+            );
         }
     }
 
     return (
-        <Card
-            title={t`Додатки`}
-            subtitle={t`Файли, які проходять маршрут разом із документом. Зміни додатків зберігаються одразу.`}
-        >
+        <Card title={t`Додатки`} subtitle={t`Файли, які проходять маршрут разом із документом. Зміни додатків зберігаються одразу.`}>
             {annexes.isPending && <SkeletonList rows={2} />}
             {items.length > 0 && (
                 <ol className={styles.list}>
@@ -156,9 +159,7 @@ export function AnnexesEditor({ documentId, types, accept, disabled, onBusyChang
                                         iconOnly
                                         icon={Pencil}
                                         disabled={blocked}
-                                        onClick={() =>
-                                            setOpened((previous) => ({ annex, shown: true, round: (previous?.round ?? 0) + 1 }))
-                                        }
+                                        onClick={() => setOpened((previous) => ({ annex, shown: true, round: (previous?.round ?? 0) + 1 }))}
                                     >
                                         {t`Змінити додаток: ${title}`}
                                     </Button>

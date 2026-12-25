@@ -6,7 +6,11 @@ import { AboutEmailsPage } from "./AboutEmailsPage";
 
 describe("AboutEmailsPage", () => {
     it("names the address of the cabinet and the domain of its letters", async () => {
-        mockApi("get", "/api/v1/external-signing/info", { siteUrl: "https://odc.example", senderDomain: "mail.odc.example", externalSigning: true });
+        mockApi("get", "/api/v1/external-signing/info", {
+            siteUrl: "https://odc.example",
+            senderDomain: "mail.odc.example",
+            externalSigning: true,
+        });
         renderPage(<AboutEmailsPage />, { user: null });
 
         expect(await screen.findByText("https://odc.example")).toBeInTheDocument();

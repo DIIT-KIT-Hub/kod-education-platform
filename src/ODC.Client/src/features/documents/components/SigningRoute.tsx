@@ -1,5 +1,17 @@
 import { Plural, useLingui } from "@lingui/react/macro";
-import { BadgeCheck, Ban, BookOpenCheck, Hourglass, MessageSquareText, Send, Stamp, UserCheck, Users, X, type LucideIcon } from "lucide-react";
+import {
+    BadgeCheck,
+    Ban,
+    BookOpenCheck,
+    Hourglass,
+    MessageSquareText,
+    Send,
+    Stamp,
+    UserCheck,
+    Users,
+    X,
+    type LucideIcon,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import type { DocumentDetailsDto, DocumentParticipantDto, DocumentStageDto, ParticipantRole, SignerStatus } from "@/shared/api/schema";
 import { participantDecisionNames, participantRoleNames } from "@/shared/i18n/display";

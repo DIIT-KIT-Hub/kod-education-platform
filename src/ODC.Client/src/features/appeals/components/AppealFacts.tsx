@@ -72,7 +72,9 @@ export function AppealApplicant({ appeal }: AppealCardProps) {
         <Card
             title={t`Заявник`}
             subtitle={
-                appeal.isApplicantHidden ? t`Дані заявника бачать лише ті, хто працює зі зверненням, і відповідальний підрозділ.` : undefined
+                appeal.isApplicantHidden
+                    ? t`Дані заявника бачать лише ті, хто працює зі зверненням, і відповідальний підрозділ.`
+                    : undefined
             }
         >
             <div className={layout.stack}>

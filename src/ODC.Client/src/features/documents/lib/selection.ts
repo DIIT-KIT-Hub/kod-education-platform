@@ -56,7 +56,10 @@ export function commonRole(items: readonly DocumentListItemDto[]): AskedRole | n
  * @param rows The rows on the screen.
  * @returns The documents still chosen.
  */
-export function stillChosen(selected: readonly DocumentListItemDto[], rows: readonly DocumentListItemDto[]): readonly DocumentListItemDto[] {
+export function stillChosen(
+    selected: readonly DocumentListItemDto[],
+    rows: readonly DocumentListItemDto[],
+): readonly DocumentListItemDto[] {
     return selected.filter((item) => {
         const row = rows.find((other) => other.id === item.id);
         return (

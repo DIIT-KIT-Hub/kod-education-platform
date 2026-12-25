@@ -27,8 +27,8 @@ export function Content() {
 
             <h2>Compose the index template</h2>
             <p>
-                Combine your own text with marks. The year is required, since the counter starts again from one every year. Two journals, or a
-                journal and a document type, can't have the same template.
+                Combine your own text with marks. The year is required, since the counter starts again from one every year. Two journals, or
+                a journal and a document type, can't have the same template.
             </p>
             <Table caption="Marks of the index template" columns={["Mark", "What takes its place"]}>
                 <tr>
@@ -66,14 +66,14 @@ export function Content() {
 
             <h2>Decide who registers</h2>
             <p>
-                The permission to register documents lets a person register them, and the one for registration journals lets a person set the
-                journals up. A registrar works with the documents of the organizations where they hold the permission.
+                The permission to register documents lets a person register them, and the one for registration journals lets a person set
+                the journals up. A registrar works with the documents of the organizations where they hold the permission.
             </p>
 
             <h2>Retire a journal</h2>
             <p>
-                Clear <Ui>Active</Ui>: no new documents are registered in the journal, and its entries stay. You can delete only a journal of
-                your own that has no entries.
+                Clear <Ui>Active</Ui>: no new documents are registered in the journal, and its entries stay. You can delete only a journal
+                of your own that has no entries.
             </p>
 
             <Related topics={["documents-registration", "admin-document-types", "roles-permissions"]} />

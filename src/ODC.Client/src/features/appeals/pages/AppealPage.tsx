@@ -71,10 +71,7 @@ function AppealView({ appeal }: { readonly appeal: AppealDto }) {
 
     return (
         <>
-            <PageHeader
-                title={appeal.subject}
-                breadcrumbs={[{ text: t`Звернення громадян`, to: "/appeals" }, { text: appeal.index }]}
-            >
+            <PageHeader title={appeal.subject} breadcrumbs={[{ text: t`Звернення громадян`, to: "/appeals" }, { text: appeal.index }]}>
                 <div className={layout.cluster}>
                     <AppealStateBadge state={appeal.state} />
                     {isOpen(appeal) && <DeadlineBadge dueAt={appeal.dueAt} />}

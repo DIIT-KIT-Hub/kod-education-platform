@@ -219,7 +219,9 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
                     </div>
                 )}
                 <Field label={t`Зареєстровано від`} className={styles.day}>
-                    {(ids) => <DatePicker {...ids} value={filters.from ?? ""} max={filters.to} onChange={(value) => filter("from", value)} />}
+                    {(ids) => (
+                        <DatePicker {...ids} value={filters.from ?? ""} max={filters.to} onChange={(value) => filter("from", value)} />
+                    )}
                 </Field>
                 <Field label={t`Зареєстровано до`} className={styles.day}>
                     {(ids) => <DatePicker {...ids} value={filters.to ?? ""} min={filters.from} onChange={(value) => filter("to", value)} />}

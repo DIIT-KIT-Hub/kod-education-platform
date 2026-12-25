@@ -122,9 +122,15 @@ export function Identification({
             setProblem(failure.message);
             forget();
         } else {
-            toast(describeError(failure, failure instanceof SigningError ? failure.message : t`Не вдалося підтвердити особу. Спробуйте ще раз.`), {
-                tone: "error",
-            });
+            toast(
+                describeError(
+                    failure,
+                    failure instanceof SigningError ? failure.message : t`Не вдалося підтвердити особу. Спробуйте ще раз.`,
+                ),
+                {
+                    tone: "error",
+                },
+            );
         }
     }
 

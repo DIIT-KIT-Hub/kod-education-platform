@@ -160,12 +160,7 @@ export function RegisterFilters({ filters, onFilter, onTags }: RegisterFiltersPr
                                 />
                                 {readsCounterparties && <CounterpartyFilter onCounterparty={(id) => onFilter("counterparty", id)} />}
                                 <CaseFilter onCase={(id) => onFilter("case", id)} />
-                                <TagsField
-                                    label={t`Теги`}
-                                    hint={t`Документи, які мають усі вказані теги`}
-                                    tags={tags}
-                                    onChange={onTags}
-                                />
+                                <TagsField label={t`Теги`} hint={t`Документи, які мають усі вказані теги`} tags={tags} onChange={onTags} />
                             </>
                         )}
                     </div>

@@ -148,7 +148,10 @@ function ConditionRow({ number, condition, choices, checked, onChange, onRemove 
                         value={condition.field}
                         placeholder={t`Оберіть поле`}
                         onChange={chooseField}
-                        options={choices.fields.map(({ key, label }) => ({ value: key, label: typeof label === "string" ? label : t(label) }))}
+                        options={choices.fields.map(({ key, label }) => ({
+                            value: key,
+                            label: typeof label === "string" ? label : t(label),
+                        }))}
                     />
                 )}
             </Field>
@@ -209,7 +212,9 @@ function optionsOf(field: ConditionField, condition: StageConditionDto, choices:
     const offered: SelectOption[] =
         field.kind === "Unit"
             ? choices.units.map(({ id, name, depth }) => ({ value: id, label: name, depth }))
-            : choices.types.filter(({ id, isActive }) => isActive || condition.values.includes(id)).map(({ id, name }) => ({ value: id, label: name }));
+            : choices.types
+                  .filter(({ id, isActive }) => isActive || condition.values.includes(id))
+                  .map(({ id, name }) => ({ value: id, label: name }));
     const kept = condition.values
         .map((value, index) => ({ value, label: condition.names[index] ?? value }))
         .filter(({ value }) => !offered.some((option) => option.value === value));

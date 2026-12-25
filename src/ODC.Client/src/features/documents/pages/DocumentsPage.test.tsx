@@ -346,7 +346,9 @@ describe("DocumentsPage", () => {
     it("restores the view from the history state", async () => {
         const calls = mockList();
         renderList({
-            state: { view: `scope=Authored&status=Draft&type=${typeIds.memo}&search=графік&page=2&pageSize=50&sortBy=title&descending=true` },
+            state: {
+                view: `scope=Authored&status=Draft&type=${typeIds.memo}&search=графік&page=2&pageSize=50&sortBy=title&descending=true`,
+            },
         });
 
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
@@ -478,7 +480,7 @@ describe("DocumentsPage", () => {
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         await user.click(screen.getByRole("combobox", { name: "Статус" }));
         const options = screen.getAllByRole("option").map((option) => option.textContent);
-        expect(options).toEqual(["Усі статуси", "Чернетка", "На розгляді", "Підписано", "Погоджено", "Відхилено"]);
+        expect(options).toEqual(["Усі статуси", "Чернетка", "На розгляді", "Підписано", "Погоджено", "Відхилено", "Анульовано"]);
         await user.click(screen.getByRole("option", { name: "Підписано" }));
 
         await waitFor(() => expect(lastQuery(calls).Status).toBe("Signed"));

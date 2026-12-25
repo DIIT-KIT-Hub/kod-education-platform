@@ -92,13 +92,17 @@ describe("AcquaintanceSheetPage", () => {
         ]);
 
         const link = await screen.findByRole("link", { name: "58E2D9E7F900DD6E" });
-        expect(link.getAttribute("href")).toMatch(/\/api\/v1\/documents\/doc-1\/acquaintance\/rounds\/round-1\/entries\/entry-1\/signature$/);
+        expect(link.getAttribute("href")).toMatch(
+            /\/api\/v1\/documents\/doc-1\/acquaintance\/rounds\/round-1\/entries\/entry-1\/signature$/,
+        );
         expect(screen.getByText(/Він не є підписом самого документа/)).toBeInTheDocument();
     });
 
     it("filters by the state and exports what it shows", async () => {
         const saved = captureDownloads();
-        const exported = mockApi("post", "/api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports", () => file("acquaintance-2026.xlsx"));
+        const exported = mockApi("post", "/api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports", () =>
+            file("acquaintance-2026.xlsx"),
+        );
         const { user, lists } = show();
         await screen.findByRole("cell", { name: "Коваленко Марія Андріївна" });
 

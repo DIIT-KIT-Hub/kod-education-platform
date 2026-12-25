@@ -194,8 +194,16 @@ describe("FilePreviewDialog", () => {
         const { user } = await show("list.csv", "Посада;Кількість\nБухгалтер;2");
 
         const table = await screen.findByRole("table", { name: "list.csv" });
-        expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Посада", "Кількість"]);
-        expect(within(table).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Бухгалтер", "2"]);
+        expect(
+            within(table)
+                .getAllByRole("columnheader")
+                .map((cell) => cell.textContent),
+        ).toEqual(["Посада", "Кількість"]);
+        expect(
+            within(table)
+                .getAllByRole("cell")
+                .map((cell) => cell.textContent),
+        ).toEqual(["Бухгалтер", "2"]);
 
         await user.click(screen.getByRole("button", { name: "Показати як текст" }));
         expect(screen.queryByRole("table")).not.toBeInTheDocument();

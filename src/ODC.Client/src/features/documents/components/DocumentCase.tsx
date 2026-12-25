@@ -21,7 +21,7 @@ import { HoldDocumentDialog } from "./HoldDocumentDialog";
  */
 export interface DocumentCaseProps {
     /** The document. */
-    readonly document: { readonly id: string; readonly title: string; readonly registrationNumber: string };
+    readonly document: { readonly id: string; readonly title: string; readonly registrationNumber: string | null };
 }
 
 /**

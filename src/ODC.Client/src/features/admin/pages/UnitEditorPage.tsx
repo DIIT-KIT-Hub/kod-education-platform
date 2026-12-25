@@ -255,7 +255,13 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
                                     error={formState.errors.edrpou?.message}
                                 >
                                     {(ids) => (
-                                        <TextInput {...ids} {...register("edrpou")} className={styles.mono} inputMode="numeric" maxLength={8} />
+                                        <TextInput
+                                            {...ids}
+                                            {...register("edrpou")}
+                                            className={styles.mono}
+                                            inputMode="numeric"
+                                            maxLength={8}
+                                        />
                                     )}
                                 </Field>
                             )}

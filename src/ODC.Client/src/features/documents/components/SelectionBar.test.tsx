@@ -80,10 +80,14 @@ describe("SelectionBar", () => {
     });
 
     it("approves the chosen documents one by one under one comment and says which was refused", async () => {
-        const rows = ["a", "b", "c"].map((id) => makeAwaitingRow(id, { awaitedRole: "Approve", submittedAt: `2026-11-0${id === "a" ? 1 : 2}T08:00:00Z` }));
+        const rows = ["a", "b", "c"].map((id) =>
+            makeAwaitingRow(id, { awaitedRole: "Approve", submittedAt: `2026-11-0${id === "a" ? 1 : 2}T08:00:00Z` }),
+        );
         let refused = true;
         const calls = mockApi("post", "/api/v1/documents/{id}/approval", (_, { id }) =>
-            id === "b" && refused ? problem(409, "document_changed", "Документ змінили й надіслали ще раз.") : new Response(null, { status: 204 }),
+            id === "b" && refused
+                ? problem(409, "document_changed", "Документ змінили й надіслали ще раз.")
+                : new Response(null, { status: 204 }),
         );
         const { user } = renderPage(<Register rows={rows} />);
         await user.click(await screen.findByRole("checkbox", { name: "Вибрати всі на сторінці" }));

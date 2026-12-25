@@ -21,7 +21,7 @@ export interface FileIntoCaseDialogProps {
     /** Whether the dialog is shown. */
     readonly open: boolean;
     /** The completed documents. */
-    readonly documents: readonly { readonly id: string; readonly title: string; readonly registrationNumber: string }[];
+    readonly documents: readonly { readonly id: string; readonly title: string; readonly registrationNumber: string | null }[];
     /** Told of the documents that were put into the case. */
     readonly onDone?: (ids: readonly string[]) => void;
     /** Closes the dialog. */

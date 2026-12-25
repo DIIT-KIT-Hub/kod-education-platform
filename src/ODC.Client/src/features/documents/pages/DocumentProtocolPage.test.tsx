@@ -51,7 +51,14 @@ function makeProtocol(overrides: Partial<Schemas["DocumentVerificationDto"]> = {
     return {
         registrationNumber: "2026/0001",
         title: "Про затвердження графіка відпусток",
-        file: { fileName: "order.pdf", contentType: "application/pdf", size: 2048, sha256: "ab".repeat(32), isPdf: true, isTextTruncated: false },
+        file: {
+            fileName: "order.pdf",
+            contentType: "application/pdf",
+            size: 2048,
+            sha256: "ab".repeat(32),
+            isPdf: true,
+            isTextTruncated: false,
+        },
         signatures: [makeEvidence()],
         annulledSignatures: [],
         preparedAt: "2026-11-05T08:00:00Z",

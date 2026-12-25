@@ -21,16 +21,28 @@ export interface ResolutionStateBadgeProps {
 export function ResolutionStateBadge({ state, hasReports }: ResolutionStateBadgeProps) {
     const { t } = useLingui();
     if (state === "Done") {
-        return <Badge tone="success" icon={CircleCheck}>{t({ message: "Виконано", context: "resolution-state" })}</Badge>;
+        return (
+            <Badge tone="success" icon={CircleCheck}>
+                {t({ message: "Виконано", context: "resolution-state" })}
+            </Badge>
+        );
     }
 
     if (state === "Cancelled") {
-        return <Badge tone="neutral" icon={CircleX}>{t({ message: "Скасовано", context: "resolution-state" })}</Badge>;
+        return (
+            <Badge tone="neutral" icon={CircleX}>
+                {t({ message: "Скасовано", context: "resolution-state" })}
+            </Badge>
+        );
     }
 
     return hasReports ? (
-        <Badge tone="inverse" icon={ClipboardPen}>{t({ message: "Звіт на розгляді", context: "resolution-state" })}</Badge>
+        <Badge tone="inverse" icon={ClipboardPen}>
+            {t({ message: "Звіт на розгляді", context: "resolution-state" })}
+        </Badge>
     ) : (
-        <Badge tone="outline" icon={Hourglass}>{t({ message: "Виконується", context: "resolution-state" })}</Badge>
+        <Badge tone="outline" icon={Hourglass}>
+            {t({ message: "Виконується", context: "resolution-state" })}
+        </Badge>
     );
 }

@@ -111,8 +111,8 @@ export function Content() {
                 number, for example <Code>2026/000123</Code>. It doesn't change when the document is edited or sent again.
             </p>
             <p>
-                Documents of some types get a number only when they are <Ref to="documents-registration">registered in a journal</Ref>. Until
-                then they are shown as “Draft, no number”.
+                Documents of some types get a number only when they are <Ref to="documents-registration">registered in a journal</Ref>.
+                Until then they are shown as “Draft, no number”.
             </p>
 
             <Related topics={["documents-list", "documents-card", "documents-author"]} />

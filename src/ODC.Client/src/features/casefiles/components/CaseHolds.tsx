@@ -86,7 +86,9 @@ export function CaseHolds({ caseFile }: CaseHoldsProps) {
             }
         >
             {holds.length === 0 ? (
-                <p className={layout.muted}>{t`Заборон немає. Заборона потрібна, коли документи стосуються спору, перевірки або запиту.`}</p>
+                <p
+                    className={layout.muted}
+                >{t`Заборон немає. Заборона потрібна, коли документи стосуються спору, перевірки або запиту.`}</p>
             ) : (
                 <ul className={styles.list}>
                     {holds.map((hold) => {

@@ -68,7 +68,16 @@ function makeDocument(current: Partial<Schemas["DocumentStageDto"]> = {}, canMov
         completedAt: null,
         skippedStages: [],
         stages: [
-            { number: 1, isCurrent: true, participants: [makeParticipant()], daysLimit: 4, dueAt, addressees: [], conditions: [], ...current },
+            {
+                number: 1,
+                isCurrent: true,
+                participants: [makeParticipant()],
+                daysLimit: 4,
+                dueAt,
+                addressees: [],
+                conditions: [],
+                ...current,
+            },
             {
                 number: 2,
                 isCurrent: false,

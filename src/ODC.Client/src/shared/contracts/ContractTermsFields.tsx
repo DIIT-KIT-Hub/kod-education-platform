@@ -131,7 +131,11 @@ export function ContractTermsFields({ form, checked, limited = false, onChange }
                     </div>
                 )}
             </Field>
-            <Checkbox className={styles.full} checked={form.includesVat} onChange={(event) => change({ includesVat: event.target.checked })}>
+            <Checkbox
+                className={styles.full}
+                checked={form.includesVat}
+                onChange={(event) => change({ includesVat: event.target.checked })}
+            >
                 {t`Сума з ПДВ`}
             </Checkbox>
             <Field label={t`Діє з`}>

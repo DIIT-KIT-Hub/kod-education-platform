@@ -187,7 +187,8 @@ const routes: RouteObject[] = [
                                                 path: "groups",
                                                 loader: requirePermission(Permissions.documentsRoutes),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/documents/pages/SignerGroupsPage")).SignerGroupsPage,
+                                                    Component: (await import("@/features/documents/pages/SignerGroupsPage"))
+                                                        .SignerGroupsPage,
                                                 }),
                                             },
                                             {
@@ -225,7 +226,8 @@ const routes: RouteObject[] = [
                                                 path: "control",
                                                 loader: requirePermission(Permissions.documentsControl, Permissions.documentsManage),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/documents/pages/ControlBoardPage")).ControlBoardPage,
+                                                    Component: (await import("@/features/documents/pages/ControlBoardPage"))
+                                                        .ControlBoardPage,
                                                 }),
                                             },
                                             {
@@ -240,8 +242,7 @@ const routes: RouteObject[] = [
                                                 path: "journals/:id",
                                                 loader: requirePermission(Permissions.documentsRegister, Permissions.documentsManage),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/documents/pages/JournalBookPage"))
-                                                        .JournalBookPage,
+                                                    Component: (await import("@/features/documents/pages/JournalBookPage")).JournalBookPage,
                                                 }),
                                             },
                                             {
@@ -270,21 +271,24 @@ const routes: RouteObject[] = [
                                                 path: ":id/sheet",
                                                 loader: requirePermission(Permissions.documentsView),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/documents/pages/DocumentSheetPage")).DocumentSheetPage,
+                                                    Component: (await import("@/features/documents/pages/DocumentSheetPage"))
+                                                        .DocumentSheetPage,
                                                 }),
                                             },
                                             {
                                                 path: ":id/acquaintance/:roundId",
                                                 loader: requirePermission(Permissions.documentsView),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/documents/pages/AcquaintanceSheetPage")).AcquaintanceSheetPage,
+                                                    Component: (await import("@/features/documents/pages/AcquaintanceSheetPage"))
+                                                        .AcquaintanceSheetPage,
                                                 }),
                                             },
                                             {
                                                 path: ":id/protocol",
                                                 loader: requirePermission(Permissions.documentsView),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/documents/pages/DocumentProtocolPage")).DocumentProtocolPage,
+                                                    Component: (await import("@/features/documents/pages/DocumentProtocolPage"))
+                                                        .DocumentProtocolPage,
                                                 }),
                                             },
                                             {
@@ -311,35 +315,40 @@ const routes: RouteObject[] = [
                                                 index: true,
                                                 loader: requirePermission(Permissions.documentsCreate, Permissions.counterpartiesManage),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/counterparties/pages/CounterpartiesPage")).CounterpartiesPage,
+                                                    Component: (await import("@/features/counterparties/pages/CounterpartiesPage"))
+                                                        .CounterpartiesPage,
                                                 }),
                                             },
                                             {
                                                 path: "new",
                                                 loader: requirePermission(Permissions.counterpartiesManage),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/counterparties/pages/CounterpartyEditorPage")).CounterpartyEditorPage,
+                                                    Component: (await import("@/features/counterparties/pages/CounterpartyEditorPage"))
+                                                        .CounterpartyEditorPage,
                                                 }),
                                             },
                                             {
                                                 path: "import",
                                                 loader: requirePermission(Permissions.counterpartiesManage),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/counterparties/pages/CounterpartiesImportPage")).CounterpartiesImportPage,
+                                                    Component: (await import("@/features/counterparties/pages/CounterpartiesImportPage"))
+                                                        .CounterpartiesImportPage,
                                                 }),
                                             },
                                             {
                                                 path: ":id",
                                                 loader: requirePermission(Permissions.documentsCreate, Permissions.counterpartiesManage),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/counterparties/pages/CounterpartyPage")).CounterpartyPage,
+                                                    Component: (await import("@/features/counterparties/pages/CounterpartyPage"))
+                                                        .CounterpartyPage,
                                                 }),
                                             },
                                             {
                                                 path: ":id/edit",
                                                 loader: requirePermission(Permissions.counterpartiesManage),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/counterparties/pages/CounterpartyEditorPage")).CounterpartyEditorPage,
+                                                    Component: (await import("@/features/counterparties/pages/CounterpartyEditorPage"))
+                                                        .CounterpartyEditorPage,
                                                 }),
                                             },
                                         ],
@@ -349,7 +358,11 @@ const routes: RouteObject[] = [
                                         children: [
                                             {
                                                 index: true,
-                                                loader: requirePermission(Permissions.documentsView, Permissions.appealsView, Permissions.appealsManage),
+                                                loader: requirePermission(
+                                                    Permissions.documentsView,
+                                                    Permissions.appealsView,
+                                                    Permissions.appealsManage,
+                                                ),
                                                 lazy: async () => ({
                                                     Component: (await import("@/features/appeals/pages/AppealsPage")).AppealsPage,
                                                 }),
@@ -358,7 +371,8 @@ const routes: RouteObject[] = [
                                                 path: "new",
                                                 loader: requirePermission(Permissions.appealsManage),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/appeals/pages/AppealRegistrationPage")).AppealRegistrationPage,
+                                                    Component: (await import("@/features/appeals/pages/AppealRegistrationPage"))
+                                                        .AppealRegistrationPage,
                                                 }),
                                             },
                                             {
@@ -370,7 +384,11 @@ const routes: RouteObject[] = [
                                             },
                                             {
                                                 path: ":id",
-                                                loader: requirePermission(Permissions.documentsView, Permissions.appealsView, Permissions.appealsManage),
+                                                loader: requirePermission(
+                                                    Permissions.documentsView,
+                                                    Permissions.appealsView,
+                                                    Permissions.appealsManage,
+                                                ),
                                                 lazy: async () => ({
                                                     Component: (await import("@/features/appeals/pages/AppealPage")).AppealPage,
                                                 }),
@@ -391,7 +409,8 @@ const routes: RouteObject[] = [
                                                 path: "new",
                                                 loader: requirePermission(Permissions.documentsCaseFiles),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/casefiles/pages/CaseFileEditorPage")).CaseFileEditorPage,
+                                                    Component: (await import("@/features/casefiles/pages/CaseFileEditorPage"))
+                                                        .CaseFileEditorPage,
                                                 }),
                                             },
                                             {
@@ -405,21 +424,24 @@ const routes: RouteObject[] = [
                                                 path: "acts",
                                                 loader: requirePermission(Permissions.documentsCaseFiles, Permissions.documentsDestroy),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/casefiles/pages/DestructionActsPage")).DestructionActsPage,
+                                                    Component: (await import("@/features/casefiles/pages/DestructionActsPage"))
+                                                        .DestructionActsPage,
                                                 }),
                                             },
                                             {
                                                 path: "acts/new",
                                                 loader: requirePermission(Permissions.documentsCaseFiles),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/casefiles/pages/DestructionActEditorPage")).DestructionActEditorPage,
+                                                    Component: (await import("@/features/casefiles/pages/DestructionActEditorPage"))
+                                                        .DestructionActEditorPage,
                                                 }),
                                             },
                                             {
                                                 path: "acts/:id",
                                                 loader: requirePermission(Permissions.documentsCaseFiles, Permissions.documentsDestroy),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/casefiles/pages/DestructionActPage")).DestructionActPage,
+                                                    Component: (await import("@/features/casefiles/pages/DestructionActPage"))
+                                                        .DestructionActPage,
                                                 }),
                                             },
                                             {
@@ -433,7 +455,8 @@ const routes: RouteObject[] = [
                                                 path: ":id/edit",
                                                 loader: requirePermission(Permissions.documentsCaseFiles),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/casefiles/pages/CaseFileEditorPage")).CaseFileEditorPage,
+                                                    Component: (await import("@/features/casefiles/pages/CaseFileEditorPage"))
+                                                        .CaseFileEditorPage,
                                                 }),
                                             },
                                         ],
@@ -655,7 +678,8 @@ const routes: RouteObject[] = [
                                                 path: "sign-in-providers",
                                                 loader: requirePermission(Permissions.administrationAll),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/admin/pages/SignInProvidersPage")).SignInProvidersPage,
+                                                    Component: (await import("@/features/admin/pages/SignInProvidersPage"))
+                                                        .SignInProvidersPage,
                                                 }),
                                             },
                                             {
@@ -797,7 +821,8 @@ const routes: RouteObject[] = [
                                                 path: "non-working-days",
                                                 loader: requirePermission(Permissions.appealsManage),
                                                 lazy: async () => ({
-                                                    Component: (await import("@/features/appeals/pages/NonWorkingDaysPage")).NonWorkingDaysPage,
+                                                    Component: (await import("@/features/appeals/pages/NonWorkingDaysPage"))
+                                                        .NonWorkingDaysPage,
                                                 }),
                                             },
                                             {

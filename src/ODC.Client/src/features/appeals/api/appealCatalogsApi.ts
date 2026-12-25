@@ -24,8 +24,7 @@ export const nonWorkingDaysQuery = queryOptions({
  */
 export const appealTopicsApi = {
     create: (body: AppealTopicRequestDto) => unwrap(api.POST("/api/v1/appeal-topics", { body })),
-    update: (id: string, body: AppealTopicRequestDto) =>
-        unwrap(api.PUT("/api/v1/appeal-topics/{id}", { params: { path: { id } }, body })),
+    update: (id: string, body: AppealTopicRequestDto) => unwrap(api.PUT("/api/v1/appeal-topics/{id}", { params: { path: { id } }, body })),
     remove: (id: string) => unwrap(api.DELETE("/api/v1/appeal-topics/{id}", { params: { path: { id } } })),
 };
 

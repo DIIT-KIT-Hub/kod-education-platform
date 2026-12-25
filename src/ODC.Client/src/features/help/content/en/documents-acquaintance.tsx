@@ -56,14 +56,14 @@ export function Content() {
                 </li>
             </Steps>
             <p>
-                Up to 2,000 employees of your organization can be asked at once. They will see only this document and its annexes. The cabinet
-                does not ask again those who have already read this very file.
+                Up to 2,000 employees of your organization can be asked at once. They will see only this document and its annexes. The
+                cabinet does not ask again those who have already read this very file.
             </p>
 
             <h2>Follow the acquaintance</h2>
             <p>
-                Press <Ui>Acquaintance sheet</Ui>. You can filter it by unit and state, print it, or save it as XLSX or CSV. On the same page
-                you can:
+                Press <Ui>Acquaintance sheet</Ui>. You can filter it by unit and state, print it, or save it as XLSX or CSV. On the same
+                page you can:
             </p>
             <ul>
                 <li>

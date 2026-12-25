@@ -6,6 +6,7 @@ import { sha256 } from "@/shared/signing/formats";
 import { makeUser, makeUserRef, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
+import { resetSigning } from "@/test/signing";
 import { makeAsked } from "@/features/documents/testing/acquaintance";
 import { makeAnnex, makeCondition } from "@/features/documents/testing/helpers";
 import { DocumentPage } from "./DocumentPage";
@@ -51,6 +52,13 @@ vi.mock("@/shared/signing/SigningWizard", async () => {
 /** The bytes the viewer was given, newest last (pdf.js cannot draw in a test: shared/pdf has its own). */
 const viewed: ArrayBuffer[] = [];
 
+// The window that signs a document with its annexes starts the worker of the IIT library, which a test cannot run: the
+// client is a fake that answers like it (@/test/signing).
+vi.mock("@/shared/signing/client", async (original) => ({
+    ...(await original<typeof import("@/shared/signing/client")>()),
+    SigningClient: (await import("@/test/signing")).FakeSigningClient,
+}));
+
 vi.mock("@/shared/pdf/pdfDocument", async (original) => ({
     ...(await original<typeof import("@/shared/pdf/pdfDocument")>()),
     openPdf: (bytes: ArrayBuffer) => {
@@ -77,6 +85,7 @@ afterEach(() => {
     viewed.length = 0;
     wizardProps.length = 0;
     wizardMounts.count = 0;
+    resetSigning();
 });
 
 /** No action allowed. */
@@ -179,7 +188,15 @@ function makeSigner(overrides: Partial<Schemas["DocumentParticipantDto"]> = {}):
  * @returns The stages.
  */
 function makeStages(current: number, ...stages: Schemas["DocumentParticipantDto"][][]): Schemas["DocumentStageDto"][] {
-    return stages.map((participants, index) => ({ number: index + 1, isCurrent: index + 1 === current, participants, daysLimit: null, dueAt: null, addressees: [], conditions: [] }));
+    return stages.map((participants, index) => ({
+        number: index + 1,
+        isCurrent: index + 1 === current,
+        participants,
+        daysLimit: null,
+        dueAt: null,
+        addressees: [],
+        conditions: [],
+    }));
 }
 
 /**
@@ -1054,6 +1071,7 @@ describe("DocumentPage", () => {
                     canRestore: true,
                     canDelete: true,
                     canMoveDeadline: true,
+                    canSeal: false,
                     canAnnul: true,
                 },
             }),
@@ -1500,6 +1518,7 @@ describe("DocumentPage", () => {
                 fileName: "order.pdf",
                 sha256: "ab".repeat(32),
                 isPdf: true,
+                seal: false,
             });
         });
 
@@ -1578,11 +1597,11 @@ describe("DocumentPage", () => {
 
             expect(await screen.findByRole("link", { name: "Наказ a" })).toHaveAttribute("href", "/documents/a");
             expect(screen.getAllByText("Підписано: 1 з 2")).toHaveLength(2);
-            expect(screen.getByRole("link", { name: "Завантажити: Наказ a" })).toHaveAttribute(
+            expect(screen.getByRole("link", { name: /^Завантажити\s*: Наказ a$/ })).toHaveAttribute(
                 "href",
                 expect.stringMatching(/\/documents\/a\/file$/),
             );
-            expect(screen.getByRole("link", { name: "Завантажити з підписами: Наказ b" })).toHaveAttribute(
+            expect(screen.getByRole("link", { name: /^Завантажити з підписами\s*: Наказ b$/ })).toHaveAttribute(
                 "href",
                 expect.stringMatching(/\/documents\/b\/signatures\/sig-7\/file$/),
             );
@@ -1655,7 +1674,10 @@ describe("DocumentPage", () => {
         expect(screen.getByText("Імпортований документ")).toBeInTheDocument();
         expect(await screen.findByText("Підтверджено не все")).toBeInTheDocument();
         expect(screen.getByText(/ніщо не доводить, що підпис зроблено, поки він діяв/)).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "Завантажити з підписами" })).toHaveAttribute("href", "/api/v1/documents/doc-1/import/file");
+        expect(screen.getByRole("link", { name: "Завантажити з підписами" })).toHaveAttribute(
+            "href",
+            "/api/v1/documents/doc-1/import/file",
+        );
         // The word of a signature the cabinet itself accepted.
         expect(screen.queryByText("Перевірено")).not.toBeInTheDocument();
 

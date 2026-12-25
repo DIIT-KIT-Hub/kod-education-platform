@@ -151,9 +151,7 @@ function Count({ count }: { readonly count: AcquaintanceCountDto }) {
                 <p className={[layout.textSm, layout.muted].join(" ")}>{t`Уже ознайомилися з цим файлом: ${acknowledged}`}</p>
             )}
             {count.withoutAccess > 0 && (
-                <p className={[layout.textSm, layout.muted].join(" ")}>
-                    {t`Не мають дозволу переглядати документи: ${withoutAccess}`}
-                </p>
+                <p className={[layout.textSm, layout.muted].join(" ")}>{t`Не мають дозволу переглядати документи: ${withoutAccess}`}</p>
             )}
         </div>
     );

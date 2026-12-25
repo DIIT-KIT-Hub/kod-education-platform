@@ -17,7 +17,13 @@ const shared = makeRoute({
     name: "Комісія",
     isShared: true,
     canEdit: false,
-    stages: [{ participants: [makeRouteMember("u-4", "Мельник Анна", true, "Approve"), makeRouteMember("u-5", "Савченко Іван", false)], daysLimit: null, conditions: [] }],
+    stages: [
+        {
+            participants: [makeRouteMember("u-4", "Мельник Анна", true, "Approve"), makeRouteMember("u-5", "Савченко Іван", false)],
+            daysLimit: null,
+            conditions: [],
+        },
+    ],
 });
 
 /** An author who does not keep the base routes of the organization. */

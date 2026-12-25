@@ -30,6 +30,7 @@ function makeEntry(changes: Partial<Schemas["JournalEntryDto"]> = {}): Schemas["
         way: "Post",
         status: "Draft",
         registrar: "Коваленко Марія",
+        destructionAct: null,
         ...changes,
     };
 }
@@ -70,7 +71,7 @@ describe("JournalBookPage", () => {
         expect(within(hidden).getByText("Немає доступу до документа")).toBeInTheDocument();
         expect(calls[0]?.query.get("Search")).toBe("55");
         expect(calls[0]?.query.get("From")).toBe("2026-11-01");
-        expect(screen.getByRole("link", { name: "Зареєструвати вхідний" })).toHaveAttribute("href", "/documents/incoming/new?journal=j-in");
+        expect(screen.getByRole("link", { name: "Зареєструвати вхідний" })).toHaveAttribute("href", "/documents/incoming/new");
     });
 
     it("exports the book with its filters", async () => {
@@ -161,6 +162,8 @@ describe("IncomingDocumentPage", () => {
         const { user } = await fillIn();
         await user.type(screen.getByRole("textbox", { name: "Номер кореспондента" }), "55");
         await user.type(screen.getByRole("textbox", { name: "Дата кореспондента" }), "03.11.2025");
+        // A typed date counts once the field is left.
+        await user.tab();
 
         expect(await screen.findByText("Такий документ уже зареєстровано", undefined, { timeout: 3000 })).toBeInTheDocument();
         expect(screen.getByText(/має індекс ВХ-2026\/000001 від 05\.11\.2026/)).toBeInTheDocument();

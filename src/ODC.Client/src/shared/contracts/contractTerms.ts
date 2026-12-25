@@ -245,7 +245,9 @@ export function contractValue(field: ContractField, value: string | null, transl
         case "Amount":
             return formatMoney(Number(value), null);
         case "Vat":
-            return translate(value === "true" ? msg({ message: "з ПДВ", context: "contract" }) : msg({ message: "без ПДВ", context: "contract" }));
+            return translate(
+                value === "true" ? msg({ message: "з ПДВ", context: "contract" }) : msg({ message: "без ПДВ", context: "contract" }),
+            );
         case "Prolongation":
             return translate(value === "Automatic" ? contractProlongationNames.Automatic : contractProlongationNames.None);
         default:

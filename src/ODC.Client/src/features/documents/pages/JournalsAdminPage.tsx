@@ -41,9 +41,7 @@ export function JournalsAdminPage() {
         {
             key: "index",
             title: t`Приклад індексу`,
-            render: (journal) => (
-                <span className={layout.mono}>{indexOf(journal.indexTemplate, journal.code, { code, unit, day })}</span>
-            ),
+            render: (journal) => <span className={layout.mono}>{indexOf(journal.indexTemplate, journal.code, { code, unit, day })}</span>,
         },
         {
             key: "units",

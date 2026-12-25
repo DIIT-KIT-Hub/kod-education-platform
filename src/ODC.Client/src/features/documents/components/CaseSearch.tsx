@@ -36,7 +36,9 @@ export function CaseSearch({ filing = false, chosenId, onPick }: CaseSearchProps
      * @returns The words.
      */
     function nothing(): string {
-        return filing && term === "" ? t`Відкритих справ, які Ви ведете, немає. Спершу додайте справу до номенклатури.` : t`Справ не знайдено`;
+        return filing && term === ""
+            ? t`Відкритих справ, які Ви ведете, немає. Спершу додайте справу до номенклатури.`
+            : t`Справ не знайдено`;
     }
 
     return (

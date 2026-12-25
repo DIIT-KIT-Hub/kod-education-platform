@@ -18,7 +18,7 @@ export function makeCompletedDocument(changes: Partial<Schemas["DocumentDetailsD
         fields: [],
         tags: [],
         counterparties: [],
-        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
+        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK", international: false },
         status: "Signed",
         archivedFrom: null,
         author: makeUserRef({ id: "user-1", fullName: "Шевченко Тарас Григорович" }),
@@ -62,6 +62,8 @@ export function makeCompletedDocument(changes: Partial<Schemas["DocumentDetailsD
         actingFor: null,
         annulment: null,
         annuls: null,
+        origin: "Created",
+        registeredOn: null,
         ...changes,
     };
 }
@@ -96,7 +98,7 @@ export function makeRound(changes: Partial<Schemas["AcquaintanceRoundDto"]> = {}
 export function makeAsked(changes: Partial<Schemas["MyAcquaintanceDto"]> = {}): Schemas["MyAcquaintanceDto"] {
     return {
         roundId: "round-1",
-        state: "Pending",
+        state: "Open",
         startedBy: makeUserRef({ id: "user-1", fullName: "Шевченко Тарас Григорович" }),
         startedAt: "2026-11-04T08:00:00Z",
         dueAt: null,

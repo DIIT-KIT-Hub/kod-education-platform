@@ -108,9 +108,7 @@ export function SealUsesPage() {
                     )}
                 </Field>
                 <Field label={t`До`}>
-                    {(ids) => (
-                        <DatePicker {...ids} value={filters.to ?? ""} min={filters.from} onChange={(value) => filter("to", value)} />
-                    )}
+                    {(ids) => <DatePicker {...ids} value={filters.to ?? ""} min={filters.from} onChange={(value) => filter("to", value)} />}
                 </Field>
                 <Field label={t`Хто наклав печатку`}>
                     {(ids) => (
@@ -137,9 +135,7 @@ export function SealUsesPage() {
                     emptyIcon={Award}
                     emptyTitle={narrowed ? t`За цими умовами печатку не накладали` : t`Печатку ще не накладали`}
                     emptyText={
-                        narrowed
-                            ? t`Змініть дні або працівника.`
-                            : t`Тут з'явиться запис про кожен документ, на який накладуть печатку.`
+                        narrowed ? t`Змініть дні або працівника.` : t`Тут з'явиться запис про кожен документ, на який накладуть печатку.`
                     }
                     emptyAction={
                         narrowed ? (

@@ -21,12 +21,12 @@ export function Content() {
 
             <h2>Who will act</h2>
             <p>
-                The cabinet finds the people when the document reaches the stage. Everyone who holds the position or belongs to the group gets
-                it. As soon as one of them completes the step, the others no longer need to.
+                The cabinet finds the people when the document reaches the stage. Everyone who holds the position or belongs to the group
+                gets it. As soon as one of them completes the step, the others no longer need to.
             </p>
             <p>
-                If there's nobody to complete the step, the stage waits. The author and those who manage documents are notified. The stage goes
-                on once somebody is given the position or people are added to the group.
+                If there's nobody to complete the step, the stage waits. The author and those who manage documents are notified. The stage
+                goes on once somebody is given the position or people are added to the group.
             </p>
 
             <h2>Create a group</h2>

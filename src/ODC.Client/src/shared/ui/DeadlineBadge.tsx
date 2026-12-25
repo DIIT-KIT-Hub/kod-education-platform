@@ -28,7 +28,13 @@ export function DeadlineText({ dueAt }: DeadlineProps) {
     return left > 0 ? (
         <Plural value={left} one="Залишився # день" few="Залишилося # дні" many="Залишилося # днів" other="Залишилося # дня" />
     ) : (
-        <Plural value={late} one="Прострочено на # день" few="Прострочено на # дні" many="Прострочено на # днів" other="Прострочено на # дня" />
+        <Plural
+            value={late}
+            one="Прострочено на # день"
+            few="Прострочено на # дні"
+            many="Прострочено на # днів"
+            other="Прострочено на # дня"
+        />
     );
 }
 
@@ -44,10 +50,7 @@ export function DeadlineBadge({ dueAt }: DeadlineProps) {
     const day = formatDay(dueAt);
     return (
         <span title={t`Строк: до ${day}`}>
-            <Badge
-                tone={left < 0 ? "danger" : left <= 1 ? "warning" : "outline"}
-                icon={left < 0 ? TriangleAlert : CalendarClock}
-            >
+            <Badge tone={left < 0 ? "danger" : left <= 1 ? "warning" : "outline"} icon={left < 0 ? TriangleAlert : CalendarClock}>
                 {/* One element: the text of a badge must not fall apart into flex items. */}
                 <span>
                     <DeadlineText dueAt={dueAt} />

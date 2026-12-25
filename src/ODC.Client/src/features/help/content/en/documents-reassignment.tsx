@@ -25,8 +25,8 @@ export function Content() {
 
             <h2>What changes</h2>
             <p>
-                The new person takes the same place: the stage, the role and the deadline stay. They are notified, and the replacement is shown
-                in the document's history. Completed steps and signatures don't change.
+                The new person takes the same place: the stage, the role and the deadline stay. They are notified, and the replacement is
+                shown in the document's history. Completed steps and signatures don't change.
             </p>
 
             <h2>Why a document was left unchanged</h2>

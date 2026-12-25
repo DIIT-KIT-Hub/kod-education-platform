@@ -16,7 +16,9 @@ export function documentIntegrityQuery(months: number | undefined, page: number,
     return queryOptions({
         queryKey: [...integrityKey, months ?? null, page, pageSize],
         queryFn: ({ signal }) =>
-            unwrap(api.GET("/api/v1/document-integrity", { signal, params: { query: { Months: months, Page: page, PageSize: pageSize } } })),
+            unwrap(
+                api.GET("/api/v1/document-integrity", { signal, params: { query: { Months: months, Page: page, PageSize: pageSize } } }),
+            ),
         placeholderData: (previous) => previous,
     });
 }

@@ -75,7 +75,14 @@ function makeChannel(overrides: Partial<Schemas["ChannelSettingsDto"]> = {}): Sc
  * @returns The browser.
  */
 function makeDevice(overrides: Partial<Schemas["PushDeviceDto"]> = {}): Schemas["PushDeviceDto"] {
-    return { id: "d-1", browser: "Firefox, Linux", createdAt: "2026-12-20T08:00:00Z", lastSuccessAt: null, fingerprint: "other", ...overrides };
+    return {
+        id: "d-1",
+        browser: "Firefox, Linux",
+        createdAt: "2026-12-20T08:00:00Z",
+        lastSuccessAt: null,
+        fingerprint: "other",
+        ...overrides,
+    };
 }
 
 /**

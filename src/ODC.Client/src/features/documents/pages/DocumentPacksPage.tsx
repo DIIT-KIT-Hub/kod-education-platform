@@ -99,9 +99,7 @@ function PackCard({ pack, onOpen }: PackCardProps) {
                     {installation && <Badge>{t`Додано ${formatDate(installation.installedAt)}`}</Badge>}
                 </div>
                 <p className={layout.textSm}>{pack.types.join(", ")}</p>
-                {installation && (
-                    <p className={[layout.textSm, layout.muted].join(" ")}>{t`Хто додав: ${installation.installedBy}`}</p>
-                )}
+                {installation && <p className={[layout.textSm, layout.muted].join(" ")}>{t`Хто додав: ${installation.installedBy}`}</p>}
                 <div>
                     <Button variant={installation ? "secondary" : "primary"} onClick={onOpen}>
                         {t`Переглянути набір «${name}»`}

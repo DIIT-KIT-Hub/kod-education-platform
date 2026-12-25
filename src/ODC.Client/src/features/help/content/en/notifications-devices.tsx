@@ -56,8 +56,8 @@ export function Content() {
                 </li>
             </ul>
             <p>
-                To see the rest, you have to sign in to the cabinet. For each way, tick the kinds of notifications you want. The daily digest
-                comes by e-mail only: <Ref to="notifications-email" />.
+                To see the rest, you have to sign in to the cabinet. For each way, tick the kinds of notifications you want. The daily
+                digest comes by e-mail only: <Ref to="notifications-email" />.
             </p>
             <h2>If no notifications come</h2>
             <ul>

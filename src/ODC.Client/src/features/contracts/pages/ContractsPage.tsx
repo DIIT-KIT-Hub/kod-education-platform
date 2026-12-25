@@ -29,17 +29,7 @@ const states: readonly ContractState[] = ["Draft", "Active", "Expiring", "Expire
 const periods: readonly number[] = [7, 30, 60, 90, 180, 365];
 
 /** The parameters of the view that narrow the register. */
-const narrowing: readonly string[] = [
-    "search",
-    "state",
-    "within",
-    "counterparty",
-    "responsible",
-    "unit",
-    "from",
-    "to",
-    "currency",
-];
+const narrowing: readonly string[] = ["search", "state", "within", "counterparty", "responsible", "unit", "from", "to", "currency"];
 
 /**
  * Reads the filters from the view of the page. Whatever is no filter is left out: the address may be anybody's.
@@ -130,7 +120,13 @@ export function ContractsPage() {
             end: true,
             render: (item) => (item.amount === null ? "—" : formatMoney(item.amount, item.currency)),
         },
-        { key: "date", title: t`Укладено`, sortKey: "date", nowrap: true, render: (item) => (item.signedOn ? formatDay(item.signedOn) : "—") },
+        {
+            key: "date",
+            title: t`Укладено`,
+            sortKey: "date",
+            nowrap: true,
+            render: (item) => (item.signedOn ? formatDay(item.signedOn) : "—"),
+        },
         {
             key: "end",
             title: t`Діє до`,
@@ -216,11 +212,7 @@ export function ContractsPage() {
                     caption={t`Договори`}
                     emptyIcon={ScrollText}
                     emptyTitle={narrowed ? t`Договорів не знайдено` : t`Договорів ще немає`}
-                    emptyText={
-                        narrowed
-                            ? t`Змініть пошук або фільтри.`
-                            : t`Тут з'являться договори, у картці яких заповнено умови.`
-                    }
+                    emptyText={narrowed ? t`Змініть пошук або фільтри.` : t`Тут з'являться договори, у картці яких заповнено умови.`}
                     emptyAction={
                         narrowed ? (
                             <Button variant="secondary" icon={X} onClick={reset}>

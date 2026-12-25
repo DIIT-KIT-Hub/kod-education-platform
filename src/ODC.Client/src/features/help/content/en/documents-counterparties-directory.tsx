@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                The directory lists the organizations and people that authors name in documents. Everyone who creates documents can read
-                it; changing it needs the permission to manage counterparties.
+                The directory lists the organizations and people that authors name in documents. Everyone who creates documents can read it;
+                changing it needs the permission to manage counterparties.
             </p>
 
             <h2>Add a counterparty</h2>
@@ -64,8 +64,8 @@ export function Content() {
 
             <h2>Retire a counterparty</h2>
             <p>
-                A counterparty that documents name cannot be deleted. On its card, click <Ui>Make inactive</Ui>: it is no longer offered
-                for new documents and stays in the existing ones. The button <Ui>Inactive</Ui> above the list shows the inactive ones.
+                A counterparty that documents name cannot be deleted. On its card, click <Ui>Make inactive</Ui>: it is no longer offered for
+                new documents and stays in the existing ones. The button <Ui>Inactive</Ui> above the list shows the inactive ones.
             </p>
             <Note>
                 The button <Ui>Export CSV</Ui> saves what the list shows now. That file cannot be imported: use the template.

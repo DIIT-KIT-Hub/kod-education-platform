@@ -100,13 +100,17 @@ function MyAcquaintance({ document, asked }: MyAcquaintanceProps) {
     const [signing, setSigning] = useState(false);
     const { fullName: starter } = asked.startedBy;
 
-    if (asked.state === "Acknowledged") {
-        const moment = asked.acknowledgedAt ? formatDateTime(asked.acknowledgedAt) : "";
+    if (asked.acknowledgedAt) {
         return (
             <Alert tone="outline" icon={Check} title={t`Ви ознайомилися з документом`}>
-                {moment}
+                {formatDateTime(asked.acknowledgedAt)}
             </Alert>
         );
+    }
+
+    // A round that was closed asks nothing any more: a confirmation would only be refused.
+    if (asked.state === "Closed") {
+        return null;
     }
 
     /**
@@ -201,12 +205,7 @@ function Round({ documentId, round }: RoundProps) {
                 <span className={[layout.textSm, layout.muted].join(" ")}>{t`Розпочато ${day}, ${starter}`}</span>
                 <span className={layout.cluster}>
                     <RoundBadges round={round} />
-                    <ButtonLink
-                        to={`/documents/${documentId}/acquaintance/${round.id}`}
-                        variant="secondary"
-                        size="sm"
-                        icon={ClipboardList}
-                    >
+                    <ButtonLink to={`/documents/${documentId}/acquaintance/${round.id}`} variant="secondary" size="sm" icon={ClipboardList}>
                         {t`Лист ознайомлення`}
                     </ButtonLink>
                 </span>

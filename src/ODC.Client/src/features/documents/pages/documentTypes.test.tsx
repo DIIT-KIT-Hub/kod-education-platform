@@ -41,7 +41,10 @@ function fieldNames(): (string | null)[] {
 }
 
 beforeEach(() => {
-    mockApi("get", "/api/v1/registration-journals", [makeJournal(), makeJournal({ id: "j-out", code: "OUT", name: "Вихідні документи", flow: "Outgoing" })]);
+    mockApi("get", "/api/v1/registration-journals", [
+        makeJournal(),
+        makeJournal({ id: "j-out", code: "OUT", name: "Вихідні документи", flow: "Outgoing" }),
+    ]);
     mockApi("get", "/api/v1/document-templates/all", []);
     mockApi("get", "/api/v1/document-templates/fields", []);
     mockApi("get", "/api/v1/saved-routes", [

@@ -35,7 +35,9 @@ export function DocumentOwnDetails({ fields, tags }: DocumentOwnDetailsProps) {
     function display({ kind, value }: DocumentFieldValueDto): string {
         switch (kind) {
             case "Flag":
-                return value === "true" ? t({ message: "Так", context: "document-field" }) : t({ message: "Ні", context: "document-field" });
+                return value === "true"
+                    ? t({ message: "Так", context: "document-field" })
+                    : t({ message: "Ні", context: "document-field" });
             case "Date": {
                 const [year = "", month = "", day = ""] = value.split("-");
                 const separator = english ? "/" : ".";

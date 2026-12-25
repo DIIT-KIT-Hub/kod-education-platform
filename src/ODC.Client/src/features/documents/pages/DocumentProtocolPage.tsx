@@ -63,7 +63,7 @@ function Protocol({ documentId, protocol }: { readonly documentId: string; reado
                     : t`Що сервер кабінету встановив, коли отримав кожен підпис. Протокол складено ${prepared}, підписи повторно не перевірялися.`
             }
         >
-            <PaperAnnulment annulledAt={protocol.annulledAt} actNumber={protocol.annulmentActNumber} />
+            <PaperAnnulment annulledAt={protocol.annulledAt ?? null} actNumber={protocol.annulmentActNumber ?? null} />
             <PaperFacts
                 facts={[
                     [t`Реєстраційний номер`, protocol.registrationNumber],

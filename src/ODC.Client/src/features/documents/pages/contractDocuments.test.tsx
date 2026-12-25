@@ -32,6 +32,7 @@ function draft(): Schemas["DocumentEditModelDto"] {
             person: { id: "u-1", fullName: "Ірина Коваль", email: "u-1@example.com", position: "Директор", photoId: null },
             role: "Sign" as const,
             addressee: null,
+            invitee: null,
         }),
         file: { fileName: "dohovir.pdf", contentType: "application/pdf", size: 2048, sha256: "aa", isPdf: true, isTextTruncated: false },
         signedBy: [],

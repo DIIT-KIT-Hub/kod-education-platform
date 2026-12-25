@@ -10458,11 +10458,6 @@ msgstr "Кореспондент"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
-msgid "Кореспондент для пошуку"
-msgstr "Кореспондент для пошуку"
-
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
 msgid "Кореспондент із довідника"
 msgstr "Кореспондент із довідника"
 
@@ -13705,11 +13700,6 @@ msgstr "Носій ключа"
 
 #: src/shared/contracts/ContractCard.tsx
 #: src/shared/contracts/ContractTermsFields.tsx
-msgid "Нотатки"
-msgstr "Нотатки"
-
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
 msgid "Нотатки"
 msgstr "Нотатки"
 

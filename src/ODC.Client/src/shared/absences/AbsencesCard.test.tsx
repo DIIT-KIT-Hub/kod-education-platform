@@ -21,7 +21,9 @@ describe("AbsencesCard", () => {
     it("lists the absences, whom the person stands in for, and ends one after a question", async () => {
         mockApi("get", "/api/v1/members/{memberId}/absences", {
             absences: [current],
-            standsInFor: [{ ...current, id: "a-2", member: makeUserRef({ id: "u-3", fullName: "Бондар Олег" }), note: null, isCurrent: false }],
+            standsInFor: [
+                { ...current, id: "a-2", member: makeUserRef({ id: "u-3", fullName: "Бондар Олег" }), note: null, isCurrent: false },
+            ],
         });
         const ended = mockApi("delete", "/api/v1/members/{memberId}/absences/{id}");
         const { user } = renderPage(<AbsencesCard memberId="me" own />);

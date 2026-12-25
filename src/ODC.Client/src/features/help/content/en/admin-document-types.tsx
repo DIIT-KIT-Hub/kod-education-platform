@@ -24,8 +24,8 @@ export function Content() {
                 </li>
             </Steps>
             <p>
-                Twelve built-in types, such as an order or a contract, are there from the start. Their names and codes are fixed, but you can
-                set up their fields, number and route.
+                Twelve built-in types, such as an order or a contract, are there from the start. Their names and codes are fixed, but you
+                can set up their fields, number and route.
             </p>
 
             <h2>Add custom fields</h2>
@@ -63,8 +63,8 @@ export function Content() {
 
             <h2>Set up the number</h2>
             <p>
-                A template can combine your own text with placeholders. The example under the field shows the finished number right away. A new
-                template applies only to new documents.
+                A template can combine your own text with placeholders. The example under the field shows the finished number right away. A
+                new template applies only to new documents.
             </p>
             <Table caption="Placeholders of the number template" columns={["Placeholder", "What takes its place"]}>
                 <tr>
@@ -103,7 +103,15 @@ export function Content() {
                 your own that no document has.
             </p>
 
-            <Related topics={["admin-document-packs", "documents-fields", "documents-saved-routes", "admin-registration-journals", "roles-permissions"]} />
+            <Related
+                topics={[
+                    "admin-document-packs",
+                    "documents-fields",
+                    "documents-saved-routes",
+                    "admin-registration-journals",
+                    "roles-permissions",
+                ]}
+            />
         </>
     );
 }

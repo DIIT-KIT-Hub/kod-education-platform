@@ -121,15 +121,23 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
             }
 
             if (values.kind === "InformationRequest" && values.isUrgent && values.receivedTime === "") {
-                context.addIssue({ code: "custom", path: ["receivedTime"], message: t`Вкажіть час: строк термінового запиту рахується в годинах.` });
+                context.addIssue({
+                    code: "custom",
+                    path: ["receivedTime"],
+                    message: t`Вкажіть час: строк термінового запиту рахується в годинах.`,
+                });
             }
 
             if (!values.isAnonymous && values.applicantName === "") {
-                context.addIssue({ code: "custom", path: ["applicantName"], message: t`Вкажіть ім'я заявника або позначте, що звернення без підпису.` });
+                context.addIssue({
+                    code: "custom",
+                    path: ["applicantName"],
+                    message: t`Вкажіть ім'я заявника або позначте, що звернення без підпису.`,
+                });
             }
         });
 
-    const { register, control, handleSubmit, formState, getValues } = useForm({
+    const { register, control, handleSubmit, formState, getValues } = useForm<z.input<typeof schema>>({
         resolver: zodResolver(schema),
         defaultValues: {
             kind: "Statement",
@@ -365,10 +373,7 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
                 </div>
             </Card>
             {!isAnonymous && (
-                <Card
-                    title={t`Заявник`}
-                    subtitle={t`Ці дані побачать ті, хто працює зі зверненням, і відповідальний підрозділ.`}
-                >
+                <Card title={t`Заявник`} subtitle={t`Ці дані побачать ті, хто працює зі зверненням, і відповідальний підрозділ.`}>
                     <div className={styles.formGrid}>
                         <Field label={t`ПІБ заявника`} required error={errors.applicantName?.message} className={styles.full}>
                             {(ids) => (

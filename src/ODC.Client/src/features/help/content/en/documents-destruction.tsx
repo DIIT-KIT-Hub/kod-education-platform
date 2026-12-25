@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                Documents are destroyed only under an act. One person draws it up, and two others approve it: the expert and the head. None of
-                them can act for another.
+                Documents are destroyed only under an act. One person draws it up, and two others approve it: the expert and the head. None
+                of them can act for another.
             </p>
             <Table caption="Who does what" columns={["Person", "What they do", "Permission needed"]}>
                 <tr>
@@ -42,9 +42,9 @@ export function Content() {
 
             <h2>Approve or refuse an act</h2>
             <p>
-                The acts that wait for you are on the “Acts of destruction” page under the <Ui>Waiting for me</Ui> button. The cabinet sends no
-                separate notification. Open the act, look through every case, then approve the act or refuse it with a reason. To approve, you
-                may be asked for a code or a passkey.
+                The acts that wait for you are on the “Acts of destruction” page under the <Ui>Waiting for me</Ui> button. The cabinet sends
+                no separate notification. Open the act, look through every case, then approve the act or refuse it with a reason. To
+                approve, you may be asked for a code or a passkey.
             </p>
 
             <h2>Destroy the documents</h2>
@@ -59,19 +59,19 @@ export function Content() {
                 </li>
             </Steps>
             <Warning>
-                Destruction that has begun can't be stopped, and the documents can't be recovered in the cabinet. Older backups of the server
-                still hold them until those backups are deleted.
+                Destruction that has begun can't be stopped, and the documents can't be recovered in the cabinet. Older backups of the
+                server still hold them until those backups are deleted.
             </Warning>
             <p>
-                The act, the numbers and titles of the documents and the entries of the audit log remain. The page of a linked document names
-                the act.
+                The act, the numbers and titles of the documents and the entries of the audit log remain. The page of a linked document
+                names the act.
             </p>
 
             <h2>Forbid destruction</h2>
             <p>
                 If documents are needed for a dispute, an inspection or a request, open the case or the document and click{" "}
-                <Ui>Forbid destruction</Ui>. Enter the reason. A hold on one document protects the whole case. People with the “Destruction of documents”
-                permission place and lift holds.
+                <Ui>Forbid destruction</Ui>. Enter the reason. A hold on one document protects the whole case. People with the “Destruction
+                of documents” permission place and lift holds.
             </p>
 
             <h2>Why a case is not in the list</h2>

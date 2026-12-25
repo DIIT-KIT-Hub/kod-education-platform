@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                Fill in two lists before you start working with citizens' appeals. Topics are needed for the report, and non-working days for the
-                deadlines of information requests.
+                Fill in two lists before you start working with citizens' appeals. Topics are needed for the report, and non-working days
+                for the deadlines of information requests.
             </p>
 
             <h2>Add the topics</h2>

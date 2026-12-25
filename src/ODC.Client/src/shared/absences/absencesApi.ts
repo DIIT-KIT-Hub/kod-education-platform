@@ -33,9 +33,7 @@ export function substitutesQuery(memberId: string, term: string) {
     return queryOptions({
         queryKey: ["absences", memberId, "substitutes", term],
         queryFn: ({ signal }) =>
-            unwrap(
-                api.GET("/api/v1/members/{memberId}/absences/substitutes", { signal, params: { path: { memberId }, query: { term } } }),
-            ),
+            unwrap(api.GET("/api/v1/members/{memberId}/absences/substitutes", { signal, params: { path: { memberId }, query: { term } } })),
         enabled: term.length >= 2,
         staleTime: 60_000,
     });

@@ -53,7 +53,13 @@ function makeLine(changes: Partial<Schemas["ImportedFileDto"]> = {}): Schemas["I
 }
 
 /** A file the server refuses. */
-const refusedLine = makeLine({ file: 1, fileName: "plain.pdf", errorCode: "import_no_signatures", error: "У файлі немає підписів.", signatures: [] });
+const refusedLine = makeLine({
+    file: 1,
+    fileName: "plain.pdf",
+    errorCode: "import_no_signatures",
+    error: "У файлі немає підписів.",
+    signatures: [],
+});
 
 /**
  * Renders the page and adds files.
@@ -97,7 +103,9 @@ describe("ImportDocumentsPage", () => {
             files: [makeLine({ fileName: "act.docx.p7s", original: 1 })],
         });
         const { user } = await renderWith("act.docx", "act.docx.p7s");
-        expect(within(screen.getByRole("list", { name: "Документи для імпорту" })).getAllByRole("button", { name: /Прибрати файл/ })).toHaveLength(1);
+        expect(
+            within(screen.getByRole("list", { name: "Документи для імпорту" })).getAllByRole("button", { name: /Прибрати файл/ }),
+        ).toHaveLength(1);
         expect(await optionsOf(user, "Оригінал")).toContain("act.docx");
 
         await user.click(screen.getByRole("button", { name: "Перевірити файли" }));
@@ -118,7 +126,12 @@ describe("ImportDocumentsPage", () => {
             const commit = (request.body as FormData).get("commit") === "true";
             return Response.json(
                 commit
-                    ? { isCommitted: true, accepted: 1, refused: 0, files: [makeLine({ documentId: "doc-9", registrationNumber: "2026/000009" })] }
+                    ? {
+                          isCommitted: true,
+                          accepted: 1,
+                          refused: 0,
+                          files: [makeLine({ documentId: "doc-9", registrationNumber: "2026/000009" })],
+                      }
                     : { isCommitted: false, accepted: 1, refused: 1, files: [makeLine(), refusedLine] },
             );
         });

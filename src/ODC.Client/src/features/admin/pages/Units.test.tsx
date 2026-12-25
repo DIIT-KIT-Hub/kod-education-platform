@@ -162,7 +162,13 @@ describe("UnitEditorPage", () => {
 
     it("keeps the state register's code of an organization and refuses a mistyped one", async () => {
         const updated = mockApi("put", "/api/v1/organization-units/{id}");
-        const page = renderExisting(makeUnitDetails({ typeId: ids.organizationType, parentId: null, edrpou: "00032112" }));
+        const page = renderExisting(
+            makeUnitDetails({
+                type: { id: ids.organizationType, name: "Заклад", icon: "landmark", isOrganization: true },
+                parentId: null,
+                edrpou: "00032112",
+            }),
+        );
 
         const code = await screen.findByRole("textbox", { name: /Код ЄДРПОУ/ });
         expect(code).toHaveValue("00032112");

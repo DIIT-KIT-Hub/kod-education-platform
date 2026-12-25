@@ -107,14 +107,24 @@ export function CloseContractDialog({ documentId, closure, shownChangedAt, from,
                     error={checked && missingReason ? t`Вкажіть причину розірвання.` : undefined}
                 >
                     {(ids) => (
-                        <Textarea {...ids} maxLength={contractLimits.reason} value={text} onChange={(event) => setText(event.target.value)} />
+                        <Textarea
+                            {...ids}
+                            maxLength={contractLimits.reason}
+                            value={text}
+                            onChange={(event) => setText(event.target.value)}
+                        />
                     )}
                 </Field>
                 <DialogActions>
                     <Button variant="secondary" disabled={saving} onClick={onClose}>
                         {t`Скасувати`}
                     </Button>
-                    <Button type="submit" variant={terminates ? "danger" : "primary"} icon={terminates ? CircleX : CircleCheck} busy={saving}>
+                    <Button
+                        type="submit"
+                        variant={terminates ? "danger" : "primary"}
+                        icon={terminates ? CircleX : CircleCheck}
+                        busy={saving}
+                    >
                         {terminates ? t`Розірвано` : t`Виконано`}
                     </Button>
                 </DialogActions>

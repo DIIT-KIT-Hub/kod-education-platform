@@ -111,7 +111,7 @@ export function caseInventoryQuery(id: string, page: number, pageSize: number) {
     return queryOptions({
         queryKey: caseFileKeys.inventory(id, page, pageSize),
         queryFn: ({ signal }) =>
-            unwrap(api.GET("/api/v1/case-files/{id}/inventory", { signal, params: { path: { id }, query: { Page: page, PageSize: pageSize } } })),
+            unwrap(api.GET("/api/v1/case-files/{id}/inventory", { signal, params: { path: { id }, query: { page, pageSize } } })),
         placeholderData: (previous) => previous,
     });
 }

@@ -191,7 +191,11 @@ describe("a route for recipients in the EU", () => {
     it("takes PAdES and ASiC-E alone, whatever the route had", () => {
         expect(routeFormats(true, "XAdES", true)).toEqual(["PAdES", "AsicE"]);
         expect(routeFormats(false, "CAdES", true)).toEqual(["AsicE"]);
-        expect([defaultRouteFormat(true, true), defaultRouteFormat(false, true), defaultRouteFormat(false)]).toEqual(["PAdES", "AsicE", "CAdES"]);
+        expect([defaultRouteFormat(true, true), defaultRouteFormat(false, true), defaultRouteFormat(false)]).toEqual([
+            "PAdES",
+            "AsicE",
+            "CAdES",
+        ]);
     });
 
     it("takes only the levels with the data for long-term validation", () => {

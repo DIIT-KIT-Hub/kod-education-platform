@@ -83,7 +83,10 @@ export function DocumentsOverviewPage() {
                     <Card title={t`Чекають найдовше`} subtitle={t`До десяти документів, які найдовше стоять на своєму етапі.`}>
                         <LongestWaiting items={overview.data.longestWaiting} />
                     </Card>
-                    <Card title={t`Прострочені документи за людьми`} subtitle={t`До десяти людей, на яких чекає найбільше прострочених документів.`}>
+                    <Card
+                        title={t`Прострочені документи за людьми`}
+                        subtitle={t`До десяти людей, на яких чекає найбільше прострочених документів.`}
+                    >
                         <MostOverdue items={overview.data.mostOverdue} />
                     </Card>
                     <SearchIndexPanel />

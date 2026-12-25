@@ -23,8 +23,8 @@ export function Content() {
                 <tr>
                     <th scope="row">Document file</th>
                     <td>
-                        The original without signatures and the “Document with all signatures”. You can read a PDF, an image or a text
-                        right here in the cabinet.
+                        The original without signatures and the “Document with all signatures”. You can read a PDF, an image or a text right
+                        here in the cabinet.
                     </td>
                 </tr>
                 <tr>

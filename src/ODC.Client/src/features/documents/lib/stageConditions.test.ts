@@ -146,7 +146,10 @@ describe("the words", () => {
             "Сума договору = 2 500,5",
         );
         expect(
-            describeCondition(makeCondition({ field: "$unit", operator: "In", values: ["1", "2"], names: ["Бухгалтерія", "Склад"] }), translate),
+            describeCondition(
+                makeCondition({ field: "$unit", operator: "In", values: ["1", "2"], names: ["Бухгалтерія", "Склад"] }),
+                translate,
+            ),
         ).toBe("Підрозділ — одне з: Бухгалтерія, Склад");
         // A choice may look like a number and stays as it was written.
         expect(describeCondition(makeCondition({ label: "Рік", operator: "Equal", values: ["2026"] }), translate)).toBe("Рік = 2026");

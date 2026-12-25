@@ -29,7 +29,10 @@ export interface ResolutionReasonDialogProps extends ResolutionChangeProps {
 export function ResolutionReasonDialog({ resolution, returned, open, onClose }: ResolutionReasonDialogProps) {
     const { t } = useLingui();
     const run = useResolutionChange();
-    const text = z.string().trim().max(maxReasonLength, t`Причина не може бути довшою за ${maxReasonLength} символів.`);
+    const text = z
+        .string()
+        .trim()
+        .max(maxReasonLength, t`Причина не може бути довшою за ${maxReasonLength} символів.`);
     const schema = z.object({ reason: returned ? text.min(1, t`Вкажіть, що потрібно доробити.`) : text });
     const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(schema), defaultValues: { reason: "" } });
     const name = returned?.fullName ?? "";

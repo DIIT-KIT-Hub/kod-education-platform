@@ -85,12 +85,7 @@ export function TopicDialog({ topic, open, onClose }: TopicDialogProps) {
     }
 
     return (
-        <Dialog
-            open={open}
-            onClose={onClose}
-            locked={formState.isSubmitting}
-            title={topic ? t`Редагування тематики` : t`Нова тематика`}
-        >
+        <Dialog open={open} onClose={onClose} locked={formState.isSubmitting} title={topic ? t`Редагування тематики` : t`Нова тематика`}>
             <form className={layout.stack} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <Field label={t`Назва`} required error={formState.errors.name?.message}>
                     {(ids) => <TextInput {...ids} {...register("name")} maxLength={maxName} autoComplete="off" />}

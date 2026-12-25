@@ -14,10 +14,12 @@ export interface SearchInputProps {
     readonly value: string;
     /** Called with the trimmed text a moment after the user stops typing, and at once on Enter. */
     readonly onSearch: (value: string) => void;
-    /** The placeholder, also the accessible name. */
+    /** The placeholder, also the accessible name unless a label names the field (`labelled`). */
     readonly placeholder: string;
     /** The input id (a label may point to it). */
     readonly id?: string;
+    /** Whether the label that points to `id` names the field: several searches of one page then differ by their labels. */
+    readonly labelled?: boolean;
     /** Focuses the field when it appears. */
     readonly autoFocus?: boolean;
 }
@@ -31,7 +33,7 @@ const pause = 350;
  * @param props The props.
  * @returns The field.
  */
-export function SearchInput({ value, onSearch, placeholder, id, autoFocus }: SearchInputProps) {
+export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFocus }: SearchInputProps) {
     const { t } = useLingui();
     const input = useRef<HTMLInputElement>(null);
     const [text, setText] = useState(value);
@@ -94,7 +96,7 @@ export function SearchInput({ value, onSearch, placeholder, id, autoFocus }: Sea
                 className={styles.input}
                 value={text}
                 placeholder={placeholder}
-                aria-label={placeholder}
+                aria-label={labelled ? undefined : placeholder}
                 autoComplete="off"
                 autoFocus={autoFocus}
                 onChange={(event) => setText(event.target.value)}

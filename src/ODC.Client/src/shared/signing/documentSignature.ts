@@ -79,9 +79,7 @@ export class SigningTurn {
         }
 
         this.documentId = null;
-        void api
-            .DELETE("/api/v1/documents/{id}/signing-session", { params: { path: { id } }, keepalive: true })
-            .catch(() => undefined);
+        void api.DELETE("/api/v1/documents/{id}/signing-session", { params: { path: { id } }, keepalive: true }).catch(() => undefined);
     }
 }
 
@@ -267,9 +265,7 @@ async function readDocument(url: string, registered: string): Promise<ArrayBuffe
 
     if ((await sha256(buffer)) !== registered.toLowerCase()) {
         throw new DocumentNotSigned(
-            i18n._(
-                msg`Контрольна сума файлу не збігається із зареєстрованою, тому підписати його не можна. Повідомте адміністратора.`,
-            ),
+            i18n._(msg`Контрольна сума файлу не збігається із зареєстрованою, тому підписати його не можна. Повідомте адміністратора.`),
         );
     }
 

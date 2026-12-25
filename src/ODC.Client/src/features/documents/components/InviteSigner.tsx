@@ -175,7 +175,14 @@ function InviteForm({ taken, onClose, onAdd }: InviteFormProps) {
                 error={errors.email?.message}
             >
                 {(ids) => (
-                    <TextInput {...ids} {...register("email")} type="email" inputMode="email" maxLength={maxEmailLength} autoComplete="off" />
+                    <TextInput
+                        {...ids}
+                        {...register("email")}
+                        type="email"
+                        inputMode="email"
+                        maxLength={maxEmailLength}
+                        autoComplete="off"
+                    />
                 )}
             </Field>
             <Field label={t`РНОКПП`} hint={t`Має збігатися з номером у сертифікаті ключа.`} error={errors.taxNumber?.message}>

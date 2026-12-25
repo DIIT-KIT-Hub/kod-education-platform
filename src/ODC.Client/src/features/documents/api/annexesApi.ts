@@ -19,8 +19,7 @@ export const maxAnnexTitle = 300;
 export function annexesQuery(documentId: string) {
     return queryOptions({
         queryKey: ["documents", "annexes", documentId] as const,
-        queryFn: ({ signal }) =>
-            unwrap(api.GET("/api/v1/documents/{id}/annexes", { signal, params: { path: { id: documentId } } })),
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/{id}/annexes", { signal, params: { path: { id: documentId } } })),
     });
 }
 

@@ -165,7 +165,12 @@ function CaseView({ caseFile }: CaseProps) {
                                 </Button>
                             )}
                             {kept && (
-                                <Button icon={Download} busy={running === "download"} disabled={running !== null} onClick={() => void download()}>
+                                <Button
+                                    icon={Download}
+                                    busy={running === "download"}
+                                    disabled={running !== null}
+                                    onClick={() => void download()}
+                                >
                                     {t`Завантажити архівний пакет`}
                                 </Button>
                             )}

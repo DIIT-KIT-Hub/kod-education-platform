@@ -9,7 +9,8 @@ export function Content() {
         <>
             <p>
                 A counterparty is an organization or a person a document concerns: a party to a contract, the sender of a letter, a
-                customer. The whole organization shares one directory, kept by <Ref to="documents-counterparties-directory">the staff in charge</Ref>.
+                customer. The whole organization shares one directory, kept by{" "}
+                <Ref to="documents-counterparties-directory">the staff in charge</Ref>.
             </p>
 
             <h2>Name a counterparty in a document</h2>

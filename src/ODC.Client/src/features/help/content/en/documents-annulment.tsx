@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                A signed document can't be changed or deleted. If it is no longer needed or has a mistake, its parties can annul it together.
-                To do so they sign a separate document, the act of annulment.
+                A signed document can't be changed or deleted. If it is no longer needed or has a mistake, its parties can annul it
+                together. To do so they sign a separate document, the act of annulment.
             </p>
 
             <h2>Start the annulment</h2>
@@ -24,8 +24,8 @@ export function Content() {
                 </li>
             </Steps>
             <p>
-                The cabinet draws up the act itself: it holds the details of the document, the checksum of its file, the list of signatures and
-                the reason. Everyone gets the act at the same time. A person who signed the document{" "}
+                The cabinet draws up the act itself: it holds the details of the document, the checksum of its file, the list of signatures
+                and the reason. Everyone gets the act at the same time. A person who signed the document{" "}
                 <Ref to="documents-external">without an account</Ref> gets an e-mail with a code.
             </p>
 
@@ -35,18 +35,18 @@ export function Content() {
                 <li>If the document was only approved: everyone who approved it. They approve the act without a key.</li>
             </ul>
             <p>
-                Those who only acknowledged the document or got a copy aren't asked. If one of the parties no longer works in the organization,
-                the annulment can't be started: the cabinet names that person.
+                Those who only acknowledged the document or got a copy aren't asked. If one of the parties no longer works in the
+                organization, the annulment can't be started: the cabinet names that person.
             </p>
 
             <h2>While the parties are deciding</h2>
             <p>
-                The document stays in force. Its page shows how many parties have agreed and links to the act. The document can't be moved to
-                the archive during this time.
+                The document stays in force. Its page shows how many parties have agreed and links to the act. The document can't be moved
+                to the archive during this time.
             </p>
             <p>
-                A party that doesn't agree declines to sign the act and gives a reason. Whoever started the annulment can
-                withdraw the act until everyone has agreed. In both cases the document stays in force, and the annulment can be started again.
+                A party that doesn't agree declines to sign the act and gives a reason. Whoever started the annulment can withdraw the act
+                until everyone has agreed. In both cases the document stays in force, and the annulment can be started again.
             </p>
 
             <h2>When everyone has agreed</h2>

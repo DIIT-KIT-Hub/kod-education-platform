@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                <Ui>Citizens' appeals</Ui> is where letters from people to the organization are registered. Don't confuse them with requests to
-                the cabinet's support: those live in <Ui>Support</Ui>.
+                <Ui>Citizens' appeals</Ui> is where letters from people to the organization are registered. Don't confuse them with requests
+                to the cabinet's support: those live in <Ui>Support</Ui>.
             </p>
 
             <h2>Register an appeal</h2>
@@ -73,14 +73,14 @@ export function Content() {
             </Steps>
             <p>If you answered in person, close the appeal without a document. Enter the day and how you answered.</p>
             <p>
-                If the matter belongs to another body, send it a letter and press <Ui>Forward to the proper body</Ui>. You have five days from
-                the receipt.
+                If the matter belongs to another body, send it a letter and press <Ui>Forward to the proper body</Ui>. You have five days
+                from the receipt.
             </p>
 
             <h2>Who sees the applicant</h2>
             <p>
-                The assignee, the registrar and the responsible unit see the name, the contacts and the content. Other people with access to the
-                section see the subject, the state and the deadline.
+                The assignee, the registrar and the responsible unit see the name, the contacts and the content. Other people with access to
+                the section see the subject, the state and the deadline.
             </p>
             <p>
                 Once an appeal is closed, you can press <Ui>Erase personal data</Ui> and confirm it with a code. The cabinet also does it by
@@ -89,8 +89,8 @@ export function Content() {
 
             <h2>Make a report</h2>
             <p>
-                Press <Ui>Report</Ui>, choose a period and save the table with <Ui>Export XLSX</Ui> or <Ui>Export CSV</Ui>. It doesn't replace
-                the state statistical form.
+                Press <Ui>Report</Ui>, choose a period and save the table with <Ui>Export XLSX</Ui> or <Ui>Export CSV</Ui>. It doesn't
+                replace the state statistical form.
             </p>
 
             <Related topics={["admin-appeals", "documents-registration", "notifications-kinds"]} />

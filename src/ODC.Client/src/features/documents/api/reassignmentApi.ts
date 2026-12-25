@@ -18,8 +18,7 @@ export const maxReassigned = 500;
 export function reassignmentPeopleQuery(term: string, awaited: boolean) {
     return queryOptions({
         queryKey: [...reassignmentKey, "people", term, awaited],
-        queryFn: ({ signal }) =>
-            unwrap(api.GET("/api/v1/document-reassignments/people", { signal, params: { query: { term, awaited } } })),
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/document-reassignments/people", { signal, params: { query: { term, awaited } } })),
         enabled: term.length >= 2,
         staleTime: 60_000,
     });

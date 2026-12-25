@@ -160,9 +160,7 @@ export function AddLinkDialog({ documentId, open, onClose }: AddLinkDialogProps)
                         ))}
                     </ul>
                 )}
-                {searching && found.data && (
-                    <Pager page={page} pageSize={pageSize} totalCount={found.data.totalCount} onPage={setPage} />
-                )}
+                {searching && found.data && <Pager page={page} pageSize={pageSize} totalCount={found.data.totalCount} onPage={setPage} />}
             </div>
         </Dialog>
     );

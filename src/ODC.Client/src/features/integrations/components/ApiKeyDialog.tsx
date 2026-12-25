@@ -87,9 +87,13 @@ function ApiKeyForm({ options, onClose, onCreated }: Omit<ApiKeyDialogProps, "op
         scopes: z
             .array(z.string())
             .min(1, t`Оберіть хоча б один дозвіл.`)
-            .refine((scopes) => scopes.includes(viewDocuments) || !scopes.some((scope) => scope.startsWith("documents.") || scope === readThroughMcp), {
-                error: t`Дозволи на документи й читання через MCP працюють лише разом із переглядом документів. Додайте його.`,
-            }),
+            .refine(
+                (scopes) =>
+                    scopes.includes(viewDocuments) || !scopes.some((scope) => scope.startsWith("documents.") || scope === readThroughMcp),
+                {
+                    error: t`Дозволи на документи й читання через MCP працюють лише разом із переглядом документів. Додайте його.`,
+                },
+            ),
         lifetimeDays: z.number(),
     });
     const { register, control, handleSubmit, formState } = useForm({

@@ -41,13 +41,7 @@ export function SeveralSigningDialog({ open, items, fixed = false, seal = false,
     const [busy, setBusy] = useState(false);
     const title = fixed ? t`Підписання документа з додатками` : t`Підписання кількох документів`;
     return (
-        <Dialog
-            open={open}
-            wide
-            locked={busy}
-            onClose={onClose}
-            title={seal ? t`Печатка на документі з додатками` : title}
-        >
+        <Dialog open={open} wide locked={busy} onClose={onClose} title={seal ? t`Печатка на документі з додатками` : title}>
             {open &&
                 (items.some((item) => item.annexCount > 0) ? (
                     <WithAnnexes chosen={items} fixed={fixed} seal={seal} onBusyChange={setBusy} onDone={onDone} onClose={onClose} />
@@ -106,7 +100,9 @@ function WithAnnexes({ chosen, ...signing }: WithAnnexesProps) {
     }
 
     if (list.data.length === 0) {
-        return <p>{signing.seal ? t`Документ і його додатки вже не очікують на печатку.` : t`Ці документи вже не очікують на Ваш підпис.`}</p>;
+        return (
+            <p>{signing.seal ? t`Документ і його додатки вже не очікують на печатку.` : t`Ці документи вже не очікують на Ваш підпис.`}</p>
+        );
     }
 
     return (

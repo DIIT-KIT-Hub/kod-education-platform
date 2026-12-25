@@ -20,7 +20,9 @@ function renderAppeal(appeal: Schemas["AppealDto"]) {
 
 describe("AppealPage", () => {
     it("shows the facts, the applicant, the documents and the history", async () => {
-        renderAppeal(makeAppeal({ answer: makeAppealDocument(), files: [makeAppealDocument({ id: "document-2", title: null, canOpen: false })] }));
+        renderAppeal(
+            makeAppeal({ answer: makeAppealDocument(), files: [makeAppealDocument({ id: "document-2", title: null, canOpen: false })] }),
+        );
 
         expect(await screen.findByRole("heading", { level: 1, name: "Ремонт тротуару" })).toBeInTheDocument();
         expect(screen.getAllByText("ЗА-2026/5").length).toBeGreaterThan(0);
@@ -105,7 +107,9 @@ describe("AppealPage", () => {
 
     it("reads the appeal again when somebody else changed it", async () => {
         mockApi("post", "/api/v1/appeals/{id}/reopening", () => problem(409, "concurrency", "Звернення змінили. Перегляньте його знову."));
-        const { user, calls } = renderAppeal(makeAppeal({ state: "Closed", outcome: "Satisfied", rights: { ...noAppealRights, canReopen: true } }));
+        const { user, calls } = renderAppeal(
+            makeAppeal({ state: "Closed", outcome: "Satisfied", rights: { ...noAppealRights, canReopen: true } }),
+        );
         await user.click(await screen.findByRole("button", { name: "Повернути до роботи" }));
         const dialog = within(await screen.findByRole("dialog"));
         await user.type(dialog.getByLabelText(/Причина/), "Нові обставини");

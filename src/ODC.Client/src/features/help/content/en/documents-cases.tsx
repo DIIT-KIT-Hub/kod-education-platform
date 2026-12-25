@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                A case gathers the completed documents of one matter and sets how long they are kept. The list of an organization's cases for
-                a year is called the nomenclature. A records clerk or the head of the organization keeps it.
+                A case gathers the completed documents of one matter and sets how long they are kept. The list of an organization's cases
+                for a year is called the nomenclature. A records clerk or the head of the organization keeps it.
             </p>
 
             <h2>Draw up the nomenclature</h2>
@@ -24,8 +24,8 @@ export function Content() {
                 </li>
             </Steps>
             <p>
-                Next year, there's no need to enter everything again. The <Ui>Copy to the next year</Ui> button copies the open cases that you
-                keep. The documents stay in their cases.
+                Next year, there's no need to enter everything again. The <Ui>Copy to the next year</Ui> button copies the open cases that
+                you keep. The documents stay in their cases.
             </p>
 
             <h2>Put a document into a case</h2>
@@ -46,15 +46,15 @@ export function Content() {
 
             <h2>Close a case</h2>
             <p>
-                When the year is over, open the case and click <Ui>Close the case</Ui>. The retention period is counted from 1 January of the
-                next year.
+                When the year is over, open the case and click <Ui>Close the case</Ui>. The retention period is counted from 1 January of
+                the next year.
             </p>
             <Warning>A closed case can't be opened again, and its documents can't be moved.</Warning>
 
             <h2>Transfer a case to the archive</h2>
             <p>
-                In a closed case, click <Ui>Download the archive package</Ui>. It holds the inventory, the files and the signatures of all the
-                documents. After the handover, click <Ui>Transferred to the archive</Ui>.
+                In a closed case, click <Ui>Download the archive package</Ui>. It holds the inventory, the files and the signatures of all
+                the documents. After the handover, click <Ui>Transferred to the archive</Ui>.
             </p>
             <Note>A transferred case can't be added to an act of destruction. Its documents stay in the cabinet.</Note>
 

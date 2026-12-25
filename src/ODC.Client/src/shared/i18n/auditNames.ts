@@ -368,7 +368,6 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     Name: msg({ message: "Назва", context: "audit-field" }),
     NewsArticleId: msg({ message: "Новина із зображенням", context: "audit-field" }),
     Note: msg({ message: "Примітка", context: "audit-field" }),
-    Notes: msg({ message: "Нотатки", context: "audit-field" }),
     NoticeDays: msg({ message: "За скільки днів повідомити", context: "audit-field" }),
     NoticeOn: msg({ message: "Останній день повідомлення", context: "audit-field" }),
     Number: msg({ message: "Номер", context: "audit-field" }),

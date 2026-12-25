@@ -238,7 +238,9 @@ function ActView({ act }: ActProps) {
                 onClose={() => setDialog(null)}
                 onConfirm={refuse}
             />
-            {act.canExecute && <ExecuteActDialog act={act} open={dialog === "execute"} onClose={() => setDialog(null)} onExecute={execute} />}
+            {act.canExecute && (
+                <ExecuteActDialog act={act} open={dialog === "execute"} onClose={() => setDialog(null)} onExecute={execute} />
+            )}
         </>
     );
 }

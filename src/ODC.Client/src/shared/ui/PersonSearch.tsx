@@ -48,7 +48,9 @@ export function PersonSearch({ label, hint, error, required, term, onTerm, found
     return (
         <div ref={ref} className={styles.search}>
             <Field label={label} hint={hint} error={error} required={required === true}>
-                {(ids) => <SearchInput id={ids.id} value={term} placeholder={t`Прізвище, ім'я або електронна пошта`} onSearch={onTerm} />}
+                {(ids) => (
+                    <SearchInput id={ids.id} labelled value={term} placeholder={t`Прізвище, ім'я або електронна пошта`} onSearch={onTerm} />
+                )}
             </Field>
             {person && !typed && (
                 <div className={styles.chosen}>

@@ -100,7 +100,8 @@ export function LongTermPage() {
                   {
                       key: "failure",
                       title: t`Що сталося`,
-                      render: (item: IntegrityItemDto) => item.failure && <Badge tone="danger">{t(integrityFailureNames[item.failure])}</Badge>,
+                      render: (item: IntegrityItemDto) =>
+                          item.failure && <Badge tone="danger">{t(integrityFailureNames[item.failure])}</Badge>,
                   },
                   { key: "failed", title: t`Виявлено`, nowrap: true, render: (item: IntegrityItemDto) => formatDay(item.failedAt) },
                   {
@@ -131,7 +132,12 @@ export function LongTermPage() {
                       nowrap: true,
                       render: (item: IntegrityItemDto) => formatDay(item.verifiableUntil),
                   },
-                  { key: "checked", title: t`Файли перевірено`, nowrap: true, render: (item: IntegrityItemDto) => formatDay(item.checkedAt) },
+                  {
+                      key: "checked",
+                      title: t`Файли перевірено`,
+                      nowrap: true,
+                      render: (item: IntegrityItemDto) => formatDay(item.checkedAt),
+                  },
               ]),
     ];
 
@@ -172,7 +178,9 @@ export function LongTermPage() {
                     </Alert>
                 )}
                 {report.data?.isEnabled && (
-                    <p className={layout.muted}>{t`Кабінет перечитує кожен файл справ приблизно раз на ${days} днів і порівнює його з контрольною сумою.`}</p>
+                    <p
+                        className={layout.muted}
+                    >{t`Кабінет перечитує кожен файл справ приблизно раз на ${days} днів і порівнює його з контрольною сумою.`}</p>
                 )}
                 {!damaged && (
                     <p className={layout.muted}>

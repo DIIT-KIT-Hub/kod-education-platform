@@ -99,8 +99,11 @@ describe("ContractsPage", () => {
         await waitFor(() => expect(calls.at(-1)?.query.get("Currency")).toBe("EUR"));
 
         await user.click(screen.getByRole("button", { name: "Прибрати фільтр «Валюта: EUR»" }));
-        await waitFor(() => expect(calls.at(-1)?.query.has("Currency")).toBe(false));
-        expect(calls.at(-1)?.query.get("EndsWithin")).toBe("30");
+        // The list without the currency was read a moment ago and comes from the cache: the filters in sight tell it.
+        await waitFor(() => expect(screen.queryByRole("button", { name: "Прибрати фільтр «Валюта: EUR»" })).not.toBeInTheDocument());
+        expect(screen.getByRole("button", { name: /^Прибрати фільтр «Сума від/ })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Більше фільтрів (1)" })).toBeInTheDocument();
+        expect(calls.every((call) => call.query.get("EndsWithin") === "30" || !call.query.has("AmountFrom"))).toBe(true);
     });
 
     it("finds a counterparty only for whoever reads their directory", async () => {

@@ -56,9 +56,7 @@ export function RecipientsField({ value, onChange, disabled }: RecipientsFieldPr
                         : t`Щонайменше два символи назви підрозділу, посади, групи або імені працівника.`
                 }
             >
-                {(ids) => (
-                    <SearchInput id={ids.id} value={term} placeholder={t`Підрозділ, посада, група або людина`} onSearch={setTerm} />
-                )}
+                {(ids) => <SearchInput id={ids.id} value={term} placeholder={t`Підрозділ, посада, група або людина`} onSearch={setTerm} />}
             </Field>
             {searching && found?.length === 0 && (
                 <p className={picker.noResults} role="status">

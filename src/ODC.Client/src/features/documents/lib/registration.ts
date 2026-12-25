@@ -98,7 +98,7 @@ export const noFacts: FactsDraft = {
  */
 export function factsOf(registration: RegistrationDetailsDto): FactsDraft {
     return {
-        correspondentId: registration.correspondentId,
+        correspondentId: registration.correspondentId ?? null,
         correspondentName: registration.correspondentName ?? "",
         correspondentNumber: registration.correspondentNumber ?? "",
         correspondentDate: registration.correspondentDate ?? "",

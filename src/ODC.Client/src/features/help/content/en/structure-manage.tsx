@@ -50,8 +50,8 @@ export function Content() {
                 <tr>
                     <th scope="row">EDRPOU code</th>
                     <td>
-                        Only organizations have it. The electronic seal can't be applied without it: the cabinet compares it with the code in
-                        the seal's certificate. For a new top-level organization, enter it after the organization is created.
+                        Only organizations have it. The electronic seal can't be applied without it: the cabinet compares it with the code
+                        in the seal's certificate. For a new top-level organization, enter it after the organization is created.
                     </td>
                 </tr>
                 <tr>

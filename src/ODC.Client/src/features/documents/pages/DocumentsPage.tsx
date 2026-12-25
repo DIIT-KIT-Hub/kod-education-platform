@@ -2,7 +2,21 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Award, BookOpenCheck, FileInput, FilePlus, FileText, FolderInput, Route, Search, Signature, Stamp, X, type LucideIcon } from "lucide-react";
+import {
+    ArrowRight,
+    Award,
+    BookOpenCheck,
+    FileInput,
+    FilePlus,
+    FileText,
+    FolderInput,
+    Route,
+    Search,
+    Signature,
+    Stamp,
+    X,
+    type LucideIcon,
+} from "lucide-react";
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { isElsewhere } from "@/shared/api/organization";
 import type { DocumentListItemDto, DocumentOrigin, DocumentScope, DocumentStatus, ParticipantRole } from "@/shared/api/schema";
@@ -413,10 +427,7 @@ export function DocumentsPage() {
                     aria-label={t`Вид документа`}
                     value={filters.typeId ?? ""}
                     onChange={(value) => filter("type", value)}
-                    options={[
-                        { value: "", label: t`Усі види` },
-                        ...types.map((type) => ({ value: type.id, label: type.name })),
-                    ]}
+                    options={[{ value: "", label: t`Усі види` }, ...types.map((type) => ({ value: type.id, label: type.name }))]}
                 />
                 {scope === "SignedByMe" && (
                     <Select

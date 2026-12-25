@@ -137,7 +137,9 @@ export function DocumentLinks({ documentId }: { readonly documentId: string }) {
                                     </span>
                                     <span>{link.title}</span>
                                     <span className={[layout.textSm, layout.muted].join(" ")}>{t`№ ${registrationNumber}`}</span>
-                                    <span className={[layout.textSm, layout.muted].join(" ")}>{t`Знищено за актом ${actName}, ${day}`}</span>
+                                    <span
+                                        className={[layout.textSm, layout.muted].join(" ")}
+                                    >{t`Знищено за актом ${actName}, ${day}`}</span>
                                 </span>
                             </li>
                         );

@@ -343,8 +343,12 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
      * @param seal Whether the seal of the organization is put instead of the person's signature.
      */
     function openSigning(seal: boolean): void {
-        setSealing(seal);
-        setSigningRound((value) => value + 1);
+        if (seal !== sealing) {
+            // A wizard that was shown for the other kind of key starts anew: it keeps nothing of that step.
+            setSealing(seal);
+            setSigningRound((value) => value + 1);
+        }
+
         setSigning(true);
     }
 

@@ -38,7 +38,10 @@ describe("the chosen documents", () => {
 
     it("drops a document that was sent again or asks for nothing now, and keeps one of another page", () => {
         const chosen = [makeAwaitingRow("a"), makeAwaitingRow("b"), makeAwaitingRow("c")];
-        const rows = [makeAwaitingRow("a", { submittedAt: "2026-11-05T08:00:00Z" }), makeAwaitingRow("b", { canAct: false, awaitedRole: null })];
+        const rows = [
+            makeAwaitingRow("a", { submittedAt: "2026-11-05T08:00:00Z" }),
+            makeAwaitingRow("b", { canAct: false, awaitedRole: null }),
+        ];
 
         expect(stillChosen(chosen, rows).map((item) => item.id)).toEqual(["c"]);
     });

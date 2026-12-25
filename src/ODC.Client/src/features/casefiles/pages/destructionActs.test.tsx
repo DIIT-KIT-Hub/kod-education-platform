@@ -141,10 +141,13 @@ describe("DestructionActPage", () => {
     it("reads the act again when it has changed meanwhile", async () => {
         mockApi("post", "/api/v1/destruction-acts/{id}/cancellation", () => problem(409, "destruction_act_changed", "Акт уже змінено."));
         const { user } = renderAct(makeAct());
+        const cancel = await screen.findByRole("button", { name: "Скасувати акт" });
+        // Somebody refused the act after the page had read it.
         const calls = mockApi("get", "/api/v1/destruction-acts/{id}", makeAct({ state: "Refused", canCancel: false }));
 
-        await user.click(await screen.findByRole("button", { name: "Скасувати акт" }));
-        await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Скасувати акт" }));
+        await user.click(cancel);
+        const question = (await screen.findByRole("heading", { name: /^Скасувати акт .+\?$/ })).closest("dialog") as HTMLElement;
+        await user.click(within(question).getByRole("button", { name: "Скасувати акт" }));
 
         expect(await screen.findByText("Акт уже змінено.")).toBeInTheDocument();
         await waitFor(() => expect(calls.length).toBeGreaterThan(0));

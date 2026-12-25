@@ -21,7 +21,13 @@ function pairsOf(items: readonly ImportItem[]): (string | null)[][] {
 
 describe("importFiles", () => {
     it("pairs a signature with the file it is named after", () => {
-        const items = pairFiles([named("contract.pdf"), named("Contract.PDF.p7s"), named("act.asice"), named("letter.docx"), named("letter.p7s")]);
+        const items = pairFiles([
+            named("contract.pdf"),
+            named("Contract.PDF.p7s"),
+            named("act.asice"),
+            named("letter.docx"),
+            named("letter.p7s"),
+        ]);
 
         expect(pairsOf(items)).toEqual([
             ["Contract.PDF.p7s", "contract.pdf"],

@@ -88,10 +88,11 @@ describe("RegisterFilters", () => {
     });
 
     it("filters by a counterparty and names it in the chip", async () => {
+        // The handlers are matched newest first: the fixed address is registered after the one with a parameter.
+        mockApi("get", "/api/v1/counterparties/{id}", { id: "cp-2", name: "ФОП Коваль" });
         mockApi("get", "/api/v1/counterparties/options", [
             { id: "cp-1", kind: "LegalEntity", name: "ТОВ «Приклад»", shortName: null, code: "12345678" },
         ]);
-        mockApi("get", "/api/v1/counterparties/{id}", { id: "cp-2", name: "ФОП Коваль" });
         const { user, onFilter } = renderFilters({ counterpartyId: "cp-2" });
         await user.click(await screen.findByRole("button", { name: "Прибрати фільтр: Контрагент: ФОП Коваль" }));
         expect(onFilter).toHaveBeenCalledWith("counterparty", "");

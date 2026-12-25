@@ -128,9 +128,7 @@ export function SelectionBar({ rows, selection }: SelectionBarProps) {
                 </div>
             )}
             {opened?.role === "Sign" && dialog && <SeveralSigningDialog key={opened.round} {...dialog} />}
-            {opened && opened.role !== "Sign" && dialog && (
-                <SeveralDecisionsDialog key={opened.round} role={opened.role} {...dialog} />
-            )}
+            {opened && opened.role !== "Sign" && dialog && <SeveralDecisionsDialog key={opened.round} role={opened.role} {...dialog} />}
         </>
     );
 }

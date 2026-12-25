@@ -104,7 +104,11 @@ export function DestructionActEditorPage() {
                 ]}
             />
             <div className={layout.stackLg}>
-                <StepProgress label={t`Кроки складання акта`} steps={[t`Вибір справ`, t`Перевірка`, t`Погодження`]} current={isReview ? 1 : 0} />
+                <StepProgress
+                    label={t`Кроки складання акта`}
+                    steps={[t`Вибір справ`, t`Перевірка`, t`Погодження`]}
+                    current={isReview ? 1 : 0}
+                />
                 <h2 ref={heading} tabIndex={-1} className={layout.visuallyHidden}>
                     {isReview ? t`Перевірка акта` : t`Вибір справ`}
                 </h2>
@@ -127,7 +131,12 @@ export function DestructionActEditorPage() {
                         <Card>
                             <Field label={t`Примітка до акта`} hint={t`Її побачать ті, хто погоджує акт.`}>
                                 {(ids) => (
-                                    <Textarea {...ids} value={note} maxLength={maxReasonLength} onChange={(event) => setNote(event.target.value)} />
+                                    <Textarea
+                                        {...ids}
+                                        value={note}
+                                        maxLength={maxReasonLength}
+                                        onChange={(event) => setNote(event.target.value)}
+                                    />
                                 )}
                             </Field>
                         </Card>

@@ -93,8 +93,8 @@ export function Content() {
                 </tr>
             </Table>
             <p>
-                Зазвичай лічильник спільний для всіх видів. Якщо обрати <Ui>Власна нумерація цього виду</Ui>, номери йтимуть окремо й
-                щороку починатимуться з одиниці. Тоді в шаблоні має бути рік, а сам шаблон не може збігатися з шаблоном іншого виду.
+                Зазвичай лічильник спільний для всіх видів. Якщо обрати <Ui>Власна нумерація цього виду</Ui>, номери йтимуть окремо й щороку
+                починатимуться з одиниці. Тоді в шаблоні має бути рік, а сам шаблон не може збігатися з шаблоном іншого виду.
             </p>
 
             <h2>Приберіть непотрібний вид</h2>
@@ -103,7 +103,15 @@ export function Content() {
                 можна лише власний вид, якого не має жоден документ.
             </p>
 
-            <Related topics={["admin-document-packs", "documents-fields", "documents-saved-routes", "admin-registration-journals", "roles-permissions"]} />
+            <Related
+                topics={[
+                    "admin-document-packs",
+                    "documents-fields",
+                    "documents-saved-routes",
+                    "admin-registration-journals",
+                    "roles-permissions",
+                ]}
+            />
         </>
     );
 }

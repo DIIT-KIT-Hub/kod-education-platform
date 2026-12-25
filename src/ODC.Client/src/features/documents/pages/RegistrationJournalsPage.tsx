@@ -106,7 +106,12 @@ function AwaitingDocuments() {
             ),
         },
         { key: "unit", title: t`Підрозділ`, render: (item) => item.unitName },
-        { key: "completed", title: t`Завершено`, nowrap: true, render: (item) => (item.completedAt ? formatDateTime(item.completedAt) : "—") },
+        {
+            key: "completed",
+            title: t`Завершено`,
+            nowrap: true,
+            render: (item) => (item.completedAt ? formatDateTime(item.completedAt) : "—"),
+        },
     ];
 
     return (

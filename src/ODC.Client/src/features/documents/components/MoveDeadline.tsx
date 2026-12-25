@@ -111,12 +111,19 @@ function DeadlineDialog({ document, stage, open, onClose }: MoveDeadlineProps & 
             description={t`Усі, на кого зараз чекає документ, отримають сповіщення з новим строком і причиною.`}
         >
             <form className={layout.stack} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
-                <Field label={t`Новий строк`} required error={formState.errors.day?.message} hint={t`Останній день, до кінця якого потрібно діяти.`}>
+                <Field
+                    label={t`Новий строк`}
+                    required
+                    error={formState.errors.day?.message}
+                    hint={t`Останній день, до кінця якого потрібно діяти.`}
+                >
                     {(ids) => (
                         <Controller
                             control={control}
                             name="day"
-                            render={({ field }) => <DatePicker {...ids} value={field.value} min={today} max={last} onChange={field.onChange} />}
+                            render={({ field }) => (
+                                <DatePicker {...ids} value={field.value} min={today} max={last} onChange={field.onChange} />
+                            )}
                         />
                     )}
                 </Field>

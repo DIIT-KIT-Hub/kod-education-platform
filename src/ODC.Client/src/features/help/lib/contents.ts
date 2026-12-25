@@ -212,7 +212,10 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "documents-fields",
                 title: msg({ message: "Власні поля, теги та зв'язки", context: "help" }),
-                summary: msg({ message: "Як заповнити поля виду документа, додати слова для пошуку й пов'язати документи.", context: "help" }),
+                summary: msg({
+                    message: "Як заповнити поля виду документа, додати слова для пошуку й пов'язати документи.",
+                    context: "help",
+                }),
                 permissions: [],
             },
             {
@@ -242,13 +245,19 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "documents-registration",
                 title: msg({ message: "Реєстрація документів у журналах", context: "help" }),
-                summary: msg({ message: "Як зареєструвати вхідний, вихідний чи внутрішній документ і знайти його за індексом.", context: "help" }),
+                summary: msg({
+                    message: "Як зареєструвати вхідний, вихідний чи внутрішній документ і знайти його за індексом.",
+                    context: "help",
+                }),
                 permissions: ["documents.register", "documents.manage"],
             },
             {
                 id: "documents-contracts",
                 title: msg({ message: "Реєстр договорів", context: "help" }),
-                summary: msg({ message: "Як вести умови договорів, стежити за строками й переносити зміни з додаткових угод.", context: "help" }),
+                summary: msg({
+                    message: "Як вести умови договорів, стежити за строками й переносити зміни з додаткових угод.",
+                    context: "help",
+                }),
                 permissions: ["documents.view"],
             },
             {
@@ -356,7 +365,10 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "documents-acquaintance",
                 title: msg({ message: "Ознайомлення з документом", context: "help" }),
-                summary: msg({ message: "Як підтвердити, що Ви прочитали готовий документ, і дати його прочитати працівникам.", context: "help" }),
+                summary: msg({
+                    message: "Як підтвердити, що Ви прочитали готовий документ, і дати його прочитати працівникам.",
+                    context: "help",
+                }),
                 permissions: ["documents.view"],
             },
             {
@@ -395,7 +407,10 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "documents-import",
                 title: msg({ message: "Імпорт підписаних документів", context: "help" }),
-                summary: msg({ message: "Як перенести до кабінету документи, підписані в інших сервісах, і що означають результати перевірки.", context: "help" }),
+                summary: msg({
+                    message: "Як перенести до кабінету документи, підписані в інших сервісах, і що означають результати перевірки.",
+                    context: "help",
+                }),
                 permissions: ["documents.import"],
             },
             {
@@ -413,7 +428,10 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "documents-cases",
                 title: msg({ message: "Номенклатура та справи", context: "help" }),
-                summary: msg({ message: "Як вести перелік справ, розкладати до них документи й передавати справи до архіву.", context: "help" }),
+                summary: msg({
+                    message: "Як вести перелік справ, розкладати до них документи й передавати справи до архіву.",
+                    context: "help",
+                }),
                 permissions: ["documents.casefiles"],
             },
             {

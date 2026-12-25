@@ -12,8 +12,8 @@ export function Content() {
                 two packs: <Ui>Personnel documents</Ui> and <Ui>Education</Ui>.
             </p>
             <Note>
-                The packs are not state forms. They are a convenient start: check the fields and numbers and change them to what is customary
-                in your organization.
+                The packs are not state forms. They are a convenient start: check the fields and numbers and change them to what is
+                customary in your organization.
             </Note>
 
             <h2>Add a pack</h2>
@@ -28,8 +28,9 @@ export function Content() {
                 </li>
             </Steps>
             <p>
-                From then on these are ordinary document types of your organization: you can <Ref to="admin-document-types">change them</Ref>,
-                make them inactive or delete them. Their names and fields are stored in Ukrainian.
+                From then on these are ordinary document types of your organization: you can{" "}
+                <Ref to="admin-document-types">change them</Ref>, make them inactive or delete them. Their names and fields are stored in
+                Ukrainian.
             </p>
 
             <h2>Why something is not added</h2>
@@ -56,8 +57,8 @@ export function Content() {
             <h2>The route of a pack</h2>
             <p>
                 A pack can create a base route that orders will start with. Its steps go to positions, so it appears only when somebody
-                holds those positions and you may manage base routes. Otherwise{" "}
-                <Ref to="documents-saved-routes">create a route</Ref> yourself and choose it in the document type.
+                holds those positions and you may manage base routes. Otherwise <Ref to="documents-saved-routes">create a route</Ref>{" "}
+                yourself and choose it in the document type.
             </p>
 
             <h2>If a pack doesn't suit you</h2>

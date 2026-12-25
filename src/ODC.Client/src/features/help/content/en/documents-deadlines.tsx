@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                A deadline tells the participants by which day their decision is expected. It blocks nothing: a document can still be signed,
-                approved or declined after it.
+                A deadline tells the participants by which day their decision is expected. It blocks nothing: a document can still be
+                signed, approved or declined after it.
             </p>
 
             <h2>Set the deadline of a stage</h2>
@@ -21,8 +21,8 @@ export function Content() {
                 <li>Leave the field empty if you need no deadline.</li>
             </ol>
             <p>
-                The days are counted from the moment the stage opens, not from when the document was sent. The deadline is the end of the last
-                day, Kyiv time. For example, if a 3-day stage opens on Monday, people can act until the end of Thursday.
+                The days are counted from the moment the stage opens, not from when the document was sent. The deadline is the end of the
+                last day, Kyiv time. For example, if a 3-day stage opens on Monday, people can act until the end of Thursday.
             </p>
             <p>
                 <Ref to="documents-saved-routes">Saved routes</Ref> keep the deadlines too.

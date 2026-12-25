@@ -8,12 +8,7 @@ import type {
     ImportedSignatureDto,
     VerificationAnnexDto,
 } from "@/shared/api/schema";
-import {
-    documentStatusNames,
-    participantDecisionNames,
-    participantRoleNames,
-    signatureCheckNames,
-} from "@/shared/i18n/display";
+import { documentStatusNames, participantDecisionNames, participantRoleNames, signatureCheckNames } from "@/shared/i18n/display";
 import { formatDate, formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { useOrganization } from "@/shared/session/session";
 import { signatureName } from "@/shared/signing/formats";
@@ -103,10 +98,7 @@ function Sheet({ document, code, annexes, imported }: SheetProps) {
             lead={t`Додаток до паперової копії електронного документа`}
             tools={code && <VerificationCodeTools documentId={document.id} code={code} />}
         >
-            <PaperAnnulment
-                annulledAt={document.annulment?.annulledAt ?? null}
-                actNumber={document.annulment?.actNumber ?? null}
-            />
+            <PaperAnnulment annulledAt={document.annulment?.annulledAt ?? null} actNumber={document.annulment?.actNumber ?? null} />
             <PaperFacts
                 facts={[
                     [t`Реєстраційний номер`, document.registrationNumber],
@@ -143,7 +135,10 @@ function Sheet({ document, code, annexes, imported }: SheetProps) {
                                 const seal = signature.kind === "Seal";
                                 const organizationName = signature.organizationName ?? "";
                                 return (
-                                    <PaperBlock key={signature.id} title={seal ? t`Печатка організації «${organizationName}»` : signature.userName}>
+                                    <PaperBlock
+                                        key={signature.id}
+                                        title={seal ? t`Печатка організації «${organizationName}»` : signature.userName}
+                                    >
                                         <PaperFacts
                                             facts={[
                                                 [t`Код ЄДРПОУ`, seal ? signature.organizationCode : null],

@@ -53,7 +53,9 @@ describe("SealUsesPage", () => {
         mockApi("get", "/api/v1/documents/seal-uses/people", [
             { id: "user-2", fullName: "Бондар Олег Петрович", photoId: null, position: null },
         ]);
-        const calls = mockApi("get", "/api/v1/documents/seal-uses", ({ query }) => Response.json(makePage(query.get("UserId") ? [] : [makeUse()])));
+        const calls = mockApi("get", "/api/v1/documents/seal-uses", ({ query }) =>
+            Response.json(makePage(query.get("UserId") ? [] : [makeUse()])),
+        );
         const { user } = renderPage(<SealUsesPage />, { path: "/documents/seal-uses" });
 
         await screen.findByRole("link", { name: /Наказ про відпустку/ });

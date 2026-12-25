@@ -28,7 +28,10 @@ function unquote(lines) {
  * @returns {string} Six characters.
  */
 function idOf(message, context) {
-    return createHash("sha256").update(message + "\u001f" + context).digest("base64url").slice(0, 6);
+    return createHash("sha256")
+        .update(message + "\u001f" + context)
+        .digest("base64url")
+        .slice(0, 6);
 }
 
 /**

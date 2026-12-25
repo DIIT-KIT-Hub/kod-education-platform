@@ -75,7 +75,10 @@ describe("ContractCard", () => {
 
         expect(await screen.findByText("Діє до: 31.12.2026 → 31.12.2027")).toBeInTheDocument();
         expect(screen.getByText("Нотатки: змінено")).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "На підставі додаткової угоди № 2026/000012" })).toHaveAttribute("href", "/documents/doc-2");
+        expect(screen.getByRole("link", { name: "На підставі додаткової угоди № 2026/000012" })).toHaveAttribute(
+            "href",
+            "/documents/doc-2",
+        );
         expect(screen.getByText("Кабінет продовжив договір автоматично")).toBeInTheDocument();
     });
 

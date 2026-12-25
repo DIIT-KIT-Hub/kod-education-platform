@@ -83,7 +83,8 @@ export function SeveralSigning({ items, fixed, seal = false, onBusyChange, onDon
     const profile = useQuery(profileQuery);
     const cards = useQueries({ queries: documents.map((item) => reviewedDocumentQuery(item.id)) });
     const reviewed = documents.map((item, index) => ({ item, card: { data: cards[index]?.data, error: cards[index]?.error ?? null } }));
-    const allReady = reviewed.length > 0 && reviewed.every(({ card }) => (seal ? card.data?.actions.canSeal : card.data?.actions.canSign) === true);
+    const allReady =
+        reviewed.length > 0 && reviewed.every(({ card }) => (seal ? card.data?.actions.canSeal : card.data?.actions.canSign) === true);
     // Documents for recipients in the EU need an ECDSA or RSA key: the round does not begin with another one.
     const abroad = reviewed.filter(({ card }) => card.data?.signature.international === true).length;
     const keyUnsuitable = owner !== null && abroad > 0 && internationalCertificate(owner) === null;
@@ -366,7 +367,12 @@ export function SeveralSigning({ items, fixed, seal = false, onBusyChange, onDon
                     <h3 ref={heading} className={styles.heading} tabIndex={-1}>
                         {summary}
                     </h3>
-                    <ProgressList asked={seal ? "Seal" : "Sign"} documents={documents} progress={progress} running={running && !stopAsked} />
+                    <ProgressList
+                        asked={seal ? "Seal" : "Sign"}
+                        documents={documents}
+                        progress={progress}
+                        running={running && !stopAsked}
+                    />
                     <DialogActions>
                         {running && (
                             <Button variant="secondary" icon={Square} disabled={stopAsked} onClick={stop}>

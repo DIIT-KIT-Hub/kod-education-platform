@@ -52,8 +52,8 @@ export function Content() {
             </p>
 
             <p>
-                The <Ui>Overdue</Ui> button leaves the documents whose <Ref to="documents-deadlines">stage deadline</Ref> has passed.
-                The <Ui>With my assignments</Ui> button leaves those with an <Ref to="documents-resolutions">assignment</Ref> that waits for
+                The <Ui>Overdue</Ui> button leaves the documents whose <Ref to="documents-deadlines">stage deadline</Ref> has passed. The{" "}
+                <Ui>With my assignments</Ui> button leaves those with an <Ref to="documents-resolutions">assignment</Ref> that waits for
                 your report.
             </p>
 

@@ -88,14 +88,7 @@ export function DocumentResolutions({ documentId }: { readonly documentId: strin
                 <ResolutionItem items={items} parentId={null} onAction={begin} />
             )}
             {action && (
-                <ActionDialog
-                    key={turn}
-                    documentId={documentId}
-                    action={action}
-                    items={items}
-                    open={open}
-                    onClose={() => setOpen(false)}
-                />
+                <ActionDialog key={turn} documentId={documentId} action={action} items={items} open={open} onClose={() => setOpen(false)} />
             )}
         </Card>
     );

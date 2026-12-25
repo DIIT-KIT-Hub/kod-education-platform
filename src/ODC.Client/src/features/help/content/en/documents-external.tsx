@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                A document can be signed by a person who has no account: a client, a partner or a representative of another organization. All
-                they need is an e-mail address and a qualified electronic signature key.
+                A document can be signed by a person who has no account: a client, a partner or a representative of another organization.
+                All they need is an e-mail address and a qualified electronic signature key.
             </p>
 
             <h2>Invite a person</h2>
@@ -18,7 +18,10 @@ export function Content() {
                     In the “Document route” card, click <Ui>Invite an external signer</Ui>.
                 </li>
                 <li>Enter the full name and the e-mail address. Check the address: the code will be sent there.</li>
-                <li>Enter the person's taxpayer number, the EDRPOU code of their organization, or both. The cabinet recognizes the key by them.</li>
+                <li>
+                    Enter the person's taxpayer number, the EDRPOU code of their organization, or both. The cabinet recognizes the key by
+                    them.
+                </li>
                 <li>
                     Click <Ui>Add to the route</Ui> and send the document as usual.
                 </li>
@@ -35,8 +38,8 @@ export function Content() {
             <h2>What the person sees</h2>
             <p>
                 When their turn comes, the cabinet sends an e-mail with a code. The e-mail names you, the organization and the number of the
-                document, but not its title, and the file isn't attached. The person opens the signing page, enters the code and signs a short
-                statement with their key. Only then do they see the document and can sign it or refuse.
+                document, but not its title, and the file isn't attached. The person opens the signing page, enters the code and signs a
+                short statement with their key. Only then do they see the document and can sign it or refuse.
             </p>
 
             <h2>Follow the invitation</h2>

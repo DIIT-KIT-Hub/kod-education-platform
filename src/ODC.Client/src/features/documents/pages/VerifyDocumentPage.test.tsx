@@ -99,7 +99,11 @@ describe("VerifyDocumentPage", () => {
         mockApi(
             "get",
             "/api/v1/verification/{code}",
-            makeVerified({ state: "NotInForce", signatures: signature ? [{ ...signature, verifiedByServer: false }] : [], annulledSignatures: 2 }),
+            makeVerified({
+                state: "NotInForce",
+                signatures: signature ? [{ ...signature, verifiedByServer: false }] : [],
+                annulledSignatures: 2,
+            }),
         );
         renderCode();
 

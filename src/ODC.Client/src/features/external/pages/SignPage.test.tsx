@@ -53,7 +53,7 @@ beforeEach(async () => {
         fileSize: 4,
         fileSha256: await sha256(new TextEncoder().encode("file").buffer),
         contentType: "application/pdf",
-        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
+        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK", international: false },
         signatureCount: 0,
         canAct: true,
         expiresAt: "2026-12-15T10:00:00Z",
@@ -136,7 +136,10 @@ describe("SignPage", () => {
         await user.click(dialog.getByRole("button", { name: "Підписати заяву" }));
         expect(await screen.findByRole("heading", { name: "Договір оренди" })).toBeInTheDocument();
         expect(proofs[0]?.body).toEqual({ challenge: "challenge-1", signature: btoa(String.fromCharCode(...signing.signature)) });
-        expect(signing.calls.find((call) => call.command === "sign")).toMatchObject({ packaging: "Enveloped", files: [{ text: statement }] });
+        expect(signing.calls.find((call) => call.command === "sign")).toMatchObject({
+            packaging: "Enveloped",
+            files: [{ text: statement }],
+        });
         // The key read for the proof serves the document too.
         expect(screen.getByRole("button", { name: "Підписати документ" })).toBeEnabled();
     });
@@ -148,7 +151,11 @@ describe("SignPage", () => {
             data: base64(statement),
             expiresAt: "2026-12-01T10:10:00Z",
         });
-        mockApi("post", "/api/v1/external-signing/identification", problem(400, "external_key_mismatch", "Цей ключ не належить запрошеній особі."));
+        mockApi(
+            "post",
+            "/api/v1/external-signing/identification",
+            problem(400, "external_key_mismatch", "Цей ключ не належить запрошеній особі."),
+        );
         const { user } = open();
         await readKey(user);
         await user.click(await screen.findByRole("button", { name: "Підтвердити особу" }));
@@ -172,7 +179,13 @@ describe("SignPage", () => {
         });
         mockApi("get", "/api/v1/external-signing/document/file", () => file("lease.pdf"));
         const uploads = mockApi("post", "/api/v1/external-signing/document/signatures", () => {
-            document = { ...document, signedAt: "2026-12-01T10:05:00Z", canAct: false, availableUntil: "2026-12-31T10:00:00Z", signatureCount: 1 };
+            document = {
+                ...document,
+                signedAt: "2026-12-01T10:05:00Z",
+                canAct: false,
+                availableUntil: "2026-12-31T10:00:00Z",
+                signatureCount: 1,
+            };
             return new Response(null, { status: 201 });
         });
         const { user } = open();

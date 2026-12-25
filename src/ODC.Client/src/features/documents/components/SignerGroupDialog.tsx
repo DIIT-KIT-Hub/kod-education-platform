@@ -107,7 +107,9 @@ export function SignerGroupDialog({ group, open, onClose }: SignerGroupDialogPro
                     )}
                 </Field>
                 {full ? (
-                    <p className={[layout.textSm, layout.muted].join(" ")}>{t`У групі вже найбільша кількість людей: ${maxGroupMembers}.`}</p>
+                    <p
+                        className={[layout.textSm, layout.muted].join(" ")}
+                    >{t`У групі вже найбільша кількість людей: ${maxGroupMembers}.`}</p>
                 ) : (
                     <PersonSearch
                         label={t`Додати людину`}

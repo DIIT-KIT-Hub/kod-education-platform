@@ -207,7 +207,13 @@ function ImportReport({ report, busy, onImport }: ImportReportProps) {
                         emptyIcon={CircleCheck}
                         emptyTitle={t`Помилок не знайдено`}
                     />
-                    <Pagination page={page} pageSize={errorPageSize} totalCount={report.errors.length} pageParam="errors" pageSizes={null} />
+                    <Pagination
+                        page={page}
+                        pageSize={errorPageSize}
+                        totalCount={report.errors.length}
+                        pageParam="errors"
+                        pageSizes={null}
+                    />
                 </>
             )}
             {report.errors.length === 0 && !report.applied && (

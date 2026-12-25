@@ -222,9 +222,7 @@ function VerifiedDocument({ document }: { readonly document: VerifiedDocumentDto
                     items={[
                         [t`Організація`, document.organizationName],
                         [t`Реєстраційний номер`, number],
-                        ...(document.mainDocumentNumber
-                            ? ([[t`Додаток до документа №`, document.mainDocumentNumber]] as const)
-                            : []),
+                        ...(document.mainDocumentNumber ? ([[t`Додаток до документа №`, document.mainDocumentNumber]] as const) : []),
                         [t`Дата реєстрації`, number && formatDate(document.registeredAt)],
                         [t`Анульовано`, document.annulledAt && formatDateTime(document.annulledAt)],
                         // A type the organization made itself is its own vocabulary: the server does not name it here.
@@ -272,7 +270,10 @@ function VerifiedDocument({ document }: { readonly document: VerifiedDocumentDto
 function Annexes({ annexes }: { readonly annexes: readonly VerifiedAnnexDto[] }) {
     const { t } = useLingui();
     return (
-        <Card title={t`Додатки`} subtitle={t`Файли, які належать до цього документа. Кожен підписаний додаток має власну сторінку перевірки.`}>
+        <Card
+            title={t`Додатки`}
+            subtitle={t`Файли, які належать до цього документа. Кожен підписаний додаток має власну сторінку перевірки.`}
+        >
             <ol className={styles.signatures}>
                 {annexes.map((annex) => {
                     const { registrationNumber } = annex;

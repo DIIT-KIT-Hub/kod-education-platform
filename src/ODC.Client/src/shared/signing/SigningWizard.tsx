@@ -1196,7 +1196,9 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 key={round}
                 label={documentMode ? documentLabel : t`Підписання файлів`}
                 onBusyChange={onBusyChange}
-                finish={sealing ? { text: t`Накласти печатку`, icon: Award, run: sign } : { text: t`Підписати`, icon: Signature, run: sign }}
+                finish={
+                    sealing ? { text: t`Накласти печатку`, icon: Award, run: sign } : { text: t`Підписати`, icon: Signature, run: sign }
+                }
                 steps={
                     documentMode
                         ? [

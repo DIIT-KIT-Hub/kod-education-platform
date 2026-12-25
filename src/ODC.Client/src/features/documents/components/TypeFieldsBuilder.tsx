@@ -256,9 +256,7 @@ export function TypeFieldsBuilder({ fields, checked, onChange }: TypeFieldsBuild
                     {t`Додати поле`}
                 </Button>
             </div>
-            {full && (
-                <p className={[layout.textSm, layout.muted].join(" ")}>{t`Додано найбільшу кількість полів: ${maxFields}.`}</p>
-            )}
+            {full && <p className={[layout.textSm, layout.muted].join(" ")}>{t`Додано найбільшу кількість полів: ${maxFields}.`}</p>}
             <span className={layout.visuallyHidden} role="status">
                 {announced}
             </span>

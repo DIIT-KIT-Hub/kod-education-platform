@@ -148,11 +148,7 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
     const page = existing ? t`Редагування справи` : t`Нова справа`;
     return (
         <>
-            <PageHeader
-                title={page}
-                subtitle={existing?.title}
-                breadcrumbs={[{ text: t`Справи`, to: "/case-files" }, { text: page }]}
-            />
+            <PageHeader title={page} subtitle={existing?.title} breadcrumbs={[{ text: t`Справи`, to: "/case-files" }, { text: page }]} />
             <form className={layout.stackLg} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <Card title={t`Справа`}>
                     <div className={styles.formGrid}>
@@ -167,7 +163,9 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
                             )}
                         </Field>
                         <Field label={t`Індекс`} required hint={t`Наприклад, 01-05.`} error={errors.index?.message}>
-                            {(ids) => <TextInput {...ids} {...register("index")} className={layout.mono} maxLength={32} autoComplete="off" />}
+                            {(ids) => (
+                                <TextInput {...ids} {...register("index")} className={layout.mono} maxLength={32} autoComplete="off" />
+                            )}
                         </Field>
                         <Field label={t`Заголовок`} required error={errors.title?.message} className={styles.full}>
                             {(ids) => <Textarea {...ids} {...register("title")} maxLength={500} rows={2} />}

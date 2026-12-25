@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                A document already signed in another service can be kept in the cabinet beside the others. The cabinet checks its signatures,
-                shows the result and stores the received file without any changes.
+                A document already signed in another service can be kept in the cabinet beside the others. The cabinet checks its
+                signatures, shows the result and stores the received file without any changes.
             </p>
 
             <h2>Import documents</h2>
@@ -33,8 +33,8 @@ export function Content() {
 
             <h2>If the signature was saved separately</h2>
             <p>
-                Sometimes the signature is a file of its own, for example contract.pdf and contract.pdf.p7s. Add both: the cabinet pairs them
-                by their names. If it got a pair wrong, choose the right file in the <Ui>Original</Ui> field.
+                Sometimes the signature is a file of its own, for example contract.pdf and contract.pdf.p7s. Add both: the cabinet pairs
+                them by their names. If it got a pair wrong, choose the right file in the <Ui>Original</Ui> field.
             </p>
 
             <h2>What the results mean</h2>
@@ -46,8 +46,8 @@ export function Content() {
                 <tr>
                     <th scope="row">Valid, time not proven</th>
                     <td>
-                        The signature matches the file, and the certificate was in force when it was checked. Nothing proves when exactly the
-                        file was signed.
+                        The signature matches the file, and the certificate was in force when it was checked. Nothing proves when exactly
+                        the file was signed.
                     </td>
                 </tr>
                 <tr>
@@ -83,7 +83,8 @@ export function Content() {
                 </li>
             </ul>
             <p>
-                Such a document cannot be changed, signed in the cabinet, sent along a route or deleted. Tags are set only during the import.
+                Such a document cannot be changed, signed in the cabinet, sent along a route or deleted. Tags are set only during the
+                import.
             </p>
 
             <h2>Check the signatures again</h2>

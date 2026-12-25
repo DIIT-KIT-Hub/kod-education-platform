@@ -75,14 +75,28 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
                 number: 1,
                 isCurrent: false,
                 participants: [
-                    makeParticipant({ userId: "user-3", fullName: "Бондар Олег Іванович", position: "Юрист", role: "Approve", status: "Approved" }),
+                    makeParticipant({
+                        userId: "user-3",
+                        fullName: "Бондар Олег Іванович",
+                        position: "Юрист",
+                        role: "Approve",
+                        status: "Approved",
+                    }),
                 ],
                 daysLimit: null,
                 dueAt: null,
                 addressees: [],
                 conditions: [],
             },
-            { number: 2, isCurrent: false, participants: [makeParticipant()], daysLimit: null, dueAt: null, addressees: [], conditions: [] },
+            {
+                number: 2,
+                isCurrent: false,
+                participants: [makeParticipant()],
+                daysLimit: null,
+                dueAt: null,
+                addressees: [],
+                conditions: [],
+            },
         ],
         signatures: [
             {

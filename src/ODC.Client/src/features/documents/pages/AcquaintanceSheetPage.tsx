@@ -110,9 +110,7 @@ function Sheet({ documentId, sheet }: SheetProps) {
                     ]}
                 />
                 <PaperSection title={t`Працівники`}>
-                    {(unitName || filters.state) && (
-                        <p>{[unitName, filters.state && states[filters.state]].filter(Boolean).join(" · ")}</p>
-                    )}
+                    {(unitName || filters.state) && <p>{[unitName, filters.state && states[filters.state]].filter(Boolean).join(" · ")}</p>}
                     {entries.isPending && <SkeletonList rows={5} media="none" />}
                     {people && people.items.length === 0 && <p>{t`Немає працівників за цими умовами.`}</p>}
                     {people && people.items.length > 0 && (

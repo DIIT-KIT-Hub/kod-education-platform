@@ -88,9 +88,7 @@ describe("InviteSigner", () => {
         await user.type(dialog.getByRole("textbox", { name: /Електронна пошта/ }), "anna@example.com");
         await user.click(dialog.getByRole("button", { name: "Додати до маршруту" }));
 
-        expect(
-            await dialog.findByText("Вкажіть РНОКПП або код ЄДРПОУ: за ними кабінет упізнає ключ цієї людини."),
-        ).toBeInTheDocument();
+        expect(await dialog.findByText("Вкажіть РНОКПП або код ЄДРПОУ: за ними кабінет упізнає ключ цієї людини.")).toBeInTheDocument();
         expect(sent).toEqual([]);
     });
 

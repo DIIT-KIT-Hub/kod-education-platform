@@ -89,7 +89,11 @@ export function Visit({ visit, onEnd }: VisitProps) {
             {proven ? (
                 <InvitedDocument {...step} onRefused={() => onEnd("refused")} />
             ) : (
-                <Identification {...step} visit={visit} onProven={() => queryClient.refetchQueries({ queryKey: externalSessionQuery.queryKey })} />
+                <Identification
+                    {...step}
+                    visit={visit}
+                    onProven={() => queryClient.refetchQueries({ queryKey: externalSessionQuery.queryKey })}
+                />
             )}
             <div>
                 <Button variant="ghost" size="sm" icon={LogOut} onClick={() => void leave()}>

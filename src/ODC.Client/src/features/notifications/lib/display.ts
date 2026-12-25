@@ -130,9 +130,7 @@ export function notificationTitle(notification: NotificationDto, i18n: I18n): st
                 : i18n._(msg`Новий коментар до документа`);
         case "DocumentDeadlineSoon": {
             const day = deadlineOf(notification.code);
-            return day
-                ? i18n._(msg`Документ чекає на Вас до ${day}`)
-                : i18n._(msg`Наближається строк документа, який чекає на Вас`);
+            return day ? i18n._(msg`Документ чекає на Вас до ${day}`) : i18n._(msg`Наближається строк документа, який чекає на Вас`);
         }
         case "DocumentDeadlineMoved": {
             const day = deadlineOf(notification.code);

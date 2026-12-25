@@ -149,7 +149,10 @@ describe("DocumentAcquaintance", () => {
         mockAcquaintance({
             canKeep: true,
             canStart: true,
-            rounds: [makeRound(), makeRound({ id: "round-2", state: "Closed", recipients: 5, acknowledged: 5, completedAt: "2026-11-05T08:00:00Z" })],
+            rounds: [
+                makeRound(),
+                makeRound({ id: "round-2", state: "Closed", recipients: 5, acknowledged: 5, completedAt: "2026-11-05T08:00:00Z" }),
+            ],
         });
         show();
 

@@ -81,7 +81,11 @@ describe("StartAcquaintanceDialog", () => {
     });
 
     it("keeps the choice when the server refuses", async () => {
-        mockApi("post", "/api/v1/documents/{id}/acquaintance/rounds", problem(409, "acquaintance_not_completed", "Документ ще не завершено."));
+        mockApi(
+            "post",
+            "/api/v1/documents/{id}/acquaintance/rounds",
+            problem(409, "acquaintance_not_completed", "Документ ще не завершено."),
+        );
         const { user, onClose } = show();
         await user.type(await screen.findByLabelText(search), "кадр");
         await user.click(await screen.findByRole("button", { name: /^Відділ кадрів/ }));

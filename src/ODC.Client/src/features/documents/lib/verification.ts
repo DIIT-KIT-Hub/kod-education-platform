@@ -110,6 +110,12 @@ export function levelMeaning(level: string | null | undefined): MessageDescripto
  * @returns The code without the address around it.
  */
 export function codeOf(text: string): string {
-    const last = text.trim().replace(/[?#].*$/u, "").replace(/\/+$/u, "").split("/").at(-1) ?? "";
+    const last =
+        text
+            .trim()
+            .replace(/[?#].*$/u, "")
+            .replace(/\/+$/u, "")
+            .split("/")
+            .at(-1) ?? "";
     return last.replace(/\s+/gu, "");
 }

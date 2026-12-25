@@ -118,7 +118,9 @@ export function SigningReview({ documents, agreed, onAgree, onRemove, seal = fal
                 })}
             </ul>
             <Checkbox checked={agreed} disabled={!loaded} onChange={(event) => onAgree(event.currentTarget.checked)}>
-                {seal ? t`Я переглянув(ла) перелік і накладаю печатку на ці документи` : t`Я переглянув(ла) перелік і підписую ці документи`}
+                {seal
+                    ? t`Я переглянув(ла) перелік і накладаю печатку на ці документи`
+                    : t`Я переглянув(ла) перелік і підписую ці документи`}
             </Checkbox>
         </div>
     );

@@ -214,9 +214,15 @@ function AcquaintanceSigning({ documentId, roundId, fileSha256, onBusyChange, on
         } else if (failure instanceof TaxNumberStatementUnreadable) {
             toast(t`Заяву не вдалося показати саме такою, якою її буде підписано, тому її не підписано.`, { tone: "error" });
         } else {
-            toast(describeError(failure, failure instanceof SigningError ? failure.message : t`Не вдалося підписати заяву. Спробуйте ще раз.`), {
-                tone: "error",
-            });
+            toast(
+                describeError(
+                    failure,
+                    failure instanceof SigningError ? failure.message : t`Не вдалося підписати заяву. Спробуйте ще раз.`,
+                ),
+                {
+                    tone: "error",
+                },
+            );
         }
     }
 

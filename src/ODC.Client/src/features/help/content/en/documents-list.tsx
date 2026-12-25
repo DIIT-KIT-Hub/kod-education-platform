@@ -70,8 +70,8 @@ export function Content() {
 
             <h2>Search the text of documents</h2>
             <p>
-                Type some words and turn on <Ui>Search document text</Ui>. The cabinet finds the documents whose files contain all these words
-                and shows an excerpt with them under the title. Documents where the words occur more often come first.
+                Type some words and turn on <Ui>Search document text</Ui>. The cabinet finds the documents whose files contain all these
+                words and shows an excerpt with them under the title. Documents where the words occur more often come first.
             </p>
             <ul>
                 <li>You can type the beginning of a word: “contract” also finds “contracts”. Other forms of a word aren't matched.</li>
@@ -84,8 +84,8 @@ export function Content() {
                 <li>A new file becomes searchable within a few minutes. Only the beginning of a very long document is used.</li>
             </ul>
             <p>
-                To see whether the text of a document can be searched, open its card: <Ui>Technical details</Ui> → <Ui>Text search</Ui>. In an
-                organization where you only take part in a route and don't work, you can't search the text.
+                To see whether the text of a document can be searched, open its card: <Ui>Technical details</Ui> → <Ui>Text search</Ui>. In
+                an organization where you only take part in a route and don't work, you can't search the text.
             </p>
 
             <h2>Order of the list</h2>

@@ -57,7 +57,11 @@ export function AcquaintanceTable({ documentId, roundId, entries, signed }: Acqu
                                 {entry.certificateSerialNumber ? (
                                     <>
                                         {entry.certificateIssuer}
-                                        <a className={styles.serial} href={acquaintanceSignatureUrl(documentId, roundId, entry.id)} download="">
+                                        <a
+                                            className={styles.serial}
+                                            href={acquaintanceSignatureUrl(documentId, roundId, entry.id)}
+                                            download=""
+                                        >
                                             {entry.certificateSerialNumber}
                                         </a>
                                     </>

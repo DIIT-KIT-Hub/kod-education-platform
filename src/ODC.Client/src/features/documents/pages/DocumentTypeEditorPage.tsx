@@ -197,9 +197,7 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
     const journalOptions = [
         { value: "", label: t`Обирає реєстратор` },
         // The chosen journal stays on offer while its name is not known here.
-        ...(journalId && !ownJournals.some((journal) => journal.id === journalId)
-            ? [{ value: journalId, label: t`Обраний журнал` }]
-            : []),
+        ...(journalId && !ownJournals.some((journal) => journal.id === journalId) ? [{ value: journalId, label: t`Обраний журнал` }] : []),
         ...ownJournals.map((journal) => ({ value: journal.id, label: `${journal.name} · ${t(documentFlowNames[journal.flow])}` })),
     ];
 
@@ -294,7 +292,12 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
                 )}
             </PageHeader>
 
-            <form ref={form} className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save, () => setChecked(true))(event)}>
+            <form
+                ref={form}
+                className={layout.split}
+                noValidate
+                onSubmit={(event) => void handleSubmit(save, () => setChecked(true))(event)}
+            >
                 <div className={layout.stackLg}>
                     <Card title={t`Основне`}>
                         <div className={grid.formGrid}>

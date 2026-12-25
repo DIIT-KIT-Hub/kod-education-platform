@@ -63,7 +63,8 @@ export function ContractFilters({ filters, responsibleName, onFilter }: Contract
     ].filter((chip) => typeof chip === "object");
     const count = chips.length;
     // A currency off the list comes from an address: it stays on offer while it is chosen.
-    const currencies = currency && !contractCurrencies.some((code) => code === currency) ? [...contractCurrencies, currency] : contractCurrencies;
+    const currencies =
+        currency && !contractCurrencies.some((code) => code === currency) ? [...contractCurrencies, currency] : contractCurrencies;
 
     return (
         <>
@@ -109,7 +110,12 @@ export function ContractFilters({ filters, responsibleName, onFilter }: Contract
                                 />
                             )}
                         </Field>
-                        <AmountFilter key={`from-${from}`} label={t`Сума від`} value={amountFrom} onAmount={(value) => onFilter("from", value)} />
+                        <AmountFilter
+                            key={`from-${from}`}
+                            label={t`Сума від`}
+                            value={amountFrom}
+                            onAmount={(value) => onFilter("from", value)}
+                        />
                         <AmountFilter key={`to-${to}`} label={t`Сума до`} value={amountTo} onAmount={(value) => onFilter("to", value)} />
                         <Field label={t`Валюта`}>
                             {(ids) => (

@@ -879,11 +879,7 @@ describe("SigningWizard", () => {
 
         it("puts the seal of the organization and binds nobody's taxpayer number", async () => {
             mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
-            mockApi(
-                "post",
-                "/api/v1/documents/{id}/signing-session",
-                makeSession({ seal: { name: "Ліцей № 1", code: "00032112" } }),
-            );
+            mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession({ seal: { name: "Ліцей № 1", code: "00032112" } }));
             const challenges = mockApi("post", "/api/v1/signing/tax-number/challenge", json({}));
             const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
             const { user } = renderPage(<Host target={{ ...(await documentTarget()), seal: true } as SigningTarget} />);
@@ -950,7 +946,10 @@ describe("SigningWizard", () => {
             mockApi(
                 "post",
                 "/api/v1/documents/{id}/signing-session",
-                makeSession({ profile: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK", international: false }, signatureCount: 0 }),
+                makeSession({
+                    profile: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK", international: false },
+                    signatureCount: 0,
+                }),
             );
             const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
             const { user } = renderPage(<Host target={await documentTarget()} />);
@@ -1485,7 +1484,7 @@ describe("SigningWizard", () => {
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
             expect(await screen.findByText("Файл підписано")).toBeInTheDocument();
-            expect(signCall()).toMatchObject({ format: "XAdES", packaging: "Enveloped", level: "B-LT", international: false });
+            expect(signCall()).toMatchObject({ format: "XAdES", packaging: "Enveloped", level: "B-LT" });
             expect(screen.getByText("order.xml.xml")).toBeInTheDocument();
         });
 

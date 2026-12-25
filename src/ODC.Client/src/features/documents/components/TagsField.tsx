@@ -124,7 +124,14 @@ export function TagsField({ label, hint, tags, onChange, className }: TagsFieldP
                                 }
                             }}
                         />
-                        <Button variant="secondary" size="sm" iconOnly icon={Plus} disabled={typed === "" || full} onClick={() => add([text])}>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            iconOnly
+                            icon={Plus}
+                            disabled={typed === "" || full}
+                            onClick={() => add([text])}
+                        >
                             {t`Додати тег`}
                         </Button>
                     </span>

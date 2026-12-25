@@ -1,7 +1,20 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, BadgeCheck, BookmarkPlus, FileCog, FileText, FileUp, FileX, Info, Save, Send, Signature, TriangleAlert } from "lucide-react";
+import {
+    ArrowLeft,
+    BadgeCheck,
+    BookmarkPlus,
+    FileCog,
+    FileText,
+    FileUp,
+    FileX,
+    Info,
+    Save,
+    Send,
+    Signature,
+    TriangleAlert,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useLocation, useNavigate, useNavigationType, useParams } from "react-router";
@@ -120,11 +133,7 @@ interface ComposedState {
  * @returns The state, or null when the page was opened in another way.
  */
 function composedState(state: unknown): ComposedState | null {
-    return typeof state === "object" &&
-        state !== null &&
-        "composition" in state &&
-        typeof state.composition === "string" &&
-        "made" in state
+    return typeof state === "object" && state !== null && "composition" in state && typeof state.composition === "string" && "made" in state
         ? { composition: state.composition, made: state.made === true }
         : null;
 }
@@ -424,9 +433,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     // A changed document may get another file, which the signatures are not made on.
     const mayRemake = composing && dirty;
     const kept =
-        file === null && existing && !mayRemake && !reformatted && !chainBroken
-            ? signerIds.filter((userId) => signedBy.has(userId))
-            : [];
+        file === null && existing && !mayRemake && !reformatted && !chainBroken ? signerIds.filter((userId) => signedBy.has(userId)) : [];
 
     /**
      * Takes a chosen file after checking its type and size.
@@ -742,10 +749,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
      * @param form The document.
      * @param terms The terms of the contract, or null.
      */
-    async function createInSteps(
-        form: Parameters<typeof documentsApi.create>[0],
-        terms: ContractTermsRequestDto | null,
-    ): Promise<void> {
+    async function createInSteps(form: Parameters<typeof documentsApi.create>[0], terms: ContractTermsRequestDto | null): Promise<void> {
         const documentId = await documentsApi.create({ ...form, submit: false });
         // From here on the document is on the server: the form has nothing left to lose.
         saved.current = true;
@@ -955,12 +959,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                             </div>
                         )}
                         {existing && composing && startSource.kind !== "file" && !existing.awaitsFile && (
-                            <ComposedFile
-                                documentId={existing.id}
-                                file={existing.file}
-                                outdated={dirty}
-                                showAtOnce={showComposed}
-                            />
+                            <ComposedFile documentId={existing.id} file={existing.file} outdated={dirty} showAtOnce={showComposed} />
                         )}
                         <DocumentSourceField source={source} templates={offeredTemplates} checked={checked} onChange={setSource}>
                             <FileDrop
@@ -1010,12 +1009,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                                     />
                                 )}
                             </Field>
-                            <Field
-                                label={t`Вид документа`}
-                                required
-                                hint={type?.description}
-                                error={formState.errors.typeId?.message}
-                            >
+                            <Field label={t`Вид документа`} required hint={type?.description} error={formState.errors.typeId?.message}>
                                 {(ids) => (
                                     <Controller
                                         control={control}

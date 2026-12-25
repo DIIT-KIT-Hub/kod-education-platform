@@ -56,7 +56,11 @@ describe("the people without an account", () => {
 
     it("keep the place the server knows and go back to it by what the author typed", () => {
         const stages = stagesOfDocument([
-            { participants: [{ person: null, addressee: null, invitee: { id: "place-1", ...invitee }, role: "Sign" }], daysLimit: 3, conditions: [] },
+            {
+                participants: [{ person: null, addressee: null, invitee: { id: "place-1", ...invitee }, role: "Sign" }],
+                daysLimit: 3,
+                conditions: [],
+            },
         ]);
 
         expect(ids(stages)).toEqual(["place-1"]);

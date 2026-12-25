@@ -411,7 +411,10 @@ describe("DocumentEditorPage", () => {
 
     it("keeps an ASiC-S route an earlier version set and says its signatures stay apart", async () => {
         const updated = mockApi("put", "/api/v1/documents/{id}", 204);
-        const page = renderExisting({ ...rejected, signature: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK", international: false } });
+        const page = renderExisting({
+            ...rejected,
+            signature: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK", international: false },
+        });
         await screen.findByRole("heading", { name: "Редагування документа" });
         await openSignature(page);
 
@@ -436,7 +439,14 @@ describe("DocumentEditorPage", () => {
         const page = renderExisting({
             ...rejected,
             signature: { format: "XAdES", packaging: "Detached", level: "B-LT", international: false },
-            file: { fileName: "nakaz.docx", contentType: "application/octet-stream", size: 2048, sha256: "aa", isPdf: false, isTextTruncated: false },
+            file: {
+                fileName: "nakaz.docx",
+                contentType: "application/octet-stream",
+                size: 2048,
+                sha256: "aa",
+                isPdf: false,
+                isTextTruncated: false,
+            },
         });
         await screen.findByRole("heading", { name: "Редагування документа" });
         await openSignature(page);
@@ -465,7 +475,10 @@ describe("DocumentEditorPage", () => {
     });
 
     it("warns that another signature inside an ASiC container annuls the signatures, another level does not", async () => {
-        const page = renderExisting({ ...rejected, signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT", international: false } });
+        const page = renderExisting({
+            ...rejected,
+            signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT", international: false },
+        });
         await screen.findByRole("heading", { name: "Редагування документа" });
         await openSignature(page);
         expectFormat("ASiC-E");

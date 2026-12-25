@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                An electronic seal confirms that a document comes from the organization. An employee allowed to do so applies it with the key
-                of the organization's seal, not with their own.
+                An electronic seal confirms that a document comes from the organization. An employee allowed to do so applies it with the
+                key of the organization's seal, not with their own.
             </p>
 
             <h2>Add the seal to a route</h2>
@@ -45,8 +45,8 @@ export function Content() {
                 the document goes back to its author.
             </p>
             <Warning title="The cabinet checks whose seal it is">
-                The EDRPOU code in the certificate must match the code of the organization the document belongs to. The server accepts neither
-                a personal key instead of the seal nor the seal of another organization.
+                The EDRPOU code in the certificate must match the code of the organization the document belongs to. The server accepts
+                neither a personal key instead of the seal nor the seal of another organization.
             </Warning>
 
             <h2>Where the seal is shown</h2>
@@ -58,8 +58,8 @@ export function Content() {
 
             <h2>The seal journal</h2>
             <p>
-                The button <Ui>Seal journal</Ui> on the documents page opens the list of every use. It is open to those who apply the seal and
-                those who view the audit log. You can filter it by days and by employee and save it as XLSX or CSV.
+                The button <Ui>Seal journal</Ui> on the documents page opens the list of every use. It is open to those who apply the seal
+                and those who view the audit log. You can filter it by days and by employee and save it as XLSX or CSV.
             </p>
             <p>If you have no access to a document, the journal shows only its number.</p>
 

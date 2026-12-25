@@ -35,8 +35,8 @@ export function Content() {
 
             <h2>Read a file in the cabinet</h2>
             <p>
-                Click <Ui>View</Ui> in the “Document file” card. The cabinet shows PDFs, JPG and PNG images, and TXT and XML texts.
-                Download files of other formats.
+                Click <Ui>View</Ui> in the “Document file” card. The cabinet shows PDFs, JPG and PNG images, and TXT and XML texts. Download
+                files of other formats.
             </p>
             <ul>
                 <li>

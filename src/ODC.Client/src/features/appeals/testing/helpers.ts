@@ -143,5 +143,13 @@ export function makeAppeal(changes: Partial<Schemas["AppealDto"]> = {}): Schemas
  * @returns The document.
  */
 export function makeAppealDocument(changes: Partial<Schemas["AppealDocumentDto"]> = {}): Schemas["AppealDocumentDto"] {
-    return { id: "document-1", number: "2026/000012", title: "Відповідь заявнику", status: "InSigning", completedAt: null, canOpen: true, ...changes };
+    return {
+        id: "document-1",
+        number: "2026/000012",
+        title: "Відповідь заявнику",
+        status: "InSigning",
+        completedAt: null,
+        canOpen: true,
+        ...changes,
+    };
 }

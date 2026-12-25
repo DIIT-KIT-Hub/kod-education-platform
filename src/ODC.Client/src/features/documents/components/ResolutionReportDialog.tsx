@@ -219,12 +219,12 @@ function AnswerDocuments({ documentId, open, answers, onChange }: AnswerDocument
  * @param props.title The title.
  * @returns The lines.
  */
-function AnswerName({ number, title }: { readonly number: string; readonly title: string }) {
+function AnswerName({ number, title }: { readonly number: string | null; readonly title: string }) {
     const { t } = useLingui();
     return (
         <span className={styles.answer}>
             <span className={layout.strong}>{title}</span>
-            <span className={[layout.textSm, layout.muted].join(" ")}>{t`№ ${number}`}</span>
+            {number && <span className={[layout.textSm, layout.muted].join(" ")}>{t`№ ${number}`}</span>}
         </span>
     );
 }

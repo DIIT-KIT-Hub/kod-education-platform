@@ -108,7 +108,13 @@ export function CloseDialog({ appeal, open, onClose }: AppealChangeProps) {
                                 control={control}
                                 name="answeredOn"
                                 render={({ field }) => (
-                                    <DatePicker {...ids} value={field.value} min={appeal.receivedOn} max={today} onChange={field.onChange} />
+                                    <DatePicker
+                                        {...ids}
+                                        value={field.value}
+                                        min={appeal.receivedOn}
+                                        max={today}
+                                        onChange={field.onChange}
+                                    />
                                 )}
                             />
                         )}

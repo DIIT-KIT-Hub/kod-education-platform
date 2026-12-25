@@ -32,7 +32,17 @@ export function makeTypeOption(
     name: string,
     changes: Partial<Schemas["DocumentTypeOptionDto"]> = {},
 ): Schemas["DocumentTypeOptionDto"] {
-    return { id, name, description: null, isActive: true, isContract: false, defaultRouteId: null, numberedAt: "OnCreation", fields: [], ...changes };
+    return {
+        id,
+        name,
+        description: null,
+        isActive: true,
+        isContract: false,
+        defaultRouteId: null,
+        numberedAt: "OnCreation",
+        fields: [],
+        ...changes,
+    };
 }
 
 /**
@@ -121,7 +131,17 @@ export function makeRouteMember(
     canTakePart = true,
     role: ParticipantRole = "Sign",
 ): Schemas["SavedRouteParticipantDto"] {
-    return { id, fullName, email: `${id}@example.com`, position: "Директор", photoId: null, role, canTakePart, sourceKind: "Person", roleId: null };
+    return {
+        id,
+        fullName,
+        email: `${id}@example.com`,
+        position: "Директор",
+        photoId: null,
+        role,
+        canTakePart,
+        sourceKind: "Person",
+        roleId: null,
+    };
 }
 
 /**
@@ -193,7 +213,14 @@ export function makeAnnex(id: string, changes: Partial<Schemas["AnnexDto"]> = {}
         title: `Наказ ${id}`,
         description: null,
         type: { id: typeIds.order, name: "Наказ" },
-        file: { fileName: `${id}.pdf`, contentType: "application/pdf", size: 2048, sha256: "cd".repeat(32), isPdf: true, isTextTruncated: false },
+        file: {
+            fileName: `${id}.pdf`,
+            contentType: "application/pdf",
+            size: 2048,
+            sha256: "cd".repeat(32),
+            isPdf: true,
+            isTextTruncated: false,
+        },
         fields: [],
         status: "InSigning",
         signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK", international: false },

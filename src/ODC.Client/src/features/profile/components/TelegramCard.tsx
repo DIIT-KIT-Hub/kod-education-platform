@@ -95,7 +95,10 @@ export function TelegramCard({ settings }: { readonly settings: NotificationSett
     const until = invitation ? formatClock(invitation.expiresAt) : "";
 
     return (
-        <Card title={t`Сповіщення в Telegram`} subtitle={t`Бот кабінету повідомить про подію й дасть посилання, щоб відкрити її в кабінеті.`}>
+        <Card
+            title={t`Сповіщення в Telegram`}
+            subtitle={t`Бот кабінету повідомить про подію й дасть посилання, щоб відкрити її в кабінеті.`}
+        >
             <div className={layout.stackLg}>
                 <p>
                     {t`Повідомлення бота може прочитати сам Telegram. Тому в них є лише вид події та посилання: без назв, номерів, імен і назви організації.`}

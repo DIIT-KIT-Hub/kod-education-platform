@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                The <Ui>Documents overview</Ui> page shows how the documents you manage are moving. Open it from the documents section of the
-                menu.
+                The <Ui>Documents overview</Ui> page shows how the documents you manage are moving. Open it from the documents section of
+                the menu.
             </p>
 
             <h2>What the top shows</h2>
@@ -26,14 +26,14 @@ export function Content() {
 
             <h2>How long a route takes</h2>
             <p>
-                Choose a period: 30, 90 or 365 days. The time is counted from the last sending of a document to its completion. If the average
-                is much longer than the typical time, a few documents took very long.
+                Choose a period: 30, 90 or 365 days. The time is counted from the last sending of a document to its completion. If the
+                average is much longer than the typical time, a few documents took very long.
             </p>
 
             <h2>Where documents are stuck</h2>
             <p>
-                The <Ui>Waiting the longest</Ui> table shows up to ten documents that have been on their stage the longest, and the people they
-                wait for. Open a document to change its deadline.
+                The <Ui>Waiting the longest</Ui> table shows up to ten documents that have been on their stage the longest, and the people
+                they wait for. Open a document to change its deadline.
             </p>
             <p>
                 The <Ui>Overdue documents by person</Ui> table shows who the most overdue documents wait for. That person may need help or

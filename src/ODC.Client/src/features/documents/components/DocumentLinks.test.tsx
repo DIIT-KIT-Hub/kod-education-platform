@@ -108,7 +108,11 @@ describe("DocumentLinks", () => {
 
     it("finds a document by two letters, never the document itself, and links it", async () => {
         mockApi("get", "/api/v1/documents/{id}/links", { items: [], destroyed: [], canEdit: true });
-        const searched = mockApi("get", "/api/v1/documents", makePage([makeFound("doc-1", "Цей наказ"), makeFound("doc-2", "Торішній наказ")]));
+        const searched = mockApi(
+            "get",
+            "/api/v1/documents",
+            makePage([makeFound("doc-1", "Цей наказ"), makeFound("doc-2", "Торішній наказ")]),
+        );
         const added = mockApi("post", "/api/v1/documents/{id}/links", 204);
         const { user } = renderPage(<DocumentLinks documentId="doc-1" />);
 

@@ -510,7 +510,14 @@ describe("OrganizationPage: the backup", () => {
         backupStatus = {
             ...backupStatus,
             targets: [
-                { organizationId: details.id, code: details.code, name: details.name, needsAttention: false, newestGood: good, newest: good },
+                {
+                    organizationId: details.id,
+                    code: details.code,
+                    name: details.name,
+                    needsAttention: false,
+                    newestGood: good,
+                    newest: good,
+                },
             ],
         };
         mockApi("get", "/api/v1/organizations/{code}", details);

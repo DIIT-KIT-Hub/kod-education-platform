@@ -11,7 +11,6 @@ export const maxContacts = 20;
 /** The kinds in the order of the lists. */
 export const counterpartyKinds: readonly CounterpartyKind[] = ["LegalEntity", "Entrepreneur", "Individual"];
 
-
 /**
  * What is wrong with a typed code.
  * @param kind Who the counterparty is: a legal entity has ЄДРПОУ, the others a taxpayer number, which a person may lack.

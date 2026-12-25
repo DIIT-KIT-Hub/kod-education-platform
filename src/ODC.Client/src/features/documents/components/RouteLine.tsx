@@ -139,7 +139,9 @@ export function RouteStops({ stages }: RouteLineProps) {
                             {stage.map((person) => {
                                 const closed = person.canTakePart === false;
                                 // Only a person's name is cut to the initial.
-                                const name = isAddressee(person.sourceKind) ? person.fullName : person.fullName && shortName(person.fullName);
+                                const name = isAddressee(person.sourceKind)
+                                    ? person.fullName
+                                    : person.fullName && shortName(person.fullName);
                                 return (
                                     <li key={keyOf(person)} className={styles.named} data-closed={closed || undefined}>
                                         <StopMark stop={person} />

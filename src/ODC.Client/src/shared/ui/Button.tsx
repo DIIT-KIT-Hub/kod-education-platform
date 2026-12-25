@@ -161,7 +161,13 @@ export function ButtonLink({
             {content}
         </Link>
     ) : (
-        <a href={href} download={download} onClick={onFollow} {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})} {...props}>
+        <a
+            href={href}
+            download={download}
+            onClick={onFollow}
+            {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+            {...props}
+        >
             {content}
         </a>
     );

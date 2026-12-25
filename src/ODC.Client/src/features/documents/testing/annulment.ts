@@ -30,7 +30,7 @@ export function makeParty(changes: Partial<Schemas["DocumentParticipantDto"]> = 
  * @returns The stages.
  */
 export function makeFinishedRoute(...participants: Schemas["DocumentParticipantDto"][]): Schemas["DocumentStageDto"][] {
-    return [{ number: 1, isCurrent: false, participants, daysLimit: null, dueAt: null, addressees: [] }];
+    return [{ number: 1, isCurrent: false, participants, daysLimit: null, dueAt: null, addressees: [], conditions: [] }];
 }
 
 /**

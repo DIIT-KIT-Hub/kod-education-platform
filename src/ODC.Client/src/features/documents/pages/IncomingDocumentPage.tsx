@@ -236,7 +236,11 @@ function IncomingForm({ options, types }: IncomingFormProps) {
                                     />
                                 )}
                             </Field>
-                            <Field label={t`Вид документа`} required error={checked && typeId === "" ? t`Оберіть вид документа.` : undefined}>
+                            <Field
+                                label={t`Вид документа`}
+                                required
+                                error={checked && typeId === "" ? t`Оберіть вид документа.` : undefined}
+                            >
                                 {(ids) => (
                                     <Select
                                         {...ids}

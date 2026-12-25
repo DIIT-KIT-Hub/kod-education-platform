@@ -68,8 +68,8 @@ export function Content() {
 
             <h2>Who can change this</h2>
             <p>
-                You change fields and tags in the editor while the document is <Ref to="documents-edit">a draft or refused</Ref>. Whoever can
-                edit a document adds and removes its links. A link is removed on the page of the document it was made from.
+                You change fields and tags in the editor while the document is <Ref to="documents-edit">a draft or refused</Ref>. Whoever
+                can edit a document adds and removes its links. A link is removed on the page of the document it was made from.
             </p>
 
             <Related topics={["documents-create", "documents-filters", "documents-card"]} />
