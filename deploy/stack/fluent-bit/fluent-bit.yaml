@@ -1,0 +1,198 @@
+# Fluent Bit 5.2: carries the cabinet's JSON log files and the console of the stack's other containers to OpenSearch.
+# docs/pending/logs.md tells what may never travel here and why; ODC.Web.UnitTests (LogStackSamplesTests) holds this file to it.
+#
+# Mounts (all read-only but the state):
+#   /fluent-bit/etc/odc     this folder
+#   /var/log/odc            the volumes of the cabinet's log files, one folder per process
+#   /run/tls/ca.crt         the certification authority of the stack
+#   /run/secrets/OpenSearch__IngestPassword
+#   /var/lib/fluent-bit     the positions and the buffer, a volume of its own that belongs to the account 1654
+# The command: /fluent-bit/bin/fluent-bit --config=/fluent-bit/etc/odc/fluent-bit.yaml
+#
+# The image has no shell: nothing can be checked from inside the container. /api/v1/health on port 2020 is asked by
+# another container of the internal network `logs`.
+
+env:
+    - name: ODC_INGEST_PASSWORD
+      uri: file:///run/secrets/OpenSearch__IngestPassword
+
+service:
+    flush: 5
+    # Seconds a stop waits for what is being sent; the rest is on the disk.
+    grace: 10
+    log_level: info
+
+    # Health and metrics, reachable only from the internal network `logs`: no port is published.
+    http_server: on
+    http_listen: 0.0.0.0
+    http_port: 2020
+    health_check: on
+    hc_errors_count: 5
+    hc_retry_failure_count: 5
+    hc_period: 60
+
+    # What was read and not yet accepted by OpenSearch survives a restart.
+    storage.path: /var/lib/fluent-bit/buffer
+    storage.sync: normal
+    storage.checksum: on
+    storage.metrics: on
+    # Chunks held in memory at once (some 2 MB each at most): the container has 64 MB on the small machine.
+    storage.max_chunks_up: 12
+    storage.backlog.mem_limit: 5M
+
+    # A retry waits at most a minute, so the backlog moves soon after OpenSearch is back.
+    scheduler.base: 5
+    scheduler.cap: 60
+
+parsers:
+    # The cabinet's file: @t is the moment, in UTC with seven digits.
+    - name: odc_clef
+      format: json
+      time_key: "@t"
+      time_format: "%Y-%m-%dT%H:%M:%S.%LZ"
+      time_keep: off
+
+    # The access log of nginx (deploy/stack/nginx/log-format.conf); the moment is Docker's.
+    - name: odc_nginx
+      format: json
+
+pipeline:
+    inputs:
+        # The files are the buffer: while OpenSearch is down nothing more is read, and nothing is ever dropped.
+        - name: tail
+          alias: web
+          tag: app.web
+          path: /var/log/odc/web/*.log
+          parser: odc_clef
+          db: /var/lib/fluent-bit/web.db
+          db.locking: true
+          db.compare_filename: true
+          read_from_head: on
+          refresh_interval: 10
+          buffer_chunk_size: 64k
+          buffer_max_size: 1M
+          skip_long_lines: on
+          storage.type: filesystem
+          storage.pause_on_chunks_overlimit: on
+
+        - name: tail
+          alias: worker
+          tag: app.worker
+          path: /var/log/odc/worker/*.log
+          parser: odc_clef
+          db: /var/lib/fluent-bit/worker.db
+          db.locking: true
+          db.compare_filename: true
+          read_from_head: on
+          refresh_interval: 10
+          buffer_chunk_size: 64k
+          buffer_max_size: 1M
+          skip_long_lines: on
+          storage.type: filesystem
+          storage.pause_on_chunks_overlimit: on
+
+        - name: tail
+          alias: processing
+          tag: app.processing
+          path: /var/log/odc/processing/*.log
+          parser: odc_clef
+          db: /var/lib/fluent-bit/processing.db
+          db.locking: true
+          db.compare_filename: true
+          read_from_head: on
+          refresh_interval: 10
+          buffer_chunk_size: 64k
+          buffer_max_size: 1M
+          skip_long_lines: on
+          storage.type: filesystem
+          storage.pause_on_chunks_overlimit: on
+
+        # The log driver `fluentd` of Docker, for the containers proxy, rabbitmq, valkey and clamd, each with its name as
+        # the tag. The prefix keeps whoever reaches this port from writing as a process of the cabinet; odc.lua drops
+        # every other tag, and the error log of nginx.
+        - name: forward
+          alias: infra
+          listen: 0.0.0.0
+          port: 24224
+          tag_prefix: infra.
+          buffer_chunk_size: 64k
+          buffer_max_size: 1M
+          storage.type: filesystem
+
+    filters:
+        - name: parser
+          match: infra.proxy
+          key_name: log
+          parser: odc_nginx
+          reserve_data: on
+
+        - name: lua
+          match: app.*
+          script: /fluent-bit/etc/odc/odc.lua
+          call: app_event
+          time_as_table: on
+          type_int_key: StatusCode DbCommands
+
+        - name: lua
+          match: infra.*
+          script: /fluent-bit/etc/odc/odc.lua
+          call: infra_event
+          time_as_table: on
+          type_int_key: StatusCode bytes
+
+    outputs:
+        - name: opensearch
+          alias: app
+          match: app.*
+          host: opensearch
+          port: 9200
+          http_user: odc_ingest
+          http_passwd: ${ODC_INGEST_PASSWORD}
+          tls: on
+          tls.verify: on
+          tls.verify_hostname: on
+          tls.ca_file: /run/tls/ca.crt
+          logstash_format: on
+          logstash_prefix: odc-logs-app
+          logstash_dateformat: "%Y.%m.%d"
+          time_key: "@timestamp"
+          time_key_nanos: on
+          suppress_type_name: on
+          # The identifier is the hash of the event and an event is only created: one sent again is not kept twice.
+          generate_id: on
+          write_operation: create
+          # An event OpenSearch refuses for good is dropped (and counted), else it would be sent for ever.
+          drop_unrecoverable_records: on
+          compress: gzip
+          buffer_size: 4M
+          trace_error: off
+          workers: 1
+          retry_limit: no_limits
+
+        - name: opensearch
+          alias: infra
+          match: infra.*
+          host: opensearch
+          port: 9200
+          http_user: odc_ingest
+          http_passwd: ${ODC_INGEST_PASSWORD}
+          tls: on
+          tls.verify: on
+          tls.verify_hostname: on
+          tls.ca_file: /run/tls/ca.crt
+          logstash_format: on
+          logstash_prefix: odc-logs-infra
+          logstash_dateformat: "%Y.%m.%d"
+          time_key: "@timestamp"
+          time_key_nanos: on
+          suppress_type_name: on
+          generate_id: on
+          write_operation: create
+          drop_unrecoverable_records: on
+          compress: gzip
+          buffer_size: 4M
+          trace_error: off
+          workers: 1
+          retry_limit: no_limits
+          # These have no file to be read again from: the oldest go when OpenSearch is away for long.
+          storage.total_limit_size: 256M
