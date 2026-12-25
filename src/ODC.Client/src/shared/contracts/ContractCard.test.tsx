@@ -40,7 +40,7 @@ describe("ContractCard", () => {
             }),
         );
 
-        expect(await screen.findByText("Спливає")).toBeInTheDocument();
+        expect(await screen.findByText("Скоро закінчується")).toBeInTheDocument();
         expect(screen.getByText("Постачання паперу")).toBeInTheDocument();
         expect(screen.getByText(/12\s500,50.*з ПДВ/)).toBeInTheDocument();
         expect(screen.getByText("автоматично, щоразу на 12 міс.")).toBeInTheDocument();
@@ -112,7 +112,7 @@ describe("ContractCard", () => {
         const saved = mockApi("put", "/api/v1/documents/{id}/contract", 204);
         const { user } = renderCard(makeContract({ supplements: [supplement] }));
 
-        expect(await screen.findByText("Додаткову угоду № 2026/000012 завершено")).toBeInTheDocument();
+        expect(await screen.findByText("Додаткову угоду № 2026/000012 укладено")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Оновити умови договору" }));
         const dialog = within(await screen.findByRole("dialog"));
         expect(dialog.queryByText("Відповідальний підрозділ")).not.toBeInTheDocument();
@@ -144,12 +144,12 @@ describe("ContractCard", () => {
 
         await user.click(await screen.findByRole("button", { name: "Позначити розірваним" }));
         const dialog = within(await screen.findByRole("dialog"));
-        await user.click(dialog.getByRole("button", { name: "Розірвано" }));
+        await user.click(dialog.getByRole("button", { name: "Позначити розірваним" }));
         expect(dialog.getByText("Вкажіть причину розірвання.")).toBeInTheDocument();
         expect(closed).toHaveLength(0);
 
         await user.type(dialog.getByRole("textbox", { name: /Причина/ }), "За згодою сторін");
-        await user.click(dialog.getByRole("button", { name: "Розірвано" }));
+        await user.click(dialog.getByRole("button", { name: "Позначити розірваним" }));
 
         expect(await screen.findByText("Договір позначено розірваним")).toBeInTheDocument();
         expect(closed[0]?.body).toMatchObject({ reason: "За згодою сторін", shownChangedAt: "2026-02-01T10:00:00Z" });

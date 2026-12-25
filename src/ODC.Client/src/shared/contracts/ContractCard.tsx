@@ -180,7 +180,7 @@ function SupplementOffer({ supplement, onUpdate }: { readonly supplement: Contra
     const { t } = useLingui();
     const number = supplement.registrationNumber;
     return (
-        <Alert tone="outline" icon={RefreshCw} title={t`Додаткову угоду № ${number} завершено`}>
+        <Alert tone="outline" icon={RefreshCw} title={t`Додаткову угоду № ${number} укладено`}>
             <p>{t`Якщо вона змінює суму, строк або інші умови, перенесіть зміни до картки договору.`}</p>
             <div className={layout.cluster}>
                 <Button size="sm" onClick={onUpdate}>

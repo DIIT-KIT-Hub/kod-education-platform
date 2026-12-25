@@ -191,7 +191,7 @@ export function ContractsPage() {
                         onChange={(value) => filter("within", value)}
                         options={[
                             { value: "", label: t`Будь-який строк` },
-                            ...periods.map((days) => ({ value: String(days), label: t`Закінчуються за ${days} дн.` })),
+                            ...periods.map((days) => ({ value: String(days), label: t`Закінчуються протягом ${days} дн.` })),
                         ]}
                     />
                 </div>
@@ -250,7 +250,7 @@ function TermEnd({ item }: { readonly item: ContractListItemDto }) {
             <span>{formatDay(item.endsOn)}</span>
             {item.prolongation === "Automatic" && (
                 <span className={[layout.textSm, layout.muted].join(" ")}>
-                    {notice ? t`Продовжиться; повідомити до ${notice}` : t`Продовжиться автоматично`}
+                    {notice ? t`Продовжиться, якщо не відмовитися до ${notice}` : t`Продовжиться автоматично`}
                 </span>
             )}
         </div>

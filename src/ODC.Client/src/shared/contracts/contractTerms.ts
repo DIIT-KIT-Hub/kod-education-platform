@@ -23,7 +23,7 @@ export const contractLimits = { number: 100, subject: 500, notes: 2000, reason: 
 export const contractStateNames: Record<ContractState, MessageDescriptor> = {
     Draft: msg({ message: "Ще не укладено", context: "contract-state" }),
     Active: msg({ message: "Діє", context: "contract-state" }),
-    Expiring: msg({ message: "Спливає", context: "contract-state" }),
+    Expiring: msg({ message: "Скоро закінчується", context: "contract-state" }),
     Expired: msg({ message: "Строк минув", context: "contract-state" }),
     Terminated: msg({ message: "Розірвано", context: "contract-state" }),
     Completed: msg({ message: "Виконано", context: "contract-state" }),

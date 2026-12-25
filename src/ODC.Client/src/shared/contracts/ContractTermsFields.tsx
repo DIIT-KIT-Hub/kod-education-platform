@@ -191,7 +191,7 @@ export function ContractTermsFields({ form, checked, limited = false, onChange }
                 <>
                     <PersonSearch
                         label={t`Відповідальна особа`}
-                        hint={t`Бачитиме завершений договір і отримуватиме нагадування про строки.`}
+                        hint={t`Бачитиме договір, щойно його укладуть, і отримуватиме нагадування про строки.`}
                         term={term}
                         onTerm={setTerm}
                         found={people.data}
