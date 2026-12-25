@@ -1,0 +1,401 @@
+[
+    {
+        "uk": "Документ імпортовано",
+        "en": "Document imported",
+        "context": "document-history"
+    },
+    {
+        "uk": "Прибрати файл {name}",
+        "en": "Remove the file {name}"
+    },
+    {
+        "uk": "Оригінал",
+        "en": "Original"
+    },
+    {
+        "uk": "Потрібен, лише коли підпис зберігали окремо від документа.",
+        "en": "Needed only when the signature was saved separately from the document."
+    },
+    {
+        "uk": "Документ міститься в самому файлі",
+        "en": "The document is in the file itself"
+    },
+    {
+        "uk": "Якщо не вказати, назвою стане ім'я файла.",
+        "en": "If you leave it empty, the file name becomes the title."
+    },
+    {
+        "uk": "Як для всіх",
+        "en": "Same as for all"
+    },
+    {
+        "uk": "Дата документа",
+        "en": "Document date"
+    },
+    {
+        "uk": "Дата, зазначена в самому документі",
+        "en": "The date written in the document itself"
+    },
+    {
+        "uk": "Після імпорту теги змінити не можна.",
+        "en": "Tags cannot be changed after the import."
+    },
+    {
+        "uk": "Цей файл не буде імпортовано",
+        "en": "This file will not be imported"
+    },
+    {
+        "uk": "Документ імпортовано",
+        "en": "Document imported"
+    },
+    {
+        "uk": "Відкрити документ № {number}",
+        "en": "Open document No. {number}"
+    },
+    {
+        "uk": "Підписи у файлі",
+        "en": "Signatures in the file"
+    },
+    {
+        "uk": "Імпортований документ",
+        "en": "Imported document"
+    },
+    {
+        "uk": "Його підписали поза кабінетом, тому маршруту в нього немає. Змінити або підписати його тут не можна.",
+        "en": "It was signed outside the cabinet, so it has no route. It cannot be changed or signed here."
+    },
+    {
+        "uk": "Отриманий файл",
+        "en": "Received file"
+    },
+    {
+        "uk": "Кабінет зберігає його без жодних змін.",
+        "en": "The cabinet stores it without any changes."
+    },
+    {
+        "uk": "Хто імпортував",
+        "en": "Imported by"
+    },
+    {
+        "uk": "Імпортовано",
+        "en": "Imported"
+    },
+    {
+        "uk": "Підписи перевірено знову",
+        "en": "The signatures were checked again"
+    },
+    {
+        "uk": "Не вдалося перевірити підписи. Попередні результати не змінилися.",
+        "en": "Could not check the signatures. The previous results have not changed."
+    },
+    {
+        "uk": "Підписи, зроблені поза кабінетом",
+        "en": "Signatures made outside the cabinet"
+    },
+    {
+        "uk": "Результати перевірки {checked}. Надалі вони можуть змінитися, наприклад, коли сертифікат відкличуть.",
+        "en": "Results of the check on {checked}. They may change later, for example if a certificate is revoked."
+    },
+    {
+        "uk": "Перевірити знову",
+        "en": "Check again"
+    },
+    {
+        "uk": "Печатка",
+        "en": "Seal"
+    },
+    {
+        "uk": "РНОКПП або код",
+        "en": "Taxpayer number or code"
+    },
+    {
+        "uk": "Документ підписали в іншому сервісі й імпортували до кабінету. Нижче — що сервер зміг підтвердити під час останньої перевірки.",
+        "en": "The document was signed in another service and imported into the cabinet. Below is what the server could confirm at the last check."
+    },
+    {
+        "uk": "Пояснення",
+        "en": "Explanation"
+    },
+    {
+        "uk": "Імпортовані",
+        "en": "Imported"
+    },
+    {
+        "uk": "Створені в кабінеті",
+        "en": "Created in the cabinet"
+    },
+    {
+        "uk": "Походження",
+        "en": "Origin"
+    },
+    {
+        "uk": "Дійсний",
+        "en": "Valid"
+    },
+    {
+        "uk": "Підпис відповідає файлу. Позначка часу доводить, що сертифікат тоді був чинний.",
+        "en": "The signature matches the file. A time-stamp proves that the certificate was in force then."
+    },
+    {
+        "uk": "Дійсний, час не доведено",
+        "en": "Valid, time not proven"
+    },
+    {
+        "uk": "Підпис відповідає файлу, а сертифікат був чинний під час перевірки. Коли саме підписано, ніщо не доводить.",
+        "en": "The signature matches the file, and the certificate was in force when it was checked. Nothing proves when exactly the file was signed."
+    },
+    {
+        "uk": "Підтверджено не все",
+        "en": "Not fully confirmed"
+    },
+    {
+        "uk": "Кабінет не може остаточно сказати, чи дійсний цей підпис.",
+        "en": "The cabinet cannot say for certain whether this signature is valid."
+    },
+    {
+        "uk": "Недійсний",
+        "en": "Not valid"
+    },
+    {
+        "uk": "Підпис не відповідає файлу або сертифікату.",
+        "en": "The signature does not match the file or the certificate."
+    },
+    {
+        "uk": "Сертифікат не чинний, і ніщо не доводить, що підпис зроблено, поки він діяв.",
+        "en": "The certificate is not in force, and nothing proves that the signature was made while it was."
+    },
+    {
+        "uk": "Того, хто видав сертифікат, немає в чинному переліку довіри.",
+        "en": "The issuer of the certificate is not in the current trust list."
+    },
+    {
+        "uk": "Сертифікат відкликано. Чи був він відкликаний, коли підписували, кабінет не знає.",
+        "en": "The certificate has been revoked. The cabinet does not know whether it was already revoked at the time of signing."
+    },
+    {
+        "uk": "Надавач не повідомив, чи не відкликано сертифікат.",
+        "en": "The provider did not say whether the certificate has been revoked."
+    },
+    {
+        "uk": "Сервер не зміг перевірити сам підпис: він має старий алгоритм або сертифікат невідомого надавача.",
+        "en": "The server could not verify the signature itself: it uses an old algorithm or a certificate of an unknown provider."
+    },
+    {
+        "uk": "Сертифікат не є кваліфікованим.",
+        "en": "The certificate is not qualified."
+    },
+    {
+        "uk": "Сертифікат видано не для підписів і печаток.",
+        "en": "The certificate was not issued for signatures or seals."
+    },
+    {
+        "uk": "Файл змінено після цього підпису. Підпис стосується лише попередньої версії файлу.",
+        "en": "The file was changed after this signature. The signature covers only the earlier version of the file."
+    },
+    {
+        "uk": "Підпис не відповідає файлу або ключу сертифіката.",
+        "en": "The signature does not match the file or the key of the certificate."
+    },
+    {
+        "uk": "У файлі немає часу підписання",
+        "en": "The file has no signing time"
+    },
+    {
+        "uk": "Позначка часу, перевірена сервером",
+        "en": "A time-stamp verified by the server"
+    },
+    {
+        "uk": "Час, який записала програма підписанта. Доказом він не є",
+        "en": "The time written by the signer's software. It is not proof"
+    },
+    {
+        "uk": "Документ підписали поза кабінетом",
+        "en": "The document was signed outside the cabinet"
+    },
+    {
+        "uk": "Організація імпортувала його й зберігає отриманий файл без змін. Що вдалося підтвердити про кожен підпис, зазначено нижче.",
+        "en": "The organization imported it and keeps the received file unchanged. What could be confirmed about each signature is shown below."
+    },
+    {
+        "uk": "Що сервер кабінету встановив під час останньої перевірки підписів. Протокол складено {prepared}.",
+        "en": "What the cabinet's server established at the last check of the signatures. The protocol was prepared on {prepared}."
+    },
+    {
+        "uk": "Не вдалося завантажити підписи. Оновіть сторінку, перш ніж друкувати аркуш.",
+        "en": "Could not load the signatures. Reload the page before printing the sheet."
+    },
+    {
+        "uk": "За один раз можна додати не більше {maxImportFiles} файлів, разом з оригіналами.",
+        "en": "You can add at most {maxImportFiles} files at a time, originals included."
+    },
+    {
+        "uk": "Файли разом завеликі. Імпортуйте їх частинами.",
+        "en": "The files are too large together. Import them in parts."
+    },
+    {
+        "uk": "Не вдалося перевірити файли. Спробуйте ще раз.",
+        "en": "Could not check the files. Try again."
+    },
+    {
+        "uk": "Не вдалося імпортувати документи. Спробуйте ще раз.",
+        "en": "Could not import the documents. Try again."
+    },
+    {
+        "uk": "Імпорт підписаних документів",
+        "en": "Import signed documents"
+    },
+    {
+        "uk": "Імпорт",
+        "en": "Import"
+    },
+    {
+        "uk": "Перенесіть до кабінету документи, які вже підписали в інших сервісах.",
+        "en": "Bring in documents that were already signed in other services."
+    },
+    {
+        "uk": "Підписані PDF, контейнери ASiC і файли .p7s. Якщо підпис зберігали окремо, додайте і його, і сам документ.",
+        "en": "Signed PDFs, ASiC containers and .p7s files. If the signature was saved separately, add both the signature and the document."
+    },
+    {
+        "uk": "Виберіть файли або перетягніть їх сюди",
+        "en": "Choose files or drag them here"
+    },
+    {
+        "uk": "До {maxImportFiles} файлів за один раз",
+        "en": "Up to {maxImportFiles} files at a time"
+    },
+    {
+        "uk": "Вид для всіх документів",
+        "en": "Type for all documents"
+    },
+    {
+        "uk": "Імпортовано документів: {accepted}",
+        "en": "Documents imported: {accepted}"
+    },
+    {
+        "uk": "Можна імпортувати: {accepted}",
+        "en": "Can be imported: {accepted}"
+    },
+    {
+        "uk": "Відхилено файлів: {refused}",
+        "en": "Files refused: {refused}"
+    },
+    {
+        "uk": "Поки що нічого не збережено. Перегляньте результати перевірки підписів, уточніть назви й натисніть «Імпортувати».",
+        "en": "Nothing is stored yet. Look through the results of the check, correct the titles and press “Import”."
+    },
+    {
+        "uk": "Документи для імпорту",
+        "en": "Documents to import"
+    },
+    {
+        "uk": "Перевірити файли",
+        "en": "Check the files"
+    },
+    {
+        "uk": "Імпортувати ({accepted})",
+        "en": "Import ({accepted})"
+    },
+    {
+        "uk": "До імпортованих документів",
+        "en": "Go to the imported documents"
+    },
+    {
+        "uk": "Імпортувати інші файли",
+        "en": "Import other files"
+    },
+    {
+        "uk": "Імпорт документа",
+        "en": "Document import",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Підпис, зроблений поза кабінетом",
+        "en": "Signature made outside the cabinet",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Час перевірки",
+        "en": "Checked at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Отриманий файл",
+        "en": "Received file",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Контрольна сума отриманого файлу",
+        "en": "Checksum of the received file",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Дата документа",
+        "en": "Document date",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Імпорт документа",
+        "en": "Document import",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час імпорту",
+        "en": "Imported at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто імпортував",
+        "en": "Imported by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Печатка",
+        "en": "Seal",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Походження",
+        "en": "Origin",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Джерело часу",
+        "en": "Time source",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Результат перевірки підпису",
+        "en": "Result of checking the signature",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Підписаний документ імпортовано",
+        "en": "Signed document imported",
+        "context": "audit"
+    },
+    {
+        "uk": "Імпорт підписаних файлів відхилено",
+        "en": "Import of signed files refused",
+        "context": "audit"
+    },
+    {
+        "uk": "Підписи імпортованого документа перевірено знову",
+        "en": "Signatures of an imported document checked again",
+        "context": "audit"
+    },
+    {
+        "uk": "Імпорт підписаних документів",
+        "en": "Import signed documents",
+        "context": "help"
+    },
+    {
+        "uk": "Як перенести до кабінету документи, підписані в інших сервісах, і що означають результати перевірки.",
+        "en": "How to bring in documents signed in other services and what the results of the check mean.",
+        "context": "help"
+    },
+    {
+        "uk": "{annexes, plural, one {У контейнері є ще # файл. Він стане додатком.} few {У контейнері є ще # файли. Вони стануть додатками.} many {У контейнері є ще # файлів. Вони стануть додатками.} other {У контейнері є ще # файлу. Вони стануть додатками.}}",
+        "en": "{annexes, plural, one {The container holds # more file. It becomes an annex.} other {The container holds # more files. They become annexes.}}"
+    }
+]
