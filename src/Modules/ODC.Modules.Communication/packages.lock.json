@@ -242,10 +242,17 @@
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[11.0.1, )",
           "Microsoft.AspNetCore.OpenApi": "[11.0.1, )",
           "Microsoft.IdentityModel.JsonWebTokens": "[8.25.0, )",
-          "NetVips": "[3.2.0, )",
-          "NetVips.Native": "[8.18.8, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )",
-          "ODC.SharedKernel": "[1.0.0, )"
+          "ODC.Processing.Core": "[1.0.0, )",
+          "ODC.SharedKernel": "[1.0.0, )",
+          "RabbitMQ.Client": "[7.3.1, )"
+        }
+      },
+      "odc.processing.core": {
+        "type": "Project",
+        "dependencies": {
+          "NetVips": "[3.2.0, )",
+          "NetVips.Native": "[8.18.8, )"
         }
       },
       "odc.sharedkernel": {
@@ -400,6 +407,12 @@
           "Microsoft.EntityFrameworkCore.Relational": "[11.0.0, 12.0.0)",
           "Npgsql": "11.0.0"
         }
+      },
+      "RabbitMQ.Client": {
+        "type": "CentralTransitive",
+        "requested": "[7.3.1, )",
+        "resolved": "7.3.1",
+        "contentHash": "7T1rw7ufRTmQlnGMDDo94P9FkHuGID3h8M5s/slOgRQPc0XMnh5fSxl/epAwT31fFJ2G5wFCD+1P8KkhWQO2FA=="
       }
     }
   }

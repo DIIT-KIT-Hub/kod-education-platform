@@ -726,6 +726,11 @@
           "System.Security.Cryptography.Pkcs": "11.0.1"
         }
       },
+      "System.Threading.RateLimiting": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "7mu9v0QDv66ar3DpGSZHg9NuNcxDaaAcnMULuZlaTpP9+hwXhrxNGsF5GmLkSHxFdb5bBc1TzeujsRgTrPWi+Q=="
+      },
       "xunit.analyzers": {
         "type": "Transitive",
         "resolved": "2.4.0",
@@ -804,6 +809,7 @@
           "ODC.Modules.Notifications.Contracts": "[1.0.0, )",
           "ODC.Modules.Organizations.Contracts": "[1.0.0, )",
           "ODC.Platform": "[1.0.0, )",
+          "ODC.Processing.Core": "[1.0.0, )",
           "QRCoder": "[1.10.0, )"
         }
       },
@@ -899,10 +905,17 @@
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[11.0.1, )",
           "Microsoft.AspNetCore.OpenApi": "[11.0.1, )",
           "Microsoft.IdentityModel.JsonWebTokens": "[8.25.0, )",
-          "NetVips": "[3.2.0, )",
-          "NetVips.Native": "[8.18.8, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )",
-          "ODC.SharedKernel": "[1.0.0, )"
+          "ODC.Processing.Core": "[1.0.0, )",
+          "ODC.SharedKernel": "[1.0.0, )",
+          "RabbitMQ.Client": "[7.3.1, )"
+        }
+      },
+      "odc.processing.core": {
+        "type": "Project",
+        "dependencies": {
+          "NetVips": "[3.2.0, )",
+          "NetVips.Native": "[8.18.8, )"
         }
       },
       "odc.sharedkernel": {
@@ -1186,6 +1199,15 @@
         "contentHash": "y8TWCkL9pa0vQs/kPxqc/SRhhjIUicgI4qtqKiYF4lQgw8+BDyysTZtTddGrrYT4A4gF9W3wk5QBXvPgwgFiKQ==",
         "dependencies": {
           "System.Drawing.Common": "8.0.34"
+        }
+      },
+      "RabbitMQ.Client": {
+        "type": "CentralTransitive",
+        "requested": "[7.3.1, )",
+        "resolved": "7.3.1",
+        "contentHash": "7T1rw7ufRTmQlnGMDDo94P9FkHuGID3h8M5s/slOgRQPc0XMnh5fSxl/epAwT31fFJ2G5wFCD+1P8KkhWQO2FA==",
+        "dependencies": {
+          "System.Threading.RateLimiting": "8.0.0"
         }
       },
       "Scalar.AspNetCore": {

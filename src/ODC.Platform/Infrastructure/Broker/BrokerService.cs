@@ -383,7 +383,7 @@ internal sealed partial class BrokerService(
         await channel.QueueDeclareAsync(queue, durable: false, exclusive: true, autoDelete: true, arguments, cancellationToken: cancellationToken);
         await channel.QueueBindAsync(queue, BrokerNames.SignalsExchange, string.Empty, cancellationToken: cancellationToken);
         var consumer = ConsumerOf(channel, lost);
-        consumer.ReceivedAsync += (_, message) =>
+        consumer.ReceivedAsync += (sender, message) =>
         {
             _ = signals.Receive(message.Body, message.BasicProperties.AppId);
             return Task.CompletedTask;
@@ -413,7 +413,7 @@ internal sealed partial class BrokerService(
         }
 
         var consumer = ConsumerOf(channel, lost);
-        consumer.ReceivedAsync += async (_, message) =>
+        consumer.ReceivedAsync += async (sender, message) =>
         {
             // The body belongs to the client and is read before this handler returns.
             if (OutboxPointer.Read(message.Body) is { } pointer)

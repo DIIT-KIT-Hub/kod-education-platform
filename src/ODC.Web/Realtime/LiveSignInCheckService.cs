@@ -60,9 +60,13 @@ internal sealed partial class LiveSignInCheckService(
         using var subscription = signals?.Subscribe(SignalNames.SignInEnded, _ => ended.Writer.TryWrite(true));
         using var timer = new PeriodicTimer(Period, timeProvider);
 
+        async Task<bool> NextTickAsync() => await timer.WaitForNextTickAsync(stoppingToken);
+
+        async Task<bool> NextSignalAsync() => await ended.Reader.WaitToReadAsync(stoppingToken);
+
         // Each wait stands until it is over: a round the other one called for begins no second wait.
-        var tick = timer.WaitForNextTickAsync(stoppingToken).AsTask();
-        var signal = ended.Reader.WaitToReadAsync(stoppingToken).AsTask();
+        var tick = NextTickAsync();
+        var signal = NextSignalAsync();
         while (true)
         {
             if (await Task.WhenAny(tick, signal) == tick)
@@ -72,14 +76,14 @@ internal sealed partial class LiveSignInCheckService(
                     return;
                 }
 
-                tick = timer.WaitForNextTickAsync(stoppingToken).AsTask();
+                tick = NextTickAsync();
             }
             else
             {
                 await signal;
                 await Task.Delay(ShortestPause, timeProvider, stoppingToken);
                 _ = ended.Reader.TryRead(out _);
-                signal = ended.Reader.WaitToReadAsync(stoppingToken).AsTask();
+                signal = NextSignalAsync();
             }
 
             try
