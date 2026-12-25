@@ -28,7 +28,7 @@ internal static class HrPack
         new DocumentPackRoute(
             "Кадровий наказ",
             [
-                new DocumentPackStep(SystemRoles.HrSpecialist, "Спеціаліст з кадрів", ParticipantRole.Approve),
+                new DocumentPackStep(SystemRoles.HrSpecialist, "Фахівець з персоналу", ParticipantRole.Approve),
                 new DocumentPackStep(SystemRoles.Head, "Керівник організації", ParticipantRole.Sign),
             ]));
 

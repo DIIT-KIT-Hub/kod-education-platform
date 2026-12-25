@@ -59,7 +59,7 @@ function makePreview(changes: Partial<Schemas["DocumentPackPreviewDto"]> = {}): 
             makeType({ code: "hr-aid", name: "Заява на допомогу", state: "Removed" }),
             makeType({ code: "hr-rules", name: "Правила", state: "NameTaken", existingId: "type-8" }),
         ],
-        route: { name: "Кадровий наказ", positions: ["Спеціаліст з кадрів", "Керівник організації"], state: "New" },
+        route: { name: "Кадровий наказ", positions: ["Фахівець з персоналу", "Керівник організації"], state: "New" },
         ...changes,
     };
 }
