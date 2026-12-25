@@ -117,7 +117,7 @@ function TopicTools({ topic, onEdit }: { readonly topic: AppealTopicDto; readonl
     async function askToRemove(): Promise<void> {
         const confirmed = await confirm({
             title: t`Видалити тематику?`,
-            text: t`Видалити можна лише тематику, якої не має жодне звернення: «${name}».`,
+            text: t`Тематику «${name}» буде видалено. Якщо її вже має якесь звернення, кабінет її не видалить: зробіть її неактивною.`,
             confirmText: t`Видалити тематику`,
             danger: true,
         });

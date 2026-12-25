@@ -96,11 +96,11 @@ describe("AppealPage", () => {
     it("erases the applicant's data only after a question", async () => {
         const erased = mockApi("post", "/api/v1/appeals/{id}/erasure");
         const { user } = renderAppeal(makeAppeal({ state: "Closed", outcome: "Satisfied", rights: { ...noAppealRights, canErase: true } }));
-        await user.click(await screen.findByRole("button", { name: "Вилучити персональні дані" }));
-        const dialog = within(await screen.findByRole("dialog", { name: "Вилучити персональні дані?" }));
+        await user.click(await screen.findByRole("button", { name: "Видалити персональні дані" }));
+        const dialog = within(await screen.findByRole("dialog", { name: "Видалити персональні дані?" }));
         expect(erased).toHaveLength(0);
 
-        await user.click(dialog.getByRole("button", { name: "Вилучити персональні дані" }));
+        await user.click(dialog.getByRole("button", { name: "Видалити персональні дані" }));
 
         await waitFor(() => expect(erased[0]?.body).toEqual({ revision: 3 }));
     });

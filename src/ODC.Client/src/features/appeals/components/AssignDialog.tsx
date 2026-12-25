@@ -43,7 +43,7 @@ export function AssignDialog({ appeal, open, onClose }: AppealChangeProps) {
         appeal.executor && { ...appeal.executor, email: "", position: null },
     );
     const schema = z.object({
-        unitId: z.string().min(1, t`Виберіть підрозділ.`),
+        unitId: z.string().min(1, t`Оберіть підрозділ.`),
         isControlled: z.boolean(),
         note: z.string().trim().max(maxNoteLength),
     });
@@ -95,7 +95,7 @@ export function AssignDialog({ appeal, open, onClose }: AppealChangeProps) {
                                     value={field.value}
                                     onChange={field.onChange}
                                     onBlur={field.onBlur}
-                                    placeholder={t`Виберіть підрозділ`}
+                                    placeholder={t`Оберіть підрозділ`}
                                     options={units}
                                 />
                             )}

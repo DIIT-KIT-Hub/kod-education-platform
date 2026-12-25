@@ -83,7 +83,7 @@ export function ExtendDialog({ appeal, open, onClose }: AppealChangeProps) {
                         />
                     )}
                 </Field>
-                <Field label={t`Заявника повідомлено`} required error={formState.errors.informedOn?.message}>
+                <Field label={t`Коли повідомили заявника`} required error={formState.errors.informedOn?.message}>
                     {(ids) => (
                         <Controller
                             control={control}

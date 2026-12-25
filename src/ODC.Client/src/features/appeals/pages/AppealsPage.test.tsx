@@ -56,7 +56,7 @@ describe("AppealsPage", () => {
         renderRegister("/appeals?view=All");
 
         expect(await screen.findByText("Дані заявника приховано")).toBeInTheDocument();
-        expect(screen.getByText("Заявник (дані вилучено)")).toBeInTheDocument();
+        expect(screen.getByText("Заявник (дані видалено)")).toBeInTheDocument();
         expect(screen.getByText("Без підпису")).toBeInTheDocument();
     });
 

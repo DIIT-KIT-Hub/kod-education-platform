@@ -38,7 +38,7 @@ const steps: Record<AppealActionKind, { readonly title: MessageDescriptor; reado
     Reopened: { title: msg({ message: "Повернуто до роботи", context: "appeal-history" }), icon: RotateCcw },
     FileLinked: { title: msg({ message: "Додано документ", context: "appeal-history" }), icon: FilePlus2 },
     FileUnlinked: { title: msg({ message: "Документ прибрано", context: "appeal-history" }), icon: FileMinus2 },
-    Erased: { title: msg({ message: "Персональні дані вилучено", context: "appeal-history" }), icon: Eraser },
+    Erased: { title: msg({ message: "Персональні дані видалено", context: "appeal-history" }), icon: Eraser },
 };
 
 /**
