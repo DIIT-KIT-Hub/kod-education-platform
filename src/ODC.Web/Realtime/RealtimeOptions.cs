@@ -1,7 +1,7 @@
 namespace ODC.Web.Realtime;
 
 /// <summary>
-/// The live messages of several servers (section <c>Realtime</c>). One server needs nothing here: it reaches its own
+/// The live messages of several processes (section <c>Realtime</c>). One process needs nothing here: it reaches its own
 /// connections itself.
 /// </summary>
 public sealed class RealtimeOptions

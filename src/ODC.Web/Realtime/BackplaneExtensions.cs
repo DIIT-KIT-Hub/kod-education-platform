@@ -1,7 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.StackExchangeRedis;
-using Microsoft.Extensions.Options;
-using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Modules;
 
 namespace ODC.Web.Realtime;
@@ -36,7 +34,8 @@ internal static partial class BackplaneExtensions
     }
 
     /// <summary>
-    /// Tells the log at every start how live messages travel: through which Redis, or that several servers have none.
+    /// Tells the log at every start through which Redis the live messages travel; one process needs none, and several without
+    /// one do not start (<see cref="RealtimeSettings"/>).
     /// </summary>
     /// <param name="services">The application's services (built).</param>
     public static void ReportBackplane(IServiceProvider services)
@@ -47,13 +46,6 @@ internal static partial class BackplaneExtensions
         {
             var servers = backplane.Servers;
             LogBackplane(logger, servers);
-            return;
-        }
-
-        var count = services.GetRequiredService<IOptions<OrganizationOptions>>().Value.Servers;
-        if (count > 1)
-        {
-            LogNoBackplane(logger, count);
         }
     }
 
@@ -64,12 +56,4 @@ internal static partial class BackplaneExtensions
     /// <param name="servers">Its hosts and ports.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Live messages go to every server through Redis at {Servers}")]
     private static partial void LogBackplane(ILogger logger, string servers);
-
-    /// <summary>
-    /// Logs that several servers have no backplane.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="servers">How many servers the cabinet has.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Organizations:Servers is {Servers} and Realtime:Redis:ConnectionString is not set: chat messages and notifications appear at once only for people connected to the server that sends them; the others see them when the page is read again")]
-    private static partial void LogNoBackplane(ILogger logger, int servers);
 }

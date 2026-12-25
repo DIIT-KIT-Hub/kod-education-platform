@@ -10,7 +10,7 @@ namespace ODC.Testing.Server;
 
 /// <summary>
 /// The real host without a database connection: the same service registration and the same pipeline as <c>Program</c>
-/// (<c>UseWebPipeline</c> in Development with a client folder, so the OpenAPI document, the hub and the client's page
+/// (<c>UseHostPipeline</c>, by <c>Hosting:Role</c>, in Development with a client folder, so the OpenAPI document, the hub and the client's page
 /// are mapped too). Its endpoints are what the cabinet answers.
 /// </summary>
 internal sealed class RealPipeline : IAsyncDisposable
@@ -44,12 +44,13 @@ internal sealed class RealPipeline : IAsyncDisposable
 
         File.WriteAllText(Path.Combine(_client, "index.html"), "<!doctype html>");
         builder.Services
+            .AddProcessRole(ProcessRoles.Read(builder.Configuration))
             .AddApplication()
             .AddInfrastructure(builder.Configuration, builder.Environment)
-            .AddWebServices(builder.Configuration);
+            .AddHostServices(builder.Configuration);
 
         App = builder.Build();
-        App.UseWebPipeline();
+        App.UseHostPipeline();
     }
 
     /// <summary>

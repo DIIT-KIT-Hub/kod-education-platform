@@ -36,6 +36,23 @@ internal static class WebApplicationExtensions
         }
 
         /// <summary>
+        /// Configures what the process answers by its role (<c>Hosting:Role</c>).
+        /// </summary>
+        /// <returns>The web application.</returns>
+        public WebApplication UseHostPipeline()
+            => app.Services.GetRequiredService<IProcessRole>().ServesRequests ? app.UseWebPipeline() : app.UseWorkerPipeline();
+
+        /// <summary>
+        /// Configures a process that only does background work: it answers its health and nothing else.
+        /// </summary>
+        /// <returns>The web application.</returns>
+        public WebApplication UseWorkerPipeline()
+        {
+            app.MapHealth();
+            return app;
+        }
+
+        /// <summary>
         /// Configures middleware and maps endpoints.
         /// </summary>
         /// <returns>The web application.</returns>
@@ -90,10 +107,7 @@ internal static class WebApplicationExtensions
             // a fresh token, so a blocked user or an ended sign-in stops receiving chat messages.
             app.MapHub<LiveHub>(LiveHub.Route, static options => options.CloseOnAuthenticationExpiration = true);
 
-            // For load balancers and supervisors: the status word only (Healthy, Degraded, Unhealthy), no details; their
-            // probes stay out of the HTTP metrics. The readiness is kept for some seconds: anybody may ask it.
-            app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).DisableHttpMetrics();
-            app.Map("/health/ready", GetReadinessAsync).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).DisableHttpMetrics().ExcludeFromDescription();
+            app.MapHealth();
             app.MapCspReports();
             app.MapSpaFallback();
 
@@ -104,6 +118,17 @@ internal static class WebApplicationExtensions
             }
 
             return app;
+        }
+
+        /// <summary>
+        /// Maps the health of the process, for load balancers and supervisors: the status word only (Healthy, Degraded,
+        /// Unhealthy), no details; their probes stay out of the HTTP metrics. The readiness is kept for some seconds: anybody
+        /// may ask it.
+        /// </summary>
+        private void MapHealth()
+        {
+            app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).DisableHttpMetrics();
+            app.Map("/health/ready", GetReadinessAsync).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).DisableHttpMetrics().ExcludeFromDescription();
         }
     }
 

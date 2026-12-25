@@ -251,7 +251,7 @@ internal static class WebServiceCollectionExtensions
     /// ignored: a page opened before an upgrade may still send one the new version dropped.
     /// </summary>
     /// <param name="options">The serializer options.</param>
-    private static void ConfigureJson(JsonSerializerOptions options)
+    internal static void ConfigureJson(JsonSerializerOptions options)
     {
         options.Converters.Add(new JsonStringEnumConverter());
         options.NumberHandling = JsonNumberHandling.Strict;

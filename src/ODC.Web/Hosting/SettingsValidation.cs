@@ -15,6 +15,7 @@ using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Tenancy.Backups;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Modules;
 using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Text;
 using ODC.Web.Logging;
@@ -187,8 +188,9 @@ public static class SettingsValidation
     }
 
     /// <summary>
-    /// The organizations' databases without roles of their own (<c>Organizations:SeparateRoles=false</c>: a PostgreSQL
-    /// server where the cabinet creates no roles) are created, owned, migrated and served by the master's owner, so in
+    /// The processes of the cabinet: all of them are at least its servers, and a cabinet split by <c>Hosting:Role</c> has a
+    /// process beside its servers. The organizations' databases without roles of their own
+    /// (<c>Organizations:SeparateRoles=false</c>: a PostgreSQL server where the cabinet creates no roles) are created, owned, migrated and served by the master's owner, so in
     /// every environment the check refuses what would fail later: the master's application role
     /// (<c>Database:SeparateRole</c>, on by default), which the start would have to create, and an administration account
     /// of its own (<c>ConnectionStrings:Administration</c>), which would own the databases it creates — PostgreSQL 15+
@@ -198,12 +200,23 @@ public static class SettingsValidation
     /// </summary>
     /// <param name="configuration">The configuration (the master's connection string and <c>Database:SeparateRole</c>,
     /// <c>ConnectionStrings:Administration</c>).</param>
-    internal sealed class OrganizationSettings(IConfiguration configuration) : IValidateOptions<OrganizationOptions>
+    /// <param name="role">What this process does; everything when nobody says.</param>
+    internal sealed class OrganizationSettings(IConfiguration configuration, IProcessRole? role = null) : IValidateOptions<OrganizationOptions>
     {
         /// <inheritdoc />
         public ValidateOptionsResult Validate(string? name, OrganizationOptions options)
         {
             ArgumentNullException.ThrowIfNull(options);
+            if (options.ProcessCount() < options.Servers)
+            {
+                return ValidateOptionsResult.Fail($"Organizations:Processes is {options.ProcessCount()} while Organizations:Servers is {options.Servers}: it counts every process that opens the databases, the servers and the workers together. Remove it when every server does everything.");
+            }
+
+            if (role is { Role: not ProcessRole.All } && options.ProcessCount() == options.Servers)
+            {
+                return ValidateOptionsResult.Fail($"{ProcessRoles.SettingKey} is {role.Role}, so other processes do the rest of the work: set Organizations:Processes to all of them (2 for one web process and one worker) and Organizations:Servers to the web processes alone, the same in each.");
+            }
+
             if (options.SeparateRoles)
             {
                 return ValidateOptionsResult.Success;
@@ -325,11 +338,12 @@ public static class SettingsValidation
     /// token soon). Several servers need one signing key in every environment: each would generate its own, and a token of
     /// one would be renewed by every other at each request. A key file must hold a key the tokens can be signed with, and on
     /// Unix nobody but its owner may read or write the private one (JWT-N2); a key in hardware takes the file's place and must
-    /// sign once.
+    /// sign once. A process that answers no requests has no key, so nothing is asked of one there.
     /// </summary>
     /// <param name="environment">The host environment.</param>
     /// <param name="organizations">The number of servers.</param>
-    internal sealed class JwtSettings(IHostEnvironment environment, IOptions<OrganizationOptions> organizations) : IValidateOptions<JwtOptions>
+    /// <param name="role">What this process does; everything when nobody says.</param>
+    internal sealed class JwtSettings(IHostEnvironment environment, IOptions<OrganizationOptions> organizations, IProcessRole? role = null) : IValidateOptions<JwtOptions>
     {
         /// <summary>
         /// The longest access token outside Development.
@@ -367,6 +381,21 @@ public static class SettingsValidation
                 failures.Add("Authentication:Jwt: Issuer and Audience must not be empty and SigningKeyLongestAge must be positive.");
             }
 
+            if (role is null or { ServesRequests: true })
+            {
+                AddKeyProblems(options, failures);
+            }
+
+            return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+        }
+
+        /// <summary>
+        /// Checks the signing key.
+        /// </summary>
+        /// <param name="options">The settings of the tokens.</param>
+        /// <param name="failures">Takes what is wrong.</param>
+        private void AddKeyProblems(JwtOptions options, List<string> failures)
+        {
             if (JwtKeyFile.FindProblem(options, environment.ContentRootPath) is { } problem)
             {
                 failures.Add(problem);
@@ -381,8 +410,6 @@ public static class SettingsValidation
             {
                 failures.Add("Authentication:Jwt:SigningKeyPath is not set while Organizations:Servers is above 1: give every server the same key file or the same key in hardware (docs/DEPLOYMENT.md), or each would sign with a key of its own that the others do not accept.");
             }
-
-            return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
         }
     }
 
