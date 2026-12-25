@@ -96,4 +96,13 @@ public enum NotificationKind
 
     /// <summary>The last day of a resolution that waits for the user was moved.</summary>
     ResolutionDueMoved = 29,
+
+    /// <summary>A citizen's appeal was given to the user.</summary>
+    AppealAssigned = 30,
+
+    /// <summary>The deadline of a citizen's appeal the user works on or watches over comes soon or is today.</summary>
+    AppealDueSoon = 31,
+
+    /// <summary>The deadline of a citizen's appeal the user works on or watches over has passed.</summary>
+    AppealOverdue = 32,
 }

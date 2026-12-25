@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.DocumentTypes.Domain;
@@ -68,7 +69,11 @@ internal sealed class RegistrationConfiguration :
             .HasForeignKey(static u => u.JournalId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasData(BuiltInRegistrationJournals.All.Select(static j => new
+        // The journals of the citizens' appeals are on no list and in no choice of documents.
+        builder.HasQueryFilter(static j => !j.IsForAppeals);
+        builder.Property(static j => j.IsForAppeals).HasDefaultValue(false);
+
+        builder.HasData(BuiltInRegistrationJournals.All.Concat(BuiltInAppealJournals.All).Select(static j => new
         {
             j.Id,
             j.Code,
@@ -78,6 +83,7 @@ internal sealed class RegistrationConfiguration :
             j.SortOrder,
             j.IsActive,
             j.IsBuiltIn,
+            j.IsForAppeals,
         }));
     }
 

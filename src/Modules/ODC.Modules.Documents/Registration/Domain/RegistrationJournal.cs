@@ -65,7 +65,8 @@ public sealed class RegistrationJournal : Entity
     /// <param name="flow">The flow.</param>
     /// <param name="indexTemplate">The template of the indexes.</param>
     /// <param name="sortOrder">The place in lists.</param>
-    internal RegistrationJournal(Guid id, string code, string name, DocumentFlow flow, string indexTemplate, int sortOrder)
+    /// <param name="isForAppeals">Whether citizens' appeals are registered in it.</param>
+    internal RegistrationJournal(Guid id, string code, string name, DocumentFlow flow, string indexTemplate, int sortOrder, bool isForAppeals = false)
     {
         Id = id;
         Code = code;
@@ -75,6 +76,7 @@ public sealed class RegistrationJournal : Entity
         SortOrder = sortOrder;
         IsActive = true;
         IsBuiltIn = true;
+        IsForAppeals = isForAppeals;
     }
 
     /// <summary>
@@ -121,6 +123,11 @@ public sealed class RegistrationJournal : Entity
     /// Gets a value indicating whether the cabinet brought the journal: its code and name stay, and it is never deleted.
     /// </summary>
     public bool IsBuiltIn { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether citizens' appeals are registered in it: no list of the journals of documents shows it.
+    /// </summary>
+    public bool IsForAppeals { get; private set; }
 
     /// <summary>
     /// Gets the units whose documents the journal takes, with the units under them; none for those of every unit.

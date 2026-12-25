@@ -30,6 +30,8 @@ public static class Permissions
         new(Documents.KeepCaseFiles, AppModule.Documents, "Номенклатура справ", "Ведення номенклатури справ, формування справ, експертиза цінності й підготовка актів про знищення документів."),
         new(Documents.Destroy, AppModule.Documents, "Знищення документів", "Погодження актів про знищення документів, строк зберігання яких минув, і правові заборони на знищення."),
         new(Counterparties.Manage, AppModule.Documents, "Довідник контрагентів", "Додавання, зміна, імпорт та експорт контрагентів організації з їхніми кодами й контактними особами."),
+        new(Appeals.Manage, AppModule.Documents, "Звернення громадян", "Реєстрація звернень громадян і запитів на інформацію, призначення виконавців, продовження строків, закриття, тематики, неробочі дні та вилучення персональних даних."),
+        new(Appeals.View, AppModule.Documents, "Перегляд звернень громадян", "Перегляд звернень громадян і звіту про них у підрозділі, де діє посада, та вкладених підрозділах. Дані заявника видно лише за зверненнями, на які відповідає цей підрозділ."),
         new(Signing.Use, AppModule.Signing, "Підписання та перевірка файлів", "Підписання та перевірка будь-яких файлів у браузері."),
         new(News.Manage, AppModule.News, "Керування новинами", "Створення, редагування та публікація новин, які бачать усі користувачі кабінету в кожній організації."),
         new(Tickets.Manage, AppModule.Tickets, "Опрацювання звернень", "Перегляд усіх звернень користувачів (помилки, пропозиції, запитання), відповіді, призначення виконавців і зміна статусу; сповіщення про нові звернення."),
@@ -117,6 +119,18 @@ public static class Permissions
     {
         /// <summary>Keep the directory of counterparties and see the taxpayer numbers of its people.</summary>
         public const string Manage = "counterparties.manage";
+    }
+
+    /// <summary>
+    /// Permissions of the citizens' appeals and the requests for public information. Their executors need none of them.
+    /// </summary>
+    public static class Appeals
+    {
+        /// <summary>Register, assign, extend, answer and close appeals, keep their topics and the days nobody works.</summary>
+        public const string Manage = "appeals.manage";
+
+        /// <summary>Read the appeals of one's units and their report.</summary>
+        public const string View = "appeals.view";
     }
 
     /// <summary>
