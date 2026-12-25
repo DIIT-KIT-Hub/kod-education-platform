@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.DocumentTypes.Persistence;
 using ODC.Modules.Documents.Templates.Domain;
@@ -46,6 +47,9 @@ internal sealed class DocumentConfiguration :
             table.HasCheckConstraint(
                 "ck_documents_source",
                 "(template_id IS NULL OR body_html IS NULL) AND (NOT awaits_file OR template_id IS NOT NULL OR body_html IS NOT NULL)");
+
+            // A document lies in a case since a moment, put there by somebody.
+            table.HasCheckConstraint("ck_documents_case_file", "(case_file_id IS NULL) = (filed_at IS NULL) AND (case_file_id IS NULL) = (filed_by_id IS NULL)");
         });
         builder.Metadata.Model.AddSequence(NumberSequence);
         builder.Property(static d => d.RegistrationNumber).HasMaxLength(Document.RegistrationNumberMaxLength);
@@ -106,6 +110,17 @@ internal sealed class DocumentConfiguration :
         builder.HasOne<Document>()
             .WithMany()
             .HasForeignKey(static d => d.PackageId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // The case the document is filed into, in the order of the inventory. A case with documents is never deleted.
+        builder.HasIndex(static d => new { d.CaseFileId, d.FiledAt });
+        builder.HasOne<CaseFile>()
+            .WithMany()
+            .HasForeignKey(static d => d.CaseFileId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Member>()
+            .WithMany()
+            .HasForeignKey(static d => d.FiledById)
             .OnDelete(DeleteBehavior.Restrict);
 
         // The documents finished within a period (the overview).

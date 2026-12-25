@@ -1,0 +1,53 @@
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.CaseFiles.Options;
+using ODC.Platform.Security;
+
+namespace ODC.Modules.Documents.CaseFiles.Services;
+
+/// <summary>
+/// The services of the cases: filing, retention, destruction, the archive package and the checks of the stored files.
+/// </summary>
+internal static class CaseFileServices
+{
+    /// <summary>
+    /// Registers the services, the options and the rate limits.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    public static void AddCaseFiles(this IServiceCollection services)
+    {
+        services.AddScoped<CaseFileDesk>();
+        services.AddScoped<LegalHolds>();
+        services.AddScoped<DestructionActDesk>();
+        services.AddScoped<CaseArchive>();
+
+        services.AddOptions<CaseFileOptions>().BindConfiguration(CaseFileOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<DestructionSignal>();
+        services.AddScoped<DocumentDestruction>();
+        services.AddHostedService<DestructionService>();
+
+        services.AddOptions<LongTermOptions>().BindConfiguration(LongTermOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddScoped<DocumentIntegrity>();
+        services.AddSingleton<IntegrityAlerts>();
+        services.AddHostedService<CaseFileIntegrityService>();
+        services.AddHealthChecks().AddCheck<IntegrityHealthCheck>("documents-integrity", tags: [HealthCheckTags.Ready]);
+
+        services.AddOptions<CaseFileRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<CaseFileRateLimitOptions>>(static (options, settings) =>
+        {
+            var limits = settings.Value;
+            AddHourly(options, CaseFileRateLimitPolicies.CaseFiles, limits.CaseFiles);
+            AddHourly(options, CaseFileRateLimitPolicies.DocumentFilings, limits.DocumentFilings);
+            AddHourly(options, CaseFileRateLimitPolicies.DestructionActs, limits.DestructionActs);
+        });
+    }
+
+    /// <summary>
+    /// Adds a limit per person and hour.
+    /// </summary>
+    /// <param name="options">The rate limiter.</param>
+    /// <param name="policy">The name of the policy.</param>
+    /// <param name="limit">The limit.</param>
+    private static void AddHourly(RateLimiterOptions options, string policy, int limit)
+        => options.AddPolicy(policy, context => PersonRateLimits.Within(context, policy, limit, TimeSpan.FromHours(1)));
+}
