@@ -97,8 +97,10 @@ export function SeveralDecisionsDialog({ open, role, items, onDone, onClose }: S
         setRunning(false);
         if (done.length > 0) {
             onDone(done);
-            void refreshDocuments(queryClient);
         }
+
+        // Also when all were refused: the register shows them as they were before somebody changed them.
+        void refreshDocuments(queryClient);
     }
 
     const doneText = approving ? t`Погоджено: ${doneCount} з ${total}` : t`Ознайомлено: ${doneCount} з ${total}`;
