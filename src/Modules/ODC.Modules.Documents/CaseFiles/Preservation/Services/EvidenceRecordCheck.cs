@@ -42,6 +42,11 @@ internal static class EvidenceRecordCheck
                     return (stamps, EvidenceProblem.StampInvalid);
                 }
 
+                if (stamps.Count > 0 && verified.At < stamps[^1].Stamp.At)
+                {
+                    return (stamps, EvidenceProblem.RecordDamaged);
+                }
+
                 // Each stamp must have been renewed while its authority's certificate was in force.
                 if (stamps.Count > 0 && verified.At > new DateTimeOffset(stamps[^1].Stamp.Authority.NotAfter))
                 {

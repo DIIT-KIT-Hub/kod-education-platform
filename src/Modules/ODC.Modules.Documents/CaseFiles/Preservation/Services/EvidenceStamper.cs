@@ -177,7 +177,7 @@ internal sealed partial class EvidenceStamper(
 
         var evidence = await db.CaseEvidence.AsNoTracking().FirstOrDefaultAsync(e => e.CaseFileId == id, cancellationToken);
         var draft = evidence is { Record: { } record, Inventory: { } inventory, LastStampedAt: { } last }
-            ? await RenewAsync(id, record, inventory, last, cancellationToken)
+            ? await RenewAsync(id, record, inventory, last, evidence.RenewAt <= time.GetUtcNow(), cancellationToken)
             : await BeginAsync(caseFile, cancellationToken);
         if (draft is null)
         {
@@ -220,15 +220,17 @@ internal sealed partial class EvidenceStamper(
 
     /// <summary>
     /// Renews a record: with a stamp over the newest one, or, when a stronger digest was chosen, with a new hash tree over the
-    /// files and every chain before.
+    /// files and every chain before. A damaged file puts only the new tree off: a record whose time has come still gets its
+    /// stamp, or it would lose what it proves of every other file.
     /// </summary>
     /// <param name="id">The case.</param>
     /// <param name="encoded">The record.</param>
     /// <param name="inventory">The list it covers.</param>
     /// <param name="last">The time of its newest stamp.</param>
+    /// <param name="isDue">Whether the time of the renewal has come.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>What to save.</returns>
-    private async Task<EvidenceDraft> RenewAsync(Guid id, byte[] encoded, byte[] inventory, DateTimeOffset last, CancellationToken cancellationToken)
+    private async Task<EvidenceDraft> RenewAsync(Guid id, byte[] encoded, byte[] inventory, DateTimeOffset last, bool isDue, CancellationToken cancellationToken)
     {
         if (!EvidenceRecord.TryDecode(encoded, out var record))
         {
@@ -239,14 +241,13 @@ internal sealed partial class EvidenceStamper(
         var wanted = EvidenceDigests.Parse(options.Value.DigestAlgorithm);
         if (wanted <= digest)
         {
-            var covers = EvidenceDigests.Hash(digest, record.Newest.Token);
-            return await AskAsync(digest, covers, token => record.WithStamp(new ArchiveTimeStamp(digest, [], token)), last, cancellationToken);
+            return await StampAgainAsync(record, last, cancellationToken);
         }
 
         var covered = await db.CaseEvidenceFiles.AsNoTracking().Where(f => f.CaseFileId == id).ToListAsync(cancellationToken);
         if (await HashAsync(covered, wanted, cancellationToken) is { } damage)
         {
-            return EvidenceDraft.Failed(damage);
+            return isDue ? await StampAgainAsync(record, last, cancellationToken) : EvidenceDraft.Failed(damage);
         }
 
         var before = EvidenceDigests.Hash(wanted, EvidenceRecord.EncodeSequence(record.Chains));
@@ -259,6 +260,20 @@ internal sealed partial class EvidenceStamper(
             last,
             cancellationToken);
         return draft with { Files = covered };
+    }
+
+    /// <summary>
+    /// Renews a record with a stamp over its newest one, of the same digest.
+    /// </summary>
+    /// <param name="record">The record.</param>
+    /// <param name="last">The time of its newest stamp.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>What to save.</returns>
+    private Task<EvidenceDraft> StampAgainAsync(EvidenceRecord record, DateTimeOffset last, CancellationToken cancellationToken)
+    {
+        var digest = record.Newest.Digest;
+        var covers = EvidenceDigests.Hash(digest, record.Newest.Token);
+        return AskAsync(digest, covers, token => record.WithStamp(new ArchiveTimeStamp(digest, [], token)), last, cancellationToken);
     }
 
     /// <summary>
