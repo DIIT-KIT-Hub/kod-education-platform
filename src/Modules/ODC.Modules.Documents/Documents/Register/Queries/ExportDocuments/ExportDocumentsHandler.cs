@@ -190,6 +190,7 @@ internal sealed class ExportDocumentsHandler(
         Add("прострочені", filter.Overdue == true ? "так" : null);
         Add("додатки окремо", filter.ShowAnnexes == true ? "так" : null);
         Add("пошук", filter.Search is null ? null : "так");
+        Add("пошук у тексті", filter.Search is not null && filter.Content == true ? "так" : null);
         return string.Join("; ", parts);
 
         void Add(string name, object? value)

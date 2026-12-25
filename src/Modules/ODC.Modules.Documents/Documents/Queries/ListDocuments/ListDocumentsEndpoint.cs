@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Search.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Paging;
@@ -14,7 +15,8 @@ internal sealed class ListDocumentsEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapGet(string.Empty, HandleAsync);
+        => group.MapGet(string.Empty, HandleAsync)
+            .RequireRateLimiting(SearchRateLimitPolicies.ContentSearch);
 
     /// <summary>
     /// Lists documents visible to the current user.

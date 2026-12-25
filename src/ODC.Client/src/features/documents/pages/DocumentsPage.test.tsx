@@ -32,6 +32,7 @@ function makeItem(overrides: Partial<Schemas["DocumentListItemDto"]> = {}): Sche
         dueAt: null,
         annexCount: 0,
         packageId: null,
+        snippet: null,
         ...overrides,
     };
 }
@@ -123,6 +124,40 @@ describe("DocumentsPage", () => {
         expect(lastQuery(calls)).toEqual({ Scope: "AwaitingMe", Page: "1", PageSize: "10", Descending: "false" });
         expect(screen.getByRole("heading", { name: "Документи" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: /Очікують на мене/ })).toHaveAttribute("aria-current", "page");
+    });
+
+    it("searches the texts of the documents and marks the found words without reading them as markup", async () => {
+        const calls = mockList([
+            makeItem({ snippet: { text: "…про \uE000відпустку\uE001 <b>та</b>…", annexId: "doc-7", annexNumber: "2026/0001/1" } }),
+        ]);
+        const { user } = renderList({ url: "/documents?scope=Accessible&search=відпуст" });
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+        expect(lastQuery(calls)).not.toHaveProperty("Content");
+
+        await user.click(screen.getByRole("button", { name: "Шукати в тексті документів" }));
+
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Search: "відпуст", Content: "true" }));
+        expect(screen.getByRole("button", { name: "Шукати в тексті документів" })).toHaveAttribute("aria-pressed", "true");
+        const found = screen.getByText("відпустку");
+        expect(found.tagName).toBe("MARK");
+        expect(found.parentElement).toHaveTextContent("У додатку № 2026/0001/1: …про відпустку <b>та</b>…");
+        expect(screen.getByRole("link", { name: "У додатку № 2026/0001/1" })).toHaveAttribute("href", "/documents/doc-7");
+    });
+
+    it("says that scans are not searched when no text holds the words", async () => {
+        mockList([]);
+        renderList({ url: "/documents?scope=Involved&search=відпуст&content=true" });
+
+        expect(await screen.findByText(/У сканах без текстового шару кабінет не шукає/)).toBeInTheDocument();
+    });
+
+    it("asks nothing of the texts while there are no words", async () => {
+        const calls = mockList();
+        renderList({ url: "/documents?content=true" });
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+
+        expect(lastQuery(calls)).not.toHaveProperty("Content");
+        expect(screen.getByRole("button", { name: "Шукати в тексті документів" })).toHaveAttribute("aria-pressed", "true");
     });
 
     it("shows the overdue documents alone and all of them again", async () => {

@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { makeUserRef, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi } from "@/test/server";
@@ -52,7 +52,27 @@ function renderOverview(url = "/documents/overview") {
     return renderPage(<DocumentsOverviewPage />, { path: "/documents/overview", url });
 }
 
+beforeEach(() => {
+    mockApi("get", "/api/v1/documents/search-index", { indexed: 25, pending: 0, noText: 4, unsupported: 2, failed: 1 });
+});
+
 describe("DocumentsOverviewPage", () => {
+    it("shows what can be searched and has the texts read anew after a question", async () => {
+        mockApi("get", "/api/v1/documents/overview", makeOverview());
+        const rebuilds = mockApi("post", "/api/v1/documents/search-index/rebuild");
+        const { user } = renderOverview();
+
+        expect(await screen.findByText("Без текстового шару")).toBeInTheDocument();
+        expect(screen.getByText("25")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Переіндексувати" }));
+        const question = within(await screen.findByRole("dialog"));
+        expect(rebuilds).toHaveLength(0);
+        await user.click(question.getByRole("button", { name: "Переіндексувати" }));
+
+        expect(await screen.findByText("Переіндексацію розпочато")).toBeInTheDocument();
+        expect(rebuilds).toHaveLength(1);
+    });
+
     it("shows the figures, the times and both lists", async () => {
         const calls = mockApi("get", "/api/v1/documents/overview", makeOverview());
         renderOverview();

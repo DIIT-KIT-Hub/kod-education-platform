@@ -68,6 +68,26 @@ export function Content() {
                 To see the whole list again, click <Ui>Clear filters</Ui>. This button clears the search too.
             </p>
 
+            <h2>Search the text of documents</h2>
+            <p>
+                Type some words and turn on <Ui>Search document text</Ui>. The cabinet finds the documents whose files contain all these words
+                and shows an excerpt with them under the title. Documents where the words occur more often come first.
+            </p>
+            <ul>
+                <li>You can type the beginning of a word: “contract” also finds “contracts”. Other forms of a word aren't matched.</li>
+                <li>The search uses up to ten words and ignores letter case.</li>
+                <li>A word in an annex finds the main document, and the excerpt says which annex it is in.</li>
+                <li>
+                    Text is read from PDF, DOCX, XLSX, ODT, ODS and TXT files. A scan without a text layer is an image, so the cabinet can't
+                    find words in it.
+                </li>
+                <li>A new file becomes searchable within a few minutes. Only the beginning of a very long document is used.</li>
+            </ul>
+            <p>
+                To see whether the text of a document can be searched, open its card: <Ui>Technical details</Ui> → <Ui>Text search</Ui>. In an
+                organization where you only take part in a route and don't work, you can't search the text.
+            </p>
+
             <h2>Order of the list</h2>
             <p>
                 The newest documents come first. To sort the list differently, click a column heading: <Ui>Document</Ui>, <Ui>Number</Ui>,{" "}

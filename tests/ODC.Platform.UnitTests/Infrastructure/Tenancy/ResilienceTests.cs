@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Email;
@@ -14,6 +15,7 @@ using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.UnitTests.Support;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Tenancy;
 
@@ -435,6 +437,7 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
                 ? throw new InvalidOperationException("The database of the organization is down.")
                 : new OrganizationDbContext(new DbContextOptionsBuilder<OrganizationDbContext>()
                     .UseInMemoryDatabase(provider.GetRequiredService<OrganizationContext>().Require().Code)
+                    .ReplaceService<IModelCustomizer, InMemoryModel>()
                     .Options))
             .AddScoped<OrganizationContext>()
             .AddSingleton(TimeProvider.System)

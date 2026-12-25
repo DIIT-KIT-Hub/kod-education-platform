@@ -349,6 +349,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.annex-removed": msg({ message: "Додаток від документа прибрано", context: "audit" }),
     "documents.annexes-reordered": msg({ message: "Порядок додатків змінено", context: "audit" }),
     "documents.exported": msg({ message: "Реєстр документів експортовано", context: "audit" }),
+    "documents.reindex-requested": msg({ message: "Переіндексацію документів запущено", context: "audit" }),
     "documents.downloaded": msg({ message: "Файл документа відкрито або завантажено", context: "audit" }),
     "documents.comment-added": msg({ message: "Коментар до документа додано", context: "audit" }),
     "documents.comment-edited": msg({ message: "Коментар до документа змінено", context: "audit" }),

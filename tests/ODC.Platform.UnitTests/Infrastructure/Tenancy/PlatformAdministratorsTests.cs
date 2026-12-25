@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Auditing;
@@ -17,6 +18,7 @@ using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Media;
+using ODC.Platform.UnitTests.Support;
 using ODC.SharedKernel.Access;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Tenancy;
@@ -582,7 +584,7 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
             .AddMemoryCache()
             .AddDbContext<MasterDbContext>(o => database.UseMaster(o))
             .AddScoped(static provider => provider.GetRequiredService<OrganizationContext>().Require() is { Code: not "FAILS" } organization
-                ? new OrganizationDbContext(new DbContextOptionsBuilder<OrganizationDbContext>().UseInMemoryDatabase(organization.DatabaseName).Options)
+                ? new OrganizationDbContext(new DbContextOptionsBuilder<OrganizationDbContext>().UseInMemoryDatabase(organization.DatabaseName).ReplaceService<IModelCustomizer, InMemoryModel>().Options)
                 : throw new InvalidOperationException("The database of the organization is down."))
             .AddScoped<OrganizationContext>()
             .AddSingleton(TimeProvider.System)

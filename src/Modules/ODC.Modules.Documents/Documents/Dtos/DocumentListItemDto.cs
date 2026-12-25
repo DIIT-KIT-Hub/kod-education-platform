@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Search.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 
 namespace ODC.Modules.Documents.Documents.Dtos;
@@ -26,6 +27,7 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="Tags">The tags in the alphabetical order.</param>
 /// <param name="AnnexCount">How many annexes the document has: its row stands for all of them.</param>
 /// <param name="PackageId">The main document of an annex, which is decided on there, else <see langword="null"/>.</param>
+/// <param name="Snippet">Where the searched words stand in the text, when the document was found by its text.</param>
 public sealed record DocumentListItemDto(
     Guid Id,
     string RegistrationNumber,
@@ -45,4 +47,5 @@ public sealed record DocumentListItemDto(
     DateTimeOffset? DueAt,
     IReadOnlyList<string> Tags,
     int AnnexCount = 0,
-    Guid? PackageId = null);
+    Guid? PackageId = null,
+    DocumentSnippetDto? Snippet = null);

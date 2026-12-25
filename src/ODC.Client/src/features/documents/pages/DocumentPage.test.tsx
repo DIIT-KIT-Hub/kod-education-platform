@@ -199,7 +199,15 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         archivedFrom: null,
         author: makeUserRef({ id: "user-1", fullName: "Шевченко Тарас Григорович" }),
         unit: { id: "unit-1", name: "Відділ кадрів" },
-        file: { fileName: "order.pdf", contentType: "application/pdf", size: 2048, sha256: "ab".repeat(32), isPdf: true },
+        file: {
+            fileName: "order.pdf",
+            contentType: "application/pdf",
+            size: 2048,
+            sha256: "ab".repeat(32),
+            isPdf: true,
+            textStatus: "Indexed",
+            isTextTruncated: false,
+        },
         createdAt: "2026-11-01T09:30:00Z",
         submittedAt: null,
         completedAt: null,
@@ -320,6 +328,15 @@ describe("DocumentPage", () => {
 
         const viewer = await dialog("order.txt");
         expect(await viewer.findByText(content)).toBeInTheDocument();
+    });
+
+    it("tells whether the text of the file can be searched", async () => {
+        const base = makeDocument();
+        mockDocument({ ...base, file: { ...base.file, textStatus: "NoText" } });
+        renderDocument();
+        await loaded();
+
+        expect(screen.getByText("Технічні відомості").closest("details")).toContainElement(screen.getByText("Немає текстового шару"));
     });
 
     it("offers only the download of a file of another format", async () => {

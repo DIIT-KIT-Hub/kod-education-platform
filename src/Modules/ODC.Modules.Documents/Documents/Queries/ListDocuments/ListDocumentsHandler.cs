@@ -2,6 +2,8 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Register.Services;
+using ODC.Modules.Documents.Documents.Search.Dtos;
+using ODC.Modules.Documents.Documents.Search.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Services;
@@ -23,7 +25,8 @@ namespace ODC.Modules.Documents.Documents.Queries.ListDocuments;
 /// <param name="currentUser">The current user.</param>
 /// <param name="register">The filters and the sorting of the register.</param>
 /// <param name="visibility">What waits for the user, their own or as a substitute.</param>
-internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentRegister register, DocumentVisibility visibility) : IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>>
+/// <param name="textSearch">Reads where the searched words stand in the texts.</param>
+internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentRegister register, DocumentVisibility visibility, DocumentTextSearch textSearch) : IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>>
 {
     /// <inheritdoc />
     public async Task<Result<PagedResult<DocumentListItemDto>>> HandleAsync(ListDocumentsQuery request, CancellationToken cancellationToken)
@@ -87,10 +90,14 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
                 d.PackageId)),
             request,
             cancellationToken);
-        var tags = await register.GetTagsAsync([.. page.Items.Select(static d => d.Id)], withheld, cancellationToken);
+        List<Guid> ids = [.. page.Items.Select(static d => d.Id)];
+        var tags = await register.GetTagsAsync(ids, withheld, cancellationToken);
+        var snippets = found.Value is { Matches: { } matches, Terms: { } terms } && ids.Count > 0
+            ? await textSearch.ReadSnippetsAsync(matches, terms, ids, cancellationToken)
+            : new Dictionary<Guid, DocumentSnippetDto>();
 
         // The permissions are those of the request, known without a query: the rows are completed in memory.
-        return page with { Items = [.. page.Items.Select(d => d with { CanAct = MayAct(d.AwaitedRole), Tags = [.. tags[d.Id]] })] };
+        return page with { Items = [.. page.Items.Select(d => d with { CanAct = MayAct(d.AwaitedRole), Tags = [.. tags[d.Id]], Snippet = snippets.GetValueOrDefault(d.Id) })] };
     }
 
     /// <summary>

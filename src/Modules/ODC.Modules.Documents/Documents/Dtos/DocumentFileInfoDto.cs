@@ -1,3 +1,5 @@
+using ODC.Modules.Documents.Documents.Search.Dtos;
+
 namespace ODC.Modules.Documents.Documents.Dtos;
 
 /// <summary>
@@ -8,4 +10,13 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="Size">The size in bytes.</param>
 /// <param name="Sha256">The lowercase hexadecimal SHA-256 digest.</param>
 /// <param name="IsPdf">Whether the file is a PDF (PAdES is available).</param>
-public sealed record DocumentFileInfoDto(string FileName, string ContentType, long Size, string Sha256, bool IsPdf);
+/// <param name="TextStatus">Whether the text of the file can be searched, where the card tells it (not to guests).</param>
+/// <param name="IsTextTruncated">Whether only the beginning of a long text can be searched.</param>
+public sealed record DocumentFileInfoDto(
+    string FileName,
+    string ContentType,
+    long Size,
+    string Sha256,
+    bool IsPdf,
+    DocumentTextStatus? TextStatus = null,
+    bool IsTextTruncated = false);

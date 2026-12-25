@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
+using ODC.Modules.Documents.Documents.Search.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Access;
@@ -24,12 +25,14 @@ namespace ODC.Modules.Documents.Documents.Register.Services;
 /// <param name="catalog">The shared catalogs (the hierarchy of the units).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="visibility">Which documents the user sees.</param>
+/// <param name="textSearch">Searches the texts of the documents.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class DocumentRegister(
     OrganizationDbContext db,
     Catalog catalog,
     ICurrentUser currentUser,
     DocumentVisibility visibility,
+    DocumentTextSearch textSearch,
     TimeProvider timeProvider)
 {
     /// <summary>
@@ -64,8 +67,8 @@ internal sealed class DocumentRegister(
         }
 
         // The people, the units and the counterparties of the organization are nothing a guest may ask about, not even by the number of rows an
-        // identifier leaves.
-        if (visibility.IsGuest && (request.AuthorId is not null || request.UnitId is not null || request.ParticipantId is not null || request.CounterpartyId is not null))
+        // identifier leaves. Nor do they search the texts.
+        if (visibility.IsGuest && (request.Content == true || request.AuthorId is not null || request.UnitId is not null || request.ParticipantId is not null || request.CounterpartyId is not null))
         {
             return NotForGuests();
         }
@@ -74,6 +77,10 @@ internal sealed class DocumentRegister(
         // documents they authored or signed while they worked here (review R2-T01).
         var documents = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking(), cancellationToken);
         var withheld = await visibility.GetWithheldAsync(cancellationToken);
+
+        // What is searched is what the user sees, the annexes too: one is found through its main document's row.
+        var terms = request.Content == true ? SearchTerms.Parse(request.Search) : null;
+        var matches = terms is null ? null : textSearch.Find(documents, withheld, terms, ownRows: request.ShowAnnexes == true);
 
         // An annex has no row of its own unless it is asked for: its main document stands for the whole package.
         if (request.ShowAnnexes != true)
@@ -131,11 +138,23 @@ internal sealed class DocumentRegister(
         if (request.Search is { } search)
         {
             var pattern = SearchPattern.Containing(search);
-            documents = await visibility.SeesEverythingAsync(cancellationToken)
-                ? documents.Where(d => EF.Functions.ILike(d.Title, pattern, SearchPattern.Escape) || EF.Functions.ILike(d.RegistrationNumber, pattern, SearchPattern.Escape))
-                : documents.Where(d => EF.Functions.ILike(d.RegistrationNumber, pattern, SearchPattern.Escape)
+            if (matches is not null)
+            {
+                // Read once for the whole query: a subquery that names no row of the list.
+                var found = matches.Select(static m => m.RowId);
+                documents = documents.Where(d => found.Contains(d.Id)
+                    || EF.Functions.ILike(d.RegistrationNumber, pattern, SearchPattern.Escape)
                     || (EF.Functions.ILike(d.Title, pattern, SearchPattern.Escape) && !withheld.Contains(d.Id))
                     || (EF.Functions.ILike(d.SentVersion!.Title, pattern, SearchPattern.Escape) && withheld.Contains(d.Id)));
+            }
+            else
+            {
+                documents = await visibility.SeesEverythingAsync(cancellationToken)
+                    ? documents.Where(d => EF.Functions.ILike(d.Title, pattern, SearchPattern.Escape) || EF.Functions.ILike(d.RegistrationNumber, pattern, SearchPattern.Escape))
+                    : documents.Where(d => EF.Functions.ILike(d.RegistrationNumber, pattern, SearchPattern.Escape)
+                        || (EF.Functions.ILike(d.Title, pattern, SearchPattern.Escape) && !withheld.Contains(d.Id))
+                        || (EF.Functions.ILike(d.SentVersion!.Title, pattern, SearchPattern.Escape) && withheld.Contains(d.Id)));
+            }
         }
 
         var sorted = (request.SortBy switch
@@ -145,9 +164,10 @@ internal sealed class DocumentRegister(
             "status" => documents.OrderByDirection(static d => d.Status, request.IsDescending),
             "created" => documents.OrderByDirection(static d => d.CreatedAt, request.IsDescending),
             "due" => ByDeadline(documents, request.IsDescending),
+            null when matches is not null => ByRelevance(documents, matches, request.ShowAnnexes == true),
             _ => documents.OrderByDescending(static d => d.CreatedAt),
         }).ThenById();
-        return new DocumentRegisterRows(sorted, withheld);
+        return new DocumentRegisterRows(sorted, withheld, matches, terms);
     }
 
     /// <summary>
@@ -223,6 +243,22 @@ internal sealed class DocumentRegister(
         }
 
         return documents;
+    }
+
+    /// <summary>
+    /// Sorts the documents by how well their texts match, a document by the best of its package; those found by the title or
+    /// the number alone come after them, the newest first.
+    /// </summary>
+    /// <param name="documents">The documents.</param>
+    /// <param name="matches">The texts that match.</param>
+    /// <param name="ownRows">Whether annexes have rows of their own.</param>
+    /// <returns>The sorted query.</returns>
+    private static IOrderedQueryable<Document> ByRelevance(IQueryable<Document> documents, IQueryable<TextMatch> matches, bool ownRows)
+    {
+        var ranked = ownRows
+            ? documents.OrderByDescending(d => matches.Where(m => m.DocumentId == d.Id).Max(static m => (float?)m.Rank) ?? 0f)
+            : documents.OrderByDescending(d => matches.Where(m => m.DocumentId == d.Id || m.PackageId == d.Id).Max(static m => (float?)m.Rank) ?? 0f);
+        return ranked.ThenByDescending(static d => d.CreatedAt);
     }
 
     /// <summary>

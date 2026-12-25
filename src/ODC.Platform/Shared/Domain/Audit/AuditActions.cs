@@ -326,6 +326,9 @@ public static class AuditActions
     /// <summary>Document register exported to a file.</summary>
     public const string DocumentsExported = "documents.exported";
 
+    /// <summary>Texts of the documents asked to be indexed anew.</summary>
+    public const string DocumentsReindexRequested = "documents.reindex-requested";
+
     /// <summary>File of a document or a signature opened or downloaded.</summary>
     public const string DocumentDownloaded = "documents.downloaded";
 

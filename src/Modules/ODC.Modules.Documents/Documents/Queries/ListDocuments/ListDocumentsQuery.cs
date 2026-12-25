@@ -82,4 +82,10 @@ public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult
     /// Gets whether annexes have rows of their own beside their main documents (not when not given).
     /// </summary>
     public bool? ShowAnnexes { get; init; }
+
+    /// <summary>
+    /// Gets whether the search looks into the texts of the files too, not only at the titles and the numbers (not for
+    /// guests).
+    /// </summary>
+    public bool? Content { get; init; }
 }

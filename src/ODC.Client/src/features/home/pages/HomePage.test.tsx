@@ -41,6 +41,7 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
                     dueAt: null,
                     annexCount: 0,
                     packageId: null,
+                    snippet: null,
                 },
             },
         ],
