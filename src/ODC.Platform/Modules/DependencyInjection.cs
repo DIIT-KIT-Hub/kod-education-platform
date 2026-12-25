@@ -4,6 +4,7 @@ using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Media;
 
 namespace ODC.Platform.Modules;
@@ -33,6 +34,7 @@ public static class DependencyInjection
             services.TryAddSingleton<LogThrottle>();
             services.TryAddSingleton<IFileScanner, NoScanner>();
             services.AddScoped<UploadScan>();
+            services.AddScoped<IUploadScan>(static provider => provider.GetRequiredService<UploadScan>());
             services.AddScoped<MediaLibrary>();
 
             foreach (var module in ModuleCatalog.All)

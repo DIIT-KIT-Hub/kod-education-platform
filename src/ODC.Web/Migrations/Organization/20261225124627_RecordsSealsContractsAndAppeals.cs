@@ -2912,7 +2912,7 @@ public partial class _20261225124627_RecordsSealsContractsAndAppeals : Migration
             table: "document_signatures",
             type: "uuid",
             nullable: false,
-            defaultValue: new Guid("00000000-0000-0000-0000-000000000000"),
+            defaultValue: Guid.Empty,
             oldClrType: typeof(Guid),
             oldType: "uuid",
             oldNullable: true);
@@ -2922,7 +2922,7 @@ public partial class _20261225124627_RecordsSealsContractsAndAppeals : Migration
             table: "document_refusals",
             type: "uuid",
             nullable: false,
-            defaultValue: new Guid("00000000-0000-0000-0000-000000000000"),
+            defaultValue: Guid.Empty,
             oldClrType: typeof(Guid),
             oldType: "uuid",
             oldNullable: true);
@@ -2932,7 +2932,7 @@ public partial class _20261225124627_RecordsSealsContractsAndAppeals : Migration
             table: "annulled_signatures",
             type: "uuid",
             nullable: false,
-            defaultValue: new Guid("00000000-0000-0000-0000-000000000000"),
+            defaultValue: Guid.Empty,
             oldClrType: typeof(Guid),
             oldType: "uuid",
             oldNullable: true);

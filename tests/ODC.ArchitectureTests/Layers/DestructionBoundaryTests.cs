@@ -49,6 +49,7 @@ public sealed partial class DestructionBoundaryTests
                 "AnnulledSignature.File",
                 "AnnulledSignature.SignedFile",
                 "Document.File",
+                "DocumentImport.Container",
                 "DocumentSignature.File",
                 "DocumentTemplate.File",
                 "SentVersion.File",

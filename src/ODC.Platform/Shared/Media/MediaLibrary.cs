@@ -1,6 +1,5 @@
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
-using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Files;
@@ -18,7 +17,7 @@ namespace ODC.Platform.Shared.Media;
 /// <param name="processor">The image processor.</param>
 /// <param name="storage">The image storage.</param>
 /// <param name="scan">Looks for malware in the uploads.</param>
-public sealed class MediaLibrary(MasterDbContext db, IImageProcessor processor, IMediaStorage storage, UploadScan scan)
+public sealed class MediaLibrary(MasterDbContext db, IImageProcessor processor, IMediaStorage storage, IUploadScan scan)
 {
     /// <summary>
     /// The images stored since the last save.

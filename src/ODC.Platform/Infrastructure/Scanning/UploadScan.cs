@@ -36,7 +36,7 @@ public sealed partial class UploadScan(
     LogThrottle throttle,
     TimeProvider time,
     ILogger<UploadScan> logger,
-    OdcMetrics? metrics = null)
+    OdcMetrics? metrics = null) : IUploadScan
 {
     /// <summary>
     /// The error code of a file with malware.
@@ -58,14 +58,7 @@ public sealed partial class UploadScan(
     /// </summary>
     private static readonly TimeSpan AuditTimeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>
-    /// Scans an upload and leaves its stream where it was.
-    /// </summary>
-    /// <param name="upload">The uploaded file (seekable).</param>
-    /// <param name="kind">What is uploaded: a constant of the upload path, for the log and the audit trail.</param>
-    /// <param name="trail">The trail of the place the file goes to.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Why the file must not be stored, or <see langword="null"/> when it may be.</returns>
+    /// <inheritdoc />
     public async Task<Error?> RefuseAsync(FileUpload upload, string kind, AuditTrail trail, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(upload);

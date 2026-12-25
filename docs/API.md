@@ -64,6 +64,7 @@
 | Адреса | Методи |
 | --- | --- |
 | `/document-exports` | `POST` |
+| `/document-imports` | `POST` |
 | `/documents` | `GET`, `POST` |
 | `/documents/author-units` | `GET` |
 | `/documents/filter-people` | `GET` |
@@ -80,6 +81,7 @@
 | `/documents/{id}/annexes/{annexId}` | `PUT`, `DELETE` |
 | `/documents/{id}/annulled-signatures/{signatureId}/document` | `GET` |
 | `/documents/{id}/annulled-signatures/{signatureId}/file` | `GET` |
+| `/documents/{id}/annulment` | `POST` |
 | `/documents/{id}/approval` | `POST` |
 | `/documents/{id}/approval-refusal` | `POST` |
 | `/documents/{id}/comments` | `GET`, `POST` |
@@ -87,10 +89,16 @@
 | `/documents/{id}/composition` | `POST` |
 | `/documents/{id}/deadline` | `PUT` |
 | `/documents/{id}/edit` | `GET` |
+| `/documents/{id}/external-invitations/{invitationId}` | `DELETE` |
+| `/documents/{id}/external-invitations/{invitationId}/letters` | `POST` |
 | `/documents/{id}/file` | `GET` |
 | `/documents/{id}/history` | `GET` |
+| `/documents/{id}/import` | `GET` |
+| `/documents/{id}/import/checks` | `POST` |
+| `/documents/{id}/import/file` | `GET` |
 | `/documents/{id}/links` | `GET`, `POST` |
 | `/documents/{id}/links/{linkId}` | `DELETE` |
+| `/documents/{id}/registration` | `GET`, `POST`, `PUT` |
 | `/documents/{id}/rejections` | `POST` |
 | `/documents/{id}/restore` | `POST` |
 | `/documents/{id}/signatures` | `GET`, `POST` |
@@ -110,6 +118,14 @@
 | `/document-types` | `GET`, `POST` |
 | `/document-types/all` | `GET` |
 | `/document-types/{id}` | `PUT`, `DELETE` |
+
+## Готові набори видів документів
+
+| Адреса | Методи |
+| --- | --- |
+| `/document-packs` | `GET` |
+| `/document-packs/{id}` | `GET` |
+| `/document-packs/{id}/installation` | `POST` |
 
 ## Збережені маршрути
 
@@ -166,6 +182,154 @@
 | `/counterparties/{id}` | `GET`, `PUT`, `DELETE` |
 | `/counterparties/{id}/documents` | `GET` |
 | `/counterparties/{id}/status` | `PUT` |
+
+## Договори
+
+| Адреса | Методи |
+| --- | --- |
+| `/contracts` | `GET` |
+| `/contracts/exports` | `POST` |
+| `/contracts/people` | `GET` |
+| `/contracts/totals` | `GET` |
+| `/contracts/units` | `GET` |
+| `/documents/{id}/contract` | `GET`, `PUT` |
+| `/documents/{id}/contract/completion` | `POST` |
+| `/documents/{id}/contract/termination` | `POST` |
+
+## Печатка організації
+
+| Адреса | Методи |
+| --- | --- |
+| `/documents/seal-uses` | `GET` |
+| `/documents/seal-uses/exports` | `POST` |
+| `/documents/seal-uses/people` | `GET` |
+
+## Ознайомлення з документами
+
+| Адреса | Методи |
+| --- | --- |
+| `/acquaintance-recipients` | `GET` |
+| `/documents/{id}/acquaintance` | `GET`, `POST` |
+| `/documents/{id}/acquaintance/recipient-counts` | `POST` |
+| `/documents/{id}/acquaintance/rounds` | `POST` |
+| `/documents/{id}/acquaintance/rounds/{roundId}` | `GET` |
+| `/documents/{id}/acquaintance/rounds/{roundId}/closure` | `POST` |
+| `/documents/{id}/acquaintance/rounds/{roundId}/entries` | `GET` |
+| `/documents/{id}/acquaintance/rounds/{roundId}/entries/{entryId}/signature` | `GET` |
+| `/documents/{id}/acquaintance/rounds/{roundId}/exports` | `POST` |
+| `/documents/{id}/acquaintance/rounds/{roundId}/recipients` | `POST` |
+| `/documents/{id}/acquaintance/rounds/{roundId}/reminders` | `POST` |
+| `/documents/{id}/acquaintance/signature` | `POST` |
+| `/documents/{id}/acquaintance/statement` | `POST` |
+
+## Резолюції та доручення
+
+| Адреса | Методи |
+| --- | --- |
+| `/documents/{id}/resolutions` | `GET`, `POST` |
+| `/resolutions` | `GET` |
+| `/resolutions/control` | `GET` |
+| `/resolutions/exports` | `POST` |
+| `/resolutions/people` | `GET` |
+| `/resolutions/{id}/assignees` | `PUT` |
+| `/resolutions/{id}/cancellation` | `POST` |
+| `/resolutions/{id}/control` | `PUT` |
+| `/resolutions/{id}/delegations` | `POST` |
+| `/resolutions/{id}/due` | `PUT` |
+| `/resolutions/{id}/reports` | `POST` |
+| `/resolutions/{id}/reports/{userId}/acceptance` | `POST` |
+| `/resolutions/{id}/reports/{userId}/return` | `POST` |
+
+## Журнали реєстрації
+
+| Адреса | Методи |
+| --- | --- |
+| `/registration-journals` | `GET`, `POST` |
+| `/registration-journals/awaiting` | `GET` |
+| `/registration-journals/units` | `GET` |
+| `/registration-journals/{id}` | `PUT`, `DELETE` |
+| `/registration-journals/{id}/entries` | `GET` |
+| `/registration-journals/{id}/exports` | `POST` |
+
+## Вхідні документи
+
+| Адреса | Методи |
+| --- | --- |
+| `/incoming-documents` | `POST` |
+| `/incoming-documents/duplicate-checks` | `POST` |
+| `/incoming-documents/options` | `GET` |
+
+## Справи та номенклатура
+
+| Адреса | Методи |
+| --- | --- |
+| `/case-files` | `GET`, `POST` |
+| `/case-files/roll-over` | `POST` |
+| `/case-files/units` | `GET` |
+| `/case-files/years` | `GET` |
+| `/case-files/{id}` | `GET`, `PUT` |
+| `/case-files/{id}/archive` | `GET` |
+| `/case-files/{id}/closure` | `POST` |
+| `/case-files/{id}/holds` | `POST` |
+| `/case-files/{id}/inventory` | `GET` |
+| `/case-files/{id}/transfer` | `POST` |
+| `/destruction-acts` | `GET`, `POST` |
+| `/destruction-acts/{id}` | `GET` |
+| `/destruction-acts/{id}/approvals` | `POST` |
+| `/destruction-acts/{id}/cancellation` | `POST` |
+| `/destruction-acts/{id}/execution` | `POST` |
+| `/destruction-acts/{id}/refusal` | `POST` |
+| `/document-integrity` | `GET` |
+| `/document-integrity/{id}/acknowledgement` | `POST` |
+| `/documents/{id}/case-file` | `GET`, `PUT` |
+| `/documents/{id}/legal-holds` | `POST` |
+| `/legal-holds/{id}` | `DELETE` |
+
+## Звернення громадян
+
+| Адреса | Методи |
+| --- | --- |
+| `/appeal-topics` | `GET`, `POST` |
+| `/appeal-topics/{id}` | `PUT`, `DELETE` |
+| `/appeals` | `POST` |
+| `/appeals/deadline` | `GET` |
+| `/appeals/duplicate-searches` | `POST` |
+| `/appeals/options` | `GET` |
+| `/appeals/people` | `GET` |
+| `/appeals/report` | `GET` |
+| `/appeals/report-exports` | `POST` |
+| `/appeals/searches` | `POST` |
+| `/appeals/{id}` | `GET` |
+| `/appeals/{id}/answer` | `PUT`, `DELETE` |
+| `/appeals/{id}/assignment` | `PUT` |
+| `/appeals/{id}/closing` | `POST` |
+| `/appeals/{id}/erasure` | `POST` |
+| `/appeals/{id}/extension` | `POST` |
+| `/appeals/{id}/files` | `POST` |
+| `/appeals/{id}/files/{documentId}` | `DELETE` |
+| `/appeals/{id}/redirection` | `POST` |
+| `/appeals/{id}/reopening` | `POST` |
+| `/non-working-days` | `GET`, `POST` |
+| `/non-working-days/{id}` | `PUT`, `DELETE` |
+
+## Підписання запрошеною особою
+
+| Адреса | Методи |
+| --- | --- |
+| `/external-signing/challenge` | `POST` |
+| `/external-signing/code` | `POST` (без входу) |
+| `/external-signing/document` | `GET` |
+| `/external-signing/document/file` | `GET` |
+| `/external-signing/document/refusal` | `POST` |
+| `/external-signing/document/signatures` | `POST` |
+| `/external-signing/document/signed-file` | `GET` |
+| `/external-signing/document/signing-session` | `POST`, `DELETE` |
+| `/external-signing/eusign/certificates` | `GET` |
+| `/external-signing/eusign/providers` | `GET` |
+| `/external-signing/eusign/proxy` | `GET`, `POST` |
+| `/external-signing/identification` | `POST` |
+| `/external-signing/info` | `GET` (без входу) |
+| `/external-signing/session` | `GET` (без входу), `DELETE` (без входу) |
 
 ## Підпис
 

@@ -63,9 +63,9 @@ public sealed class DataPlacementTests
         Assert.Empty(DataPlacement.AppendOnly.Except(DataPlacement.Master).Select(static t => t.Name));
         Assert.Empty(DataPlacement.Work.Except(DataPlacement.Organization).Select(static t => t.Name));
 
-        // A database with people, documents or entries of the trail is never removed by a creation that failed (audit DB-01).
+        // A database with people, documents, citizens' appeals or entries of the trail is never removed by a creation that failed (audit DB-01).
         var model = Model(new OrganizationDbContext(Options<OrganizationDbContext>()));
-        Assert.Equal(["audit_entries", "documents", "members"], DataPlacement.Work.Select(type => model.FindEntityType(type)!.GetTableName()!).Order(StringComparer.Ordinal));
+        Assert.Equal(["appeals", "audit_entries", "documents", "members"], DataPlacement.Work.Select(type => model.FindEntityType(type)!.GetTableName()!).Order(StringComparer.Ordinal));
     }
 
     /// <summary>

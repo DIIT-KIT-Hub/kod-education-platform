@@ -240,7 +240,6 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     ClosedById: msg({ message: "Хто закрив", context: "audit-field" }),
     CorrespondentDate: msg({ message: "Дата кореспондента", context: "audit-field" }),
     CorrespondentId: msg({ message: "Кореспондент із довідника", context: "audit-field" }),
-    CorrespondentKey: msg({ message: "Кореспондент для пошуку", context: "audit-field" }),
     CorrespondentName: msg({ message: "Кореспондент", context: "audit-field" }),
     CorrespondentNumber: msg({ message: "Номер кореспондента", context: "audit-field" }),
     DecidedById: msg({ message: "Хто вирішив", context: "audit-field" }),

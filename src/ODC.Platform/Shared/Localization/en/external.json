@@ -24,6 +24,7 @@
   "Сьогодні організація надіслала забагато запрошень зовнішнім підписантам. Спробуйте завтра.": "The organization has sent too many invitations to external signers today. Try again tomorrow.",
   "Запрошення підписати документ {0}": "Invitation to sign document {0}",
   "Запрошення підписати": "Invitation to sign",
+  "Запрошення підписати документ": "Invitation to sign a document",
   "Вас просять підписати документ": "You are asked to sign a document",
   "Не переходьте за посиланнями з листів: відкрийте {0} у браузері самі та введіть код. Спершу кабінет перевірить Ваш ключ електронного підпису і лише потім покаже документ.": "Do not follow links from e-mails: open {0} in your browser yourself and enter the code. The cabinet first checks your electronic signature key and only then shows the document.",
   "Надіслав документ": "Sent by",
