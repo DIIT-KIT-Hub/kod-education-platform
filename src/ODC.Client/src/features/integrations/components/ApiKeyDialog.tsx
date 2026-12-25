@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { KeyRound } from "lucide-react";
 import { useState } from "react";
@@ -86,7 +87,7 @@ function ApiKeyForm({ options, onClose, onCreated, onSaving }: ApiKeyFormProps) 
     ].filter(({ days }) => days <= longest);
     for (const days of new Set([options.defaultLifetimeDays, longest])) {
         if (!lifetimes.some((item) => item.days === days)) {
-            lifetimes.push({ days, label: t`Днів: ${days}` });
+            lifetimes.push({ days, label: t`${plural(days, { one: "# день", few: "# дні", many: "# днів", other: "# дня" })}` });
         }
     }
 
@@ -94,7 +95,7 @@ function ApiKeyForm({ options, onClose, onCreated, onSaving }: ApiKeyFormProps) 
         name: z
             .string()
             .trim()
-            .min(1, t`Назвіть ключ, щоб потім упізнати його в списку.`)
+            .min(1, t`Назвіть ключ API, щоб потім упізнати його в списку.`)
             .max(maxNameLength),
         scopes: z
             .array(z.string())

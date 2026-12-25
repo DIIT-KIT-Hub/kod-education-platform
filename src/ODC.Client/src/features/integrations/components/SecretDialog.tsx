@@ -43,7 +43,7 @@ export function SecretDialog({ secret, title, text, onClose, children }: SecretD
                     <>
                         <CopyButton value={secret}>{t`Скопіювати`}</CopyButton>
                         <Button icon={Check} onClick={onClose}>
-                            {t`Збережено, закрити`}
+                            {t`Закрити, усе збережено`}
                         </Button>
                     </>
                 )
@@ -53,7 +53,7 @@ export function SecretDialog({ secret, title, text, onClose, children }: SecretD
                 <div className={layout.stack}>
                     <code className={styles.secret}>{secret}</code>
                     <Alert tone="outline" title={t`Більше Ви його не побачите`}>
-                        {t`Збережіть його в сховищі паролів або в налаштуваннях програми. Не надсилайте його поштою чи в чаті.`}
+                        {t`Збережіть його в менеджері паролів або в налаштуваннях програми. Не надсилайте його поштою чи в чаті.`}
                     </Alert>
                     {children}
                 </div>
