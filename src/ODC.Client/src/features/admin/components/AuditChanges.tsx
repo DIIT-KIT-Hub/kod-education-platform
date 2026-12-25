@@ -57,14 +57,17 @@ export function AuditChanges({ entry, eventName }: AuditChangesProps) {
                 </Button>
             </span>
             <Dialog open={open} onClose={() => setOpen(false)} title={t`Зміни: ${eventName}`} wide>
-                <div className={styles.changes}>
-                    {entry.action === "data.changed" && entry.details && (
-                        <p className={styles.note}>{t`Команда сервера: ${entry.details}`}</p>
-                    )}
-                    {changes.map((change, index) => (
-                        <ChangeTable key={`${change.entity}/${change.key ?? ""}/${String(index)}`} change={change} />
-                    ))}
-                </div>
+                {/* Every row of the log has such a dialog: its tables are built only when it opens. */}
+                {open && (
+                    <div className={styles.changes}>
+                        {entry.action === "data.changed" && entry.details && (
+                            <p className={styles.note}>{t`Команда сервера: ${entry.details}`}</p>
+                        )}
+                        {changes.map((change, index) => (
+                            <ChangeTable key={`${change.entity}/${change.key ?? ""}/${String(index)}`} change={change} />
+                        ))}
+                    </div>
+                )}
             </Dialog>
         </>
     );
