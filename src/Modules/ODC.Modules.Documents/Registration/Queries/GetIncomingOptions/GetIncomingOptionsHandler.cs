@@ -5,7 +5,6 @@ using ODC.Modules.Documents.Registration.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
-using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.Documents.Registration.Queries.GetIncomingOptions;
 
@@ -22,27 +21,7 @@ internal sealed class GetIncomingOptionsHandler(OrganizationDbContext db, Catalo
     {
         ArgumentNullException.ThrowIfNull(request);
         var scope = await desk.GetScopeAsync(cancellationToken);
-        var organizationTypes = await catalog.GetOrganizationTypeIdsAsync(cancellationToken);
-        var units = await db.OrganizationUnits.AsNoTracking()
-            .Where(static u => u.IsActive)
-            .Select(u => new { u.Id, u.ParentId, u.Name, u.Code, IsOrganization = organizationTypes.Contains(u.TypeId), u.SortOrder })
-            .ToListAsync(cancellationToken);
-        var children = units.ToLookup(static u => u.ParentId);
-        var offered = new List<UnitOptionDto>();
-        void Walk(Guid? parentId, int depth)
-        {
-            foreach (var unit in children[parentId].OrderBy(static u => u.SortOrder).ThenBy(static u => u.Name, StringComparer.CurrentCulture))
-            {
-                if (scope.Contains(unit.Id))
-                {
-                    offered.Add(new UnitOptionDto(unit.Id, unit.Name, unit.Code, unit.IsOrganization, depth));
-                }
-
-                Walk(unit.Id, depth + 1);
-            }
-        }
-
-        Walk(null, 0);
+        var offered = await desk.ListUnitsAsync(scope.Contains, cancellationToken);
         if (offered.Count == 0)
         {
             return new IncomingOptionsDto([], []);

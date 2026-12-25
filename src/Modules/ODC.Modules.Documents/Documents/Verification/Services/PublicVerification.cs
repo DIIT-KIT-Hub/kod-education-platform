@@ -7,6 +7,7 @@ using ODC.Modules.Documents.Documents.Verification.Queries.VerifyDocument;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Shared.Text;
 
 namespace ODC.Modules.Documents.Documents.Verification.Services;
 
@@ -106,7 +107,7 @@ internal sealed class PublicVerification(OrganizationDbContext db, OrganizationC
         return new VerifiedDocumentDto(
             organizationName,
             document.RegistrationNumber,
-            document.CreatedAt,
+            document.RegisteredOn is { } day ? KyivTime.StartOfDay(day) : document.CreatedAt,
             type is { IsBuiltIn: true } ? DocumentTypeNames.Display(type.Name, isBuiltIn: true) : null,
             StateOf(document),
             file.Sha256,

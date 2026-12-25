@@ -25,7 +25,7 @@ internal sealed class ListRegistrationJournalsHandler(OrganizationDbContext db, 
         ArgumentNullException.ThrowIfNull(request);
         var readable = await desk.GetReadableAsync(cancellationToken);
         var keepsJournals = currentUser.Has(Permissions.Documents.ManageJournals);
-        var journals = keepsJournals
+        var journals = keepsJournals || currentUser.Has(Permissions.Documents.ManageTypes)
             ? await db.RegistrationJournals.AsNoTracking()
                 .Include(static j => j.Units)
                 .OrderBy(static j => j.SortOrder)

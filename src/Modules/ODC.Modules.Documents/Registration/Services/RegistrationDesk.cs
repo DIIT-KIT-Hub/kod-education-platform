@@ -8,6 +8,7 @@ using ODC.Modules.Documents.Registration.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Access;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -18,10 +19,11 @@ namespace ODC.Modules.Documents.Registration.Services;
 /// correspondent, and the same document of a correspondent registered before.
 /// </summary>
 /// <param name="db">The organization's database.</param>
+/// <param name="catalog">The shared catalogs (which units are organizations).</param>
 /// <param name="accessScope">Where the user's permissions count.</param>
 /// <param name="documents">Who sees a document.</param>
 /// <param name="registrar">Which units a journal takes.</param>
-internal sealed class RegistrationDesk(OrganizationDbContext db, IAccessScope accessScope, DocumentService documents, JournalRegistrar registrar)
+internal sealed class RegistrationDesk(OrganizationDbContext db, Catalog catalog, IAccessScope accessScope, DocumentService documents, JournalRegistrar registrar)
 {
     /// <summary>
     /// The error code of a document of a correspondent that is registered already.
@@ -57,6 +59,39 @@ internal sealed class RegistrationDesk(OrganizationDbContext db, IAccessScope ac
     /// <returns>The scope.</returns>
     public Task<AdministrationScope> GetScopeAsync(CancellationToken cancellationToken)
         => accessScope.GetAdministrationScopeAsync(Permissions.Documents.Register, cancellationToken);
+
+    /// <summary>
+    /// The active units in the order of the tree, those a person may choose.
+    /// </summary>
+    /// <param name="offers">Whether a unit is offered.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The units with their depth in the whole tree.</returns>
+    public async Task<List<UnitOptionDto>> ListUnitsAsync(Func<Guid, bool> offers, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(offers);
+        var organizationTypes = await catalog.GetOrganizationTypeIdsAsync(cancellationToken);
+        var units = await db.OrganizationUnits.AsNoTracking()
+            .Where(static u => u.IsActive)
+            .Select(u => new { u.Id, u.ParentId, u.Name, u.Code, IsOrganization = organizationTypes.Contains(u.TypeId), u.SortOrder })
+            .ToListAsync(cancellationToken);
+        var children = units.ToLookup(static u => u.ParentId);
+        var offered = new List<UnitOptionDto>();
+        void Walk(Guid? parentId, int depth)
+        {
+            foreach (var unit in children[parentId].OrderBy(static u => u.SortOrder).ThenBy(static u => u.Name, StringComparer.CurrentCulture))
+            {
+                if (offers(unit.Id))
+                {
+                    offered.Add(new UnitOptionDto(unit.Id, unit.Name, unit.Code, unit.IsOrganization, depth));
+                }
+
+                Walk(unit.Id, depth + 1);
+            }
+        }
+
+        Walk(null, 0);
+        return offered;
+    }
 
     /// <summary>
     /// Finds the journal a registrar chose for a document of a unit.

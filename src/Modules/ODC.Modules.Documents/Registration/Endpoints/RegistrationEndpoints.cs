@@ -10,6 +10,7 @@ using ODC.Modules.Documents.Registration.Queries.GetDocumentRegistration;
 using ODC.Modules.Documents.Registration.Queries.GetIncomingOptions;
 using ODC.Modules.Documents.Registration.Queries.ListAwaitingRegistration;
 using ODC.Modules.Documents.Registration.Queries.ListJournalEntries;
+using ODC.Modules.Documents.Registration.Queries.ListJournalUnits;
 using ODC.Modules.Documents.Registration.Queries.ListRegistrationJournals;
 using ODC.Platform.Endpoints;
 using ODC.SharedKernel.Access;
@@ -29,8 +30,9 @@ internal static class RegistrationEndpoints
     {
         endpoints.MapGroup($"{ApiRoutes.Root}/registration-journals")
             .WithTags("RegistrationJournals")
-            .RequirePermission(Permissions.Documents.Register, Permissions.Documents.Manage, Permissions.Documents.ManageJournals)
+            .RequirePermission(Permissions.Documents.Register, Permissions.Documents.Manage, Permissions.Documents.ManageJournals, Permissions.Documents.ManageTypes)
             .MapEndpoint<ListRegistrationJournalsEndpoint>()
+            .MapEndpoint<ListJournalUnitsEndpoint>()
             .MapEndpoint<ListAwaitingRegistrationEndpoint>()
             .MapEndpoint<ListJournalEntriesEndpoint>()
             .MapEndpoint<ExportJournalEndpoint>()
