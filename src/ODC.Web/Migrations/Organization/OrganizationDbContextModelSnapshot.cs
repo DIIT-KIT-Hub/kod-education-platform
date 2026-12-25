@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224221756_DocumentTypesDeadlinesAndVerification";
+    public override string LastMigrationId => "20261225000849_CounterpartiesAnnexesAndChannels";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -384,6 +384,217 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_chat_hidden_messages_user_id_chat_id");
 
                 b.ToTable("chat_hidden_messages");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.Counterparty", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Address")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("address");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Edrpou")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("edrpou");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("citext")
+                    .HasColumnName("name");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("note");
+
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasMaxLength(410)
+                    .HasColumnType("character varying(410)")
+                    .HasColumnName("search_text");
+
+                b.Property<string>("ShortName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("short_name");
+
+                b.Property<string>("TaxNumber")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("tax_number");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_counterparties");
+
+                b.HasIndex("Edrpou")
+                    .IsUnique()
+                    .HasDatabaseName("ix_counterparties_edrpou")
+                    .HasFilter("edrpou IS NOT NULL");
+
+                b.HasIndex("Name")
+                    .HasDatabaseName("ix_counterparties_name");
+
+                b.HasIndex("TaxNumber")
+                    .IsUnique()
+                    .HasDatabaseName("ix_counterparties_tax_number")
+                    .HasFilter("tax_number IS NOT NULL");
+
+                var index = b.HasIndex(new[] { "SearchText" }, "ix_counterparties_search_text_trgm")
+                    .HasDatabaseName("ix_counterparties_search_text_trgm");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "gin_trgm_ops" });
+
+                b.ToTable("counterparties", t =>
+                    {
+                        t.HasCheckConstraint("ck_counterparties_code", "(kind = 'LegalEntity' AND edrpou IS NOT NULL AND tax_number IS NULL) OR (kind = 'Entrepreneur' AND edrpou IS NULL AND tax_number IS NOT NULL) OR (kind = 'Individual' AND edrpou IS NULL)");
+
+                        t.HasCheckConstraint("ck_counterparties_edrpou", "edrpou ~ '^[0-9]{8}$'");
+
+                        t.HasCheckConstraint("ck_counterparties_kind", "\"kind\" IN ('LegalEntity', 'Entrepreneur', 'Individual')");
+
+                        t.HasCheckConstraint("ck_counterparties_name", "btrim(name::text) <> ''");
+
+                        t.HasCheckConstraint("ck_counterparties_name_length", "char_length(\"name\") <= 300");
+
+                        t.HasCheckConstraint("ck_counterparties_tax_number", "tax_number ~ '^[0-9]{10}$'");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.CounterpartyContact", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("CounterpartyId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("counterparty_id");
+
+                b.Property<string>("Email")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("email");
+
+                b.Property<string>("FullName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("full_name");
+
+                b.Property<string>("JobTitle")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("job_title");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("note");
+
+                b.Property<int>("Order")
+                    .HasColumnType("integer")
+                    .HasColumnName("order");
+
+                b.Property<string>("Phone")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("phone");
+
+                b.HasKey("Id")
+                    .HasName("pk_counterparty_contacts");
+
+                b.HasIndex("CounterpartyId", "Order")
+                    .HasDatabaseName("ix_counterparty_contacts_counterparty_id_order");
+
+                b.ToTable("counterparty_contacts", t =>
+                    {
+                        t.HasCheckConstraint("ck_counterparty_contacts_order", "\"order\" >= 1");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.DocumentCounterparty", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("CounterpartyId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("counterparty_id");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_document_counterparties");
+
+                b.HasIndex("CounterpartyId")
+                    .HasDatabaseName("ix_document_counterparties_counterparty_id");
+
+                b.HasIndex("DocumentId", "CounterpartyId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_document_counterparties_document_id_counterparty_id");
+
+                b.ToTable("document_counterparties");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.SentVersionCounterparty", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("CounterpartyId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("counterparty_id");
+
+                b.Property<Guid>("SentVersionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("sent_version_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_document_sent_version_counterparties");
+
+                b.HasIndex("CounterpartyId")
+                    .HasDatabaseName("ix_document_sent_version_counterparties_counterparty_id");
+
+                b.HasIndex("SentVersionId", "CounterpartyId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_document_sent_version_counterparties_sent_version_id_counte");
+
+                b.ToTable("document_sent_version_counterparties");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.DocumentTypes.Domain.DocumentType", b =>
@@ -977,6 +1188,12 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<int>("AnnexCount")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("annex_count");
+
                 b.Property<string>("ArchivedFrom")
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)")
@@ -1011,6 +1228,14 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("OrganizationUnitId")
                     .HasColumnType("uuid")
                     .HasColumnName("organization_unit_id");
+
+                b.Property<Guid?>("PackageId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("package_id");
+
+                b.Property<int?>("PackageOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("package_order");
 
                 b.Property<string>("RegistrationNumber")
                     .IsRequired()
@@ -1076,6 +1301,12 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
 
+                b.Property<bool>("WaitsForPackage")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("waits_for_package");
+
                 b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Modules.Documents.Documents.Domain.Document.File#StoredFile", b1 =>
                     {
                         b1.IsRequired();
@@ -1132,6 +1363,9 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OrganizationUnitId", "CreatedAt")
                     .HasDatabaseName("ix_documents_organization_unit_id_created_at");
 
+                b.HasIndex("PackageId", "PackageOrder")
+                    .HasDatabaseName("ix_documents_package_id_package_order");
+
                 b.HasIndex("Status", "CreatedAt")
                     .HasDatabaseName("ix_documents_status_created_at");
 
@@ -1152,6 +1386,8 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_documents_archived_from", "\"archived_from\" IN ('Draft', 'InSigning', 'Signed', 'Rejected', 'Archived', 'Approved')");
 
                         t.HasCheckConstraint("ck_documents_fields", "jsonb_typeof(fields) = 'array'");
+
+                        t.HasCheckConstraint("ck_documents_package", "(package_id IS NULL) = (package_order IS NULL) AND package_id <> id AND package_order >= 1 AND annex_count BETWEEN 0 AND 20 AND (package_id IS NULL OR annex_count = 0)");
 
                         t.HasCheckConstraint("ck_documents_signature_format", "\"signature_format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
 
@@ -2419,7 +2655,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("notification_deliveries", t =>
                     {
-                        t.HasCheckConstraint("ck_notification_deliveries_channel", "\"channel\" IN ('Email')");
+                        t.HasCheckConstraint("ck_notification_deliveries_channel", "\"channel\" IN ('Email', 'Push', 'Telegram')");
 
                         t.HasCheckConstraint("ck_notification_deliveries_state", "\"state\" IN ('Waiting', 'Sent', 'Deferred')");
                     });
@@ -3244,6 +3480,54 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_chat_hidden_messages_chat_messages_message_id_chat_id");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.CounterpartyContact", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Counterparties.Domain.Counterparty", null)
+                    .WithMany("Contacts")
+                    .HasForeignKey("CounterpartyId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_counterparty_contacts_counterparties_counterparty_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.DocumentCounterparty", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Counterparties.Domain.Counterparty", "Counterparty")
+                    .WithMany()
+                    .HasForeignKey("CounterpartyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_counterparties_counterparties_counterparty_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany("Counterparties")
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_counterparties_document_document_id");
+
+                b.Navigation("Counterparty");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.SentVersionCounterparty", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Counterparties.Domain.Counterparty", "Counterparty")
+                    .WithMany()
+                    .HasForeignKey("CounterpartyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_sent_version_counterparties_counterparties_counter");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.SentVersion", null)
+                    .WithMany("Counterparties")
+                    .HasForeignKey("SentVersionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_sent_version_counterparties_sent_version_sent_vers");
+
+                b.Navigation("Counterparty");
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.DocumentTypes.Domain.DocumentType", b =>
             {
                 b.HasOne("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", null)
@@ -3352,6 +3636,12 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_documents_organization_units_organization_unit_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("PackageId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_documents_documents_package_id");
 
                 b.Navigation("Author");
 
@@ -3683,9 +3973,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Attachments");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.Counterparty", b =>
+            {
+                b.Navigation("Contacts");
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.Document", b =>
             {
                 b.Navigation("AnnulledSignatures");
+
+                b.Navigation("Counterparties");
 
                 b.Navigation("Refusals");
 
@@ -3700,6 +3997,8 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.SentVersion", b =>
             {
+                b.Navigation("Counterparties");
+
                 b.Navigation("Signers");
 
                 b.Navigation("Tags");
