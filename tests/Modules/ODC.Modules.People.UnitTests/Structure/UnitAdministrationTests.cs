@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.People.Structure.Units.Commands.CreateUnit;
 using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
 using ODC.Modules.People.Structure.Units.Dtos;
+using ODC.Modules.People.Structure.Units.Queries.GetUnit;
 using ODC.Modules.People.Structure.Units.Queries.ListUnits;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Results;
@@ -85,6 +86,40 @@ public sealed class UnitAdministrationTests : IClassFixture<PostgresDatabase>, I
         // An ordinary unit asks for nothing more than before.
         Assert.True((await admin.SendAsync(new CreateUnitCommand(Unit("A-LAW", _world.DivisionType.Id, _world.A.Id)))).IsSuccess);
         Assert.True((await admin.SendAsync(new UpdateUnitCommand(_world.AHr.Id, Unit("A-HR", _world.DivisionType.Id, _world.A.Id)))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Only_an_organization_has_a_code_of_the_state_register()
+    {
+        var admin = _world.As(_world.Admin);
+        string? CodeOf(Guid id) => _world.Db.OrganizationUnits.AsNoTracking().Single(u => u.Id == id).Edrpou;
+        var top = Unit("A", _world.OrganizationType.Id, null);
+
+        Assert.True((await admin.SendAsync(new UpdateUnitCommand(_world.A.Id, top with { Edrpou = " 00032112 " }))).IsSuccess);
+        Assert.Equal("00032112", CodeOf(_world.A.Id));
+        Assert.Equal("00032112", (await admin.SendAsync(new GetUnitQuery(_world.A.Id))).Ok().Edrpou);
+
+        // A client that knows nothing of the code keeps it; a wrong one changes nothing; an empty one takes it off.
+        Assert.True((await admin.SendAsync(new UpdateUnitCommand(_world.A.Id, top))).IsSuccess);
+        Assert.Equal("00032112", CodeOf(_world.A.Id));
+        Assert.False((await admin.SendAsync(new UpdateUnitCommand(_world.A.Id, top with { Edrpou = "00032113" }))).IsSuccess);
+        Assert.Equal("00032112", CodeOf(_world.A.Id));
+        Assert.True((await admin.SendAsync(new UpdateUnitCommand(_world.A.Id, top with { Edrpou = string.Empty }))).IsSuccess);
+        Assert.Null(CodeOf(_world.A.Id));
+
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateUnitCommand(_world.AHr.Id, Unit("A-HR", _world.DivisionType.Id, _world.A.Id) with { Edrpou = "00032112" }))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new CreateUnitCommand(Unit("NEW-ORG", _world.OrganizationType.Id, null) with { Edrpou = "00032112" }))).Failure());
+    }
+
+    [Fact]
+    public async Task The_code_of_an_organization_changes_only_after_a_fresh_confirmation()
+    {
+        var admin = _world.As(_world.Admin, static services => services.AddSingleton<IStepUp>(new ScriptedStepUp { Confirmed = false }));
+
+        var changed = await admin.SendAsync(new UpdateUnitCommand(_world.A.Id, Unit("A", _world.OrganizationType.Id, null) with { Edrpou = "00032112" }));
+
+        Assert.Equal((ErrorType.Forbidden, RequiresStepUpAttribute.ErrorCode), (changed.Failure(), changed.Error?.Code));
+        Assert.Null(_world.Db.OrganizationUnits.AsNoTracking().Single(u => u.Id == _world.A.Id).Edrpou);
     }
 
     [Fact]
