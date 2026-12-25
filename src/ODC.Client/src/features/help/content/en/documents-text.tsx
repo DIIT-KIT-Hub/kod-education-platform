@@ -1,4 +1,4 @@
-import { Note, Related, Steps, Ui } from "@/features/help/components/Manual";
+import { Note, Ref, Related, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-text" (English).
@@ -36,6 +36,10 @@ export function Content() {
                 <li>alignment to an edge, to the centre or to both edges;</li>
                 <li>simple tables.</li>
             </ul>
+            <p>
+                If the document type has a <Ref to="admin-letterheads">letterhead</Ref>, the cabinet prints the organization's name, the
+                date, the number, the heading and the signers itself. Do not repeat them in the text.
+            </p>
             <Note title="What does not get into the file">
                 Pictures, links and colours of a pasted text go away, and the words stay. If you need them, prepare the file in your own
                 program and upload it.
@@ -48,7 +52,7 @@ export function Content() {
             </p>
             <p>If the text of a returned document changes, its signatures are annulled and the signers sign the new file.</p>
 
-            <Related topics={["documents-create", "documents-templates", "documents-edit"]} />
+            <Related topics={["documents-create", "documents-templates", "documents-edit", "admin-letterheads"]} />
         </>
     );
 }

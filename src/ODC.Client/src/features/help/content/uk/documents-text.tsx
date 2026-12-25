@@ -1,4 +1,4 @@
-import { Note, Related, Steps, Ui } from "@/features/help/components/Manual";
+import { Note, Ref, Related, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-text" (Ukrainian).
@@ -33,6 +33,10 @@ export function Content() {
                 <li>вирівнювання за краєм, центром або шириною;</li>
                 <li>прості таблиці.</li>
             </ul>
+            <p>
+                Якщо для виду документа обрано <Ref to="admin-letterheads">бланк</Ref>, кабінет сам надрукує назву організації, дату, номер,
+                заголовок і підписантів. У тексті їх не повторюйте.
+            </p>
             <Note title="Що не потрапить до файлу">
                 Зображення, посилання та кольори зі вставленого тексту зникнуть, а слова залишаться. Якщо вони потрібні, підготуйте файл у
                 своїй програмі й завантажте його.
@@ -45,7 +49,7 @@ export function Content() {
             </p>
             <p>Якщо текст поверненого документа зміниться, його підписи буде анульовано, а підписанти підписуватимуть новий файл.</p>
 
-            <Related topics={["documents-create", "documents-templates", "documents-edit"]} />
+            <Related topics={["documents-create", "documents-templates", "documents-edit", "admin-letterheads"]} />
         </>
     );
 }

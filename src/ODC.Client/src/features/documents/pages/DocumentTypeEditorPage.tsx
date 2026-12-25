@@ -34,6 +34,7 @@ import { documentTypesApi, managedTypesQuery, refreshDocumentTypes } from "@/fea
 import { journalsQuery } from "@/features/documents/api/registrationApi";
 import { DocumentTemplates } from "@/features/documents/components/DocumentTemplates";
 import { TypeFieldsBuilder } from "@/features/documents/components/TypeFieldsBuilder";
+import { TypeLetterhead } from "@/features/documents/components/TypeLetterhead";
 import {
     defaultTemplate,
     definitionsOf,
@@ -106,6 +107,7 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
     const [checked, setChecked] = useState(false);
     const [start] = useState(() => draftsOf(existing?.fields ?? []));
     const [fields, setFields] = useState<ReturnType<typeof draftsOf>>(start);
+    const [letterhead, setLetterhead] = useState(existing?.letterhead ?? null);
     const builtIn = existing?.isBuiltIn ?? false;
     const day = kyivDay(new Date());
     const unit = t({ message: "ПІДРОЗДІЛ", context: "document-number" });
@@ -176,7 +178,10 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
     const example = exampleOf(code);
     const wrongTemplate = templateProblem(numberTemplate, hasOwnNumbers, example);
     const { isDirty, isSubmitting } = formState;
-    const changed = isDirty || JSON.stringify(fields) !== JSON.stringify(start);
+    const changed =
+        isDirty ||
+        JSON.stringify(fields) !== JSON.stringify(start) ||
+        JSON.stringify(letterhead) !== JSON.stringify(existing?.letterhead ?? null);
     useUnsavedChanges(() => !leaving.current && changed);
 
     const baseRoutes = (routes.data ?? []).filter((route) => route.isShared);
@@ -211,6 +216,15 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
     }
 
     /**
+     * Adds a field the letterhead reads; its name takes the focus among the own fields.
+     * @param field The field.
+     */
+    function addField(field: (typeof fields)[number]): void {
+        flushSync(() => setFields([...fields, field]));
+        form.current?.querySelector<HTMLElement>(`[data-field="${field.id}"] input`)?.focus();
+    }
+
+    /**
      * Saves the type.
      * @param values The form values.
      */
@@ -226,6 +240,7 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
             defaultRouteId: values.defaultRouteId || null,
             journalId: (values.numberedAt === "OnRegistration" && values.journalId) || null,
             fields: definitionsOf(fields),
+            letterhead,
         };
         try {
             await (existing ? documentTypesApi.update(existing.id, body) : documentTypesApi.create(body));
@@ -501,6 +516,8 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
                     >
                         <TypeFieldsBuilder fields={fields} checked={checked} onChange={(next) => setFields([...next])} />
                     </Card>
+
+                    <TypeLetterhead value={letterhead} onChange={setLetterhead} fields={fields} onAddField={addField} />
                 </div>
 
                 <div className={styles.side}>

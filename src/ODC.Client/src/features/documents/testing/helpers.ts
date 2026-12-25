@@ -79,8 +79,36 @@ export function makeManagedType(changes: Partial<Schemas["DocumentTypeDto"]> = {
         journalId: null,
         defaultRouteId: null,
         fields: [],
+        letterhead: null,
         documentsCount: 0,
         canDelete: true,
+        ...changes,
+    };
+}
+
+/**
+ * A letterhead no type uses: a general one with the name of the organization.
+ * @param changes What differs.
+ * @returns The letterhead.
+ */
+export function makeLetterhead(changes: Partial<Schemas["LetterheadDto"]> = {}): Schemas["LetterheadDto"] {
+    return {
+        id: "head-1",
+        name: "Загальний бланк",
+        kind: "General",
+        layout: "Centered",
+        isActive: true,
+        higherBody: null,
+        fullName: "Назва організації",
+        shortName: null,
+        usesDocumentUnit: false,
+        unit: null,
+        kindName: null,
+        address: null,
+        phone: null,
+        email: null,
+        website: null,
+        typeNames: [],
         ...changes,
     };
 }

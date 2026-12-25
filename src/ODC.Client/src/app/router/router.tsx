@@ -779,6 +779,29 @@ const routes: RouteObject[] = [
                                                 }),
                                             },
                                             {
+                                                path: "document-types/letterheads",
+                                                loader: requirePermission(Permissions.documentsTypes),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/LetterheadsPage")).LetterheadsPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "document-types/letterheads/new",
+                                                loader: requirePermission(Permissions.documentsTypes),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/LetterheadEditorPage"))
+                                                        .LetterheadEditorPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "document-types/letterheads/:id",
+                                                loader: requirePermission(Permissions.documentsTypes),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/LetterheadEditorPage"))
+                                                        .LetterheadEditorPage,
+                                                }),
+                                            },
+                                            {
                                                 path: "document-types/:id",
                                                 loader: requirePermission(Permissions.documentsTypes),
                                                 lazy: async () => ({
