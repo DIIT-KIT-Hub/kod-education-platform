@@ -6611,11 +6611,15 @@ msgctxt "audit"
 msgid "Журнал реєстрації змінено"
 msgstr "Registration journal changed"
 
+#: src/app/layout/navigation.ts
+msgctxt "menu"
+msgid "Журнали"
+msgstr "Journals"
+
 #: src/shared/session/adminSections.ts
 msgid "Журнали вхідних, вихідних і внутрішніх документів: індекси, підрозділи, порядок."
 msgstr "Journals of incoming, outgoing and internal documents: indexes, units, order."
 
-#: src/app/layout/navigation.ts
 #: src/features/documents/pages/IncomingDocumentPage.tsx
 #: src/features/documents/pages/JournalBookPage.tsx
 #: src/features/documents/pages/JournalEditorPage.tsx
@@ -7905,6 +7909,11 @@ msgctxt "audit-field"
 msgid "Звернення"
 msgstr "Request"
 
+#: src/app/layout/navigation.ts
+msgctxt "menu"
+msgid "Звернення"
+msgstr "Appeals"
+
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Звернення без підпису"
 msgstr "Unsigned appeal"
@@ -7914,7 +7923,6 @@ msgstr "Unsigned appeal"
 msgid "Звернення буде у списку «На контролі»."
 msgstr "The appeal will be in the “Under control” list."
 
-#: src/app/layout/navigation.ts
 #: src/features/appeals/components/AppealMissing.tsx
 #: src/features/appeals/pages/AppealPage.tsx
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
@@ -10351,6 +10359,10 @@ msgid "Контрагентів ще немає"
 msgstr "No counterparties yet"
 
 #: src/app/layout/navigation.ts
+msgctxt "menu"
+msgid "Контроль"
+msgstr "Control"
+
 #: src/features/documents/pages/ControlBoardPage.tsx
 msgid "Контроль виконання"
 msgstr "Execution control"
@@ -14101,11 +14113,15 @@ msgstr "Outrageous"
 msgid "Огляд"
 msgstr "Overview"
 
+#: src/app/layout/navigation.ts
+msgctxt "menu"
+msgid "Огляд"
+msgstr "Overview"
+
 #: src/features/help/components/HelpNav.tsx
 msgid "Огляд довідки"
 msgstr "Help overview"
 
-#: src/app/layout/navigation.ts
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 msgid "Огляд документів"
 msgstr "Documents overview"

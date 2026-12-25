@@ -106,11 +106,12 @@ describe("NavGroups", () => {
     });
 
     it("shows a section with one entry as that entry", () => {
-        renderMenu("/", {}, [Permissions.documentsView]);
+        // Whoever only signs files sees one entry of the documents' section.
+        renderMenu("/", {}, [Permissions.signingUse]);
 
         expect(screen.queryByRole("button", { name: /^Документообіг/u })).not.toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "Документи" })).toHaveAttribute("href", "/documents");
-        expect(screen.queryByRole("link", { name: "Підписати файл" })).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Підписати файл" })).toHaveAttribute("href", "/signing");
+        expect(screen.queryByRole("link", { name: "Документи" })).not.toBeInTheDocument();
     });
 
     it("sums the unread counts of a folded section and shows them on the entry of an open one", () => {

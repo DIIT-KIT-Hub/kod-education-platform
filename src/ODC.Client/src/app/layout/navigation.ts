@@ -99,6 +99,9 @@ const profile: NavigationItem = { to: "/profile", text: msg`Профіль`, ico
 
 /**
  * The sections of the main menu in their order. The last one holds the manual alone, so it shows as a plain link.
+ *
+ * A label stays on one line of the panel, where a name of more than 16 characters is cut: the long names of pages are
+ * shortened here (the context "menu" keeps their translations apart) and the pages keep theirs.
  */
 const groups: readonly NavigationGroup[] = [
     {
@@ -116,14 +119,14 @@ const groups: readonly NavigationGroup[] = [
             },
             {
                 to: "/documents/control",
-                text: msg`Контроль виконання`,
+                text: msg({ message: "Контроль", context: "menu" }),
                 icon: ClipboardCheck,
                 permissions: [Permissions.documentsControl, Permissions.documentsManage],
                 tabBar: false,
             },
             {
                 to: "/documents/overview",
-                text: msg`Огляд документів`,
+                text: msg({ message: "Огляд", context: "menu" }),
                 icon: ChartNoAxesColumn,
                 permissions: [Permissions.documentsManage],
                 tabBar: false,
@@ -131,7 +134,7 @@ const groups: readonly NavigationGroup[] = [
             { to: "/contracts", text: msg`Договори`, icon: ScrollText, permissions: [Permissions.documentsView], tabBar: false },
             {
                 to: "/documents/journals",
-                text: msg`Журнали реєстрації`,
+                text: msg({ message: "Журнали", context: "menu" }),
                 icon: BookMarked,
                 permissions: [Permissions.documentsRegister, Permissions.documentsManage],
                 tabBar: false,
@@ -152,7 +155,7 @@ const groups: readonly NavigationGroup[] = [
             },
             {
                 to: "/appeals",
-                text: msg`Звернення громадян`,
+                text: msg({ message: "Звернення", context: "menu" }),
                 icon: Mailbox,
                 permissions: [Permissions.appealsView, Permissions.appealsManage],
                 tabBar: false,

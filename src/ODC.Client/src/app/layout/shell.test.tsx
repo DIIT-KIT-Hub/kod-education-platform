@@ -156,7 +156,7 @@ describe("AppShell", () => {
         renderShell("/documents/overview", [Permissions.documentsView, Permissions.documentsManage]);
 
         const menu = await screen.findByRole("complementary", { name: "Головне меню" });
-        expect(within(menu).getByRole("link", { name: "Огляд документів" })).toHaveAttribute("aria-current", "page");
+        expect(within(menu).getByRole("link", { name: "Огляд" })).toHaveAttribute("aria-current", "page");
         expect(within(menu).getByRole("link", { name: "Документи" })).not.toHaveAttribute("aria-current");
     });
 

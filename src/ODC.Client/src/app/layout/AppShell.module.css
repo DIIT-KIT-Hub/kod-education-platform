@@ -538,6 +538,8 @@
         flex: 1;
         min-width: 0;
         overflow: hidden;
+        /* A name that is still too long says so instead of ending mid-letter. */
+        text-overflow: ellipsis;
     }
     .sidebar .brandText {
         flex: none;
