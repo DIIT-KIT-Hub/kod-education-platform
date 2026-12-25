@@ -4,7 +4,7 @@ namespace ODC.Platform.Security;
 
 /// <summary>
 /// The partitions of the modules' rate limits: each counts per person (the signed-in account, else the invitation of
-/// somebody who signs without one, else the client's network),
+/// somebody who signs without one or the provisioning connection of an organization's own system, else the client's network),
 /// so one person never uses up another's. The limits over time are the cabinet's, and each server enforces its share of them
 /// (<see cref="RateLimitShare"/>); the requests under way at once are counted by each server alone.
 /// </summary>
@@ -62,6 +62,6 @@ public static class PersonRateLimits
     private static string KeyOf(HttpContext context, string policy)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return $"{policy}:{(context.User.UserId ?? context.User.ExternalInvitationId)?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}";
+        return $"{policy}:{(context.User.UserId ?? context.User.ExternalInvitationId ?? context.User.ScimConnectionId)?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}";
     }
 }

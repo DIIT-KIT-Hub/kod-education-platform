@@ -151,7 +151,8 @@ internal static class WebServiceCollectionExtensions
         /// Configures stateless JWT authentication: <see cref="JwtAuthenticationHandler"/> for signed-in users and
         /// <see cref="TwoFactorJwtHandler"/> for the step between the password and the second factor. A request that presents
         /// an API key is handed to the key's scheme, which the module Integrations registers, and one of the signing without
-        /// an account to that of the module Documents (whatever key it presents: no key opens those addresses).
+        /// an account to that of the module Documents (whatever key it presents: no key opens those addresses). An address of
+        /// SCIM, or a request that presents a connection's token anywhere, goes to the scheme of the connections.
         /// </summary>
         private void AddJwtAuthentication()
         {
@@ -160,6 +161,11 @@ internal static class WebServiceCollectionExtensions
                 if (ExternalSignerDefaults.IsFor(context))
                 {
                     return ExternalSignerDefaults.AuthenticationScheme;
+                }
+
+                if (ScimDefaults.IsFor(context) || ScimDefaults.IsPresented(context.Request))
+                {
+                    return ScimDefaults.AuthenticationScheme;
                 }
 
                 return ApiKeyDefaults.IsPresented(context.Request) ? ApiKeyDefaults.AuthenticationScheme : null;

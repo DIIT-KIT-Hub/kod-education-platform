@@ -26,7 +26,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Routing;
 /// databases still confirm. An unknown or suspended organization answers 404 — to someone who is signed in;
 /// anybody else gets the answer of an existing one. A request of an API key works in the key's organization alone (another
 /// address answers 404 too), as the member its owner is there, with the key's scopes of the owner's permissions
-/// (<see cref="ApiKeyDefaults.Narrow"/>).
+/// (<see cref="ApiKeyDefaults.Narrow"/>). A provisioning connection (<see cref="ScimDefaults"/>) works in its organization alone
+/// too, as the system: it has no permission, and only the addresses of SCIM know it.
 /// </summary>
 /// <param name="next">The next middleware.</param>
 public sealed class OrganizationMiddleware(RequestDelegate next)
@@ -70,6 +71,16 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
         {
             await EnterInvitedAsync(context, registry, organization, schema);
             await next(context);
+            return;
+        }
+
+        if (user.ScimConnectionId is not null)
+        {
+            if (await EnterConnectionAsync(context, registry, organization, schema))
+            {
+                await next(context);
+            }
+
             return;
         }
 
@@ -320,6 +331,35 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
             // What the answering organizations confirm, as the next token will say (its renewal reads the same).
             return (await permissions.GetUnionAsync(userId, context.RequestAborted)).ToHashSet(StringComparer.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// Enters the organization of a provisioning connection as the system. The handler of its token already answered an address
+    /// of another organization, or one that does not work, in the protocol's own words: whatever still gets here goes no
+    /// further.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="registry">The registry of organizations.</param>
+    /// <param name="organization">The organization of the request.</param>
+    /// <param name="schema">The schema the organizations' databases must have.</param>
+    /// <returns><see langword="false"/> when the request was refused.</returns>
+    private static async Task<bool> EnterConnectionAsync(HttpContext context, OrganizationRegistry registry, OrganizationContext organization, OrganizationSchema schema)
+    {
+        var own = ScimDefaults.OrganizationOf(context.User) is { } id ? await registry.FindAsync(id, context.RequestAborted) : null;
+        if (own is not { IsActive: true } || (context.Items[OrganizationPathMiddleware.CodeItem] is string code && (await registry.FindByCodeAsync(code, context.RequestAborted))?.Id != own.Id))
+        {
+            await NotFoundAsync(context);
+            return false;
+        }
+
+        if (!schema.IsCurrent(own))
+        {
+            await UnavailableAsync(context);
+            return false;
+        }
+
+        organization.Enter(own, OrganizationAccess.System);
+        return true;
     }
 
     /// <summary>

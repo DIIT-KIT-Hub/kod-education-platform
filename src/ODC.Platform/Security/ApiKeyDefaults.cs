@@ -111,9 +111,9 @@ public static class ApiKeyDefaults
     }
 
     /// <summary>
-    /// Names the client of a request for the audit trail: its user agent, and before it the key that acts, if one does. The
-    /// chain of the trail covers the text, so nobody changes afterwards which key it was. Another client that calls itself a
-    /// key is marked as unverified.
+    /// Names the client of a request for the audit trail: its user agent, and before it the key or the provisioning connection
+    /// (<see cref="ScimDefaults"/>) that acts, if one does. The chain of the trail covers the text, so nobody changes afterwards
+    /// which one it was. Another client that calls itself a key or a connection is marked as unverified.
     /// </summary>
     /// <param name="user">The principal.</param>
     /// <param name="userAgent">The user agent the client sent.</param>
@@ -128,6 +128,14 @@ public static class ApiKeyDefaults
             return $"{ClientMarker}{key} \"{name}\" {agent}".TrimEnd();
         }
 
-        return agent?.Contains(ClientMarker, StringComparison.OrdinalIgnoreCase) == true ? $"(unverified) {agent}" : agent;
+        if (user.ScimConnectionId is { } connection)
+        {
+            var name = user.FindFirstValue(ScimDefaults.NameClaim)?.Replace('"', '\'');
+            return $"{ScimDefaults.ClientMarker}{connection} \"{name}\" {agent}".TrimEnd();
+        }
+
+        var pretends = agent is not null
+            && (agent.Contains(ClientMarker, StringComparison.OrdinalIgnoreCase) || agent.Contains(ScimDefaults.ClientMarker, StringComparison.OrdinalIgnoreCase));
+        return pretends ? $"(unverified) {agent}" : agent;
     }
 }

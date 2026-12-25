@@ -26,8 +26,9 @@ public sealed class AccountSetupMiddleware(RequestDelegate next)
         var user = context.User;
         if (user.Identity?.IsAuthenticated != true
 
-            // Whoever signs by an invitation has no account to finish.
+            // Whoever signs by an invitation has no account to finish, nor does a provisioning connection.
             || user.ExternalInvitationId is not null
+            || user.ScimConnectionId is not null
             || !context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
             || Array.Exists(AllowedPaths, p => context.Request.Path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase)))
         {
