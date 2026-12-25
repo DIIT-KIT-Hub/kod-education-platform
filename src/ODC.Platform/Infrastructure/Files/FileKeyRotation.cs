@@ -38,6 +38,8 @@ namespace ODC.Platform.Infrastructure.Files;
 /// <param name="storage">The storage settings.</param>
 /// <param name="environment">The host environment.</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="stores">Where the files are (null: the private folder); an object is written again by
+/// <see cref="RewriteObjectAsync"/>, the audit archives stay in their folder either way.</param>
 public sealed class FileKeyRotation(
     IServiceScopeFactory scopes,
     FileKeys keys,
@@ -48,7 +50,8 @@ public sealed class FileKeyRotation(
     OrganizationRegistry registry,
     IOptions<StorageOptions> storage,
     IHostEnvironment environment,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    BlobStores? stores = null)
 {
     /// <summary>
     /// How long after a change of a key a server may still begin a file with the previous one: it keeps the registry and
@@ -65,7 +68,7 @@ public sealed class FileKeyRotation(
     /// <summary>
     /// The end of the name of a file's copy with the new key.
     /// </summary>
-    private const string CopySuffix = ".rekey.tmp";
+    private const string CopySuffix = BlobNames.RekeySuffix;
 
     /// <summary>
     /// How long a temporary file of the previous key counts as still being written.
@@ -291,6 +294,117 @@ public sealed class FileKeyRotation(
     }
 
     /// <summary>
+    /// Writes one object again with its owner's current key, unless it has it already: a copy beside it, read back and
+    /// compared, then copied over it by the storage, which replaces an object whole or not at all. An object deleted
+    /// meanwhile does not come back (<see cref="S3BlobStore.DeleteAsync"/> deletes the copy between two deletions).
+    /// </summary>
+    /// <param name="objects">The object storage.</param>
+    /// <param name="name">The object.</param>
+    /// <param name="binding">What it is stored as.</param>
+    /// <param name="ring">The owner's keys.</param>
+    /// <param name="verify">Whether an object that names the current key is opened with it.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when it was written again.</returns>
+    /// <exception cref="CryptographicException">When none of the keys opens it whole.</exception>
+    internal static async Task<bool> RewriteObjectAsync(S3BlobStore objects, string name, string binding, FileKeyRing ring, bool verify, CancellationToken cancellationToken)
+    {
+        var copy = name + CopySuffix;
+        await using (var source = await objects.OpenReadAsync(name, cancellationToken) ?? throw new FileNotFoundException("The stored file does not exist.", name))
+        {
+            var id = EncryptedFile.KeyIdOf(source) ?? throw new CryptographicException("It is no encrypted file of the cabinet.");
+            await using var content = EncryptedFile.Read(source, ring, binding);
+            if (ring.IsCurrent(id))
+            {
+                if (verify)
+                {
+                    // Opens the first chunk, which only the right key does (an empty file has one too).
+                    _ = await content.ReadAsync(new byte[1].AsMemory(), cancellationToken);
+                }
+
+                return false;
+            }
+
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            await objects.WriteAsync(
+                copy,
+                replace: true,
+                async (target, token) =>
+                {
+                    using var writer = EncryptedFile.Write(target, ring.Current, binding);
+                    var buffer = new byte[EncryptedFile.ChunkSize];
+                    int read;
+                    while ((read = await content.ReadAsync(buffer, token)) > 0)
+                    {
+                        hash.AppendData(buffer, 0, read);
+                        await writer.WriteAsync(buffer.AsMemory(0, read), token);
+                    }
+
+                    await writer.CompleteAsync(token);
+                },
+                cancellationToken);
+            await using var written = EncryptedFile.Read(await objects.OpenReadAsync(copy, cancellationToken) ?? throw new FileNotFoundException("The stored file does not exist.", copy), ring.Current, binding);
+            if (!(await SHA256.HashDataAsync(written, cancellationToken)).AsSpan().SequenceEqual(hash.GetHashAndReset()))
+            {
+                await objects.RemoveAsync(copy, cancellationToken);
+                throw new CryptographicException("Its copy with the new key does not read back as written; the file is kept.");
+            }
+        }
+
+        if (await objects.FindAsync(name, cancellationToken) is null)
+        {
+            await objects.RemoveAsync(copy, cancellationToken);
+            return false;
+        }
+
+        // From here to the end nothing is cancelled: the look after the copy decides whether the object was deleted.
+        await objects.CopyAsync(copy, name, CancellationToken.None);
+        if (await objects.FindAsync(copy, CancellationToken.None) is null)
+        {
+            await objects.RemoveAsync(name, CancellationToken.None);
+            return false;
+        }
+
+        await objects.RemoveAsync(copy, CancellationToken.None);
+        return true;
+    }
+
+    /// <summary>
+    /// The objects of an owner that none of its keys opens (<see cref="FindUnreadableAsync"/>).
+    /// </summary>
+    /// <param name="objects">The object storage.</param>
+    /// <param name="prefix">What the names of the owner's files begin with.</param>
+    /// <param name="ring">The owner's keys.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Their addresses.</returns>
+    internal static async Task<List<string>> FindUnreadableObjectsAsync(S3BlobStore objects, string prefix, FileKeyRing ring, CancellationToken cancellationToken)
+    {
+        List<string> unreadable = [];
+        await foreach (var file in objects.ListAsync(prefix, cancellationToken))
+        {
+            if (BlobNames.IsTemporary(file.Name))
+            {
+                continue;
+            }
+
+            try
+            {
+                if (await objects.OpenReadAsync(file.Name, cancellationToken) is { } source)
+                {
+                    await using var content = EncryptedFile.Read(source, ring, BindingOf(file.Name[prefix.Length..]));
+                    _ = await content.ReadAsync(new byte[1].AsMemory(), cancellationToken);
+                }
+            }
+            catch (CryptographicException)
+            {
+                // A storage that does not answer fails the backup instead: it says nothing about the file.
+                unreadable.Add(objects.AddressOf(file.Name));
+            }
+        }
+
+        return unreadable;
+    }
+
+    /// <summary>
     /// The files of an owner that none of its keys opens (review R5-C04): the beginning of each is read, which only the
     /// right key does.
     /// </summary>
@@ -328,12 +442,17 @@ public sealed class FileKeyRotation(
     /// <param name="folder">The owner's folder.</param>
     /// <param name="path">The file.</param>
     /// <returns>The binding of its encryption.</returns>
-    private static string BindingOf(string folder, string path)
-    {
-        var relative = Path.GetRelativePath(folder, path).Replace('\\', '/');
+    private static string BindingOf(string folder, string path) => BindingOf(Path.GetRelativePath(folder, path).Replace('\\', '/'));
 
+    /// <summary>
+    /// What a file of an owner is stored as, by its name among the owner's files.
+    /// </summary>
+    /// <param name="relative">The name.</param>
+    /// <returns>The binding of its encryption.</returns>
+    private static string BindingOf(string relative)
+    {
         // LocalMediaStorage spreads the images over folders their binding does not name; only the platform has images.
-        return relative.StartsWith("media/", StringComparison.Ordinal) ? "media/" + Path.GetFileName(path) : relative;
+        return relative.StartsWith("media/", StringComparison.Ordinal) ? "media/" + relative[(relative.LastIndexOf('/') + 1)..] : relative;
     }
 
     /// <summary>
@@ -401,6 +520,46 @@ public sealed class FileKeyRotation(
     }
 
     /// <summary>
+    /// Writes the objects of an owner again with its current key, one after another; what an ended process left of a copy
+    /// goes (nobody else makes one: the caller holds the owner's lock).
+    /// </summary>
+    /// <param name="objects">The object storage.</param>
+    /// <param name="prefix">What the names of the owner's files begin with.</param>
+    /// <param name="ring">The owner's keys.</param>
+    /// <param name="verify">Whether objects that name the current key are opened with it.</param>
+    /// <param name="failures">Where the failures are added.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many were written again.</returns>
+    private static async Task<int> SweepObjectsAsync(S3BlobStore objects, string prefix, FileKeyRing ring, bool verify, List<string> failures, CancellationToken cancellationToken)
+    {
+        var rewritten = 0;
+        await foreach (var file in objects.ListAsync(prefix, cancellationToken))
+        {
+            try
+            {
+                if (BlobNames.IsTemporary(file.Name))
+                {
+                    await objects.RemoveAsync(file.Name, cancellationToken);
+                }
+                else if (await RewriteObjectAsync(objects, file.Name, BindingOf(file.Name[prefix.Length..]), ring, verify, cancellationToken))
+                {
+                    rewritten++;
+                }
+            }
+            catch (FileNotFoundException)
+            {
+                // Deleted meanwhile.
+            }
+            catch (Exception exception) when (exception is CryptographicException or IOException)
+            {
+                failures.Add($"{objects.AddressOf(file.Name)}: {exception.Message}");
+            }
+        }
+
+        return rewritten;
+    }
+
+    /// <summary>
     /// The files of a folder that may not exist.
     /// </summary>
     /// <param name="folder">The folder.</param>
@@ -460,8 +619,14 @@ public sealed class FileKeyRotation(
     {
         var rewritten = 0;
         List<string> failures = [];
+        if (stores?.Objects is { } objects)
+        {
+            rewritten = await SweepObjectsAsync(objects, BlobNames.PrefixOf(organization), ring, verify, failures, cancellationToken);
+        }
+
+        // With an object storage the folder may still hold what was copied from it (storage copy): it is left as it is.
         var folder = FolderOf(organization);
-        foreach (var path in FilesIn(folder, "*", SearchOption.AllDirectories).Where(static file => !file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)))
+        foreach (var path in FilesIn(stores?.IsFolder == false ? string.Empty : folder, "*", SearchOption.AllDirectories).Where(static file => !file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)))
         {
             cancellationToken.ThrowIfCancellationRequested();
             try

@@ -64,6 +64,7 @@ namespace ODC.Web.Hosting;
 /// unblocks it, audited (audit findings TEN-03, TEN-04; <see cref="AdministratorGrants"/>).</item>
 /// <item><c>anonymize-account EMAIL [--yes]</c>: says what the erasure of a blocked account's personal data changes and
 /// what stays; with <c>--yes</c> does it, audited (audit finding DB-13; <see cref="AccountAnonymization"/>).</item>
+/// <item><c>storage copy --to s3|folder [--verify]</c>: copies every stored file to the other store (<see cref="StorageCopy"/>).</item>
 /// </list>
 /// </summary>
 internal static partial class OperatorCommands
@@ -81,12 +82,12 @@ internal static partial class OperatorCommands
     /// <summary>
     /// The usage of the commands.
     /// </summary>
-    private const string Usage = "Usage: migrate | backup CODE|platform|--all | restore CODE FOLDER [--without-trail] | restore platform FOLDER | rotate-passwords CODE|--all | rotate-file-key CODE|platform|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes] | grant-administrator EMAIL [--yes] | anonymize-account EMAIL [--yes]";
+    private const string Usage = "Usage: migrate | backup CODE|platform|--all | restore CODE FOLDER [--without-trail] | restore platform FOLDER | rotate-passwords CODE|--all | rotate-file-key CODE|platform|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes] | grant-administrator EMAIL [--yes] | anonymize-account EMAIL [--yes] | storage copy --to s3|folder [--verify]";
 
     /// <summary>
     /// The commands.
     /// </summary>
-    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "rotate-file-key", "trust-list", "audit-archive", "audit-verify", "outbox", "email", "platform-key", "grant-administrator", "anonymize-account" };
+    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "rotate-file-key", "trust-list", "audit-archive", "audit-verify", "outbox", "email", "platform-key", "grant-administrator", "anonymize-account", "storage" };
 
     /// <summary>
     /// Splits the command (and its own arguments) from the host's settings (<c>--key=value</c>).
@@ -101,7 +102,7 @@ internal static partial class OperatorCommands
             return (null, args);
         }
 
-        var command = args.TakeWhile(static a => !a.StartsWith("--", StringComparison.Ordinal) || a is "--all" or "--yes" or WithoutTrail).ToArray();
+        var command = args.TakeWhile(static a => !a.StartsWith("--", StringComparison.Ordinal) || a is "--all" or "--yes" or "--to" or "--verify" or WithoutTrail).ToArray();
         return (command, args[command.Length..]);
     }
 
@@ -327,7 +328,7 @@ internal static partial class OperatorCommands
         if (name is not ("migrate" or "") && !(name == "restore" && platform) && services.GetService<DatabaseInitializer>() is { } initializer)
         {
             // A master a cut-off restore left holds the copy's sign-ins and decisions still (review R5-C06).
-            if (services.GetRequiredService<PlatformRestoreCompletion>().IsPending())
+            if (await services.GetRequiredService<PlatformRestoreCompletion>().IsPendingAsync(cancellationToken))
             {
                 await error.WriteLineAsync("A restore of the platform is not finished: run it again with the same folder (restore platform FOLDER), or run migrate or start the cabinet, which finish it. Nothing was done.".AsMemory(), cancellationToken);
                 return 1;
@@ -357,6 +358,9 @@ internal static partial class OperatorCommands
                     await output.WriteLineAsync("The databases are up to date.".AsMemory(), cancellationToken);
                     return 0;
                 }
+
+            case "storage" when command is [_, "copy", "--to", "s3" or "folder"] or [_, "copy", "--to", "s3" or "folder", "--verify"]:
+                return await RunStorageCopyAsync(services, command[3] == "s3", command.Length == 5, output, error, cancellationToken);
 
             case "platform-key" when command is [_, "lost"] or [_, "lost", "--yes"]:
                 return await RunPlatformKeyLostAsync(services, command.Length == 3, output, error, cancellationToken);

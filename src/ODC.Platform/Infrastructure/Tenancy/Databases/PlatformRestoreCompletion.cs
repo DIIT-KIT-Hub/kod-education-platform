@@ -36,6 +36,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <param name="environment">The host environment.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
+/// <param name="stores">Where the files are (null: the private folder); in an object storage the marker is an object
+/// beside the platform's files, so every server sees it.</param>
 public sealed partial class PlatformRestoreCompletion(
     MasterDatabase master,
     IServiceScopeFactory scopes,
@@ -45,8 +47,14 @@ public sealed partial class PlatformRestoreCompletion(
     IOptions<StorageOptions> storage,
     IHostEnvironment environment,
     TimeProvider timeProvider,
-    ILogger<PlatformRestoreCompletion> logger)
+    ILogger<PlatformRestoreCompletion> logger,
+    BlobStores? stores = null)
 {
+    /// <summary>
+    /// The name of the marker in an object storage.
+    /// </summary>
+    internal const string MarkerObject = "platform" + OrganizationBackups.RestoringSuffix;
+
     /// <summary>
     /// Who acts in the entries of a restore (<see cref="RestoredTrails"/> writes the same).
     /// </summary>
@@ -58,10 +66,24 @@ public sealed partial class PlatformRestoreCompletion(
     internal string MarkerFile => StorageOptions.PlatformFolder(StorageOptions.RootOf(storage.Value, environment)) + OrganizationBackups.RestoringSuffix;
 
     /// <summary>
-    /// Whether a restore of the platform is not finished.
+    /// Gets where the marker is, for a message.
+    /// </summary>
+    private string Place => stores?.Objects is { } objects ? objects.AddressOf(MarkerObject) : MarkerFile;
+
+    /// <summary>
+    /// Whether the marker of an unfinished restore is in the folder.
     /// </summary>
     /// <returns>The result.</returns>
     public bool IsPending() => File.Exists(MarkerFile);
+
+    /// <summary>
+    /// Whether a restore of the platform is not finished, wherever the files are.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The result.</returns>
+    /// <exception cref="IOException">When the object storage does not answer: a copy may be there, so nothing goes on.</exception>
+    public async Task<bool> IsPendingAsync(CancellationToken cancellationToken)
+        => stores?.Objects is { } objects ? await objects.FindAsync(MarkerObject, cancellationToken) is not null : IsPending();
 
     /// <summary>
     /// Finishes a restore an ended process left, once the master is migrated and its application role prepared. A marker
@@ -78,14 +100,14 @@ public sealed partial class PlatformRestoreCompletion(
             return null;
         }
 
-        LogFinishing(logger, marker.BackupId, MarkerFile);
+        LogFinishing(logger, marker.BackupId, Place);
         if (await FinishAsync(marker, start, cancellationToken) is { } outcome)
         {
             LogFinished(logger, outcome.DeletionsCancelled.Count, outcome.ErasedAgain, outcome.ErasuresKnown, outcome.ErasuresRefused);
             return outcome;
         }
 
-        Remove();
+        await RemoveAsync(cancellationToken);
         return null;
     }
 
@@ -97,18 +119,19 @@ public sealed partial class PlatformRestoreCompletion(
     /// <exception cref="InvalidOperationException">When it does not read (it is written whole or not at all).</exception>
     internal async Task<PlatformRestoreMarker?> ReadAsync(CancellationToken cancellationToken)
     {
-        if (!IsPending())
+        await using var content = await OpenAsync(cancellationToken);
+        if (content is null)
         {
             return null;
         }
 
         try
         {
-            return JsonSerializer.Deserialize<PlatformRestoreMarker>(await File.ReadAllBytesAsync(MarkerFile, cancellationToken), BackupFolder.Json) ?? throw new JsonException("It is empty.");
+            return await JsonSerializer.DeserializeAsync<PlatformRestoreMarker>(content, BackupFolder.Json, cancellationToken) ?? throw new JsonException("It is empty.");
         }
         catch (JsonException exception)
         {
-            throw new InvalidOperationException($"The marker of an unfinished restore of the platform ({MarkerFile}) does not read. Drop the master database, remove the file and restore the platform again (docs/DEPLOYMENT.md).", exception);
+            throw new InvalidOperationException($"The marker of an unfinished restore of the platform ({Place}) does not read. Drop the master database, remove the marker and restore the platform again (docs/DEPLOYMENT.md).", exception);
         }
     }
 
@@ -120,6 +143,12 @@ public sealed partial class PlatformRestoreCompletion(
     /// <returns>A task.</returns>
     internal async Task WriteAsync(PlatformRestoreMarker marker, CancellationToken cancellationToken)
     {
+        if (stores?.Objects is { } objects)
+        {
+            await objects.WriteAsync(MarkerObject, replace: true, (target, token) => JsonSerializer.SerializeAsync(target, marker, BackupFolder.Json, token), cancellationToken);
+            return;
+        }
+
         // The marker stands beside the platform's folder; on a server that never stored a file its parent is new.
         DurableMoves.CreatePrivateFolder(Path.GetDirectoryName(MarkerFile)!);
         var temporary = MarkerFile + OrganizationBackups.TemporarySuffix;
@@ -168,7 +197,7 @@ public sealed partial class PlatformRestoreCompletion(
         }
 
         registry.Invalidate();
-        Remove();
+        await RemoveAsync(cancellationToken);
         return new PlatformRestoreOutcome(marker.BackupCreatedAt, marker.Aside, cancelled, erased, erasures.Exists, erasures.Refused);
     }
 
@@ -242,10 +271,33 @@ public sealed partial class PlatformRestoreCompletion(
     }
 
     /// <summary>
+    /// Opens the marker for reading.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The marker's bytes, or <see langword="null"/> when there is none.</returns>
+    private async Task<Stream?> OpenAsync(CancellationToken cancellationToken)
+    {
+        if (stores?.Objects is { } objects)
+        {
+            return await objects.OpenReadAsync(MarkerObject, cancellationToken);
+        }
+
+        return IsPending() ? new FileStream(MarkerFile, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous) : null;
+    }
+
+    /// <summary>
     /// Removes the marker, its folder's entry made durable.
     /// </summary>
-    private void Remove()
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task RemoveAsync(CancellationToken cancellationToken)
     {
+        if (stores?.Objects is { } objects)
+        {
+            await objects.RemoveAsync(MarkerObject, cancellationToken);
+            return;
+        }
+
         File.Delete(MarkerFile);
         DurableMoves.Sync(Path.GetDirectoryName(MarkerFile)!);
     }

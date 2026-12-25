@@ -81,7 +81,8 @@ public sealed partial class OrganizationProvisioning(
     OrganizationBackups backups,
     PlatformAdministrators administrators,
     ILogger<OrganizationProvisioning> logger,
-    TimeProvider timeProvider) : IOrganizationProvisioning
+    TimeProvider timeProvider,
+    BlobStores? stores = null) : IOrganizationProvisioning
 {
     /// <summary>
     /// The most characters of a failure's message the audit entry of a failed creation keeps.
@@ -612,6 +613,12 @@ public sealed partial class OrganizationProvisioning(
             DurableMoves.Sync(organizations);
         }
 
+        // In an object storage: by the prefix, before the registry forgets the organization; cut off, the next attempt goes on.
+        if (stores?.Objects is { } objects)
+        {
+            await new RestoredObjects(objects, organization.Id).DeleteAllAsync(cancellationToken);
+        }
+
         if (decision is not null && !decision.AtOnce())
         {
             // A deletion at once was audited with its decision; this one was only scheduled then.
@@ -1013,6 +1020,10 @@ public sealed partial class OrganizationProvisioning(
             && Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Any())
         {
             refusal = $"its folder {folder} holds files";
+        }
+        else if (stores?.Objects is { } objects && await objects.HoldsAsync(BlobNames.PrefixOf(organization.Id), cancellationToken))
+        {
+            refusal = $"{objects.AddressOf(BlobNames.PrefixOf(organization.Id))} holds files";
         }
 
         if (refusal is null)

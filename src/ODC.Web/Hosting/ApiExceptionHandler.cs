@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -69,6 +70,7 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
             DbUpdateException update when DomainErrors.IsDuplicate(update) => (StatusCodes.Status409Conflict, Error.Duplicate().Message, Error.Duplicate().Code),
             SigningKeyUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Сервер зараз не може підтвердити вхід. Спробуйте ще раз за кілька секунд."), "signing_unavailable"),
             OrganizationUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Одна з організацій зараз недоступна, тож зміну не перевірено в усіх. Спробуйте пізніше."), "organization_unavailable"),
+            StorageUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Сховище файлів зараз недоступне. Спробуйте ще раз за хвилину."), "storage_unavailable"),
             _ when IsDatabaseBusy(exception) => (StatusCodes.Status503ServiceUnavailable, Texts.T("База даних зараз перевантажена або недоступна. Спробуйте ще раз за кілька секунд."), "database_busy"),
             _ => (StatusCodes.Status500InternalServerError, Texts.T("Сталася помилка на сервері. Спробуйте пізніше."), "internal_error"),
         };

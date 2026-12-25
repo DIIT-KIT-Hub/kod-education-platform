@@ -28,13 +28,15 @@ namespace ODC.Platform.Infrastructure.Files;
 /// <param name="organizations">The settings of organizations (the folder of the audit archives).</param>
 /// <param name="environment">The host environment.</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="stores">Where the files are (null: the private folder).</param>
 public sealed class FileKeys(
     IServiceScopeFactory scopes,
     OrganizationSecrets secrets,
     IOptions<StorageOptions> storage,
     IOptions<OrganizationOptions> organizations,
     IHostEnvironment environment,
-    TimeProvider timeProvider) : IDisposable
+    TimeProvider timeProvider,
+    BlobStores? stores = null) : IDisposable
 {
     /// <summary>
     /// How long the platform's keys are used before they are read again (as long as the registry of organizations is).
@@ -190,6 +192,59 @@ public sealed class FileKeys(
     }
 
     /// <summary>
+    /// Makes sure an object just stored has its owner's current key. In a folder a change of the key sees the files being
+    /// written (their temporary names); an object is invisible until it is whole, so its writer looks instead: when the key
+    /// was changed since, the object is written again with the new one. A change that begins after this look lists the object.
+    /// </summary>
+    /// <param name="files">Where the files are.</param>
+    /// <param name="name">The object's name.</param>
+    /// <param name="binding">What it is stored as.</param>
+    /// <param name="organization">The organization, or <see langword="null"/> for the platform.</param>
+    /// <param name="used">The key it was written with.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    internal async Task EnsureCurrentAsync(BlobStores files, string name, string binding, Guid? organization, byte[] used, CancellationToken cancellationToken)
+    {
+        if (files.Objects is not { } objects)
+        {
+            return;
+        }
+
+        try
+        {
+            while (await ReadCurrentAsync(organization, cancellationToken) is { } current && !CryptographicOperations.FixedTimeEquals(current, used))
+            {
+                await using (var source = await objects.OpenReadAsync(name, cancellationToken) ?? throw new FileNotFoundException("The stored file does not exist.", name))
+                {
+                    // The change itself may have reached the object first; the key it was written with may be forgotten already.
+                    var ring = new FileKeyRing(current, used);
+                    if (EncryptedFile.KeyIdOf(source) is { } id && !ring.IsCurrent(id))
+                    {
+                        await using var content = EncryptedFile.Read(source, ring, binding);
+                        await objects.WriteAsync(name, replace: true, (target, token) => EncryptedFile.EncryptAsync(content, target, current, binding, token), cancellationToken);
+                    }
+                }
+
+                used = current;
+            }
+        }
+        catch
+        {
+            // Its caller learns that nothing was stored.
+            try
+            {
+                await objects.DeleteAsync(name, CancellationToken.None);
+            }
+            catch (IOException)
+            {
+                // No row will name it; the first failure counts.
+            }
+
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Forgets the platform's keys in memory: the next use reads them again (they were changed).
     /// </summary>
     internal void ForgetPlatformKeys() => _platform = null;
@@ -279,6 +334,18 @@ public sealed class FileKeys(
             traces.Add($"the platform's files in {folder} (for example {file})");
         }
 
+        if (stores?.Objects is { } objects)
+        {
+            await foreach (var found in objects.ListAsync(BlobNames.Platform, cancellationToken))
+            {
+                if (!BlobNames.IsTemporary(found.Name))
+                {
+                    traces.Add($"the platform's files in {objects.AddressOf(BlobNames.Platform)} (for example {found.Name})");
+                    break;
+                }
+            }
+        }
+
         var archives = AuditArchives.FolderOf(organizations.Value, environment);
         if (await PlatformArchivesAsync(master, archives, cancellationToken) is [var archive, ..])
         {
@@ -299,6 +366,25 @@ public sealed class FileKeys(
         }
 
         return traces;
+    }
+
+    /// <summary>
+    /// Reads the current key of an owner from the master database, past what is kept in memory.
+    /// </summary>
+    /// <param name="organization">The organization, or <see langword="null"/> for the platform.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The key, or <see langword="null"/> for an organization the registry does not hold (yet).</returns>
+    private async Task<byte[]?> ReadCurrentAsync(Guid? organization, CancellationToken cancellationToken)
+    {
+        if (organization is not { } id)
+        {
+            ForgetPlatformKeys();
+            return await GetPlatformKeyAsync(cancellationToken);
+        }
+
+        await using var scope = scopes.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        return await master.Organizations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id, cancellationToken) is { FileKey: not null } stored ? Of(stored) : null;
     }
 
     /// <summary>

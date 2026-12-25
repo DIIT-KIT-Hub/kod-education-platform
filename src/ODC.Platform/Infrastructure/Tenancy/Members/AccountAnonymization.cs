@@ -251,7 +251,7 @@ public sealed class AccountAnonymization(
         await master.RefreshTokenFamilies.Where(f => f.UserId == user.Id).ExecuteDeleteAsync(cancellationToken);
         if (photo is { } removed)
         {
-            images.Delete(removed);
+            await images.DeleteAsync(removed, cancellationToken);
         }
 
         cache.Changed();

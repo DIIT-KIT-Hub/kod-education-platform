@@ -17,6 +17,12 @@ public sealed class StorageOptions
     public const string SectionName = "Storage";
 
     /// <summary>
+    /// Gets or sets where the private files are kept. With <see cref="StorageProvider.S3"/> the private root still holds
+    /// what is on its way: encrypted uploads, a backup or a restore being prepared.
+    /// </summary>
+    public StorageProvider Provider { get; set; }
+
+    /// <summary>
     /// Gets or sets the root folder of private files (documents, signatures). Relative paths are resolved against the content root.
     /// It must not be inside <c>wwwroot</c>.
     /// </summary>

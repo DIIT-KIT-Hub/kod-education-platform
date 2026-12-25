@@ -36,4 +36,25 @@ public interface IMediaStorage
     /// <param name="before">The time.</param>
     /// <returns>The image identifiers.</returns>
     IEnumerable<Guid> ListWrittenBefore(DateTimeOffset before);
+
+    /// <summary>
+    /// Deletes both renditions without blocking a thread (a storage over the network).
+    /// </summary>
+    /// <param name="id">The image identifier.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    Task DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        Delete(id);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Lists the images whose files were written before a time without blocking a thread (<see cref="ListWrittenBefore"/>).
+    /// </summary>
+    /// <param name="before">The time.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The image identifiers.</returns>
+    IAsyncEnumerable<Guid> ListWrittenBeforeAsync(DateTimeOffset before, CancellationToken cancellationToken)
+        => ListWrittenBefore(before).ToAsyncEnumerable();
 }

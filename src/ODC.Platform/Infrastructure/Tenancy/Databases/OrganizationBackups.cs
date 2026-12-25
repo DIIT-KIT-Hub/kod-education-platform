@@ -46,6 +46,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <param name="scopes">Creates the scope of the master database.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="stores">Where the files are (null: the private folder); a restore into an object storage replaces them by
+/// <see cref="RestoredObjects"/>.</param>
 public sealed partial class OrganizationBackups(
     OrganizationDatabases databases,
     OrganizationDatabaseAdmin admin,
@@ -58,7 +60,8 @@ public sealed partial class OrganizationBackups(
     IHostEnvironment environment,
     IServiceScopeFactory scopes,
     ILogger<OrganizationBackups> logger,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    BlobStores? stores = null)
 {
     /// <summary>
     /// The version of the backup format this version writes and restores.
@@ -186,7 +189,15 @@ public sealed partial class OrganizationBackups(
             }
 
             // After the dump: a row of the dump finds its file (review M14).
-            await BackupFolder.PackAsync(FilesFolder(organization), Path.Combine(temporary, FilesFile), cancellationToken);
+            if (stores?.Objects is { } objects)
+            {
+                await BackupFolder.PackObjectsAsync(objects, BlobNames.PrefixOf(organization.Id), Path.Combine(temporary, FilesFile), cancellationToken);
+            }
+            else
+            {
+                await BackupFolder.PackAsync(FilesFolder(organization), Path.Combine(temporary, FilesFile), cancellationToken);
+            }
+
             await WriteManifestAsync(
                 temporary,
                 new BackupManifest(
@@ -283,9 +294,14 @@ public sealed partial class OrganizationBackups(
         // An earlier restore the process did not finish is finished first: its staged database and files would be
         // replaced below, and its old data must not be dropped as if it were a leftover. One that left no database at all
         // cannot be finished: this restore puts both in place, so its marker only goes.
+        var restored = ObjectsOf(organization);
         if (gone)
         {
             RemoveMarker(RestoringMarkerOf(StorageOptions.RootOf(storage.Value, environment), organization.Id));
+            if (restored is not null)
+            {
+                await restored.RemoveMarkerAsync(cancellationToken);
+            }
         }
         else
         {
@@ -317,6 +333,7 @@ public sealed partial class OrganizationBackups(
         var database = await admin.CreateRestoreDatabaseAsync(organization, cancellationToken);
         RestoreMarker marker;
         RestoreOutcome outcome;
+        var count = 0;
         try
         {
             await using (var dump = backup.OpenDump())
@@ -352,6 +369,11 @@ public sealed partial class OrganizationBackups(
             // The staged files — unpacking flushes none of them — and the entries of their folders are on the disk before
             // the marker, and so before the old files are deleted (review R5-Y07).
             DurableMoves.SyncTree(staged);
+            if (restored is not null)
+            {
+                count = await restored.StageAsync(staged, cancellationToken);
+                Directory.Delete(staged, recursive: true);
+            }
 
             // Last, so nothing written to the current trail while the backup was unpacked is missing from its archive.
             var replaced = await KeepTrailAsync(organization, withoutTrail, held, cancellationToken);
@@ -367,13 +389,26 @@ public sealed partial class OrganizationBackups(
                 Directory.Delete(staged, recursive: true);
             }
 
+            if (restored is not null)
+            {
+                await restored.UnstageAsync();
+            }
+
             throw;
         }
 
         // From here on the replacement is finished whatever happens to this process: the marker says so to the next start,
         // restore or resumption (review R5-N08).
         await EnsureHeldAsync(held, cancellationToken);
-        await WriteMarkerAsync(marker, cancellationToken);
+        if (restored is not null)
+        {
+            await restored.WriteAsync(new ObjectRestoreMarker(marker, count, InPlace: false), cancellationToken);
+        }
+        else
+        {
+            await WriteMarkerAsync(marker, cancellationToken);
+        }
+
         await ReplaceAsync(organization, held, cancellationToken);
         return outcome;
     }
@@ -394,6 +429,18 @@ public sealed partial class OrganizationBackups(
     public async Task<bool> SettleInterruptedRestoreAsync(Organization organization, MasterLock? held, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
+        if (ObjectsOf(organization) is { } restored)
+        {
+            if (await restored.ReadAsync(cancellationToken) is null)
+            {
+                return false;
+            }
+
+            LogFinishingRestore(logger, organization.Code, restored.Address);
+            await ReplaceAsync(organization, held, cancellationToken);
+            return true;
+        }
+
         var marker = RestoringMarkerOf(StorageOptions.RootOf(storage.Value, environment), organization.Id);
         if (!File.Exists(marker))
         {
@@ -507,6 +554,13 @@ public sealed partial class OrganizationBackups(
     /// <returns>The folder.</returns>
     private string FilesFolder(Organization organization)
         => StorageOptions.OrganizationFolder(StorageOptions.RootOf(storage.Value, environment), organization.Id);
+
+    /// <summary>
+    /// The files of an organization's restore in the object storage.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <returns>What replaces them, or <see langword="null"/> when the files are in the folder.</returns>
+    private RestoredObjects? ObjectsOf(Organization organization) => stores?.Objects is { } objects ? new RestoredObjects(objects, organization.Id) : null;
 
     /// <summary>
     /// The keys a backup carries, as far as this installation decrypts them. The manifest is not authenticated yet: a key
@@ -625,6 +679,23 @@ public sealed partial class OrganizationBackups(
         else
         {
             throw new InvalidOperationException($"A restore of the organization {organization.Code} was interrupted, and neither its restored database ({organization.DatabaseName}{OrganizationDatabaseAdmin.RestoreSuffix}) nor its own ({organization.DatabaseName}) exists: the organization stays unavailable. Restore it again from a backup (restore {organization.Code} FOLDER) or delete it.");
+        }
+
+        if (ObjectsOf(organization) is { } restored)
+        {
+            await EnsureHeldAsync(held, cancellationToken);
+            if (await restored.ReadAsync(cancellationToken) is { } under)
+            {
+                await restored.PlaceAsync(under, cancellationToken);
+                if (under.Restore.Announcement is { } text)
+                {
+                    await trails.AnnounceAsync(organization, under.Restore.Restore, text, cancellationToken);
+                }
+
+                await restored.RemoveMarkerAsync(cancellationToken);
+            }
+
+            return;
         }
 
         var files = FilesFolder(organization);

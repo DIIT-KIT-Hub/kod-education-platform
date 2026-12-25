@@ -63,7 +63,7 @@ internal sealed partial class GetOrganizationHandler(
 
         var memberIds = await db.Memberships.AsNoTracking().Where(m => m.OrganizationId == organization.Id).Select(static m => m.UserId).ToListAsync(cancellationToken);
         var guests = await db.Participations.AsNoTracking().CountAsync(p => p.OrganizationId == organization.Id, cancellationToken);
-        var (fileSize, fileCount) = usage.Of(organization.Id);
+        var (fileSize, fileCount) = await usage.OfAsync(organization.Id, cancellationToken);
         var current = schema.IsCurrent(organization);
         var stored = new OrganizationStorageDto(
             organization.DatabaseName,

@@ -44,6 +44,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <param name="configuration">The configuration (the certificates, the log's table).</param>
 /// <param name="environment">The host environment.</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="stores">Where the files are (null: the private folder).</param>
 public sealed class PlatformBackups(
     MasterDatabase master,
     OrganizationDatabaseAdmin admin,
@@ -56,7 +57,8 @@ public sealed class PlatformBackups(
     IOptions<StorageOptions> storage,
     IConfiguration configuration,
     IHostEnvironment environment,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    BlobStores? stores = null)
 {
     /// <summary>
     /// The version of the backup format this version writes and restores.
@@ -140,8 +142,19 @@ public sealed class PlatformBackups(
             }
 
             var platform = StorageOptions.PlatformFolder(StorageOptions.RootOf(storage.Value, environment));
-            await BackupFolder.PackAsync(platform, Path.Combine(temporary, OrganizationBackups.FilesFile), cancellationToken);
-            var unreadable = await FileKeyRotation.FindUnreadableAsync(platform, ring, cancellationToken);
+            var packed = Path.Combine(temporary, OrganizationBackups.FilesFile);
+            List<string> unreadable;
+            if (stores?.Objects is { } objects)
+            {
+                await BackupFolder.PackObjectsAsync(objects, BlobNames.Platform, packed, cancellationToken);
+                unreadable = await FileKeyRotation.FindUnreadableObjectsAsync(objects, BlobNames.Platform, ring, cancellationToken);
+            }
+            else
+            {
+                await BackupFolder.PackAsync(platform, packed, cancellationToken);
+                unreadable = await FileKeyRotation.FindUnreadableAsync(platform, ring, cancellationToken);
+            }
+
             await WriteManifestAsync(
                 temporary,
                 new PlatformBackupManifest(
@@ -259,13 +272,32 @@ public sealed class PlatformBackups(
         await ZipFile.ExtractToDirectoryAsync(packed, staged, cancellationToken);
         DurableMoves.SyncTree(staged);
         string? aside = null;
-        if (Directory.Exists(target))
+        var moment = timeProvider.GetUtcNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        if (stores?.Objects is { } objects)
         {
-            aside = string.Create(CultureInfo.InvariantCulture, $"{target}.replaced-{timeProvider.GetUtcNow():yyyyMMdd-HHmmss}");
-            DurableMoves.MoveFolder(target, aside);
+            // Cut off anywhere here, the master is still empty: the command run again moves what is there aside and
+            // uploads the backup's files whole.
+            var replaced = $"platform.replaced-{moment}/";
+            if (await objects.HoldsAsync(BlobNames.Platform, cancellationToken))
+            {
+                await objects.MoveAllAsync(BlobNames.Platform, replaced, cancellationToken);
+                aside = objects.AddressOf(replaced);
+            }
+
+            await objects.UploadFolderAsync(staged, BlobNames.Platform, cancellationToken);
+            Directory.Delete(staged, recursive: true);
+        }
+        else
+        {
+            if (Directory.Exists(target))
+            {
+                aside = $"{target}.replaced-{moment}";
+                DurableMoves.MoveFolder(target, aside);
+            }
+
+            DurableMoves.MoveFolder(staged, target);
         }
 
-        DurableMoves.MoveFolder(staged, target);
         var marker = new PlatformRestoreMarker(Guid.CreateVersion7(), manifest.BackupId, manifest.CreatedAt, manifest.Parts.Single(static part => part.Name == OrganizationBackups.DumpFile).Sha256, aside);
         await start.EnsureHeldAsync(cancellationToken);
         await completion.WriteAsync(marker, cancellationToken);
