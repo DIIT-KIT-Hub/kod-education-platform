@@ -103,7 +103,8 @@ export function ArticlePage() {
             <p className={styles.lead}>{data.summary}</p>
             <ArticleBody html={data.bodyHtml} />
             <hr className={styles.divider} />
-            <Discussion articleId={data.id} />
+            {/* Of its own for every article: a comment begun under one must not go under the next. */}
+            <Discussion key={data.id} articleId={data.id} />
             <ButtonLink to="/news" variant="ghost" icon={ArrowLeft}>
                 {t`Усі новини`}
             </ButtonLink>

@@ -255,7 +255,8 @@ export function RichTextEditor({ initialHtml, onChange, onUploadingChange, label
             }
 
             setStatus(left > 0 ? t`Завантаження фото… (${left})` : null);
-            if (stored.length === 0) {
+            // The page may have been left while the photos were on their way.
+            if (stored.length === 0 || editor.isDestroyed) {
                 return;
             }
 
