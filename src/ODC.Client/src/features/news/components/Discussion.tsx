@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CornerDownRight, MessageSquare, Minus, Pencil, Plus, Reply, RotateCw, Send, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
@@ -45,6 +45,7 @@ const sorts: readonly CommentSort[] = ["Oldest", "Newest", "Best"];
  * What the discussion does with comments, shared by every comment of the tree.
  */
 interface DiscussionActions {
+    readonly articleId: string;
     readonly discussion: NewsDiscussionDto;
     readonly replyTo: string | null;
     readonly editing: string | null;
@@ -59,8 +60,6 @@ interface DiscussionActions {
     readonly focus: (comment: NewsCommentDto) => void;
     /** Loads the next replies of a thread longer than one answer of the server. */
     readonly loadMore: (threadId: string) => void;
-    /** Whether the discussion is being loaded. */
-    readonly loading: boolean;
 }
 
 /**
@@ -143,6 +142,7 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
 
     const data = discussion.data;
     const actions: DiscussionActions = {
+        articleId,
         discussion: data,
         replyTo,
         editing,
@@ -205,7 +205,6 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
             section.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
         },
         loadMore: (threadId) => setParts({ ...parts, [threadId]: (data.loadedParts[threadId] ?? 0) + 1 }),
-        loading: discussion.isFetching,
     };
 
     // The branch shown on its own: the reader's choice, else the one that holds the comment of the link when the list
@@ -495,13 +494,15 @@ function CommentNode({ comment, actions, depthOffset }: CommentNodeProps) {
  */
 function MoreReplies({ thread, actions }: { readonly thread: NewsCommentDto; readonly actions: DiscussionActions }) {
     const { t } = useLingui();
+    // Asked here, not passed down: every return to the tab loads the discussion, and all its comments would render twice.
+    const loading = useIsFetching({ queryKey: newsKeys.discussion(actions.articleId) }) > 0;
     if (thread.moreAfter === null) {
         return null;
     }
 
     const remaining = Math.max(1, thread.replyCount - countLoadedReplies(thread));
     return (
-        <button type="button" className={styles.more} disabled={actions.loading} onClick={() => actions.loadMore(thread.id)}>
+        <button type="button" className={styles.more} disabled={loading} onClick={() => actions.loadMore(thread.id)}>
             <Plus aria-hidden="true" />
             {t`Завантажити ще відповіді цього обговорення: ${remaining}`}
         </button>

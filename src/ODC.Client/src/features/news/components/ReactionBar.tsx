@@ -32,8 +32,9 @@ export function ReactionBar({ summary, canReact, onReact, compact }: ReactionBar
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const picker = useRef<HTMLSpanElement>(null);
+    const trigger = useRef<HTMLButtonElement>(null);
 
-    // A click elsewhere closes the picker.
+    // A click elsewhere or Escape closes the picker; Escape gives the focus back to the button that opened it.
     useEffect(() => {
         if (!open) {
             return;
@@ -44,8 +45,18 @@ export function ReactionBar({ summary, canReact, onReact, compact }: ReactionBar
                 setOpen(false);
             }
         };
+        const escape = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                setOpen(false);
+                trigger.current?.focus();
+            }
+        };
         document.addEventListener("pointerdown", close);
-        return () => document.removeEventListener("pointerdown", close);
+        document.addEventListener("keydown", escape);
+        return () => {
+            document.removeEventListener("pointerdown", close);
+            document.removeEventListener("keydown", escape);
+        };
     }, [open]);
 
     /**
@@ -88,6 +99,7 @@ export function ReactionBar({ summary, canReact, onReact, compact }: ReactionBar
             {canReact && (
                 <span ref={picker} className={styles.picker}>
                     <button
+                        ref={trigger}
                         type="button"
                         className={styles.add}
                         aria-expanded={open}
@@ -100,17 +112,7 @@ export function ReactionBar({ summary, canReact, onReact, compact }: ReactionBar
                         {!compact && summary.counts.length === 0 && <span>{t`Реакція`}</span>}
                     </button>
                     {open && (
-                        // The menu's reactions are buttons; the menu itself only closes on Escape.
-                        // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- see above
-                        <span
-                            className={styles.menu}
-                            role="menu"
-                            onKeyDown={(event) => {
-                                if (event.key === "Escape") {
-                                    setOpen(false);
-                                }
-                            }}
-                        >
+                        <span className={styles.menu} role="menu">
                             {reactions.map((reaction) => (
                                 <button
                                     key={reaction.kind}

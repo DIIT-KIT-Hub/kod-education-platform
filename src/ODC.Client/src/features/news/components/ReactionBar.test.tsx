@@ -91,8 +91,9 @@ describe("ReactionBar", () => {
         const add = screen.getByRole("button", { name: "Поставити реакцію" });
 
         await user.click(add);
-        fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+        await user.keyboard("{Escape}");
         expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+        expect(add).toHaveFocus();
 
         await user.click(add);
         await user.click(add);
