@@ -583,6 +583,14 @@ const routes: RouteObject[] = [
                                                 }),
                                             },
                                             {
+                                                path: "document-types/packs",
+                                                loader: requirePermission(Permissions.documentsTypes),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/DocumentPacksPage"))
+                                                        .DocumentPacksPage,
+                                                }),
+                                            },
+                                            {
                                                 path: "document-types/:id",
                                                 loader: requirePermission(Permissions.documentsTypes),
                                                 lazy: async () => ({

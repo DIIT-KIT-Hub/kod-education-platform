@@ -103,7 +103,7 @@ export function Content() {
                 можна лише власний вид, якого не має жоден документ.
             </p>
 
-            <Related topics={["documents-fields", "documents-saved-routes", "roles-permissions"]} />
+            <Related topics={["admin-document-packs", "documents-fields", "documents-saved-routes", "roles-permissions"]} />
         </>
     );
 }

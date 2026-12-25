@@ -779,6 +779,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.types"],
             },
             {
+                id: "admin-document-packs",
+                title: msg({ message: "Готові набори видів документів", context: "help" }),
+                summary: msg({ message: "Як за один раз додати кадрові документи або документи закладу освіти.", context: "help" }),
+                permissions: ["documents.types"],
+            },
+            {
                 id: "admin-requests",
                 title: msg({ message: "Опрацювання звернень", context: "help" }),
                 summary: msg({ message: "Як відповідати на звернення, призначати їх і змінювати статус.", context: "help" }),

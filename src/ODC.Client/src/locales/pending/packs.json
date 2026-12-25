@@ -1,0 +1,171 @@
+[
+    {
+        "uk": "Позначте, що додати. Наявні види документів не зміняться.",
+        "en": "Mark what to add. Existing document types won't change."
+    },
+    {
+        "uk": "Додати позначене",
+        "en": "Add selected"
+    },
+    {
+        "uk": "Не вдалося додати набір. Спробуйте ще раз.",
+        "en": "The pack could not be added. Try again."
+    },
+    {
+        "uk": "Забагато видів документів",
+        "en": "Too many document types"
+    },
+    {
+        "uk": "Можна додати ще {free}, а позначено {chosen}. Зніміть позначки із зайвих або видаліть непотрібні види.",
+        "en": "You can add {free} more, but {chosen} are marked. Clear the extra ones or delete types you don't need."
+    },
+    {
+        "uk": "Базовий маршрут",
+        "en": "Base route"
+    },
+    {
+        "uk": "Приклад номера: {example}",
+        "en": "Example number: {example}"
+    },
+    {
+        "uk": "Поля: {fields}",
+        "en": "Fields: {fields}"
+    },
+    {
+        "uk": "Уже є у Вашій організації",
+        "en": "Already in your organization"
+    },
+    {
+        "uk": "Не додається: вид із такою назвою вже є",
+        "en": "Not added: a type with this name already exists"
+    },
+    {
+        "uk": "Не додається: інший вид має такі самі номери",
+        "en": "Not added: another type has the same numbers"
+    },
+    {
+        "uk": "Раніше видалено. Позначте, якщо він знову потрібен",
+        "en": "Deleted earlier. Mark it if you need it again"
+    },
+    {
+        "uk": "Посади: {positions}",
+        "en": "Positions: {positions}"
+    },
+    {
+        "uk": "Його матимуть за замовчуванням накази, які Ви зараз додаєте.",
+        "en": "The orders you are adding now will start with it."
+    },
+    {
+        "uk": "Не додається: базовий маршрут із такою назвою вже є",
+        "en": "Not added: a base route with this name already exists"
+    },
+    {
+        "uk": "Не додається: не вдалося визначити, хто обіймає ці посади. Маршрути налаштуйте під своїх людей",
+        "en": "Not added: could not tell who holds these positions. Set up the routes for your own people"
+    },
+    {
+        "uk": "Не додається: у Вас немає права вести базові маршрути",
+        "en": "Not added: you don't have permission to manage base routes"
+    },
+    {
+        "uk": "Не додається: базових маршрутів уже найбільша кількість",
+        "en": "Not added: there are already as many base routes as allowed"
+    },
+    {
+        "uk": "Раніше видалено. Зніміть позначку, якщо він не потрібен",
+        "en": "Deleted earlier. Clear the mark if you don't need it"
+    },
+    {
+        "uk": "{count, plural, one {Додано # вид} few {Додано # види} many {Додано # видів} other {Додано # виду}}",
+        "en": "{count, plural, one {# type added} other {# types added}}"
+    },
+    {
+        "uk": "{count, plural, one {# вид} few {# види} many {# видів} other {# виду}}",
+        "en": "{count, plural, one {# type} other {# types}}"
+    },
+    {
+        "uk": "Перевірте поля, нумерацію та маршрути: автори вже можуть обирати ці види.",
+        "en": "Check the fields, numbering and routes: authors can already choose these types."
+    },
+    {
+        "uk": "Створено базовий маршрут «{routeName}».",
+        "en": "The base route “{routeName}” was created."
+    },
+    {
+        "uk": "Не додано, бо такі види вже з'явилися: {skipped}.",
+        "en": "Not added, because these types have appeared meanwhile: {skipped}."
+    },
+    {
+        "uk": "Готові набори",
+        "en": "Ready-made packs"
+    },
+    {
+        "uk": "Види документів із полями, нумерацією та маршрутом, з яких зручно почати. Це не державні форми: після додавання змініть їх під свою організацію.",
+        "en": "Document types with fields, numbering and a route that are convenient to start from. They are not state forms: change them for your organization once added."
+    },
+    {
+        "uk": "Скасувати додавання набору одним кроком не можна. Непотрібний вид видаліть або зробіть неактивним на сторінці «Види документів».",
+        "en": "Adding a pack can't be undone in one step. Delete a type you don't need or make it inactive on the “Document types” page."
+    },
+    {
+        "uk": "Додано {0}",
+        "en": "Added on {0}"
+    },
+    {
+        "uk": "Хто додав: {0}",
+        "en": "Added by: {0}"
+    },
+    {
+        "uk": "Переглянути набір «{name}»",
+        "en": "Preview the pack “{name}”"
+    },
+    {
+        "uk": "Створіть перший вид або додайте готовий набір, щоб автори могли додавати документи.",
+        "en": "Create the first type or add a ready-made pack so that authors can add documents."
+    },
+    {
+        "uk": "Набір видів документів додано",
+        "en": "Pack of document types added",
+        "context": "audit"
+    },
+    {
+        "uk": "Доданий набір видів документів",
+        "en": "Added pack of document types",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Набір",
+        "en": "Pack",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Версія набору",
+        "en": "Pack version",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час додавання",
+        "en": "Added at",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто додав",
+        "en": "Added by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Додані види документів",
+        "en": "Added document types",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Готові набори видів документів",
+        "en": "Ready-made packs of document types",
+        "context": "help"
+    },
+    {
+        "uk": "Як за один раз додати кадрові документи або документи закладу освіти.",
+        "en": "How to add personnel documents or documents of an educational institution in one go.",
+        "context": "help"
+    }
+]

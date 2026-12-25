@@ -71,6 +71,7 @@ test.describe("smoke", () => {
             "/admin/unit-types/new",
             "/admin/document-types",
             "/admin/document-types/new",
+            "/admin/document-types/packs",
             "/admin/requests",
             "/admin/audit",
             "/help",
