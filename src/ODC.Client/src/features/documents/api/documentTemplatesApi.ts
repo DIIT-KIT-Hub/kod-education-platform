@@ -5,7 +5,7 @@ import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
 
 /** The key of everything read about the templates. */
-const templatesKey = ["document-templates"] as const;
+export const templatesKey = ["document-templates"] as const;
 
 /** The longest name of a template (the server's DocumentTemplate.NameMaxLength). */
 export const maxTemplateName = 150;

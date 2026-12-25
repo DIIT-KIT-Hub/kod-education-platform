@@ -261,9 +261,10 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
         try {
             await documentTypesApi.remove(existing.id);
             leaving.current = true;
-            await refreshDocumentTypes(queryClient);
             toast(t`Вид документа видалено`);
+            // The list first: read again here, this page would say that what was just deleted cannot be found.
             await navigate(listAddress, { replace: true });
+            await refreshDocumentTypes(queryClient);
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося видалити вид документа. Спробуйте ще раз.`), { tone: "error" });
         } finally {
