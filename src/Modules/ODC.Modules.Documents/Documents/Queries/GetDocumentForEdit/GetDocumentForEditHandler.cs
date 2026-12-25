@@ -99,6 +99,9 @@ internal sealed class GetDocumentForEditHandler(
             [.. document.Signatures.Select(static s => s.UserId).Distinct()],
             DocumentFieldValueDto.Of(document.Fields),
             [.. document.Tags.Select(static t => t.Tag).Order(StringComparer.CurrentCultureIgnoreCase)],
-            CounterpartyRefDto.Of(document.Counterparties.Select(static c => c.Counterparty!)));
+            CounterpartyRefDto.Of(document.Counterparties.Select(static c => c.Counterparty!)),
+            document.TemplateId,
+            document.BodyHtml,
+            document.AwaitsFile);
     }
 }

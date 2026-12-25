@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Endpoints;
@@ -31,11 +32,11 @@ internal sealed class CreateDocumentEndpoint : IEndpoint
     /// <returns>201 with the new identifier.</returns>
     private static async Task<Results<Created<CreatedIdDto>, ProblemHttpResult>> HandleAsync(
         [FromForm] CreateDocumentFormDto form,
-        IFormFile file,
+        IFormFile? file,
         IRequestHandler<CreateDocumentCommand, Result<Guid>> handler,
         CancellationToken cancellationToken)
     {
-        await using var content = file.OpenReadStream();
+        await using var content = file?.OpenReadStream();
         var result = await handler.HandleAsync(
             new CreateDocumentCommand(
                 form.Title,
@@ -45,10 +46,11 @@ internal sealed class CreateDocumentEndpoint : IEndpoint
                 RouteStageInputDto.Read(form.Stages),
                 new SignatureChoiceDto(form.SignatureFormat, form.SignaturePackaging, form.SignatureLevel),
                 form.Submit,
-                new FileUpload(content, file.FileName, file.ContentType, file.Length),
+                file is null ? null : new FileUpload(content!, file.FileName, file.ContentType, file.Length),
                 DocumentFieldInputDto.Read(form.Fields),
                 form.Tags,
-                form.CounterpartyIds),
+                form.CounterpartyIds,
+                new DocumentSource(form.TemplateId, form.BodyHtml)),
             cancellationToken);
         return result.ToCreated(static id => $"{ApiRoutes.Root}/documents/{id}");
     }

@@ -24,6 +24,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="Fields">The values of the type's own fields.</param>
 /// <param name="Tags">The tags.</param>
 /// <param name="CounterpartyIds">The counterparties the document names.</param>
+/// <param name="Source">The template or the text the cabinet makes the file of, instead of an uploaded file.</param>
 [RequirePermission(Permissions.Documents.Create)]
 public sealed record UpdateDocumentCommand(
     Guid Id,
@@ -37,4 +38,5 @@ public sealed record UpdateDocumentCommand(
     FileUpload? File,
     IReadOnlyList<DocumentFieldInput>? Fields = null,
     IReadOnlyList<string>? Tags = null,
-    IReadOnlyList<Guid>? CounterpartyIds = null) : ICommand<Result>;
+    IReadOnlyList<Guid>? CounterpartyIds = null,
+    DocumentSource? Source = null) : ICommand<Result>;

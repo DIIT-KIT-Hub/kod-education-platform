@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Templates.Domain;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Files;
@@ -39,11 +40,13 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
             .Union(db.SentVersions
                 .Where(v => db.Set<Document>().Any(d => d.Id == v.DocumentId && d.AuthorId == author))
                 .Select(static v => new { v.File.StorageKey, v.File.Size }))
+            .Union(db.Set<DocumentTemplate>().Where(t => t.UploadedById == author).Select(static t => new { t.File.StorageKey, t.File.Size }))
             .SumAsync(static f => (long?)f.Size, cancellationToken) ?? 0,
         async cancellationToken => await db.Documents
             .Select(static d => new { d.File.StorageKey, d.File.Size })
             .Union(db.AnnulledSignatures.Select(static s => new { s.SignedFile.StorageKey, s.SignedFile.Size }))
             .Union(db.SentVersions.Select(static v => new { v.File.StorageKey, v.File.Size }))
+            .Union(db.Set<DocumentTemplate>().Select(static t => new { t.File.StorageKey, t.File.Size }))
             .SumAsync(static f => (long?)f.Size, cancellationToken) ?? 0);
 
     /// <summary>

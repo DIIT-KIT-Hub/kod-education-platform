@@ -1,6 +1,8 @@
 using System.Net;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.Composition.Endpoints;
+using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Endpoints;
@@ -32,6 +34,9 @@ using ODC.Modules.Documents.Signing.Domain;
 using ODC.Modules.Documents.Signing.Endpoints;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
+using ODC.Modules.Documents.Templates.Domain;
+using ODC.Modules.Documents.Templates.Endpoints;
+using ODC.Modules.Documents.Templates.Services;
 using ODC.Modules.Organizations.Contracts.Services;
 using ODC.Platform.Infrastructure.Net;
 using ODC.Platform.Infrastructure.Tenancy.Members;
@@ -52,7 +57,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty)],
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentTemplate)],
         static builder =>
         {
             builder.Properties<CounterpartyKind>().HaveConversion<string>().HaveMaxLength(32);
@@ -192,6 +197,8 @@ public sealed class DocumentsModule : IModule
         services.AddDocumentVerification();
         services.AddDeadlines();
         services.AddCounterparties();
+        services.AddDocumentTemplates();
+        services.AddComposition();
     }
 
     /// <inheritdoc />
@@ -209,5 +216,7 @@ public sealed class DocumentsModule : IModule
         endpoints.MapDocumentVerification();
         endpoints.MapDeadlines();
         endpoints.MapCounterparties();
+        endpoints.MapDocumentTemplates();
+        endpoints.MapComposition();
     }
 }

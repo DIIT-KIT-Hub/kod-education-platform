@@ -4,6 +4,7 @@ using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Persistence;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Modules.Documents.SavedRoutes.Domain;
+using ODC.Modules.Documents.Templates.Domain;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 
@@ -22,6 +23,7 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
         var documents = db.Set<Document>();
         var sent = db.Set<SentVersion>();
         var routes = db.Set<SavedRoute>();
+        var templates = db.Set<DocumentTemplate>();
         var types = await db.DocumentTypes.AsNoTracking()
             .OrderBy(static t => t.SortOrder)
             .ThenBy(static t => t.Name)
@@ -40,6 +42,7 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
                 t.Fields,
                 Count = documents.Count(d => d.DocumentTypeId == t.Id),
                 WasSent = sent.Any(v => v.DocumentTypeId == t.Id),
+                HasTemplates = templates.Any(x => x.DocumentTypeId == t.Id),
             })
             .ToListAsync(cancellationToken);
         return types.ConvertAll(static t => new DocumentTypeDto(
@@ -55,6 +58,6 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
             t.RouteId,
             DocumentFieldDefinitionDto.Of(t.Fields),
             t.Count,
-            !t.IsBuiltIn && t.Count == 0 && !t.WasSent));
+            !t.IsBuiltIn && t.Count == 0 && !t.WasSent && !t.HasTemplates));
     }
 }

@@ -266,6 +266,18 @@ public static class AuditActions
     /// <summary>Type of documents deleted.</summary>
     public const string DocumentTypeDeleted = "documents.type-deleted";
 
+    /// <summary>Template of documents added.</summary>
+    public const string DocumentTemplateCreated = "documents.template-created";
+
+    /// <summary>Template of documents changed.</summary>
+    public const string DocumentTemplateUpdated = "documents.template-updated";
+
+    /// <summary>Template of documents deleted.</summary>
+    public const string DocumentTemplateDeleted = "documents.template-deleted";
+
+    /// <summary>File of a document made from its template or text.</summary>
+    public const string DocumentComposed = "documents.composed";
+
     /// <summary>Document linked to another one.</summary>
     public const string DocumentLinked = "documents.linked";
 

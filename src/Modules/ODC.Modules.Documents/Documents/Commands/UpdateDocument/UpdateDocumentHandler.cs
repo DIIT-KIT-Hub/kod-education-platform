@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
@@ -28,6 +29,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="desk">The shared document rules.</param>
 /// <param name="types">The types of documents.</param>
 /// <param name="counterparties">The directory of counterparties.</param>
+/// <param name="sources">Checks the template or the text the file is made of.</param>
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
 /// <param name="submissions">How often documents may be sent.</param>
 /// <param name="fileStorage">The private file storage.</param>
@@ -40,6 +42,7 @@ internal sealed class UpdateDocumentHandler(
     DocumentService desk,
     DocumentTypeService types,
     CounterpartyDesk counterparties,
+    DocumentSources sources,
     DocumentFiles files,
     SubmissionLimits submissions,
     IFileStorage fileStorage,
@@ -94,6 +97,13 @@ internal sealed class UpdateDocumentHandler(
         if (!type.IsSuccess)
         {
             return type.Error;
+        }
+
+        // A document whose file the cabinet makes keeps its template or text unless the request brings something else.
+        var source = await sources.CheckChangeAsync(command.Source, command.File is not null, command.Submit, command.DocumentTypeId, document, cancellationToken);
+        if (!source.IsSuccess)
+        {
+            return source.Error;
         }
 
         // One the document names already stays allowed even if it is offered no more.
@@ -168,6 +178,7 @@ internal sealed class UpdateDocumentHandler(
                 document.UpdateDetails(command.Title, command.Description, command.DocumentTypeId, command.OrganizationUnitId);
                 document.FillIn(DocumentFields.Read(type.Value.Fields, command.Fields ?? []), command.Tags ?? []);
                 document.SetCounterparties(command.CounterpartyIds ?? []);
+                document.MakeFrom(source.Value);
                 var offRoute = document.SetRoute(command.Stages, now);
                 document.Annul(offRoute, previousFile, AnnulmentReason.RouteChanged, now);
                 removed.AddRange(offRoute);

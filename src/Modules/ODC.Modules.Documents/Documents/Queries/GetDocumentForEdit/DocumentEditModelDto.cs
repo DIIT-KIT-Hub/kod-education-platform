@@ -23,6 +23,9 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 /// <param name="Fields">The values of the type's own fields.</param>
 /// <param name="Tags">The tags in the alphabetical order.</param>
 /// <param name="Counterparties">The counterparties in the alphabetical order (shown even when they are offered no more).</param>
+/// <param name="TemplateId">The template the cabinet makes the file from.</param>
+/// <param name="BodyHtml">The text the cabinet makes the file of.</param>
+/// <param name="AwaitsFile">Whether the file is to be made anew before the document may be sent.</param>
 public sealed record DocumentEditModelDto(
     Guid Id,
     string RegistrationNumber,
@@ -37,4 +40,7 @@ public sealed record DocumentEditModelDto(
     IReadOnlyList<Guid> SignedBy,
     IReadOnlyList<DocumentFieldValueDto> Fields,
     IReadOnlyList<string> Tags,
-    IReadOnlyList<CounterpartyRefDto> Counterparties);
+    IReadOnlyList<CounterpartyRefDto> Counterparties,
+    Guid? TemplateId,
+    string? BodyHtml,
+    bool AwaitsFile);
