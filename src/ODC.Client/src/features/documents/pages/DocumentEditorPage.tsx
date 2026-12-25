@@ -35,6 +35,7 @@ import { ContractTermsFields } from "@/shared/contracts/ContractTermsFields";
 import { contractFormOf, contractProblems, contractRequest, parseAmount, type ContractForm } from "@/shared/contracts/contractTerms";
 import { numberLabel } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
+import { finallyDo } from "@/shared/lib/finallyDo";
 import { insideQuotes } from "@/shared/lib/quotes";
 import { revealTop } from "@/shared/lib/reveal";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
@@ -136,6 +137,20 @@ function composedState(state: unknown): ComposedState | null {
     return typeof state === "object" && state !== null && "composition" in state && typeof state.composition === "string" && "made" in state
         ? { composition: state.composition, made: state.made === true }
         : null;
+}
+
+/**
+ * Adds the annexes of a new document in their order. A function of its own: the React Compiler gives up on a whole
+ * component that holds a loop inside `try`.
+ * @param documentId The document.
+ * @param annexes The annexes the form holds.
+ * @param onAdded Told after each annex that was added.
+ */
+async function addAnnexes(documentId: string, annexes: readonly StagedAnnex[], onAdded?: () => void): Promise<void> {
+    for (const annex of annexes) {
+        await annexesApi.add(documentId, annex.title.trim(), annex.file);
+        onAdded?.();
+    }
 }
 
 /**
@@ -674,7 +689,10 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             file,
             ...sourceToSend(source),
         };
-        try {
+        /**
+         * Saves the document by the way its form asks for.
+         */
+        async function store(): Promise<void> {
             if (composing) {
                 await saveComposed(form, intent, changedTerms);
                 return;
@@ -695,10 +713,12 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             await refreshDocuments(queryClient);
             toast(savedText(form.submit));
             await navigate(`/documents/${documentId}`, { replace: true });
+        }
+
+        try {
+            await finallyDo(store, () => setSubmitting(null));
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося зберегти документ. Спробуйте ще раз.`), { tone: "error" });
-        } finally {
-            setSubmitting(null);
         }
     }
 
@@ -762,10 +782,9 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                 termsSaved = true;
             }
 
-            for (const annex of staged) {
-                await annexesApi.add(documentId, annex.title.trim(), annex.file);
-                added++;
-            }
+            await addAnnexes(documentId, staged, () => {
+                added += 1;
+            });
 
             if (form.submit) {
                 await documentsApi.setStatus(documentId, "InSigning");
@@ -834,9 +853,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
 
         try {
             if (!existing) {
-                for (const annex of staged) {
-                    await annexesApi.add(documentId, annex.title.trim(), annex.file);
-                }
+                await addAnnexes(documentId, staged);
             }
 
             await documentsApi.compose(documentId);

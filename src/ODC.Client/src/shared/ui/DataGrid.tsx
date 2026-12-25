@@ -204,16 +204,7 @@ export function DataGrid<T>({
                                         key={column.key}
                                         data-label={column.title}
                                         data-primary={column.primary || undefined}
-                                        className={
-                                            [
-                                                column.actions && styles.actions,
-                                                (column.numeric || column.end) && styles.numeric,
-                                                column.end && styles.end,
-                                                column.nowrap && styles.nowrap,
-                                            ]
-                                                .filter(Boolean)
-                                                .join(" ") || undefined
-                                        }
+                                        className={cellClass(column)}
                                     >
                                         {column.render(item)}
                                     </td>
@@ -226,6 +217,22 @@ export function DataGrid<T>({
             {paged && <Pagination page={result.page} pageSize={result.pageSize} totalCount={result.totalCount} pageParam={pageParam} />}
         </div>
     );
+}
+
+/**
+ * The classes of a cell by its column. A function of its own: the React Compiler gives up on a whole component that
+ * holds `(a || b) && c`, and the grid is drawn on every list page.
+ * @param column The column.
+ * @returns The class names, or nothing.
+ */
+function cellClass(column: Pick<GridColumn<never>, "actions" | "numeric" | "end" | "nowrap">): string | undefined {
+    const classes = [
+        column.actions ? styles.actions : undefined,
+        column.numeric || column.end ? styles.numeric : undefined,
+        column.end ? styles.end : undefined,
+        column.nowrap ? styles.nowrap : undefined,
+    ].filter(Boolean);
+    return classes.length > 0 ? classes.join(" ") : undefined;
 }
 
 /**

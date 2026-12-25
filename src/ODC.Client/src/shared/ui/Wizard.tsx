@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { ArrowLeft, ArrowRight, Check, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { finallyDo } from "@/shared/lib/finallyDo";
 import { revealTop } from "@/shared/lib/reveal";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "./Button";
@@ -43,6 +44,11 @@ export interface WizardProps {
     readonly finish: { readonly text: string; readonly icon?: LucideIcon; readonly run: () => Promise<void> };
     /** Called when the running state changes (e.g. to keep a dialog from closing mid-action). */
     readonly onBusyChange?: (busy: boolean) => void;
+    /**
+     * The level of the steps' headings: 3 (the default) under the title of a dialog or a section, 2 right under the title
+     * of a page.
+     */
+    readonly headingLevel?: 2 | 3;
 }
 
 /**
@@ -53,8 +59,9 @@ export interface WizardProps {
  * @param props The props.
  * @returns The wizard.
  */
-export function Wizard({ label, steps, finish, onBusyChange }: WizardProps) {
+export function Wizard({ label, steps, finish, onBusyChange, headingLevel }: WizardProps) {
     const { t } = useLingui();
+    const Heading = headingLevel === 2 ? "h2" : "h3";
     const id = useId();
     const root = useRef<HTMLDivElement>(null);
     const headings = useRef<(HTMLHeadingElement | null)[]>([]);
@@ -127,12 +134,10 @@ export function Wizard({ label, steps, finish, onBusyChange }: WizardProps) {
 
         setBusy(true);
         onBusyChange?.(true);
-        try {
-            await finish.run();
-        } finally {
+        await finallyDo(() => finish.run(), () => {
             setBusy(false);
             onBusyChange?.(false);
-        }
+        });
     }
 
     const counterNumber = current + 1;
@@ -182,7 +187,7 @@ export function Wizard({ label, steps, finish, onBusyChange }: WizardProps) {
                     aria-labelledby={`${id}-title-${index}`}
                 >
                     <header className={styles.header}>
-                        <h3
+                        <Heading
                             id={`${id}-title-${index}`}
                             ref={(element) => {
                                 headings.current[index] = element;
@@ -191,7 +196,7 @@ export function Wizard({ label, steps, finish, onBusyChange }: WizardProps) {
                             tabIndex={-1}
                         >
                             {item.title}
-                        </h3>
+                        </Heading>
                         {item.description && <p className={styles.description}>{item.description}</p>}
                     </header>
                     {item.content}

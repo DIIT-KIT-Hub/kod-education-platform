@@ -32,6 +32,19 @@ TypeScript team recommends: `@typescript/native` is an alias of `typescript@7` a
 while `typescript` is an alias of `@typescript/typescript6` for the tools that import the compiler (typescript-eslint,
 openapi-typescript). Update both aliases together; drop the TS 6 alias once typescript-eslint supports TypeScript 7.
 
+**`@babel/core` stays on 7.x** although 8 is out (the one exception to "always the newest"): `babel-plugin-react-compiler`
+1.0.0 is written for the syntax tree of Babel 7, and under Babel 8 it gives up, without a word, on every component whose
+props pattern holds a default value (`{ type = "button" }`: 81 components, `Button`, `Icon`, `DataGrid` and the document
+card among them, were not compiled until 2026-12-26). Move to 8 only with a compiler that supports it, and count the
+compiler's own `CompileError` events before and after (its `logger` option; `docs/UI-REVIEW.md` has the numbers).
+
+**What the React Compiler does not compile** it skips silently, the whole component or hook: `try … finally`, a `try`
+without `catch`, a loop, `?:`, `&&`, `??` or `?.` inside `try`, `throw` inside `try`, `x++` of a variable a callback
+captures, `(a || b) && c` in JSX. Such a component still works, only without memoization. In a component drawn often
+(a card, a form, a grid) lower the busy flag through `finallyDo(work, onEnd)` (`shared/lib/finallyDo.ts`) and keep loops
+in a function outside the component, as `DocumentPage`, `DocumentEditorPage`, `Wizard` and `DataGrid` do; some seventy
+smaller components (dialogs with a busy button) are still skipped for `try … finally`.
+
 **No UI libraries**: every component is written by hand (the design system lives in `shared/ui` and `shared/styles`).
 Add libraries only for real infrastructure, never for trivial cases: `@tanstack/react-virtual` (headless: it measures and
 windows rows, draws nothing) is the one for long lists (`MessageList`), `pdfjs-dist` the one that reads a PDF (`shared/pdf`).
@@ -147,7 +160,10 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   sign-in page); a 401 of a sign-in step is shown. Pages do not render `isError` alerts: they keep their frame (header,
   breadcrumbs, filters) and leave the content empty. Query `meta.loadErrors`: `"refusal-is-content"` when the page
   shows a 4xx answer as its own state (`isRefusal(error)`: document / article / unit / chat not found, a document that
-  cannot be edited), `"quiet"` when the page reports it itself (the auth context → route error page).
+  cannot be edited), `"quiet"` when the page reports it itself (the auth context → route error page). **A reload that
+  failed never takes away what the page shows**: a page decides by its data, not by `isError` — `data === undefined ||
+  isGone(error)` (403, 404, 410) is the empty or "not found" state, anything else (no connection, a busy server, a limit)
+  keeps the loaded data under the toast.
 - **Downloads the server prepares** (exports, templates) go through `downloadFile(url, fallbackName)`
   (`shared/lib/download.ts`: fetch, `Content-Disposition` name, a temporary link) so the page knows when the file is
   ready; a file asked for with a POST, whose body carries what must not stand in an address (the export by a taxpayer
@@ -180,7 +196,10 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   its title and description (`aria-labelledby`/`aria-describedby` in `Dialog`) and closes on a backdrop click only when
   the press also started there.
 - Global UI services are module stores read with `useSyncExternalStore`: `toast(text, { tone })` (`success` by
-  default, `error`, `warning`, `info`; a top-layer popover, so it shows above modal dialogs), `await confirm({...})`,
+  default, `error`, `warning`, `info`; a top-layer popover drawn inside the modal dialog on top, since everything outside
+  a modal dialog is inert and its «Закрити» could not be pressed — the dialog is looked for when a toast is shown and when
+  a dialog opens or closes: `Dialog` calls `modalsChanged()` of `Toast`, the browser's `toggle` and `close` events tell of
+  the others; a toast stays while the pointer or the focus is on it), `await confirm({...})`,
   `await confirmWithOption({..., option})` (a check box such as "also delete for…"; null when cancelled). `confirmText` is
   required: the button repeats the verb of the question, there is no «Підтвердити». A `danger` question gives the focus to
   «Скасувати», another one to its action (`data-initial-focus`, which every `Dialog` reads: React's `autoFocus` comes too
@@ -556,6 +575,9 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
 - **A person is addressed in the vocative** (`addressName` in `shared/i18n/vocative.ts`: «Добрий день, Олександре!»): a name whose
   form is not in its list is left out («Добрий день!»), never guessed nor put in the nominative.
 - A link names what it opens («Усі документи», never «Усі»); a button starts with a verb («Створити нові коди»).
+- A filter that is on or off is `<Button variant="secondary" pressed={on}>`: on, it takes the light highlight and a check
+  mark in place of its icon, never `variant="primary"`. A busy button (`busy`) is `aria-disabled` and ignores presses, so
+  the focus stays on it: a test asks `toHaveAttribute("aria-disabled", "true")`, not `toBeDisabled()`.
 - Buttons: one `primary` per screen. `danger` is filled and stands only in the dialog that asks; a destructive button on a
   page is `dangerQuiet` (its outline). `PageHeader` puts its primary button first where the buttons wrap on phones and
   makes a long title (over 48 characters) smaller.
