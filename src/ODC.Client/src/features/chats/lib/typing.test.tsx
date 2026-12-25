@@ -7,10 +7,12 @@ import { clearTyping, noteTyping, useTyping } from "./typing";
  * Shows who is typing in a chat.
  * @param props The props.
  * @param props.chatId The chat.
+ * @param props.onRender Called on every render.
  * @returns The names.
  */
-function Typing({ chatId }: { readonly chatId: string }) {
+function Typing({ chatId, onRender }: { readonly chatId: string; readonly onRender?: () => void }) {
     const people = useTyping(chatId);
+    onRender?.();
     return <p data-testid={chatId}>{people.map((user) => user.fullName).join(", ") || "nobody"}</p>;
 }
 
@@ -72,6 +74,21 @@ describe("typing", () => {
             vi.advanceTimersByTime(3000);
         });
         expect(screen.getByTestId("a")).toHaveTextContent("nobody");
+    });
+
+    it("renders nothing again while the same people go on typing", () => {
+        const onRender = vi.fn();
+        render(<Typing chatId="a" onRender={onRender} />);
+        act(() => noteTyping("a", maria));
+        const renders = onRender.mock.calls.length;
+
+        act(() => {
+            vi.advanceTimersByTime(2000);
+        });
+        act(() => noteTyping("a", { ...maria }));
+
+        expect(screen.getByTestId("a")).toHaveTextContent(maria.fullName);
+        expect(onRender).toHaveBeenCalledTimes(renders);
     });
 
     it("hides a person whose message arrived", () => {
