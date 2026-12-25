@@ -1,4 +1,4 @@
-# What a build of deploy/container/Dockerfile may see: only what is named here, so a new folder — or somebody's secret
+# What a build of deploy/container/Dockerfile or services/processing/Dockerfile may see: only what is named here, so a new folder — or somebody's secret
 # beside the sources — stays out until it is added on purpose.
 *
 !LICENSE
@@ -10,6 +10,7 @@
 !Directory.Build.props
 !Directory.Packages.props
 !src
+!services
 !deploy
 deploy/*
 !deploy/container
