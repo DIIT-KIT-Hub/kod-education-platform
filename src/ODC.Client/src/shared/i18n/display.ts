@@ -639,7 +639,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "appeals.reopened": msg({ message: "Звернення повернуто до роботи", context: "audit" }),
     "appeals.file-linked": msg({ message: "Документ додано до звернення", context: "audit" }),
     "appeals.file-unlinked": msg({ message: "Документ прибрано зі звернення", context: "audit" }),
-    "appeals.applicant-erased": msg({ message: "Персональні дані заявника вилучено", context: "audit" }),
+    "appeals.applicant-erased": msg({ message: "Персональні дані заявника видалено", context: "audit" }),
     "appeals.report-exported": msg({ message: "Звіт про звернення громадян експортовано", context: "audit" }),
     "appeals.topic-created": msg({ message: "Тематику звернень створено", context: "audit" }),
     "appeals.topic-updated": msg({ message: "Тематику звернень змінено", context: "audit" }),

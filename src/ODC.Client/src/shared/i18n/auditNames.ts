@@ -143,7 +143,7 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     AnsweredOn: msg({ message: "День відповіді", context: "audit-field" }),
     FulfilledAt: msg({ message: "Час виконання", context: "audit-field" }),
     Outcome: msg({ message: "Підсумок розгляду", context: "audit-field" }),
-    ErasedAt: msg({ message: "Час вилучення даних", context: "audit-field" }),
+    ErasedAt: msg({ message: "Час видалення даних", context: "audit-field" }),
     AppealId: msg({ message: "Звернення громадянина", context: "audit-field" }),
     ActorId: msg({ message: "Хто виконав дію", context: "audit-field" }),
     At: msg({ message: "Час", context: "audit-field" }),
