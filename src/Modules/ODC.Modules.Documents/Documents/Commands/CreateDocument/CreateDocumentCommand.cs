@@ -23,6 +23,7 @@ namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 /// <param name="Fields">The values of the type's own fields.</param>
 /// <param name="Tags">The tags.</param>
 /// <param name="CounterpartyIds">The counterparties the document names.</param>
+/// <param name="Source">The template or the text the cabinet makes the file of, instead of an uploaded file.</param>
 [RequirePermission(Permissions.Documents.Create)]
 public sealed record CreateDocumentCommand(
     string Title,
@@ -32,7 +33,8 @@ public sealed record CreateDocumentCommand(
     IReadOnlyList<RouteStage> Stages,
     SignatureChoiceDto Signature,
     bool Submit,
-    FileUpload File,
+    FileUpload? File,
     IReadOnlyList<DocumentFieldInput>? Fields = null,
     IReadOnlyList<string>? Tags = null,
-    IReadOnlyList<Guid>? CounterpartyIds = null) : ICommand<Result<Guid>>;
+    IReadOnlyList<Guid>? CounterpartyIds = null,
+    DocumentSource? Source = null) : ICommand<Result<Guid>>;

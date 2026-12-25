@@ -41,6 +41,8 @@ function fieldNames(): (string | null)[] {
 }
 
 beforeEach(() => {
+    mockApi("get", "/api/v1/document-templates/all", []);
+    mockApi("get", "/api/v1/document-templates/fields", []);
     mockApi("get", "/api/v1/saved-routes", [
         makeRoute({ id: "r-1", name: "Базовий", isShared: true }),
         makeRoute({ id: "r-2", name: "Особистий" }),

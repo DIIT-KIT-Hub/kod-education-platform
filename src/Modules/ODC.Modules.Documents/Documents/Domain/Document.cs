@@ -526,6 +526,11 @@ public sealed partial class Document : AuditableEntity
             throw new DomainException(RouteRules.NobodyActsMessage());
         }
 
+        if (AwaitsFile)
+        {
+            throw new DomainException(AwaitsFileMessage());
+        }
+
         KeepRefusals();
         ForgetAddressees();
         foreach (var signer in _signers)

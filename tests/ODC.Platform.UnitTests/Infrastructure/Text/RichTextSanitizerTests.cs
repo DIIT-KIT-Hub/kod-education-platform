@@ -109,4 +109,13 @@ public sealed class RichTextSanitizerTests
         Assert.Equal(second, parsed);
         Assert.False(MediaUrls.TryParse("/media/not-an-id", out _));
     }
+
+    [Theory]
+    [InlineData("<h1 style=\"text-align: center\">а</h1><p><strong>б</strong><em>в</em><u>г</u></p>", "<h1 style=\"text-align: center\">а</h1><p><strong>б</strong><em>в</em><u>г</u></p>")]
+    [InlineData("<p><a href=\"https://example.com\">сайт</a><img src=\"https://example.com/a.png\"></p>", "<p>сайт</p>")]
+    [InlineData("<p><span style=\"color: red\">а</span></p><script>alert(1)</script>", "<p>а</p>")]
+    [InlineData("<table><tbody><tr><td colspan=\"2\" onclick=\"a()\">а</td></tr></tbody></table>", "<table><tbody><tr><td colspan=\"2\">а</td></tr></tbody></table>")]
+    [InlineData("<ol start=\"3\"><li><p>а</p></li></ol>", "<ol start=\"3\"><li><p>а</p></li></ol>")]
+    public void A_text_of_a_document_keeps_only_what_its_PDF_shows(string html, string expected)
+        => Assert.Equal(expected, _sanitizer.SanitizeDocument(html));
 }

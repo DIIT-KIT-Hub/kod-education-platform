@@ -30,6 +30,7 @@ import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { savedRoutesQuery } from "@/features/documents/api/documentsApi";
 import { documentTypesApi, managedTypesQuery, refreshDocumentTypes } from "@/features/documents/api/documentTypesApi";
+import { DocumentTemplates } from "@/features/documents/components/DocumentTemplates";
 import { TypeFieldsBuilder } from "@/features/documents/components/TypeFieldsBuilder";
 import {
     defaultTemplate,
@@ -437,6 +438,9 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
                     </Card>
                 </div>
             </form>
+
+            {/* Saved apart from the type, each change at once: inside the form Enter in their windows would submit it. */}
+            {existing && <DocumentTemplates typeId={existing.id} />}
         </>
     );
 }

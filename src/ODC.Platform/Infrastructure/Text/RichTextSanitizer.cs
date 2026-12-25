@@ -30,6 +30,11 @@ internal sealed partial class RichTextSanitizer : IRichTextSanitizer
     private readonly HtmlSanitizer _messageSanitizer;
 
     /// <summary>
+    /// The sanitizer of the texts of documents (exactly what their PDF can show). The text of a removed element stays.
+    /// </summary>
+    private readonly HtmlSanitizer _documentSanitizer;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="RichTextSanitizer"/> class.
     /// </summary>
     public RichTextSanitizer()
@@ -75,6 +80,34 @@ internal sealed partial class RichTextSanitizer : IRichTextSanitizer
                 Normalize(element);
             }
         };
+
+        _documentSanitizer = new HtmlSanitizer(new HtmlSanitizerOptions
+        {
+            AllowedTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "p", "br", "h1", "h2", "h3", "strong", "b", "em", "i", "u", "ul", "ol", "li",
+                "table", "thead", "tbody", "tr", "th", "td",
+            },
+            AllowedAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "colspan", "start", "style" },
+            AllowedCssProperties = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "text-align" },
+            AllowedSchemes = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            UriAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        });
+        _documentSanitizer.RemovingTag += static (_, args) =>
+        {
+            // A link or a coloured word pasted from elsewhere loses its element, never its words; a script or a style goes whole.
+            if (args.Tag.LocalName is "a" or "span" or "font" or "s" or "del" or "sub" or "sup" or "code" or "mark" or "small")
+            {
+                args.Tag.Replace([.. args.Tag.ChildNodes]);
+                args.Cancel = true;
+            }
+            else if (args.Tag.LocalName is "div" or "blockquote" or "pre" or "h4" or "h5" or "h6")
+            {
+                // The words of two blocks must not run together.
+                args.Tag.Replace([.. args.Tag.ChildNodes, args.Tag.Owner!.CreateElement("br")]);
+                args.Cancel = true;
+            }
+        };
     }
 
     /// <inheritdoc />
@@ -82,6 +115,9 @@ internal sealed partial class RichTextSanitizer : IRichTextSanitizer
 
     /// <inheritdoc />
     public string SanitizeMessage(string html) => _messageSanitizer.Sanitize(html ?? string.Empty).Trim();
+
+    /// <inheritdoc />
+    public string SanitizeDocument(string html) => _documentSanitizer.Sanitize(html ?? string.Empty).Trim();
 
     /// <inheritdoc />
     public string ToText(string html)

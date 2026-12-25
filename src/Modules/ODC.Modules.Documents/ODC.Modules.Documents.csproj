@@ -28,4 +28,12 @@
     <EmbeddedResource Include="..\..\ODC.Web\Native\iit\manifest.json" LogicalName="ODC.Modules.Documents.IitManifest.json" Link="Signing\IitManifest.json" Visible="false" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The font of the PDFs made of texts written in the cabinet (Composition/Writing), with its licence (SIL OFL 1.1): the
+         same files the client draws the sheet of signatures with. -->
+    <EmbeddedResource Include="..\..\ODC.Client\src\shared\signing\fonts\Manrope-Regular.ttf" LogicalName="ODC.Modules.Documents.Fonts.Manrope-Regular.ttf" Link="Composition\Fonts\Manrope-Regular.ttf" Visible="false" />
+    <EmbeddedResource Include="..\..\ODC.Client\src\shared\signing\fonts\Manrope-Bold.ttf" LogicalName="ODC.Modules.Documents.Fonts.Manrope-Bold.ttf" Link="Composition\Fonts\Manrope-Bold.ttf" Visible="false" />
+    <EmbeddedResource Include="..\..\ODC.Client\src\shared\signing\fonts\OFL.txt" LogicalName="ODC.Modules.Documents.Fonts.OFL.txt" Link="Composition\Fonts\OFL.txt" Visible="false" />
+  </ItemGroup>
+
 </Project>

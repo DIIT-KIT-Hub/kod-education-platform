@@ -23,6 +23,14 @@ public interface IRichTextSanitizer
     string SanitizeMessage(string html);
 
     /// <summary>
+    /// Sanitizes the text of a document written in the cabinet: paragraphs, headings, bold, italic, underline, lists, text
+    /// alignment and simple tables survive; links, images, colours and everything else are removed, their text kept.
+    /// </summary>
+    /// <param name="html">The untrusted HTML.</param>
+    /// <returns>The safe HTML.</returns>
+    string SanitizeDocument(string html);
+
+    /// <summary>
     /// Extracts the visible text of sanitized HTML (block ends become line breaks), for previews and length checks.
     /// </summary>
     /// <param name="html">The sanitized HTML.</param>

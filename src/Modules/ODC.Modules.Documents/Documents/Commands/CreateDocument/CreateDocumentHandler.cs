@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -28,6 +29,7 @@ namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 /// <param name="addressing">The steps addressed to positions and groups.</param>
 /// <param name="types">The types of documents.</param>
 /// <param name="counterparties">The directory of counterparties.</param>
+/// <param name="sources">Checks the template or the text the file is made of.</param>
 /// <param name="submissions">How often documents may be sent.</param>
 /// <param name="files">The space of document files and what becomes of an unsaved one.</param>
 /// <param name="fileStorage">The private file storage.</param>
@@ -42,6 +44,7 @@ internal sealed class CreateDocumentHandler(
     RouteAddressing addressing,
     DocumentTypeService types,
     CounterpartyDesk counterparties,
+    DocumentSources sources,
     SubmissionLimits submissions,
     DocumentFiles files,
     IFileStorage fileStorage,
@@ -65,20 +68,29 @@ internal sealed class CreateDocumentHandler(
             return Error.Unauthorized();
         }
 
-        var contentType = DocumentFileRules.ResolveDocumentType(command.File.FileName);
+        var source = await sources.CheckNewAsync(command.Source, command.File is not null, command.Submit, command.DocumentTypeId, cancellationToken);
+        if (!source.IsSuccess)
+        {
+            return source.Error;
+        }
+
+        // The number and the day of registration are written in a made file, and the document gets them only as it is saved:
+        // until its own file is made it has one that says so.
+        var upload = command.File ?? DocumentComposer.Placeholder(command.Title);
+        var contentType = DocumentFileRules.ResolveDocumentType(upload.FileName);
         if (contentType is null)
         {
             return Error.Validation(Texts.T("Цей тип файлу не підтримується."));
         }
 
-        if (command.File.Length > DocumentFileRules.MaxDocumentSize)
+        if (upload.Length > DocumentFileRules.MaxDocumentSize)
         {
             return Error.Validation(Texts.T("Розмір файлу не може перевищувати {0} МБ.", DocumentFileRules.MaxDocumentSize / 1024 / 1024));
         }
 
-        if (!await FileSignatures.MatchesAsync(command.File.Content, command.File.FileName, cancellationToken))
+        if (!await FileSignatures.MatchesAsync(upload.Content, upload.FileName, cancellationToken))
         {
-            return FileSignatures.Mismatch(command.File.FileName);
+            return FileSignatures.Mismatch(upload.FileName);
         }
 
         var allowedUnits = await desk.GetAuthorUnitsAsync(cancellationToken);
@@ -130,26 +142,26 @@ internal sealed class CreateDocumentHandler(
         }
 
         // The space of the file is held until the document is saved (audit RATE-01).
-        var reserved = await files.ReserveAsync(me, command.File, cancellationToken);
+        var reserved = await files.ReserveAsync(me, upload, cancellationToken);
         if (!reserved.IsSuccess)
         {
             return reserved.Error;
         }
 
         await using var space = reserved.Value;
-        if (await scan.RefuseAsync(command.File, "document", AuditTrail.Organization, cancellationToken) is { } refused)
+        if (await scan.RefuseAsync(upload, "document", AuditTrail.Organization, cancellationToken) is { } refused)
         {
             return refused;
         }
 
-        var blob = await fileStorage.SaveAsync(command.File.Content, DocumentFiles.Category, DocumentFileRules.MaxDocumentSize, cancellationToken);
+        var blob = await fileStorage.SaveAsync(upload.Content, DocumentFiles.Category, DocumentFileRules.MaxDocumentSize, cancellationToken);
         var saved = false;
         try
         {
             var result = await DomainErrors.RunGuardedAsync<Guid>(async () =>
             {
-                var file = new StoredFile(command.File.FileName, contentType, blob.Size, blob.Sha256, blob.StorageKey);
-                return await RegisterAsync(number => Build(command, number, me, file, type.Value), type.Value, unit.Code, cancellationToken);
+                var file = new StoredFile(upload.FileName, contentType, blob.Size, blob.Sha256, blob.StorageKey);
+                return await RegisterAsync(number => Build(command, number, me, file, type.Value, source.Value), type.Value, unit.Code, cancellationToken);
             });
 
             saved = result.IsSuccess;
@@ -230,12 +242,14 @@ internal sealed class CreateDocumentHandler(
     /// <param name="author">The author.</param>
     /// <param name="file">The stored file.</param>
     /// <param name="type">The type.</param>
+    /// <param name="source">What the cabinet makes the file of.</param>
     /// <returns>The document, sent when the request asks for it.</returns>
-    private Document Build(CreateDocumentCommand command, string number, Guid author, StoredFile file, DocumentType type)
+    private Document Build(CreateDocumentCommand command, string number, Guid author, StoredFile file, DocumentType type, DocumentSource source)
     {
         var document = new Document(number, command.Title, command.Description, type.Id, author, command.OrganizationUnitId, file);
         document.FillIn(DocumentFields.Read(type.Fields, command.Fields ?? []), command.Tags ?? []);
         document.SetCounterparties(command.CounterpartyIds ?? []);
+        document.MakeFrom(source);
         document.SetRoute(command.Stages, timeProvider.GetUtcNow());
         var international = command.Signature.International == true;
         var format = command.Signature.Format ?? SignatureChain.DefaultFormat(file.IsPdf, international);

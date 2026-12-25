@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.DocumentTypes.Persistence;
+using ODC.Modules.Documents.Templates.Domain;
 
 namespace ODC.Modules.Documents.Documents.Persistence;
 
@@ -40,12 +41,24 @@ internal sealed class DocumentConfiguration :
             table.HasCheckConstraint(
                 "ck_documents_package",
                 $"(package_id IS NULL) = (package_order IS NULL) AND package_id <> id AND package_order >= 1 AND annex_count BETWEEN 0 AND {Document.MaxAnnexes} AND (package_id IS NULL OR annex_count = 0)");
+
+            // The file is uploaded, made from a template or made of a text; only a made one is awaited.
+            table.HasCheckConstraint(
+                "ck_documents_source",
+                "(template_id IS NULL OR body_html IS NULL) AND (NOT awaits_file OR template_id IS NOT NULL OR body_html IS NOT NULL)");
         });
         builder.Metadata.Model.AddSequence(NumberSequence);
         builder.Property(static d => d.RegistrationNumber).HasMaxLength(Document.RegistrationNumberMaxLength);
         builder.Property(static d => d.Title).HasMaxLength(Document.TitleMaxLength);
         builder.Property(static d => d.Description).HasMaxLength(Document.DescriptionMaxLength);
         builder.Property(static d => d.Fields).HasJsonList();
+        builder.Property(static d => d.BodyHtml).HasMaxLength(Document.BodyHtmlMaxLength);
+        builder.Property(static d => d.AwaitsFile).HasDefaultValue(false);
+        builder.Property(static d => d.ComposedFrom).HasMaxLength(Document.ComposedFromLength).IsFixedLength();
+        builder.HasOne<DocumentTemplate>()
+            .WithMany()
+            .HasForeignKey(static d => d.TemplateId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.Property(static d => d.SignatureLevel).HasMaxLength(SignatureChain.LevelMaxLength).HasDefaultValue(SignatureChain.DefaultLevelOf(SignatureFormat.CAdES));
         builder.Property(static d => d.SignatureInternational).HasDefaultValue(false);
 

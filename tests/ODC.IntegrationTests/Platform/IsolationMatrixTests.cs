@@ -945,6 +945,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("documents", "annexId") => fund.AnnexId.ToString(),
             ("document-types", "id") => fund.DocumentTypeId.ToString(),
             ("counterparties", "id") => fund.CounterpartyId.ToString(),
+            ("document-templates", "id") => fund.TemplateId.ToString(),
             ("saved-routes", "id") => fund.SavedRouteId.ToString(),
             ("signer-groups", "id") => fund.SignerGroupId.ToString(),
             ("members", "memberId") => fund.EmployeeId.ToString(),
@@ -1015,6 +1016,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("PUT", "/api/v1/documents/{id}/annexes/order") => Json(new AnnexOrderRequestDto([fund.AnnexId])),
             ("PUT", "/api/v1/documents/{id}/annexes/{annexId}") => Form([("Title", Taken), ("TypeId", BuiltInDocumentTypes.Order.ToString())], new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
             ("PUT", "/api/v1/document-types/{id}") => Json(new DocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null)),
+            ("PUT", "/api/v1/document-templates/{id}") => Form([("Name", Taken), ("IsActive", "false")]),
             ("PUT", "/api/v1/counterparties/{id}") => Json(new CounterpartyRequestDto(CounterpartyKind.Individual, Taken, null, null, null, null, null)),
             ("PUT", "/api/v1/counterparties/{id}/status") => Json(new CounterpartyStatusRequestDto(false)),
             ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)])),
@@ -1161,6 +1163,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var document = await DocumentRegistry.SubmitAsync(head, SecretDocument, SecretDocument, employeeId);
         var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto($"Маршрут фонду {Guid.NewGuid():N}", true, null, null, null, [SignedBy(employeeId)]));
         var documentType = await head.PostAsync<CreatedIdDto>("/api/v1/document-types", new DocumentTypeRequestDto($"F{Guid.NewGuid():N}"[..12], $"Вид фонду {Guid.NewGuid():N}", null, 500, true, null, false, null, null));
+        using var templated = await head.SendFormAsync(HttpMethod.Post, "/api/v1/document-templates", [("Name", $"Шаблон фонду {Guid.NewGuid():N}"), ("TypeId", documentType.Id.ToString())], new UploadedFile("file", "template.docx", TestFiles.Docx("{{title}}"), "application/octet-stream"));
+        var template = (await ApiClient.ReadAsync<CreatedIdDto>(templated)).Id;
         var counterparty = await head.PostAsync<CreatedIdDto>("/api/v1/counterparties", new CounterpartyRequestDto(CounterpartyKind.Individual, "Контрагент фонду", null, null, null, null, null));
         var signerGroup = await head.PostAsync<CreatedIdDto>("/api/v1/signer-groups", new SignerGroupRequestDto($"Група фонду {Guid.NewGuid():N}", [employeeId]));
         using var drafted = await head.SendFormAsync(
@@ -1229,7 +1233,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             link.Id,
             counterparty.Id,
             annex,
-            signerGroup.Id);
+            signerGroup.Id,
+            template);
     }
 
     /// <summary>
@@ -1309,6 +1314,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="CounterpartyId">A counterparty of the fund's directory.</param>
     /// <param name="AnnexId">An annex of the fund's draft.</param>
     /// <param name="SignerGroupId">A group of the fund a step of a route may be addressed to.</param>
+    /// <param name="TemplateId">A template of the fund's document type.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1329,5 +1335,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid LinkId,
         Guid CounterpartyId,
         Guid AnnexId,
-        Guid SignerGroupId);
+        Guid SignerGroupId,
+        Guid TemplateId);
 }

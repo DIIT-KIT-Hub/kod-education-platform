@@ -95,4 +95,16 @@ public sealed class CreateDocumentFormDto
     /// Gets or sets a value indicating whether to send the document for signing immediately.
     /// </summary>
     public bool Submit { get; set; }
+
+    /// <summary>
+    /// Gets or sets the template the cabinet makes the file from, instead of an uploaded file.
+    /// </summary>
+    public Guid? TemplateId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the text (HTML of the cabinet's editor) the cabinet makes the file of, instead of an uploaded file.
+    /// </summary>
+    [Display(Name = "Текст документа")]
+    [MaxLength(Document.BodyHtmlMaxLength)]
+    public string? BodyHtml { get; set; }
 }

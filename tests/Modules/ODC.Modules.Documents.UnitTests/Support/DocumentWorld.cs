@@ -8,6 +8,8 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Chats.Services;
+using ODC.Modules.Documents.Composition.Options;
+using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Services;
@@ -175,6 +177,9 @@ internal sealed class DocumentWorld : IDisposable
 
     /// <summary>Gets the malware scanner (none configured until a test turns it on).</summary>
     public ScriptedFileScanner Scanner { get; } = new() { IsConfigured = false };
+
+    /// <summary>Gets the program that makes PDFs of filled templates (none until a test answers for it).</summary>
+    public ScriptedConverter Converter { get; } = new();
 
     /// <summary>Gets the scripted signature inspector.</summary>
     public ScriptedSignatureVerifier Verifier { get; } = new();
@@ -372,6 +377,8 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton(DataProtection);
         services.AddSingleton(Options.Create(Signing));
         services.AddSingleton(Options.Create(RateLimits));
+        services.AddSingleton(Options.Create(new ConversionOptions()));
+        services.AddSingleton<IDocumentConverter>(Converter);
         services.AddSingleton<IDocumentNumberGenerator>(RealNumbers ? new DocumentNumberGenerator(db, Clock) : Numbers);
 
         // The request works in organization A; signers from elsewhere are admitted as in production.

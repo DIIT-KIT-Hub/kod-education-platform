@@ -1,0 +1,191 @@
+/* The editor of a document written in the cabinet: a toolbar over a sheet. */
+.editor {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1.5px solid var(--ds-color-border-field);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
+    transition: border-color var(--ds-duration-fast);
+}
+
+.editor[data-invalid] {
+    border-color: var(--ds-color-danger);
+}
+
+.editor:focus-within {
+    outline: 2px solid transparent;
+    border-color: var(--ds-color-text);
+}
+
+.toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-1) var(--ds-space-4);
+    padding: var(--ds-space-2);
+    border-bottom: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md) var(--ds-radius-md) 0 0;
+    background: var(--ds-color-surface);
+}
+
+/* Under the top bar of phones and tablets. */
+@media (max-width: 1023.98px) {
+    .toolbar {
+        top: calc(4.25rem + env(safe-area-inset-top));
+    }
+}
+
+.group {
+    display: flex;
+    flex: none;
+    gap: 2px;
+}
+
+.end {
+    margin-inline-start: auto;
+}
+
+.tool {
+    display: grid;
+    place-items: center;
+    width: 2.125rem;
+    height: 2.125rem;
+    border: 0;
+    border-radius: var(--ds-radius-sm);
+    background: transparent;
+    color: var(--ds-color-text-muted);
+    cursor: pointer;
+    transition:
+        background var(--ds-duration-fast),
+        color var(--ds-duration-fast);
+}
+
+/* A finger: whole targets in one row that scrolls. */
+@media (pointer: coarse) and (max-width: 1023.98px) {
+    .toolbar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .tool {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+}
+
+.tool:hover {
+    background: var(--ds-color-surface-3);
+    color: var(--ds-color-text);
+}
+
+.tool[aria-pressed="true"] {
+    background: var(--ds-color-inverse);
+    color: var(--ds-color-on-inverse);
+}
+
+.tool:disabled {
+    opacity: 0.35;
+    cursor: default;
+    background: transparent;
+}
+
+.tool:focus-visible {
+    outline: 2px solid var(--ds-color-focus);
+    outline-offset: 1px;
+}
+
+.tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border-bottom: 1px solid var(--ds-color-border);
+    background: var(--ds-color-surface-2);
+}
+
+.toolsLabel {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+}
+
+.content {
+    min-height: 22rem;
+    max-height: 70vh;
+    overflow-y: auto;
+    cursor: text;
+}
+
+.sheet {
+    min-height: 22rem;
+    padding: var(--ds-space-5);
+    outline: none;
+    font-size: var(--ds-fs-md);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.sheet > * + * {
+    margin-top: 0.75em;
+}
+
+.sheet h1 {
+    font-size: var(--ds-fs-xl);
+}
+
+.sheet h2 {
+    font-size: var(--ds-fs-lg);
+}
+
+.sheet h3 {
+    font-size: var(--ds-fs-md);
+}
+
+.sheet ul,
+.sheet ol {
+    padding-left: 1.6em;
+}
+
+.sheet table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.sheet th,
+.sheet td {
+    border: 1px solid var(--ds-color-border-strong);
+    padding: 0.4em 0.6em;
+    text-align: left;
+    vertical-align: top;
+}
+
+.sheet th {
+    font-weight: 700;
+}
+
+.sheet :global(.selectedCell) {
+    background: var(--ds-color-surface-3);
+}
+
+.sheet :global(.tableWrapper) {
+    overflow-x: auto;
+}
+
+.sheet :global(p.is-editor-empty:first-child)::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    color: var(--ds-color-text-subtle);
+    pointer-events: none;
+}
+
+.footer {
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border-top: 1px solid var(--ds-color-border);
+    font-size: var(--ds-fs-xs);
+    color: var(--ds-color-text-muted);
+    text-align: end;
+}

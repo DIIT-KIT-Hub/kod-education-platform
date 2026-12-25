@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.DocumentTypes.Persistence;
 using ODC.Modules.Documents.DocumentTypes.Services;
+using ODC.Modules.Documents.Templates.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
@@ -31,7 +32,8 @@ internal sealed class DeleteDocumentTypeHandler(OrganizationDbContext db, Docume
         {
             type.EnsureDeletable();
             if (await db.Documents.AnyAsync(d => d.DocumentTypeId == type.Id, cancellationToken)
-                || await db.SentVersions.AnyAsync(v => v.DocumentTypeId == type.Id, cancellationToken))
+                || await db.SentVersions.AnyAsync(v => v.DocumentTypeId == type.Id, cancellationToken)
+                || await db.DocumentTemplates.AnyAsync(t => t.DocumentTypeId == type.Id, cancellationToken))
             {
                 return DocumentTypeService.InUse();
             }

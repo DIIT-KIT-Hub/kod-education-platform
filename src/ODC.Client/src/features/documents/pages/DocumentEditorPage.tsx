@@ -1,10 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, BadgeCheck, BookmarkPlus, FileText, FileUp, FileX, Info, Save, Send, Signature, TriangleAlert } from "lucide-react";
+import { ArrowLeft, BadgeCheck, BookmarkPlus, FileCog, FileText, FileUp, FileX, Info, Save, Send, Signature, TriangleAlert } from "lucide-react";
 import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useNavigationType, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
@@ -64,8 +64,11 @@ import {
     savedRoutesQuery,
 } from "@/features/documents/api/documentsApi";
 import { annexesApi } from "@/features/documents/api/annexesApi";
+import { documentTemplatesQuery } from "@/features/documents/api/documentTemplatesApi";
 import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
 import { AnnexesEditor } from "@/features/documents/components/AnnexesEditor";
+import { ComposedFile } from "@/features/documents/components/ComposedFile";
+import { DocumentSourceField } from "@/features/documents/components/DocumentSourceField";
 import { DocumentTypeFields } from "@/features/documents/components/DocumentTypeFields";
 import { InternationalSignature } from "@/features/documents/components/InternationalSignature";
 import { RouteField } from "@/features/documents/components/RouteField";
@@ -75,6 +78,7 @@ import { StagedAnnexes } from "@/features/documents/components/StagedAnnexes";
 import { TagsField } from "@/features/documents/components/TagsField";
 import type { StagedAnnex } from "@/features/documents/lib/annexes";
 import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
+import { sameSource, sourceOf, sourceToSend, templateOptions } from "@/features/documents/lib/documentSource";
 import { memoTypeId } from "@/features/documents/lib/documentTypes";
 import { asksSomebody, hasSigner, membersOf, placeOf, sameStages, stagesOfDocument, type RouteStages } from "@/features/documents/lib/route";
 import { followsRoute, signatureToSave, stagesOf } from "@/features/documents/lib/savedRoutes";
@@ -84,6 +88,31 @@ import styles from "./documents.module.css";
 const accept = ".doc,.docx,.jpeg,.jpg,.odt,.ods,.pdf,.png,.ppt,.pptx,.rtf,.txt,.xls,.xlsx,.xml,.zip";
 
 /**
+ * What the history keeps when the editor opens again after it saved a document whose file the cabinet makes.
+ */
+interface ComposedState {
+    /** Tells this opening from the one before, so the form starts anew from the saved document. */
+    readonly composition: string;
+    /** Whether the file was made, so it is shown to read. */
+    readonly made: boolean;
+}
+
+/**
+ * Reads what the history keeps after a composition.
+ * @param state The state of the history entry.
+ * @returns The state, or null when the page was opened in another way.
+ */
+function composedState(state: unknown): ComposedState | null {
+    return typeof state === "object" &&
+        state !== null &&
+        "composition" in state &&
+        typeof state.composition === "string" &&
+        "made" in state
+        ? { composition: state.composition, made: state.made === true }
+        : null;
+}
+
+/**
  * Creates a document or changes a draft / rejected one: file, details and the route.
  * @returns The page.
  */
@@ -91,6 +120,9 @@ export function DocumentEditorPage() {
     const { t } = useLingui();
     const { id } = useParams();
     const [params] = useViewParams();
+    const composed = composedState(useLocation().state);
+    // After a reload or a step back the file is not opened by itself again.
+    const arrived = useNavigationType() !== "POP";
     // A new document may start from a saved route (the page of the routes leads here).
     const startRouteId = id === undefined ? params.get("route") : null;
     const units = useQuery(authorUnitsQuery);
@@ -133,8 +165,9 @@ export function DocumentEditorPage() {
 
     return (
         <DocumentForm
-            key={id ?? "new"}
+            key={`${id ?? "new"} ${composed?.composition ?? ""}`}
             existing={existing.data ?? null}
+            showComposed={arrived && composed?.made === true}
             units={units.data ?? []}
             mainUnitId={profile.data?.positions.find((position) => position.isPrimary)?.unitId ?? null}
             types={types.data ?? []}
@@ -143,6 +176,11 @@ export function DocumentEditorPage() {
         />
     );
 }
+
+/**
+ * What the person asked for: to keep a draft, to send the document, or to make its file and read it.
+ */
+type SaveIntent = "draft" | "submit" | "compose";
 
 /**
  * What the form held before a saved route was chosen.
@@ -180,6 +218,8 @@ interface Applied {
 interface DocumentFormProps {
     /** The document being changed, or null for a new one. */
     readonly existing: DocumentEditModelDto | null;
+    /** Whether the cabinet made the file just now, so it opens to read. */
+    readonly showComposed: boolean;
     /** The units the user may register documents in. */
     readonly units: readonly UnitOptionDto[];
     /** The unit of the author's main position: the first choice of a new document. */
@@ -197,11 +237,16 @@ interface DocumentFormProps {
  * @param props The props.
  * @returns The form.
  */
-function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRouteId }: DocumentFormProps) {
+function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedRoutes, startRouteId }: DocumentFormProps) {
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const [file, setFile] = useState<File | null>(null);
+    const [chosenFile, setFile] = useState<File | null>(null);
+    const [startSource] = useState(() => sourceOf(existing));
+    const [source, setSource] = useState(startSource);
+    // The cabinet makes the file from a template or a text; one chosen before that counts no more.
+    const composing = source.kind !== "file";
+    const file = composing ? null : chosenFile;
     // The annexes of a new document wait in the form; those of a saved one are changed on the server at once.
     const [staged, setStaged] = useState<readonly StagedAnnex[]>([]);
     const [annexesBusy, setAnnexesBusy] = useState(false);
@@ -235,7 +280,7 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
     const [stages, setStages] = useState<RouteStages>(start.stages);
     const [applied, setApplied] = useState<Applied | null>(start.routeId ? { routeId: start.routeId, before: null, turn: 0 } : null);
     const [savingRoute, setSavingRoute] = useState(false);
-    const [submitting, setSubmitting] = useState<"submit" | "draft" | null>(null);
+    const [submitting, setSubmitting] = useState<SaveIntent | null>(null);
     // The form is on the server: leaving it loses nothing.
     const saved = useRef(false);
     // The signature of the route: a PDF is signed as a PDF (PAdES) unless the author chooses otherwise.
@@ -274,6 +319,8 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
     const typeId = useWatch({ control, name: "typeId" });
     const type = types.find((item) => item.id === typeId);
     const typeFields = type?.fields ?? [];
+    const templates = useQuery(documentTemplatesQuery(typeId));
+    const offeredTemplates = templateOptions(templates.data ?? [], typeId, existing, t`Обраний шаблон`);
     // An inactive type is offered only to the document that has it.
     const typeOptions = types
         .filter((item) => item.isActive || item.id === existing?.type.id)
@@ -287,7 +334,8 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
     const signed = stages.length === 0 || hasSigner(stages);
     const canSubmit = asksSomebody(stages);
 
-    const pdf = file ? /\.pdf$/i.test(file.name) : (existing?.file.isPdf ?? false);
+    // A file that is still to be made is taken for a PDF; the server moves the signature when it turns out to be a .docx.
+    const pdf = file ? /\.pdf$/i.test(file.name) : (existing?.file.isPdf ?? composing);
     // XAdES puts the signature inside the document (enveloped) only for an XML file: another one is refused, not
     // silently signed detached.
     const xml = file ? isXmlFile(file.name, file.type) : existing ? isXmlFile(existing.file.fileName, existing.file.contentType) : false;
@@ -315,11 +363,11 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
     // In a cumulative format every later signature file contains the earlier ones, so taking one signer off the route
     // annuls the whole chain (the server's Document.SetRoute); XAdES and ASiC-S keep the signatures of the others.
     const chainBroken = existing !== null && offRoute > 0 && isCumulative(existing.signature.format);
-    const kept = file === null && existing && !reformatted && !chainBroken ? signerIds.filter((userId) => signedBy.has(userId)) : [];
 
     const dirty =
         formState.isDirty ||
         file !== null ||
+        !sameSource(source, startSource) ||
         staged.length > 0 ||
         !sameStages(stages, start.stages) ||
         chosenFormat !== start.format ||
@@ -330,6 +378,15 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
         tags !== start.tags ||
         counterparties !== start.counterparties;
     useUnsavedChanges(() => dirty && !saved.current);
+
+    // The file the cabinet made holds what the form holds: only then the document may be sent.
+    const composedNow = composing && existing !== null && !existing.awaitsFile && !dirty;
+    // A changed document may get another file, which the signatures are not made on.
+    const mayRemake = composing && dirty;
+    const kept =
+        file === null && existing && !mayRemake && !reformatted && !chainBroken
+            ? signerIds.filter((userId) => signedBy.has(userId))
+            : [];
 
     /**
      * Takes a chosen file after checking its type and size.
@@ -479,13 +536,30 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
     }
 
     /**
-     * Saves the document, optionally sending it along its route.
-     * @param values The form values.
-     * @param submit Whether to send it.
+     * Tells what is missing for the file of the document.
+     * @returns The notification, or null when nothing is.
      */
-    async function save(values: z.infer<typeof schema>, submit: boolean): Promise<void> {
-        if (!existing && !file) {
-            toast(t`Оберіть файл документа.`, { tone: "warning" });
+    function missingFile(): string | null {
+        switch (source.kind) {
+            case "template":
+                return offeredTemplates.some(({ value }) => value === source.templateId) ? null : t`Оберіть шаблон документа.`;
+            case "text":
+                return source.bodyHtml ? null : t`Напишіть текст документа.`;
+            default:
+                // A document made in the cabinet keeps its template or text until it gets a file.
+                return file || (existing && startSource.kind === "file") ? null : t`Оберіть файл документа.`;
+        }
+    }
+
+    /**
+     * Saves the document, optionally sending it along its route or making its file to read.
+     * @param values The form values.
+     * @param intent What the person asked for.
+     */
+    async function save(values: z.infer<typeof schema>, intent: SaveIntent): Promise<void> {
+        const missing = missingFile();
+        if (missing) {
+            toast(missing, { tone: "warning" });
             revealTop(fileCard.current);
             return;
         }
@@ -500,7 +574,7 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
             return;
         }
 
-        setSubmitting(submit ? "submit" : "draft");
+        setSubmitting(intent);
         const form = {
             title: values.title,
             description: values.description,
@@ -511,10 +585,16 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
             unitId: values.unitId,
             stages,
             signature,
-            submit: submit && canSubmit,
+            submit: intent === "submit" && canSubmit,
             file,
+            ...sourceToSend(source),
         };
         try {
+            if (composing) {
+                await saveComposed(form, intent);
+                return;
+            }
+
             if (!existing && staged.length > 0) {
                 await createWithAnnexes(form);
                 return;
@@ -570,6 +650,52 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
     }
 
     /**
+     * Saves a document whose file the cabinet makes: the draft with its annexes first, then the file. The author reads the file
+     * before the document is sent, so nothing is sent here unless the file already holds what the form holds. A failure in
+     * between leaves the draft, open in its editor.
+     * @param form The document.
+     * @param intent What the person asked for.
+     */
+    async function saveComposed(form: Parameters<typeof documentsApi.create>[0], intent: SaveIntent): Promise<void> {
+        if (existing && composedNow && intent === "submit") {
+            await documentsApi.setStatus(existing.id, "InSigning");
+            saved.current = true;
+            await refreshDocuments(queryClient);
+            toast(signed ? t`Документ надіслано на підпис` : t`Документ надіслано за маршрутом`);
+            await navigate(`/documents/${existing.id}`, { replace: true });
+            return;
+        }
+
+        const draft = { ...form, submit: false };
+        const documentId = existing ? (await documentsApi.update(existing.id, draft), existing.id) : await documentsApi.create(draft);
+        saved.current = true;
+        let made = false;
+        try {
+            if (!existing) {
+                for (const annex of staged) {
+                    await annexesApi.add(documentId, annex.title.trim(), annex.file);
+                }
+            }
+
+            await documentsApi.compose(documentId);
+            made = true;
+        } catch (failure) {
+            const reason = describeError(failure, t`Спробуйте ще раз.`);
+            toast(t`Чернетку збережено, але файл документа не сформовано. ${reason}`, { tone: "error" });
+        }
+
+        await refreshDocuments(queryClient);
+        if (made && intent === "draft") {
+            toast(savedText(false));
+            await navigate(`/documents/${documentId}`, { replace: true });
+            return;
+        }
+
+        const state: ComposedState = { composition: crypto.randomUUID(), made };
+        await navigate(`/documents/${documentId}/edit`, { replace: true, state });
+    }
+
+    /**
      * Tells what was saved.
      * @param sent Whether the document went along its route.
      * @returns The notification.
@@ -591,6 +717,10 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
      * @returns The text.
      */
     function sendText(): string {
+        if (composedNow) {
+            return signed ? t`Надіслати на підпис` : t`Надіслати за маршрутом`;
+        }
+
         if (signed) {
             return existing ? t`Зберегти й надіслати на підпис` : t`Створити й надіслати на підпис`;
         }
@@ -653,7 +783,7 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
                     )}
 
                     <Card ref={fileCard} title={t`Файл`}>
-                        {existing && (
+                        {existing && !(composing && startSource.kind !== "file") && (
                             <div className={styles.file}>
                                 <span className={styles.fileIcon}>
                                     <Icon icon={FileText} />
@@ -668,17 +798,32 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
                                 </span>
                             </div>
                         )}
-                        <FileDrop
-                            icon={FileUp}
-                            accept={accept}
-                            title={existing ? t`Замінити файл` : (file?.name ?? t`Перетягніть файл або натисніть, щоб обрати`)}
-                            hint={
-                                file && !existing
-                                    ? formatFileSize(file.size)
-                                    : t`PDF, DOCX, XLSX, ODT та інші · до 25 МБ. Для PAdES оберіть PDF.`
-                            }
-                            onFiles={choose}
-                        />
+                        {existing && composing && startSource.kind !== "file" && !existing.awaitsFile && (
+                            <ComposedFile
+                                documentId={existing.id}
+                                file={existing.file}
+                                outdated={dirty}
+                                showAtOnce={showComposed}
+                            />
+                        )}
+                        <DocumentSourceField source={source} templates={offeredTemplates} checked={checked} onChange={setSource}>
+                            <FileDrop
+                                icon={FileUp}
+                                accept={accept}
+                                title={existing ? t`Замінити файл` : (file?.name ?? t`Перетягніть файл або натисніть, щоб обрати`)}
+                                hint={
+                                    file && !existing
+                                        ? formatFileSize(file.size)
+                                        : t`PDF, DOCX, XLSX, ODT та інші · до 25 МБ. Для PAdES оберіть PDF.`
+                                }
+                                onFiles={choose}
+                            />
+                        </DocumentSourceField>
+                        {existing && existing.signedBy.length > 0 && mayRemake && (
+                            <Alert tone="danger" icon={TriangleAlert} title={t`Підписи може бути анульовано`}>
+                                {t`Їх накладено на попередній файл. Якщо після Ваших змін файл стане іншим, підписи буде анульовано (вони лишаться в картці), а підписанти підписуватимуть новий файл.`}
+                            </Alert>
+                        )}
                         {existing && existing.signedBy.length > 0 && file && (
                             <Alert tone="danger" icon={TriangleAlert} title={t`Усі підписи буде анульовано`}>
                                 <Plural
@@ -893,18 +1038,38 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
 
                     <Card>
                         <div className={layout.stack}>
-                            <Button
-                                block
-                                icon={Send}
-                                busy={submitting === "submit"}
-                                disabled={busy || !canSubmit || packagingIssue !== null}
-                                onClick={(event) => {
-                                    setChecked(true);
-                                    void handleSubmit((values) => save(values, true))(event);
-                                }}
-                            >
-                                {sendText()}
-                            </Button>
+                            {composing && !composedNow ? (
+                                <>
+                                    <Button
+                                        block
+                                        icon={FileCog}
+                                        busy={submitting === "compose"}
+                                        disabled={busy || packagingIssue !== null}
+                                        onClick={(event) => {
+                                            setChecked(true);
+                                            void handleSubmit((values) => save(values, "compose"))(event);
+                                        }}
+                                    >
+                                        {t`Сформувати документ`}
+                                    </Button>
+                                    <p className={[layout.textSm, layout.muted].join(" ")}>
+                                        {t`Кабінет збереже чернетку й створить файл. Перегляньте його, а тоді надішліть документ.`}
+                                    </p>
+                                </>
+                            ) : (
+                                <Button
+                                    block
+                                    icon={Send}
+                                    busy={submitting === "submit"}
+                                    disabled={busy || !canSubmit || packagingIssue !== null}
+                                    onClick={(event) => {
+                                        setChecked(true);
+                                        void handleSubmit((values) => save(values, "submit"))(event);
+                                    }}
+                                >
+                                    {sendText()}
+                                </Button>
+                            )}
                             {!canSubmit && (
                                 <p
                                     className={[layout.textSm, layout.muted].join(" ")}
@@ -918,7 +1083,7 @@ function DocumentForm({ existing, units, mainUnitId, types, savedRoutes, startRo
                                 disabled={busy || packagingIssue !== null}
                                 onClick={(event) => {
                                     setChecked(true);
-                                    void handleSubmit((values) => save(values, false))(event);
+                                    void handleSubmit((values) => save(values, "draft"))(event);
                                 }}
                             >
                                 {existing ? t`Зберегти зміни` : t`Зберегти чернетку`}

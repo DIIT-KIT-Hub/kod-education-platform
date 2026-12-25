@@ -49,6 +49,11 @@ export function Content() {
                 Office, ODT, ODS, RTF and ZIP files.
             </Tip>
 
+            <p>
+                The cabinet can also make the file itself: <Ref to="documents-templates">from a template</Ref> or{" "}
+                <Ref to="documents-text">from a text you write</Ref>.
+            </p>
+
             <h2>Details</h2>
             <p>Required fields are marked with an asterisk.</p>
             <Table caption="Details of a document" columns={["Field", "What to enter"]}>
