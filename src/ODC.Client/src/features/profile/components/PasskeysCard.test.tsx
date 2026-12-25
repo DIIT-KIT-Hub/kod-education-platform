@@ -112,7 +112,9 @@ describe("PasskeysCard", () => {
 
         expect(await screen.findByText(text)).toBeInTheDocument();
         expect(added).toHaveLength(0);
-        expect(screen.getByRole("textbox", { name: "Код із застосунку-автентифікатора" })).toHaveValue("");
+        const code = screen.getByRole("textbox", { name: "Код із застосунку-автентифікатора" });
+        expect(code).toHaveValue("");
+        expect(code).toHaveFocus();
     });
 
     it("removes a passkey after a confirmation", async () => {

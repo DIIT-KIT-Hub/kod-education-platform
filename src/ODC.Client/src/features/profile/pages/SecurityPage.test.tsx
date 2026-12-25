@@ -230,6 +230,7 @@ describe("SecurityPage", () => {
 
         expect(await screen.findByText("Неправильний код.")).toBeInTheDocument();
         await waitFor(() => expect(input).toHaveValue(""));
+        expect(input).toHaveFocus();
     });
 
     it("signs out the other devices after confirmation", async () => {

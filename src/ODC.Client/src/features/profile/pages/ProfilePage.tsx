@@ -219,7 +219,11 @@ function TaxNumber({ profile }: ProfileCardProps) {
             toast(t`РНОКПП збережено`);
         } catch (failure) {
             if (failure instanceof ApiError && failure.code === "tax_number_taken") {
-                setError("taxNumber", { message: failure.detail || t`Цей РНОКПП уже вказано в іншому обліковому записі.` });
+                setError(
+                    "taxNumber",
+                    { message: failure.detail || t`Цей РНОКПП уже вказано в іншому обліковому записі.` },
+                    { shouldFocus: true },
+                );
                 return;
             }
 
@@ -327,7 +331,7 @@ function EmailConfirmation({ profile }: ProfileCardProps) {
             toast(t`Адресу підтверджено`);
         } catch (failure) {
             if (failure instanceof ApiError && failure.code === "email_code_invalid") {
-                setError("code", { message: failure.detail || t`Код неправильний.` });
+                setError("code", { message: failure.detail || t`Код неправильний.` }, { shouldFocus: true });
                 return;
             }
 
@@ -434,7 +438,7 @@ function Contacts({ profile }: ProfileCardProps) {
     async function save(values: z.infer<typeof schema>): Promise<void> {
         const { authenticatorCode, ...contacts } = values;
         if (emailChanged && authenticatorCode === "") {
-            setError("authenticatorCode", { message: t`Введіть код із застосунку-автентифікатора.` });
+            setError("authenticatorCode", { message: t`Введіть код із застосунку-автентифікатора.` }, { shouldFocus: true });
             return;
         }
 
@@ -454,7 +458,7 @@ function Contacts({ profile }: ProfileCardProps) {
             toast(t`Зміни збережено`);
         } catch (failure) {
             if (failure instanceof ApiError && failure.code === stepUpRequiredCode) {
-                setError("authenticatorCode", { message: failure.detail });
+                setError("authenticatorCode", { message: failure.detail }, { shouldFocus: true });
                 return;
             }
 

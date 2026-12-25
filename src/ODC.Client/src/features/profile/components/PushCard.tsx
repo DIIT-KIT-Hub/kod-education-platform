@@ -175,6 +175,8 @@ function DeviceRow({ device, isHere }: DeviceRowProps) {
         try {
             await (isHere ? turnPushOff(device.id) : pushApi.remove(device.id));
             toast(t`Сповіщення на пристрої вимкнено`);
+            // The pressed button goes with its row.
+            document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося вимкнути сповіщення. Спробуйте ще раз.`), { tone: "error" });
         } finally {
