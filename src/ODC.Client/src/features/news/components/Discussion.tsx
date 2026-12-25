@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CornerDownRight, MessageSquare, Minus, Pencil, Plus, Reply, RotateCw, Send, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { isGone } from "@/shared/api/loadErrors";
 import { useLocation } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { CommentSort, NewsCommentDto, NewsDiscussionDto, ReactionKind } from "@/shared/api/schema";
@@ -135,8 +136,8 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
         return <SkeletonList rows={6} lines={3} nested />;
     }
 
-    if (discussion.isError) {
-        // The reason is a toast (the query cache).
+    if (discussion.data === undefined || isGone(discussion.error)) {
+        // The reason is a toast (the query cache); a reload that failed keeps the comments already shown.
         return null;
     }
 

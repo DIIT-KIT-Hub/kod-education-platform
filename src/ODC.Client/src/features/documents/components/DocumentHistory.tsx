@@ -34,6 +34,7 @@ import {
     type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { isGone } from "@/shared/api/loadErrors";
 import type { DocumentHistoryEventDto, DocumentHistoryEventType } from "@/shared/api/schema";
 import { annulmentReasonNames } from "@/shared/i18n/display";
 import { formatAgo, formatDateTime, formatDay } from "@/shared/i18n/format";
@@ -99,8 +100,9 @@ export function DocumentHistory({ documentId }: { readonly documentId: string })
     const history = useQuery(documentHistoryQuery(documentId));
     const [whole, setWhole] = useState(false);
 
-    if (history.isError || history.data?.events.length === 0) {
-        // The reason of a failure is a toast (the query cache).
+    // The reason of a failure is a toast (the query cache); a reload that failed keeps the history already shown.
+    const lost = history.isError && (history.data === undefined || isGone(history.error));
+    if (lost || history.data?.events.length === 0) {
         return null;
     }
 

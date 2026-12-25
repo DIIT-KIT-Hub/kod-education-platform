@@ -2,6 +2,7 @@ import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Award, Download, Signature } from "lucide-react";
 import { Link } from "react-router";
+import { isGone } from "@/shared/api/loadErrors";
 import { apiUrl } from "@/shared/api/organization";
 import type { AnnexDto } from "@/shared/api/schema";
 import { numberLabel } from "@/shared/i18n/display";
@@ -24,18 +25,19 @@ export function DocumentAnnexes({ documentId }: { readonly documentId: string })
     const { t } = useLingui();
     const annexes = useQuery(annexesQuery(documentId));
 
-    // The reason of a failure is a toast (the query cache).
-    if (annexes.isError) {
+    // The reason of a failure is a toast (the query cache); a reload that failed keeps the annexes already shown.
+    const data = annexes.data;
+    if (annexes.isError && (data === undefined || isGone(annexes.error))) {
         return null;
     }
 
     return (
         <Card title={t`Додатки`} subtitle={t`Проходять маршрут разом із документом.`}>
-            {annexes.isPending ? (
+            {data === undefined ? (
                 <SkeletonList rows={2} />
             ) : (
                 <ol className={styles.list}>
-                    {annexes.data.map((annex) => (
+                    {data.map((annex) => (
                         <AnnexRow key={annex.id} annex={annex} />
                     ))}
                 </ol>

@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardList } from "lucide-react";
 import { useEffect, useState } from "react";
+import { isGone } from "@/shared/api/loadErrors";
 import { useLocation } from "react-router";
 import type { ResolutionDto } from "@/shared/api/schema";
 import { useCurrentUser } from "@/shared/session/session";
@@ -51,12 +52,13 @@ export function DocumentResolutions({ documentId }: { readonly documentId: strin
         );
     }
 
-    if (resolutions.isError || (resolutions.data.items.length === 0 && !resolutions.data.canCreate)) {
-        // The reason of a failure is a toast (the query cache).
+    // The reason of a failure is a toast (the query cache); a reload that failed keeps the resolutions already shown.
+    const data = resolutions.data;
+    if (data === undefined || isGone(resolutions.error) || (data.items.length === 0 && !data.canCreate)) {
         return null;
     }
 
-    const { items, canCreate } = resolutions.data;
+    const { items, canCreate } = data;
 
     /**
      * Opens the dialog of an action.

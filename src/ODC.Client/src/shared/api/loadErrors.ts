@@ -43,6 +43,17 @@ export function isRefusal(error: unknown): error is ApiError {
 }
 
 /**
+ * Tells whether the server says that an item is gone or out of reach now (403, 404, 410). Only such an answer takes away
+ * what a page already shows: after a reload that failed for another reason (no connection, a busy server, a limit) the
+ * loaded data stays, and the reason is a toast.
+ * @param error The error of a query.
+ * @returns True when nothing of the item may be shown any more.
+ */
+export function isGone(error: unknown): boolean {
+    return error instanceof ApiError && (error.status === 403 || error.status === 404 || error.status === 410);
+}
+
+/**
  * The text of a failed load: the server's own message when it sent one, else what went wrong in general.
  * @param error The error of a query.
  * @returns The translated text.

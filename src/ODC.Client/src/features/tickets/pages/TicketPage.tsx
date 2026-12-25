@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, LifeBuoy, Lock, UserCheck } from "lucide-react";
 import { useRef, useState } from "react";
 import { useParams } from "react-router";
-import { isRefusal } from "@/shared/api/loadErrors";
+import { isGone, isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { TicketCategory, TicketDetailsDto, TicketPriority, TicketStatus } from "@/shared/api/schema";
 import { ticketCategoryNames, ticketPriorityNames, ticketStatusNames } from "@/shared/i18n/display";
@@ -65,8 +65,9 @@ export function TicketPage() {
         return <SkeletonPage />;
     }
 
-    if (ticket.isError) {
-        // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
+    if (ticket.data === undefined || isGone(ticket.error)) {
+        // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast, and a
+        // reload that failed keeps the request already shown.
         return (
             <>
                 <PageHeader title={t`Звернення`} breadcrumbs={[{ text: t`Підтримка`, to: "/requests" }]} />
