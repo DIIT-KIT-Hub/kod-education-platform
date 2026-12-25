@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.Acquaintance.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Options;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -39,6 +40,16 @@ internal sealed partial class DeadlineReminderService(
             if (done)
             {
                 total += reminded;
+            }
+
+            // The rounds of acquaintance have a unit of work of their own: neither spoils the other.
+            var (roundsDone, rounds) = await scopes.TryRunAsync(
+                organization,
+                services => services.GetRequiredService<AcquaintanceReminders>().RunAsync(cancellationToken),
+                cancellationToken);
+            if (roundsDone)
+            {
+                total += rounds;
             }
         }
 

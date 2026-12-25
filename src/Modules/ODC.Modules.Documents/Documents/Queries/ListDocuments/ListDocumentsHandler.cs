@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Acquaintance.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -94,8 +96,25 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
             ? await textSearch.ReadSnippetsAsync(matches, terms, ids, cancellationToken)
             : new Dictionary<Guid, DocumentSnippetDto>();
 
+        // Read for the page's rows, like the tags: at most one round of a document, the earliest due first.
+        var rounds = await visibility.AwaitedRoundsOf(me)
+            .Where(r => ids.Contains(r.DocumentId))
+            .Join(all, static r => r.DocumentId, static d => d.Id, static (r, d) => new { r.DocumentId, r.Id, r.DueAt, r.RequiresSignature, d.File.Sha256 })
+            .ToListAsync(cancellationToken);
+        var acquaintance = rounds
+            .GroupBy(static r => r.DocumentId)
+            .Select(static g => g.OrderBy(static r => r.DueAt ?? DateTimeOffset.MaxValue).ThenBy(static r => r.Id).First())
+            .ToDictionary(static r => r.DocumentId, static r => new AwaitedAcquaintanceDto(r.Id, r.DueAt, r.RequiresSignature, r.Sha256));
+
         // The permissions are those of the request, known without a query: the rows are completed in memory.
-        return page with { Items = [.. page.Items.Select(d => d with { CanAct = MayAct(d.AwaitedRole), Tags = [.. tags[d.Id]], Snippet = snippets.GetValueOrDefault(d.Id) })] };
+        var items = page.Items.Select(d => d with
+        {
+            CanAct = MayAct(d.AwaitedRole),
+            Tags = [.. tags[d.Id]],
+            Snippet = snippets.GetValueOrDefault(d.Id),
+            Acquaintance = acquaintance.GetValueOrDefault(d.Id),
+        });
+        return page with { Items = [.. items] };
     }
 
     /// <summary>

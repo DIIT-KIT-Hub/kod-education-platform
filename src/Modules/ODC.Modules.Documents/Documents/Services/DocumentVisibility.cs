@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Acquaintance.Domain;
+using ODC.Modules.Documents.Acquaintance.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -109,13 +111,18 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
 
         var sent = SentRoutes(db).Where(s => s.UserId == userId).Select(static s => s.DocumentId);
         var stoodIn = SubstituteSteps(userId).Select(static s => s.DocumentId);
+
+        // A round of acquaintance opens its document to the people it asks, with the annexes read together with it.
+        var acquainted = AcquaintedEntries(userId).Select(static e => e.DocumentId);
         if (scope.Count > 0)
         {
             var units = scope.ToList();
-            return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id) || units.Contains(d.OrganizationUnitId));
+            return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id) || units.Contains(d.OrganizationUnitId)
+                || acquainted.Contains(d.Id) || (d.PackageId != null && acquainted.Contains(d.PackageId.Value)));
         }
 
-        return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id));
+        return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id)
+            || acquainted.Contains(d.Id) || (d.PackageId != null && acquainted.Contains(d.PackageId.Value)));
     }
 
     /// <summary>
@@ -146,6 +153,29 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
 
         var absent = ActiveAbsences.On(db, DeadlineRules.DayOf(timeProvider.GetUtcNow())).Where(a => a.SubstituteId == userId).Select(static a => a.MemberId);
         return steps.Where(s => s.UserId == userId || absent.Contains(s.UserId));
+    }
+
+    /// <summary>
+    /// The places of the current user in rounds of acquaintance that open a document to them
+    /// (<see cref="AcquaintanceGround.EntriesOpening"/>); none for a guest, whom no round names.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <returns>The places.</returns>
+    public IQueryable<AcquaintanceEntry> AcquaintedEntries(Guid userId)
+    {
+        var entries = AcquaintanceGround.EntriesOpening(db, userId);
+        return IsGuest ? entries.Where(static _ => false) : entries;
+    }
+
+    /// <summary>
+    /// The open rounds of acquaintance that wait for the current user; none for a guest.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <returns>The rounds.</returns>
+    public IQueryable<AcquaintanceRound> AwaitedRoundsOf(Guid userId)
+    {
+        var rounds = AcquaintanceGround.RoundsAwaiting(db, userId);
+        return IsGuest ? rounds.Where(static _ => false) : rounds;
     }
 
     /// <summary>
