@@ -58,6 +58,7 @@ function makeProfile(overrides: Partial<Schemas["ProfileDto"]> = {}): Schemas["P
  */
 function renderProfile(profile: Schemas["ProfileDto"] = makeProfile(), user = makeUser()) {
     mockApi("get", "/api/v1/profile", profile);
+    mockApi("get", "/api/v1/members/{memberId}/absences", { absences: [], standsInFor: [] });
     return renderPage(<ProfilePage />, { path: "/profile", user });
 }
 
