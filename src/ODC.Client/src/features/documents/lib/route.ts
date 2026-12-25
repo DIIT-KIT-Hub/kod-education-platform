@@ -5,6 +5,7 @@ import type {
     RouteParticipantInputDto,
     RouteStageEditDto,
     RouteStageInputDto,
+    StageConditionDto,
     UserLookupItemDto,
 } from "@/shared/api/schema";
 
@@ -36,6 +37,8 @@ export interface RouteMember {
     readonly role: ParticipantRole;
     /** The deadline of their stage in calendar days, if it has one: everybody of a stage carries the same. */
     readonly daysLimit?: number | undefined;
+    /** The conditions of their stage, if it has any: everybody of a stage carries the same. */
+    readonly conditions?: readonly StageConditionDto[] | undefined;
 }
 
 /** The people who act at the same time. */
@@ -122,6 +125,66 @@ export function limitStage(stages: RouteStages, index: number, daysLimit: number
 }
 
 /**
+ * The conditions of a stage: a document that does not meet them all is sent without it.
+ * @param stage The stage.
+ * @returns The conditions; none for a stage that is always on the route.
+ */
+export function conditionsOf(stage: RouteStage | undefined): readonly StageConditionDto[] {
+    return stage?.[0]?.conditions ?? [];
+}
+
+/**
+ * Gives a stage other conditions, or takes them away.
+ * @param stages The stages.
+ * @param index The stage.
+ * @param conditions The conditions; none make the stage a usual one.
+ * @returns The changed stages.
+ */
+export function conditionStage(stages: RouteStages, index: number, conditions: readonly StageConditionDto[]): RouteStages {
+    const next = conditions.length > 0 ? conditions : undefined;
+    return stages.map((stage, place) => (place === index ? stage.map((member) => ({ ...member, conditions: next })) : stage));
+}
+
+/**
+ * Whether a route has a stage with a condition.
+ * @param stages The stages.
+ * @returns True with one at least.
+ */
+export function hasConditions(stages: RouteStages): boolean {
+    return stages.some((stage) => conditionsOf(stage).length > 0);
+}
+
+/**
+ * A route whose every stage is always there: only a base route keeps conditions.
+ * @param stages The stages.
+ * @returns The stages without conditions.
+ */
+export function withoutConditions(stages: RouteStages): RouteStages {
+    return stages.map((stage) => stage.map((member) => ({ ...member, conditions: undefined })));
+}
+
+/**
+ * Whether two stages have the same conditions, as the server compares them.
+ * @param one The conditions of a stage.
+ * @param other Those of another one.
+ * @returns True for equal ones.
+ */
+function sameConditions(one: readonly StageConditionDto[], other: readonly StageConditionDto[]): boolean {
+    return (
+        one.length === other.length &&
+        one.every((condition, index) => {
+            const twin = other[index];
+            return (
+                condition.field === twin?.field &&
+                condition.operator === twin.operator &&
+                condition.values.length === twin.values.length &&
+                condition.values.every((value, place) => value === twin.values[place])
+            );
+        })
+    );
+}
+
+/**
  * The route of a document as the form keeps it.
  * @param stages The stages the server sent.
  * @returns The stages.
@@ -129,16 +192,19 @@ export function limitStage(stages: RouteStages, index: number, daysLimit: number
 export function stagesOfDocument(stages: readonly RouteStageEditDto[]): RouteStages {
     return stages.map((stage) =>
         stage.participants.flatMap(({ person, addressee, invitee, role }): RouteMember[] => {
-            const daysLimit = stage.daysLimit ?? undefined;
+            const ofStage = {
+                daysLimit: stage.daysLimit ?? undefined,
+                conditions: stage.conditions.length > 0 ? stage.conditions : undefined,
+            };
             if (invitee) {
-                return [{ ...invitedMember(invitee, invitee.id), daysLimit }];
+                return [{ ...invitedMember(invitee, invitee.id), ...ofStage }];
             }
 
             if (addressee) {
-                return [{ ...addresseeMember(addressee, role), daysLimit }];
+                return [{ ...addresseeMember(addressee, role), ...ofStage }];
             }
 
-            return person ? [{ person, role, daysLimit }] : [];
+            return person ? [{ person, role, ...ofStage }] : [];
         }),
     );
 }
@@ -170,7 +236,14 @@ function participantBody({ person, addressee, invitee, role }: RouteMember): Rou
  * @returns The stages to send.
  */
 export function stagesBody(stages: RouteStages): RouteStageInputDto[] {
-    return stages.map((stage) => ({ participants: stage.map(participantBody), daysLimit: limitOf(stage) }));
+    return stages.map((stage) => {
+        const conditions = conditionsOf(stage).map(({ field, operator, values }) => ({ field, operator, values: [...values] }));
+        return {
+            participants: stage.map(participantBody),
+            daysLimit: limitOf(stage),
+            ...(conditions.length > 0 ? { conditions } : {}),
+        };
+    });
 }
 
 /**
@@ -183,7 +256,7 @@ export function membersOf(stages: RouteStages): RouteMember[] {
 }
 
 /**
- * Whether two routes ask the same of the same people in the same stages with the same deadlines.
+ * Whether two routes ask the same of the same people in the same stages with the same deadlines and conditions.
  * @param one A route.
  * @param other Another one.
  * @returns True for equal routes.
@@ -196,6 +269,7 @@ export function sameStages(one: RouteStages, other: RouteStages): boolean {
             return (
                 stage.length === twin.length &&
                 limitOf(stage) === limitOf(twin) &&
+                sameConditions(conditionsOf(stage), conditionsOf(twin)) &&
                 stage.every((member, place) => member.person.id === twin[place]?.person.id && member.role === twin[place]?.role)
             );
         })
@@ -259,7 +333,16 @@ export function hasExtraSeal(stage: RouteStage): boolean {
 }
 
 /**
- * Adds a person to a stage, whose deadline becomes theirs.
+ * What everybody of a stage carries alike.
+ * @param stage The stage; none for a new one.
+ * @returns The deadline and the conditions.
+ */
+function sharedBy(stage: RouteStage | undefined): Pick<RouteMember, "daysLimit" | "conditions"> {
+    return { daysLimit: limitOf(stage), conditions: stage?.[0]?.conditions };
+}
+
+/**
+ * Adds a person to a stage, whose deadline and conditions become theirs.
  * @param stages The stages.
  * @param member The person and their role.
  * @param stage The index of the stage; one that does not exist adds a new last stage.
@@ -267,7 +350,7 @@ export function hasExtraSeal(stage: RouteStage): boolean {
  */
 export function addMember(stages: RouteStages, member: RouteMember, stage: number): RouteStages {
     return stage < stages.length
-        ? stages.map((item, index) => (index === stage ? [...item, { ...member, daysLimit: limitOf(item) }] : item))
+        ? stages.map((item, index) => (index === stage ? [...item, { ...member, ...sharedBy(item) }] : item))
         : [...stages, [member]];
 }
 
@@ -306,7 +389,8 @@ export function canMoveMember(stages: RouteStages, stage: number, offset: -1 | 1
 }
 
 /**
- * Moves a person to the neighbouring stage, whose deadline becomes theirs, or to a new one beyond the end of the route.
+ * Moves a person to the neighbouring stage, whose deadline and conditions become theirs, or to a new one beyond the end of the
+ * route.
  * @param stages The stages.
  * @param id The person.
  * @param offset -1 for the stage before, 1 for the next one.
@@ -321,7 +405,7 @@ export function moveMember(stages: RouteStages, id: string, offset: -1 | 1): Rou
 
     const rest = stages.map((stage) => stage.filter((item) => item !== member));
     const target = from + offset;
-    const moved = { ...member, daysLimit: limitOf(stages[target]) };
+    const moved = { ...member, ...sharedBy(stages[target]) };
     if (target < 0) {
         rest.unshift([moved]);
     } else {

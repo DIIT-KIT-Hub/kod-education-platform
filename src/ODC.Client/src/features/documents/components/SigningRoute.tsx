@@ -17,9 +17,11 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Timeline, TimelineItem, type TimelineState } from "@/shared/ui/Timeline";
 import { isBlocking } from "@/features/documents/lib/route";
+import { describeConditions } from "@/features/documents/lib/stageConditions";
 import { ActedFor } from "./ActedFor";
 import { ExternalInvitation } from "./ExternalInvitation";
 import { StageAddressees } from "./StageAddressees";
+import { SkippedStages } from "./SkippedStages";
 import { StageDeadline, WaitingDays } from "./StageDeadline";
 import styles from "./SigningRoute.module.css";
 
@@ -284,6 +286,7 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
                 <ol className={styles.stages}>
                     {byStage(document.stages, shown.items, !term, shown.page === 1).map(({ stage, steps: people }) => {
                         const number = stage.number;
+                        const rules = describeConditions(stage.conditions, t);
                         return (
                             <li
                                 key={number}
@@ -299,6 +302,7 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
                                         {stageBadge(stage)}
                                     </div>
                                 )}
+                                {rules && <p className={[layout.textSm, layout.muted].join(" ")}>{t`Етап з умовою: ${rules}`}</p>}
                                 <StageDeadline document={document} stage={stage} />
                                 <StageAddressees stage={stage} />
                                 <Timeline unordered>
@@ -348,6 +352,7 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
                     })}
                 </ol>
             )}
+            <SkippedStages stages={document.skippedStages} />
             <Pager
                 page={shown.page}
                 pageSize={pageSize}

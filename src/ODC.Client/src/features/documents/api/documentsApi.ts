@@ -4,7 +4,7 @@ import { dashboardQuery } from "@/shared/api/dashboard";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
 import type { DocumentFieldInputDto, DocumentOrigin, DocumentScope, DocumentStatus, ParticipantRole, SignatureProfileDto } from "@/shared/api/schema";
-import { stagesBody, withoutInvited, type RouteStages } from "@/features/documents/lib/route";
+import { stagesBody, withoutConditions, withoutInvited, type RouteStages } from "@/features/documents/lib/route";
 import type { RouteDraft } from "@/features/documents/lib/savedRoutes";
 
 /**
@@ -198,6 +198,7 @@ export interface SavedRouteForm extends RouteDraft {
  * @returns The body.
  */
 function savedRouteBody(form: SavedRouteForm) {
+    const stages = withoutInvited(form.stages);
     return {
         name: form.name,
         isShared: form.isShared,
@@ -205,7 +206,8 @@ function savedRouteBody(form: SavedRouteForm) {
         signaturePackaging: form.signature?.packaging ?? null,
         signatureLevel: form.signature?.level ?? null,
         signatureInternational: form.signature?.international ?? false,
-        stages: stagesBody(withoutInvited(form.stages)),
+        stages: stagesBody(form.isShared ? stages : withoutConditions(stages)),
+        ...(form.isShared && form.forTypeId ? { forTypeId: form.forTypeId } : {}),
     };
 }
 

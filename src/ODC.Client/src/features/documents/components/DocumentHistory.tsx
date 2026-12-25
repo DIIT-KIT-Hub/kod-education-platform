@@ -25,6 +25,7 @@ import {
     ScrollText,
     Send,
     Signature,
+    SkipForward,
     ThumbsUp,
     Undo2,
     UserCog,
@@ -79,6 +80,7 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     ResolutionAssigneesChanged: { title: msg({ message: "Виконавців доручення змінено", context: "document-history" }), icon: UserCog },
     Registered: { title: msg({ message: "Зареєстровано в журналі", context: "document-history" }), icon: BookMarked },
     ContractTermsChanged: { title: msg({ message: "Умови договору змінено", context: "document-history" }), icon: ScrollText },
+    StageSkipped: { title: msg({ message: "Етап пропущено", context: "document-history" }), icon: SkipForward },
     ContractClosed: { title: msg({ message: "Договір завершено або розірвано", context: "document-history" }), icon: FileCheck2 },
 };
 
@@ -115,7 +117,10 @@ export function DocumentHistory({ documentId }: { readonly documentId: string })
             {count > 0 && (
                 <Timeline>
                     {shown.map((event, index) => (
-                        <HistoryItem key={`${event.type}-${event.moment}-${event.actor?.id ?? index}`} event={event} />
+                        <HistoryItem
+                            key={`${event.type}-${event.moment}-${event.actor?.id ?? index}-${event.signaturesCount ?? 0}`}
+                            event={event}
+                        />
                     ))}
                 </Timeline>
             )}
@@ -139,7 +144,8 @@ export function DocumentHistory({ documentId }: { readonly documentId: string })
 function HistoryItem({ event }: { readonly event: DocumentHistoryEventDto }) {
     const { t } = useLingui();
     const { title, icon } = events[event.type];
-    const annulled = event.signaturesCount;
+    // How many signatures were annulled; of a skipped stage its number.
+    const count = event.signaturesCount;
     const reason = event.reason ? t(annulmentReasonNames[event.reason]) : event.note;
     const day = event.dueAt ? formatDay(event.dueAt) : null;
     const { actor, onBehalfOf, replacedBy } = event;
@@ -147,7 +153,7 @@ function HistoryItem({ event }: { readonly event: DocumentHistoryEventDto }) {
     return (
         <TimelineItem state={event.type === "Refused" ? "failed" : "done"} marker={<Icon icon={icon} size="sm" />}>
             <div className={layout.stackSm}>
-                <span className={layout.strong}>{annulled ? `${t(title)}: ${annulled}` : t(title)}</span>
+                <span className={layout.strong}>{count ? `${t(title)}: ${count}` : t(title)}</span>
                 {day && <span className={layout.textSm}>{t`Новий строк: до ${day}`}</span>}
                 {reason && <span className={layout.textSm}>{t`Причина: ${reason}`}</span>}
                 {onBehalfOf && replacedBy && <span className={layout.textSm}>{t`Замість ${onBehalfOf}: ${replacedBy}`}</span>}

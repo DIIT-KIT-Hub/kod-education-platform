@@ -1,0 +1,31 @@
+/* What did not happen stands back: a dashed frame and the muted colour. */
+.skipped {
+    padding: var(--ds-space-4);
+    border: 1.5px dashed var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    color: var(--ds-color-text-muted);
+}
+
+.title {
+    margin: 0 0 var(--ds-space-2);
+    font-size: var(--ds-fs-sm);
+    font-weight: 750;
+}
+
+.stages {
+    display: grid;
+    gap: var(--ds-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stages li {
+    display: grid;
+    gap: 0.1rem;
+    overflow-wrap: anywhere;
+}
+
+.people {
+    font-weight: 600;
+}
