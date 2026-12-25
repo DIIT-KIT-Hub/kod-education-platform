@@ -1050,6 +1050,17 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     private static bool IsNational(X509Certificate2 certificate) => certificate.PublicKey.Oid.Value?.StartsWith(Dstu4145KeyPrefix, StringComparison.Ordinal) == true;
 
     /// <summary>
+    /// Whether anything of the signature needs a national algorithm: its key, its digest, or the digest it names its certificate by.
+    /// </summary>
+    /// <param name="found">The signature found.</param>
+    /// <returns>Whether software that knows only ECDSA, RSA and SHA-2 could not verify it.</returns>
+    private static bool UsesNational(Found found)
+        => IsNational(found.Certificate)
+            || found.Xml?.Signature.IsNational == true
+            || SignatureAlgorithms.IsNational(found.Signature?.DigestAlgorithm)
+            || found.Signature?.Named is not null;
+
+    /// <summary>
     /// The refusal of what the provider's library said.
     /// </summary>
     /// <param name="result">What the library said.</param>
@@ -1281,6 +1292,11 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         // The library verifies a container of the national algorithms whole, so whatever any signature file of it carries counts
         // (review R3-C02).
         var certificate = found.Certificate;
+        if (evidence.International && UsesNational(found))
+        {
+            return Refused("signature_algorithm_international", Texts.T("Цей документ підписують для отримувачів у ЄС, а підпис використовує національний алгоритм (ДСТУ або ГОСТ), якого європейські програми не читають. Підпишіть ключем ECDSA або RSA: його видають українські надавачі електронних довірчих послуг."));
+        }
+
         if ((CheckCarried(found.Carried) ?? (IsNational(certificate) ? CheckCarried(found.ContainerCarried) : null)) is { } foreign)
         {
             return foreign;

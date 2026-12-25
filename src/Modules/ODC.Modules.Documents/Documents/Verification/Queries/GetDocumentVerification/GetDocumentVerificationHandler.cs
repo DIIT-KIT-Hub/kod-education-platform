@@ -58,7 +58,8 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
             document.AnnulledSignatures.OrderByDescending(static s => s.AnnulledAt).ThenBy(static s => s.SignedAt).Select(Describe).ToList(),
             time.GetUtcNow(),
             await ListAnnexesAsync(document, cancellationToken),
-            await FindMainNumberAsync(document, cancellationToken));
+            await FindMainNumberAsync(document, cancellationToken),
+            sent?.SignatureInternational ?? document.SignatureInternational);
     }
 
     /// <summary>

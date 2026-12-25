@@ -62,6 +62,21 @@ public sealed class DocumentPackageTests(PostgresDatabase database) : DocumentCa
     }
 
     [Fact]
+    public async Task An_annex_of_a_document_for_the_EU_goes_there_too()
+    {
+        var main = (await Author().SendAsync(Create([World.SignerA]) with { Signature = new SignatureChoiceDto(null, null, null, true) })).Ok();
+        (await Author().SendAsync(new AddAnnexCommand(main, Upload("a.pdf")))).Ok();
+        (await Author().SendAsync(new AddAnnexCommand(main, Upload("b.docx", "PK\u0003\u0004docx")))).Ok();
+
+        Assert.Equal(
+            [
+                new SignatureProfileDto(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LT", International: true),
+                new SignatureProfileDto(SignatureFormat.AsicE, SignaturePackaging.Enveloped, "B-LT", International: true),
+            ],
+            (await AnnexesAsync(World.AuthorA, main)).Select(static a => a.Signature));
+    }
+
+    [Fact]
     public async Task Annexes_are_renamed_reordered_and_removed_and_their_numbers_stay()
     {
         var main = await RegisterAsync(submit: false);

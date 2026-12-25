@@ -74,6 +74,25 @@ public sealed class SavedRouteDomainTests
         => Assert.Throws<DomainException>(() => Route().SetSignature(format, null, level));
 
     /// <summary>
+    /// A route for recipients in the EU names its format, by the rules of a document; one left to the file is no longer such.
+    /// </summary>
+    [Fact]
+    public void ARouteForTheEuNamesItsFormat()
+    {
+        var route = Route();
+
+        Assert.Throws<DomainException>(() => route.SetSignature(null, null, null, international: true));
+        Assert.Throws<DomainException>(() => route.SetSignature(SignatureFormat.CAdES, null, null, international: true));
+        Assert.Throws<DomainException>(() => route.SetSignature(SignatureFormat.PAdES, null, "B-T", international: true));
+
+        route.SetSignature(SignatureFormat.PAdES, null, null, international: true);
+        Assert.Equal((SignatureFormat.PAdES, "B-LT", true), (route.SignatureFormat, route.SignatureLevel, route.SignatureInternational));
+
+        route.SetSignature(null, null, null);
+        Assert.False(route.SignatureInternational);
+    }
+
+    /// <summary>
     /// Sharing keeps who shared the route; taking it back gives it to whoever did that.
     /// </summary>
     [Fact]

@@ -1,0 +1,5 @@
+{
+  "Для отримувачів у ЄС оберіть формат PAdES (лише для PDF) або ASiC-E з підписом XAdES і рівень B-LT чи B-LTA.": "For recipients in the EU, choose PAdES (PDF only) or ASiC-E with a XAdES signature, at level B-LT or B-LTA.",
+  "Поки Ви підписували, автор змінив вимоги до підпису. Підпишіть ще раз.": "The author changed what the signature must be while you were signing. Sign again.",
+  "Цей документ підписують для отримувачів у ЄС, а підпис використовує національний алгоритм (ДСТУ або ГОСТ), якого європейські програми не читають. Підпишіть ключем ECDSA або RSA: його видають українські надавачі електронних довірчих послуг.": "This document is signed for recipients in the EU, but the signature uses a national algorithm (DSTU or GOST) that European software cannot read. Sign with an ECDSA or RSA key: Ukrainian trust service providers issue them."
+}

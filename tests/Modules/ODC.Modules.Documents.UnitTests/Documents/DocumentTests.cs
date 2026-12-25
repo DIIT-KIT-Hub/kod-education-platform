@@ -378,6 +378,61 @@ public sealed class DocumentTests
         Assert.Equal((SignatureFormat.CAdES, SignaturePackaging.Detached, "BES"), (document.SignatureFormat, document.SignaturePackaging, document.SignatureLevel));
     }
 
+    [Theory]
+    [InlineData(SignatureFormat.CAdES, "XL-CSK")]
+    [InlineData(SignatureFormat.AsicE, "XL")]
+    [InlineData(SignatureFormat.AsicE, "B-T")]
+    [InlineData(SignatureFormat.PAdES, "B-B")]
+    public void A_document_for_the_EU_takes_only_what_can_be_validated_there(SignatureFormat format, string level)
+    {
+        var document = new Document("2026/000003", "Договір", null, BuiltInDocumentTypes.Order, Author, Guid.CreateVersion7(), PdfFile());
+
+        Assert.Throws<DomainException>(() => document.SetSignatureProfile(format, SignaturePackaging.Enveloped, level, international: true));
+        Assert.False(document.SignatureInternational);
+        document.SetSignatureProfile(format, SignaturePackaging.Enveloped, level);
+    }
+
+    [Fact]
+    public void A_document_for_the_EU_gets_a_format_and_a_level_that_suit_it()
+    {
+        var document = new Document("2026/000004", "Договір", null, BuiltInDocumentTypes.Order, Author, Guid.CreateVersion7(), PdfFile());
+        document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Detached, "T");
+
+        document.ChooseSignature(null, null, null, international: true);
+        Assert.Equal((SignatureFormat.PAdES, "B-LT", true), (document.SignatureFormat, document.SignatureLevel, document.SignatureInternational));
+
+        // What the author chose stays, the flag too; a file that is no PDF any more goes into a container.
+        document.ChooseSignature(null, null, "B-LTA");
+        Assert.Equal((SignatureFormat.PAdES, "B-LTA", true), (document.SignatureFormat, document.SignatureLevel, document.SignatureInternational));
+        document.ReplaceFile(DocumentFile(), Author, Now);
+        document.ChooseSignature(null, null, null);
+        Assert.Equal((SignatureFormat.AsicE, "B-LTA", true), (document.SignatureFormat, document.SignatureLevel, document.SignatureInternational));
+
+        document.ChooseSignature(null, null, null, international: false);
+        Assert.Equal((SignatureFormat.AsicE, "B-LTA", false), (document.SignatureFormat, document.SignatureLevel, document.SignatureInternational));
+    }
+
+    [Fact]
+    public void Signatures_made_before_the_choice_of_the_EU_are_removed()
+    {
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
+        document.SetSignatureProfile(SignatureFormat.AsicE, SignaturePackaging.Enveloped, "B-LT");
+        document.Submit(Now);
+        Sign(document, First, SignatureFormat.AsicE);
+        document.Reject(Second, "Для партнера в ЄС", Now);
+
+        // Nobody asked the key of the first signer for an algorithm that can be read abroad.
+        Assert.Single(document.SetSignatureProfile(SignatureFormat.AsicE, SignaturePackaging.Enveloped, "B-LT", international: true));
+        Assert.Empty(document.Signatures);
+
+        document.Submit(Now);
+        Sign(document, First, SignatureFormat.AsicE);
+        document.Reject(Second, "Інший рівень", Now);
+        Assert.Empty(document.SetSignatureProfile(SignatureFormat.AsicE, SignaturePackaging.Enveloped, "B-LTA", international: true));
+        Assert.Empty(document.SetSignatureProfile(SignatureFormat.AsicE, SignaturePackaging.Enveloped, "B-LTA"));
+        Assert.Single(document.Signatures);
+    }
+
     [Fact]
     public void Signing_turn_keeps_parallel_signers_in_order()
     {

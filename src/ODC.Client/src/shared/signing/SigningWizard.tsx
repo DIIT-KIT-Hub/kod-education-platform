@@ -47,6 +47,7 @@ import {
     type SignPackaging,
     type SignResult,
 } from "./client";
+import { internationalCertificate } from "./certificates";
 import {
     algorithms,
     asLevel,
@@ -69,6 +70,7 @@ import {
     signatureName,
     type FixedParameters,
 } from "./formats";
+import { InternationalKeyAlert } from "./InternationalKeyAlert";
 import { KeyPanel, OwnerCard } from "./KeyPanel";
 import { isCumulative } from "./previousVersion";
 import { AlgorithmField, SignatureChoice } from "./SignatureChoice";
@@ -266,6 +268,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                   format: session.profile.format,
                   packaging: session.profile.packaging,
                   level: asLevel(session.profile.format, session.profile.level),
+                  international: Boolean(session.profile.international),
               }
             : null;
     const available = availableFormats(names, fixed);
@@ -292,7 +295,11 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
           : null;
     const summaryLevel = levelName(chosenFormat, chosenLevel);
     const algorithmTitle = algorithms.find((item) => item.id === algorithm)?.title;
-    const summaryAlgorithm = algorithmTitle ? t(algorithmTitle) : algorithm;
+    const international = fixed?.international === true;
+    const summaryAlgorithm = international ? t`ECDSA або RSA` : algorithmTitle ? t(algorithmTitle) : algorithm;
+    // A document for recipients in the EU is refused here, before anything is signed, when the key has only a national algorithm.
+    const abroad = owner && international ? internationalCertificate(owner) : null;
+    const keyUnsuitable = owner !== null && international && abroad === null;
 
     // A copy in the cabinet only when the user asks for it: the limits are read then, and nothing is uploaded that the
     // server would refuse for its format or size.
@@ -699,7 +706,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
      */
     async function signData(): Promise<void> {
         // Every precondition is checked again here instead of trusting the state of the buttons.
-        if (!owner || files.length === 0 || !ready) {
+        if (!owner || files.length === 0 || !ready || keyUnsuitable) {
             toast(t`Не всі кроки завершено.`, { tone: "warning" });
             return;
         }
@@ -799,7 +806,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             }
 
             await client.init();
-            signed = await client.sign(chosenFormat, chosenPackaging, chosenLevel, algorithm, payload, base);
+            signed = await client.sign(chosenFormat, chosenPackaging, chosenLevel, algorithm, payload, base, international);
 
             // The private key is released before anything is uploaded: a slow or failed upload never keeps it in memory.
             // Its owner's card stays until the result takes its place: the empty key form would look like a failure.
@@ -858,7 +865,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         }
 
         setReport(await verifySigned(client, signed, fileName, dataFiles, beside));
-        setOwnSerial(owner.serial);
+        setOwnSerial(abroad?.serial ?? owner.serial);
         setOwner(null);
         setKeyRound((value) => value + 1);
         if (target.kind === "document") {
@@ -1121,19 +1128,23 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         <div className={layout.stack}>
             {dataStep}
             {(ready || owner !== null) && keyForm}
+            {keyUnsuitable && <InternationalKeyAlert />}
             {fixed && ready && (
                 <Disclosure
                     icon={SlidersHorizontal}
                     title={t`Параметри підпису`}
                     hint={`${signatureName(fixed.format, fixed.level)} · ${summaryAlgorithm}`}
                 >
-                    <DescriptionList items={signatureItems} />
+                    <DescriptionList items={international ? [[t`Профіль`, t`для ЄС`], ...signatureItems] : signatureItems} />
                     <p className={[layout.textSm, layout.muted].join(" ")}>
-                        {isCumulative(fixed.format)
-                            ? t`Параметри підпису задав автор маршруту: підписи всіх підписантів збираються в одному файлі. Алгоритм підпису оберіть самі.`
-                            : t`Параметри підпису задав автор маршруту: кожен підписант підписує документ окремим файлом підпису. Алгоритм підпису оберіть самі.`}
+                        {international &&
+                            t`Параметри підпису задав автор маршруту. Документ призначено для отримувачів у ЄС, тому його підписують лише ключем ECDSA або RSA.`}
+                        {!international &&
+                            (isCumulative(fixed.format)
+                                ? t`Параметри підпису задав автор маршруту: підписи всіх підписантів збираються в одному файлі. Алгоритм підпису оберіть самі.`
+                                : t`Параметри підпису задав автор маршруту: кожен підписант підписує документ окремим файлом підпису. Алгоритм підпису оберіть самі.`)}
                     </p>
-                    <AlgorithmField value={algorithm} onChange={setAlgorithm} />
+                    {!international && <AlgorithmField value={algorithm} onChange={setAlgorithm} />}
                 </Disclosure>
             )}
         </div>
@@ -1157,7 +1168,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                                   title: t`Ключ і підпис`,
                                   description: keyDescription,
                                   content: documentStep,
-                                  complete: ready && files.length > 0 && owner !== null,
+                                  complete: ready && files.length > 0 && owner !== null && !keyUnsuitable,
                               },
                           ]
                         : [

@@ -172,6 +172,12 @@ public sealed partial class Document : AuditableEntity
     public string SignatureLevel { get; private set; } = SignatureChain.DefaultLevelOf(SignatureFormat.CAdES);
 
     /// <summary>
+    /// Gets a value indicating whether the document goes to recipients in the EU: every signature of the route is then made with an
+    /// ECDSA or RSA key and SHA-2, in a format and at a level of <see cref="SignatureChain.IsInternational"/>.
+    /// </summary>
+    public bool SignatureInternational { get; private set; }
+
+    /// <summary>
     /// Gets the author's user identifier.
     /// </summary>
     public Guid AuthorId { get; private set; }
@@ -408,18 +414,21 @@ public sealed partial class Document : AuditableEntity
     /// <summary>
     /// Takes the author's choice of the route's signature for a corrected document: what the choice leaves out stays
     /// as it is, except PAdES, which a file that is no longer a PDF cannot keep (it gets the default format), and a kept
-    /// level the new format does not have (it gets that format's default).
+    /// level the new format does not have (it gets that format's default). A route for recipients in the EU keeps only what
+    /// suits it (<see cref="SignatureChain.IsInternational"/>).
     /// </summary>
     /// <param name="format">The signature format, or <see langword="null"/> to keep it.</param>
     /// <param name="packaging">The packaging, or <see langword="null"/> to keep it.</param>
     /// <param name="level">The signature level, or <see langword="null"/> to keep it.</param>
+    /// <param name="international">Whether the document goes to recipients in the EU, or <see langword="null"/> to keep that.</param>
     /// <returns>The removed signatures (see <see cref="SetSignatureProfile"/>).</returns>
-    public IReadOnlyList<DocumentSignature> ChooseSignature(SignatureFormat? format, SignaturePackaging? packaging, string? level)
+    public IReadOnlyList<DocumentSignature> ChooseSignature(SignatureFormat? format, SignaturePackaging? packaging, string? level, bool? international = null)
     {
-        var kept = SignatureFormat == SignatureFormat.PAdES && !File.IsPdf ? SignatureChain.DefaultFormat(File.IsPdf) : SignatureFormat;
-        var chosen = format ?? kept;
-        var keptLevel = SignatureChain.IsLevelOf(chosen, SignatureLevel) ? SignatureLevel : SignatureChain.DefaultLevelOf(chosen);
-        return SetSignatureProfile(chosen, packaging ?? SignaturePackaging, level ?? keptLevel);
+        var abroad = international ?? SignatureInternational;
+        var suits = (SignatureFormat != SignatureFormat.PAdES || File.IsPdf) && (!abroad || SignatureFormat is SignatureFormat.PAdES or SignatureFormat.AsicE);
+        var chosen = format ?? (suits ? SignatureFormat : SignatureChain.DefaultFormat(File.IsPdf, abroad));
+        var keepsLevel = SignatureChain.IsLevelOf(chosen, SignatureLevel) && (!abroad || SignatureChain.IsInternational(chosen, SignatureLevel));
+        return SetSignatureProfile(chosen, packaging ?? SignaturePackaging, level ?? (keepsLevel ? SignatureLevel : SignatureChain.DefaultLevelOf(chosen)), abroad);
     }
 
     /// <summary>
@@ -427,13 +436,15 @@ public sealed partial class Document : AuditableEntity
     /// may be chosen, so the route ends with one file that holds the document with every signature (XAdES and ASiC-S
     /// stay only where an earlier version chose them). Signatures of another format or packaging, or of another kind inside an ASiC
     /// container, cannot be continued: the whole chain is removed (the caller keeps it with <see cref="Annul"/>);
-    /// another level of the same kind keeps them (<see cref="SignatureChain.Continues"/>).
+    /// another level of the same kind keeps them (<see cref="SignatureChain.Continues"/>). A document that begins to go to
+    /// recipients in the EU loses them all too: nobody asked their keys for an algorithm that can be read there.
     /// </summary>
     /// <param name="format">The signature format.</param>
     /// <param name="packaging">The packaging (CAdES only; the other formats envelop the data).</param>
     /// <param name="level">The signature level (one of <see cref="SignatureChain.LevelsOf"/> the format).</param>
+    /// <param name="international">Whether the document goes to recipients in the EU.</param>
     /// <returns>The removed signatures.</returns>
-    public IReadOnlyList<DocumentSignature> SetSignatureProfile(SignatureFormat format, SignaturePackaging packaging, string level)
+    public IReadOnlyList<DocumentSignature> SetSignatureProfile(SignatureFormat format, SignaturePackaging packaging, string level, bool international = false)
     {
         EnsureEditable();
         if (!Enum.IsDefined(format) || (format != SignatureFormat && !SignatureChain.IsCumulative(format)))
@@ -456,13 +467,20 @@ public sealed partial class Document : AuditableEntity
             throw new DomainException(Texts.T("Оберіть розміщення підпису: окремо від даних або разом з даними."));
         }
 
+        if (international && !SignatureChain.IsInternational(format, level))
+        {
+            throw new DomainException(SignatureChain.NotInternationalMessage());
+        }
+
         KeepSentVersion();
+        var beginsAbroad = international && !SignatureInternational;
+        SignatureInternational = international;
         packaging = SignatureChain.PackagingOf(format, packaging);
         SignatureFormat = format;
         SignaturePackaging = packaging;
         SignatureLevel = level;
 
-        if (_signatures.TrueForAll(s => SignatureChain.Continues(s.Format, s.Packaging, s.Level, format, packaging, level)))
+        if (!beginsAbroad && _signatures.TrueForAll(s => SignatureChain.Continues(s.Format, s.Packaging, s.Level, format, packaging, level)))
         {
             return [];
         }

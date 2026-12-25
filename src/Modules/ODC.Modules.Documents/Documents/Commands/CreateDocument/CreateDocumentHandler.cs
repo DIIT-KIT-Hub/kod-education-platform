@@ -227,11 +227,13 @@ internal sealed class CreateDocumentHandler(
         document.FillIn(DocumentFields.Read(type.Fields, command.Fields ?? []), command.Tags ?? []);
         document.SetCounterparties(command.CounterpartyIds ?? []);
         document.SetRoute(command.Stages, timeProvider.GetUtcNow());
-        var format = command.Signature.Format ?? SignatureChain.DefaultFormat(file.IsPdf);
+        var international = command.Signature.International == true;
+        var format = command.Signature.Format ?? SignatureChain.DefaultFormat(file.IsPdf, international);
         document.SetSignatureProfile(
             format,
             command.Signature.Packaging ?? SignatureChain.DefaultPackaging,
-            command.Signature.Level ?? SignatureChain.DefaultLevelOf(format));
+            command.Signature.Level ?? SignatureChain.DefaultLevelOf(format),
+            international);
         if (command.Submit)
         {
             document.Submit(timeProvider.GetUtcNow());

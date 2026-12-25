@@ -79,6 +79,12 @@ public sealed class UpdateDocumentFormDto
     public string? SignatureLevel { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the document goes to recipients in the EU (none: kept): PAdES or ASiC-E at B-LT or
+    /// B-LTA, signed with ECDSA or RSA keys only.
+    /// </summary>
+    public bool? SignatureInternational { get; set; }
+
+    /// <summary>
     /// Gets or sets the stages of the route in order.
     /// </summary>
     [Display(Name = "Етапи маршруту")]

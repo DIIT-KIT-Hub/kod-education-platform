@@ -332,6 +332,36 @@ describe("DocumentEditorPage", () => {
         expect(form.get("signatureLevel")).toBe("T");
     });
 
+    it("narrows the signature for recipients in the EU, promises no recognition there and sends the choice", async () => {
+        const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
+        const page = renderNew();
+        await screen.findByRole("heading", { name: "Новий документ" });
+        await page.user.upload(fileInput(), new File(["PK"], "Grafik.docx"));
+        await openSignature(page);
+
+        await page.user.click(screen.getByRole("checkbox", { name: /^Для отримувачів у ЄС/ }));
+        expect(screen.getByText(/Кабінет цього не обіцяє/)).toBeInTheDocument();
+        expect(await formatsOffered(page.user)).toEqual(["ASiC-E"]);
+        expect(screen.queryByRole("combobox", { name: "Формат підпису в контейнері" })).not.toBeInTheDocument();
+        expect(await optionsOf(page.user, "Рівень підпису")).toEqual(xadesLevels.slice(0, 2));
+        await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
+
+        expect(await screen.findByText("Чернетку збережено")).toBeInTheDocument();
+        const form = created[0]?.body as FormData;
+        expect(form.get("signatureFormat")).toBe("AsicE");
+        expect(form.get("signatureLevel")).toBe("B-LT");
+        expect(form.get("signatureInternational")).toBe("true");
+    });
+
+    it("warns that the choice of the EU annuls the signatures already made", async () => {
+        const page = renderExisting(rejected);
+        await screen.findByRole("heading", { name: "Редагування документа" });
+        await openSignature(page);
+        await page.user.click(screen.getByRole("checkbox", { name: /^Для отримувачів у ЄС/ }));
+
+        expect(screen.getByText(/Наявні підписи зроблено без вимоги для отримувачів у ЄС/)).toBeInTheDocument();
+    });
+
     it("sends the level of the signature inside an ASiC container", async () => {
         const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
         const page = renderNew();
@@ -806,6 +836,7 @@ describe("saved routes in the editor", () => {
             signatureFormat: null,
             signaturePackaging: null,
             signatureLevel: null,
+            signatureInternational: false,
             stages: [{ participants: [{ userId: "u-1", role: "Sign" }] }],
         });
         expect(await screen.findByRole("group", { name: "Обраний маршрут" })).toHaveTextContent("Накази");

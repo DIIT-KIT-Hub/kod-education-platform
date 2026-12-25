@@ -163,10 +163,10 @@ describe("SigningClient", () => {
         await expect(owner).resolves.toEqual({ fullName: "Тарас" });
 
         const file = { name: "a.pdf", data: new ArrayBuffer(3) };
-        const signed = client.sign("PAdES", "Enveloped", "B-T", "GOST34311", [file], { data: new ArrayBuffer(1), signatures: 1 });
+        const signed = client.sign("PAdES", "Enveloped", "B-T", "GOST34311", [file], { data: new ArrayBuffer(1), signatures: 1 }, true);
         expect(worker().last()).toMatchObject({
             cmd: "sign",
-            params: { format: "PAdES", packaging: "Enveloped", level: "B-T", algorithm: "GOST34311", files: [file] },
+            params: { format: "PAdES", packaging: "Enveloped", level: "B-T", algorithm: "GOST34311", files: [file], international: true },
         });
         worker().reply({ id: worker().last().id, result: { signature: new Uint8Array([1]), signedAt: "2026-12-01T10:00:00Z" } });
         await expect(signed).resolves.toMatchObject({ signedAt: "2026-12-01T10:00:00Z" });

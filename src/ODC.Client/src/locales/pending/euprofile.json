@@ -1,0 +1,73 @@
+[
+    {
+        "uk": "Для отримувачів у ЄС",
+        "en": "For recipients in the EU"
+    },
+    {
+        "uk": "Для отримувачів у ЄС",
+        "en": "For recipients in the EU",
+        "context": "audit-field"
+    },
+    {
+        "uk": "для ЄС",
+        "en": "for the EU"
+    },
+    {
+        "uk": "Усі підписанти матимуть підписати ключем ECDSA або RSA. Ключ ДСТУ 4145 не підійде.",
+        "en": "Every signer will have to sign with an ECDSA or RSA key. A DSTU 4145 key will not do."
+    },
+    {
+        "uk": "Що це дає і чого не гарантує",
+        "en": "What this gives and what it does not guarantee"
+    },
+    {
+        "uk": "Формат і алгоритми підпису зможе прочитати європейська програма перевірки, а дані для довгострокової перевірки будуть у самому файлі.",
+        "en": "European validation software will be able to read the format and the algorithms of the signature, and the data for long-term validation will be inside the file."
+    },
+    {
+        "uk": "Чи визнають такий підпис у ЄС кваліфікованим, залежить від довірчих списків ЄС і домовленостей між Україною та ЄС. Кабінет цього не обіцяє: уточніть вимоги в отримувача.",
+        "en": "Whether such a signature counts as qualified in the EU depends on the EU trust lists and on agreements between Ukraine and the EU. The cabinet does not promise it: ask the recipient what they require."
+    },
+    {
+        "uk": "Наявні підписи зроблено без вимоги для отримувачів у ЄС. Після збереження їх буде анульовано (вони лишаться в картці), а всі підписанти підписуватимуть знову.",
+        "en": "The existing signatures were made without the requirement for recipients in the EU. Saving annuls them (they stay on the card), and every signer signs again."
+    },
+    {
+        "uk": "PAdES підходить лише для PDF. Документ іншого типу підписуватимуть у форматі ASiC-E.",
+        "en": "PAdES suits PDF files only. A document of another type will be signed as ASiC-E."
+    },
+    {
+        "uk": "Цей ключ не підходить для отримувачів у ЄС",
+        "en": "This key does not suit recipients in the EU"
+    },
+    {
+        "uk": "Серед обраних документів є призначені для отримувачів у ЄС. Їх підписують ключем ECDSA або RSA, а в цьому ключі немає такого сертифіката для підпису.",
+        "en": "Some of the chosen documents are for recipients in the EU. They are signed with an ECDSA or RSA key, and this key has no such certificate for signing."
+    },
+    {
+        "uk": "Автор призначив документ для отримувачів у ЄС. Його підписують ключем ECDSA або RSA, а в цьому ключі немає такого сертифіката для підпису.",
+        "en": "The author marked the document for recipients in the EU. It is signed with an ECDSA or RSA key, and this key has no such certificate for signing."
+    },
+    {
+        "uk": "Нічого не підписано. Попросіть свого надавача електронних довірчих послуг видати ключ ECDSA або RSA, а тоді зчитайте його тут.",
+        "en": "Nothing was signed. Ask your trust service provider to issue an ECDSA or RSA key, then read it here."
+    },
+    {
+        "uk": "ECDSA або RSA",
+        "en": "ECDSA or RSA"
+    },
+    {
+        "uk": "Параметри підпису задав автор маршруту. Документ призначено для отримувачів у ЄС, тому його підписують лише ключем ECDSA або RSA.",
+        "en": "The author of the route set the signature parameters. The document is for recipients in the EU, so only an ECDSA or RSA key signs it."
+    },
+    {
+        "uk": "Документи для отримувачів у ЄС",
+        "en": "Documents for recipients in the EU",
+        "context": "help"
+    },
+    {
+        "uk": "Як підписати документ, щоб підпис прочитали європейські програми.",
+        "en": "How to sign a document so that European software can read the signature.",
+        "context": "help"
+    }
+]

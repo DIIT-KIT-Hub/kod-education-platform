@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { activateLocale } from "@/shared/i18n/i18n";
-import { certificateFileName, keyTypeName, orderCertificates, usageLabels } from "./certificates";
+import { makeKeyOwner } from "@/test/signing";
+import { certificateFileName, internationalCertificate, keyTypeName, orderCertificates, usageLabels } from "./certificates";
 import { keyUsage, type KeyCertificate, type KeyType } from "./client";
 
 /**
@@ -124,5 +125,18 @@ describe("orderCertificates", () => {
 
     it("gives an empty list for a key without certificates", () => {
         expect(orderCertificates([])).toEqual([]);
+    });
+});
+
+describe("internationalCertificate", () => {
+    it("finds the ECDSA or RSA certificate for signatures", () => {
+        const national = certificate("D", keyUsage.digitalSignature);
+        const agreement = certificate("A", keyUsage.keyAgreement, "ECDSA");
+        const rsa = certificate("R", keyUsage.digitalSignature | keyUsage.nonRepudiation, "RSA");
+
+        expect(internationalCertificate({ ...makeKeyOwner(), certificates: [national, agreement, rsa] })?.serial).toBe("R");
+        expect(internationalCertificate({ ...makeKeyOwner(), certificates: [national, agreement] })).toBeNull();
+        // A key whose certificates are unknown is not taken for a suitable one.
+        expect(internationalCertificate(makeKeyOwner())).toBeNull();
     });
 });

@@ -11,6 +11,7 @@ import {
     FakeSigningClient,
     formatChoice,
     formatsOffered,
+    makeKeyCertificates,
     makeKeyOwner,
     optionsOf,
     resetSigning,
@@ -657,6 +658,37 @@ describe("SigningWizard", () => {
             expect(form.get("level")).toBe("B-LTA");
             // The algorithm never goes to the server.
             expect(form.get("algorithm")).toBeNull();
+        });
+
+        it("stops before signing for recipients in the EU when the key has only a national algorithm", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            const profile = { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: true } as const;
+            mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession({ profile }));
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            const national = makeKeyCertificates();
+            signing.owner = { ...makeKeyOwner(), certificates: national };
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            expect(panel("Параметри підпису")).toHaveTextContent("PAdES-B-LT · ECDSA або RSA");
+            // The hash of a national key is nothing to choose here.
+            expect(screen.queryByRole("combobox", { name: "Алгоритм підпису" })).not.toBeInTheDocument();
+
+            await readKey(user);
+            expect(screen.getByText("Цей ключ не підходить для отримувачів у ЄС")).toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Підписати" })).toBeDisabled();
+            expect(signingCommands()).not.toContain("sign");
+
+            // A key that also holds an ECDSA certificate signs, and with that one alone.
+            const suitable = national.map((item) => ({ ...item, keyType: "ECDSA" as const, serial: `EC${item.serial}` }));
+            signing.owner = { ...makeKeyOwner(), certificates: [...national, ...suitable] };
+            await user.click(screen.getByRole("button", { name: "Інший ключ" }));
+            await readKey(user);
+            expect(screen.queryByText("Цей ключ не підходить для отримувачів у ЄС")).not.toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Документ підписано")).toBeInTheDocument();
+            expect(signCall()).toMatchObject({ format: "PAdES", level: "B-LT", international: true });
+            expect(uploads).toHaveLength(1);
         });
 
         it("checks the file, takes the turn, reads the key and uploads the signature, all in one step", async () => {

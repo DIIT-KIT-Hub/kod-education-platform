@@ -48,6 +48,19 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
     }
 
     /// <summary>
+    /// A route for recipients in the EU stays one.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task ARouteForTheEuIsKept()
+    {
+        var signature = new SignatureChoiceDto(SignatureFormat.PAdES, null, "B-LTA", true);
+        (await World.As(World.AuthorA).SendAsync(Create("Договори", World.SignerA) with { Signature = signature })).Ok();
+
+        Assert.Equal(new SignatureProfileDto(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LTA", International: true), Assert.Single(await ListAsync(World.AuthorA)).Signature);
+    }
+
+    /// <summary>
     /// A change replaces the whole route: name, order of the same people, mode and signature.
     /// </summary>
     /// <returns>A task.</returns>

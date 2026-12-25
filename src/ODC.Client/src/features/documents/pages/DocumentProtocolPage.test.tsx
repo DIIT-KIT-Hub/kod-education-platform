@@ -95,6 +95,14 @@ describe("DocumentProtocolPage", () => {
         expect(protocol.getByText("Джерело часу не збережено")).toBeInTheDocument();
     });
 
+    it("names the profile of a document for recipients in the EU", async () => {
+        mockApi("get", "/api/v1/documents/{id}/verification", makeProtocol({ international: true }));
+        renderProtocol();
+
+        const protocol = within(await screen.findByRole("article", { name: "Протокол перевірки" }));
+        expect(protocol.getByText("для ЄС")).toBeInTheDocument();
+    });
+
     it("keeps annulled signatures apart", async () => {
         mockApi(
             "get",

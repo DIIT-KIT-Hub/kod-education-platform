@@ -181,6 +181,19 @@ describe("SavedRouteEditorPage", () => {
         });
     });
 
+    it("keeps the choice for recipients in the EU with a format they can read", async () => {
+        const updated = mockApi("put", "/api/v1/saved-routes/{id}", 204);
+        const page = renderEditor("/documents/routes/r-1/edit");
+        await page.user.click(await screen.findByText("Формат підпису для всіх підписантів"));
+        await page.user.click(screen.getByRole("checkbox", { name: /^Для отримувачів у ЄС/ }));
+        // «За типом файлу» would sign other files as CAdES.
+        expect(screen.queryByText("За типом файлу")).not.toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Зберегти маршрут" }));
+
+        expect(await screen.findByText("Маршрут оновлено")).toBeInTheDocument();
+        expect(updated[0]?.body).toMatchObject({ signatureFormat: "PAdES", signatureLevel: "B-LT", signatureInternational: true });
+    });
+
     it("starts a base route from its section, but only for those who keep them", async () => {
         const page = renderEditor("/documents/routes/new?scope=base");
         expect(await screen.findByRole("heading", { name: "Новий базовий маршрут" })).toBeInTheDocument();

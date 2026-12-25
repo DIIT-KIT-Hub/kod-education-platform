@@ -101,6 +101,16 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         Assert.Equal(SignatureCheck.Server, Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, rsa))).Value!.Check);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_ecdsa_or_rsa_signature_suits_a_route_for_recipients_in_the_EU(bool rsa)
+    {
+        using var signer = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), Now.AddYears(-1), Now.AddYears(1), rsa: rsa);
+
+        Assert.Null(Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, signer)) with { International = true })));
+    }
+
     [Fact]
     public void A_self_signed_certificate_with_the_right_name_is_refused()
     {
@@ -596,6 +606,10 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         Assert.Equal("signature_unverifiable", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Naming(right, Gost)))));
         library.Calls.Clear();
         Assert.Equal("signature_algorithm", Code(verifier.Verify(Evidence(SignatureFormat.CAdES, Naming(right, "1.2.804.2.1.1.1.1.2.9")))));
+        Assert.Empty(library.Calls);
+
+        // Abroad nobody could compare it, so a route for recipients in the EU refuses it although the key is ECDSA.
+        Assert.Equal("signature_algorithm_international", Code(verifier.Verify(Evidence(SignatureFormat.CAdES, Naming(right, Gost)) with { International = true })));
         Assert.Empty(library.Calls);
     }
 

@@ -13,6 +13,7 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerifi
 /// <param name="PreparedAt">The moment the protocol was read.</param>
 /// <param name="Annexes">The annexes the user sees, in their order.</param>
 /// <param name="MainDocumentNumber">The registration number of the document this one is an annex of, if it is one.</param>
+/// <param name="International">Whether the route is for recipients in the EU.</param>
 public sealed record DocumentVerificationDto(
     string RegistrationNumber,
     string Title,
@@ -21,4 +22,5 @@ public sealed record DocumentVerificationDto(
     IReadOnlyList<SignatureEvidenceDto> AnnulledSignatures,
     DateTimeOffset PreparedAt,
     IReadOnlyList<VerificationAnnexDto> Annexes,
-    string? MainDocumentNumber);
+    string? MainDocumentNumber,
+    bool International = false);

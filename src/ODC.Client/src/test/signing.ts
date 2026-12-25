@@ -32,6 +32,7 @@ export type SigningCall =
           readonly algorithm: SignAlgorithm;
           readonly files: readonly { readonly name: string; readonly text: string }[];
           readonly previous: { readonly text: string; readonly signatures: number } | null;
+          readonly international?: boolean;
       }
     | { readonly command: "verify"; readonly files: readonly string[] }
     | { readonly command: "reset" }
@@ -178,6 +179,7 @@ export class FakeSigningClient {
      * @param algorithm The algorithm of a DSTU 4145 key.
      * @param files The files.
      * @param previous The signed version to add to.
+     * @param international Whether only an ECDSA or RSA certificate may sign.
      * @returns The signature.
      */
     sign(
@@ -187,6 +189,7 @@ export class FakeSigningClient {
         algorithm: SignAlgorithm,
         files: readonly SignFile[],
         previous: { readonly data: ArrayBuffer; readonly signatures: number } | null,
+        international = false,
     ): Promise<SignResult> {
         signing.calls.push({
             command: "sign",
@@ -196,6 +199,7 @@ export class FakeSigningClient {
             algorithm,
             files: files.map((file) => ({ name: file.name, text: text(file.data) })),
             previous: previous ? { text: text(previous.data), signatures: previous.signatures } : null,
+            ...(international && { international }),
         });
         return signing.signFailure
             ? Promise.reject(signing.signFailure)

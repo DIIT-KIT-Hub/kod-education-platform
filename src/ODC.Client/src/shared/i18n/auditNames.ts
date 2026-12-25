@@ -252,6 +252,7 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     ShortName: msg({ message: "Скорочена назва", context: "audit-field" }),
     Signature: msg({ message: "Підпис", context: "audit-field" }),
     SignatureFormat: msg({ message: "Формат підпису", context: "audit-field" }),
+    SignatureInternational: msg({ message: "Для отримувачів у ЄС", context: "audit-field" }),
     SignatureLevel: msg({ message: "Рівень підпису документа", context: "audit-field" }),
     SignaturePackaging: msg({ message: "Пакування підпису", context: "audit-field" }),
     SignedAt: msg({ message: "Час підписання", context: "audit-field" }),

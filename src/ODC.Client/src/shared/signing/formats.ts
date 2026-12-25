@@ -149,6 +149,8 @@ export interface FixedParameters {
     readonly format: SignFormat;
     readonly packaging: SignPackaging;
     readonly level: SignLevel;
+    /** Whether the document goes to recipients in the EU: only an ECDSA or RSA key signs it. */
+    readonly international?: boolean | undefined;
 }
 
 /**
@@ -206,13 +208,15 @@ export function defaultLevel(format: SignFormat): SignLevel {
 }
 
 /**
- * The levels offered for a signature: those of its kind.
+ * The levels offered for a signature: those of its kind, for recipients in the EU only the ones that carry the data for
+ * long-term validation (the server's SignatureChain.InternationalLevels).
  * @param format The format.
  * @param level The chosen level (for ASiC it decides the kind inside).
+ * @param international Whether the document goes to recipients in the EU.
  * @returns The levels, highest first.
  */
-export function levelsOf(format: SignFormat, level: string | null | undefined): readonly LevelInfo[] {
-    return levels[signatureKind(format, level)];
+export function levelsOf(format: SignFormat, level: string | null | undefined, international = false): readonly LevelInfo[] {
+    return levels[signatureKind(format, level)].filter((item) => !international || item.id === "B-LTA" || item.id === "B-LT");
 }
 
 /**
@@ -220,28 +224,37 @@ export function levelsOf(format: SignFormat, level: string | null | undefined): 
  * XAdES), else the format's default.
  * @param format The format.
  * @param value The level.
+ * @param international Whether the document goes to recipients in the EU, who take only some of the levels.
  * @returns The level.
  */
-export function asLevel(format: SignFormat, value: string | null | undefined): SignLevel {
-    const allowed = isContainer(format) ? [...levels.CAdES, ...levels.XAdES] : levels[signatureKind(format, value)];
+export function asLevel(format: SignFormat, value: string | null | undefined, international = false): SignLevel {
+    const all = isContainer(format) ? [...levels.CAdES, ...levels.XAdES] : levels[signatureKind(format, value)];
+    const allowed = international ? levelsOf(format, "B-LT", true) : all;
     return allowed.find((item) => item.id === value)?.id ?? defaultLevel(format);
 }
 
 /**
  * Tells whether a new signature of a route cannot continue the signatures made: another format, packaging or (ASiC)
- * kind of signature inside annuls them; another level of the same kind keeps them (the server's rule).
+ * kind of signature inside annuls them, and so does a route that begins to ask for a signature readable in the EU; another
+ * level of the same kind keeps them (the server's rule).
  * @param previous The signature the route had.
  * @param previous.format Its format.
  * @param previous.packaging Its packaging.
  * @param previous.level Its level.
+ * @param previous.international Whether it was for recipients in the EU.
  * @param next The signature the route will have.
  * @returns Whether the signatures made would be annulled.
  */
 export function breaksChain(
-    previous: { readonly format: SignFormat; readonly packaging: SignPackaging; readonly level: string | null | undefined },
+    previous: {
+        readonly format: SignFormat;
+        readonly packaging: SignPackaging;
+        readonly level: string | null | undefined;
+        readonly international?: boolean | undefined;
+    },
     next: FixedParameters,
 ): boolean {
-    if (previous.format !== next.format || previous.packaging !== next.packaging) {
+    if (previous.format !== next.format || previous.packaging !== next.packaging || (next.international && !previous.international)) {
         return true;
     }
 
@@ -310,10 +323,29 @@ export function signatureName(format: SignFormat, level: string | null | undefin
  * earlier version set to XAdES or ASiC-S keeps that format on offer (the server lets it stay).
  * @param pdf Whether the document is a PDF.
  * @param kept The format the route has now, if any.
+ * @param international Whether the document goes to recipients in the EU: only PAdES and ASiC-E then.
  * @returns The format identifiers in the order of {@link formats}.
  */
-export function routeFormats(pdf: boolean, kept?: SignFormat | null): SignFormat[] {
-    return formats.filter((format) => (isCumulative(format.id) || format.id === kept) && (!format.pdf || pdf)).map((format) => format.id);
+export function routeFormats(pdf: boolean, kept?: SignFormat | null, international = false): SignFormat[] {
+    return formats
+        .filter((format) => isCumulative(format.id) || format.id === kept)
+        .filter((format) => (!format.pdf || pdf) && (!international || format.id === "PAdES" || format.id === "AsicE"))
+        .map((format) => format.id);
+}
+
+/**
+ * The format of a route whose author chose none (the server's SignatureChain.DefaultFormat): a PDF stays a PDF, anything
+ * else gets CAdES, for recipients in the EU ASiC-E.
+ * @param pdf Whether the document is a PDF.
+ * @param international Whether the document goes to recipients in the EU.
+ * @returns The format.
+ */
+export function defaultRouteFormat(pdf: boolean, international = false): SignFormat {
+    if (pdf) {
+        return "PAdES";
+    }
+
+    return international ? "AsicE" : "CAdES";
 }
 
 /**

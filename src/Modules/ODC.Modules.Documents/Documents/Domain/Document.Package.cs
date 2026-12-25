@@ -115,11 +115,12 @@ public sealed partial class Document
         List<RouteStep> steps = [.. main._signers.OrderBy(static s => s.Order).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order, s.DaysLimit))];
         Annul(LayRoute(steps, userId => admitted[userId]), File, AnnulmentReason.RouteChanged, moment);
 
-        // An annex that cannot be signed like the main document (no PDF under PAdES) gets the default of its own type.
+        // An annex that cannot be signed like the main document (no PDF under PAdES) gets the default of its own type, which
+        // for recipients in the EU is one they can read too.
         var shared = SignatureChain.IsCumulative(main.SignatureFormat) && (main.SignatureFormat != SignatureFormat.PAdES || File.IsPdf);
-        var format = shared ? main.SignatureFormat : SignatureChain.DefaultFormat(File.IsPdf);
+        var format = shared ? main.SignatureFormat : SignatureChain.DefaultFormat(File.IsPdf, main.SignatureInternational);
         var level = shared ? main.SignatureLevel : SignatureChain.DefaultLevelOf(format);
-        Annul(SetSignatureProfile(format, shared ? main.SignaturePackaging : SignatureChain.DefaultPackaging, level), File, AnnulmentReason.FormatChanged, moment);
+        Annul(SetSignatureProfile(format, shared ? main.SignaturePackaging : SignatureChain.DefaultPackaging, level, main.SignatureInternational), File, AnnulmentReason.FormatChanged, moment);
     }
 
     /// <summary>

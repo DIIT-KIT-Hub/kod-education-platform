@@ -110,6 +110,7 @@ export async function signDocument(
         const { format } = session.profile;
         const packaging = effectivePackaging(format, session.profile.packaging);
         const level = asLevel(format, session.profile.level);
+        const international = Boolean(session.profile.international);
         if (!sameSignature(session.profile, target.signature)) {
             throw new DocumentNotSigned(
                 i18n._(msg`Формат підпису змінили після того, як Ви переглянули перелік. Відкрийте документ і підпишіть його окремо.`),
@@ -128,6 +129,7 @@ export async function signDocument(
             algorithm,
             [{ name: target.fileName, data }],
             previous && isCumulative(format) ? { data: previous, signatures: session.signatureCount } : null,
+            international,
         );
         goOn();
         await unwrap(
@@ -156,10 +158,15 @@ export async function signDocument(
  * Tells whether two signatures of a route are the same.
  * @param one The first.
  * @param other The second.
- * @returns Whether the format, the packaging and the level agree.
+ * @returns Whether the format, the packaging, the level and the recipients agree.
  */
 function sameSignature(one: SignatureProfileDto, other: SignatureProfileDto): boolean {
-    return one.format === other.format && one.packaging === other.packaging && one.level === other.level;
+    return (
+        one.format === other.format &&
+        one.packaging === other.packaging &&
+        one.level === other.level &&
+        Boolean(one.international) === Boolean(other.international)
+    );
 }
 
 /**

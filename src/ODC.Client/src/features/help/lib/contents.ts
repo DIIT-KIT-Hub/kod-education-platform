@@ -240,6 +240,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.create"],
             },
             {
+                id: "documents-international",
+                title: msg({ message: "Документи для отримувачів у ЄС", context: "help" }),
+                summary: msg({ message: "Як підписати документ, щоб підпис прочитали європейські програми.", context: "help" }),
+                permissions: ["documents.create"],
+            },
+            {
                 id: "documents-deadlines",
                 title: msg({ message: "Строки етапів", context: "help" }),
                 summary: msg({ message: "Як обмежити час на підпис чи погодження і що робити, коли він минув.", context: "help" }),

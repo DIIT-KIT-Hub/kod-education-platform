@@ -45,6 +45,9 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <see langword="null"/> for any: the server finds the level in the signature itself (<see cref="SignatureLevels"/>) and
 /// refuses a lower one.
 /// </param>
+/// <param name="International">
+/// Whether the signature must be readable in the EU (the route's choice): one of the national algorithms is refused.
+/// </param>
 internal sealed record SignatureEvidence(
     SignatureFormat Format,
     ReadOnlyMemory<byte> Document,
@@ -59,4 +62,5 @@ internal sealed record SignatureEvidence(
     IReadOnlyList<string>? FileNames = null,
     bool Enveloped = false,
     bool AtReceipt = false,
-    string? Level = null);
+    string? Level = null,
+    bool International = false);

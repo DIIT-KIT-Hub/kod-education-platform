@@ -138,6 +138,9 @@ public sealed partial class SignatureSampleTests : IDisposable
         }
 
         Assert.Equal("certificate_other_person", verifier.Verify(sample.Evidence(signed, taxNumber == "1234567899" ? "3000011113" : "1234567899")).Error?.Code);
+
+        // Every sample is of ДСТУ 4145: a route for recipients in the EU takes none, whatever its format and level.
+        Assert.Equal("signature_algorithm_international", verifier.Verify(sample.Evidence(signed, taxNumber) with { International = true }).Error?.Code);
     }
 
     [Fact]

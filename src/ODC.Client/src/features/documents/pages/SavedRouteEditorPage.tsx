@@ -25,6 +25,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { refreshSavedRoutes, savedRoutesApi, savedRoutesQuery } from "@/features/documents/api/documentsApi";
+import { InternationalSignature } from "@/features/documents/components/InternationalSignature";
 import { RouteField } from "@/features/documents/components/RouteField";
 import { RouteScope } from "@/features/documents/components/RouteScope";
 import { asksSomebody, hasSigner, type RouteStages } from "@/features/documents/lib/route";
@@ -142,10 +143,12 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
     const [format, setFormat] = useState<SignFormat>(source?.signature?.format ?? "AsicE");
     const [packaging, setPackaging] = useState<SignPackaging>(source?.signature?.packaging ?? "Enveloped");
     const [chosenLevel, setLevel] = useState<string | null>(source?.signature?.level ?? null);
-    const level: SignLevel = asLevel(format, chosenLevel);
+    // For recipients in the EU the route always names its format, one of those they can read.
+    const [international, setInternational] = useState(source?.signature?.international ?? false);
+    const level: SignLevel = asLevel(format, chosenLevel, international);
     // A route nobody signs has no format to keep.
     const signed = stages.length === 0 || hasSigner(stages);
-    const signature = fixed && signed ? { format, packaging: effectivePackaging(format, packaging), level } : null;
+    const signature = fixed && signed ? { format, packaging: effectivePackaging(format, packaging), level, international } : null;
     const missing = source ? missingOf(source) : [];
     useUnsavedChanges(() => changed && !saved.current);
 
@@ -159,6 +162,18 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
             set(value);
             setChanged(true);
         };
+    }
+
+    /**
+     * Turns the choice «Для отримувачів у ЄС» on or off. Turned on, it names a format: PAdES unless a suitable one is chosen.
+     * @param next Whether the documents go to recipients in the EU.
+     */
+    function changeInternational(next: boolean): void {
+        marking(setInternational)(next);
+        if (next && !(fixed && routeFormats(true, null, true).includes(format))) {
+            setFixed(true);
+            setFormat("PAdES");
+        }
     }
 
     /**
@@ -243,21 +258,25 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
                         <Disclosure
                             icon={Signature}
                             title={t`Формат підпису для всіх підписантів`}
-                            hint={fixed ? signatureName(format, level) : t`за типом файлу`}
+                            hint={fixed ? signatureName(format, level) + (international ? ` · ${t`для ЄС`}` : "") : t`за типом файлу`}
                         >
                             <div className={layout.stack}>
-                                <Segmented
-                                    label={t`Формат підпису для всіх підписантів`}
-                                    value={fixed ? "fixed" : "auto"}
-                                    onChange={(value) => marking(setFixed)(value === "fixed")}
-                                    options={[
-                                        { value: "auto", label: t`За типом файлу`, hint: t`PAdES для PDF, CAdES для решти` },
-                                        { value: "fixed", label: t`Обрати формат`, hint: t`той самий для кожного документа` },
-                                    ]}
-                                />
+                                <InternationalSignature checked={international} onChange={changeInternational} />
+                                {!international && (
+                                    <Segmented
+                                        label={t`Формат підпису для всіх підписантів`}
+                                        value={fixed ? "fixed" : "auto"}
+                                        onChange={(value) => marking(setFixed)(value === "fixed")}
+                                        options={[
+                                            { value: "auto", label: t`За типом файлу`, hint: t`PAdES для PDF, CAdES для решти` },
+                                            { value: "fixed", label: t`Обрати формат`, hint: t`той самий для кожного документа` },
+                                        ]}
+                                    />
+                                )}
                                 {fixed && (
                                     <SignatureChoice
-                                        offered={routeFormats(true)}
+                                        international={international}
+                                        offered={routeFormats(true, null, international)}
                                         format={format}
                                         packaging={effectivePackaging(format, packaging)}
                                         level={level}
@@ -269,7 +288,9 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
                                 )}
                                 {fixed && format === "PAdES" && (
                                     <p className={[layout.textSm, layout.muted].join(" ")}>
-                                        {t`PAdES підходить лише для PDF. Документ іншого типу підписуватимуть у форматі CAdES.`}
+                                        {international
+                                            ? t`PAdES підходить лише для PDF. Документ іншого типу підписуватимуть у форматі ASiC-E.`
+                                            : t`PAdES підходить лише для PDF. Документ іншого типу підписуватимуть у форматі CAdES.`}
                                     </p>
                                 )}
                             </div>
