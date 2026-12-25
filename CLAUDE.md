@@ -80,9 +80,10 @@ codes land in `.eml` files instead of real mailboxes (the user's secrets contain
 A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database per organization on the same server
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
 the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-24, and the
-migrations added since: the master's `AuditCheckpointsByKind`, `NotificationDeliveryAndApiKeys` and
-`SignInProvidersChannelsAndBackups`, the organizations' `SentVersionsAndCheckpointsByKind`,
-`CounterpartiesAnnexesAndChannels`, `SubstitutionSearchTemplatesAndInternationalProfile`,
+migrations added since: the master's `AuditCheckpointsByKind`, `NotificationDeliveryAndApiKeys`,
+`SignInProvidersChannelsAndBackups` and `NewPermissionsOfPredefinedRoles` (data only: the permissions of the document flow
+for the predefined roles of a cabinet that exists, below), the organizations' `SentVersionsAndCheckpointsByKind`,
+`CounterpartiesAnnexesAndChannels`, `SubstitutionSearchTemplatesAndInternationalProfile`, `RecordsSealsContractsAndAppeals`,
 `RouteStagesDocumentCardAndWebhooks`, which turns every route into stages in SQL before it drops `signing_mode` — a
 sequential one a stage per person, a parallel one a single stage, everybody a signer —, and
 `DocumentTypesDeadlinesAndVerification`, which gives every document and sent version the built-in type whose code is its
@@ -2047,8 +2048,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   nested organizations share them; there is no `DocumentKind`): a document has a `DocumentTypeId`, and the answers carry
   `type` (`id`, `name`). `documents.types` keeps them (`/api/v1/document-types`, audited as `documents.type-created`,
   `documents.type-updated`, `documents.type-deleted`; the predefined roles "head of the
-  organization" and "records clerk" have it in a new cabinet, while the seeding adds nothing to the roles of an existing
-  one); whoever sees documents reads the list, a guest only the names of the types of the documents they see. Twelve are
+  organization" and "records clerk" have it, in a cabinet that existed before by the migration
+  `NewPermissionsOfPredefinedRoles`); whoever sees documents reads the list, a guest only the names of the types of the documents they see. Twelve are
   built in (`BuiltInDocumentTypes`: fixed identifiers, codes and names; `HasData` wrote them once and **no later migration
   may write them again**, since the organization changes the rest of them): they are deactivated, never deleted, and their
   names are translated on display (`DocumentTypeNames`). At most 100 per database (400 `document_type_limit`); a code is set
@@ -2194,8 +2195,14 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `CaseFileDesk.FindUnfinishedAsync`, a new holder of a document's file into `DestroyedFiles.KeysOf` and
   `DocumentDestruction.FindUsedAsync` (`DestructionBoundaryTests`). `CaseFileIntegrityService` (`Documents:LongTerm:Enabled`, off) reads the
   kept files again and degrades the readiness over a damaged one until it is noted.
-- **Permissions of the above in an existing cabinet**: the seeding adds nothing to its roles; an administrator grants them. New
-  cabinets give them to the predefined roles (`SystemRoles`), `documents.seal` to the system administrator alone.
+- **Permissions of the above**: new cabinets give them to the predefined roles (`SystemRoles`), `documents.seal`,
+  `integrations.use` and `integrations.manage` to the system administrator alone. The seeding adds nothing to the roles of a
+  cabinet that exists (but every permission to the system administrator's, at each start): the master's migration
+  `NewPermissionsOfPredefinedRoles` gave its predefined roles, found by their codes, what `SystemRoles` gave a new cabinet
+  then, once, and touched neither a role an organization made itself nor what a role already held. **A permission added
+  later needs a migration of its own** with the roles and codes written out (a migration never reads `SystemRoles`), or the
+  administrators grant it; a migration writes no audit entry (an entry outside the chain would break the trail), so the
+  release notes say what it gave.
 - **Several documents at once are the client's work** (up to 50 of the tab «Очікують на мене»): there is no bulk endpoint and
   no shortcut on the server, each goes through the requests, checks, audit entries and limits of a single one, one after
   another (`document-signatures` and `document-decisions` let one request of a person run at a time).

@@ -1,6 +1,6 @@
 # CLAUDE.md — ODC.Web.UnitTests
 
-The tests of the host, `ODC.Web` (`Hosting/`, `Limits/`, `Logging/`, `Realtime/`, `Reports/`), and of what only the assembled cabinet shows,
+The tests of the host, `ODC.Web` (`Hosting/`, `Limits/`, `Logging/`, `Realtime/`, `Reports/`, `Migrations/`), and of what only the assembled cabinet shows,
 with every module in it (`Endpoints/`, `Auditing/`). The commands, the PostgreSQL databases, the helpers and the rules
 every test project shares are in `tests/CLAUDE.md`.
 
@@ -55,5 +55,8 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
 - the health of the log's sinks (`LogSinkHealthTests`: the PostgreSQL sink's account of its retention, in any culture,
   keeps the readiness healthy and counts nothing; a failure degrades it for 15 minutes, counts in `odc.log.failures` and
   goes to the error stream; anything but that very account — another sentence, several lines — is a failure);
+- a migration that only writes data (`Migrations/PredefinedRolePermissionsTests` on **PostgreSQL**: the statement of
+  `NewPermissionsOfPredefinedRoles` run twice over the roles of a cabinet that exists — the predefined ones get what a new
+  cabinet gives them, a role of the organization's own nothing, no permission twice, none the cabinet does not know);
 - the spans of the telemetry (`SpanRedactionTests`: no password hash, address, secret statement or code of a printed copy in
   a span, R4-C05) and the logged addresses (`SecretPathsTests`: that code hidden, behind an organization's prefix too).
