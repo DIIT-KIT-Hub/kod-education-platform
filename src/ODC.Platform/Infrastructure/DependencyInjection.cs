@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Auditing;
+using ODC.Platform.Infrastructure.Broker;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
@@ -147,7 +148,9 @@ public static class DependencyInjection
             services.AddScoped<OutboxInterceptor>();
             services.AddScoped<OutboxDelivery>();
             services.AddScoped<DeliveredMessage>();
-            services.AddScoped<IIntegrationEventOutbox>(static provider => provider.GetRequiredService<OutboxDelivery>());
+
+            // Who delivers what a request wrote, and the broker between the processes, if one is configured.
+            services.AddBroker(configuration);
             services.AddSingleton<OutboxStatus>();
             services.AddSingleton<OutboxSchedule>();
             services.AddSingleton<OutboxAdministration>();
