@@ -24,6 +24,9 @@ dotnet test tests/Modules/ODC.Modules.Identity.UnitTests -c Lead --no-build
   runs the other request between a reservation and its comparison —, a check that compares nothing audited with its
   reason, the password step leaving nothing half done when cut off after the validators and setting nothing on an
   address changed meanwhile — `HookedPasswordValidator` —: reviews R1-W04-1 to 3);
+- the tokens of an organization's identity provider (`SsoTokenTests` on `FakeIdentityProvider`: each check of
+  `docs/JWT-CONFORMANCE.md`; the whole sign-in is `SsoTests` of the integration tests);
+- a profile photo refused for malware (`Profile/PhotoMalwareTests`);
 - the replacement of one's own authenticator, the e-mailed code an enrolment needs after an administrator's reset and the
   notices of security changes (`AccountSettingsTests`, `ProfileTests`, `SignInSessionTests`: audit AUTH-01 to 03);
 - the colours of the interface (`InterfaceColorsTests`: per person and theme, replaced, reset, refused whole, gone with the

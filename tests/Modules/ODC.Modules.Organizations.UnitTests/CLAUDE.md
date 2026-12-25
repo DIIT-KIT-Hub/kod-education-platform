@@ -21,4 +21,5 @@ dotnet test tests/Modules/ODC.Modules.Organizations.UnitTests -c Lead --no-build
   does one without which nobody administers the platform (audit finding TEN-04), the operator's backup and
   restore wait for it and decide on the state read under it, review R5-08; the creation's root choice and steps and the
   queue that wakes the background work are in `OrganizationDomainTests` of `ODC.Platform.UnitTests`);
+- the page of the backups and the request for one (`Backups/BackupSliceTests`);
 - the rest is in the integration tests.

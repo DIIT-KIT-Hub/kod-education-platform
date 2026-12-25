@@ -53,7 +53,7 @@ and domain events. Unlike production, both organizations share `Db`: the request
 answers `IAccountPermissions` from `Db` and `SingleOrganization` runs the work across organizations once on `Db`. Also
 `SqlRecorder` (an EF Core interceptor: the text and transaction isolation of every command a context ran — `new
 DbContextOptionsBuilder<…>(options).AddInterceptors(recorder)` — so a test shows the SQL and counts what a query
-reads), `ChatClient` (the chat slices as short calls), `ScriptedIdentity`, `ScriptedStepUp` (whether the second factor was confirmed lately: yes unless a test says no), `RecordingAudit`, `RealEmailOutbox` (the real outbox, recording what each save of the master writes), `RecordingLogger`, `SoftwareDevice` (the key of a browser that binds its sign-ins: proofs, hostile ones too), `EndpointParameters` (what an endpoint reads from the request), `ResultAssertions`,
+reads), `ChatClient` (the chat slices as short calls), `ScriptedIdentity`, `ScriptedStepUp` (whether the second factor was confirmed lately: yes unless a test says no), `RecordingAudit`, `RealEmailOutbox` (the real outbox, recording what each save of the master writes), `RecordingLogger`, `SoftwareDevice` (the key of a browser that binds its sign-ins: proofs, hostile ones too), `FakeIdentityProvider` (an organization's OpenID Connect provider, hostile answers too), `EndpointParameters` (what an endpoint reads from the request), `ResultAssertions`,
 `PostgresServer` / `PostgresDatabase` (below), `Required`, `TemporaryFolder`, `SoftwareKeyStore` (signing keys opened like those in
 hardware: OpenSSL's `default` provider or the software provider of Windows), `RealPipeline` (the real
 `UseWebPipeline` in Development with a client folder), `ServerAssemblies` (every server assembly and source folder:
@@ -113,5 +113,9 @@ since nobody signs without it).
 - StyleCop applies here too: document classes and helpers (test methods themselves need no XML docs); member order
   (SA1201/SA1202/SA1204: fields, properties, public test methods, then private static and private helpers).
 - When an entity passed in from one scope is changed in another, load it again in that scope (EF tracking conflicts).
+- **A failure the tested code swallows** (a background service, an event handler): set the environment variable `ODC_TEST_LOG` to
+  the path of a file and `FileLogProvider` (`ODC.Testing`) writes there the warnings and errors of the worlds' containers.
+- `TwoOrganizations` and `DocumentWorld` register an empty `IConfiguration`, which options that bind lazily read; a test of a
+  setting configures the options in the `configure` hook.
 - A handler with a new dependency: register it (or a fake) in `TwoOrganizations.As(...)`; the container fails to resolve
   the handler otherwise.

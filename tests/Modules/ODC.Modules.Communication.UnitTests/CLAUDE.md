@@ -16,7 +16,7 @@ dotnet test tests/Modules/ODC.Modules.Communication.UnitTests -c Lead --no-build
   a chat — OBJ-02 —; `ChatFileTests`: the quotas and the files forwarded messages share — RATE-01; `ChatLimitTests`:
   every address that changes a chat has its limit — R4-C04);
 - the files of chats and requests (`AttachmentRulesTests`: the accepted types, each with a known signature;
-  `AttachmentStoreTests`: a photo is handed over unread and never kept as it came — R4-C01, R3-C05);
+  `AttachmentStoreTests`: a photo is handed over unread and never kept as it came — R4-C01, R3-C05; `AttachmentMalwareTests`: an infected file refused);
 - tickets (refusals leave no files behind; the list of the handlers: filters, search by number, subject or author, every
   order);
 - the cabinet's news (`NewsArticleTests`: who writes them, a reader without any permission or organization, the list,

@@ -39,7 +39,7 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   `Every_assembly_uses_only_what_its_layer_may_use`). The compiler refuses the rest; a new dependency on a module is a
   new `ProjectReference` to its `Contracts` (and an arrow in docs/ARCHITECTURE.md).
 - Imports `src/ODC.Server.props` (ASP.NET Core and the web SDK's global usings). Packages only it needs go into its
-  project (`ClosedXML` and `CsvHelper` in People, `QRCoder` in Identity and Documents; `AllowUnsafeBlocks` in Documents for the IIT
+  project (`CsvHelper` in People — and `ClosedXML`, which the platform has too, to write the exports —, `QRCoder` in Identity and Documents; `AllowUnsafeBlocks` in Documents for the IIT
   library); the rest comes with the platform.
 - `<Module>Module : IModule` (public, the one type the host names:
   `ModuleArchitectureTests.The_host_takes_a_module_only_through_its_module_class`) registers its services, the
@@ -58,20 +58,41 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   (`TaxNumber.TakenCode`, `EmailCodeRefusal`). A closed set of values is an enum (`SignInStep`, `ContentKind`), stored and sent by
   its name; an open vocabulary or a name that is part of a contract — permissions, audit events, claim types, policies —
   stays a constant.
-- The module Documents has the sub-features `Register`, `History`, `Views`, `Comments`, `Deadlines`, `Links` and
-  `Verification` of `Documents/`, and `DocumentTypes/` beside it. What they promise: the root `CLAUDE.md`, "Security
-  invariants". A new read of a document's type, fields or tags asks what the reader was sent (`SentVersion`), like its texts.
+- The module Documents, by folder (what each promises in full: the root `CLAUDE.md`, "Security invariants"):
+
+  | Folder | In one line |
+  | --- | --- |
+  | `Documents/` `Register`, `History`, `Views`, `Comments`, `Deadlines`, `Links`, `Verification` | what stands around a document |
+  | `Documents/Packages` | a document with annexes moves as one: through `DocumentPackage` |
+  | `Documents/External` | a person without an account signs by an invitation; only `ExternalSurface` is open to them |
+  | `Documents/Seals` | the organization's seal, a step of its own role |
+  | `Documents/Import` | files signed elsewhere, with verdicts of their own |
+  | `Documents/Contracts`, `Counterparties` | a contract's terms and reminders; records of the other side |
+  | `Documents/Reassignment`, `Substitution`, `SignerGroups` | who acts instead of whom: `RouteActing` |
+  | `Documents/Search` | the texts of files, by their SHA-256, within `DocumentVisibility` |
+  | `DocumentTypes`, `Packs`, `SavedRoutes` | what the organization prepares for its authors |
+  | `Templates`, `Composition` | files the server makes: `AwaitsFile` until composed |
+  | `Registration` | journals and indexes without gaps |
+  | `Resolutions`, `Acquaintance` | tasks after a document; who has read it |
+  | `CaseFiles` | cases, retention, holds, destruction by three people, the check of the kept files |
+  | `Signing`, `Home` | the verifier, the relay, the trust list and the signing tool; the home page |
+
+- Other modules by their newer features: Identity `Auth/Sso` (sign-in through an organization's provider), Notifications `Push` and
+  `Telegram` (channels that quote nothing), Integrations `Mcp` (reads through `IDocumentReader` only), Organizations the page of
+  the backups.
+- A new read of a document's type, fields or tags asks what the reader was sent (`SentVersion`), like its texts.
 - Its internals are visible to the tests only (`ModuleArchitectureTests.Only_the_tests_see_the_internals_of_a_server_assembly`).
 
 ## A contract project
 
 Holds what other modules may use, and nothing else:
 
-- interfaces of facts (`IDocumentFacts`, `ICommunicationFacts`, `INewsFacts`, `ITicketFacts`, `IOrganizationContent` — implemented by
+- interfaces of facts (`IDocumentFacts`, `IRouteFacts`, `IAcquaintanceFacts`, `IResolutionFacts`, `IContractFacts`, `ICommunicationFacts`, `INewsFacts`, `ITicketFacts`, `IOrganizationContent` — implemented by
   the modules whose content an organization's card counts), implemented inside a module and registered by its `IModule`;
 - the records they answer (`DocumentSigningFactsDto`, `ChatMessageFactsDto`, `NewsReplyFactsDto`, `TicketFactsDto`,
   `ContentCountDto`, `NewsListItemDto`, …), the enums several modules share (`TicketStatus`,
   `DocumentSigningStage`, `ContentKind`);
+- `IDocumentReader`: the module's own queries run as the current person, answered in records made for a program (MCP);
 - requests other modules send (`ListUnitOptionsQuery`, `ListNewsQuery`, `GetChatMemberIdsQuery`; their handlers are
   in the module);
 - the events the module raises: integration events (`IIntegrationEvent` + `[IntegrationEvent("module.event")]`: they go
