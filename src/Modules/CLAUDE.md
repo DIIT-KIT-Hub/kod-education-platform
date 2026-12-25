@@ -80,7 +80,8 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   | `Signing`, `Home` | the verifier, the relay, the trust list and the signing tool; the home page |
 
 - Other modules by their newer features: Identity `Auth/Sso` (sign-in through an organization's provider), Notifications `Push` and
-  `Telegram` (channels that quote nothing), Integrations `Mcp` (reads through `IDocumentReader` only), Organizations the page of
+  `Telegram` (channels that quote nothing), Integrations `Mcp` (reads through `IDocumentReader` only) and
+  `Scim` (writes accounts through `IAccountProvisioning` of People only; its token opens `/api/v1/scim/v2` alone), Organizations the page of
   the backups.
 - A new read of a document's type, fields or tags asks what the reader was sent (`SentVersion`), like its texts.
 - Its internals are visible to the tests only (`ModuleArchitectureTests.Only_the_tests_see_the_internals_of_a_server_assembly`).
