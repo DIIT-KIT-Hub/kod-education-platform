@@ -5,6 +5,7 @@ using ODC.Modules.Documents.Documents.Links.Persistence;
 using ODC.Modules.Documents.Documents.Links.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Letterheads.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -79,6 +80,7 @@ internal sealed class AddDocumentLinkHandler(OrganizationDbContext db, DocumentL
             }
 
             db.DocumentLinks.Add(link);
+            await LetterheadFiles.FollowLinkAsync(db, link, cancellationToken);
             audit.Add(AuditActions.DocumentLinked, nameof(Document), document.Id.ToString(), $"{document.NumberInTrail}: {link.Kind} → {target.RegistrationNumber ?? Document.NoNumber}");
             try
             {

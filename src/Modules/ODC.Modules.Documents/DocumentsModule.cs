@@ -52,6 +52,9 @@ using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Endpoints;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Modules.Documents.Home.Endpoints;
+using ODC.Modules.Documents.Letterheads.Domain;
+using ODC.Modules.Documents.Letterheads.Endpoints;
+using ODC.Modules.Documents.Letterheads.Services;
 using ODC.Modules.Documents.Packs.Domain;
 using ODC.Modules.Documents.Packs.Endpoints;
 using ODC.Modules.Documents.Packs.Services;
@@ -97,9 +100,11 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Appeal), typeof(AppealAction), typeof(AppealFile), typeof(AppealNotice), typeof(AppealTopic), typeof(NonWorkingDay), typeof(ContractTerms), typeof(ContractTermChange), typeof(ContractNotice), typeof(InvitedSigner), typeof(SentVersionInvited), typeof(ExternalInvitation), typeof(ExternalProof), typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate), typeof(InstalledDocumentPack), typeof(CaseFile), typeof(LegalHold), typeof(DestructionAct), typeof(DestructionActCase), typeof(DestroyedDocument), typeof(DestroyedDocumentLink), typeof(DestroyedFile), typeof(DocumentIntegrityCheck), typeof(RegistrationJournal), typeof(RegistrationJournalUnit), typeof(RegistrationJournalCounter), typeof(DocumentRegistration), typeof(DocumentImport), typeof(ImportedSignature), typeof(Resolution), typeof(ResolutionAssignee), typeof(ResolutionAnswer), typeof(ResolutionDueChange), typeof(ResolutionNotice), typeof(AcquaintanceRound), typeof(AcquaintanceSource), typeof(AcquaintanceEntry), typeof(AcquaintanceSignature), typeof(AcquaintanceNotice)],
+        [typeof(Appeal), typeof(AppealAction), typeof(AppealFile), typeof(AppealNotice), typeof(AppealTopic), typeof(NonWorkingDay), typeof(ContractTerms), typeof(ContractTermChange), typeof(ContractNotice), typeof(InvitedSigner), typeof(SentVersionInvited), typeof(ExternalInvitation), typeof(ExternalProof), typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate), typeof(Letterhead), typeof(InstalledDocumentPack), typeof(CaseFile), typeof(LegalHold), typeof(DestructionAct), typeof(DestructionActCase), typeof(DestroyedDocument), typeof(DestroyedDocumentLink), typeof(DestroyedFile), typeof(DocumentIntegrityCheck), typeof(RegistrationJournal), typeof(RegistrationJournalUnit), typeof(RegistrationJournalCounter), typeof(DocumentRegistration), typeof(DocumentImport), typeof(ImportedSignature), typeof(Resolution), typeof(ResolutionAssignee), typeof(ResolutionAnswer), typeof(ResolutionDueChange), typeof(ResolutionNotice), typeof(AcquaintanceRound), typeof(AcquaintanceSource), typeof(AcquaintanceEntry), typeof(AcquaintanceSignature), typeof(AcquaintanceNotice)],
         static builder =>
         {
+            builder.Properties<LetterheadKind>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<LetterheadLayout>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<CounterpartyKind>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<DocumentLinkKind>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<DocumentStatus>().HaveConversion<string>().HaveMaxLength(32);
@@ -274,6 +279,7 @@ public sealed class DocumentsModule : IModule
         services.AddSubstitution();
         services.AddDocumentSearch();
         services.AddDocumentTemplates();
+        services.AddLetterheads();
         services.AddDocumentPacks();
         services.AddComposition();
         services.AddAcquaintance();
@@ -308,6 +314,7 @@ public sealed class DocumentsModule : IModule
         endpoints.MapSignerGroups();
         endpoints.MapDocumentSearch();
         endpoints.MapDocumentTemplates();
+        endpoints.MapLetterheads();
         endpoints.MapDocumentPacks();
         endpoints.MapComposition();
         endpoints.MapAcquaintance();

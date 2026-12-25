@@ -70,6 +70,8 @@ using ODC.Modules.Documents.Documents.Reassignment.Commands.ReassignDocuments;
 using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
+using ODC.Modules.Documents.Letterheads.Domain;
+using ODC.Modules.Documents.Letterheads.Dtos;
 using ODC.Modules.Documents.Registration.Commands.CreateRegistrationJournal;
 using ODC.Modules.Documents.Registration.Commands.RegisterDocument;
 using ODC.Modules.Documents.Registration.Commands.UpdateRegistrationJournal;
@@ -995,6 +997,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("registration-journals", "id") => fund.JournalId.ToString(),
             ("counterparties", "id") => fund.CounterpartyId.ToString(),
             ("document-templates", "id") => fund.TemplateId.ToString(),
+            ("letterheads", "id") => fund.LetterheadId.ToString(),
             ("resolutions", "id") => fund.ResolutionId.ToString(),
             ("resolutions", "userId") => fund.EmployeeId.ToString(),
             ("case-files", "id") => fund.CaseFileId.ToString(),
@@ -1102,6 +1105,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/registration-journals/{id}/exports") => Json(new JournalExportRequestDto(RegisterFormat.Csv)),
             ("POST", "/api/v1/documents/{id}/registration") => Json(new RegisterDocumentRequestDto(BuiltInRegistrationJournals.Internal)),
             ("PUT", "/api/v1/documents/{id}/registration") => Json(new RegistrationFactsRequestDto(Summary: Taken)),
+            ("PUT", "/api/v1/letterheads/{id}") => Json(new LetterheadRequestDto(Taken, LetterheadKind.General, LetterheadLayout.Centered)),
             ("PUT", "/api/v1/document-templates/{id}") => Form([("Name", Taken), ("IsActive", "false")]),
             ("PUT", "/api/v1/case-files/{id}") => Json(CaseOf("TAKEN", Taken, fund.UnitId)),
             ("POST", "/api/v1/case-files/{id}/holds") => Json(new LegalHoldRequestDto(Taken)),
@@ -1286,6 +1290,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var journal = await head.PostAsync<CreatedIdDto>("/api/v1/registration-journals", new CreateRegistrationJournalRequestDto($"J{Guid.NewGuid():N}"[..12], $"Журнал фонду {Guid.NewGuid():N}", DocumentFlow.Incoming));
         using var templated = await head.SendFormAsync(HttpMethod.Post, "/api/v1/document-templates", [("Name", $"Шаблон фонду {Guid.NewGuid():N}"), ("TypeId", documentType.Id.ToString())], new UploadedFile("file", "template.docx", TestFiles.Docx("{{title}}"), "application/octet-stream"));
         var template = (await ApiClient.ReadAsync<CreatedIdDto>(templated)).Id;
+        var letterhead = await head.PostAsync<CreatedIdDto>("/api/v1/letterheads", new LetterheadRequestDto($"Бланк фонду {Guid.NewGuid():N}", LetterheadKind.General, LetterheadLayout.Centered));
         var counterparty = await head.PostAsync<CreatedIdDto>("/api/v1/counterparties", new CounterpartyRequestDto(CounterpartyKind.Individual, "Контрагент фонду", null, null, null, null, null));
         var signerGroup = await head.PostAsync<CreatedIdDto>("/api/v1/signer-groups", new SignerGroupRequestDto($"Група фонду {Guid.NewGuid():N}", [employeeId]));
         using var drafted = await head.SendFormAsync(
@@ -1387,7 +1392,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             journal.Id,
             caseFile.Id,
             invitation,
-            appeal.Id);
+            appeal.Id,
+            letterhead.Id);
     }
 
     /// <summary>
@@ -1473,6 +1479,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="CaseFileId">A case of the fund's nomenclature.</param>
     /// <param name="InvitationId">An invitation of a person without an account to sign for the fund.</param>
     /// <param name="AppealId">A citizen's appeal registered in the unit.</param>
+    /// <param name="LetterheadId">A letterhead of the fund.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1499,5 +1506,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid JournalId,
         Guid CaseFileId,
         Guid InvitationId,
-        Guid AppealId);
+        Guid AppealId,
+        Guid LetterheadId);
 }

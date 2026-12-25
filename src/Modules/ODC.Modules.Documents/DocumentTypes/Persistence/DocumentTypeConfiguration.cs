@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Modules.Documents.Letterheads.Domain;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Modules.Documents.SavedRoutes.Domain;
 
@@ -32,12 +33,14 @@ internal sealed class DocumentTypeConfiguration : IEntityTypeConfiguration<Docum
             table.HasCheckConstraint("ck_document_types_name", "btrim(name::text) <> ''");
             table.HasCheckConstraint("ck_document_types_number_template", "position('{n}' in number_template) > 0");
             table.HasCheckConstraint("ck_document_types_fields", "jsonb_typeof(fields) = 'array'");
+            table.HasCheckConstraint("ck_document_types_letterhead", "(letterhead_id IS NULL) = (letterhead_requisites IS NULL)");
         });
         builder.Property(static t => t.Code).HasMaxLength(DocumentType.CodeMaxLength).HasColumnType("citext");
         builder.Property(static t => t.Name).HasMaxLength(DocumentType.NameMaxLength).HasColumnType("citext");
         builder.Property(static t => t.Description).HasMaxLength(DocumentType.DescriptionMaxLength);
         builder.Property(static t => t.NumberTemplate).HasMaxLength(NumberTemplates.MaxLength);
         builder.Property(static t => t.Fields).HasJsonList();
+        builder.Property(static t => t.LetterheadRequisites).HasJsonRecord();
         builder.Property(static t => t.NumberedAt).HasDefaultValue(DocumentNumbering.OnCreation);
 
         // PostgreSQL "xmin" system column as the optimistic concurrency token.
@@ -54,6 +57,11 @@ internal sealed class DocumentTypeConfiguration : IEntityTypeConfiguration<Docum
         builder.HasOne<RegistrationJournal>()
             .WithMany()
             .HasForeignKey(static t => t.JournalId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Letterhead>()
+            .WithMany()
+            .HasForeignKey(static t => t.LetterheadId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasData(BuiltInDocumentTypes.All);

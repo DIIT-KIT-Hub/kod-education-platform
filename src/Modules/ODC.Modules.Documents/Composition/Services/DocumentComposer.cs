@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Composition.Writing.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.DocumentTypes.Persistence;
+using ODC.Modules.Documents.Letterheads.Services;
 using ODC.Modules.Documents.Templates.Persistence;
 using ODC.Modules.Documents.Templates.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -19,10 +20,11 @@ namespace ODC.Modules.Documents.Composition.Services;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="facts">What the document tells of itself.</param>
+/// <param name="letterheads">What the letterhead of its type prints.</param>
 /// <param name="storage">The private file storage.</param>
 /// <param name="lane">The server's places for making files.</param>
 /// <param name="converter">Makes a PDF of a filled template.</param>
-internal sealed class DocumentComposer(OrganizationDbContext db, CompositionFactsReader facts, IFileStorage storage, ConversionLane lane, IDocumentConverter converter)
+internal sealed class DocumentComposer(OrganizationDbContext db, CompositionFactsReader facts, LetterheadTextReader letterheads, IFileStorage storage, ConversionLane lane, IDocumentConverter converter)
 {
     /// <summary>
     /// The longest name of a made file without its extension.
@@ -86,6 +88,9 @@ internal sealed class DocumentComposer(OrganizationDbContext db, CompositionFact
     {
         ArgumentNullException.ThrowIfNull(document);
         var known = await facts.ReadAsync(document, cancellationToken);
+
+        // A template is prepared whole in an office program, so it brings a letterhead of its own.
+        var letterhead = document.TemplateId is null ? await letterheads.ReadAsync(document, known, cancellationToken) : null;
         byte[]? template = null;
         if (document.TemplateId is { } templateId)
         {
@@ -107,7 +112,7 @@ internal sealed class DocumentComposer(OrganizationDbContext db, CompositionFact
         try
         {
             return template is null
-                ? WriteText(document, known)
+                ? WriteText(document, known, letterhead)
                 : await FillAsync(document, template, known, cancellationToken);
         }
         catch (DomainException exception)
@@ -121,10 +126,11 @@ internal sealed class DocumentComposer(OrganizationDbContext db, CompositionFact
     /// </summary>
     /// <param name="document">The document.</param>
     /// <param name="known">What it tells of itself.</param>
+    /// <param name="letterhead">What the letterhead of its type prints, if any.</param>
     /// <returns>The file.</returns>
-    private static ComposedFile WriteText(Document document, CompositionFacts known)
+    private static ComposedFile WriteText(Document document, CompositionFacts known, LetterheadText? letterhead)
     {
-        var text = new TextDocument(known.Title, known.Number, known.Day, known.Organization, document.BodyHtml ?? string.Empty);
+        var text = new TextDocument(known.Title, known.Number, known.Day, known.Organization, document.BodyHtml ?? string.Empty, letterhead);
         var digest = text.Digest();
         return new ComposedFile(document.IsComposedFrom(digest) ? null : TextDocumentPdf.Write(text, PdfFonts.Embedded), ".pdf", digest);
     }

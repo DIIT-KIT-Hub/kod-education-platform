@@ -42,6 +42,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         ("DocumentPacks", "Готові набори видів документів"),
         ("SavedRoutes", "Збережені маршрути"),
         ("DocumentTemplates", "Шаблони документів"),
+        ("Letterheads", "Бланки"),
         ("SignerGroups", "Групи підписантів"),
         ("Absences", "Відсутності та заміщення"),
         ("DocumentReassignments", "Передавання документів"),

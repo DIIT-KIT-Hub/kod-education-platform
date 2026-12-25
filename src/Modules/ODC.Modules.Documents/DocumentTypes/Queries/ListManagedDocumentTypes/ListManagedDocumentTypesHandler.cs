@@ -3,6 +3,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Persistence;
 using ODC.Modules.Documents.DocumentTypes.Services;
+using ODC.Modules.Documents.Letterheads.Dtos;
 using ODC.Modules.Documents.SavedRoutes.Domain;
 using ODC.Modules.Documents.Templates.Domain;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -43,6 +44,8 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
                 t.NumberedAt,
                 t.JournalId,
                 t.IsContract,
+                t.LetterheadId,
+                t.LetterheadRequisites,
                 Count = documents.Count(d => d.DocumentTypeId == t.Id),
                 WasSent = sent.Any(v => v.DocumentTypeId == t.Id),
                 HasTemplates = templates.Any(x => x.DocumentTypeId == t.Id),
@@ -64,6 +67,7 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
             !t.IsBuiltIn && t.Count == 0 && !t.WasSent && !t.HasTemplates,
             t.NumberedAt,
             t.JournalId,
-            t.IsContract));
+            t.IsContract,
+            DocumentTypeLetterheadDto.Of(t.LetterheadId, t.LetterheadRequisites)));
     }
 }

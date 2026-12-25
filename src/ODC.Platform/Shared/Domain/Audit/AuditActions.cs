@@ -317,6 +317,15 @@ public static class AuditActions
     /// <summary>Template of documents deleted.</summary>
     public const string DocumentTemplateDeleted = "documents.template-deleted";
 
+    /// <summary>Letterhead added.</summary>
+    public const string LetterheadCreated = "documents.letterhead-created";
+
+    /// <summary>Letterhead changed.</summary>
+    public const string LetterheadUpdated = "documents.letterhead-updated";
+
+    /// <summary>Letterhead deleted.</summary>
+    public const string LetterheadDeleted = "documents.letterhead-deleted";
+
     /// <summary>File of a document made from its template or text.</summary>
     public const string DocumentComposed = "documents.composed";
 

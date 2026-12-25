@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Letterheads.Domain;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
@@ -149,6 +150,16 @@ public sealed class DocumentType : Entity
     public bool IsContract { get; private set; }
 
     /// <summary>
+    /// Gets the letterhead of the documents written in the cabinet, if any. A file made from a template or uploaded has none.
+    /// </summary>
+    public Guid? LetterheadId { get; private set; }
+
+    /// <summary>
+    /// Gets what is printed on the letterhead besides it; none without one.
+    /// </summary>
+    public LetterheadRequisites? LetterheadRequisites { get; private set; }
+
+    /// <summary>
     /// Changes the name of an own type; a built-in one keeps its name.
     /// </summary>
     /// <param name="name">The name.</param>
@@ -217,6 +228,18 @@ public sealed class DocumentType : Entity
         {
             IsContract = isContract;
         }
+    }
+
+    /// <summary>
+    /// Sets the letterhead of the documents written in the cabinet. The files made before stay as they are until their
+    /// authors make them anew.
+    /// </summary>
+    /// <param name="letterheadId">The letterhead, or none.</param>
+    /// <param name="requisites">What is printed on it besides.</param>
+    public void PrintOn(Guid? letterheadId, LetterheadRequisites? requisites)
+    {
+        LetterheadId = requisites is null ? null : letterheadId;
+        LetterheadRequisites = letterheadId is null ? null : requisites?.Checked();
     }
 
     /// <summary>
