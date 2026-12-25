@@ -9,7 +9,7 @@ export function Content() {
         <>
             <p>
                 The <Ui>Execution control</Ui> page shows the <Ref to="documents-resolutions">assignments</Ref> put under control on the
-                documents you can view. Open it in the menu, in the documents section.
+                documents you can view. In the menu it is <Ui>Control</Ui> in the documents section.
             </p>
 
             <h2>What you see now</h2>

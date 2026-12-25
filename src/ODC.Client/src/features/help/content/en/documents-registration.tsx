@@ -15,7 +15,7 @@ export function Content() {
             <h2>Register an incoming document</h2>
             <Steps>
                 <li>
-                    Open <Ui>Registration journals</Ui> and click <Ui>Register an incoming document</Ui>.
+                    Open <Ui>Journals</Ui> in the menu and click <Ui>Register an incoming document</Ui>.
                 </li>
                 <li>Add the scan or the electronic file.</li>
                 <li>

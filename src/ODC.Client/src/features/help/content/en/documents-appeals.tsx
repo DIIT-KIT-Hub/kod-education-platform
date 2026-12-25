@@ -15,7 +15,7 @@ export function Content() {
             <h2>Register an appeal</h2>
             <Steps>
                 <li>
-                    Open <Ui>Citizens' appeals</Ui> and press <Ui>Register an appeal</Ui>.
+                    Open <Ui>Appeals</Ui> in the menu and press <Ui>Register an appeal</Ui>.
                 </li>
                 <li>Choose the kind and the way of receipt. The form shows only the fields you need.</li>
                 <li>Enter the day of receipt. The cabinet tells you at once when the answer is due.</li>

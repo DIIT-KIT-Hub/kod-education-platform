@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                The <Ui>Documents overview</Ui> page shows how the documents you manage are moving. Open it from the documents section of
-                the menu.
+                The <Ui>Documents overview</Ui> page shows how the documents you manage are moving. In the menu it is
+                <Ui>Overview</Ui> in the documents section.
             </p>
 
             <h2>What the top shows</h2>
