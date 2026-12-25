@@ -6,7 +6,7 @@ using ODC.Platform.Security;
 namespace ODC.Modules.Documents.Documents.Deadlines.Services;
 
 /// <summary>
-/// The services of the deadlines: the reminders and the limit of moving them.
+/// The services of the deadlines: the working days, the reminders and the limit of moving them.
 /// </summary>
 internal static class DeadlineServices
 {
@@ -17,6 +17,7 @@ internal static class DeadlineServices
     public static void AddDeadlines(this IServiceCollection services)
     {
         services.AddOptions<DeadlineOptions>().BindConfiguration(DeadlineOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddScoped<WorkCalendars>();
         services.AddScoped<DeadlineReminders>();
         services.AddHostedService<DeadlineReminderService>();
 
