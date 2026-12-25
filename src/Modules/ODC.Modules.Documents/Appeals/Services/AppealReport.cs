@@ -39,7 +39,7 @@ internal sealed class AppealReport(OrganizationDbContext db, AppealDesk desk, Ap
 
         if (from > to || to.DayNumber - from.DayNumber > MaxDays)
         {
-            return Error.Validation(Texts.T("Оберіть період не довший за п’ять років: перший день не може бути пізнішим за останній."));
+            return Error.Validation(Texts.T("Оберіть період не довший за п'ять років: перший день не може бути пізнішим за останній."));
         }
 
         var now = timeProvider.GetUtcNow();

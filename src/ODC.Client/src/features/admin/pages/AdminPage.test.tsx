@@ -15,6 +15,8 @@ const allSections = [
     ["Типи підрозділів", "/admin/unit-types"],
     ["Види документів", "/admin/document-types"],
     ["Журнали реєстрації", "/admin/registration-journals"],
+    ["Тематики звернень", "/admin/appeal-topics"],
+    ["Неробочі дні", "/admin/non-working-days"],
     ["Новини", "/news/manage"],
     ["Звернення до підтримки", "/admin/requests"],
     ["Журнал аудиту", "/admin/audit"],
@@ -47,6 +49,7 @@ describe("AdminPage", () => {
 
     it.each([
         [["structure.manage"], ["Організації та підрозділи", "Типи підрозділів"]],
+        [["appeals.manage"], ["Тематики звернень", "Неробочі дні"]],
         [["users.manage", "users.security"], []],
         [["administration.all"], ["Організації", "Провайдери входу", "Резервні копії"]],
         [

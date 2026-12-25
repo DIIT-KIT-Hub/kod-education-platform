@@ -21,7 +21,7 @@ export function AppealMissing({ error }: { readonly error: unknown }) {
                 <Card>
                     <EmptyState
                         icon={Mailbox}
-                        title={t`Звернення не знайдено`}
+                        title={t({ message: "Звернення не знайдено", context: "appeal" })}
                         text={t`Можливо, посилання неправильне або Ви не маєте доступу.`}
                     >
                         <ButtonLink to="/appeals" icon={ArrowLeft}>

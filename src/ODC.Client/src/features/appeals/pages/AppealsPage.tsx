@@ -94,7 +94,7 @@ export function AppealsPage() {
     const columns: GridColumn<AppealListItemDto>[] = [
         {
             key: "subject",
-            title: t`Звернення`,
+            title: t({ message: "Звернення", context: "appeal" }),
             primary: true,
             render: (item) => (
                 <GridPrimary
@@ -251,7 +251,7 @@ export function AppealsPage() {
                     rowKey={(item) => item.id}
                     caption={t(views[view].tab)}
                     emptyIcon={Mailbox}
-                    emptyTitle={filtered ? t`Звернень не знайдено` : t`Звернень немає`}
+                    emptyTitle={filtered ? t({ message: "Звернень не знайдено", context: "appeal" }) : t`Звернень немає`}
                     emptyText={filtered ? t`Змініть пошук або фільтри.` : t(views[view].empty)}
                     emptyAction={
                         filtered && (

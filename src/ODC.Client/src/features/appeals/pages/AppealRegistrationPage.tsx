@@ -217,7 +217,7 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
 
     return (
         <form className={layout.stackLg} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
-            <Card title={t`Звернення`}>
+            <Card title={t({ message: "Звернення", context: "appeal" })}>
                 <div className={styles.formGrid}>
                     <Field label={t`Вид звернення`} required>
                         {(ids) => (

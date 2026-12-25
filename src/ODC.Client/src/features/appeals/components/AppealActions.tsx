@@ -69,7 +69,7 @@ export function AppealActions({ appeal, onOpen }: AppealActionsProps) {
                 )}
                 {canClose && (
                     <Button block variant={isNextAssign ? "secondary" : "primary"} icon={CircleCheck} onClick={() => onOpen("close")}>
-                        {t`Закрити звернення`}
+                        {t({ message: "Закрити звернення", context: "appeal" })}
                     </Button>
                 )}
                 {mayExtend && (

@@ -154,6 +154,10 @@ describe("pages of the cabinet", () => {
         "/counterparties/import",
         "/counterparties/7",
         "/counterparties/7/edit",
+        "/appeals",
+        "/appeals/new",
+        "/appeals/report",
+        "/appeals/7",
         "/case-files",
         "/case-files/new",
         "/case-files/long-term",
@@ -209,6 +213,8 @@ describe("pages of the cabinet", () => {
         "/admin/registration-journals",
         "/admin/registration-journals/new",
         "/admin/registration-journals/3",
+        "/admin/appeal-topics",
+        "/admin/non-working-days",
         "/admin/requests",
         "/admin/audit",
     ];
@@ -361,6 +367,10 @@ describe("guards in the table", () => {
         "/counterparties/import",
         "/counterparties/7",
         "/counterparties/7/edit",
+        "/appeals",
+        "/appeals/new",
+        "/appeals/report",
+        "/appeals/7",
         "/case-files",
         "/case-files/new",
         "/case-files/long-term",
@@ -394,6 +404,8 @@ describe("guards in the table", () => {
         "/admin/registration-journals",
         "/admin/registration-journals/new",
         "/admin/registration-journals/3",
+        "/admin/appeal-topics",
+        "/admin/non-working-days",
         "/admin/requests",
         "/admin/audit",
     ];
@@ -432,6 +444,15 @@ describe("guards in the table", () => {
         expect(refusal(await open("/counterparties/new"))).toBe(403);
         expect(refusal(await open("/counterparties/7/edit"))).toBe(403);
         expect(refusal(await open("/counterparties/import"))).toBe(403);
+    });
+
+    it("lets an executor open an appeal, but neither register one nor read the report", async () => {
+        signedIn(makeUser({ permissions: [Permissions.documentsView] }));
+        expect(refusal(await open("/appeals"))).toBeNull();
+        expect(refusal(await open("/appeals/7"))).toBeNull();
+        for (const url of ["/appeals/new", "/appeals/report", "/admin/appeal-topics"]) {
+            expect(refusal(await open(url))).toBe(403);
+        }
     });
 
     it("lets a reader open the cases and only whoever works with them change or destroy them", async () => {

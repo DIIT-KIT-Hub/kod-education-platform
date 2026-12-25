@@ -64,9 +64,10 @@ export function TopicDialog({ topic, open, onClose }: TopicDialogProps) {
      * @param form The form values.
      */
     async function save(form: z.infer<typeof schema>): Promise<void> {
-        const body = { name: form.name, sortOrder: Number(form.sortOrder), isActive: form.isActive };
+        const body = { name: form.name, sortOrder: Number(form.sortOrder) };
         try {
-            await (topic ? appealTopicsApi.update(topic.id, body) : appealTopicsApi.create(body));
+            // A new topic is always active.
+            await (topic ? appealTopicsApi.update(topic.id, { ...body, isActive: form.isActive }) : appealTopicsApi.create(body));
         } catch (failure) {
             const message = describeError(failure, t`Не вдалося зберегти тематику. Спробуйте ще раз.`);
             if (failure instanceof ApiError && failure.code === "appeal_topic_taken") {
@@ -97,9 +98,11 @@ export function TopicDialog({ topic, open, onClose }: TopicDialogProps) {
                 <Field label={t`Порядок у списку`} hint={t`Менші числа йдуть першими.`} error={formState.errors.sortOrder?.message}>
                     {(ids) => <TextInput {...ids} {...register("sortOrder")} inputMode="numeric" maxLength={5} />}
                 </Field>
-                <Checkbox {...register("isActive")} hint={t`Неактивну тематику не можна обрати для нового звернення.`}>
-                    {t`Активна`}
-                </Checkbox>
+                {topic && (
+                    <Checkbox {...register("isActive")} hint={t`Неактивну тематику не можна обрати для нового звернення.`}>
+                        {t`Активна`}
+                    </Checkbox>
+                )}
                 <DialogActions>
                     <Button variant="secondary" disabled={formState.isSubmitting} onClick={onClose}>
                         {t`Скасувати`}

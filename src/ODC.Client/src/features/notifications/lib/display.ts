@@ -59,6 +59,9 @@ export const notificationIcons: Record<NotificationKind, LucideIcon> = {
     ResolutionOverdue: CalendarX2,
     ResolutionOverdueForAuthor: CalendarX2,
     ResolutionDueMoved: CalendarClock,
+    AppealAssigned: UserCheck,
+    AppealDueSoon: CalendarClock,
+    AppealOverdue: CalendarX2,
 };
 
 /**
@@ -88,6 +91,8 @@ const titles = {
     ResolutionDone: msg`Доручення виконано`,
     ResolutionOverdue: msg`Ваше доручення прострочено`,
     ResolutionOverdueForAuthor: msg`Виконавці прострочили Ваше доручення`,
+    AppealAssigned: msg`Вам призначено звернення громадянина`,
+    AppealOverdue: msg`Строк минув: звернення громадянина без відповіді`,
 } as const;
 
 /**
@@ -131,6 +136,12 @@ export function notificationTitle(notification: NotificationDto, i18n: I18n): st
         case "ResolutionDueMoved": {
             const day = deadlineOf(notification.code);
             return day ? i18n._(msg`Новий строк доручення: до ${day}`) : i18n._(msg`Строк доручення змінено`);
+        }
+        case "AppealDueSoon": {
+            const day = deadlineOf(notification.code);
+            return day
+                ? i18n._(msg`Розгляньте звернення громадянина до ${day}`)
+                : i18n._(msg`Наближається строк розгляду звернення громадянина`);
         }
         case "TicketStatusChanged": {
             // Own keys only: a code such as "constructor" must not pick up a member of Object.prototype.

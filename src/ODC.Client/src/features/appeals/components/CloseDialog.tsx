@@ -62,7 +62,7 @@ export function CloseDialog({ appeal, open, onClose }: AppealChangeProps) {
                     note: form.note || null,
                     revision: appeal.revision,
                 }),
-            t`Звернення закрито`,
+            t({ message: "Звернення закрито", context: "appeal" }),
         );
         if (outcome !== "failed") {
             onClose();
@@ -74,7 +74,7 @@ export function CloseDialog({ appeal, open, onClose }: AppealChangeProps) {
             open={open}
             onClose={onClose}
             locked={formState.isSubmitting}
-            title={t`Закрити звернення?`}
+            title={t({ message: "Закрити звернення?", context: "appeal" })}
             description={
                 isAnswered
                     ? t`Відповідь уже підписано. Залишилося вказати підсумок розгляду.`
@@ -126,7 +126,7 @@ export function CloseDialog({ appeal, open, onClose }: AppealChangeProps) {
                         {t`Скасувати`}
                     </Button>
                     <Button type="submit" icon={CircleCheck} busy={formState.isSubmitting}>
-                        {t`Закрити звернення`}
+                        {t({ message: "Закрити звернення", context: "appeal" })}
                     </Button>
                 </DialogActions>
             </form>

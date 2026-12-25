@@ -719,6 +719,7 @@ export const helpChapters: readonly HelpChapter[] = [
             "structure.manage",
             "documents.types",
             "documents.journals",
+            "appeals.manage",
             "news.manage",
             "audit.view",
             "tickets.manage",

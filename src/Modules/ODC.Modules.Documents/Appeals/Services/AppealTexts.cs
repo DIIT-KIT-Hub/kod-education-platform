@@ -45,7 +45,7 @@ internal static class AppealTexts
     public static string Of(AppealOutcome? outcome) => outcome switch
     {
         AppealOutcome.Satisfied => Texts.In("appeal", "Задоволено"),
-        AppealOutcome.Explained => Texts.In("appeal", "Надано роз’яснення"),
+        AppealOutcome.Explained => Texts.In("appeal", "Надано роз'яснення"),
         AppealOutcome.Refused => Texts.In("appeal", "Відмовлено"),
         AppealOutcome.Redirected => Texts.In("appeal", "Переслано за належністю"),
         AppealOutcome.Other => Texts.In("appeal", "Інше"),

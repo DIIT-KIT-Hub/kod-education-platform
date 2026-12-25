@@ -80,6 +80,11 @@ describe("navigationFor", () => {
         expect(menuOf(permission)).toContain("/case-files");
     });
 
+    it.each([Permissions.appealsView, Permissions.appealsManage])("adds the citizens' appeals with %s", (permission) => {
+        expect(menuOf(Permissions.documentsView)).not.toContain("/appeals");
+        expect(menuOf(permission)).toContain("/appeals");
+    });
+
     it("drops a section with no items for the user", () => {
         const groups = navigationFor(makeUser({ permissions: [] })).groups.map((group) => group.id);
 
