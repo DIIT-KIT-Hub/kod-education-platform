@@ -51,7 +51,8 @@ internal sealed partial class DocumentIndexingService(
                     _ = Interlocked.Add(ref total, count);
                     if (count >= options.Value.BatchSize)
                     {
-                        queue.Request(organization.Id);
+                        // More of its files wait: this process goes on, nobody else is called to them.
+                        queue.RequestHere([organization.Id]);
                     }
                 }
             });

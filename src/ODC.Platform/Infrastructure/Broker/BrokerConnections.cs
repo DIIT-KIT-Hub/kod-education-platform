@@ -50,19 +50,6 @@ internal static class BrokerConnections
     }
 
     /// <summary>
-    /// Reads the certificates of an authority.
-    /// </summary>
-    /// <param name="path">The PEM file.</param>
-    /// <returns>The certificates, at least one.</returns>
-    /// <exception cref="CryptographicException">The file holds none.</exception>
-    public static X509Certificate2Collection ReadAuthority(string path)
-    {
-        var authority = new X509Certificate2Collection();
-        authority.ImportFromPemFile(path);
-        return authority.Count > 0 ? authority : throw new CryptographicException("The file holds no certificate.");
-    }
-
-    /// <summary>
     /// Whether a server proved its name with a certificate of an authority.
     /// </summary>
     /// <param name="authority">The certificates of the authority.</param>
@@ -83,9 +70,12 @@ internal static class BrokerConnections
         chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
         chain.ChainPolicy.ApplicationPolicy.Add(new Oid(ServerUsage));
         chain.ChainPolicy.CustomTrustStore.AddRange(authority);
-        foreach (var element in presented?.ChainElements.AsEnumerable() ?? [])
+        if (presented is not null)
         {
-            chain.ChainPolicy.ExtraStore.Add(element.Certificate);
+            foreach (var element in presented.ChainElements)
+            {
+                chain.ChainPolicy.ExtraStore.Add(element.Certificate);
+            }
         }
 
         return chain.Build(server);
@@ -102,7 +92,7 @@ internal static class BrokerConnections
         if (!string.IsNullOrWhiteSpace(options.CertificateAuthorityPath))
         {
             // Read at every connection, so a renewed authority needs no restart.
-            var authority = ReadAuthority(options.CertificateAuthorityPath);
+            var authority = options.ReadAuthority();
             tls.CertificateValidationCallback = (_, certificate, chain, errors) => IsTrusted(authority, certificate, chain, errors);
         }
 

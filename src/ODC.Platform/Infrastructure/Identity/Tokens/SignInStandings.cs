@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using ODC.Platform.Infrastructure.Broker;
 using ODC.Platform.Shared.Realtime;
 
 namespace ODC.Platform.Infrastructure.Identity.Tokens;
@@ -6,13 +7,12 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// <summary>
 /// What this server knows about the sign-ins that stood a moment ago, for <see cref="Lifetime"/>: a read asks whether its
 /// sign-in still stands like a change does, but the requests of one page share one query. A sign-in ended on this server
-/// stops reading at once (<see cref="Changed"/>), one ended on another server within the lifetime. Only standing sign-ins
-/// are kept: one that ended is asked about again. Told of an end, it also closes the live connections of the sign-in
-/// (review PIPE-04).
+/// stops reading at once (<see cref="Changed"/>), one ended on another server within the lifetime, with a broker as soon
+/// as its signal comes: the answers are then forgotten and the database is asked again, the signal itself ends nothing.
+/// Only standing sign-ins are kept: one that ended is asked about again. Told of an end, it also closes the live
+/// connections of the sign-in (review PIPE-04).
 /// </summary>
-/// <param name="timeProvider">The clock.</param>
-/// <param name="live">Closes the live connections; none where nothing serves them (the tests of the platform).</param>
-public sealed class SignInStandings(TimeProvider timeProvider, ILiveSignIns? live = null)
+public sealed class SignInStandings
 {
     /// <summary>
     /// How long an answer of the database is used: the longest a sign-in ended on another server still reads.
@@ -23,6 +23,21 @@ public sealed class SignInStandings(TimeProvider timeProvider, ILiveSignIns? liv
     /// How often the answers nobody asked about again are removed.
     /// </summary>
     private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// The clock.
+    /// </summary>
+    private readonly TimeProvider _time;
+
+    /// <summary>
+    /// Closes the live connections, or none where nothing serves them.
+    /// </summary>
+    private readonly ILiveSignIns? _live;
+
+    /// <summary>
+    /// Tells the other processes of the cabinet, or none.
+    /// </summary>
+    private readonly ISignals? _signals;
 
     /// <summary>
     /// The answers by sign-in.
@@ -40,6 +55,20 @@ public sealed class SignInStandings(TimeProvider timeProvider, ILiveSignIns? liv
     private long _sweptAt;
 
     /// <summary>
+    /// Initializes a new instance of the <see cref="SignInStandings"/> class.
+    /// </summary>
+    /// <param name="timeProvider">The clock.</param>
+    /// <param name="live">Closes the live connections; none where nothing serves them (the tests of the platform).</param>
+    /// <param name="signals">The signals between the processes (none in a process alone).</param>
+    public SignInStandings(TimeProvider timeProvider, ILiveSignIns? live = null, ISignals? signals = null)
+    {
+        _time = timeProvider;
+        _live = live;
+        _signals = signals;
+        _ = signals?.Subscribe(SignalNames.SignInEnded, _ => Changed());
+    }
+
+    /// <summary>
     /// Gets the current generation: read it before asking the database and give it to <see cref="Keep"/>, so an answer that
     /// was under way while a sign-in ended is not used afterwards.
     /// </summary>
@@ -53,7 +82,7 @@ public sealed class SignInStandings(TimeProvider timeProvider, ILiveSignIns? liv
     /// <returns>The sign-in, or <see langword="null"/> when the database must be asked.</returns>
     public SignInStanding? Find(Guid signInId, Guid userId)
     {
-        var now = timeProvider.GetUtcNow();
+        var now = _time.GetUtcNow();
         return _answers.TryGetValue(signInId, out var answer)
             && answer.Generation == Generation
             && answer.At + Lifetime > now
@@ -72,7 +101,7 @@ public sealed class SignInStandings(TimeProvider timeProvider, ILiveSignIns? liv
     public void Keep(Guid signInId, SignInStanding standing, long generation)
     {
         ArgumentNullException.ThrowIfNull(standing);
-        var now = timeProvider.GetUtcNow();
+        var now = _time.GetUtcNow();
         _answers[signInId] = new Answer(standing, now, generation);
 
         var swept = Interlocked.Read(ref _sweptAt);
@@ -100,7 +129,8 @@ public sealed class SignInStandings(TimeProvider timeProvider, ILiveSignIns? liv
     public void Ended(Guid signInId)
     {
         Changed();
-        live?.Close(signInId);
+        _live?.Close(signInId);
+        _signals?.Publish(SignalNames.SignInEnded);
     }
 
     /// <summary>
@@ -113,7 +143,8 @@ public sealed class SignInStandings(TimeProvider timeProvider, ILiveSignIns? liv
     public void StampChanged(Guid userId, Guid? continuingSignInId)
     {
         Changed();
-        live?.CloseAll(userId, continuingSignInId);
+        _live?.CloseAll(userId, continuingSignInId);
+        _signals?.Publish(SignalNames.SignInEnded);
     }
 
     /// <summary>

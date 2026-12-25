@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Platform.Infrastructure.Broker;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Tenancy;
 
@@ -6,17 +7,36 @@ namespace ODC.Platform.Infrastructure.Tenancy.Registry;
 
 /// <summary>
 /// The registry of organizations (master database) kept in memory: up to a hundred rows, read again a minute after the
-/// last read or at once after a change on this server (<see cref="Invalidate"/>). A read is one immutable snapshot; a
-/// read that was under way when the registry was invalidated is not kept (it may predate the change) and is done again.
+/// last read or at once after a change on this server (<see cref="Invalidate"/>), with a broker on any. A read is one
+/// immutable snapshot; a read that was under way when the registry was invalidated is not kept (it may predate the
+/// change) and is done again.
 /// </summary>
-/// <param name="scopes">Creates the scope of the master database.</param>
-/// <param name="timeProvider">The clock.</param>
-public sealed class OrganizationRegistry(IServiceScopeFactory scopes, TimeProvider timeProvider) : IDisposable
+public sealed class OrganizationRegistry : IDisposable
 {
     /// <summary>
     /// How long a read of the registry is used.
     /// </summary>
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Creates the scope of the master database.
+    /// </summary>
+    private readonly IServiceScopeFactory _scopes;
+
+    /// <summary>
+    /// The clock.
+    /// </summary>
+    private readonly TimeProvider _time;
+
+    /// <summary>
+    /// Tells the other processes of the cabinet, or none.
+    /// </summary>
+    private readonly ISignals? _signals;
+
+    /// <summary>
+    /// The signals of the other processes, or none.
+    /// </summary>
+    private readonly IDisposable? _subscription;
 
     /// <summary>
     /// Serializes the reads.
@@ -34,13 +54,27 @@ public sealed class OrganizationRegistry(IServiceScopeFactory scopes, TimeProvid
     private long _generation;
 
     /// <summary>
+    /// Initializes a new instance of the <see cref="OrganizationRegistry"/> class.
+    /// </summary>
+    /// <param name="scopes">Creates the scope of the master database.</param>
+    /// <param name="timeProvider">The clock.</param>
+    /// <param name="signals">The signals between the processes (none in a process alone).</param>
+    public OrganizationRegistry(IServiceScopeFactory scopes, TimeProvider timeProvider, ISignals? signals = null)
+    {
+        _scopes = scopes;
+        _time = timeProvider;
+        _signals = signals;
+        _subscription = signals?.Subscribe(SignalNames.RegistryChanged, _ => InvalidateHere());
+    }
+
+    /// <summary>
     /// Every organization, oldest first.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organizations.</returns>
     public async Task<IReadOnlyList<Organization>> GetAllAsync(CancellationToken cancellationToken)
     {
-        if (_snapshot is { } cached && timeProvider.GetUtcNow() < cached.Expires)
+        if (_snapshot is { } cached && _time.GetUtcNow() < cached.Expires)
         {
             return cached.Organizations;
         }
@@ -51,7 +85,7 @@ public sealed class OrganizationRegistry(IServiceScopeFactory scopes, TimeProvid
             IReadOnlyList<Organization> organizations = [];
             for (var attempt = 0; attempt < 3; attempt++)
             {
-                if (_snapshot is { } again && timeProvider.GetUtcNow() < again.Expires)
+                if (_snapshot is { } again && _time.GetUtcNow() < again.Expires)
                 {
                     return again.Organizations;
                 }
@@ -60,7 +94,7 @@ public sealed class OrganizationRegistry(IServiceScopeFactory scopes, TimeProvid
                 organizations = await ReadAsync(cancellationToken);
                 if (Interlocked.Read(ref _generation) == generation)
                 {
-                    _snapshot = new Snapshot(organizations, timeProvider.GetUtcNow() + Lifetime);
+                    _snapshot = new Snapshot(organizations, _time.GetUtcNow() + Lifetime);
                     return organizations;
                 }
             }
@@ -93,12 +127,27 @@ public sealed class OrganizationRegistry(IServiceScopeFactory scopes, TimeProvid
         => (await GetAllAsync(cancellationToken)).FirstOrDefault(o => o.Id == id);
 
     /// <inheritdoc />
-    public void Dispose() => _gate.Dispose();
+    public void Dispose()
+    {
+        _subscription?.Dispose();
+        _gate.Dispose();
+    }
 
     /// <summary>
-    /// Forgets the last read and any read under way (after an organization was added or changed).
+    /// Forgets the last read and any read under way (after an organization was added or changed), and tells the other
+    /// processes to do so.
     /// </summary>
     public void Invalidate()
+    {
+        InvalidateHere();
+        _signals?.Publish(SignalNames.RegistryChanged);
+    }
+
+    /// <summary>
+    /// Forgets the last read and any read under way in this process alone: another one changed something, or a decision
+    /// needs the registry as it is now.
+    /// </summary>
+    public void InvalidateHere()
     {
         Interlocked.Increment(ref _generation);
         _snapshot = null;
@@ -111,7 +160,7 @@ public sealed class OrganizationRegistry(IServiceScopeFactory scopes, TimeProvid
     /// <returns>The organizations, oldest first.</returns>
     private async Task<IReadOnlyList<Organization>> ReadAsync(CancellationToken cancellationToken)
     {
-        await using var scope = scopes.CreateAsyncScope();
+        await using var scope = _scopes.CreateAsyncScope();
         var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
         return await master.Organizations.AsNoTracking().OrderBy(static o => o.CreatedAt).ThenBy(static o => o.Code).ToListAsync(cancellationToken);
     }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.AspNetCore.HttpsPolicy;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Auditing;
+using ODC.Platform.Infrastructure.Broker;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.DeviceBinding;
@@ -11,6 +12,7 @@ using ODC.Platform.Infrastructure.Identity.Passwords;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Media;
+using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Tenancy.Backups;
@@ -53,6 +55,8 @@ public static class SettingsValidation
         services.AddSingleton<IValidateOptions<AntivirusOptions>, AntivirusSettings>();
         services.AddSingleton<IValidateOptions<StorageOptions>, ObjectStorageSettings>();
         services.AddSingleton<IValidateOptions<RealtimeOptions>, RealtimeSettings>();
+        services.AddSingleton<IValidateOptions<BrokerOptions>, BrokerSettings>();
+        services.AddSingleton<IValidateOptions<OutboxOptions>, OutboxSettings>();
 
         // Every section of the platform (the modules check theirs): it must bind (a wrong time span or number stops the start, not a request) and keep its ranges.
         services.AddOptions<EmailOptions>().ValidateDataAnnotations().ValidateOnStart();
@@ -73,6 +77,8 @@ public static class SettingsValidation
         services.AddOptions<SpaOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<LoggingOptions>().BindConfiguration(LoggingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RealtimeOptions>().BindConfiguration(RealtimeOptions.SectionName).ValidateOnStart();
+        services.AddOptions<BrokerOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<OutboxOptions>().ValidateOnStart();
         services.AddOptions<HostFilteringOptions>().ValidateOnStart();
         services.AddOptions<HstsOptions>().ValidateOnStart();
         return services;

@@ -249,7 +249,7 @@ internal sealed partial class SmtpEmailSender(
                 }
 
                 await master.SaveChangesAsync(CancellationToken.None);
-                queue.Wake();
+                queue.WakeHere();
             }
         }
 

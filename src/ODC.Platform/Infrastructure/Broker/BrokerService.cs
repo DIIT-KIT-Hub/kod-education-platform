@@ -252,7 +252,8 @@ internal sealed partial class BrokerService(
             outgoing.Connected();
             LogConnected(logger, options.Value.Host, options.Value.Port, RoleName);
 
-            var ended = await Task.WhenAny([lost.Task, .. tasks]).WaitAsync(cancellationToken);
+            Task[] watched = [lost.Task, .. tasks];
+            var ended = await Task.WhenAny(watched).WaitAsync(cancellationToken);
 
             // A loop that failed says why; the end of the connection only has its reason.
             await ended;

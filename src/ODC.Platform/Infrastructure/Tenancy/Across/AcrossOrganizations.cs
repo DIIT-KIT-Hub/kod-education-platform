@@ -161,7 +161,7 @@ public sealed partial class AcrossOrganizations(
         ArgumentNullException.ThrowIfNull(work);
 
         // Another server may have created, suspended or resumed one within the minute the registry is remembered.
-        registry.Invalidate();
+        registry.InvalidateHere();
         var result = await ReadEveryCompleteAsync(work, cancellationToken);
         foreach (var organization in (await registry.GetAllAsync(cancellationToken)).Where(static o => o.State == OrganizationState.Suspended))
         {

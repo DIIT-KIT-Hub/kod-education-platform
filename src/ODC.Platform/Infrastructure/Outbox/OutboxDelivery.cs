@@ -101,7 +101,7 @@ internal sealed partial class OutboxDelivery(
             ledger.Add(database, message, integrationEvent);
         }
 
-        schedule.Expect(organization.Current?.Id ?? OutboxSchedule.Master, now + OutboxMessage.Grace);
+        schedule.Announce(organization.Current?.Id ?? OutboxSchedule.Master, now + OutboxMessage.Grace);
     }
 
     /// <inheritdoc />

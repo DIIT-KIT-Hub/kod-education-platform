@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 
 namespace ODC.Platform.Infrastructure.Broker;
 
@@ -62,4 +64,16 @@ public sealed class BrokerOptions
     /// Gets a value indicating whether a broker is configured.
     /// </summary>
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Host);
+
+    /// <summary>
+    /// Reads the certificates of <see cref="CertificateAuthorityPath"/>.
+    /// </summary>
+    /// <returns>The certificates, at least one.</returns>
+    /// <exception cref="CryptographicException">The file holds none.</exception>
+    public X509Certificate2Collection ReadAuthority()
+    {
+        var authority = new X509Certificate2Collection();
+        authority.ImportFromPemFile(CertificateAuthorityPath);
+        return authority.Count > 0 ? authority : throw new CryptographicException("The file holds no certificate.");
+    }
 }
