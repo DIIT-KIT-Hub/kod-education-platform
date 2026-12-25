@@ -488,6 +488,15 @@ public static class AuditActions
     /// <summary>People of a resolution changed.</summary>
     public const string ResolutionAssigneesChanged = "resolutions.assignees-changed";
 
+    /// <summary>Resolution that waits for its author's signature written or changed; its people are told of nothing.</summary>
+    public const string ResolutionDrafted = "resolutions.drafted";
+
+    /// <summary>Resolution signed by its author.</summary>
+    public const string ResolutionSigned = "documents.resolution-signed";
+
+    /// <summary>Signature of a resolution saved to a file.</summary>
+    public const string ResolutionSignatureDownloaded = "resolutions.signature-downloaded";
+
     /// <summary>List of resolutions exported to a file.</summary>
     public const string ResolutionsExported = "resolutions.exported";
 

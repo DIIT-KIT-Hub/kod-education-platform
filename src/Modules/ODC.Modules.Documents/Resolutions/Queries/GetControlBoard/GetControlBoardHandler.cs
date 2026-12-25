@@ -38,11 +38,18 @@ internal sealed class GetControlBoardHandler(OrganizationDbContext db, Resolutio
     /// </summary>
     private static readonly int[] Periods = [DefaultDays, 90, 365];
 
+    /// <summary>
+    /// Whether a period is one the board has.
+    /// </summary>
+    /// <param name="days">The period, in days.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsPeriod(int days) => Periods.Contains(days);
+
     /// <inheritdoc />
     public async Task<Result<ControlBoardDto>> HandleAsync(GetControlBoardQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!Periods.Contains(request.Days))
+        if (!IsPeriod(request.Days))
         {
             return Error.Validation(Texts.T("Оберіть період: 30, 90 або 365 днів."));
         }
@@ -63,6 +70,7 @@ internal sealed class GetControlBoardHandler(OrganizationDbContext db, Resolutio
                 Reported = g.Count(r => r.State == ResolutionState.Active && r.ExecutedOn != null),
                 InTime = g.Count(r => r.State == ResolutionState.Done && r.ExecutedOn >= from && (r.DueOn == null || r.ExecutedOn <= r.DueOn)),
                 Late = g.Count(r => r.State == ResolutionState.Done && r.ExecutedOn >= from && r.ExecutedOn > r.DueOn),
+                NotExecuted = g.Count(r => r.State == ResolutionState.Active && r.ExecutedOn == null && r.DueOn >= from && r.DueOn < today),
             })
             .ToListAsync(cancellationToken);
 
@@ -82,7 +90,8 @@ internal sealed class GetControlBoardHandler(OrganizationDbContext db, Resolutio
                 g.Sum(static f => f.Active),
                 g.Sum(static f => f.Overdue),
                 g.Sum(static f => f.InTime),
-                g.Sum(static f => f.Late)))
+                g.Sum(static f => f.Late),
+                g.Sum(static f => f.NotExecuted)))
             .OrderByDescending(static u => u.Overdue)
             .ThenBy(static u => u.Name, StringComparer.CurrentCulture)
             .ToList();
@@ -93,12 +102,14 @@ internal sealed class GetControlBoardHandler(OrganizationDbContext db, Resolutio
                 f.Active,
                 f.Overdue,
                 f.InTime,
-                f.Late))
+                f.Late,
+                f.NotExecuted))
             .OrderByDescending(static p => p.Overdue)
             .ThenByDescending(static p => p.Late)
             .ThenBy(static p => p.Person.FullName, StringComparer.CurrentCulture)
             .Take(MaxPeople)
             .ToList();
+        var takenOff = await (await register.FindRemovalsAsync(from, cancellationToken)).CountAsync(cancellationToken);
         return new ControlBoardDto(
             request.Days,
             figures.Sum(static f => f.Active),
@@ -108,6 +119,8 @@ internal sealed class GetControlBoardHandler(OrganizationDbContext db, Resolutio
             figures.Sum(static f => f.InTime),
             figures.Sum(static f => f.Late),
             units,
-            rows);
+            rows,
+            figures.Sum(static f => f.NotExecuted),
+            takenOff);
     }
 }

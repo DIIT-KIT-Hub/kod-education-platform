@@ -13,4 +13,7 @@ public enum ResolutionState
 
     /// <summary>It was called off.</summary>
     Cancelled = 2,
+
+    /// <summary>It waits for its author's signature: its people neither see it nor are told of it.</summary>
+    Draft = 3,
 }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
+using ODC.Modules.Documents.Documents.Deadlines.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Resolutions.Domain;
@@ -16,8 +17,9 @@ namespace ODC.Modules.Documents.Resolutions.Services;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="visibility">Which titles are withheld from the reader.</param>
+/// <param name="calendars">Reads the working days.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class ResolutionRows(OrganizationDbContext db, DocumentVisibility visibility, TimeProvider timeProvider)
+internal sealed class ResolutionRows(OrganizationDbContext db, DocumentVisibility visibility, WorkCalendars calendars, TimeProvider timeProvider)
 {
     /// <summary>
     /// Describes resolutions in the order they are given.
@@ -55,6 +57,7 @@ internal sealed class ResolutionRows(OrganizationDbContext db, DocumentVisibilit
             .ToDictionaryAsync(static m => m.Id, cancellationToken);
 
         var today = DeadlineRules.DayOf(timeProvider.GetUtcNow());
+        var calendar = await calendars.GetAsync(cancellationToken);
         List<ResolutionListItemDto> rows = [];
         foreach (var resolution in resolutions)
         {
@@ -75,7 +78,10 @@ internal sealed class ResolutionRows(OrganizationDbContext db, DocumentVisibilit
                 resolution.State == ResolutionState.Active && resolution.ExecutedOn is null && resolution.DueOn < today,
                 resolution.ExecutedOn > resolution.DueOn,
                 resolution.ExecutedOn,
-                resolution.CreatedAt));
+                resolution.CreatedAt,
+                ResolutionDays.Of(resolution, today, calendar),
+                resolution.SignedWording is not null,
+                resolution.IsChangedAfterSigning));
         }
 
         return rows;

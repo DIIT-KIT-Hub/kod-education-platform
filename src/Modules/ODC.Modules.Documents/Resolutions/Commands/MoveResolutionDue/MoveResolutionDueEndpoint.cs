@@ -29,5 +29,5 @@ internal sealed class MoveResolutionDueEndpoint : IEndpoint
         ResolutionDueRequestDto body,
         IRequestHandler<MoveResolutionDueCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new MoveResolutionDueCommand(id, body.Day!.Value, body.Reason, body.Revision!.Value), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new MoveResolutionDueCommand(id, body.Day, body.Reason, body.Revision!.Value, body.WorkingDays), cancellationToken)).ToNoContent();
 }

@@ -12,6 +12,8 @@ namespace ODC.Modules.Documents.Resolutions.Queries.GetControlBoard;
 /// <param name="Late">How many were executed in the period after it.</param>
 /// <param name="Units">The same by the units of the responsible people.</param>
 /// <param name="People">The same by the responsible people: those with the most overdue ones first, a hundred at most.</param>
+/// <param name="NotExecuted">How many had their last day in the period, before today, and still wait for a report.</param>
+/// <param name="TakenOff">How many times one was taken off control in the period.</param>
 public sealed record ControlBoardDto(
     int Days,
     int Active,
@@ -21,4 +23,6 @@ public sealed record ControlBoardDto(
     int InTime,
     int Late,
     IReadOnlyList<ControlBoardUnitDto> Units,
-    IReadOnlyList<ControlBoardPersonDto> People);
+    IReadOnlyList<ControlBoardPersonDto> People,
+    int NotExecuted,
+    int TakenOff);

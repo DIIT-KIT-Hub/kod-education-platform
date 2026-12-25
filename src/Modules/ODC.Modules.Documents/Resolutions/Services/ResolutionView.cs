@@ -53,5 +53,14 @@ internal sealed record ResolutionView(
     /// <param name="resolution">The resolution.</param>
     /// <returns>Whether they do.</returns>
     public bool MayChange(Resolution resolution)
-        => resolution.State == ResolutionState.Active && (Manages || Tree.IsWrittenBy(resolution, UserId));
+        => resolution.IsOpen && (Manages || Tree.IsWrittenBy(resolution, UserId));
+
+    /// <summary>
+    /// Whether the person signs the resolution as it is now: its author, while the document takes resolutions and this
+    /// wording is not signed yet.
+    /// </summary>
+    /// <param name="resolution">The resolution.</param>
+    /// <returns>Whether they do.</returns>
+    public bool MaySign(Resolution resolution)
+        => resolution.IsOpen && resolution.AuthorId == UserId && resolution.SignedWording != resolution.Wording && ResolutionDesk.TakesResolutions(Document);
 }

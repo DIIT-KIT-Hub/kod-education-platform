@@ -71,6 +71,32 @@ internal sealed class ResolutionRegister(OrganizationDbContext db, ICurrentUser 
     }
 
     /// <summary>
+    /// Finds when resolutions the user watches were taken off control, the latest first.
+    /// </summary>
+    /// <param name="from">The first day, in Kyiv time.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The changes, of resolutions on documents the user sees.</returns>
+    public async Task<IQueryable<ResolutionControlChange>> FindRemovalsAsync(DateOnly from, CancellationToken cancellationToken)
+    {
+        var changes = db.ResolutionControlChanges.AsNoTracking();
+        if (currentUser.Id is null || visibility.IsGuest)
+        {
+            return changes.Where(static _ => false);
+        }
+
+        // Of a draft its author alone knows.
+        var given = db.Resolutions.AsNoTracking().Where(static r => !r.RequiresSignature || r.SignedWording != null);
+        var watched = await WatchedAsync(given, cancellationToken);
+        var documents = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking(), cancellationToken);
+        var start = KyivTime.StartOfDay(from);
+        return changes
+            .Where(c => !c.IsControlled && c.ChangedAt >= start)
+            .Where(c => watched.Any(r => r.Id == c.ResolutionId && documents.Any(d => d.Id == r.DocumentId)))
+            .OrderByDescending(static c => c.ChangedAt)
+            .ThenBy(static c => c.Id);
+    }
+
+    /// <summary>
     /// Narrows resolutions to a state as their author and the control see it.
     /// </summary>
     /// <param name="resolutions">The resolutions.</param>
@@ -87,29 +113,40 @@ internal sealed class ResolutionRegister(OrganizationDbContext db, ICurrentUser 
             ResolutionListState.Soon => resolutions.Where(r => r.State == ResolutionState.Active && r.ExecutedOn == null && r.DueOn >= today && r.DueOn <= soon),
             ResolutionListState.Reported => resolutions.Where(static r => r.State == ResolutionState.Active && r.Assignees.Any(a => a.State == ResolutionPartState.Reported)),
             ResolutionListState.Done => resolutions.Where(static r => r.State == ResolutionState.Done),
+            ResolutionListState.Draft => resolutions.Where(static r => r.State == ResolutionState.Draft),
             _ => resolutions,
         };
     }
 
     /// <summary>
-    /// Finds the resolutions under control in the units where a position of the user grants <c>documents.control</c> or
-    /// <c>documents.manage</c>, those called off aside.
+    /// Finds the resolutions under control in the units the user watches, those called off and the drafts aside.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The resolutions, on documents the user may not see.</returns>
-    private async Task<IQueryable<Resolution>> FindControlledAsync(CancellationToken cancellationToken)
+    private Task<IQueryable<Resolution>> FindControlledAsync(CancellationToken cancellationToken)
+        => WatchedAsync(
+            db.Resolutions.AsNoTracking().Where(static r => r.IsControlled && r.State != ResolutionState.Cancelled && r.State != ResolutionState.Draft),
+            cancellationToken);
+
+    /// <summary>
+    /// Narrows resolutions to those in the units where a position of the user grants <c>documents.control</c> or
+    /// <c>documents.manage</c>.
+    /// </summary>
+    /// <param name="resolutions">The resolutions.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The resolutions, on documents the user may not see.</returns>
+    private async Task<IQueryable<Resolution>> WatchedAsync(IQueryable<Resolution> resolutions, CancellationToken cancellationToken)
     {
-        var controlled = db.Resolutions.AsNoTracking().Where(static r => r.IsControlled && r.State != ResolutionState.Cancelled);
         var control = await accessScope.GetAdministrationScopeAsync(Permissions.Documents.Control, cancellationToken);
         var manage = await accessScope.GetAdministrationScopeAsync(Permissions.Documents.Manage, cancellationToken);
         if (control.Units is not { } first || manage.Units is not { } second)
         {
-            return controlled;
+            return resolutions;
         }
 
         var units = first.Union(second).ToList();
         var documents = db.Documents;
-        return controlled.Where(r => documents.Any(d => d.Id == r.DocumentId && units.Contains(d.OrganizationUnitId)));
+        return resolutions.Where(r => documents.Any(d => d.Id == r.DocumentId && units.Contains(d.OrganizationUnitId)));
     }
 
     /// <summary>
@@ -135,6 +172,7 @@ internal sealed class ResolutionRegister(OrganizationDbContext db, ICurrentUser 
             ResolutionListState.Soon => parts.Where(a => a.DueOn >= today && a.DueOn <= soon),
             ResolutionListState.Reported => parts.Where(static a => a.State == ResolutionPartState.Reported && a.Resolution!.State == ResolutionState.Active),
             ResolutionListState.Done => parts.Where(static a => a.Resolution!.State == ResolutionState.Done),
+            ResolutionListState.Draft => parts.Where(static _ => false),
             _ => parts,
         };
         var found = parts.Select(static a => a.ResolutionId);

@@ -18,6 +18,7 @@ namespace ODC.Modules.Documents.DocumentTypes.Dtos;
 /// <param name="NumberedAt">When its documents get their numbers (none: as they are created).</param>
 /// <param name="JournalId">The journal its documents are registered in, if any.</param>
 /// <param name="IsContract">Whether the documents of the type are contracts (a built-in type ignores it).</param>
+/// <param name="RequiresSignedResolutions">Whether a resolution on a document of the type is given to its people only once its author signed it.</param>
 public sealed record DocumentTypeRequestDto(
     [Display(Name = "Код")][MaxLength(DocumentType.CodeMaxLength)] string? Code,
     [Display(Name = "Назва")][Required][MaxLength(DocumentType.NameMaxLength)] string Name,
@@ -30,12 +31,13 @@ public sealed record DocumentTypeRequestDto(
     [Display(Name = "Власні поля")][MaxLength(DocumentFields.MaxFields)] IReadOnlyList<DocumentFieldDefinitionInputDto>? Fields,
     DocumentNumbering? NumberedAt = null,
     Guid? JournalId = null,
-    bool IsContract = false)
+    bool IsContract = false,
+    bool RequiresSignedResolutions = false)
 {
     /// <summary>
     /// What the request sets of a type besides its code and name.
     /// </summary>
     /// <returns>The settings.</returns>
     public DocumentTypeSettings ToSettings()
-        => new(Description, SortOrder, IsActive, NumberTemplate, HasOwnNumbers, DefaultRouteId, DocumentFieldDefinitionInputDto.Read(Fields), NumberedAt ?? DocumentNumbering.OnCreation, JournalId, IsContract);
+        => new(Description, SortOrder, IsActive, NumberTemplate, HasOwnNumbers, DefaultRouteId, DocumentFieldDefinitionInputDto.Read(Fields), NumberedAt ?? DocumentNumbering.OnCreation, JournalId, IsContract, RequiresSignedResolutions);
 }

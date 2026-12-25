@@ -15,6 +15,7 @@ namespace ODC.Modules.Documents.DocumentTypes.Dtos;
 /// <param name="NumberedAt">When its documents get their numbers.</param>
 /// <param name="JournalId">The journal its documents are registered in, if any.</param>
 /// <param name="IsContract">Whether its documents are contracts.</param>
+/// <param name="RequiresSignedResolutions">Whether the resolutions on its documents must be signed.</param>
 public sealed record DocumentTypeSettings(
     string? Description,
     int SortOrder,
@@ -25,7 +26,8 @@ public sealed record DocumentTypeSettings(
     IReadOnlyList<DocumentFieldDefinition> Fields,
     DocumentNumbering NumberedAt = DocumentNumbering.OnCreation,
     Guid? JournalId = null,
-    bool IsContract = false)
+    bool IsContract = false,
+    bool RequiresSignedResolutions = false)
 {
     /// <summary>
     /// Sets them on a type.
@@ -40,5 +42,6 @@ public sealed record DocumentTypeSettings(
         type.Define(Fields);
         type.RegisterIn(NumberedAt, JournalId);
         type.TreatAsContract(IsContract);
+        type.RequireSignedResolutions(RequiresSignedResolutions);
     }
 }

@@ -42,6 +42,11 @@ public sealed class Resolution : AuditableEntity
     public const int MaxPerDocument = 100;
 
     /// <summary>
+    /// The most working days a last day may be given as.
+    /// </summary>
+    public const int MaxWorkingDays = 250;
+
+    /// <summary>
     /// The people.
     /// </summary>
     private readonly List<ResolutionAssignee> _assignees = [];
@@ -57,7 +62,17 @@ public sealed class Resolution : AuditableEntity
     /// <param name="isControlled">Whether its execution is watched.</param>
     /// <param name="people">Who carries it out.</param>
     /// <param name="moment">When it is written.</param>
-    internal Resolution(Guid documentId, Resolution? parent, Guid authorId, string text, DateOnly? dueOn, bool isControlled, IReadOnlyCollection<ResolutionPerson> people, DateTimeOffset moment)
+    /// <param name="requiresSignature">Whether it stays a draft, which its people are not told of, until its author signs it.</param>
+    internal Resolution(
+        Guid documentId,
+        Resolution? parent,
+        Guid authorId,
+        string text,
+        DateOnly? dueOn,
+        bool isControlled,
+        IReadOnlyCollection<ResolutionPerson> people,
+        DateTimeOffset moment,
+        bool requiresSignature = false)
     {
         ArgumentNullException.ThrowIfNull(people);
         CheckPeople(people, authorId);
@@ -73,7 +88,10 @@ public sealed class Resolution : AuditableEntity
             ParentId = parent.Id;
             Depth = parent.Depth + 1;
             dueOn ??= parent.DueOn;
-            parent.Touch();
+            if (!requiresSignature)
+            {
+                parent.Touch();
+            }
         }
 
         CheckDay(dueOn, DeadlineRules.DayOf(moment), parent?.DueOn);
@@ -83,6 +101,8 @@ public sealed class Resolution : AuditableEntity
         DueOn = dueOn;
         IsControlled = isControlled;
         Revision = 1;
+        RequiresSignature = requiresSignature;
+        State = requiresSignature ? ResolutionState.Draft : ResolutionState.Active;
         _assignees.AddRange(people.Select(p => new ResolutionAssignee(Id, p, dueOn, moment)));
         Tell(authorId, ResolutionStep.Assigned, [.. people.Select(static p => p.UserId)]);
     }
@@ -168,6 +188,36 @@ public sealed class Resolution : AuditableEntity
     /// Gets the number of its changes: what a person decides about it names the one they were shown.
     /// </summary>
     public int Revision { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether it is given to its people only once its author signed it.
+    /// </summary>
+    public bool RequiresSignature { get; private set; }
+
+    /// <summary>
+    /// Gets how many times what its author signs changed: the people or the last day.
+    /// </summary>
+    public int Wording { get; private set; }
+
+    /// <summary>
+    /// Gets the <see cref="Wording"/> the author signed last; <see langword="null"/> while they never did.
+    /// </summary>
+    public int? SignedWording { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether its people were told of it: at once, or with the signature of one that requires it.
+    /// </summary>
+    public bool IsIssued => !RequiresSignature || SignedWording is not null;
+
+    /// <summary>
+    /// Gets a value indicating whether it may still change.
+    /// </summary>
+    public bool IsOpen => State is ResolutionState.Active or ResolutionState.Draft;
+
+    /// <summary>
+    /// Gets a value indicating whether it was signed and then changed: the signature covers what it said before.
+    /// </summary>
+    public bool IsChangedAfterSigning => SignedWording is { } signed && signed != Wording;
 
     /// <summary>
     /// Gets the people.
@@ -260,7 +310,7 @@ public sealed class Resolution : AuditableEntity
     /// <param name="moment">When.</param>
     internal void Cancel(string? reason, Guid actorId, DateTimeOffset moment)
     {
-        EnsureActive();
+        EnsureOpen();
         CancelReason = Guard.OptionalText(reason, ReasonMaxLength, "Причина скасування");
         Close(ResolutionState.Cancelled, actorId, moment);
         Touch();
@@ -279,7 +329,7 @@ public sealed class Resolution : AuditableEntity
     /// <returns>The change to keep.</returns>
     internal ResolutionDueChange MoveDue(DateOnly day, string reason, Guid actorId, DateTimeOffset moment, Resolution? parent, DateOnly? latestBelow)
     {
-        EnsureActive();
+        EnsureOpen();
         if (day == DueOn)
         {
             throw new DomainException(Texts.T("Доручення вже має такий строк. Оберіть інший день."));
@@ -294,9 +344,14 @@ public sealed class Resolution : AuditableEntity
         var change = new ResolutionDueChange(Id, actorId, DueOn, day, reason, moment);
         DueOn = day;
         _assignees.ForEach(a => a.MoveDue(day));
-        parent?.Touch();
+        if (State == ResolutionState.Active)
+        {
+            parent?.Touch();
+        }
+
+        Wording++;
         Touch();
-        Raise(new ResolutionProgressed(Id, actorId, ResolutionStep.DueMoved, [.. _assignees.Select(static a => a.UserId)], change.Id));
+        Tell(actorId, ResolutionStep.DueMoved, [.. _assignees.Select(static a => a.UserId)], change.Id);
         return change;
     }
 
@@ -304,18 +359,68 @@ public sealed class Resolution : AuditableEntity
     /// Takes the resolution under control, or off it.
     /// </summary>
     /// <param name="isControlled">Whether it is watched from now on.</param>
-    /// <returns>Whether anything changed.</returns>
-    internal bool SetControl(bool isControlled)
+    /// <param name="reason">Why; taking it off must say it.</param>
+    /// <param name="actorId">Who decides it.</param>
+    /// <param name="moment">When.</param>
+    /// <returns>The change to keep, or <see langword="null"/> when it is so already.</returns>
+    internal ResolutionControlChange? SetControl(bool isControlled, string? reason, Guid actorId, DateTimeOffset moment)
     {
-        EnsureActive();
+        EnsureOpen();
         if (IsControlled == isControlled)
         {
-            return false;
+            return null;
         }
 
+        var change = new ResolutionControlChange(Id, actorId, isControlled, reason, moment);
         IsControlled = isControlled;
         Touch();
-        return true;
+        return change;
+    }
+
+    /// <summary>
+    /// Refuses a signature that would change nothing or give the people what they can no longer do: a draft is signed only
+    /// while its last day, and the resolution above it, still stand.
+    /// </summary>
+    /// <param name="moment">The current moment.</param>
+    /// <param name="parent">The resolution it stands under.</param>
+    internal void EnsureSignable(DateTimeOffset moment, Resolution? parent)
+    {
+        EnsureOpen();
+        if (SignedWording == Wording)
+        {
+            throw new DomainException(Texts.T("Це доручення вже підписано."));
+        }
+
+        if (State == ResolutionState.Draft)
+        {
+            parent?.EnsureActive();
+            CheckDay(DueOn, DeadlineRules.DayOf(moment), parent?.DueOn);
+        }
+    }
+
+    /// <summary>
+    /// Takes the author's verified signature. A draft is given to its people by it.
+    /// </summary>
+    /// <param name="evidence">The statement and the signature.</param>
+    /// <param name="moment">When.</param>
+    /// <param name="parent">The resolution it stands under.</param>
+    /// <returns>The signature to keep.</returns>
+    internal ResolutionSignature Sign(SignedResolutionStatement evidence, DateTimeOffset moment, Resolution? parent)
+    {
+        ArgumentNullException.ThrowIfNull(evidence);
+        EnsureSignable(moment, parent);
+        SignedWording = Wording;
+        Touch();
+        if (State == ResolutionState.Draft)
+        {
+            // Its people read what happens around the document from now on, not from the day it was drafted.
+            State = ResolutionState.Active;
+            _assignees.ForEach(a => a.Begin(moment));
+            parent?.Touch();
+            Tell(AuthorId, ResolutionStep.Assigned, [.. _assignees.Select(static a => a.UserId)]);
+        }
+
+        return new ResolutionSignature(Id, Wording, evidence, moment);
     }
 
     /// <summary>
@@ -329,7 +434,7 @@ public sealed class Resolution : AuditableEntity
     /// <returns>Whom the resolution asks nothing of any more.</returns>
     internal IReadOnlyList<Guid> SetPeople(IReadOnlyCollection<ResolutionPerson> people, Guid actorId, DateTimeOffset moment, bool hasOpenBelow)
     {
-        EnsureActive();
+        EnsureOpen();
         CheckPeople(people, AuthorId);
         var wanted = people.ToDictionary(static p => p.UserId, static p => p.Part);
         var changed = _assignees.FindAll(a => !wanted.TryGetValue(a.UserId, out var part) || part != a.Part);
@@ -352,6 +457,11 @@ public sealed class Resolution : AuditableEntity
 
         var added = people.Where(p => !_assignees.Exists(a => a.UserId == p.UserId)).ToList();
         _assignees.AddRange(added.Select(p => new ResolutionAssignee(Id, p, DueOn, moment)));
+        if (changed.Count + added.Count > 0)
+        {
+            Wording++;
+        }
+
         Touch();
         Tell(actorId, ResolutionStep.PeopleChanged, added.ConvertAll(static p => p.UserId));
         return removed;
@@ -411,11 +521,23 @@ public sealed class Resolution : AuditableEntity
     }
 
     /// <summary>
-    /// Refuses a change of a closed resolution.
+    /// Refuses what is done only with a resolution its people have.
     /// </summary>
     private void EnsureActive()
     {
-        if (State != ResolutionState.Active)
+        EnsureOpen();
+        if (State == ResolutionState.Draft)
+        {
+            throw new DomainException(Texts.T("Доручення ще не підписано."));
+        }
+    }
+
+    /// <summary>
+    /// Refuses a change of a closed resolution.
+    /// </summary>
+    private void EnsureOpen()
+    {
+        if (!IsOpen)
         {
             throw new DomainException(Texts.T("Доручення вже закрито."));
         }
@@ -453,10 +575,17 @@ public sealed class Resolution : AuditableEntity
     private void Touch() => Revision++;
 
     /// <summary>
-    /// Tells the other modules what happened.
+    /// Tells the other modules what happened; of a draft nobody is told anything.
     /// </summary>
     /// <param name="actorId">Who did it.</param>
     /// <param name="step">What.</param>
     /// <param name="people">The people it concerns.</param>
-    private void Tell(Guid actorId, ResolutionStep step, IReadOnlyList<Guid> people) => Raise(new ResolutionProgressed(Id, actorId, step, people));
+    /// <param name="changeId">The change of the last day, when it is about one.</param>
+    private void Tell(Guid actorId, ResolutionStep step, IReadOnlyList<Guid> people, Guid? changeId = null)
+    {
+        if (IsIssued)
+        {
+            Raise(new ResolutionProgressed(Id, actorId, step, people, changeId));
+        }
+    }
 }

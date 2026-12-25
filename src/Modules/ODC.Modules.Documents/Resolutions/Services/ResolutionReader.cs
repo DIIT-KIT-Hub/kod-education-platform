@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
+using ODC.Modules.Documents.Documents.Deadlines.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Resolutions.Domain;
@@ -18,7 +19,8 @@ namespace ODC.Modules.Documents.Resolutions.Services;
 /// <param name="db">The organization's database.</param>
 /// <param name="directory">The positions of people.</param>
 /// <param name="visibility">Which documents the reader sees.</param>
-internal sealed class ResolutionReader(OrganizationDbContext db, PositionDirectory directory, DocumentVisibility visibility)
+/// <param name="calendars">Reads the working days.</param>
+internal sealed class ResolutionReader(OrganizationDbContext db, PositionDirectory directory, DocumentVisibility visibility, WorkCalendars calendars)
 {
     /// <summary>
     /// Describes the resolutions a person reads.
@@ -40,9 +42,19 @@ internal sealed class ResolutionReader(OrganizationDbContext db, PositionDirecto
             .Where(c => ids.Contains(c.ResolutionId))
             .OrderByDescending(static c => c.ChangedAt)
             .ToListAsync(cancellationToken);
+        var controls = await db.ResolutionControlChanges.AsNoTracking()
+            .Where(c => ids.Contains(c.ResolutionId))
+            .OrderByDescending(static c => c.ChangedAt)
+            .ToListAsync(cancellationToken);
+        var signatures = await db.ResolutionSignatures.AsNoTracking()
+            .Where(s => ids.Contains(s.ResolutionId))
+            .OrderByDescending(static s => s.SignedAt)
+            .Select(static s => new { s.Id, s.ResolutionId, s.Wording, s.SignedAt })
+            .ToListAsync(cancellationToken);
         var people = shown
             .SelectMany(static r => r.Assignees.SelectMany(static a => new[] { a.UserId, a.ReportedById, a.DecidedById }).Append(r.AuthorId))
             .Concat(changes.Select(static c => (Guid?)c.UserId))
+            .Concat(controls.Select(static c => (Guid?)c.UserId))
             .OfType<Guid>()
             .Distinct()
             .ToList();
@@ -53,6 +65,9 @@ internal sealed class ResolutionReader(OrganizationDbContext db, PositionDirecto
         var positions = await directory.GetPrimaryAsync(people, cancellationToken);
         var answers = await GetAnswersAsync(shown, cancellationToken);
         var moved = changes.ToLookup(static c => c.ResolutionId);
+        var watched = controls.ToLookup(static c => c.ResolutionId);
+        var signed = signatures.ToLookup(static s => s.ResolutionId);
+        var calendar = await calendars.GetAsync(cancellationToken);
         var levels = LevelsOf(shown);
         var today = DeadlineRules.DayOf(view.Moment);
 
@@ -94,7 +109,12 @@ internal sealed class ResolutionReader(OrganizationDbContext db, PositionDirecto
             [.. moved[r.Id].Select(c => new ResolutionDueChangeDto(c.PreviousDueOn, c.DueOn, c.Reason, NameOf(names, c.UserId), c.ChangedAt))],
             view.MayDelegate(r),
             view.MayDecide(r),
-            view.MayChange(r)));
+            view.MayChange(r),
+            ResolutionDays.Of(r, today, calendar),
+            r.RequiresSignature,
+            [.. signed[r.Id].Select(s => new ResolutionSignatureDto(s.Id, s.SignedAt, s.Wording == r.Wording))],
+            [.. watched[r.Id].Select(c => new ResolutionControlChangeDto(c.IsControlled, c.Reason, NameOf(names, c.UserId), c.ChangedAt))],
+            view.MaySign(r)));
     }
 
     /// <summary>

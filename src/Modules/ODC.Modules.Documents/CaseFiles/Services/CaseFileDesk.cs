@@ -149,7 +149,7 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
                     && !(d.Status == DocumentStatus.Archived
                         && (d.ArchivedFrom == DocumentStatus.Signed || d.ArchivedFrom == DocumentStatus.Approved || d.ArchivedFrom == DocumentStatus.Annulled)))
                 || rounds.Any(r => r.DocumentId == d.Id && r.State == AcquaintanceRoundState.Open)
-                || resolutions.Any(r => r.DocumentId == d.Id && r.State == ResolutionState.Active))
+                || resolutions.Any(r => r.DocumentId == d.Id && (r.State == ResolutionState.Active || r.State == ResolutionState.Draft)))
             .Select(static d => d.RegistrationNumber ?? d.Title)
             .FirstOrDefaultAsync(cancellationToken);
     }

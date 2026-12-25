@@ -22,6 +22,9 @@ namespace ODC.Modules.Documents.Resolutions.Dtos;
 /// <param name="IsLate">Whether that report came after the last day.</param>
 /// <param name="ExecutedOn">The day of that report.</param>
 /// <param name="CreatedAt">When it was written.</param>
+/// <param name="WorkingDays">The working days left to the last day, those it is overdue by, or those it was executed late by.</param>
+/// <param name="IsSigned">Whether its author signed it.</param>
+/// <param name="IsChangedAfterSigning">Whether it was changed after that and not signed again.</param>
 public sealed record ResolutionListItemDto(
     Guid Id,
     Guid DocumentId,
@@ -38,4 +41,7 @@ public sealed record ResolutionListItemDto(
     bool IsOverdue,
     bool IsLate,
     DateOnly? ExecutedOn,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    int? WorkingDays,
+    bool IsSigned,
+    bool IsChangedAfterSigning);

@@ -19,4 +19,7 @@ public enum ResolutionListState
 
     /// <summary>The resolution is done.</summary>
     Done = 4,
+
+    /// <summary>The resolution waits for its author's signature.</summary>
+    Draft = 5,
 }

@@ -27,6 +27,16 @@ internal static class ResolutionsData
         public DbSet<ResolutionDueChange> ResolutionDueChanges => db.Set<ResolutionDueChange>();
 
         /// <summary>
+        /// Gets the changes of the control of resolutions.
+        /// </summary>
+        public DbSet<ResolutionControlChange> ResolutionControlChanges => db.Set<ResolutionControlChange>();
+
+        /// <summary>
+        /// Gets the signatures of the authors of resolutions.
+        /// </summary>
+        public DbSet<ResolutionSignature> ResolutionSignatures => db.Set<ResolutionSignature>();
+
+        /// <summary>
         /// Gets the marks of the reminders.
         /// </summary>
         public DbSet<ResolutionNotice> ResolutionNotices => db.Set<ResolutionNotice>();

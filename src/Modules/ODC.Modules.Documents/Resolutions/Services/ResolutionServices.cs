@@ -21,6 +21,7 @@ internal static class ResolutionServices
     public static void AddResolutions(this IServiceCollection services)
     {
         services.AddScoped<ResolutionDesk>();
+        services.AddSingleton<ResolutionStatements>();
         services.AddScoped<ResolutionRegister>();
         services.AddScoped<ResolutionReader>();
         services.AddScoped<ResolutionRows>();

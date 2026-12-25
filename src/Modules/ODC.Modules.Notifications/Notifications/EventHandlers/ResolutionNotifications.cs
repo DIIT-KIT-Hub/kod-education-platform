@@ -77,7 +77,7 @@ internal sealed class ResolutionNotifications(IResolutionFacts facts, INotifier 
 
         // Once a day, whatever the number of events: people found apart have several.
         var today = Today();
-        var draft = DraftOf(NotificationKind.ResolutionDueSoon, null, id, resolution) with { Code = CodeOf(dueOn), OnceSince = KyivTime.StartOfDay(today) };
+        var draft = DraftOf(NotificationKind.ResolutionDueSoon, null, id, resolution) with { Code = CodeOf(dueOn, resolution.WorkingDays), OnceSince = KyivTime.StartOfDay(today) };
         if (dueOn >= today)
         {
             await notifier.NotifyAsync(draft, StandIns.With([.. resolution.Waiting.Intersect(domainEvent.Soon)], resolution.Substitutes), cancellationToken);
@@ -98,6 +98,15 @@ internal sealed class ResolutionNotifications(IResolutionFacts facts, INotifier 
     /// <param name="dueOn">The day.</param>
     /// <returns>The day (<c>2027-01-12</c>), or <see langword="null"/>.</returns>
     private static string? CodeOf(DateOnly? dueOn) => dueOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The last day as the client reads it, with the working days left to it or passed since.
+    /// </summary>
+    /// <param name="dueOn">The day.</param>
+    /// <param name="workingDays">The working days.</param>
+    /// <returns>The day and the number (<c>2027-01-12;3</c>), or the day alone.</returns>
+    private static string? CodeOf(DateOnly dueOn, int? workingDays)
+        => workingDays is { } days ? string.Create(CultureInfo.InvariantCulture, $"{dueOn:yyyy-MM-dd};{days}") : CodeOf(dueOn);
 
     /// <summary>
     /// What a notification about the resolution says.

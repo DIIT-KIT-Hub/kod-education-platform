@@ -39,6 +39,7 @@ internal sealed class DocumentTypeConfiguration : IEntityTypeConfiguration<Docum
         builder.Property(static t => t.NumberTemplate).HasMaxLength(NumberTemplates.MaxLength);
         builder.Property(static t => t.Fields).HasJsonList();
         builder.Property(static t => t.NumberedAt).HasDefaultValue(DocumentNumbering.OnCreation);
+        builder.Property(static t => t.RequiresSignedResolutions).HasDefaultValue(false);
 
         // PostgreSQL "xmin" system column as the optimistic concurrency token.
         builder.Property<uint>("Version").IsRowVersion();
