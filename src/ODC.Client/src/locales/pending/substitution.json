@@ -1,0 +1,610 @@
+[
+    {
+        "uk": "Замість {onBehalfOf}: {replacedBy}",
+        "en": "Instead of {onBehalfOf}: {replacedBy}"
+    },
+    {
+        "uk": "Учасника замінено",
+        "en": "Participant replaced",
+        "context": "document-history"
+    },
+    {
+        "uk": "Кого додати",
+        "en": "Whom to add"
+    },
+    {
+        "uk": "Людину",
+        "en": "A person"
+    },
+    {
+        "uk": "Посаду або групу",
+        "en": "A position or a group"
+    },
+    {
+        "uk": "Виконано іншим учасником: {actedBy}",
+        "en": "Done by another participant: {actedBy}"
+    },
+    {
+        "uk": "Діє за (заміщення)",
+        "en": "Acts for (substitution)"
+    },
+    {
+        "uk": "Замінити учасника",
+        "en": "Replace a participant"
+    },
+    {
+        "uk": "Групи",
+        "en": "Groups"
+    },
+    {
+        "uk": "Посади та групи в маршруті",
+        "en": "Positions and groups in a route",
+        "context": "help"
+    },
+    {
+        "uk": "Як адресувати етап посаді або групі, щоб діяв будь-хто з неї.",
+        "en": "How to address a stage to a position or a group so that anyone in it can act.",
+        "context": "help"
+    },
+    {
+        "uk": "Заміна учасника в документах",
+        "en": "Replacing a participant in documents",
+        "context": "help"
+    },
+    {
+        "uk": "Як передати іншій людині всі документи, що чекають на того, хто пішов.",
+        "en": "How to hand another person all the documents waiting for someone who has left.",
+        "context": "help"
+    },
+    {
+        "uk": "Відсутність і заступник",
+        "en": "Absence and substitute",
+        "context": "help"
+    },
+    {
+        "uk": "Як записати відпустку й обрати, хто діятиме за документами замість Вас.",
+        "en": "How to record a vacation and choose who acts on documents for you.",
+        "context": "help"
+    },
+    {
+        "uk": "Завдання за документом уже виконано",
+        "en": "The task in a document is already done"
+    },
+    {
+        "uk": "Етап документа нікому виконати",
+        "en": "Nobody can complete a stage of a document"
+    },
+    {
+        "uk": "Адресат етапу маршруту",
+        "en": "Addressee of a route stage",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Відсутність працівника",
+        "en": "Employee's absence",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Група підписантів",
+        "en": "Group of signers",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Учасник групи підписантів",
+        "en": "Member of a group of signers",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Діяв заступник",
+        "en": "Acted as a substitute",
+        "context": "audit-field"
+    },
+    {
+        "uk": "За кого діяв заступник",
+        "en": "Whom the substitute acted for",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Адресат етапу",
+        "en": "Stage addressee",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Назва адресата",
+        "en": "Addressee's name",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Останній день",
+        "en": "Last day",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Група",
+        "en": "Group",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Працівник",
+        "en": "Employee",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Примітка",
+        "en": "Note",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Виконавця визначено",
+        "en": "Performer found",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Посада або група",
+        "en": "Position or group",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Вид адресата",
+        "en": "Kind of addressee",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Назва посади або групи",
+        "en": "Name of the position or group",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Перший день",
+        "en": "First day",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Заступник",
+        "en": "Substitute",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Без виконавця від",
+        "en": "Without a performer since",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Виконано іншим учасником",
+        "en": "Done by another participant"
+    },
+    {
+        "uk": "Учасника маршруту замінено",
+        "en": "Route participant replaced",
+        "context": "audit"
+    },
+    {
+        "uk": "Відсутність і заступника записано",
+        "en": "Absence and substitute recorded",
+        "context": "audit"
+    },
+    {
+        "uk": "Відсутність завершено",
+        "en": "Absence ended",
+        "context": "audit"
+    },
+    {
+        "uk": "Групу підписантів створено",
+        "en": "Group of signers created",
+        "context": "audit"
+    },
+    {
+        "uk": "Групу підписантів змінено",
+        "en": "Group of signers changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Групу підписантів видалено",
+        "en": "Group of signers deleted",
+        "context": "audit"
+    },
+    {
+        "uk": "Ви заміщуєте: {fullName}",
+        "en": "You are standing in for: {fullName}"
+    },
+    {
+        "uk": "Підписуйте власним ключем: у документі буде Ваш підпис із позначкою про заміщення.",
+        "en": "Sign with your own key: the document will have your signature with a note about the substitution."
+    },
+    {
+        "uk": "Дію буде записано на Ваше ім'я з позначкою про заміщення.",
+        "en": "The action will be recorded in your name with a note about the substitution."
+    },
+    {
+        "uk": "Знайти посаду або групу",
+        "en": "Find a position or a group"
+    },
+    {
+        "uk": "Хто саме діятиме, стане відомо, коли документ дійде до етапу.",
+        "en": "Who exactly will act is known once the document reaches the stage."
+    },
+    {
+        "uk": "Назва посади, підрозділу або групи",
+        "en": "Name of a position, a unit or a group"
+    },
+    {
+        "uk": "Усе знайдене вже додано до маршруту",
+        "en": "Everything found is already on the route"
+    },
+    {
+        "uk": "Не вдалося зберегти групу. Спробуйте ще раз.",
+        "en": "Couldn't save the group. Try again."
+    },
+    {
+        "uk": "Групу змінено",
+        "en": "Group changed"
+    },
+    {
+        "uk": "Групу створено",
+        "en": "Group created"
+    },
+    {
+        "uk": "Редагувати групу",
+        "en": "Edit group"
+    },
+    {
+        "uk": "Нова група",
+        "en": "New group"
+    },
+    {
+        "uk": "Документ отримають усі учасники групи. Щойно хтось один виконає крок, іншим він уже не потрібен.",
+        "en": "Everyone in the group gets the document. As soon as one of them completes the step, the others no longer need to."
+    },
+    {
+        "uk": "Назва групи",
+        "en": "Group name"
+    },
+    {
+        "uk": "Вкажіть назву групи.",
+        "en": "Enter the name of the group."
+    },
+    {
+        "uk": "У групі вже найбільша кількість людей: {maxGroupMembers}.",
+        "en": "The group already has the most people it can: {maxGroupMembers}."
+    },
+    {
+        "uk": "Додати людину",
+        "en": "Add a person"
+    },
+    {
+        "uk": "Додайте до групи хоча б одну людину.",
+        "en": "Add at least one person to the group."
+    },
+    {
+        "uk": "Учасники групи",
+        "en": "Group members"
+    },
+    {
+        "uk": "Прибрати з групи: {0}",
+        "en": "Remove from the group: {0}"
+    },
+    {
+        "uk": "Зберегти групу",
+        "en": "Save group"
+    },
+    {
+        "uk": "Група «{name}»: будь-хто",
+        "en": "Group “{name}”: anyone"
+    },
+    {
+        "uk": "Посада «{name}»: будь-хто",
+        "en": "Position “{name}”: anyone"
+    },
+    {
+        "uk": "У групі нікому виконати цей крок. Етап чекатиме, доки до неї додадуть людей.",
+        "en": "Nobody in the group can complete this step. The stage waits until people are added to it."
+    },
+    {
+        "uk": "Посаду зараз ніхто не обіймає. Етап чекатиме, доки на неї когось призначать.",
+        "en": "Nobody holds this position now. The stage waits until somebody is given it."
+    },
+    {
+        "uk": "Посада: діє будь-хто, хто її обіймає",
+        "en": "Position: anyone who holds it acts"
+    },
+    {
+        "uk": "Група: діє будь-хто з неї",
+        "en": "Group: anyone in it acts"
+    },
+    {
+        "uk": "Уже є в маршруті",
+        "en": "Already on the route"
+    },
+    {
+        "uk": "Бракує прав на цю дію",
+        "en": "Lacks the permission for this action"
+    },
+    {
+        "uk": "Документ саме підписують",
+        "en": "The document is being signed right now"
+    },
+    {
+        "uk": "Не вдалося замінити учасника. Спробуйте ще раз.",
+        "en": "Couldn't replace the participant. Try again."
+    },
+    {
+        "uk": "Замінити учасника в документах?",
+        "en": "Replace the participant in documents?"
+    },
+    {
+        "uk": "Документів: {count}. Замість: {absent}. Діятиме: {successor}. Етапи, ролі та строки не зміняться.",
+        "en": "Documents: {count}. Instead of: {absent}. Will act: {successor}. The stages, roles and deadlines won't change."
+    },
+    {
+        "uk": "Заміна",
+        "en": "Replacement"
+    },
+    {
+        "uk": "Можлива",
+        "en": "Possible"
+    },
+    {
+        "uk": "Заміна учасника",
+        "en": "Replacing a participant"
+    },
+    {
+        "uk": "Передайте документи, які чекають на одну людину, іншій: наприклад, коли працівник звільнився.",
+        "en": "Hand the documents waiting for one person to another, for example when an employee has left."
+    },
+    {
+        "uk": "Кого й ким замінити",
+        "en": "Who is replaced and by whom"
+    },
+    {
+        "uk": "Кого замінити",
+        "en": "Who is replaced"
+    },
+    {
+        "uk": "Люди, на яких чекають документи, якими Ви керуєте.",
+        "en": "People for whom documents you manage are waiting."
+    },
+    {
+        "uk": "Хто діятиме",
+        "en": "Who will act"
+    },
+    {
+        "uk": "Працівник Вашої організації.",
+        "en": "An employee of your organization."
+    },
+    {
+        "uk": "Оберіть двох різних людей.",
+        "en": "Choose two different people."
+    },
+    {
+        "uk": "Документи, які чекають",
+        "en": "Waiting documents"
+    },
+    {
+        "uk": "За один раз буде змінено щонайбільше {maxReassigned} документів. Ті, де заміна неможлива, залишаться без змін.",
+        "en": "Up to {maxReassigned} documents are changed at a time. Those where a replacement isn't possible stay unchanged."
+    },
+    {
+        "uk": "Замінити в документах ({count})",
+        "en": "Replace in documents ({count})"
+    },
+    {
+        "uk": "На цю людину не чекає жоден документ",
+        "en": "No document is waiting for this person"
+    },
+    {
+        "uk": "Замінювати нічого: документи, якими Ви керуєте, на неї не чекають.",
+        "en": "There's nothing to replace: no document you manage is waiting for them."
+    },
+    {
+        "uk": "Замінено в документах: {replaced}",
+        "en": "Replaced in documents: {replaced}"
+    },
+    {
+        "uk": "Залишено без змін: {skipped}. Причину вказано біля кожного документа.",
+        "en": "Left unchanged: {skipped}. The reason is shown next to each document."
+    },
+    {
+        "uk": "Ще чекають на заміну: {remaining}. Повторіть заміну, щоб змінити й їх.",
+        "en": "Still waiting for a replacement: {remaining}. Repeat the replacement to change them too."
+    },
+    {
+        "uk": "Група",
+        "en": "Group"
+    },
+    {
+        "uk": "Групи для маршрутів",
+        "en": "Groups for routes"
+    },
+    {
+        "uk": "Етап маршруту можна адресувати групі: документ отримають усі її учасники, а діє будь-хто один.",
+        "en": "A stage of a route can be addressed to a group: everyone in it gets the document, and any one of them acts."
+    },
+    {
+        "uk": "Груп ще немає",
+        "en": "No groups yet"
+    },
+    {
+        "uk": "Створіть групу з людей, які виконують те саме: наприклад, бухгалтерію або канцелярію.",
+        "en": "Create a group of people who do the same work, for example accounting or the records office."
+    },
+    {
+        "uk": "Групу видалено",
+        "en": "Group deleted"
+    },
+    {
+        "uk": "Не вдалося видалити групу. Спробуйте ще раз.",
+        "en": "Couldn't delete the group. Try again."
+    },
+    {
+        "uk": "Видалити групу?",
+        "en": "Delete the group?"
+    },
+    {
+        "uk": "Групу «{name}» більше не можна буде обрати в маршруті.",
+        "en": "It will no longer be possible to choose the group “{name}” in a route."
+    },
+    {
+        "uk": "Видалити групу",
+        "en": "Delete group"
+    },
+    {
+        "uk": "Редагувати групу «{name}»",
+        "en": "Edit the group “{name}”"
+    },
+    {
+        "uk": "Видалити групу «{name}»",
+        "en": "Delete the group “{name}”"
+    },
+    {
+        "uk": "Оберіть перший день.",
+        "en": "Choose the first day."
+    },
+    {
+        "uk": "Оберіть останній день.",
+        "en": "Choose the last day."
+    },
+    {
+        "uk": "Оберіть, хто заступатиме.",
+        "en": "Choose who will stand in."
+    },
+    {
+        "uk": "Примітка не може бути довшою за {maxNoteLength} символів.",
+        "en": "The note can't be longer than {maxNoteLength} characters."
+    },
+    {
+        "uk": "Останній день не може бути раніше за перший.",
+        "en": "The last day can't be before the first one."
+    },
+    {
+        "uk": "Відсутність може тривати щонайбільше {maxAbsenceDays} днів.",
+        "en": "An absence can last up to {maxAbsenceDays} days."
+    },
+    {
+        "uk": "Не вдалося записати відсутність. Спробуйте ще раз.",
+        "en": "Couldn't record the absence. Try again."
+    },
+    {
+        "uk": "Відсутність записано",
+        "en": "Absence recorded"
+    },
+    {
+        "uk": "Записати відсутність",
+        "en": "Record an absence"
+    },
+    {
+        "uk": "Документи, які чекають на Вас, отримає і заступник. Ви теж зможете діяти: зараховується перша дія.",
+        "en": "Documents waiting for you reach the substitute too. You can still act: the first action counts."
+    },
+    {
+        "uk": "Документи, які чекають на людину, отримає і заступник. Вона теж зможе діяти: зараховується перша дія.",
+        "en": "Documents waiting for the person reach the substitute too. The person can still act: the first action counts."
+    },
+    {
+        "uk": "Перший день",
+        "en": "First day"
+    },
+    {
+        "uk": "Останній день",
+        "en": "Last day"
+    },
+    {
+        "uk": "Заступник",
+        "en": "Substitute"
+    },
+    {
+        "uk": "Людина з Вашої організації, яка має такі самі права на документи.",
+        "en": "A person from your organization who has the same permissions for documents."
+    },
+    {
+        "uk": "Примітка",
+        "en": "Note"
+    },
+    {
+        "uk": "Необов'язково. Заступник її не побачить.",
+        "en": "Optional. The substitute won't see it."
+    },
+    {
+        "uk": "Записати",
+        "en": "Record"
+    },
+    {
+        "uk": "Відсутність і заступник",
+        "en": "Absence and substitute"
+    },
+    {
+        "uk": "Поки Вас немає, заступник погоджує, підписує й ознайомлюється з документами замість Вас — від свого імені.",
+        "en": "While you are away, the substitute approves, signs and acknowledges documents for you, in their own name."
+    },
+    {
+        "uk": "Поки людини немає, заступник погоджує, підписує й ознайомлюється з документами замість неї — від свого імені.",
+        "en": "While the person is away, the substitute approves, signs and acknowledges documents for them, in their own name."
+    },
+    {
+        "uk": "Відсутностей не записано",
+        "en": "No absences recorded"
+    },
+    {
+        "uk": "Запишіть відпустку чи відрядження заздалегідь, щоб документи не зупинялися.",
+        "en": "Record a vacation or a business trip in advance so that documents don't stop."
+    },
+    {
+        "uk": "Ви заміщуєте",
+        "en": "You are standing in for"
+    },
+    {
+        "uk": "Заміщує інших",
+        "en": "Stands in for others"
+    },
+    {
+        "uk": "Завершити відсутність?",
+        "en": "End the absence?"
+    },
+    {
+        "uk": "Скасувати відсутність?",
+        "en": "Cancel the absence?"
+    },
+    {
+        "uk": "{name} більше не зможе діяти за документами в межах цього заміщення. Уже виконане залишиться.",
+        "en": "{name} will no longer be able to act on documents under this substitution. What is already done stays."
+    },
+    {
+        "uk": "Завершити відсутність",
+        "en": "End absence"
+    },
+    {
+        "uk": "Скасувати відсутність",
+        "en": "Cancel absence"
+    },
+    {
+        "uk": "Відсутність завершено",
+        "en": "Absence ended"
+    },
+    {
+        "uk": "Відсутність скасовано",
+        "en": "Absence cancelled"
+    },
+    {
+        "uk": "Не вдалося завершити відсутність. Спробуйте ще раз.",
+        "en": "Couldn't end the absence. Try again."
+    },
+    {
+        "uk": "Заступник: {name}",
+        "en": "Substitute: {name}"
+    },
+    {
+        "uk": "Завершити відсутність {from} — {to}",
+        "en": "End the absence {from} — {to}"
+    },
+    {
+        "uk": "Скасувати відсутність {from} — {to}",
+        "en": "Cancel the absence {from} — {to}"
+    },
+    {
+        "uk": "{actor} за: {absent} (заміщення)",
+        "en": "{actor} for: {absent} (substitution)"
+    },
+    {
+        "uk": "{rest, plural, one {і ще # людина} few {і ще # людини} many {і ще # людей} other {і ще # людини}}",
+        "en": "{rest, plural, one {and # more person} other {and # more people}}"
+    }
+]
