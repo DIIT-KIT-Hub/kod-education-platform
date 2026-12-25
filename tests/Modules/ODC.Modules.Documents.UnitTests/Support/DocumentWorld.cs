@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Documents.Composition.Options;
 using ODC.Modules.Documents.Composition.Services;
+using ODC.Modules.Documents.Documents.Contracts.Options;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Services;
@@ -378,6 +379,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton(Options.Create(Signing));
         services.AddSingleton(Options.Create(RateLimits));
         services.AddSingleton(Options.Create(new ConversionOptions()));
+        services.AddSingleton(Options.Create(new ContractOptions()));
         services.AddSingleton<IDocumentConverter>(Converter);
         services.AddSingleton<IDocumentNumberGenerator>(RealNumbers ? new DocumentNumberGenerator(db, Clock) : Numbers);
 

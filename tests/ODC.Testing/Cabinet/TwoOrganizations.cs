@@ -7,6 +7,7 @@ using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Documents.Composition.Options;
+using ODC.Modules.Documents.Documents.Contracts.Options;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Notifications.Notifications.Dtos;
@@ -304,6 +305,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton(Options.Create(new DocumentRateLimitOptions()));
         services.AddSingleton(Options.Create(new RateLimitOptions()));
         services.AddSingleton(Options.Create(new ConversionOptions()));
+        services.AddSingleton(Options.Create(new ContractOptions()));
         services.AddSingleton<AccountAddresses>();
         services.AddSingleton<SignInStandings>();
         services.AddSingleton<AccountSaves>();

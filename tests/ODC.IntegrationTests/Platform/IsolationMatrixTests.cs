@@ -41,6 +41,10 @@ using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.DeclineApproval;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Comments.Dtos;
+using ODC.Modules.Documents.Documents.Contracts.Commands.CompleteContract;
+using ODC.Modules.Documents.Documents.Contracts.Commands.SetContractTerms;
+using ODC.Modules.Documents.Documents.Contracts.Commands.TerminateContract;
+using ODC.Modules.Documents.Documents.Contracts.Domain;
 using ODC.Modules.Documents.Documents.Deadlines.Commands.MoveDeadline;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
@@ -1033,6 +1037,9 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/documents/{id}/acquaintance/recipient-counts") => Json(new RecipientCountRequestDto([new AcquaintanceRecipientDto(AcquaintanceSourceKind.Person, fund.EmployeeId)])),
             ("POST", "/api/v1/documents/{id}/acquaintance/rounds") => Json(new StartAcquaintanceRequestDto([new AcquaintanceRecipientDto(AcquaintanceSourceKind.Person, fund.EmployeeId)], Note: Taken)),
             ("POST", "/api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports") => Json(new AcquaintanceExportRequestDto(RegisterFormat.Csv)),
+            ("PUT", "/api/v1/documents/{id}/contract") => Json(new ContractTermsRequestDto(Taken, ContractProlongation.None)),
+            ("POST", "/api/v1/documents/{id}/contract/termination") => Json(new ContractTerminationRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), Taken, DateTimeOffset.UnixEpoch)),
+            ("POST", "/api/v1/documents/{id}/contract/completion") => Json(new ContractCompletionRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), DateTimeOffset.UnixEpoch, Taken)),
             ("PUT", "/api/v1/document-types/{id}") => Json(new DocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null)),
             ("PUT", "/api/v1/document-templates/{id}") => Form([("Name", Taken), ("IsActive", "false")]),
             ("PUT", "/api/v1/counterparties/{id}") => Json(new CounterpartyRequestDto(CounterpartyKind.Individual, Taken, null, null, null, null, null)),
