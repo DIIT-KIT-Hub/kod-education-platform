@@ -131,6 +131,23 @@ describe("RouteField", () => {
         expect(shown()).toEqual([["Бондар"], ["Шевчук"]]);
     });
 
+    it("takes people off with the keyboard, tells of it and keeps the focus on the route", async () => {
+        const { user } = renderField(three());
+        const last = screen.getAllByRole("button", { name: "Прибрати" })[2] as HTMLElement;
+        expect(last).toHaveAccessibleDescription("Бондар Олег");
+        last.focus();
+        await user.keyboard("{Enter}");
+
+        expect(shown()).toEqual([["Коваль"], ["Шевчук"]]);
+        expect(screen.getByText("Прибрано: Бондар Олег")).toBeInTheDocument();
+        await waitFor(() => expect(document.activeElement).toHaveAccessibleDescription("Шевчук Петро"));
+
+        await user.keyboard("{Enter}");
+        await waitFor(() => expect(document.activeElement).toHaveAccessibleDescription("Коваль Ірина"));
+        await user.keyboard("{Enter}");
+        await waitFor(() => expect(screen.getByRole("searchbox")).toHaveFocus());
+    });
+
     it("gives every stage a deadline of its own", async () => {
         const { user } = renderField(three());
         await user.type(screen.getByRole("textbox", { name: "Строк етапу 2, днів" }), "7");

@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, UserPlus, X } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import type { ParticipantRole } from "@/shared/api/schema";
 import { participantRoleNames } from "@/shared/i18n/display";
 import layout from "@/shared/styles/layout.module.css";
@@ -75,6 +75,8 @@ export interface RouteFieldProps {
 export function RouteField({ stages, onChange, noteOf, invites = false, conditionOf }: RouteFieldProps) {
     const { t } = useLingui();
     const root = useRef<HTMLDivElement>(null);
+    // The names the buttons of a person are described by: many of them read the same.
+    const nameId = useId();
     const [term, setTerm] = useState("");
     const [role, setRole] = useState<ParticipantRole>("Sign");
     const [search, setSearch] = useState<Search>("person");
@@ -133,6 +135,23 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
         onChange(next);
         setAnnounced(t`${member.person.fullName}: етап ${number} з ${count}`);
         follow(member.person.id, offset);
+    }
+
+    /**
+     * Takes a person off the route. The pressed button goes with them: the one now in its place takes the focus, else the
+     * last one, else the search.
+     * @param person The person, the position or the group.
+     */
+    function remove(person: RouteMember["person"]): void {
+        const name = person.fullName;
+        const place = people.findIndex((member) => member.person.id === person.id);
+        onChange(removeMember(stages, person.id));
+        setAnnounced(t`Прибрано: ${name}`);
+        requestAnimationFrame(() => {
+            const buttons = [...(root.current?.querySelectorAll<HTMLElement>("[data-remover]") ?? [])];
+            const next = buttons[Math.min(place, buttons.length - 1)];
+            (next ?? root.current?.querySelector<HTMLElement>('input[type="search"]'))?.focus();
+        });
     }
 
     /**
@@ -308,8 +327,9 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                                     </span>
                                 </div>
                                 <ul className={styles.people}>
-                                    {stage.map((member) => {
+                                    {stage.map((member, place) => {
                                         const { person, addressee, invitee } = member;
+                                        const describedBy = `${nameId}-${index}-${place}`;
                                         return (
                                             <li key={person.id} className={styles.member}>
                                                 <div className={styles.person}>
@@ -319,7 +339,9 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                                                         <Avatar name={person.fullName} photoId={person.photoId} size="sm" decorative />
                                                     )}
                                                     <span className={styles.personText}>
-                                                        <span className={layout.strong}>{person.fullName}</span>
+                                                        <span id={describedBy} className={layout.strong}>
+                                                            {person.fullName}
+                                                        </span>
                                                         <span className={[layout.textSm, layout.muted].join(" ")}>
                                                             {isAddressee(addressee?.kind)
                                                                 ? t(addresseeKindNames[addressee.kind])
@@ -337,7 +359,9 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                                                         size="sm"
                                                         iconOnly
                                                         icon={X}
-                                                        onClick={() => onChange(removeMember(stages, person.id))}
+                                                        data-remover=""
+                                                        aria-describedby={describedBy}
+                                                        onClick={() => remove(person)}
                                                     >
                                                         {t`Прибрати`}
                                                     </Button>
@@ -361,6 +385,7 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                                                                 icon={ChevronUp}
                                                                 data-mover={person.id}
                                                                 data-step={-1}
+                                                                aria-describedby={describedBy}
                                                                 disabled={!canMoveMember(stages, index, -1)}
                                                                 onClick={() => shiftMember(member, -1)}
                                                             >
@@ -373,6 +398,7 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                                                                 icon={ChevronDown}
                                                                 data-mover={person.id}
                                                                 data-step={1}
+                                                                aria-describedby={describedBy}
                                                                 disabled={!canMoveMember(stages, index, 1)}
                                                                 onClick={() => shiftMember(member, 1)}
                                                             >
