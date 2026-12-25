@@ -99,7 +99,9 @@ internal sealed class ListSavedRoutesHandler(
             string.IsNullOrEmpty(person?.Position) ? null : person.Position,
             person?.PhotoId,
             participant.Role,
-            possible.Contains(participant));
+            possible.Contains(participant),
+            RouteSourceKind.Person,
+            RoleId: null);
     }
 
     /// <summary>

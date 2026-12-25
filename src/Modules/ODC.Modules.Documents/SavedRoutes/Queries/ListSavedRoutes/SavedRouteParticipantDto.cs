@@ -24,5 +24,5 @@ public sealed record SavedRouteParticipantDto(
     Guid? PhotoId,
     ParticipantRole Role,
     bool CanTakePart,
-    RouteSourceKind SourceKind = RouteSourceKind.Person,
-    Guid? RoleId = null);
+    RouteSourceKind SourceKind,
+    Guid? RoleId);

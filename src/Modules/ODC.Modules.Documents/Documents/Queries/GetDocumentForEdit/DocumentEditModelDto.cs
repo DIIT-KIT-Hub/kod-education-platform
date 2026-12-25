@@ -18,7 +18,10 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 /// <param name="Signature">The signature every signer makes.</param>
 /// <param name="Stages">The stages of the route in order.</param>
 /// <param name="File">The current file.</param>
-/// <param name="SignedBy">The signers whose signatures on the current file are kept while the file is not replaced.</param>
+/// <param name="SignedBy">
+/// Whose signatures on the current file are kept while the file is not replaced: the participants, and of a step addressed
+/// to a position or a group its unit or the group.
+/// </param>
 /// <param name="Fields">The values of the type's own fields.</param>
 /// <param name="Tags">The tags in the alphabetical order.</param>
 public sealed record DocumentEditModelDto(

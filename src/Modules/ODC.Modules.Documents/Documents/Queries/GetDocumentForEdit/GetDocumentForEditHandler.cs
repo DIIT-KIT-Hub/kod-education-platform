@@ -90,8 +90,20 @@ internal sealed class GetDocumentForEditHandler(
             SignatureProfileDto.Of(document),
             [.. places.Select(static stage => new RouteStageEditDto([.. stage.Select(static p => p.Place)], stage.First().DaysLimit))],
             new DocumentFileInfoDto(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
-            [.. document.Signatures.Select(static s => s.UserId).Distinct()],
+            [.. document.Signatures.Select(s => PlaceOf(document, s.StepUserId)).Distinct()],
             DocumentFieldValueDto.Of(document.Fields),
             [.. document.Tags.Select(static t => t.Tag).Order(StringComparer.CurrentCultureIgnoreCase)]);
+    }
+
+    /// <summary>
+    /// What the author sees in the place of a signer: a person found by a position or a group stands behind it.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="userId">The participant whose step is signed.</param>
+    /// <returns>The participant, or the unit of the position or the group.</returns>
+    private static Guid PlaceOf(Document document, Guid userId)
+    {
+        var addressId = document.Signers.FirstOrDefault(s => s.UserId == userId)?.AddressId;
+        return document.Addresses.FirstOrDefault(a => a.Id == addressId)?.SourceId ?? userId;
     }
 }
