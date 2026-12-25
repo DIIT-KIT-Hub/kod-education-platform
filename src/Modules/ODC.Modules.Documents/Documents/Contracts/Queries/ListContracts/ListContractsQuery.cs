@@ -21,6 +21,11 @@ public sealed record ListContractsQuery : PageRequest, IQuery<Result<PagedResult
     public ContractState? State { get; init; }
 
     /// <summary>
+    /// Gets the filter by the disagreements of the parties.
+    /// </summary>
+    public ContractDisagreementState? Disagreements { get; init; }
+
+    /// <summary>
     /// Gets the counterparty filter.
     /// </summary>
     public Guid? CounterpartyId { get; init; }

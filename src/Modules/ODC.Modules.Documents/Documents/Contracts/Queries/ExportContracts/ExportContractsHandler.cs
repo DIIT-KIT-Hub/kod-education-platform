@@ -61,6 +61,7 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
             Texts.T("Продовження"),
             Texts.T("Повідомити про непродовження до"),
             Texts.T("Стан"),
+            Texts.T("Розбіжності"),
             Texts.T("Відповідальна особа"),
             Texts.T("Підрозділ"),
         ];
@@ -80,6 +81,7 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
             c.Prolongation == ContractProlongation.Automatic ? Texts.T("Автоматично") : Texts.T("Без продовження"),
             Day(c.NoticeOn),
             NameOf(c.State),
+            NameOf(c.Disagreements),
             c.Responsible?.FullName,
             c.Unit,
         ]);
@@ -106,6 +108,7 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
         var filter = request.Filter;
         List<string> parts = [string.Create(CultureInfo.InvariantCulture, $"Експортовано договорів: {count} ({request.Format})")];
         Add("стан", filter.State);
+        Add("розбіжності", filter.Disagreements);
         Add("контрагент", filter.CounterpartyId);
         Add("відповідальна особа", filter.ResponsibleId);
         Add("підрозділ", filter.UnitId);
@@ -161,5 +164,17 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
         ContractState.Expired => Texts.In("contract-state", "Строк минув"),
         ContractState.Terminated => Texts.In("contract-state", "Розірвано"),
         _ => Texts.In("contract-state", "Виконано"),
+    };
+
+    /// <summary>
+    /// The name of the state of the disagreements in the language of the interface.
+    /// </summary>
+    /// <param name="state">The state.</param>
+    /// <returns>The name; an empty cell without disagreements.</returns>
+    private static string? NameOf(ContractDisagreementState state) => state switch
+    {
+        ContractDisagreementState.Raised => Texts.In("contract-disagreements", "Не врегульовано"),
+        ContractDisagreementState.Settled => Texts.In("contract-disagreements", "Врегульовано"),
+        _ => null,
     };
 }

@@ -37,7 +37,7 @@ export function Content() {
             <h2>Find a contract</h2>
             <p>
                 Open <Ui>Contracts</Ui> in the menu. You can narrow the list by state, end date, counterparty, person responsible, unit,
-                amount and currency. Under the filters the cabinet shows the total of the contracts in each currency separately.
+                amount, currency and disagreements. Under the filters the cabinet shows the total of the contracts in each currency separately.
             </p>
             <Table caption="Contract states" columns={["State", "What it means"]}>
                 <tr>
@@ -78,17 +78,45 @@ export function Content() {
             </Steps>
             <Note>The cabinet does not read the terms from the file of the agreement and does not change them by itself.</Note>
 
+            <h2>Settle disagreements</h2>
+            <p>
+                A party that does not agree with the terms draws up a protocol of disagreements. In the cabinet it is a document of its own
+                linked to the contract. There is no built-in type for it, so an administrator adds one if you need it.
+            </p>
+            <Steps>
+                <li>
+                    On the contract card press <Ui>Create protocol of disagreements</Ui>. The cabinet fills in the title, the counterparties
+                    and the route of the contract and links the documents.
+                </li>
+                <li>Add the file of the protocol, check the route and send the document.</li>
+                <li>
+                    Once the parties agree, sign this protocol, or press <Ui>Create settlement protocol</Ui> and sign the new one. The
+                    disagreements are settled as soon as its route is completed.
+                </li>
+            </Steps>
+            <p>
+                You can also link an existing protocol yourself: the links <Ui>Protocol of disagreements to</Ui> and{" "}
+                <Ui>Protocol settling disagreements on</Ui>. A declined protocol leaves the disagreements unsettled, an annulled one does not
+                count.
+            </p>
+            <p>
+                The card and the register mark the contract <Ui>Disagreements</Ui> or <Ui>Disagreements settled</Ui>. Whoever keeps the
+                contract can add a short note, which the participants of the route do not see.
+            </p>
+            <Note>The cabinet counts only the protocols you can see, so another person may see a different mark.</Note>
+
             <h2>Reminders</h2>
             <p>
                 The person responsible and the author are notified in advance: usually 60, 30 and 7 days before the contract ends or before
                 the last day to give notice of non-renewal. A contract that renews itself gets a new end date after its last day, and the
-                changes of terms show it.
+                changes of terms show it. If disagreements are unsettled, the reminder says so to those who can see the protocol.
             </p>
 
             <h2>Close a contract</h2>
             <p>
                 When the obligations are fulfilled or the contract is terminated, whoever manages the document presses{" "}
-                <Ui>Mark as completed</Ui> or <Ui>Mark as terminated</Ui> on the card. The reminders stop.
+                <Ui>Mark as completed</Ui> or <Ui>Mark as terminated</Ui> on the card. The reminders stop. If there are
+                unsettled disagreements, the cabinet asks you to confirm.
             </p>
             <Warning>This cannot be undone, and the terms can no longer be changed afterwards.</Warning>
 

@@ -262,6 +262,7 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     CheckedAt: msg({ message: "Час перевірки", context: "audit-field" }),
     ClientId: msg({ message: "Номер надсилання", context: "audit-field" }),
     CloseReason: msg({ message: "Причина або примітка", context: "audit-field" }),
+    DisagreementNote: msg({ message: "Нотатка про розбіжності", context: "audit-field" }),
     ClosedOn: msg({ message: "День завершення договору", context: "audit-field" }),
     Closure: msg({ message: "Як завершено договір", context: "audit-field" }),
     ClosedAt: msg({ message: "Час закриття", context: "audit-field" }),

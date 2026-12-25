@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
 using ODC.Modules.Documents.Documents.Contracts.Persistence;
 using ODC.Modules.Documents.Documents.Contracts.Services;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Links.Services;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -9,6 +10,7 @@ using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Results;
 
@@ -25,7 +27,15 @@ namespace ODC.Modules.Documents.Documents.Contracts.Queries.GetContract;
 /// <param name="visibility">Which documents the user sees and how.</param>
 /// <param name="contracts">The rules of the contracts.</param>
 /// <param name="links">The links the user is told of.</param>
-internal sealed class GetContractHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentAccess access, DocumentVisibility visibility, ContractDesk contracts, DocumentLinkDesk links)
+/// <param name="protocols">The protocols of disagreements the user sees.</param>
+internal sealed class GetContractHandler(
+    OrganizationDbContext db,
+    ICurrentUser currentUser,
+    DocumentAccess access,
+    DocumentVisibility visibility,
+    ContractDesk contracts,
+    DocumentLinkDesk links,
+    ContractProtocols protocols)
     : IRequestHandler<GetContractQuery, Result<ContractDto>>
 {
     /// <summary>
@@ -71,6 +81,7 @@ internal sealed class GetContractHandler(OrganizationDbContext db, ICurrentUser 
             await ReadChangesAsync(id, reading.Since, cancellationToken),
             await ReadRelatedAsync(id, cancellationToken),
             [.. rights.Supplements.Select(static s => new ContractSupplementDto(s.Id, s.RegistrationNumber, s.Title))],
+            await ReadDisagreementsAsync(document, terms, isKeeper, cancellationToken),
             rights.CanEdit,
             rights.CanClose);
     }
@@ -174,6 +185,27 @@ internal sealed class GetContractHandler(OrganizationDbContext db, ICurrentUser 
                     g.Key.BasisId is { } basis ? agreements.GetValueOrDefault(basis) : null,
                     [.. g.OrderBy(static c => c.Field).Select(c => new ContractFieldChangeDto(c.Field, NameOf(c, c.Before, names), NameOf(c, c.After, names)))])),
         ];
+    }
+
+    /// <summary>
+    /// Reads the protocols of disagreements the user sees and works out what they mean for the contract.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="terms">Its card, if it was filled in.</param>
+    /// <param name="withNote">Whether the user is told the note.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The disagreements.</returns>
+    private async Task<ContractDisagreementsDto> ReadDisagreementsAsync(Document document, ContractTerms? terms, bool withNote, CancellationToken cancellationToken)
+    {
+        var found = (await protocols.ReadAsync([document.Id], cancellationToken))[document.Id].ToList();
+        var (state, since) = ContractDisagreements.Of(found);
+        return new ContractDisagreementsDto(
+            state,
+            since,
+            found.ConvertAll(static p => new ContractRelatedDto(p.DocumentId, p.RegistrationNumber, p.Title, p.Kind, p.Status, p.IsCompleted ? p.EndedAt : null)),
+            withNote ? terms?.DisagreementNote : null,
+            terms is not null && await contracts.CanNoteAsync(document, terms, cancellationToken),
+            terms?.Closure is null && currentUser.Has(Permissions.Documents.Create));
     }
 
     /// <summary>

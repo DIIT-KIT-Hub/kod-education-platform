@@ -21,6 +21,7 @@ internal static class ContractServices
         services.AddOptions<ContractOptions>().BindConfiguration(ContractOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<ContractDesk>();
         services.AddScoped<ContractClosing>();
+        services.AddScoped<ContractProtocols>();
         services.AddScoped<ContractRegister>();
         services.AddScoped<ContractReminders>();
         services.AddScoped<IContractFacts, ContractFacts>();

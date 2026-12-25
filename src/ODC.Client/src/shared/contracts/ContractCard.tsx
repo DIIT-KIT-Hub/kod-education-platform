@@ -19,6 +19,7 @@ import { SkeletonList } from "@/shared/ui/Skeleton";
 import { Timeline, TimelineItem } from "@/shared/ui/Timeline";
 import { CloseContractDialog } from "./CloseContractDialog";
 import { contractQuery } from "./contractsApi";
+import { ContractDisagreements } from "./ContractDisagreements";
 import { ContractStateBadge } from "./ContractStateBadge";
 import { contractFieldNames, contractValue, formatMoney } from "./contractTerms";
 import { ContractTermsDialog } from "./ContractTermsDialog";
@@ -62,7 +63,12 @@ export function ContractCard({ documentId }: { readonly documentId: string }) {
         );
     }
 
-    if (contract.isError || (!contract.data.terms && !contract.data.canEdit && contract.data.related.length === 0)) {
+    if (contract.isError) {
+        return null;
+    }
+
+    const { terms, canEdit, related, disagreements } = contract.data;
+    if (!terms && !canEdit && related.length === 0 && disagreements.protocols.length === 0) {
         return null;
     }
 
@@ -147,6 +153,7 @@ function LoadedContract({ documentId, contract }: { readonly documentId: string;
                     </p>
                 )}
                 {related.length > 0 && <RelatedDocuments related={related} />}
+                <ContractDisagreements documentId={documentId} disagreements={contract.disagreements} shownChangedAt={changedAt} />
                 {changes.length > 0 && <Changes changes={changes} />}
             </div>
             {open?.kind === "terms" && (
@@ -156,6 +163,7 @@ function LoadedContract({ documentId, contract }: { readonly documentId: string;
                 <CloseContractDialog
                     documentId={documentId}
                     closure={open.closure}
+                    unsettled={contract.disagreements.state === "Raised"}
                     shownChangedAt={changedAt}
                     from={terms?.startsOn ?? terms?.signedOn ?? null}
                     onClose={() => setOpen(null)}
@@ -284,7 +292,7 @@ function Changes({ changes }: { readonly changes: readonly ContractChangeDto[] }
                                         const name = t(contractFieldNames[field]);
                                         const was = contractValue(field, before, t);
                                         const now = contractValue(field, after, t);
-                                        return <li key={field}>{field === "Notes" ? t`${name}: змінено` : `${name}: ${was} → ${now}`}</li>;
+                                        return <li key={field}>{field === "Notes" || field === "DisagreementNote" ? t`${name}: змінено` : `${name}: ${was} → ${now}`}</li>;
                                     })}
                                 </ul>
                                 {change.basis && (

@@ -46,4 +46,7 @@ public enum ContractField
 
     /// <summary>The notes (never their text).</summary>
     Notes = 13,
+
+    /// <summary>The note on the disagreements (never its text).</summary>
+    DisagreementNote = 14,
 }

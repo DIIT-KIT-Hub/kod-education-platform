@@ -1,0 +1,183 @@
+[
+    {
+        "uk": "Протокол розбіжностей до",
+        "en": "Protocol of disagreements to",
+        "context": "document-link"
+    },
+    {
+        "uk": "Має протокол розбіжностей",
+        "en": "Has a protocol of disagreements",
+        "context": "document-link"
+    },
+    {
+        "uk": "Протокол узгодження розбіжностей до",
+        "en": "Protocol settling disagreements on",
+        "context": "document-link"
+    },
+    {
+        "uk": "Має протокол узгодження розбіжностей",
+        "en": "Has a protocol settling disagreements",
+        "context": "document-link"
+    },
+    {
+        "uk": "Нотатку про розбіжності до договору змінено",
+        "en": "Note on contract disagreements changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Нотатка про розбіжності",
+        "en": "Note on disagreements",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Нотатка про розбіжності",
+        "en": "Note on disagreements",
+        "context": "contract"
+    },
+    {
+        "uk": "Нотатка про розбіжності",
+        "en": "Note on disagreements"
+    },
+    {
+        "uk": "Без розбіжностей",
+        "en": "No disagreements",
+        "context": "contract-disagreements"
+    },
+    {
+        "uk": "Не врегульовано",
+        "en": "Unsettled",
+        "context": "contract-disagreements"
+    },
+    {
+        "uk": "Врегульовано",
+        "en": "Settled",
+        "context": "contract-disagreements"
+    },
+    {
+        "uk": "Розбіжності не врегульовано",
+        "en": "Disagreements unsettled",
+        "context": "contract-disagreements"
+    },
+    {
+        "uk": "Розбіжності врегульовано",
+        "en": "Disagreements settled",
+        "context": "contract-disagreements"
+    },
+    {
+        "uk": "Є розбіжності",
+        "en": "Disagreements",
+        "context": "contract-disagreements"
+    },
+    {
+        "uk": "Розбіжності не врегульовано",
+        "en": "Disagreements are unsettled"
+    },
+    {
+        "uk": "До договору є протокол розбіжностей, якого сторони ще не узгодили.",
+        "en": "The contract has a protocol of disagreements the parties have not settled yet."
+    },
+    {
+        "uk": "Закрити договір попри розбіжності",
+        "en": "Close the contract despite the disagreements"
+    },
+    {
+        "uk": "Підтвердьте, що договір треба закрити.",
+        "en": "Confirm that the contract should be closed."
+    },
+    {
+        "uk": "Розбіжності",
+        "en": "Disagreements"
+    },
+    {
+        "uk": "Чинних протоколів розбіжностей немає.",
+        "en": "There are no protocols of disagreements in force."
+    },
+    {
+        "uk": "Протоколів розбіжностей немає.",
+        "en": "There are no protocols of disagreements."
+    },
+    {
+        "uk": "Створити протокол розбіжностей",
+        "en": "Create protocol of disagreements"
+    },
+    {
+        "uk": "Створити протокол узгодження",
+        "en": "Create settlement protocol"
+    },
+    {
+        "uk": "Змінити нотатку",
+        "en": "Change note"
+    },
+    {
+        "uk": "Додати нотатку",
+        "en": "Add note"
+    },
+    {
+        "uk": "Зберегти нотатку",
+        "en": "Save note"
+    },
+    {
+        "uk": "Нотатка",
+        "en": "Note"
+    },
+    {
+        "uk": "Нотатку збережено",
+        "en": "Note saved"
+    },
+    {
+        "uk": "Не вдалося зберегти нотатку. Спробуйте ще раз.",
+        "en": "Could not save the note. Please try again."
+    },
+    {
+        "uk": "Її бачать ті, хто веде договір. Учасники маршруту її не бачать.",
+        "en": "Those who keep the contract see it. The participants of the route do not."
+    },
+    {
+        "uk": "Усі договори",
+        "en": "All contracts"
+    },
+    {
+        "uk": "Строк дії договору минув, а розбіжності не врегульовано",
+        "en": "The contract has expired with unsettled disagreements"
+    },
+    {
+        "uk": "Договір продовжиться сам, а розбіжності не врегульовано. Повідомити про непродовження можна до {day}",
+        "en": "The contract will renew itself with unsettled disagreements. Notice of non-renewal can be given until {day}"
+    },
+    {
+        "uk": "Договір діє до {day}, а розбіжності не врегульовано",
+        "en": "The contract is in force until {day}, with unsettled disagreements"
+    },
+    {
+        "uk": "Чернетку збережено, але не пов'язано з договором. Додайте зв'язок на картці документа. {reason}",
+        "en": "The draft was saved but not linked to the contract. Add the link on the document card. {reason}"
+    },
+    {
+        "uk": "Протокол розбіжностей до договору № {number}",
+        "en": "Protocol of disagreements to contract No. {number}"
+    },
+    {
+        "uk": "Протокол узгодження розбіжностей до договору № {number}",
+        "en": "Protocol settling disagreements on contract No. {number}"
+    },
+    {
+        "uk": "Протокол розбіжностей до договору",
+        "en": "Protocol of disagreements to a contract"
+    },
+    {
+        "uk": "Протокол узгодження розбіжностей до договору",
+        "en": "Protocol settling disagreements on a contract"
+    },
+    {
+        "uk": "Після збереження документ буде пов'язано з договором «{title}». Контрагентів і маршрут узято з нього: перевірте їх і додайте файл.",
+        "en": "Once saved, the document will be linked to the contract “{title}”. The counterparties and the route were taken from it: check them and add the file."
+    },
+    {
+        "uk": "Осіб без облікового запису, а також посади й групи, за які ще ніхто не діяв, додайте до маршруту самі.",
+        "en": "Add people without an account, and positions and groups nobody has acted for yet, to the route yourself."
+    },
+    {
+        "uk": "Відкрити договір",
+        "en": "Open contract"
+    }
+]

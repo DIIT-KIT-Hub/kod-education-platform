@@ -27,6 +27,15 @@ export function makeTerms(changes: Partial<Schemas["ContractTermsDto"]> = {}): S
 }
 
 /**
+ * The disagreements on a contract: none, and the reader may do nothing about them.
+ * @param changes What differs.
+ * @returns The disagreements.
+ */
+export function makeDisagreements(changes: Partial<Schemas["ContractDisagreementsDto"]> = {}): Schemas["ContractDisagreementsDto"] {
+    return { state: "None", since: null, protocols: [], note: null, canNote: false, canAddProtocol: false, ...changes };
+}
+
+/**
  * The card of a contract its reader may only read.
  * @param changes What differs.
  * @returns The card.
@@ -40,6 +49,7 @@ export function makeContract(changes: Partial<Schemas["ContractDto"]> = {}): Sch
         changes: [],
         related: [],
         supplements: [],
+        disagreements: makeDisagreements(),
         canEdit: false,
         canClose: false,
         ...changes,
