@@ -20,7 +20,7 @@ export interface ContentSearchSwitchProps {
 export function ContentSearchSwitch({ on, onChange }: ContentSearchSwitchProps) {
     const { t } = useLingui();
     return (
-        <Button variant={on ? "primary" : "secondary"} size="sm" icon={TextSearch} aria-pressed={on} onClick={() => onChange(!on)}>
+        <Button variant="secondary" size="sm" icon={TextSearch} pressed={on} onClick={() => onChange(!on)}>
             {t`Шукати в тексті документів`}
         </Button>
     );

@@ -182,10 +182,10 @@ export function CounterpartiesPage() {
                     />
                 </div>
                 <Button
-                    variant={inactive ? "primary" : "secondary"}
+                    variant="secondary"
                     size="sm"
                     icon={CircleOff}
-                    aria-pressed={inactive}
+                    pressed={inactive}
                     onClick={() => filter("inactive", inactive ? "" : "true")}
                 >
                     {t`Неактивні`}

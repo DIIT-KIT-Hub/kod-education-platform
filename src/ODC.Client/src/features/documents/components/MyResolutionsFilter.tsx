@@ -20,7 +20,7 @@ export interface MyResolutionsFilterProps {
 export function MyResolutionsFilter({ on, onChange }: MyResolutionsFilterProps) {
     const { t } = useLingui();
     return (
-        <Button variant={on ? "primary" : "secondary"} size="sm" icon={ClipboardList} aria-pressed={on} onClick={() => onChange(!on)}>
+        <Button variant="secondary" size="sm" icon={ClipboardList} pressed={on} onClick={() => onChange(!on)}>
             {t`З моїми дорученнями`}
         </Button>
     );

@@ -162,9 +162,9 @@ export function SignatureReport({ input, ownSerial }: SignatureReportProps) {
                         />
                         {warned > 0 && warned < count && (
                             <Button
-                                variant={warnedOnly ? "primary" : "secondary"}
+                                variant="secondary"
                                 icon={TriangleAlert}
-                                aria-pressed={warnedOnly}
+                                pressed={warnedOnly}
                                 onClick={() => narrow(term, !warnedOnly)}
                             >
                                 {t`Із зауваженнями: ${warned}`}

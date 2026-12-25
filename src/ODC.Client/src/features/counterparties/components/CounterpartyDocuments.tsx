@@ -78,7 +78,7 @@ export function CounterpartyDocuments({ id }: CounterpartyDocumentsProps) {
     return (
         <div className={layout.stack}>
             <div className={layout.cluster}>
-                <Button variant={archive ? "primary" : "secondary"} size="sm" icon={Archive} aria-pressed={archive} onClick={toggleArchive}>
+                <Button variant="secondary" size="sm" icon={Archive} pressed={archive} onClick={toggleArchive}>
                     {t`Архівні`}
                 </Button>
             </div>

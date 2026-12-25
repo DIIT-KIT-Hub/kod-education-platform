@@ -88,7 +88,7 @@ export function DestructionActsPage() {
             />
             <CaseSections current="acts" />
             <div className={styles.toolbar}>
-                <Button variant={mine ? "primary" : "secondary"} size="sm" icon={Inbox} aria-pressed={mine} onClick={toggleMine}>
+                <Button variant="secondary" size="sm" icon={Inbox} pressed={mine} onClick={toggleMine}>
                     {t`Очікують на мене`}
                 </Button>
             </div>

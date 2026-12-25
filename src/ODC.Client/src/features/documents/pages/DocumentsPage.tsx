@@ -452,10 +452,10 @@ export function DocumentsPage() {
                 <AnnexesFilter on={filters.showAnnexes === true} onChange={(on) => filter("annexes", on ? "true" : "")} />
                 {canFile && (
                     <Button
-                        variant={filing.on ? "primary" : "secondary"}
+                        variant="secondary"
                         size="sm"
                         icon={FolderInput}
-                        aria-pressed={filing.on}
+                        pressed={filing.on}
                         onClick={filing.toggle}
                     >
                         {t`Розкласти по справах`}
