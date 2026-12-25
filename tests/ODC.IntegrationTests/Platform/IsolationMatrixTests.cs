@@ -49,8 +49,6 @@ using ODC.Modules.Documents.CaseFiles.Dtos;
 using ODC.Modules.Documents.Counterparties.Commands.SetCounterpartyStatus;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Dtos;
-using ODC.Modules.Documents.DocumentTypes.Domain;
-using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.Documents.Annulment.Dtos;
 using ODC.Modules.Documents.Documents.Commands.AcknowledgeDocument;
 using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
