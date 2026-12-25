@@ -81,6 +81,23 @@ public sealed class DocumentHistoryTests(PostgresDatabase database) : DocumentCa
     }
 
     [Fact]
+    public async Task The_resolutions_are_told_to_whoever_works_here_and_never_to_a_guest()
+    {
+        var id = await RegisterAsync(submit: true, World.SignerA);
+        Pass(TimeSpan.FromHours(1));
+        await RecordAsync(id, AuditActions.ResolutionCreated);
+        Pass(TimeSpan.FromHours(1));
+        await RecordAsync(id, AuditActions.ResolutionAccepted);
+
+        Assert.Equal(
+            [DocumentHistoryEventType.ResolutionAccepted, DocumentHistoryEventType.ResolutionCreated],
+            (await ReadAsync(World.AuthorA, id)).Events.Take(2).Select(static e => e.Type));
+        Assert.Equal(3, (await ReadAsync(World.SignerA, id)).Events.Count);
+        var guest = (await Guest(World.SignerA).SendAsync(new GetDocumentHistoryQuery(id))).Ok();
+        Assert.Equal([DocumentHistoryEventType.Sent], guest.Events.Select(static e => e.Type));
+    }
+
+    [Fact]
     public async Task Whoever_does_not_see_the_document_finds_no_history()
     {
         var draft = await RegisterAsync(submit: false, World.SignerA, World.SignerB);

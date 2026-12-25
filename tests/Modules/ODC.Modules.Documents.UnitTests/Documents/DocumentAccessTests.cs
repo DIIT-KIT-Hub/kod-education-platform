@@ -278,8 +278,8 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         Assert.Equal(1, author.MyInSigning);
 
         // Each organization's part of the figures: here the only organization holds them all.
-        Assert.Equal([new DashboardOrganizationDto(World.World.A.Id, World.World.A.Code, 1, 0, 0, 1, 0)], signer.Organizations);
-        Assert.Equal([new DashboardOrganizationDto(World.World.A.Id, World.World.A.Code, 0, 1, 1, 0, 0)], author.Organizations);
+        Assert.Equal([new DashboardOrganizationDto(World.World.A.Id, World.World.A.Code, 1, 0, 0, 1, 0, 0)], signer.Organizations);
+        Assert.Equal([new DashboardOrganizationDto(World.World.A.Id, World.World.A.Code, 0, 1, 1, 0, 0, 0)], author.Organizations);
     }
 
     [Fact]
