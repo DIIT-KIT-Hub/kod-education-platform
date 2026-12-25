@@ -54,6 +54,7 @@ import { documentKeys, documentQuery, documentsApi, refreshDocuments } from "@/f
 import { ActingForNotice } from "@/features/documents/components/ActingForNotice";
 import { AnnulledSignatures, DocumentRefusals, DocumentSignatures } from "@/features/documents/components/DocumentSignatures";
 import { DecisionDialog } from "@/features/documents/components/DecisionDialog";
+import { DocumentAcquaintance } from "@/features/documents/components/DocumentAcquaintance";
 import { DocumentAnnexes } from "@/features/documents/components/DocumentAnnexes";
 import { SignatureSheetLink } from "@/features/documents/components/DocumentPaperLinks";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
@@ -67,6 +68,7 @@ import { DocumentViews } from "@/features/documents/components/DocumentViews";
 import { SeveralSigningDialog } from "@/features/documents/components/SeveralSigningDialog";
 import { TextStatus } from "@/features/documents/components/TextStatus";
 import { useRecordedView } from "@/features/documents/hooks/useRecordedView";
+import { markOpened } from "@/features/documents/lib/openedFiles";
 import styles from "./documents.module.css";
 
 /**
@@ -483,6 +485,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         </Alert>
                     )}
 
+                    <DocumentAcquaintance document={document} />
+
                     <Card title={t`Файл документа`}>
                         <div className={styles.file}>
                             <span className={styles.fileIcon}>
@@ -505,7 +509,14 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                         {t`Переглянути`}
                                     </Button>
                                 )}
-                                <ButtonLink href={fileUrl} download="" variant="secondary" size="sm" icon={Download}>
+                                <ButtonLink
+                                    href={fileUrl}
+                                    download=""
+                                    variant="secondary"
+                                    size="sm"
+                                    icon={Download}
+                                    onFollow={() => markOpened(user.id, document.id, document.file.sha256)}
+                                >
                                     {t`Завантажити`}
                                 </ButtonLink>
                             </span>
@@ -516,7 +527,11 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             fileName={document.file.fileName}
                             isPdf={document.file.isPdf}
                             downloadUrl={fileUrl}
-                            load={(signal) => readCheckedPdf(fileUrl, document.file.sha256, signal)}
+                            load={async (signal) => {
+                                const bytes = await readCheckedPdf(fileUrl, document.file.sha256, signal);
+                                markOpened(user.id, document.id, document.file.sha256);
+                                return bytes;
+                            }}
                         />
                         {document.combinedSignatureId ? (
                             <div className={[styles.file, styles.signed].join(" ")}>

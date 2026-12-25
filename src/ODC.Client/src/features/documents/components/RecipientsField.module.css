@@ -1,0 +1,42 @@
+.chosen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2) var(--ds-space-3);
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+}
+
+.option {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.name {
+    font-weight: 600;
+}
+
+.detail {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+}
