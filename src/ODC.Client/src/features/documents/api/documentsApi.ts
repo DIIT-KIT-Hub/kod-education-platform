@@ -79,6 +79,25 @@ export async function refreshDocuments(queryClient: QueryClient): Promise<void> 
 }
 
 /**
+ * Reads the documents again after one was deleted. What was read of that one is not asked for again: its card is still on the
+ * screen, and the server would answer that there is no such document.
+ * @param queryClient The query cache.
+ * @param id The deleted document.
+ * @returns Settles once what is on the screen is fresh.
+ */
+export async function refreshAfterDeletion(queryClient: QueryClient, id: string): Promise<void> {
+    await Promise.all([
+        queryClient.invalidateQueries({ queryKey: documentKeys.all, predicate: ({ queryKey }) => !queryKey.includes(id) }),
+        queryClient.invalidateQueries({
+            queryKey: documentKeys.all,
+            predicate: ({ queryKey }) => queryKey.includes(id),
+            refetchType: "none",
+        }),
+        queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey }),
+    ]);
+}
+
+/**
  * A page of the registry.
  * @param filters The filters.
  * @returns The query.
@@ -118,7 +137,8 @@ export function documentListQuery(filters: DocumentFilters) {
                     },
                 }),
             ),
-        placeholderData: (previous) => previous,
+        // The rows stay while a filter or the page changes; those of another section would stand under the wrong heading.
+        placeholderData: (previous, query) => (query?.queryKey[2].scope === filters.scope ? previous : undefined),
     });
 }
 
@@ -144,6 +164,8 @@ export function documentEditQuery(id: string) {
         queryKey: documentKeys.edit(id),
         queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/{id}/edit", { signal, params: { path: { id } } })),
         staleTime: 0,
+        // The form takes its first values from the answer, so it never opens with an earlier one.
+        gcTime: 0,
     });
 }
 

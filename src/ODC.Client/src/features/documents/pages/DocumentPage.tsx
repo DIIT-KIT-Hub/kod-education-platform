@@ -52,7 +52,7 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { annexesQuery } from "@/features/documents/api/annexesApi";
-import { documentKeys, documentQuery, documentsApi, refreshDocuments } from "@/features/documents/api/documentsApi";
+import { documentQuery, documentsApi, refreshAfterDeletion, refreshDocuments } from "@/features/documents/api/documentsApi";
 import { ActingForNotice } from "@/features/documents/components/ActingForNotice";
 import { AnnulDocument } from "@/features/documents/components/AnnulDocument";
 import { AnnulmentNotes } from "@/features/documents/components/AnnulmentNotes";
@@ -330,8 +330,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
 
         await run("delete", async () => {
             await documentsApi.remove(document.id);
-            queryClient.removeQueries({ queryKey: documentKeys.details(document.id) });
-            await refreshDocuments(queryClient);
+            await refreshAfterDeletion(queryClient, document.id);
             toast(t`Документ видалено`);
             const registry = viewTarget(`/documents?scope=${document.author.id === user.id ? "Authored" : "Accessible"}`);
             await navigate(registry.to, { replace: true, state: registry.state });

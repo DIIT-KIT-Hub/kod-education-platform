@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
     inTurn,
@@ -707,6 +707,18 @@ describe("DocumentEditorPage", () => {
         expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
         await waitFor(() => expect((updated[0]?.body as FormData).get("submit")).toBe("false"));
         expect(((updated[0]?.body as FormData).get("file") as File).name).toBe("nakaz-2.pdf");
+    });
+
+    it("keeps the open form when the document, read again, can no longer be changed", async () => {
+        const page = renderExisting(rejected);
+        await page.user.type(await screen.findByRole("textbox", { name: /Назва/ }), " 2027");
+        const again = mockApi("get", "/api/v1/documents/{id}/edit", () => problem(409, "conflict", "Документ уже надіслано."));
+
+        await act(() => page.queryClient.invalidateQueries({ queryKey: ["documents", "edit"] }));
+
+        expect(again).toHaveLength(1);
+        expect(screen.getByRole("textbox", { name: /Назва/ })).toHaveValue("Наказ про відпустки 2027");
+        expect(screen.queryByText("Документ не можна змінити")).not.toBeInTheDocument();
     });
 
     it("says when a document cannot be changed", async () => {

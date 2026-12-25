@@ -149,6 +149,26 @@ describe("DocumentsPage", () => {
         expect(screen.getByRole("link", { name: "У додатку № 2026/0001/1" })).toHaveAttribute("href", "/documents/doc-7");
     });
 
+    it("never shows the documents of one section under another while they load", async () => {
+        mockList();
+        const { user } = renderList();
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+        let answer: () => void = () => undefined;
+        const asked = new Promise<void>((resolve) => {
+            answer = resolve;
+        });
+        mockApi("get", "/api/v1/documents", async () => {
+            await asked;
+            return Response.json(makePage([makeItem({ id: "doc-2", title: "Кошторис" })]));
+        });
+
+        await user.click(screen.getByRole("link", { name: "Створені мною" }));
+
+        await waitFor(() => expect(screen.queryByRole("link", { name: "Про затвердження графіка відпусток" })).not.toBeInTheDocument());
+        answer();
+        expect(await screen.findByRole("link", { name: "Кошторис" })).toBeInTheDocument();
+    });
+
     it("says that scans are not searched when no text holds the words", async () => {
         mockList([]);
         renderList({ url: "/documents?scope=Involved&search=відпуст&content=true" });

@@ -1341,7 +1341,7 @@ describe("DocumentPage", () => {
     describe("deleting", () => {
         it("deletes after a confirmation and returns to my documents", async () => {
             const author = makeUserRef({ id: "00000000-0000-7000-8000-000000000001" });
-            mockDocument(makeDocument({ author, actions: { ...noActions, canDelete: true } }));
+            const loads = mockDocument(makeDocument({ author, actions: { ...noActions, canDelete: true } }));
             const calls = mockApi("delete", "/api/v1/documents/{id}", 204);
             const { user, router } = renderDocument();
 
@@ -1357,6 +1357,8 @@ describe("DocumentPage", () => {
             expect(calls).toHaveLength(1);
             expect(calls[0]?.path).toBe("/api/v1/documents/doc-1");
             expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+            // The deleted document is not asked for again.
+            expect(loads).toHaveLength(1);
         });
 
         it("keeps the document when the deletion is cancelled", async () => {

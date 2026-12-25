@@ -165,7 +165,8 @@ export function DocumentEditorPage() {
         return <SkeletonPage variant="form" />;
     }
 
-    if (id !== undefined && existing.isError) {
+    // Read again after a save or a notification, a document already sent is refused: the open form stays all the same.
+    if (id !== undefined && existing.isLoadingError) {
         return (
             <>
                 <PageHeader
