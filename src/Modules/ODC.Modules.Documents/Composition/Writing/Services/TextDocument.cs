@@ -13,12 +13,18 @@ namespace ODC.Modules.Documents.Composition.Writing.Services;
 /// <param name="Day">The day of registration (none: no date is printed).</param>
 /// <param name="Organization">The organization, at the top of every page (empty: nothing is printed).</param>
 /// <param name="Html">The clean HTML of the text.</param>
-internal sealed record TextDocument(string Title, string Number, DateOnly? Day, string Organization, string Html)
+/// <param name="Letterhead">The letterhead it is printed on (none: the plain look of the cabinet).</param>
+internal sealed record TextDocument(string Title, string Number, DateOnly? Day, string Organization, string Html, LetterheadText? Letterhead = null)
 {
     /// <summary>
     /// The version of the look of the PDF: raise it with a change of the layout, so a file made before is made anew.
     /// </summary>
     private const string Layout = "text-1";
+
+    /// <summary>
+    /// The version of the look on a letterhead, raised in the same way.
+    /// </summary>
+    private const string LayoutOnLetterhead = "letterhead-1";
 
     /// <summary>
     /// The digest of a list of texts, none of which can pass into another.
@@ -45,5 +51,11 @@ internal sealed record TextDocument(string Title, string Number, DateOnly? Day, 
     /// The digest of everything the PDF is made of.
     /// </summary>
     /// <returns>The digest.</returns>
-    public string Digest() => DigestOf([Layout, Title, Number, Day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty, Organization, Html]);
+    public string Digest()
+    {
+        var day = Day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
+        return Letterhead is null
+            ? DigestOf([Layout, Title, Number, day, Organization, Html])
+            : DigestOf([LayoutOnLetterhead, Title, Number, day, Organization, Html, .. Letterhead.Parts()]);
+    }
 }

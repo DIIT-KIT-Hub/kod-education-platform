@@ -58,8 +58,9 @@ internal sealed class LineBreaker(PdfFontUse regular, PdfFontUse bold)
     /// <param name="paragraph">The paragraph.</param>
     /// <param name="room">The width of its column.</param>
     /// <param name="scale">How large the text is beside the usual one.</param>
+    /// <param name="firstIndent">How far the first line is moved to the right.</param>
     /// <returns>The lines, one at least.</returns>
-    public List<LaidLine> Break(TextParagraph paragraph, double room, double scale = 1)
+    public List<LaidLine> Break(TextParagraph paragraph, double room, double scale = 1, double firstIndent = 0)
     {
         ArgumentNullException.ThrowIfNull(paragraph);
         var size = Sizes[paragraph.Heading] * scale;
@@ -71,10 +72,12 @@ internal sealed class LineBreaker(PdfFontUse regular, PdfFontUse bold)
         var lines = new List<LaidLine>();
         foreach (var part in Parts(paragraph))
         {
-            foreach (var (glyphs, isLast) in Wrap(part, (room - left) * 1000 / size))
+            var first = lines.Count == 0 ? firstIndent : 0;
+            foreach (var (glyphs, isLast) in Wrap(part, (room - left) * 1000 / size, first * 1000 / size))
             {
+                var indent = lines.Count == 0 ? firstIndent : 0;
                 var alignment = paragraph.Alignment == TextAlignment.Justify && isLast ? TextAlignment.Left : paragraph.Alignment;
-                lines.Add(new LaidLine(glyphs, lines.Count == 0 ? marker : [], size, left, room - left, lines.Count == 0 ? before : 0, alignment, paragraph.Heading > 0));
+                lines.Add(new LaidLine(glyphs, lines.Count == 0 ? marker : [], size, left + indent, room - left - indent, lines.Count == 0 ? before : 0, alignment, paragraph.Heading > 0));
             }
         }
 
@@ -118,13 +121,15 @@ internal sealed class LineBreaker(PdfFontUse regular, PdfFontUse bold)
     /// </summary>
     /// <param name="glyphs">The characters.</param>
     /// <param name="room">The width in thousandths of the size.</param>
+    /// <param name="firstIndent">How much less of it the first line has.</param>
     /// <returns>The lines without the spaces at their ends.</returns>
-    private static IEnumerable<(IReadOnlyList<LaidGlyph> Glyphs, bool IsLast)> Wrap(List<LaidGlyph> glyphs, double room)
+    private static IEnumerable<(IReadOnlyList<LaidGlyph> Glyphs, bool IsLast)> Wrap(List<LaidGlyph> glyphs, double room, double firstIndent)
     {
         var start = 0;
         while (true)
         {
             var width = 0L;
+            var most = start == 0 ? room - firstIndent : room;
             var at = start;
             var chance = -1;
             while (at < glyphs.Count)
@@ -132,7 +137,7 @@ internal sealed class LineBreaker(PdfFontUse regular, PdfFontUse bold)
                 var glyph = glyphs[at];
 
                 // A space never begins a line, so one beyond the edge does no harm.
-                if (width + glyph.Width > room && !glyph.IsSpace && at > start)
+                if (width + glyph.Width > most && !glyph.IsSpace && at > start)
                 {
                     break;
                 }

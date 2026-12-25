@@ -35,7 +35,7 @@ internal sealed class PageWriter(LineBreaker breaker)
     /// <summary>
     /// A millimetre.
     /// </summary>
-    private const double Millimetre = 72 / 25.4;
+    public const double Millimetre = 72 / 25.4;
 
     /// <summary>
     /// The left margin.
@@ -96,7 +96,8 @@ internal sealed class PageWriter(LineBreaker breaker)
     /// Lays paragraphs and tables one after another.
     /// </summary>
     /// <param name="blocks">The paragraphs and tables.</param>
-    public void Lay(IReadOnlyList<TextBlock> blocks)
+    /// <param name="firstIndent">How far the first line of a plain paragraph is moved to the right.</param>
+    public void Lay(IReadOnlyList<TextBlock> blocks, double firstIndent = 0)
     {
         ArgumentNullException.ThrowIfNull(blocks);
         foreach (var block in blocks)
@@ -107,7 +108,8 @@ internal sealed class PageWriter(LineBreaker breaker)
             }
             else if (block is TextParagraph paragraph)
             {
-                Lay(breaker.Break(paragraph, Room));
+                var isPlain = paragraph is { Heading: 0, Indent: 0, Alignment: TextAlignment.Left or TextAlignment.Justify };
+                Lay(breaker.Break(paragraph, Room, firstIndent: isPlain ? firstIndent : 0));
             }
         }
     }
@@ -130,6 +132,86 @@ internal sealed class PageWriter(LineBreaker breaker)
         else
         {
             Lay(second);
+        }
+    }
+
+    /// <summary>
+    /// Leaves a space before what follows; none at the top of a page.
+    /// </summary>
+    /// <param name="space">The space.</param>
+    public void Skip(double space) => _taken += _taken > 0 ? space : 0;
+
+    /// <summary>
+    /// Lays columns side by side: they go to the next page together when they fit there, else each goes on from page to page.
+    /// </summary>
+    /// <param name="columns">The columns.</param>
+    public void LayColumns(IReadOnlyList<LaidColumn> columns)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        const double Least = 2 * LineBreaker.BodySize * LaidLine.Leading;
+        var rest = columns.Select(static c => (Column: c, Lines: new Queue<LaidLine>(c.Lines))).ToList();
+        var height = rest.Max(static r => HeightOf(r.Lines));
+        if (_taken > 0 && _taken + height > Column && (height <= Column || Column - _taken < Least))
+        {
+            Turn();
+        }
+
+        var fits = _taken + height <= Column;
+        while (true)
+        {
+            var reached = _taken;
+            foreach (var (column, lines) in rest)
+            {
+                var top = _taken + (fits && column.IsAtBottom ? height - HeightOf(lines) : 0);
+                var isFirst = true;
+                while (lines.TryPeek(out var line) && (isFirst || top + line.Before + line.Height <= Column + 0.001))
+                {
+                    top += isFirst ? 0 : line.Before;
+                    Draw(_pages[^1], lines.Dequeue(), Left + column.Left, top);
+                    top += line.Height;
+                    isFirst = false;
+                }
+
+                reached = Math.Max(reached, top);
+            }
+
+            _taken = reached;
+            if (!rest.Exists(static r => r.Lines.Count > 0))
+            {
+                return;
+            }
+
+            Turn();
+        }
+    }
+
+    /// <summary>
+    /// Lays short lines at the bottom of the last page, or of a new one when it has no room for them.
+    /// </summary>
+    /// <param name="lines">The lines.</param>
+    /// <param name="space">The least space above them.</param>
+    public void LayAtBottom(IReadOnlyList<LaidLine> lines, double space)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var height = HeightOf(new Queue<LaidLine>(lines));
+        if (_taken > 0 && _taken + space + height > Column)
+        {
+            Turn();
+        }
+
+        _taken = Math.Max(_taken, Column - height);
+        LayColumns([new LaidColumn(0, lines)]);
+    }
+
+    /// <summary>
+    /// Writes the number of every page but the first in the middle of its upper margin, once the pages are laid.
+    /// </summary>
+    public void NumberFromSecond()
+    {
+        for (var i = 1; i < _pages.Count; i++)
+        {
+            var number = breaker.Shape((i + 1).ToString(CultureInfo.InvariantCulture), TextStyle.None);
+            Draw(_pages[i], new LaidLine(number, [], LineBreaker.BodySize, 0, Room, 0, TextAlignment.Center, KeepWithNext: false), Left, -30);
         }
     }
 
