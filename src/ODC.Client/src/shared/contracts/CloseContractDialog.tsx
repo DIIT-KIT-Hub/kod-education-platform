@@ -14,6 +14,7 @@ import { Textarea } from "@/shared/ui/Textarea";
 import { toast } from "@/shared/ui/Toast";
 import { contractsApi, refreshContracts } from "./contractsApi";
 import { contractLimits } from "./contractTerms";
+import { UnsettledConfirmation } from "./UnsettledConfirmation";
 
 /**
  * Props of {@link CloseContractDialog}.
@@ -23,6 +24,8 @@ export interface CloseContractDialogProps {
     readonly documentId: string;
     /** How the contract ends. */
     readonly closure: ContractClosure;
+    /** Whether the parties still disagree on it, as far as the person sees: closing it then asks to confirm that. */
+    readonly unsettled: boolean;
     /** When the shown card was changed. */
     readonly shownChangedAt: string;
     /** The first day the contract may end on, or null. */
@@ -36,24 +39,26 @@ export interface CloseContractDialogProps {
  * @param props The props.
  * @returns The window.
  */
-export function CloseContractDialog({ documentId, closure, shownChangedAt, from, onClose }: CloseContractDialogProps) {
+export function CloseContractDialog({ documentId, closure, unsettled, shownChangedAt, from, onClose }: CloseContractDialogProps) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const terminates = closure === "Terminated";
     const today = kyivDay(new Date());
     const [day, setDay] = useState(today);
     const [text, setText] = useState("");
+    const [agreed, setAgreed] = useState(false);
     const [checked, setChecked] = useState(false);
     const [saving, setSaving] = useState(false);
     const missingDay = !day;
     const missingReason = terminates && !text.trim();
+    const missingAgreement = unsettled && !agreed;
 
     /**
      * Closes the contract. When the card has changed meanwhile, the page shows it as it is now.
      */
     async function save(): Promise<void> {
         setChecked(true);
-        if (saving || missingDay || missingReason) {
+        if (saving || missingDay || missingReason || missingAgreement) {
             return;
         }
 
@@ -115,6 +120,7 @@ export function CloseContractDialog({ documentId, closure, shownChangedAt, from,
                         />
                     )}
                 </Field>
+                {unsettled && <UnsettledConfirmation agreed={agreed} missing={checked && missingAgreement} onAgree={setAgreed} />}
                 <DialogActions>
                     <Button variant="secondary" disabled={saving} onClick={onClose}>
                         {t`Скасувати`}

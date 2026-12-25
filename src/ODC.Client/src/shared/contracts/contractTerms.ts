@@ -55,6 +55,7 @@ export const contractFieldNames: Record<ContractField, MessageDescriptor> = {
     Responsible: msg({ message: "Відповідальна особа", context: "contract" }),
     Unit: msg({ message: "Відповідальний підрозділ", context: "contract" }),
     Notes: msg({ message: "Нотатки", context: "contract" }),
+    DisagreementNote: msg({ message: "Нотатка про розбіжності", context: "contract" }),
 };
 
 /**

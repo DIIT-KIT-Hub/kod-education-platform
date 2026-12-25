@@ -30,6 +30,7 @@ function makeItem(changes: Partial<Schemas["ContractListItemDto"]> = {}): Schema
         prolongation: "None",
         noticeOn: null,
         state: "Active",
+        disagreements: "None",
         responsible: { id: "u-2", fullName: "Шевчук Петро", photoId: null },
         unit: "Відділ постачання",
         ...changes,
@@ -104,6 +105,18 @@ describe("ContractsPage", () => {
         expect(screen.getByRole("button", { name: /^Прибрати фільтр «Сума від/ })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Більше фільтрів (1)" })).toBeInTheDocument();
         expect(calls.every((call) => call.query.get("EndsWithin") === "30" || !call.query.has("AmountFrom"))).toBe(true);
+    });
+
+    it("marks the contracts with disagreements and narrows the list by them", async () => {
+        const { calls, user } = renderRegister([makeItem({ disagreements: "Raised" }), makeItem({ documentId: "doc-2", subject: "Оренда" })]);
+        const link = await screen.findByRole("link", { name: /Постачання паперу/ });
+        expect(within(link.closest("tr") as HTMLElement).getByText("Є розбіжності")).toBeInTheDocument();
+        expect(screen.getAllByText("Є розбіжності")).toHaveLength(1);
+
+        await user.click(screen.getByRole("button", { name: /Більше фільтрів/ }));
+        await chooseOption(user, "Розбіжності", "Не врегульовано");
+        await waitFor(() => expect(calls.at(-1)?.query.get("Disagreements")).toBe("Raised"));
+        expect(screen.getByRole("button", { name: "Прибрати фільтр «Розбіжності не врегульовано»" })).toBeInTheDocument();
     });
 
     it("finds a counterparty only for whoever reads their directory", async () => {

@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import type { UserLookupItemDto } from "@/shared/api/schema";
 import { contractPeopleQuery, contractUnitsQuery } from "@/shared/contracts/contractsApi";
 import { contractCurrencies, formatMoney, parseAmount } from "@/shared/contracts/contractTerms";
+import { disagreementFilterNames } from "@/shared/contracts/disagreements";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import { Button } from "@/shared/ui/Button";
 import { Field } from "@/shared/ui/Field";
@@ -13,6 +14,7 @@ import { Select } from "@/shared/ui/Select";
 import { TextInput } from "@/shared/ui/TextInput";
 import { filterCounterpartyQuery, type ContractFilters as Filters } from "@/features/contracts/api/contractsRegisterApi";
 import { ContractExport } from "./ContractExport";
+import { DisagreementFilter } from "./DisagreementFilter";
 import { CounterpartyFilter } from "./CounterpartyFilter";
 import styles from "./ContractFilters.module.css";
 
@@ -42,7 +44,7 @@ export function ContractFilters({ filters, responsibleName, onFilter }: Contract
     const [term, setTerm] = useState("");
     const [picked, setPicked] = useState<UserLookupItemDto | null>(null);
     const readsCounterparties = hasPermission(user, Permissions.documentsCreate) || hasPermission(user, Permissions.counterpartiesManage);
-    const { counterpartyId, responsibleId, unitId, amountFrom, amountTo, currency } = filters;
+    const { counterpartyId, responsibleId, unitId, amountFrom, amountTo, currency, disagreements } = filters;
     const people = useQuery(contractPeopleQuery(term));
     const units = useQuery({ ...contractUnitsQuery, enabled: open || unitId !== undefined });
     const counterparty = useQuery(filterCounterpartyQuery(readsCounterparties ? counterpartyId : undefined)).data;
@@ -60,6 +62,7 @@ export function ContractFilters({ filters, responsibleName, onFilter }: Contract
         amountFrom !== undefined && { key: "from", label: t`Сума від ${from}` },
         amountTo !== undefined && { key: "to", label: t`Сума до ${to}` },
         currency && { key: "currency", label: t`Валюта: ${currency}` },
+        disagreements && { key: "disagreements", label: t(disagreementFilterNames[disagreements]) },
     ].filter((chip) => typeof chip === "object");
     const count = chips.length;
     // A currency off the list comes from an address: it stays on offer while it is chosen.
@@ -110,6 +113,7 @@ export function ContractFilters({ filters, responsibleName, onFilter }: Contract
                                 />
                             )}
                         </Field>
+                        <DisagreementFilter value={disagreements} onChoose={(value) => onFilter("disagreements", value)} />
                         <AmountFilter
                             key={`from-${from}`}
                             label={t`Сума від`}

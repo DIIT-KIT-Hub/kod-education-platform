@@ -2,7 +2,7 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { downloadAnswer } from "@/shared/lib/download";
 import { unwrap } from "@/shared/api/problem";
-import type { ContractState, RegisterFormat } from "@/shared/api/schema";
+import type { ContractDisagreementState, ContractState, RegisterFormat } from "@/shared/api/schema";
 
 /** The shortest text a counterparty is looked for by. */
 export const minCounterpartyTerm = 2;
@@ -13,6 +13,8 @@ export const minCounterpartyTerm = 2;
 export interface ContractFilters {
     /** The state. */
     readonly state?: ContractState | undefined;
+    /** Whether the parties disagree on the contract. */
+    readonly disagreements?: ContractDisagreementState | undefined;
     /** A counterparty of the document. */
     readonly counterpartyId?: string | undefined;
     /** Who keeps the contract. */
@@ -43,6 +45,7 @@ export interface ContractFilters {
 function queryOf(filters: ContractFilters) {
     return {
         State: filters.state,
+        Disagreements: filters.disagreements,
         CounterpartyId: filters.counterpartyId,
         ResponsibleId: filters.responsibleId,
         UnitId: filters.unitId,
@@ -140,6 +143,7 @@ export function exportContracts(filters: ContractFilters, format: RegisterFormat
             body: {
                 format,
                 state: filters.state,
+                disagreements: filters.disagreements,
                 counterpartyId: filters.counterpartyId,
                 responsibleId: filters.responsibleId,
                 unitId: filters.unitId,

@@ -270,6 +270,14 @@ export const documentLinkNames: Record<DocumentLinkKind, { readonly outgoing: Me
         outgoing: msg({ message: "Акт до", context: "document-link" }),
         incoming: msg({ message: "Має акт", context: "document-link" }),
     },
+    DisagreementsTo: {
+        outgoing: msg({ message: "Протокол розбіжностей до", context: "document-link" }),
+        incoming: msg({ message: "Має протокол розбіжностей", context: "document-link" }),
+    },
+    SettlementTo: {
+        outgoing: msg({ message: "Протокол узгодження розбіжностей до", context: "document-link" }),
+        incoming: msg({ message: "Має протокол узгодження розбіжностей", context: "document-link" }),
+    },
     Annuls: {
         outgoing: msg({ message: "Анулює документ", context: "document-link" }),
         incoming: msg({ message: "Анульовано актом", context: "document-link" }),
@@ -567,6 +575,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.pack-installed": msg({ message: "Набір видів документів додано", context: "audit" }),
     "contracts.terms-set": msg({ message: "Умови договору заповнено", context: "audit" }),
     "contracts.terms-changed": msg({ message: "Умови договору змінено", context: "audit" }),
+    "contracts.disagreement-note-changed": msg({ message: "Нотатку про розбіжності до договору змінено", context: "audit" }),
     "contracts.terminated": msg({ message: "Договір позначено розірваним", context: "audit" }),
     "contracts.completed": msg({ message: "Договір позначено виконаним", context: "audit" }),
     "contracts.exported": msg({ message: "Реєстр договорів вивантажено", context: "audit" }),

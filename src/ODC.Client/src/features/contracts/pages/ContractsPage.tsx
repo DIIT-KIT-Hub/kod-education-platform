@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Lock, ScrollText, X } from "lucide-react";
 import { isRefusal } from "@/shared/api/loadErrors";
 import type { ContractListItemDto, ContractState } from "@/shared/api/schema";
+import { DisagreementBadge } from "@/shared/contracts/DisagreementBadge";
+import { disagreementStates } from "@/shared/contracts/disagreements";
 import { ContractStateBadge } from "@/shared/contracts/ContractStateBadge";
 import { contractStateNames, formatMoney } from "@/shared/contracts/contractTerms";
 import { formatDay } from "@/shared/i18n/format";
@@ -29,7 +31,7 @@ const states: readonly ContractState[] = ["Draft", "Active", "Expiring", "Expire
 const periods: readonly number[] = [7, 30, 60, 90, 180, 365];
 
 /** The parameters of the view that narrow the register. */
-const narrowing: readonly string[] = ["search", "state", "within", "counterparty", "responsible", "unit", "from", "to", "currency"];
+const narrowing: readonly string[] = ["search", "state", "within", "counterparty", "responsible", "unit", "from", "to", "currency", "disagreements"];
 
 /**
  * Reads the filters from the view of the page. Whatever is no filter is left out: the address may be anybody's.
@@ -42,6 +44,7 @@ function filtersOf(params: URLSearchParams): Filters {
     const currency = params.get("currency");
     return {
         state: states.find((state) => state === params.get("state")),
+        disagreements: disagreementStates.find((state) => state === params.get("disagreements")),
         counterpartyId: params.get("counterparty") ?? undefined,
         responsibleId: params.get("responsible") ?? undefined,
         unitId: params.get("unit") ?? undefined,
@@ -139,7 +142,17 @@ export function ContractsPage() {
             render: (item) =>
                 item.responsible ? <PersonName name={item.responsible.fullName} photoId={item.responsible.photoId} size="sm" /> : "—",
         },
-        { key: "state", title: t`Стан`, nowrap: true, render: (item) => <ContractStateBadge state={item.state} /> },
+        {
+            key: "state",
+            title: t`Стан`,
+            nowrap: true,
+            render: (item) => (
+                <span className={layout.cluster}>
+                    <ContractStateBadge state={item.state} />
+                    <DisagreementBadge state={item.disagreements} />
+                </span>
+            ),
+        },
     ];
 
     if (isRefusal(result.error)) {

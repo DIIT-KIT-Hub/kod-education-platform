@@ -99,7 +99,6 @@ const titles = {
     ResolutionOverdue: msg`Ваше доручення прострочено`,
     ResolutionOverdueForAuthor: msg`Виконавці прострочили Ваше доручення`,
     DocumentToSeal: msg`Документ очікує на печатку організації`,
-    ContractExpired: msg`Строк дії договору минув`,
     AppealAssigned: msg`Вам призначено звернення громадянина`,
     AppealOverdue: msg`Строк минув: звернення громадянина без відповіді`,
 } as const;
@@ -112,6 +111,39 @@ const titles = {
 function deadlineOf(code: string | null): string | null {
     // Noon keeps the day the same in Kyiv.
     return code && /^\d{4}-\d{2}-\d{2}$/.test(code) ? formatDay(`${code}T12:00:00Z`) : null;
+}
+
+/** What follows the day in the code of a contract's reminder whose person sees unsettled disagreements (the server's mark). */
+const disagreementsMark = "+disagreements";
+
+/**
+ * The title of a reminder about a contract: with the disagreements the person knows of, when there are any.
+ * @param notification The notification.
+ * @param i18n The translator.
+ * @returns The title.
+ */
+function contractTitle({ kind, code }: Pick<NotificationDto, "kind" | "code">, i18n: I18n): string {
+    const disputed = code?.endsWith(disagreementsMark) === true;
+    const day = deadlineOf(code?.replace(disagreementsMark, "") ?? null);
+    if (kind === "ContractExpired") {
+        return disputed ? i18n._(msg`Строк дії договору минув, а розбіжності не врегульовано`) : i18n._(msg`Строк дії договору минув`);
+    }
+
+    if (kind === "ContractNoticeDeadline") {
+        if (!day) {
+            return i18n._(msg`Договір скоро продовжиться сам`);
+        }
+
+        return disputed
+            ? i18n._(msg`Договір продовжиться сам, а розбіжності не врегульовано. Повідомити про непродовження можна до ${day}`)
+            : i18n._(msg`Договір продовжиться сам. Повідомити про непродовження можна до ${day}`);
+    }
+
+    if (!day) {
+        return i18n._(msg`Строк дії договору закінчується`);
+    }
+
+    return disputed ? i18n._(msg`Договір діє до ${day}, а розбіжності не врегульовано`) : i18n._(msg`Договір діє до ${day}`);
 }
 
 /**
@@ -144,16 +176,10 @@ export function notificationTitle(notification: NotificationDto, i18n: I18n): st
             const day = deadlineOf(notification.code);
             return day ? i18n._(msg`Новий строк доручення: до ${day}`) : i18n._(msg`Строк доручення змінено`);
         }
-        case "ContractExpiring": {
-            const day = deadlineOf(notification.code);
-            return day ? i18n._(msg`Договір діє до ${day}`) : i18n._(msg`Строк дії договору закінчується`);
-        }
-        case "ContractNoticeDeadline": {
-            const day = deadlineOf(notification.code);
-            return day
-                ? i18n._(msg`Договір продовжиться сам. Повідомити про непродовження можна до ${day}`)
-                : i18n._(msg`Договір скоро продовжиться сам`);
-        }
+        case "ContractExpiring":
+        case "ContractNoticeDeadline":
+        case "ContractExpired":
+            return contractTitle(notification, i18n);
         case "AppealDueSoon": {
             const day = deadlineOf(notification.code);
             return day

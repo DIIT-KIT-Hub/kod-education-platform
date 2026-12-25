@@ -1,7 +1,12 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
-import type { ContractCompletionRequestDto, ContractTerminationRequestDto, ContractTermsRequestDto } from "@/shared/api/schema";
+import type {
+    ContractCompletionRequestDto,
+    ContractTerminationRequestDto,
+    ContractTermsRequestDto,
+    DisagreementNoteRequestDto,
+} from "@/shared/api/schema";
 
 /**
  * The card of a contract. Its key begins like every key of the documents, so a change of the document reads it again.
@@ -59,6 +64,8 @@ export async function refreshContracts(queryClient: QueryClient): Promise<void> 
 export const contractsApi = {
     setTerms: (id: string, body: ContractTermsRequestDto) =>
         unwrap(api.PUT("/api/v1/documents/{id}/contract", { params: { path: { id } }, body })),
+    noteDisagreements: (id: string, body: DisagreementNoteRequestDto) =>
+        unwrap(api.PUT("/api/v1/documents/{id}/contract/disagreement-note", { params: { path: { id } }, body })),
     terminate: (id: string, body: ContractTerminationRequestDto) =>
         unwrap(api.POST("/api/v1/documents/{id}/contract/termination", { params: { path: { id } }, body })),
     complete: (id: string, body: ContractCompletionRequestDto) =>
