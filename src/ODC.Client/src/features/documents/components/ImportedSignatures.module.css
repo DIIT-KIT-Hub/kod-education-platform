@@ -1,0 +1,36 @@
+.list {
+    display: grid;
+    gap: var(--ds-space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.signature {
+    display: grid;
+    gap: var(--ds-space-2);
+    justify-items: start;
+    min-width: 0;
+}
+
+.signature + .signature {
+    padding-top: var(--ds-space-5);
+    border-top: 1px solid var(--ds-color-border);
+}
+
+.signature > dl {
+    width: 100%;
+}
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2);
+    min-width: 0;
+}
+
+.name {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}

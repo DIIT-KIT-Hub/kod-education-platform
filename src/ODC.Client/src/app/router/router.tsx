@@ -197,6 +197,14 @@ const routes: RouteObject[] = [
                                                 }),
                                             },
                                             {
+                                                path: "import",
+                                                loader: requirePermission(Permissions.documentsImport),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/ImportDocumentsPage"))
+                                                        .ImportDocumentsPage,
+                                                }),
+                                            },
+                                            {
                                                 path: ":id",
                                                 loader: requirePermission(Permissions.documentsView),
                                                 lazy: async () => ({

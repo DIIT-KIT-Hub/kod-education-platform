@@ -21,7 +21,8 @@ import { SkeletonText } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
 import { publicVerificationQuery } from "@/features/documents/api/documentVerificationApi";
 import { LocalFileCheck } from "@/features/documents/components/LocalFileCheck";
-import { codeOf, levelMeaning, stateTexts } from "@/features/documents/lib/verification";
+import { PublicImportedSignatures } from "@/features/documents/components/PublicImportedSignatures";
+import { codeOf, importedStateText, levelMeaning, stateTexts } from "@/features/documents/lib/verification";
 import styles from "./VerifyDocumentPage.module.css";
 
 /** The longest code the server reads (matches VerificationAddress.MaxLength). */
@@ -205,7 +206,7 @@ function Verification({ code }: { readonly code: string }) {
 function VerifiedDocument({ document }: { readonly document: VerifiedDocumentDto }) {
     const { t } = useLingui();
     const number = document.registrationNumber;
-    const state = stateTexts[document.state];
+    const state = document.isImported ? importedStateText : stateTexts[document.state];
     const look = stateLooks[state.standing];
     const annulled = document.annulledSignatures;
     return (
@@ -238,18 +239,22 @@ function VerifiedDocument({ document }: { readonly document: VerifiedDocumentDto
                 />
             </Card>
 
-            <Card title={t`Підписи`}>
-                {document.signatures.length === 0 ? (
-                    <p className={layout.muted}>{t`Чинних підписів немає.`}</p>
-                ) : (
-                    <ol className={styles.signatures}>
-                        {document.signatures.map((signature) => (
-                            <PublicSignature key={`${signature.certificateSerialNumber} ${signature.signedAt}`} signature={signature} />
-                        ))}
-                    </ol>
-                )}
-                {annulled > 0 && <p className={layout.muted}>{t`Анульовано підписів після змін документа: ${annulled}`}</p>}
-            </Card>
+            {document.isImported ? (
+                <PublicImportedSignatures signatures={document.importedSignatures} />
+            ) : (
+                <Card title={t`Підписи`}>
+                    {document.signatures.length === 0 ? (
+                        <p className={layout.muted}>{t`Чинних підписів немає.`}</p>
+                    ) : (
+                        <ol className={styles.signatures}>
+                            {document.signatures.map((signature) => (
+                                <PublicSignature key={`${signature.certificateSerialNumber} ${signature.signedAt}`} signature={signature} />
+                            ))}
+                        </ol>
+                    )}
+                    {annulled > 0 && <p className={layout.muted}>{t`Анульовано підписів після змін документа: ${annulled}`}</p>}
+                </Card>
+            )}
 
             {document.annexes.length > 0 && <Annexes annexes={document.annexes} />}
 

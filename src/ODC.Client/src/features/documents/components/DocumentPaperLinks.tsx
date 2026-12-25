@@ -13,7 +13,7 @@ export function SignatureSheetLink({ document }: { readonly document: DocumentDe
     const decided = document.stages.some((stage) =>
         stage.participants.some((participant) => participant.status === "Approved" || participant.status === "Acknowledged"),
     );
-    if (document.signatures.length === 0 && !decided) {
+    if (document.signatures.length === 0 && !decided && document.origin !== "Imported") {
         return null;
     }
 

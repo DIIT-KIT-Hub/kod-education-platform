@@ -3,7 +3,7 @@ import { api } from "@/shared/api/client";
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
-import type { DocumentFieldInputDto, DocumentScope, DocumentStatus, ParticipantRole, SignatureProfileDto } from "@/shared/api/schema";
+import type { DocumentFieldInputDto, DocumentOrigin, DocumentScope, DocumentStatus, ParticipantRole, SignatureProfileDto } from "@/shared/api/schema";
 import { stagesBody, type RouteStages } from "@/features/documents/lib/route";
 import type { RouteDraft } from "@/features/documents/lib/savedRoutes";
 
@@ -34,6 +34,8 @@ export interface DocumentFilters {
     readonly overdue?: true | undefined;
     /** Whether the annexes are rows of their own; otherwise the row of their main document counts them. */
     readonly showAnnexes?: true | undefined;
+    /** Whether the documents were made in the cabinet or signed elsewhere and brought in. */
+    readonly origin?: DocumentOrigin | undefined;
     readonly search?: string | undefined;
     /** Whether the words are looked for in the texts of the files too. */
     readonly content?: true | undefined;
@@ -92,6 +94,7 @@ export function documentListQuery(filters: DocumentFilters) {
                             CounterpartyId: filters.counterpartyId,
                             Overdue: filters.overdue,
                             ShowAnnexes: filters.showAnnexes,
+                            Origin: filters.origin,
                             Search: filters.search,
                             Content: filters.content,
                             Page: filters.page,

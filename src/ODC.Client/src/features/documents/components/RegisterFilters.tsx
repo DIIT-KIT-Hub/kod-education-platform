@@ -49,7 +49,7 @@ export function RegisterFilters({ filters, onFilter, onTags }: RegisterFiltersPr
     const author = useQuery(filterPersonQuery(guest ? undefined : filters.authorId)).data;
     const participant = useQuery(filterPersonQuery(guest ? undefined : filters.participantId)).data;
     const counterparty = useQuery(filterCounterpartyQuery(readsCounterparties ? filters.counterpartyId : undefined)).data;
-    const { createdFrom, createdTo, authorId, unitId, participantId, counterpartyId, tags = [] } = filters;
+    const { createdFrom, createdTo, authorId, unitId, participantId, counterpartyId, origin, tags = [] } = filters;
 
     const from = formatDay(createdFrom);
     const to = formatDay(createdTo);
@@ -64,6 +64,7 @@ export function RegisterFilters({ filters, onFilter, onTags }: RegisterFiltersPr
         unitId && { key: "unit", label: t`Підрозділ: ${unitName}` },
         participantId && { key: "participant", label: t`У маршруті: ${participantName}` },
         counterpartyId && { key: "counterparty", label: t`Контрагент: ${counterpartyName}` },
+        origin && { key: "origin", label: origin === "Imported" ? t`Імпортовані` : t`Створені в кабінеті` },
     ].filter((chip) => typeof chip === "object");
     const tagChips = tags.map((tag) => ({ tag, label: t`Тег: ${tag}` }));
     const count = chips.length + tags.length;
@@ -104,6 +105,20 @@ export function RegisterFilters({ filters, onFilter, onTags }: RegisterFiltersPr
                                     value={createdTo ?? ""}
                                     min={createdFrom}
                                     onChange={(value) => onFilter("to", value)}
+                                />
+                            )}
+                        </Field>
+                        <Field label={t`Походження`}>
+                            {(ids) => (
+                                <Select
+                                    {...ids}
+                                    value={origin ?? ""}
+                                    onChange={(value) => onFilter("origin", value)}
+                                    options={[
+                                        { value: "", label: t`Усі документи` },
+                                        { value: "Created", label: t`Створені в кабінеті` },
+                                        { value: "Imported", label: t`Імпортовані` },
+                                    ]}
                                 />
                             )}
                         </Field>

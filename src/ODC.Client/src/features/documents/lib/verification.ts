@@ -66,6 +66,16 @@ export const stateTexts: Record<VerifiedDocumentState, StateText> = {
 };
 
 /**
+ * What the public page says of a document signed elsewhere: the organization keeps it, and the verdicts beside the signatures
+ * tell how much of them the cabinet could confirm. It never calls such a document one that everybody signed.
+ */
+export const importedStateText: StateText = {
+    standing: "pending",
+    title: msg`Документ підписали поза кабінетом`,
+    text: msg`Організація імпортувала його й зберігає отриманий файл без змін. Що вдалося підтвердити про кожен підпис, зазначено нижче.`,
+};
+
+/**
  * What a level of a signature means, for a reader who does not know the formats.
  * @param level The level («B-LT», «XL-CSK», «BES»…).
  * @returns The meaning, or null for a level the cabinet does not know.
