@@ -17,6 +17,7 @@ import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { ActedFor } from "@/features/documents/components/ActedFor";
 import { VerificationProtocolLink } from "@/features/documents/components/DocumentPaperLinks";
+import { SealName } from "@/features/documents/components/SealName";
 import styles from "./DocumentSignatures.module.css";
 
 /** The view parameter of the page of the signatures. */
@@ -55,8 +56,11 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
     const long = signatures.length > Math.min(...pageSizes);
     const term = long ? (params.get(signaturesSearch) ?? "") : "";
     const numbered = signatures.map((signature, index): NumberedSignature => ({ number: index + 1, signature }));
-    const found = numbered.filter(({ signature: { certificate, userName } }) =>
-        matchesWords(`${certificate.subjectFullName} ${userName} ${certificate.subjectTaxId ?? ""}`, term),
+    const found = numbered.filter(({ signature: { certificate, userName, organizationName, organizationCode } }) =>
+        matchesWords(
+            [certificate.subjectFullName, userName, certificate.subjectTaxId, organizationName, organizationCode].filter(Boolean).join(" "),
+            term,
+        ),
     );
 
     /**
@@ -81,10 +85,16 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
             key: "signer",
             title: t`Підписант`,
             primary: true,
-            render: ({ signature: { certificate, userName, actedFor } }) => (
+            render: ({ signature: { certificate, userName, actedFor, kind, organizationName, organizationCode } }) => (
                 <span className={styles.cell}>
-                    <span className={styles.name}>{certificate.subjectFullName}</span>
-                    {certificate.subjectTaxId && <span className={styles.detail}>{certificate.subjectTaxId}</span>}
+                    {kind === "Seal" ? (
+                        <SealName organization={organizationName} code={organizationCode} keeper={userName} />
+                    ) : (
+                        <>
+                            <span className={styles.name}>{certificate.subjectFullName}</span>
+                            {certificate.subjectTaxId && <span className={styles.detail}>{certificate.subjectTaxId}</span>}
+                        </>
+                    )}
                     {actedFor && <ActedFor actor={userName} absent={actedFor} />}
                 </span>
             ),
@@ -206,9 +216,13 @@ export function AnnulledSignatures({ document }: { readonly document: DocumentDe
             key: "signer",
             title: t`Підписант`,
             primary: true,
-            render: ({ certificate, userName, actedFor }) => (
+            render: ({ certificate, userName, actedFor, kind, organizationName, organizationCode }) => (
                 <span className={styles.cell}>
-                    <span className={styles.name}>{certificate.subjectFullName}</span>
+                    {kind === "Seal" ? (
+                        <SealName organization={organizationName} code={organizationCode} keeper={userName} />
+                    ) : (
+                        <span className={styles.name}>{certificate.subjectFullName}</span>
+                    )}
                     {actedFor && <ActedFor actor={userName} absent={actedFor} />}
                 </span>
             ),

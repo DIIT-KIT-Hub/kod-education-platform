@@ -11,7 +11,7 @@ import styles from "./SeveralDocuments.module.css";
  */
 export interface ProgressListProps {
     /** What is done with the documents. */
-    readonly asked: AskedRole;
+    readonly asked: AskedRole | "Seal";
     /** The documents, in their order. */
     readonly documents: readonly { readonly id: string; readonly title: string; readonly registrationNumber: string }[];
     /** How far each one is; one without an entry waits. */
@@ -29,6 +29,7 @@ export function ProgressList({ asked, documents, progress, running }: ProgressLi
     const { t } = useLingui();
     const words = {
         Sign: { running: t`Підписуємо…`, done: t`Підписано`, refused: t`Не підписано` },
+        Seal: { running: t`Накладаємо печатку…`, done: t`Печатку накладено`, refused: t`Печатку не накладено` },
         Approve: { running: t`Погоджуємо…`, done: t`Погоджено`, refused: t`Не погоджено` },
         Acknowledge: { running: t`Підтверджуємо…`, done: t`Ознайомлено`, refused: t`Не підтверджено` },
     }[asked];

@@ -48,6 +48,13 @@ export function Content() {
                     <td>If the type is marked as an organization, you create a subsidiary organization within your own.</td>
                 </tr>
                 <tr>
+                    <th scope="row">EDRPOU code</th>
+                    <td>
+                        Only organizations have it. The electronic seal can't be applied without it: the cabinet compares it with the code in
+                        the seal's certificate. For a new top-level organization, enter it after the organization is created.
+                    </td>
+                </tr>
+                <tr>
                     <th scope="row">Display order</th>
                     <td>Units of one level are sorted by this number, and units with the same number by name.</td>
                 </tr>

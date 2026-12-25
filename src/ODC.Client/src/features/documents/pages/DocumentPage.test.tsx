@@ -89,6 +89,7 @@ const noActions: Schemas["DocumentActionsDto"] = {
     canRestore: false,
     canDelete: false,
     canMoveDeadline: false,
+    canSeal: false,
 };
 
 /**
@@ -119,6 +120,9 @@ function makeSignature(overrides: Partial<Schemas["DocumentSignatureItemDto"]> =
         fileName: "order.pdf.p7s",
         size: 4096,
         actedFor: null,
+        kind: "Signature",
+        organizationCode: null,
+        organizationName: null,
         ...overrides,
     };
 }
@@ -563,6 +567,9 @@ describe("DocumentPage", () => {
                         reason: "FileReplaced",
                         annulledAt: "2026-11-04T10:00:00Z",
                         actedFor: null,
+                        kind: "Signature",
+                        organizationCode: null,
+                        organizationName: null,
                     },
                 ],
             }),
@@ -593,6 +600,9 @@ describe("DocumentPage", () => {
                         reason: "FileReplaced",
                         annulledAt: "2026-11-04T10:00:00Z",
                         actedFor: null,
+                        kind: "Signature",
+                        organizationCode: null,
+                        organizationName: null,
                     },
                 ],
             }),
@@ -606,6 +616,32 @@ describe("DocumentPage", () => {
             "href",
             "/api/v1/documents/doc-1/annulled-signatures/ann-1/document",
         );
+    });
+
+    it("asks the keeper for the seal of the organization, not for a signature", async () => {
+        mockDocument(makeDocument({ status: "InSigning", actions: { ...noActions, canSeal: true, canReject: true } }));
+        renderDocument();
+
+        await loaded();
+        expect(screen.getByText("Документ очікує на печатку організації")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Накласти печатку" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Підписати" })).not.toBeInTheDocument();
+    });
+
+    it("shows a seal as the organization's and who put it", async () => {
+        mockDocument(
+            makeDocument({
+                signatures: [
+                    makeSignature({ kind: "Seal", organizationCode: "00032112", organizationName: "Ліцей № 1", userName: "Бондар Олег" }),
+                ],
+            }),
+        );
+        renderDocument();
+
+        await loaded();
+        expect(screen.getByText("Печатка організації «Ліцей № 1»")).toBeInTheDocument();
+        expect(screen.getByText("ЄДРПОУ 00032112")).toBeInTheDocument();
+        expect(screen.getByText("Наклав(ла) Бондар Олег")).toBeInTheDocument();
     });
 
     it("tells a substitute whose place they take", async () => {

@@ -65,9 +65,9 @@ export function fittingDocuments(chosen: readonly ChosenDocument[]): readonly Ch
  * @param chosen The chosen documents.
  * @returns The query.
  */
-export function signingListQuery(chosen: readonly ChosenDocument[]) {
+export function signingListQuery(chosen: readonly ChosenDocument[], seal = false) {
     return queryOptions({
-        queryKey: ["documents-with-annexes", chosen.map((item) => item.id)] as const,
+        queryKey: ["documents-with-annexes", seal, chosen.map((item) => item.id)] as const,
         queryFn: async ({ signal }): Promise<readonly DocumentOnList[]> => {
             const groups = await Promise.all(
                 chosen.map(async ({ id, title, registrationNumber, annexCount }): Promise<readonly DocumentOnList[]> => {
@@ -81,14 +81,14 @@ export function signingListQuery(chosen: readonly ChosenDocument[]) {
                         unwrap(api.GET("/api/v1/documents/{id}/annexes", { signal, params: { path: { id } } })),
                     ]);
                     const waiting = annexes
-                        .filter((annex) => annex.canSign)
+                        .filter((annex) => (seal ? annex.canSeal : annex.canSign))
                         .map((annex) => ({
                             id: annex.id,
                             title: annex.title,
                             registrationNumber: annex.registrationNumber,
                             chosenId: id,
                         }));
-                    return card.actions.canSign ? [main, ...waiting] : waiting;
+                    return (seal ? card.actions.canSeal : card.actions.canSign) ? [main, ...waiting] : waiting;
                 }),
             );
             return groups.flat();

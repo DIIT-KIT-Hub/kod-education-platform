@@ -23,5 +23,6 @@
   "Видавець сертифіката": "Certificate issuer",
   "Знайдено понад {0} записів. Звузьте відбір, щоб експортувати їх частинами.": "More than {0} entries were found. Narrow the filters to export them in parts.",
   "seal|Анульовано": "Annulled",
-  "seal|Чинна": "In force"
+  "seal|Чинна": "In force",
+  "Поки Ви підписували, автор змінив маршрут документа. Відкрийте документ ще раз.": "The author changed the document's route while you were signing. Open the document again."
 }

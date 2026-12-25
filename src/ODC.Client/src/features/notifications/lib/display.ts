@@ -1,6 +1,7 @@
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
+    Award,
     BookOpenCheck,
     CalendarClock,
     CalendarX2,
@@ -47,6 +48,7 @@ export const notificationIcons: Record<NotificationKind, LucideIcon> = {
     DocumentStepUnfilled: UserX,
     DocumentToAcquaint: BookOpenCheck,
     AcquaintanceOverdue: CalendarX2,
+    DocumentToSeal: Award,
 };
 
 /**
@@ -70,6 +72,7 @@ const titles = {
     DocumentStepUnfilled: msg`Етап документа нікому виконати`,
     DocumentToAcquaint: msg`Вас просять ознайомитися з документом`,
     AcquaintanceOverdue: msg`Строк минув: Ви ще не ознайомилися з документом`,
+    DocumentToSeal: msg`Документ очікує на печатку організації`,
 } as const;
 
 /**

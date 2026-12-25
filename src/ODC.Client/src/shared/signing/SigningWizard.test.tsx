@@ -67,6 +67,7 @@ function makeSession(overrides: Partial<Schemas["SigningSessionDto"]> = {}): Sch
         profile: { format: "CAdES", packaging: "Detached", level: "XL-CSK", international: false },
         signatureCount: 0,
         turnExpiresAt: "2026-12-01T10:10:00Z",
+        seal: null,
         ...overrides,
     };
 }
@@ -874,6 +875,47 @@ describe("SigningWizard", () => {
             expect(sessions).toHaveLength(1);
             expectNoKeyForm();
             expect(signingCommands()).not.toContain("readKey");
+        });
+
+        it("puts the seal of the organization and binds nobody's taxpayer number", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi(
+                "post",
+                "/api/v1/documents/{id}/signing-session",
+                makeSession({ seal: { name: "Ліцей № 1", code: "00032112" } }),
+            );
+            const challenges = mockApi("post", "/api/v1/signing/tax-number/challenge", json({}));
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            const { user } = renderPage(<Host target={{ ...(await documentTarget()), seal: true } as SigningTarget} />);
+
+            expect(await screen.findByText("Печатка організації «Ліцей № 1»")).toBeInTheDocument();
+            await screen.findByText("Оберіть файл ключа");
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Накласти печатку" }));
+
+            expect(await screen.findByText("Печатку накладено")).toBeInTheDocument();
+            expect(uploads).toHaveLength(1);
+            expect(challenges).toHaveLength(0);
+        });
+
+        it("asks for no key when the route wants a signature where the window was opened for the seal", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            renderPage(<Host target={{ ...(await documentTarget()), seal: true } as SigningTarget} />);
+
+            expect(await screen.findByText(/Маршрут документа змінився/)).toBeInTheDocument();
+            expect(screen.queryByText("Оберіть файл ключа")).not.toBeInTheDocument();
+        });
+
+        it("says before any key is read that the organization has no code", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("post", "/api/v1/documents/{id}/signing-session", () =>
+                problem(409, "organization_code_required", "Для організації не вказано код ЄДРПОУ."),
+            );
+            renderPage(<Host target={{ ...(await documentTarget()), seal: true } as SigningTarget} />);
+
+            expect(await screen.findByText("Для організації не вказано код ЄДРПОУ.")).toBeInTheDocument();
+            expect(screen.queryByText("Оберіть файл ключа")).not.toBeInTheDocument();
         });
 
         it("adds the signature to the newest signed version after checking its checksum", async () => {

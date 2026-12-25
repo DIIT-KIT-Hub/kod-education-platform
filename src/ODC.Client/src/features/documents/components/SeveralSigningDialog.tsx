@@ -22,6 +22,8 @@ export interface SeveralSigningDialogProps {
     readonly items: readonly ChosenDocument[];
     /** Whether it is one document with its annexes, opened from its card: none may be taken off. */
     readonly fixed?: boolean;
+    /** Whether the seal of the organization is put on them instead of the person's signature. */
+    readonly seal?: boolean;
     /** Told of the documents that were signed. */
     readonly onDone: (ids: readonly string[]) => void;
     /** Closes the window. */
@@ -34,24 +36,26 @@ export interface SeveralSigningDialogProps {
  * @param props The props.
  * @returns The window.
  */
-export function SeveralSigningDialog({ open, items, fixed = false, onDone, onClose }: SeveralSigningDialogProps) {
+export function SeveralSigningDialog({ open, items, fixed = false, seal = false, onDone, onClose }: SeveralSigningDialogProps) {
     const { t } = useLingui();
     const [busy, setBusy] = useState(false);
+    const title = fixed ? t`Підписання документа з додатками` : t`Підписання кількох документів`;
     return (
         <Dialog
             open={open}
             wide
             locked={busy}
             onClose={onClose}
-            title={fixed ? t`Підписання документа з додатками` : t`Підписання кількох документів`}
+            title={seal ? t`Печатка на документі з додатками` : title}
         >
             {open &&
                 (items.some((item) => item.annexCount > 0) ? (
-                    <WithAnnexes chosen={items} fixed={fixed} onBusyChange={setBusy} onDone={onDone} onClose={onClose} />
+                    <WithAnnexes chosen={items} fixed={fixed} seal={seal} onBusyChange={setBusy} onDone={onDone} onClose={onClose} />
                 ) : (
                     <SeveralSigning
                         items={items.map((item) => ({ ...item, chosenId: item.id }))}
                         fixed={fixed}
+                        seal={seal}
                         onBusyChange={setBusy}
                         onDone={onDone}
                         onClose={onClose}
@@ -79,7 +83,7 @@ function WithAnnexes({ chosen, ...signing }: WithAnnexesProps) {
     // The register behind the window changes as the documents are signed: the list stays the one it was opened for.
     const [fitting] = useState(() => fittingDocuments(chosen));
     const [leftOut] = useState(chosen.length - fitting.length);
-    const list = useQuery(signingListQuery(fitting));
+    const list = useQuery(signingListQuery(fitting, signing.seal));
     const most = maxSelected;
 
     if (list.isPending) {
@@ -102,7 +106,7 @@ function WithAnnexes({ chosen, ...signing }: WithAnnexesProps) {
     }
 
     if (list.data.length === 0) {
-        return <p>{t`Ці документи вже не очікують на Ваш підпис.`}</p>;
+        return <p>{signing.seal ? t`Документ і його додатки вже не очікують на печатку.` : t`Ці документи вже не очікують на Ваш підпис.`}</p>;
     }
 
     return (

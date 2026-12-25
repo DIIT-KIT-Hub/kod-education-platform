@@ -104,14 +104,18 @@ function Protocol({ documentId, protocol }: { readonly documentId: string; reado
 function Evidence({ signature }: { readonly signature: SignatureEvidenceDto }) {
     const { t } = useLingui();
     const { certificate } = signature;
+    const seal = signature.kind === "Seal";
+    const organizationName = signature.organizationName ?? "";
     const from = formatDate(certificate.validFrom);
     const to = formatDate(certificate.validTo);
     const reason = signature.annulmentReason && t(annulmentReasonNames[signature.annulmentReason]);
     const annulled = signature.annulledAt && formatDateTime(signature.annulledAt);
     return (
-        <PaperBlock title={signature.userName}>
+        <PaperBlock title={seal ? t`Печатка організації «${organizationName}»` : signature.userName}>
             <PaperFacts
                 facts={[
+                    [t`Код ЄДРПОУ`, seal ? signature.organizationCode : null],
+                    [t`Печатку наклав(ла)`, seal ? signature.userName : null],
                     [t`Анульовано`, annulled && `${annulled}: ${reason ?? ""}`],
                     [t`Діє за (заміщення)`, signature.actedFor],
                     [t`Результат перевірки`, t(signatureCheckNames[signature.check])],

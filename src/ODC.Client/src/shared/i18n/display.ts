@@ -155,6 +155,7 @@ export const participantRoleNames: Record<ParticipantRole, MessageDescriptor> = 
     Approve: msg({ message: "Погоджує", context: "participant-role" }),
     Acknowledge: msg({ message: "Ознайомлюється", context: "participant-role" }),
     Inform: msg({ message: "Отримує копію", context: "participant-role" }),
+    Seal: msg({ message: "Накладає печатку організації", context: "participant-role" }),
 };
 
 /**
@@ -327,6 +328,10 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.approved": msg({ message: "Документ погоджено", context: "audit" }),
     "documents.approval-declined": msg({ message: "Відмова в погодженні", context: "audit" }),
     "documents.acknowledged": msg({ message: "Ознайомлення з документом підтверджено", context: "audit" }),
+    "documents.sealed": msg({ message: "Печатку організації накладено", context: "audit" }),
+    "documents.seal-declined": msg({ message: "Відмова накласти печатку організації", context: "audit" }),
+    "documents.seal-uses-exported": msg({ message: "Журнал використання печатки вивантажено", context: "audit" }),
+    "organizations.code-changed": msg({ message: "Код ЄДРПОУ організації змінено", context: "audit" }),
     "documents.acquainted": msg({ message: "Працівник ознайомився з документом", context: "audit" }),
     "acquaintance.started": msg({ message: "Документ надіслано на ознайомлення", context: "audit" }),
     "acquaintance.recipients-added": msg({ message: "До ознайомлення додано працівників", context: "audit" }),

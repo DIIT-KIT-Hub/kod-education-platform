@@ -324,6 +324,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.view"],
             },
             {
+                id: "documents-seal",
+                title: msg({ message: "Електронна печатка організації", context: "help" }),
+                summary: msg({ message: "Як додати печатку до маршруту, накласти її та знайти в журналі.", context: "help" }),
+                permissions: ["documents.create", "documents.seal", "audit.view"],
+            },
+            {
                 id: "documents-several",
                 title: msg({ message: "Підписання кількох документів", context: "help" }),
                 summary: msg({ message: "Як підписати, погодити або прочитати до 50 документів за один раз.", context: "help" }),

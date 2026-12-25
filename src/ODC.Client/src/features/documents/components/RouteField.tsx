@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 import type { ParticipantRole } from "@/shared/api/schema";
 import { participantRoleNames } from "@/shared/i18n/display";
 import layout from "@/shared/styles/layout.module.css";
+import { Alert } from "@/shared/ui/Alert";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Button } from "@/shared/ui/Button";
 import { Field } from "@/shared/ui/Field";
@@ -17,11 +18,14 @@ import { addresseeKindNames, isAddressee } from "@/features/documents/lib/addres
 import {
     addMember,
     addresseeMember,
+    canAddSeal,
     canMoveMember,
     changeRole,
+    hasExtraSeal,
     limitOf,
     limitStage,
     maxParticipants,
+    maxSeals,
     membersOf,
     moveMember,
     moveStage,
@@ -35,7 +39,7 @@ import { StageLimitField } from "./StageLimitField";
 import styles from "./RouteField.module.css";
 
 /** The roles, in the order of the list. */
-const roles: readonly ParticipantRole[] = ["Sign", "Approve", "Acknowledge", "Inform"];
+const roles: readonly ParticipantRole[] = ["Sign", "Seal", "Approve", "Acknowledge", "Inform"];
 
 /** The choice of a new stage for the next person. */
 const newStage = "new";
@@ -78,6 +82,12 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
     // The chosen stage may be gone with its last person.
     const target = chosenStage !== newStage && Number(chosenStage) < stages.length ? Number(chosenStage) : stages.length;
     const roleOptions = roles.map((value) => ({ value, label: t(participantRoleNames[value]) }));
+    // The search for a seal finds only the people allowed to put it: nobody else becomes its keeper by a change of role,
+    // and no position or group does.
+    const otherRoles = roleOptions.filter(({ value }) => value !== "Seal");
+    const sealing = role === "Seal";
+    const sealFits = !sealing || canAddSeal(stages, target);
+    const mode: Search = sealing ? "person" : search;
 
     /**
      * Adds a found person, position or group to the chosen stage.
@@ -179,41 +189,52 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                             </Field>
                         )}
                     </div>
-                    <Segmented<Search>
-                        label={t`Кого додати`}
-                        value={search}
-                        onChange={(value) => {
-                            setSearch(value);
-                            setTerm("");
-                        }}
-                        options={[
-                            { value: "person", label: t`Людину` },
-                            { value: "addressee", label: t`Посаду або групу` },
-                        ]}
-                    />
-                    {search === "addressee" ? (
+                    {!sealing && (
+                        <Segmented<Search>
+                            label={t`Кого додати`}
+                            value={search}
+                            onChange={(value) => {
+                                setSearch(value);
+                                setTerm("");
+                            }}
+                            options={[
+                                { value: "person", label: t`Людину` },
+                                { value: "addressee", label: t`Посаду або групу` },
+                            ]}
+                        />
+                    )}
+                    {sealing && (
+                        <p className={[layout.textSm, layout.muted].join(" ")}>
+                            {sealFits
+                                ? t`Пошук показує лише тих, кому дозволено накладати печатку організації.`
+                                : t`На етапі може бути одна печатка, а в маршруті — не більше ${maxSeals}. Оберіть інший етап або роль.`}
+                        </p>
+                    )}
+                    {mode === "addressee" ? (
                         <AddresseeSearch
                             taken={people.map((member) => member.person.id)}
                             onAdd={(addressee) => add(addresseeMember(addressee, role))}
                         />
                     ) : (
-                        <Field label={t`Знайти учасника`}>
-                            {(ids) => (
-                                <SearchInput
-                                    id={ids.id}
-                                    value={term}
-                                    placeholder={t`Прізвище, ім'я або електронна пошта`}
-                                    onSearch={setTerm}
-                                />
-                            )}
-                        </Field>
+                        sealFits && (
+                            <Field label={t`Знайти учасника`}>
+                                {(ids) => (
+                                    <SearchInput
+                                        id={ids.id}
+                                        value={term}
+                                        placeholder={t`Прізвище, ім'я або електронна пошта`}
+                                        onSearch={setTerm}
+                                    />
+                                )}
+                            </Field>
+                        )
                     )}
-                    {term.length >= 2 && candidates?.length === 0 && (
+                    {sealFits && term.length >= 2 && candidates?.length === 0 && (
                         <p className={styles.noResults} role="status">
                             {suggestions.data?.length ? t`Усіх знайдених уже додано до маршруту` : t`Нікого не знайдено`}
                         </p>
                     )}
-                    {term.length >= 2 && candidates && candidates.length > 0 && (
+                    {sealFits && term.length >= 2 && candidates && candidates.length > 0 && (
                         <ul className={styles.results}>
                             {candidates.map((user) => (
                                 <li key={user.id}>
@@ -316,7 +337,7 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                                                         onChange={(value) =>
                                                             onChange(changeRole(stages, person.id, value as ParticipantRole))
                                                         }
-                                                        options={roleOptions}
+                                                        options={member.role === "Seal" ? roleOptions : otherRoles}
                                                     />
                                                     {people.length > 1 && (
                                                         <span className={styles.tools}>
@@ -351,6 +372,9 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                                         );
                                     })}
                                 </ul>
+                                {hasExtraSeal(stage) && (
+                                    <Alert tone="danger">{t`На етапі може бути лише одна печатка організації. Перемістіть зайву на інший етап.`}</Alert>
+                                )}
                                 <StageLimitField
                                     number={number}
                                     value={limitOf(stage)}

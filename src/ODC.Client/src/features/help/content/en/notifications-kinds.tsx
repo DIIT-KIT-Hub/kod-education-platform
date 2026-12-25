@@ -30,6 +30,10 @@ export function Content() {
                     <td>To the document</td>
                 </tr>
                 <tr>
+                    <th scope="row">The document is awaiting the organization's seal</th>
+                    <td>The employee who applies the seal, when their stage opens</td>
+                </tr>
+                <tr>
                     <th scope="row">All signers signed the document</th>
                     <td>The author of the document</td>
                     <td>To the document</td>

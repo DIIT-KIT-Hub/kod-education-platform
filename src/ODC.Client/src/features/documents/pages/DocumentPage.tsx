@@ -5,6 +5,7 @@ import {
     Archive,
     ArchiveRestore,
     ArrowLeft,
+    Award,
     BadgeCheck,
     Ban,
     BookOpenCheck,
@@ -69,6 +70,7 @@ import { SeveralSigningDialog } from "@/features/documents/components/SeveralSig
 import { TextStatus } from "@/features/documents/components/TextStatus";
 import { useRecordedView } from "@/features/documents/hooks/useRecordedView";
 import { markOpened } from "@/features/documents/lib/openedFiles";
+import { usesKey } from "@/features/documents/lib/route";
 import styles from "./documents.module.css";
 
 /**
@@ -137,6 +139,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const [reading, setReading] = useState(false);
     const viewable = previewKind(document.file.fileName, document.file.isPdf) !== null;
     const [signing, setSigning] = useState(false);
+    // Whether the window was opened for the seal of the organization: the card asks for nothing more once it is put.
+    const [sealing, setSealing] = useState(false);
     const [signingBusy, setSigningBusy] = useState(false);
     const [signingRound, setSigningRound] = useState(0);
     // The signature was stored: the window stays with the wizard's result until the person closes it.
@@ -154,6 +158,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     // A document is signed with its annexes from its own card; an annex leads there.
     const canSign = !main && (actions.canSign || annexesToSign > 0);
     const partlySigned = canSign && annexes.isSuccess && (!actions.canSign || annexesToSign < annexes.data.length);
+    const annexesToSeal = annexes.data?.filter((annex) => annex.canSeal).length ?? 0;
+    const canSeal = !main && (actions.canSeal || annexesToSeal > 0);
     const fileUrl = apiUrl(`/api/v1/documents/${document.id}/file`);
     const number = document.registrationNumber;
     const mainTitle = insideQuotes(main?.title ?? "");
@@ -162,7 +168,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const participants = document.stages.flatMap((stage) => stage.participants);
     const refusal = participants.find((participant) => participant.status === "Rejected");
     // A route without a signer asks for approvals and acknowledgements only: nothing about it is called signing.
-    const isSigned = participants.length === 0 || participants.some((participant) => participant.role === "Sign");
+    const isSigned = participants.length === 0 || participants.some((participant) => usesKey(participant.role));
     const signatureText =
         document.signature.format === "CAdES"
             ? `${signatureName("CAdES", document.signature.level)} · ${t(packagingNames[document.signature.packaging])}`
@@ -287,6 +293,16 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     }
 
     /**
+     * Opens the signing window with a fresh wizard.
+     * @param seal Whether the seal of the organization is put instead of the person's signature.
+     */
+    function openSigning(seal: boolean): void {
+        setSealing(seal);
+        setSigningRound((value) => value + 1);
+        setSigning(true);
+    }
+
+    /**
      * Closes the signing window. After a signature the next opening starts with a fresh wizard.
      */
     function closeSigning(): void {
@@ -311,13 +327,23 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                 actions={
                     <>
                         {canSign && (
-                            <Button icon={Signature} disabled={running !== null} onClick={() => setSigning(true)}>
+                            <Button icon={Signature} disabled={running !== null} onClick={() => openSigning(false)}>
                                 {partlySigned ? t`Підписати решту` : t`Підписати`}
+                            </Button>
+                        )}
+                        {canSeal && (
+                            <Button icon={Award} disabled={running !== null} onClick={() => openSigning(true)}>
+                                {t`Накласти печатку`}
                             </Button>
                         )}
                         {main && actions.canSign && (
                             <ButtonLink to={`/documents/${main.id}`} icon={Signature}>
                                 {t`Підписати разом із документом`}
+                            </ButtonLink>
+                        )}
+                        {main && actions.canSeal && (
+                            <ButtonLink to={`/documents/${main.id}`} icon={Award}>
+                                {t`Накласти печатку разом із документом`}
                             </ButtonLink>
                         )}
                         {actions.canReject && (
@@ -443,6 +469,12 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         </Alert>
                     )}
 
+                    {canSeal && (
+                        <Alert tone="inverse" icon={Award} title={t`Документ очікує на печатку організації`}>
+                            {t`Перевірте файл і натисніть «Накласти печатку». Потрібен ключ електронної печатки організації, а не Ваш особистий.`}
+                        </Alert>
+                    )}
+
                     {partlySigned && (
                         <Alert tone="inverse" icon={Signature} title={t`Ви підписали не все`}>
                             {t`Маршрут піде далі, коли Ви підпишете документ і всі його додатки. Натисніть «Підписати решту».`}
@@ -452,6 +484,12 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                     {main && actions.canSign && (
                         <Alert tone="inverse" icon={Signature} title={t`Додаток очікує Вашого підпису`}>
                             {t`Його підписують разом з основним документом.`}
+                        </Alert>
+                    )}
+
+                    {main && actions.canSeal && (
+                        <Alert tone="inverse" icon={Award} title={t`Додаток очікує на печатку організації`}>
+                            {t`Печатку накладають разом з основним документом.`}
                         </Alert>
                     )}
 
@@ -641,19 +679,20 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
             {hasAnnexes && (
                 <SeveralSigningDialog
                     fixed
+                    seal={sealing}
                     open={signing}
                     items={[document]}
                     onDone={() => undefined}
                     onClose={() => setSigning(false)}
                 />
             )}
-            {!hasAnnexes && !main && (actions.canSign || signing) && (
+            {!hasAnnexes && !main && (actions.canSign || actions.canSeal || signing) && (
                 <Dialog
                     open={signing}
                     wide
                     locked={signingBusy}
                     onClose={closeSigning}
-                    title={t`Підписання документа`}
+                    title={sealing ? t`Накладання печатки` : t`Підписання документа`}
                     description={`${t`№ ${number}`} · ${document.file.fileName}`}
                     actions={
                         signed && (
@@ -677,6 +716,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             fileName: document.file.fileName,
                             sha256: document.file.sha256,
                             isPdf: document.file.isPdf,
+                            seal: sealing,
                         }}
                         onSigned={() => {
                             setSigned(true);
@@ -690,7 +730,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                 <DecisionDialog
                     refusal
                     open={deciding === "reject"}
-                    title={t`Відмовити в підписанні?`}
+                    title={actions.canSeal ? t`Відмовити в накладанні печатки?` : t`Відмовити в підписанні?`}
                     description={t`Автор побачить причину й зможе виправити документ.`}
                     action={t`Відмовити`}
                     icon={Ban}

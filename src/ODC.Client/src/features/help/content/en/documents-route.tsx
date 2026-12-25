@@ -37,6 +37,11 @@ export function Content() {
                     <td>Yes</td>
                 </tr>
                 <tr>
+                    <th scope="row">Applies the organization's seal</th>
+                    <td>Applies the electronic seal with the organization's key, or declines with a reason.</td>
+                    <td>Yes</td>
+                </tr>
+                <tr>
                     <th scope="row">Approves</th>
                     <td>Approves the document or declines it with a reason. No key is needed.</td>
                     <td>Yes</td>
@@ -54,7 +59,7 @@ export function Content() {
             </Table>
             <p>
                 A route can have up to 50 participants, and each person has one role on it. To send the document, you need at least one
-                participant who signs, approves or acknowledges. Without one, you can save the document only as a draft.
+                participant who signs, applies the seal, approves or acknowledges. Without one, you can save the document only as a draft.
             </p>
 
             <h2>Stages of the route</h2>

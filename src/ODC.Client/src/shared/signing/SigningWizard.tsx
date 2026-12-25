@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiUrl } from "@/shared/api/organization";
 import {
     Archive,
+    Award,
     BadgeCheck,
     Download,
     Eye,
@@ -73,6 +74,7 @@ import {
 import { InternationalKeyAlert } from "./InternationalKeyAlert";
 import { KeyPanel, OwnerCard } from "./KeyPanel";
 import { isCumulative } from "./previousVersion";
+import { SealNote } from "./SealNote";
 import { AlgorithmField, SignatureChoice } from "./SignatureChoice";
 import { SignatureReport } from "./SignatureReport";
 import { confirmTaxNumber, TaxNumberStatementDeclined, TaxNumberStatementUnreadable } from "./taxNumberConfirmation";
@@ -97,6 +99,8 @@ export type SigningTarget =
           readonly sha256: string;
           /** Whether the file is a PDF, which the signer may read in the window. */
           readonly isPdf: boolean;
+          /** Whether the route asks for the seal of the organization instead of the person's signature. */
+          readonly seal?: boolean;
       };
 
 /**
@@ -230,6 +234,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const { t } = useLingui();
     const [client] = useState(() => new SigningClient());
     const documentMode = target.kind === "document";
+    // As the window was opened: once the seal is put, the card behind it asks for nothing more.
+    const [sealing] = useState(() => target.kind === "document" && target.seal === true);
     const [round, setRound] = useState(0);
     const [files, setFiles] = useState<readonly DataFile[]>([]);
     /** Whether the signer is reading the document. */
@@ -455,6 +461,11 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                     throw new DataStepError(failure.detail || t`Попросіть адміністратора внести РНОКПП у Вашу картку працівника.`, true);
                 }
 
+                // The code of the organization is entered in its structure: without it no seal can be checked.
+                if (failure instanceof ApiError && failure.code === "organization_code_required") {
+                    throw new DataStepError(failure.detail || t`Адміністратор ще не вказав код ЄДРПОУ організації.`, true);
+                }
+
                 if (failure instanceof ApiError && failure.code === "signing_turn") {
                     setData({ kind: "waiting", detail: failure.detail });
                     await delay(5000);
@@ -478,6 +489,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             return;
         }
 
+        ensureSameStep(fresh);
         let base: ArrayBuffer | null = null;
         if (fresh.baseSignatureId) {
             const buffer = await readFileBytes(
@@ -499,6 +511,17 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             previous.current = base;
             setSession(fresh);
             setData({ kind: "ready", signatures: fresh.baseSignatureId ? fresh.signatureCount : null });
+        }
+    }
+
+    /**
+     * Refuses to go on when the route now asks for the seal instead of a signature, or the other way round: the window
+     * told the person something else, and another key is needed.
+     * @param fresh The turn the server gave.
+     */
+    function ensureSameStep(fresh: SigningSessionDto): void {
+        if (Boolean(fresh.seal) !== sealing) {
+            throw new DataStepError(t`Маршрут документа змінився. Закрийте вікно й відкрийте документ ще раз.`, true);
         }
     }
 
@@ -739,6 +762,14 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                     return;
                 }
 
+                try {
+                    ensureSameStep(fresh);
+                } catch (failure) {
+                    forget();
+                    showProblem(failure);
+                    return;
+                }
+
                 if (fresh.baseSignatureId !== (session?.baseSignatureId ?? null)) {
                     try {
                         await prepareSession(++attempt.current);
@@ -754,7 +785,9 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                     }
 
                     throw new Error(
-                        t`Поки Ви підписували, документ підписав інший підписант. Завантажено останню версію — натисніть «Підписати» ще раз.`,
+                        sealing
+                            ? t`Тим часом документ підписав інший учасник. Завантажено останню версію — натисніть «Накласти печатку» ще раз.`
+                            : t`Поки Ви підписували, документ підписав інший підписант. Завантажено останню версію — натисніть «Підписати» ще раз.`,
                     );
                 }
 
@@ -778,8 +811,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             // A document waits for it; a copy of files does not hold the signature back: the files are signed, no copy
             // is sent, and the result says why (the number is taken, the key is another person's, …), never a vaguer
             // refusal of the copy. The statement is shown whole first and signed only when the person agrees to it
-            // (review R2-W02); declining signs nothing.
-            if (target.kind === "document" || keep) {
+            // (review R2-W02); declining signs nothing. The seal is the organization's: nobody's number is bound by it.
+            if ((target.kind === "document" && !sealing) || keep) {
                 const confirming = confirmTaxNumber(
                     (challenge) => client.init().then(() => client.sign("CAdES", "Enveloped", "BES", algorithm, challenge, null)),
                     approveStatement,
@@ -889,8 +922,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     if (documentSigned) {
         return (
             <SigningResult
-                title={t`Документ підписано`}
-                text={t`Підпис збережено.`}
+                title={sealing ? t`Печатку накладено` : t`Документ підписано`}
+                text={sealing ? t`Печатку збережено разом із документом.` : t`Підпис збережено.`}
                 report={report && <SignatureReport input={report} ownSerial={ownSerial} />}
             />
         );
@@ -1013,7 +1046,11 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                             {data.signatures !== null && (
                                 <p className={styles.fact}>
                                     <Icon icon={Signature} size="sm" />
-                                    <span>{t`Ваш підпис буде додано до наявних: ${data.signatures}`}</span>
+                                    <span>
+                                        {sealing
+                                            ? t`Печатку буде додано до наявних підписів: ${data.signatures}`
+                                            : t`Ваш підпис буде додано до наявних: ${data.signatures}`}
+                                    </span>
                                 </p>
                             )}
                         </>
@@ -1149,23 +1186,24 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             )}
         </div>
     );
+    const documentLabel = sealing ? t`Накладання печатки` : t`Підписання документа`;
     const keyDescription = t`Ключ зчитується лише у Вашому браузері; пароль не передається на сервер.`;
 
     return (
         <div ref={root} className={layout.stackLg}>
-            <TaxNumberStatus target={target.kind} />
+            {sealing ? <SealNote organization={session?.seal} owner={owner} /> : <TaxNumberStatus target={target.kind} />}
             <Wizard
                 key={round}
-                label={documentMode ? t`Підписання документа` : t`Підписання файлів`}
+                label={documentMode ? documentLabel : t`Підписання файлів`}
                 onBusyChange={onBusyChange}
-                finish={{ text: t`Підписати`, icon: Signature, run: sign }}
+                finish={sealing ? { text: t`Накласти печатку`, icon: Award, run: sign } : { text: t`Підписати`, icon: Signature, run: sign }}
                 steps={
                     documentMode
                         ? [
                               // The only step is never left: closing the window releases the key and gives up the turn.
                               {
                                   id: "key",
-                                  title: t`Ключ і підпис`,
+                                  title: sealing ? t`Ключ і печатка` : t`Ключ і підпис`,
                                   description: keyDescription,
                                   content: documentStep,
                                   complete: ready && files.length > 0 && owner !== null && !keyUnsuitable,

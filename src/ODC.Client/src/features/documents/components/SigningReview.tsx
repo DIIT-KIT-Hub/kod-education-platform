@@ -35,6 +35,8 @@ export interface SigningReviewProps {
     readonly onAgree: (agreed: boolean) => void;
     /** Takes a chosen document off the list with its annexes; left out when the list may not change. */
     readonly onRemove?: ((chosenId: string) => void) | undefined;
+    /** Whether the seal of the organization is put on them instead of the person's signature. */
+    readonly seal?: boolean;
 }
 
 /**
@@ -43,7 +45,7 @@ export interface SigningReviewProps {
  * @param props The props.
  * @returns The review.
  */
-export function SigningReview({ documents, agreed, onAgree, onRemove }: SigningReviewProps) {
+export function SigningReview({ documents, agreed, onAgree, onRemove, seal = false }: SigningReviewProps) {
     const { t } = useLingui();
     const count = documents.length;
     // Nobody can have looked through a list that is still being read.
@@ -62,13 +64,22 @@ export function SigningReview({ documents, agreed, onAgree, onRemove }: SigningR
     return (
         <div className={layout.stack}>
             <p>
-                {t`Документів до підписання: ${count}. Кожен матиме окремий підпис у форматі, який задав його автор. Прочитайте документи, перш ніж підписувати.`}
+                {seal
+                    ? t`Документів, на які буде накладено печатку: ${count}. Прочитайте документи, перш ніж накладати печатку.`
+                    : t`Документів до підписання: ${count}. Кожен матиме окремий підпис у форматі, який задав його автор. Прочитайте документи, перш ніж підписувати.`}
             </p>
             <ul className={styles.list}>
                 {documents.map(({ item, card }, index) => {
                     const { data, error } = card;
                     const title = data?.title ?? item.title;
                     const number = item.registrationNumber;
+                    const isMain = item.id === item.chosenId;
+                    const signature = isMain ? t`Ваш підпис` : t`Додаток, Ваш підпис`;
+                    const stamp = isMain ? t`Печатка організації` : t`Додаток, печатка організації`;
+                    const waits = data ? (seal ? data.actions.canSeal : data.actions.canSign) : true;
+                    const gone = seal
+                        ? t`Документ уже не очікує на печатку. Закрийте вікно й відкрийте його знову.`
+                        : t`Документ уже не очікує на Ваш підпис. Закрийте вікно й відкрийте його знову.`;
                     // The annexes leave the list with the document they came with: the first of them has the button.
                     const removable = onRemove && documents[index - 1]?.item.chosenId !== item.chosenId;
                     return (
@@ -79,7 +90,7 @@ export function SigningReview({ documents, agreed, onAgree, onRemove }: SigningR
                                     <span className={layout.visuallyHidden}> {t`(відкриється в новій вкладці)`}</span>
                                 </Link>
                                 <span className={[layout.textSm, layout.muted].join(" ")}>
-                                    {t`№ ${number}`} · {item.id === item.chosenId ? t`Ваш підпис` : t`Додаток, Ваш підпис`}
+                                    {t`№ ${number}`} · {seal ? stamp : signature}
                                 </span>
                                 {data && (
                                     <span className={[layout.textSm, layout.muted].join(" ")}>
@@ -92,11 +103,9 @@ export function SigningReview({ documents, agreed, onAgree, onRemove }: SigningR
                                     </SkeletonGroup>
                                 )}
                                 {!data && error && <span className={styles.problem}>{loadErrorMessage(error)}</span>}
-                                {data && !data.actions.canSign && (
+                                {!waits && (
                                     <span className={styles.problem}>
-                                        {onRemove
-                                            ? t`Документ уже не очікує на Ваш підпис. Приберіть його з переліку.`
-                                            : t`Документ уже не очікує на Ваш підпис. Закрийте вікно й відкрийте його знову.`}
+                                        {onRemove ? t`Документ уже не очікує на Ваш підпис. Приберіть його з переліку.` : gone}
                                     </span>
                                 )}
                             </div>
@@ -110,7 +119,7 @@ export function SigningReview({ documents, agreed, onAgree, onRemove }: SigningR
                 })}
             </ul>
             <Checkbox checked={agreed} disabled={!loaded} onChange={(event) => onAgree(event.currentTarget.checked)}>
-                {t`Я переглянув(ла) перелік і підписую ці документи`}
+                {seal ? t`Я переглянув(ла) перелік і накладаю печатку на ці документи` : t`Я переглянув(ла) перелік і підписую ці документи`}
             </Checkbox>
         </div>
     );

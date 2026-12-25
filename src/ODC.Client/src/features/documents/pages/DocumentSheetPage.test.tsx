@@ -103,6 +103,9 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
                 fileName: "order.pdf.p7s",
                 size: 4096,
                 actedFor: null,
+                kind: "Signature",
+                organizationCode: null,
+                organizationName: null,
             },
         ],
         actions: {
@@ -116,6 +119,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
             canArchive: false,
             canRestore: false,
             canDelete: false,
+            canSeal: false,
         },
         combinedSignatureId: "sig-1",
         annulledSignatures: [],

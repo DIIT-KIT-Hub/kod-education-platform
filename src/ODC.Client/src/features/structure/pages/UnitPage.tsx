@@ -68,6 +68,7 @@ function UnitView({ unit }: { readonly unit: UnitDetailsDto }) {
     const { t } = useLingui();
     const user = useCurrentUser();
     const canManage = hasPermission(user, Permissions.structureManage) && unit.canManage;
+    const { edrpou } = unit;
 
     return (
         <>
@@ -101,6 +102,7 @@ function UnitView({ unit }: { readonly unit: UnitDetailsDto }) {
                         </Link>
                     )}
                     {unit.shortName && <Badge>{unit.shortName}</Badge>}
+                    {edrpou && <Badge tone="outline">{t`ЄДРПОУ ${edrpou}`}</Badge>}
                     {!unit.isActive && <Badge tone="danger">{t`Неактивний`}</Badge>}
                 </div>
             </PageHeader>

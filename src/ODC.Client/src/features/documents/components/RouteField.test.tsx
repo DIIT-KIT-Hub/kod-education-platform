@@ -63,6 +63,30 @@ function shown(): string[][] {
 }
 
 describe("RouteField", () => {
+    it("finds only the people allowed to put the seal and offers one seal a stage", async () => {
+        const searches = mockApi("get", "/api/v1/documents/signers", [person("d", "Мельник Анна")]);
+        const { user } = renderField(three());
+
+        await chooseOption(user, "Що має зробити", "Накладає печатку організації");
+        expect(screen.getByText("Пошук показує лише тих, кому дозволено накладати печатку організації.")).toBeInTheDocument();
+        expect(screen.queryByText("Посаду або групу")).not.toBeInTheDocument();
+        await user.type(screen.getByRole("searchbox"), "Ме");
+        await user.click(await screen.findByRole("button", { name: /Мельник Анна/ }));
+        expect(searches.at(-1)?.query.get("role")).toBe("Seal");
+        expect(shown()).toEqual([["Коваль"], ["Шевчук"], ["Бондар"], ["Мельник"]]);
+
+        // Another one on the same stage is not offered.
+        await user.click(screen.getByRole("button", { name: "Додати учасника до етапу 4" }));
+        expect(screen.getByText(/На етапі може бути одна печатка/)).toBeInTheDocument();
+        expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    });
+
+    it("makes nobody the keeper of the seal by a change of role", async () => {
+        const { user } = renderField(three());
+
+        expect(await optionsOf(user, "Що має зробити Коваль Ірина")).not.toContain("Накладає печатку організації");
+    });
+
     it("adds people in a role to a new stage or to a chosen one", async () => {
         mockApi("get", "/api/v1/documents/signers", [person("d", "Мельник Анна")]);
         const { user } = renderField(three());

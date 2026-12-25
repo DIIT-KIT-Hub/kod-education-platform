@@ -49,6 +49,7 @@ export function makeCompletedDocument(changes: Partial<Schemas["DocumentDetailsD
             canRestore: false,
             canDelete: false,
             canMoveDeadline: false,
+            canSeal: false,
         },
         combinedSignatureId: null,
         annulledSignatures: [],

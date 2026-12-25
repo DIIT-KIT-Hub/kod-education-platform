@@ -35,6 +35,9 @@ function makeEvidence(overrides: Partial<Schemas["SignatureEvidenceDto"]> = {}):
         annulmentReason: null,
         annulledAt: null,
         actedFor: null,
+        kind: "Signature",
+        organizationCode: null,
+        organizationName: null,
         ...overrides,
     };
 }

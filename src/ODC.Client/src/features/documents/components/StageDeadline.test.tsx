@@ -88,6 +88,7 @@ function makeDocument(current: Partial<Schemas["DocumentStageDto"]> = {}, canMov
             canRestore: false,
             canDelete: false,
             canMoveDeadline,
+            canSeal: false,
         },
         combinedSignatureId: null,
         annulledSignatures: [],
