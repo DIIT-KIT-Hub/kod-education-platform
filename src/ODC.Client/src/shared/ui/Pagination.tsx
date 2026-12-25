@@ -93,6 +93,15 @@ export function Pagination({ page, pageSize, totalCount, pageParam = "page", pag
         }
     }
 
+    /**
+     * Keeps a link that leads nowhere (before the first page, after the last) from adding a history entry: the keyboard
+     * reaches it, unlike the pointer.
+     * @param event The click.
+     */
+    function stay(event: MouseEvent<HTMLAnchorElement>): void {
+        event.preventDefault();
+    }
+
     if (totalCount <= Math.min(pageSize, ...(pageSizes ?? []))) {
         return null;
     }
@@ -110,7 +119,7 @@ export function Pagination({ page, pageSize, totalCount, pageParam = "page", pag
                     <Link
                         className={styles.page}
                         preventScrollReset
-                        onClick={toStart}
+                        onClick={page <= 1 ? stay : toStart}
                         {...pageLink(page - 1)}
                         aria-disabled={page <= 1 || undefined}
                         aria-label={t`Попередня сторінка`}
@@ -139,7 +148,7 @@ export function Pagination({ page, pageSize, totalCount, pageParam = "page", pag
                     <Link
                         className={styles.page}
                         preventScrollReset
-                        onClick={toStart}
+                        onClick={page >= totalPages ? stay : toStart}
                         {...pageLink(page + 1)}
                         aria-disabled={page >= totalPages || undefined}
                         aria-label={t`Наступна сторінка`}

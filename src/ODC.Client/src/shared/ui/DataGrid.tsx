@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowUp, ArrowUpDown, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useEffectEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import styles from "./DataGrid.module.css";
 import { EmptyState } from "./EmptyState";
@@ -121,6 +121,24 @@ export function DataGrid<T>({
         next.delete(pageParam);
         setParams(next);
     }
+
+    // The page is gone (its last row was deleted, a bookmark is old): the list goes to its last one instead of saying that
+    // there is nothing.
+    const lastPage = Math.max(1, Math.ceil(result.totalCount / result.pageSize));
+    const nearest = paged && result.items.length === 0 && result.totalCount > 0 && result.page > lastPage ? lastPage : null;
+    const goToPage = useEffectEvent((page: number) => {
+        // Already asked for: the rows are on their way.
+        if (params.get(pageParam) !== String(page)) {
+            const next = new URLSearchParams(params);
+            next.set(pageParam, String(page));
+            setParams(next, { replace: true });
+        }
+    });
+    useEffect(() => {
+        if (nearest !== null) {
+            goToPage(nearest);
+        }
+    }, [nearest]);
 
     if (result.items.length === 0) {
         return (
