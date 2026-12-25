@@ -53,6 +53,7 @@ them with `dotnet list package --include-transitive` and `pnpm licenses list` (i
 | NetVips.Native (libvips and the libraries it bundles) | LGPL-2.1-or-later (libvips); see "Native image libraries" below |
 | ClosedXML | MIT |
 | CsvHelper | MS-PL or Apache-2.0 |
+| AWSSDK.S3, AWSSDK.Core | Apache-2.0 |
 | HtmlSanitizer | MIT |
 | MailKit, MimeKit | MIT |
 | Markdig | BSD-2-Clause |
