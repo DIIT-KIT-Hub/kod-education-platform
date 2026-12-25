@@ -44,6 +44,8 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// was created.</param>
 /// <param name="IsContract">Whether the document has a card of a contract the user is shown
 /// (<c>GET /documents/{id}/contract</c>).</param>
+/// <param name="SkippedStages">The stages left out as the document was last sent, since it did not meet their conditions; a guest is told
+/// none.</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
     string? RegistrationNumber,
@@ -73,4 +75,5 @@ public sealed record DocumentDetailsDto(
     ActingForDto? ActingFor,
     DocumentOrigin Origin,
     DateOnly? RegisteredOn,
-    bool IsContract);
+    bool IsContract,
+    IReadOnlyList<SkippedStageDto> SkippedStages);

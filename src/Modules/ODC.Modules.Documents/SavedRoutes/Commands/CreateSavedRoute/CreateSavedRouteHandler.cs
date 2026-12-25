@@ -18,7 +18,8 @@ namespace ODC.Modules.Documents.SavedRoutes.Commands.CreateSavedRoute;
 /// <param name="currentUser">The current user.</param>
 /// <param name="routes">The shared rules of the saved routes.</param>
 /// <param name="addressing">The steps addressed to positions and groups.</param>
-internal sealed class CreateSavedRouteHandler(OrganizationDbContext db, ICurrentUser currentUser, SavedRouteService routes, RouteAddressing addressing) : IRequestHandler<CreateSavedRouteCommand, Result<Guid>>
+/// <param name="conditions">The conditions of the stages.</param>
+internal sealed class CreateSavedRouteHandler(OrganizationDbContext db, ICurrentUser currentUser, SavedRouteService routes, RouteAddressing addressing, RouteConditions conditions) : IRequestHandler<CreateSavedRouteCommand, Result<Guid>>
 {
     /// <inheritdoc />
     public async Task<Result<Guid>> HandleAsync(CreateSavedRouteCommand request, CancellationToken cancellationToken)
@@ -43,7 +44,14 @@ internal sealed class CreateSavedRouteHandler(OrganizationDbContext db, ICurrent
                 return stages.Error;
             }
 
-            route.SetStages(stages.Value);
+            var conditional = await conditions.ReadAsync(stages.Value, route, request.ForTypeId, cancellationToken);
+            if (!conditional.IsSuccess)
+            {
+                return conditional.Error;
+            }
+
+            route.WriteFor(request.ForTypeId);
+            route.SetStages(conditional.Value);
             route.SetSignature(request.Signature.Format, request.Signature.Packaging, request.Signature.Level, request.Signature.International == true);
             if (await routes.CheckAsync(route, joins: true, cancellationToken) is { } refused)
             {

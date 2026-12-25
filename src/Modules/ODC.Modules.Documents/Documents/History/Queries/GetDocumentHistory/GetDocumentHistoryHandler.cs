@@ -22,7 +22,7 @@ namespace ODC.Modules.Documents.Documents.History.Queries.GetDocumentHistory;
 /// <param name="db">The organization's database.</param>
 /// <param name="directory">The positions of people.</param>
 /// <param name="access">How much of the document the user reads.</param>
-/// <param name="visibility">Whether the user is a guest, who is told nothing of the resolutions, and whether they are shown the card of the contract.</param>
+/// <param name="visibility">Whether the user is a guest, who is told nothing of the resolutions and the skipped stages, and whether they are shown the card of the contract.</param>
 internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, PositionDirectory directory, DocumentAccess access, DocumentVisibility visibility)
     : IRequestHandler<GetDocumentHistoryQuery, Result<DocumentHistoryDto>>
 {
@@ -79,7 +79,7 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
         var events = HistoryTimeline.Of(document, [.. entries.Take(MaxEntries)], reading.Since, deadlines, registration, await ReadContractAsync(document, cancellationToken));
         if (visibility.IsGuest)
         {
-            events.RemoveAll(static e => HistoryTimeline.IsOfResolution(e.Type));
+            events.RemoveAll(static e => e.Type == DocumentHistoryEventType.StageSkipped || HistoryTimeline.IsOfResolution(e.Type));
         }
 
         // The names come from the profiles, never from the entries: a person whose data was erased is not named here.

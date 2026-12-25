@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -67,7 +68,7 @@ internal sealed class DocumentPackages(OrganizationDbContext db, IAuditLogger au
         => ReadAsync(db, query, id, cancellationToken);
 
     /// <summary>
-    /// Records an action on every document of a package.
+    /// Records an action on every document of a package; a sending goes on with the stages its conditions left out.
     /// </summary>
     /// <param name="action">The audit action code.</param>
     /// <param name="package">The package.</param>
@@ -76,7 +77,8 @@ internal sealed class DocumentPackages(OrganizationDbContext db, IAuditLogger au
         ArgumentNullException.ThrowIfNull(package);
         foreach (var document in package.Documents)
         {
-            Record(action, package, document, document.NumberInTrail);
+            var skipped = action == AuditActions.DocumentSubmitted ? SkippedStageText.InTrail(document.ConditionalStages) : string.Empty;
+            Record(action, package, document, $"{document.NumberInTrail}{skipped}");
         }
     }
 

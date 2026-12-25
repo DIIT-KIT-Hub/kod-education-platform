@@ -44,6 +44,7 @@ public sealed class SentVersion : Entity
         Description = document.Description;
         DocumentTypeId = document.DocumentTypeId;
         Fields = document.Fields;
+        ConditionalStages = document.ConditionalStages;
         OrganizationUnitId = document.OrganizationUnitId;
         SignatureFormat = document.SignatureFormat;
         SignaturePackaging = document.SignaturePackaging;
@@ -64,6 +65,7 @@ public sealed class SentVersion : Entity
     {
         Title = string.Empty;
         Fields = [];
+        ConditionalStages = [];
         SignatureLevel = string.Empty;
         File = null!;
     }
@@ -98,6 +100,11 @@ public sealed class SentVersion : Entity
     /// Gets the values of the type's own fields.
     /// </summary>
     public IReadOnlyList<DocumentFieldValue> Fields { get; private set; }
+
+    /// <summary>
+    /// Gets the conditional stages of the route, those skipped as it was sent among them.
+    /// </summary>
+    public IReadOnlyList<ConditionalStage> ConditionalStages { get; private set; }
 
     /// <summary>
     /// Gets the tags.

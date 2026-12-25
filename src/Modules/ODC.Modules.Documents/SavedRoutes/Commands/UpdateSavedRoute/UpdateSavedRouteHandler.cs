@@ -14,7 +14,8 @@ namespace ODC.Modules.Documents.SavedRoutes.Commands.UpdateSavedRoute;
 /// <param name="currentUser">The current user.</param>
 /// <param name="routes">The shared rules of the saved routes.</param>
 /// <param name="addressing">The steps addressed to positions and groups.</param>
-internal sealed class UpdateSavedRouteHandler(ICurrentUser currentUser, SavedRouteService routes, RouteAddressing addressing) : IRequestHandler<UpdateSavedRouteCommand, Result>
+/// <param name="conditions">The conditions of the stages.</param>
+internal sealed class UpdateSavedRouteHandler(ICurrentUser currentUser, SavedRouteService routes, RouteAddressing addressing, RouteConditions conditions) : IRequestHandler<UpdateSavedRouteCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(UpdateSavedRouteCommand request, CancellationToken cancellationToken)
@@ -48,7 +49,14 @@ internal sealed class UpdateSavedRouteHandler(ICurrentUser currentUser, SavedRou
                 return stages.Error;
             }
 
-            route.SetStages(stages.Value);
+            var conditional = await conditions.ReadAsync(stages.Value, route, request.ForTypeId, cancellationToken);
+            if (!conditional.IsSuccess)
+            {
+                return conditional.Error;
+            }
+
+            route.WriteFor(request.ForTypeId);
+            route.SetStages(conditional.Value);
             route.SetSignature(request.Signature.Format, request.Signature.Packaging, request.Signature.Level, request.Signature.International == true);
             return await routes.CheckAsync(route, joins, cancellationToken) is { } refused
                 ? refused

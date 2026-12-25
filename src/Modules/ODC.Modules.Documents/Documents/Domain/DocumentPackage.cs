@@ -314,6 +314,23 @@ public sealed class DocumentPackage
     }
 
     /// <summary>
+    /// Leaves on the route of every document the stages whose conditions the main one meets, right before the package is sent.
+    /// </summary>
+    /// <param name="decision">The decision on the whole route of the main document.</param>
+    /// <param name="moment">The current moment.</param>
+    internal void Decide(RouteDecision decision, DateTimeOffset moment)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+        if (decision.Conditional.Count == 0)
+        {
+            return;
+        }
+
+        Main.Annul(Main.Decide(decision, moment), Main.File, AnnulmentReason.RouteChanged, moment);
+        FollowMain(moment);
+    }
+
+    /// <summary>
     /// Whether a person's step is decided on every document of the package, or the package is not on its route any more.
     /// </summary>
     /// <param name="userId">The participant.</param>

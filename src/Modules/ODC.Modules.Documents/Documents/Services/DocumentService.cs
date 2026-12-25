@@ -245,7 +245,8 @@ internal sealed class DocumentService(
     /// <c>Member.LeftAt</c>, as <see cref="RouteParticipation"/> counts it), so saving a draft that still lists them
     /// lets nobody back in; only taking them off and putting them on again does (review R2-Q02).
     /// </summary>
-    /// <param name="document">The document with its route set.</param>
+    /// <param name="document">The document with its route set. The people of its skipped stages are not let in either: only their profile copies are
+    /// kept for the author, who gets the stages back when they correct the document.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
     public async Task AdmitSignersAsync(Document document, CancellationToken cancellationToken)
@@ -270,6 +271,14 @@ internal sealed class DocumentService(
             {
                 await participants.IntroduceAsync([.. group], group.Key, cancellationToken);
             }
+        }
+
+        var skipped = document.ConditionalStages
+            .SelectMany(static s => s.Skipped?.Places ?? [])
+            .Where(p => p.Address is null && p.Role != ParticipantRole.Seal && p.UserId != currentUser.Id);
+        foreach (var group in skipped.GroupBy(static p => PermissionOf(p.Role), static p => p.UserId))
+        {
+            await participants.IntroduceAsync([.. group], group.Key, cancellationToken);
         }
     }
 

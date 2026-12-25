@@ -45,6 +45,7 @@ internal sealed class DocumentConfiguration :
         builder.ToTable("documents", static table =>
         {
             table.HasCheckConstraint("ck_documents_fields", "jsonb_typeof(fields) = 'array'");
+            table.HasCheckConstraint("ck_documents_conditional_stages", "jsonb_typeof(conditional_stages) = 'array'");
 
             // A package has one level: an annex holds no annexes, and only an annex has a place in a package.
             table.HasCheckConstraint(
@@ -70,6 +71,7 @@ internal sealed class DocumentConfiguration :
         builder.Property(static d => d.Title).HasMaxLength(Document.TitleMaxLength);
         builder.Property(static d => d.Description).HasMaxLength(Document.DescriptionMaxLength);
         builder.Property(static d => d.Fields).HasJsonList();
+        builder.Property(static d => d.ConditionalStages).HasJsonList();
         builder.Property(static d => d.BodyHtml).HasMaxLength(Document.BodyHtmlMaxLength);
         builder.Property(static d => d.AwaitsFile).HasDefaultValue(false);
         builder.Property(static d => d.Origin).HasDefaultValue(DocumentOrigin.Created);
@@ -196,10 +198,15 @@ internal sealed class DocumentConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<SentVersion> builder)
     {
-        builder.ToTable("document_sent_versions", static table => table.HasCheckConstraint("ck_document_sent_versions_fields", "jsonb_typeof(fields) = 'array'"));
+        builder.ToTable("document_sent_versions", static table =>
+        {
+            table.HasCheckConstraint("ck_document_sent_versions_fields", "jsonb_typeof(fields) = 'array'");
+            table.HasCheckConstraint("ck_document_sent_versions_conditional_stages", "jsonb_typeof(conditional_stages) = 'array'");
+        });
         builder.Property(static v => v.Title).HasMaxLength(Document.TitleMaxLength);
         builder.Property(static v => v.Description).HasMaxLength(Document.DescriptionMaxLength);
         builder.Property(static v => v.Fields).HasJsonList();
+        builder.Property(static v => v.ConditionalStages).HasJsonList();
         builder.Property(static v => v.SignatureLevel).HasMaxLength(SignatureChain.LevelMaxLength);
         builder.Property(static v => v.SignatureInternational).HasDefaultValue(false);
         ConfigureFile(builder.ComplexProperty(static v => v.File));

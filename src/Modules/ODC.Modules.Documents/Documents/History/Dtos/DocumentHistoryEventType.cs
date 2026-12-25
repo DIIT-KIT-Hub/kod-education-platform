@@ -94,4 +94,8 @@ public enum DocumentHistoryEventType
 
     /// <summary>The contract was terminated or carried out.</summary>
     ContractClosed = 29,
+
+    /// <summary>A stage of its route was skipped as it was sent: the document did not meet its conditions (the count is the number of the
+    /// stage, the note tells why).</summary>
+    StageSkipped = 40,
 }

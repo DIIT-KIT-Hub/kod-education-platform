@@ -120,6 +120,8 @@ public sealed partial class Document
         // whole package when its route reaches the step.
         var admitted = main._signers.Where(static s => s.AddressId is null).ToDictionary(static s => s.UserId, static s => s.AdmittedAt);
         Annul(ChangeRoute(main.RouteSteps(), userId => admitted[userId], moment), File, AnnulmentReason.RouteChanged, moment);
+        SetConditionalStages(main.ConditionalStages);
+        _conditionsDecided = main._conditionsDecided;
 
         // An annex that cannot be signed like the main document (no PDF under PAdES) gets the default of its own type, which
         // for recipients in the EU is one they can read too.

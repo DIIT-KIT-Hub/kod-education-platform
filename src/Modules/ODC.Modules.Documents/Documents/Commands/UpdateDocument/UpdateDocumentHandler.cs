@@ -31,6 +31,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="addressing">The steps addressed to positions and groups.</param>
+/// <param name="conditions">The conditions of the stages.</param>
 /// <param name="types">The types of documents.</param>
 /// <param name="counterparties">The directory of counterparties.</param>
 /// <param name="sources">Checks the template or the text the file is made of.</param>
@@ -48,6 +49,7 @@ internal sealed class UpdateDocumentHandler(
     ICurrentUser currentUser,
     DocumentService desk,
     RouteAddressing addressing,
+    RouteConditions conditions,
     DocumentTypeService types,
     CounterpartyDesk counterparties,
     DocumentSources sources,
@@ -131,7 +133,13 @@ internal sealed class UpdateDocumentHandler(
             return addressed.Error;
         }
 
-        command = command with { Stages = addressed.Value };
+        var prepared = await conditions.PrepareAsync(addressed.Value, document, type.Value, command.Fields ?? [], command.OrganizationUnitId, command.Submit, cancellationToken);
+        if (!prepared.IsSuccess)
+        {
+            return prepared.Error;
+        }
+
+        command = command with { Stages = prepared.Value.Stages };
         var route = command.Stages.SelectMany(static s => s.Participants).ToList();
         if (await desk.CheckParticipantsAsync(route, command.OrganizationUnitId, cancellationToken) is { } invalidRoute)
         {
@@ -149,7 +157,7 @@ internal sealed class UpdateDocumentHandler(
             return uninvited;
         }
 
-        if (command.Submit && submissions.Count(me, document.Id, route.Where(static p => p.IsPerson).Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
+        if (command.Submit && submissions.Count(me, document.Id, prepared.Value.Decision.Participants.Where(static p => p.IsPerson).Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
         {
             return tooOften;
         }
@@ -208,7 +216,12 @@ internal sealed class UpdateDocumentHandler(
                 document.SetCounterparties(command.CounterpartyIds ?? []);
                 document.MakeFrom(source.Value);
                 document.FollowType(flow);
-                var offRoute = document.SetRoute(command.Stages, now);
+                List<DocumentSignature> offRoute = [.. document.SetRoute(command.Stages, now)];
+                if (command.Submit)
+                {
+                    offRoute.AddRange(document.Decide(prepared.Value.Decision, now));
+                }
+
                 document.Annul(offRoute, previousFile, AnnulmentReason.RouteChanged, now);
                 removed.AddRange(offRoute);
                 if (changesOrganization)
