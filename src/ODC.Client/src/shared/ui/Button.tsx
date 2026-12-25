@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from "react";
 import { Link } from "react-router";
 import { viewTarget } from "@/shared/lib/viewParams";
 import styles from "./Button.module.css";
@@ -88,7 +88,17 @@ function Content({ icon, iconEnd, iconOnly, children }: CommonProps) {
 }
 
 /**
+ * Swallows a press of a busy button: nothing runs twice and its form is not submitted again.
+ * @param event The click.
+ */
+function ignorePress(event: MouseEvent<HTMLButtonElement>): void {
+    event.preventDefault();
+}
+
+/**
  * A pill-shaped button. Hover floods it with the theme's contrast colour from the point where the pointer entered.
+ * A busy button keeps the focus: it is announced as unavailable (`aria-disabled`) and ignores presses, since the
+ * `disabled` attribute would take the focus away from whoever pressed it with the keyboard.
  * @param props The props.
  * @returns The button.
  */
@@ -106,11 +116,14 @@ export function Button({
     disabled,
     ...rest
 }: ButtonProps) {
+    const waiting = busy === true && disabled !== true;
     return (
         <button
             {...rest}
             type={type}
-            disabled={disabled === true || busy === true}
+            disabled={disabled === true}
+            aria-disabled={waiting || rest["aria-disabled"]}
+            onClick={waiting ? ignorePress : rest.onClick}
             aria-busy={busy || undefined}
             data-busy={busy || undefined}
             data-ghost={variant === "ghost" || undefined}
