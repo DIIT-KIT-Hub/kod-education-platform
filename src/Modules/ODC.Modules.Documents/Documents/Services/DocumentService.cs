@@ -431,8 +431,11 @@ internal sealed class DocumentService(
         }
 
         // A profile copy without a position here (a person who left, a platform administrator) is no member: such a person
-        // signs only as anyone of another organization would.
-        var members = await db.Members.Where(u => ids.Contains(u.Id) && u.IsActive && u.Positions.Any()).Select(static u => u.Id).ToListAsync(cancellationToken);
+        // signs only as anyone of another organization would. A member is asked for a signature only while a position or
+        // an individual permission lets them sign here, like the other roles need the right to open documents: a route
+        // that waits for a person who may not sign would never end.
+        var holders = await db.GetMembersWithAsync(catalog, Permissions.Documents.Sign, cancellationToken);
+        var members = await holders.Where(u => ids.Contains(u.Id) && u.Positions.Any()).Select(static u => u.Id).ToListAsync(cancellationToken);
         return await WithEligibleAsync(ids, members, Permissions.Documents.Sign, cancellationToken);
     }
 
