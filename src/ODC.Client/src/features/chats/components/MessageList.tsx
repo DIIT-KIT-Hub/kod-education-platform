@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { defaultRangeExtractor, useVirtualizer, type Range, type VirtualItem } from "@tanstack/react-virtual";
 import { ArrowDown } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import type { ChatKind } from "@/shared/api/schema";
 import { formatDate, kyivDay } from "@/shared/i18n/format";
 import { scrollBehavior } from "@/shared/lib/motion";
@@ -12,7 +12,7 @@ import { loadOlder, type ChatMessage, type ChatThread } from "@/features/chats/a
 import { announcementText } from "@/features/chats/lib/display";
 import { SkeletonMessages } from "@/shared/ui/Skeleton";
 import styles from "./chats.module.css";
-import { MessageItem, type MessageRow } from "./MessageItem";
+import { MessageItem, type MessageItemProps, type MessageRow } from "./MessageItem";
 
 /**
  * How close (in pixels) to the end the list counts as "at the newest message".
@@ -43,6 +43,11 @@ const fallbackRows = 40;
  * The gap between two rows (the same as the grid's gap in the styles).
  */
 const rowGap = 2;
+
+/**
+ * How long (in milliseconds) the list waits after older messages failed to load before it asks for them again.
+ */
+const olderRetryPause = 5000;
 
 /**
  * How many of the latest announcements the live region keeps (older ones are dropped silently).
@@ -162,6 +167,41 @@ function rowsOf(messages: readonly ChatMessage[]): Row[] {
 }
 
 /**
+ * Props of {@link ListedMessage}: those of the message, with setters that stay the same between renders and the place in
+ * the list as plain values.
+ */
+interface ListedMessageProps extends Omit<MessageItemProps, "onEditing" | "onActive" | "row"> {
+    /** Keeps the identifier of the message being edited (null for none). */
+    readonly setEditing: (id: string | null) => void;
+    /** Keeps the identifier of the message whose actions are open (null for none). */
+    readonly setActive: (id: string | null) => void;
+    /** Measures the row. */
+    readonly measure: MessageRow["measure"];
+    /** The index of the row. */
+    readonly index: number;
+    /** The number of rows. */
+    readonly size: number;
+}
+
+/**
+ * A message in the list. The compiler memoizes this component, unlike the list itself, so a scroll that brings other rows
+ * renders none of the messages already shown.
+ * @param props The props.
+ * @returns The message.
+ */
+function ListedMessage({ setEditing, setActive, measure, index, size, ...message }: ListedMessageProps) {
+    const id = message.message.id;
+    return (
+        <MessageItem
+            {...message}
+            onEditing={(on) => setEditing(on ? id : null)}
+            onActive={(on) => setActive(on ? id : null)}
+            row={{ measure, index, position: index + 1, size }}
+        />
+    );
+}
+
+/**
  * The scrolling list of a conversation, newest at the bottom: opens at the end, keeps the place when older messages
  * load above (they load when the top comes near), follows new messages while the user is at the end and otherwise offers
  * a jump to them. Days are separated, consecutive messages of one author grouped. Only the rows near the window are in
@@ -178,6 +218,9 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
     const queryClient = useQueryClient();
     const scroller = useRef<HTMLDivElement>(null);
     const atBottom = useRef(true);
+    // Whether the list holds to its very end as rows grow: not once the user scrolled up, however little.
+    const held = useRef(true);
+    const scrolledTo = useRef({ top: 0, height: 0 });
     const previous = useRef<{ first?: string; last?: string; anchor?: { key: string; offset: number } }>({});
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [unseen, setUnseen] = useState(false);
@@ -190,8 +233,11 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
     // only messages after it are news.
     const announcedUpTo = useRef<number | null>(null);
     // Messages the user deleted for themselves stay in the thread (the numbering has no gaps) but are not shown.
-    const messages = thread.messages.filter((m) => !m.isHidden);
-    const rows = rowsOf(messages);
+    // Memoized by hand, since the compiler leaves this component alone: a scroll renders it, and new rows would make the
+    // virtualizer place every one of them again and the effect below take the list to the end.
+    const messages = useMemo(() => thread.messages.filter((m) => !m.isHidden), [thread.messages]);
+    const rows = useMemo(() => rowsOf(messages), [messages]);
+    const keyOf = useCallback((index: number) => rows[index]?.key ?? index, [rows]);
     const newest = thread.messages.filter((m) => !m.pending).at(-1)?.sequence ?? 0;
     const everyoneLabel = kind === "Direct" && peerName ? t`Видалити також у співрозмовника: ${peerName}` : t`Видалити для всіх учасників`;
     const editingIndex = editing === null ? -1 : rows.findIndex((row) => row.key === editing);
@@ -202,7 +248,7 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
         count: rows.length,
         getScrollElement: () => scroller.current,
         estimateSize: (index) => estimate(rows[index]),
-        getItemKey: (index) => rows[index]?.key ?? index,
+        getItemKey: keyOf,
         // Opens at the end: the first rows drawn are the last ones (the top of a long conversation is never drawn, so
         // older messages are not asked for until the user goes there).
         initialOffset: () => rows.reduce((total, row) => total + estimate(row) + rowGap, 0),
@@ -273,11 +319,12 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
             if (atBottom.current || last.author.id === me) {
                 element.scrollTop = element.scrollHeight;
                 atBottom.current = true;
+                held.current = true;
                 setFreshId(last.id);
             } else {
                 setUnseen(true);
             }
-        } else if (atBottom.current) {
+        } else if (held.current) {
             // An edit or a reaction changed the height: stay at the end.
             element.scrollTop = element.scrollHeight;
         }
@@ -289,13 +336,16 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [messages, me]);
 
-    // Rows are measured as they are shown (images load, text wraps): the end stays in view while the user is there.
+    // Rows are measured as they are shown (images load, text wraps) and the window changes its height (the composer grows, a
+    // keyboard opens): the end stays in view while the user is there.
+    const windowHeight = virtualizer.scrollRect?.height;
+    const laidOut = measured.length > 0;
     useLayoutEffect(() => {
         const element = scroller.current;
-        if (element && atBottom.current && previous.current.first !== undefined) {
+        if (element && held.current && previous.current.first !== undefined) {
             element.scrollTop = element.scrollHeight;
         }
-    }, [totalSize]);
+    }, [totalSize, windowHeight, laidOut]);
 
     useEffect(() => {
         rememberAnchor();
@@ -339,7 +389,8 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
 
         setLoadingOlder(true);
         void loadOlder(queryClient, chatId)
-            .catch(() => undefined)
+            // The top is still in sight after a failure: without a pause the next try would follow at once, and so on.
+            .catch(() => new Promise<void>((resolve) => setTimeout(resolve, olderRetryPause)))
             .finally(() => setLoadingOlder(false));
     }, [topNear, chatId, queryClient, thread.hasOlder, loadingOlder]);
 
@@ -402,7 +453,7 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
                 );
             case "message":
                 return (
-                    <MessageItem
+                    <ListedMessage
                         key={row.key}
                         message={row.message}
                         me={me}
@@ -411,11 +462,13 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
                         seen={row.message.id === seenId}
                         fresh={row.message.id === freshId}
                         editing={editing === row.message.id}
-                        onEditing={(on) => setEditing(on ? row.message.id : null)}
+                        setEditing={setEditing}
                         active={active === row.message.id}
-                        onActive={(on) => setActive(on ? row.message.id : null)}
+                        setActive={setActive}
                         everyoneLabel={everyoneLabel}
-                        row={place}
+                        measure={place.measure}
+                        index={place.index}
+                        size={place.size}
                     />
                 );
         }
@@ -434,7 +487,13 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
                 tabIndex={0}
                 onScroll={(event) => {
                     const element = event.currentTarget;
-                    atBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < bottomZone;
+                    const { scrollTop, scrollHeight } = element;
+                    const left = scrollHeight - scrollTop - element.clientHeight;
+                    const wentUp = scrollTop < scrolledTo.current.top && scrollHeight === scrolledTo.current.height;
+                    scrolledTo.current = { top: scrollTop, height: scrollHeight };
+                    atBottom.current = left < bottomZone;
+                    // Two pixels: a scaled screen may stop a fraction before the end.
+                    held.current = left < 2 || (held.current && atBottom.current && !wentUp);
                     if (atBottom.current) {
                         setUnseen(false);
                         reportSeen();

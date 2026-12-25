@@ -441,6 +441,27 @@ describe("MessageList of a long conversation", () => {
         expect(shownNumbers().includes(41)).toBe(true);
     });
 
+    it("stays where the user scrolled to near the end when a message there changes", async () => {
+        const { update } = renderList(messagesFrom(1, 80));
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(80));
+        const log = screen.getByRole("log", { name: "Повідомлення" });
+        act(() => {
+            log.scrollTop = log.scrollHeight - windowHeight;
+        });
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(80));
+        await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+        const place = log.scrollTop - 40;
+        act(() => {
+            log.scrollTop = place;
+        });
+        await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+        update({ messages: [...messagesFrom(1, 79), makeMessage(80, { text: "Змінене", body: "<p>Змінене</p>" })], hasOlder: false });
+
+        expect(await screen.findByText("Змінене")).toBeInTheDocument();
+        expect(log.scrollTop).toBe(place);
+    });
+
     it("says it is the start only when no older messages exist", async () => {
         const { update } = renderList(messagesFrom(1, 5), { hasOlder: true });
         mockApi("get", "/api/v1/chats/{id}/messages", makeMessagePage([]));
