@@ -64,6 +64,20 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   to the providers for fifty signatures within the limits);
 - the verification protocol and the public code (`DocumentVerificationProtocolTests`, `DocumentVerificationCodeTests`: who
   creates, reads and revokes it, one in force, the state shown to the public; `VerificationAddressTests`);
+- documents with annexes (`DocumentPackageTests`, `PackageActingTests`) and the search in the texts (`DocumentTextSearchTests` on
+  `Support/SearchIndex`);
+- who acts for whom (`Substitution/AbsenceTests`, `Documents/ReassignmentTests`), the seal (`Documents/SealTests`,
+  `Signing/SealCertificateTests`) and signing without an account (`External/`: the visit's surface, the codes, the settings, wrong
+  keys and what ends an invitation);
+- registration (`Registration/`), resolutions (`Resolutions/`: lists, reminders, work) and acquaintance (`Acquaintance/`: rounds,
+  confirmations, the sheet);
+- cases (`CaseFiles/`: the nomenclature, retention, filing, acts, the destruction, archives, the check of kept files), contracts
+  (`Contracts/`) and counterparties (`Counterparties/`);
+- stages that depend on the document (`Documents/StageConditionsTests`, `ConditionalStageTests`), the annulment by agreement
+  (`Documents/AnnulmentTests`) and citizens' appeals (`Appeals/`: access, deadlines, reminders, the report, the work);
+- files the server makes (`Templates/`, `Composition/`: the PDF of a written text, the converter as a process) and the packs
+  (`Packs/`);
+- uploads refused for malware (`DocumentMalwareTests`);
 - the files of documents (`DocumentFileRulesTests`: the accepted types, each with a known signature);
 - the domain (`DocumentTests`: routes, rejection, the signature chain); the server's signature check
   (`DocumentSignatureVerifierTests` with `TestAuthority`: the certificate must carry the account's taxpayer number,

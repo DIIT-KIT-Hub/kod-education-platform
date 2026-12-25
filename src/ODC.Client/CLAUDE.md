@@ -479,6 +479,32 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
 - TypeScript: JSDoc on every exported and inner function, component and props member; function components, named
   exports, `@/` imports across folders.
 
+### Documents and what surrounds them
+
+- **Features**: `documents` (cards, routes, types, templates, journals, resolutions, acquaintance, import, seals), `casefiles`
+  (`/case-files`, the acts of destruction, `/case-files/long-term`), `contracts` (`/contracts`), `counterparties`
+  (`/counterparties`), `appeals` (`/appeals`, its report, `/admin/appeal-topics`, `/admin/non-working-days`; the
+  requests to the support stay `tickets`), `external` (the public pages `/sign` and `/about-emails`, without a guard). What two of them need is shared:
+  `shared/contracts` (the card and the form of the terms), `shared/absences`, `shared/preview` (a file on the screen), `shared/push`,
+  `shared/lib/edrpou.ts`. `documents` never imports `casefiles`: both use the query key `["case-files"]`.
+- The keys of what belongs to a document begin with `"documents"`, so `refreshDocuments` and the notifications read it again.
+- **The editor saves step by step**: the draft, its annexes (`StagedAnnexes`; those of a saved document change at once in
+  `AnnexesEditor`), the terms of a contract, the composed file, and only then the sending. A failure in between leaves the draft.
+- **Several documents**: the annexes that wait for the person join the same window (50 at most, annexes included); a document is
+  never split from its annexes, and the register offers no seal on several documents at once. `SigningWizard` has a variant `seal`;
+  a session of the other kind stops before a key is read.
+- **Conditional stages**: `lib/stageConditions.ts` previews the server's decision in the form and asks before a sending that skips a
+  stage; the server alone decides, and what the page does not know is shown as depending on the document's data.
+- `DocumentTextEditor` has exactly the formats the server's sanitizer and PDF writer know: a new one goes into all three.
+- A snippet of the search is plain text with U+E000 and U+E001 around the hits: `TextSnippet` makes the marks, never HTML.
+- The button of an acquaintance opens once the file was seen in this tab (`lib/openedFiles.ts`): a guide, not evidence.
+- **An invited person's visit** is another identity: the page reads its session again after the code, `shared/api/client.ts` keeps
+  the antiforgery token such a request brings, and a 401 there never ends the cabinet's sign-in (`endsSignIn`).
+- **Push**: `push-worker.js` is registered only when the person turns the notifications on, under a policy of its own without
+  connections. `Clear-Site-Data` of an ended sign-in removes the subscription; `renewPush` subscribes again when the same person
+  signs in, by the cookie `__Host-odc.push` (a digest of the address). Signing out removes both.
+- No text says that a signature is recognized in the EU, that a pack's form is approved, or that an imported signature was
+  accepted by the cabinet.
 ## Design system
 
 - **The person's own colours** (`ColorsCard` in the profile: ready sets, the four fields folded under «Власні кольори» unless
@@ -562,8 +588,8 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   `::backdrop` and `::details-content`, which a universal selector does not reach. `Progress` keeps still
   stripes, `Skeleton` its pause before it shows, `OtpInput` the delay that holds the browser's autofill colour. A script that
   scrolls takes `scrollBehavior()` of `shared/lib/motion.ts`, never `"smooth"`.
-- `public/manifest.webmanifest` lets a browser install the cabinet; there is no service worker, so nothing works or is kept
-  offline (`ClientFilesTests` of the integration tests hold how it is served). The page keeps a single `theme-color`, which the
+- `public/manifest.webmanifest` lets a browser install the cabinet; the only service worker,
+  `public/push-worker.js`, shows notifications and opens addresses of the cabinet: nothing works or is kept offline (`ClientFilesTests` of the integration tests hold how it is served). The page keeps a single `theme-color`, which the
   theme and the person's colours rewrite.
 - **What an action shows comes into view**: a result, a next step or a missing field that appears above the pressed button
   is brought to the top with `revealTop(element)` or `useReveal(value)` (`shared/lib/reveal.ts`), which move nothing when

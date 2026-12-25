@@ -50,6 +50,8 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
 - file and image storage on a temporary folder (a folder per organization, the encrypted format bound to the storage
   key and naming its key, `ODC1` refused, `ODC2` read, another organization's key, ranges, a cut file), the room for files
   (`StorageQuotaTests`: parallel uploads never pass a quota; `StorageSpaceTests`: the reserve of the disk — RATE-01);
+- the malware scan (`UploadScanTests`, `ClamAvScannerTests`) and the scheduled
+  backups (`BackupScheduleTests`, `BackupServiceTests`);
 - the private files in an object storage (`BlobStoreTests`: what the folder and `S3BlobStore` both promise, on
   `FakeObjectStorage`, a storage in memory under the SDK's real client; `ObjectStorageTests`: encryption, a changed key, a backup
   of either store restored into the other, a replacement cut off at every step, deletion by prefix, `storage copy`); nothing

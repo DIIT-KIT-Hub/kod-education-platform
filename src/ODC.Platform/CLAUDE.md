@@ -31,12 +31,19 @@ Rules of this project:
 - When the platform needs something a module knows, it defines a port and the module answers it: `IModuleSeed`
   (Communication: the demo news), `IPlatformFileReferences` (Communication: the files of the requests),
   `IParticipationEvidence` (what a guest still takes part in), `IAccountTraces` (Notifications: what it keeps of an account
-  that is erased), `ICredentialCopies` (Integrations: the API keys a restored master brings back, which must end). A port nobody in the platform calls is no port: it belongs to the
+  that is erased), `IMemberTraces` (Documents: what an organization's database keeps of an erased person beside the platform's
+  tables, in the notes of absences), `ICredentialCopies` (Integrations: the API keys a restored master brings back, which must end). A port nobody in the platform calls is no port: it belongs to the
   module that uses it. The host answers `ILiveMessages` (`Shared/Realtime`: a change pushed to the open pages over its SignalR
   hub; the chats and the notifications send through it) and `ILiveSignIns` (the connections of an ended sign-in closed;
   called by `SignInStandings`).
 - `Infrastructure/Net/PublicAddresses` connects only to public addresses, checked after the name is resolved
   (`AddressRefusedException` otherwise): every call to an address that comes from outside goes through it.
+- **Files of people**: `Infrastructure/Scanning/UploadScan` is called by every module path that takes a file, before it is
+  processed or stored and never inside a transaction (root `CLAUDE.md`, "The malware scan"). `Infrastructure/Spreadsheets`
+  (`WorkbookGuard`, `WorkbookReader`, `SpreadsheetLane`) is the only way a workbook is read: the import of people and that of the
+  counterparties both use it.
+- **Where files lie**: `IBlobStore` (`FolderBlobStore`, `S3BlobStore`, chosen by `Storage:Provider`) under `LocalFileStorage` and the
+  media storage; the encryption is above it. Nobody else opens a file of the storage, and `StorageCopy` moves them all.
 - **The start** (`Infrastructure/Persistence/Seeding/DatabaseInitializer`): refuses a server older than
   PostgreSQL 19 (`MasterLocks.TakeAsync`, by the version it tells on connecting, before any query: review R5-A01), migrates
   the master as its owner, then prepares the master's application role (`PrepareMasterRoleAsync`; the operator's commands run it too, under the start's lock `MasterLocks.Start`, only adding what is missing: `RepairMasterRoleAsync`, reviews R4-X03, R5-Z05) before anything
@@ -52,5 +59,5 @@ Rules of this project:
 - The interface translations of every project live here (`Shared/Localization/en/*.json`, embedded by
   `Directory.Build.props`).
 - References the shared kernel and the packages of the infrastructure (EF Core and Npgsql, Identity, Data Protection,
-  JWT, MailKit, HtmlSanitizer, Markdig, NetVips, OpenAPI); imports `src/ODC.Server.props` (ASP.NET Core and the web
+  JWT, MailKit, HtmlSanitizer, Markdig, NetVips, OpenAPI, ClosedXML, AWSSDK.S3, DnsClient); imports `src/ODC.Server.props` (ASP.NET Core and the web
   SDK's global usings).
