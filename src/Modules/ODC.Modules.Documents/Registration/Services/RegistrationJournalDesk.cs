@@ -59,16 +59,20 @@ internal sealed class RegistrationJournalDesk(OrganizationDbContext db, Catalog 
     public async Task<Error?> CheckAsync(RegistrationJournal journal, bool isNew, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(journal);
-        var others = await db.RegistrationJournals.AsNoTracking()
+
+        // The journals of the appeals are on no list: a journal of documents may have the code or the name of one, but not
+        // its indexes.
+        var others = await db.RegistrationJournals.IgnoreQueryFilters().AsNoTracking()
             .Where(j => j.Id != journal.Id)
-            .Select(static j => new { j.Code, j.Name, j.IndexTemplate })
+            .Select(static j => new { j.Code, j.Name, j.IndexTemplate, j.IsForAppeals })
             .ToListAsync(cancellationToken);
-        if (isNew && others.Count >= RegistrationJournal.MaxJournals)
+        if (isNew && others.Count(static j => !j.IsForAppeals) >= RegistrationJournal.MaxJournals)
         {
             return Error.Validation(Texts.T("В організації вже {0} журналів реєстрації. Видаліть непотрібні, щоб додати новий.", RegistrationJournal.MaxJournals), "registration_journal_limit");
         }
 
-        if (others.Exists(j => string.Equals(j.Code, journal.Code, StringComparison.OrdinalIgnoreCase) || string.Equals(j.Name, journal.Name, StringComparison.OrdinalIgnoreCase)))
+        var ofDocuments = others.FindAll(static j => !j.IsForAppeals);
+        if (ofDocuments.Exists(j => string.Equals(j.Code, journal.Code, StringComparison.OrdinalIgnoreCase) || string.Equals(j.Name, journal.Name, StringComparison.OrdinalIgnoreCase)))
         {
             return Taken();
         }

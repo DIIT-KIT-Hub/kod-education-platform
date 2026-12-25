@@ -77,6 +77,10 @@ internal sealed class DocumentAccess(OrganizationDbContext db, ICurrentUser curr
                 .MaxAsync(static c => (DateTimeOffset?)c.ChangedAt, cancellationToken) ?? document.CompletedAt;
         }
 
+        // The executor of a citizen's appeal reads what happened since the document was added to it.
+        admitted ??= await visibility.AppealFilesOf(me)
+            .Where(f => f.DocumentId == main)
+            .MinAsync(static f => (DateTimeOffset?)f.LinkedAt, cancellationToken);
         return admitted is { } since ? new DocumentReading(document, since) : null;
     }
 }

@@ -345,6 +345,39 @@ const routes: RouteObject[] = [
                                         ],
                                     },
                                     {
+                                        path: "appeals",
+                                        children: [
+                                            {
+                                                index: true,
+                                                loader: requirePermission(Permissions.documentsView, Permissions.appealsView, Permissions.appealsManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/appeals/pages/AppealsPage")).AppealsPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "new",
+                                                loader: requirePermission(Permissions.appealsManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/appeals/pages/AppealRegistrationPage")).AppealRegistrationPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "report",
+                                                loader: requirePermission(Permissions.appealsView, Permissions.appealsManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/appeals/pages/AppealReportPage")).AppealReportPage,
+                                                }),
+                                            },
+                                            {
+                                                path: ":id",
+                                                loader: requirePermission(Permissions.documentsView, Permissions.appealsView, Permissions.appealsManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/appeals/pages/AppealPage")).AppealPage,
+                                                }),
+                                            },
+                                        ],
+                                    },
+                                    {
                                         path: "case-files",
                                         children: [
                                             {
@@ -751,6 +784,20 @@ const routes: RouteObject[] = [
                                                 lazy: async () => ({
                                                     Component: (await import("@/features/documents/pages/JournalEditorPage"))
                                                         .JournalEditorPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "appeal-topics",
+                                                loader: requirePermission(Permissions.appealsManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/appeals/pages/AppealTopicsPage")).AppealTopicsPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "non-working-days",
+                                                loader: requirePermission(Permissions.appealsManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/appeals/pages/NonWorkingDaysPage")).NonWorkingDaysPage,
                                                 }),
                                             },
                                             {

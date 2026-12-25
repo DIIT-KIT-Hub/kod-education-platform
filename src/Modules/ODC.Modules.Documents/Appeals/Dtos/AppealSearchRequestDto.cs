@@ -1,0 +1,31 @@
+using System.ComponentModel.DataAnnotations;
+using ODC.Modules.Documents.Appeals.Domain;
+
+namespace ODC.Modules.Documents.Appeals.Dtos;
+
+/// <summary>
+/// Body of <c>POST /api/v1/appeals/searches</c>.
+/// </summary>
+/// <param name="View">The tab; those in work when it is left out.</param>
+/// <param name="Kind">Only of this kind.</param>
+/// <param name="State">Only in this state.</param>
+/// <param name="TopicId">Only with this topic.</param>
+/// <param name="UnitId">Only those this unit, or one under it, answers.</param>
+/// <param name="ExecutorId">Only those this person carries out.</param>
+/// <param name="RegisteredFrom">Only registered on this Kyiv day or later.</param>
+/// <param name="RegisteredTo">Only registered on this Kyiv day or earlier.</param>
+/// <param name="Search">A part of the index, of the subject or, for a manager, of the applicant's name.</param>
+/// <param name="Page">The page, from one.</param>
+/// <param name="PageSize">How many rows a page has.</param>
+public sealed record AppealSearchRequestDto(
+    AppealListView? View = null,
+    AppealKind? Kind = null,
+    AppealState? State = null,
+    Guid? TopicId = null,
+    Guid? UnitId = null,
+    Guid? ExecutorId = null,
+    DateOnly? RegisteredFrom = null,
+    DateOnly? RegisteredTo = null,
+    [Display(Name = "Пошук")][MaxLength(200)] string? Search = null,
+    int? Page = null,
+    int? PageSize = null);

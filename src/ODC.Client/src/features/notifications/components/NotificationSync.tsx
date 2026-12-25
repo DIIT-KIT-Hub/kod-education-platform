@@ -32,6 +32,8 @@ export function NotificationSync() {
         } else if (notification.kind.startsWith("Document") || notification.kind.startsWith("Resolution")) {
             void queryClient.invalidateQueries({ queryKey: ["documents"] });
             void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+        } else if (notification.kind.startsWith("Appeal")) {
+            void queryClient.invalidateQueries({ queryKey: ["appeals"] });
         }
 
         // The page of the notification is open: it refreshes itself, no message needed.

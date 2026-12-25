@@ -506,6 +506,63 @@ public static class AuditActions
     /// <summary>Register of contracts exported to a file.</summary>
     public const string ContractsExported = "contracts.exported";
 
+    /// <summary>Citizen's appeal registered.</summary>
+    public const string AppealRegistered = "appeals.registered";
+
+    /// <summary>Citizen's appeal given to a unit or a person.</summary>
+    public const string AppealAssigned = "appeals.assigned";
+
+    /// <summary>Deadline of a citizen's appeal extended.</summary>
+    public const string AppealExtended = "appeals.extended";
+
+    /// <summary>Citizen's appeal sent on to another body.</summary>
+    public const string AppealRedirected = "appeals.redirected";
+
+    /// <summary>Document that answers a citizen's appeal chosen.</summary>
+    public const string AppealAnswerLinked = "appeals.answer-linked";
+
+    /// <summary>Document that answers a citizen's appeal taken off.</summary>
+    public const string AppealAnswerUnlinked = "appeals.answer-unlinked";
+
+    /// <summary>Answer to a citizen's appeal signed.</summary>
+    public const string AppealAnswered = "appeals.answered";
+
+    /// <summary>Citizen's appeal closed.</summary>
+    public const string AppealClosed = "appeals.closed";
+
+    /// <summary>Citizen's appeal taken back to work.</summary>
+    public const string AppealReopened = "appeals.reopened";
+
+    /// <summary>Received document added to a citizen's appeal.</summary>
+    public const string AppealFileLinked = "appeals.file-linked";
+
+    /// <summary>Received document taken off a citizen's appeal.</summary>
+    public const string AppealFileUnlinked = "appeals.file-unlinked";
+
+    /// <summary>Personal data of the applicant of a citizen's appeal erased.</summary>
+    public const string AppealApplicantErased = "appeals.applicant-erased";
+
+    /// <summary>Report about citizens' appeals exported to a file.</summary>
+    public const string AppealReportExported = "appeals.report-exported";
+
+    /// <summary>Topic of citizens' appeals added.</summary>
+    public const string AppealTopicCreated = "appeals.topic-created";
+
+    /// <summary>Topic of citizens' appeals changed.</summary>
+    public const string AppealTopicUpdated = "appeals.topic-updated";
+
+    /// <summary>Topic of citizens' appeals deleted.</summary>
+    public const string AppealTopicDeleted = "appeals.topic-deleted";
+
+    /// <summary>Day nobody works added.</summary>
+    public const string NonWorkingDayCreated = "appeals.non-working-day-created";
+
+    /// <summary>Day nobody works changed.</summary>
+    public const string NonWorkingDayUpdated = "appeals.non-working-day-updated";
+
+    /// <summary>Day nobody works deleted.</summary>
+    public const string NonWorkingDayDeleted = "appeals.non-working-day-deleted";
+
     /// <summary>Texts of the documents asked to be indexed anew.</summary>
     public const string DocumentsReindexRequested = "documents.reindex-requested";
 

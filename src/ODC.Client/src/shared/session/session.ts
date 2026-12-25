@@ -146,6 +146,8 @@ export const Permissions = {
     documentsDestroy: "documents.destroy",
     documentsSeal: "documents.seal",
     counterpartiesManage: "counterparties.manage",
+    appealsView: "appeals.view",
+    appealsManage: "appeals.manage",
     signingUse: "signing.use",
     newsManage: "news.manage",
     structureView: "structure.view",

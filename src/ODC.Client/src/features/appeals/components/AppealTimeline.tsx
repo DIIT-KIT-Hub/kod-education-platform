@@ -1,0 +1,84 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import {
+    CalendarClock,
+    CircleCheck,
+    Eraser,
+    FileCheck2,
+    FileMinus2,
+    FilePlus2,
+    FileSymlink,
+    FileX2,
+    Forward,
+    Mailbox,
+    RotateCcw,
+    UserCheck,
+    type LucideIcon,
+} from "lucide-react";
+import type { AppealActionDto, AppealActionKind } from "@/shared/api/schema";
+import { formatDateTime, formatDay } from "@/shared/i18n/format";
+import layout from "@/shared/styles/layout.module.css";
+import { Card } from "@/shared/ui/Card";
+import { Icon } from "@/shared/ui/Icon";
+import { PersonName } from "@/shared/ui/PersonName";
+import { Timeline, TimelineItem } from "@/shared/ui/Timeline";
+import styles from "./appeals.module.css";
+
+/** The steps: what they say and their pictures. */
+const steps: Record<AppealActionKind, { readonly title: MessageDescriptor; readonly icon: LucideIcon }> = {
+    Registered: { title: msg({ message: "Звернення зареєстровано", context: "appeal-history" }), icon: Mailbox },
+    Assigned: { title: msg({ message: "Призначення змінено", context: "appeal-history" }), icon: UserCheck },
+    Extended: { title: msg({ message: "Строк продовжено", context: "appeal-history" }), icon: CalendarClock },
+    Redirected: { title: msg({ message: "Переслано за належністю", context: "appeal-history" }), icon: Forward },
+    AnswerLinked: { title: msg({ message: "Обрано документ-відповідь", context: "appeal-history" }), icon: FileSymlink },
+    AnswerUnlinked: { title: msg({ message: "Документ-відповідь прибрано", context: "appeal-history" }), icon: FileX2 },
+    Answered: { title: msg({ message: "Відповідь підписано", context: "appeal-history" }), icon: FileCheck2 },
+    Closed: { title: msg({ message: "Звернення закрито", context: "appeal-history" }), icon: CircleCheck },
+    Reopened: { title: msg({ message: "Повернуто до роботи", context: "appeal-history" }), icon: RotateCcw },
+    FileLinked: { title: msg({ message: "Додано документ", context: "appeal-history" }), icon: FilePlus2 },
+    FileUnlinked: { title: msg({ message: "Документ прибрано", context: "appeal-history" }), icon: FileMinus2 },
+    Erased: { title: msg({ message: "Персональні дані вилучено", context: "appeal-history" }), icon: Eraser },
+};
+
+/**
+ * What happened to an appeal, the newest first.
+ * @param props The steps in the order they were made.
+ * @returns The card.
+ */
+export function AppealTimeline({ actions }: { readonly actions: readonly AppealActionDto[] }) {
+    const { t } = useLingui();
+    return (
+        <Card title={t`Історія звернення`} subtitle={t`Спочатку найновіше.`}>
+            <Timeline>
+                {[...actions].reverse().map((action) => (
+                    <Step key={action.id} action={action} />
+                ))}
+            </Timeline>
+        </Card>
+    );
+}
+
+/**
+ * A step of the history.
+ * @param props The step.
+ * @returns The item.
+ */
+function Step({ action }: { readonly action: AppealActionDto }) {
+    const { t } = useLingui();
+    const { title, icon } = steps[action.kind];
+    const day = action.day ? formatDay(action.day) : null;
+    return (
+        <TimelineItem state="done" marker={<Icon icon={icon} size="sm" />}>
+            <div className={layout.stackSm}>
+                <span className={layout.strong}>{t(title)}</span>
+                {day && <span className={layout.textSm}>{action.kind === "Extended" ? t`Новий строк: до ${day}` : day}</span>}
+                {action.note && <p className={[styles.text, layout.textSm].join(" ")}>{action.note}</p>}
+                {action.actor && <PersonName name={action.actor.fullName} photoId={action.actor.photoId} />}
+                <time dateTime={action.at} className={[layout.textXs, layout.muted].join(" ")}>
+                    {formatDateTime(action.at)}
+                </time>
+            </div>
+        </TimelineItem>
+    );
+}

@@ -53,6 +53,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         ("RegistrationJournals", "Журнали реєстрації"),
         ("IncomingDocuments", "Вхідні документи"),
         ("CaseFiles", "Справи та номенклатура"),
+        ("Appeals", "Звернення громадян"),
         ("Signing", "Підпис"),
         ("News", "Новини"),
         ("NewsDiscussion", "Обговорення новин"),

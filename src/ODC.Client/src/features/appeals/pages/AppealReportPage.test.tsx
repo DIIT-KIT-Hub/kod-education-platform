@@ -1,0 +1,58 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { captureDownloads } from "@/test/downloads";
+import type { Schemas } from "@/test/factories";
+import { renderPage } from "@/test/render";
+import { file, mockApi } from "@/test/server";
+import { AppealReportPage } from "./AppealReportPage";
+
+/** The figures of a row. */
+const total: Schemas["AppealReportRowDto"] = {
+    name: "Усього",
+    received: 12,
+    inTime: 7,
+    late: 1,
+    pending: 2,
+    overdue: 1,
+    notConsidered: 1,
+};
+
+/** A report with one breakdown. */
+const report: Schemas["AppealReportDto"] = {
+    from: "2026-01-01",
+    to: "2026-06-30",
+    total,
+    collective: 3,
+    repeated: 4,
+    sections: [{ dimension: "Kind", name: "Вид звернення", rows: [{ ...total, name: "Скарга" }] }],
+};
+
+describe("AppealReportPage", () => {
+    it("shows the figures and the breakdowns, and exports them", async () => {
+        const saved = captureDownloads();
+        const calls = mockApi("get", "/api/v1/appeals/report", report);
+        const exported = mockApi("post", "/api/v1/appeals/report-exports", () => file("appeals-2026.xlsx"));
+        const { user } = renderPage(<AppealReportPage />, {
+            path: "/appeals/report",
+            url: "/appeals/report?from=2026-01-01&to=2026-06-30",
+        });
+
+        const figures = within(await screen.findByRole("region", { name: "Показники" }));
+        expect(figures.getByText("12")).toBeInTheDocument();
+        expect(within(screen.getByRole("table", { name: "Вид звернення" })).getByText("Скарга")).toBeInTheDocument();
+        expect(calls[0]?.query.get("from")).toBe("2026-01-01");
+
+        await user.click(screen.getByRole("button", { name: "Експорт XLSX" }));
+        await waitFor(() => expect(saved.map((item) => item.name)).toEqual(["appeals-2026.xlsx"]));
+        expect(exported[0]?.body).toEqual({ format: "Xlsx", from: "2026-01-01", to: "2026-06-30" });
+    });
+
+    it("asks for nothing while the period is wrong", async () => {
+        const calls = mockApi("get", "/api/v1/appeals/report", report);
+        renderPage(<AppealReportPage />, { path: "/appeals/report", url: "/appeals/report?from=2026-06-30&to=2026-01-01" });
+
+        expect(await screen.findByText(/^Оберіть період до п'яти років/)).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Експорт XLSX" })).not.toBeInTheDocument();
+        expect(calls).toHaveLength(0);
+    });
+});
