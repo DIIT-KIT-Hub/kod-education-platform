@@ -81,7 +81,7 @@ export function PaperUnavailable({ title, error }: { readonly title: string; rea
             <PageHeader title={title} breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: title }]} />
             {isRefusal(error) && (
                 <Card>
-                    <EmptyState icon={FileX} title={t`Документ не знайдено`} text={t`Документ не існує або у Вас немає до нього доступу.`}>
+                    <EmptyState icon={FileX} title={t`Документ не знайдено`} text={t`Документ не існує, або у Вас немає до нього доступу.`}>
                         <ButtonLink to="/documents" icon={ArrowLeft}>
                             {t`До документів`}
                         </ButtonLink>

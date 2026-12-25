@@ -75,7 +75,7 @@ export function TicketPage() {
                         <EmptyState
                             icon={LifeBuoy}
                             title={t`Звернення не знайдено`}
-                            text={t`Звернення не існує або у Вас немає до нього доступу.`}
+                            text={t`Звернення не існує, або у Вас немає до нього доступу.`}
                         >
                             <ButtonLink to="/requests" icon={ArrowLeft}>
                                 {t`До звернень`}

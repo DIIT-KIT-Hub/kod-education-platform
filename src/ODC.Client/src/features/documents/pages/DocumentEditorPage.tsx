@@ -178,7 +178,7 @@ export function DocumentEditorPage() {
                         <EmptyState
                             icon={FileX}
                             title={t`Документ не можна змінити`}
-                            text={describeError(existing.error, t`Документ не існує або у Вас немає до нього доступу.`)}
+                            text={describeError(existing.error, t`Документ не існує, або у Вас немає до нього доступу.`)}
                         >
                             <ButtonLink to={`/documents/${id}`} variant="secondary" icon={ArrowLeft}>
                                 {t`До документа`}

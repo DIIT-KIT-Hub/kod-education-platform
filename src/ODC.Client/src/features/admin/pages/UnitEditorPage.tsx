@@ -56,7 +56,7 @@ export function UnitEditorPage() {
                         <EmptyState
                             icon={Network}
                             title={t`Підрозділ не знайдено`}
-                            text={t`Підрозділ не існує або у Вас немає до нього доступу.`}
+                            text={t`Підрозділ не існує, або у Вас немає до нього доступу.`}
                         >
                             <ButtonLink to="/admin/units" icon={ArrowLeft}>
                                 {t`До структури`}

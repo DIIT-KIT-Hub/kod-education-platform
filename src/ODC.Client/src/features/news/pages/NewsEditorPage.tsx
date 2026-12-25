@@ -71,7 +71,7 @@ export function NewsEditorPage() {
                         <EmptyState
                             icon={Lock}
                             title={t`Новину не можна змінити`}
-                            text={describeError(existing.error, t`Новина не існує або у Вас немає до неї доступу.`)}
+                            text={describeError(existing.error, t`Новина не існує, або у Вас немає до неї доступу.`)}
                         >
                             <ButtonLink to="/news/manage" variant="secondary" icon={ArrowLeft}>
                                 {t`До керування новинами`}

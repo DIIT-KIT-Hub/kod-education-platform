@@ -118,7 +118,7 @@ export function DocumentPage() {
                         <EmptyState
                             icon={FileX}
                             title={t`Документ не знайдено`}
-                            text={t`Документ не існує або у Вас немає до нього доступу.`}
+                            text={t`Документ не існує, або у Вас немає до нього доступу.`}
                         >
                             <ButtonLink to="/documents" icon={ArrowLeft}>
                                 {t`До документів`}

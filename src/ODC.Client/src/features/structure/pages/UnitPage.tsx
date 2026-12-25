@@ -45,7 +45,7 @@ export function UnitPage() {
                         <EmptyState
                             icon={Network}
                             title={t`Підрозділ не знайдено`}
-                            text={t`Його могли видалити або він належить іншій організації.`}
+                            text={t`Його могли видалити, або він належить іншій організації.`}
                         >
                             <ButtonLink to="/structure" icon={ArrowLeft}>
                                 {t`До структури`}

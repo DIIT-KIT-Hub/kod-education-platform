@@ -324,7 +324,7 @@ describe("UnitPage", () => {
         renderPage(<UnitPage />, { path: "/structure/:id", url: "/structure/missing" });
 
         expect(await screen.findByText("Підрозділ не знайдено")).toBeInTheDocument();
-        expect(screen.getByText("Його могли видалити або він належить іншій організації.")).toBeInTheDocument();
+        expect(screen.getByText("Його могли видалити, або він належить іншій організації.")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "До структури" })).toHaveAttribute("href", "/structure");
         // A unit that does not exist is the page's own state, not a failure: no toast.
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
