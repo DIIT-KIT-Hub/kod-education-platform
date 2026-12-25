@@ -42,6 +42,9 @@ using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Endpoints;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Modules.Documents.Home.Endpoints;
+using ODC.Modules.Documents.Packs.Domain;
+using ODC.Modules.Documents.Packs.Endpoints;
+using ODC.Modules.Documents.Packs.Services;
 using ODC.Modules.Documents.PublicApi;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Modules.Documents.Registration.Endpoints;
@@ -84,7 +87,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(InvitedSigner), typeof(SentVersionInvited), typeof(ExternalInvitation), typeof(ExternalProof), typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate), typeof(CaseFile), typeof(LegalHold), typeof(DestructionAct), typeof(DestructionActCase), typeof(DestroyedDocument), typeof(DestroyedDocumentLink), typeof(DestroyedFile), typeof(DocumentIntegrityCheck), typeof(RegistrationJournal), typeof(RegistrationJournalUnit), typeof(RegistrationJournalCounter), typeof(DocumentRegistration), typeof(DocumentImport), typeof(ImportedSignature), typeof(Resolution), typeof(ResolutionAssignee), typeof(ResolutionAnswer), typeof(ResolutionDueChange), typeof(ResolutionNotice), typeof(AcquaintanceRound), typeof(AcquaintanceSource), typeof(AcquaintanceEntry), typeof(AcquaintanceSignature), typeof(AcquaintanceNotice)],
+        [typeof(InvitedSigner), typeof(SentVersionInvited), typeof(ExternalInvitation), typeof(ExternalProof), typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate), typeof(InstalledDocumentPack), typeof(CaseFile), typeof(LegalHold), typeof(DestructionAct), typeof(DestructionActCase), typeof(DestroyedDocument), typeof(DestroyedDocumentLink), typeof(DestroyedFile), typeof(DocumentIntegrityCheck), typeof(RegistrationJournal), typeof(RegistrationJournalUnit), typeof(RegistrationJournalCounter), typeof(DocumentRegistration), typeof(DocumentImport), typeof(ImportedSignature), typeof(Resolution), typeof(ResolutionAssignee), typeof(ResolutionAnswer), typeof(ResolutionDueChange), typeof(ResolutionNotice), typeof(AcquaintanceRound), typeof(AcquaintanceSource), typeof(AcquaintanceEntry), typeof(AcquaintanceSignature), typeof(AcquaintanceNotice)],
         static builder =>
         {
             builder.Properties<CounterpartyKind>().HaveConversion<string>().HaveMaxLength(32);
@@ -250,6 +253,7 @@ public sealed class DocumentsModule : IModule
         services.AddSubstitution();
         services.AddDocumentSearch();
         services.AddDocumentTemplates();
+        services.AddDocumentPacks();
         services.AddComposition();
         services.AddAcquaintance();
         services.AddDocumentImport();
@@ -279,6 +283,7 @@ public sealed class DocumentsModule : IModule
         endpoints.MapSignerGroups();
         endpoints.MapDocumentSearch();
         endpoints.MapDocumentTemplates();
+        endpoints.MapDocumentPacks();
         endpoints.MapComposition();
         endpoints.MapAcquaintance();
         endpoints.MapDocumentImport();

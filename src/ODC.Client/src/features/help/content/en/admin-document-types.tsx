@@ -103,7 +103,7 @@ export function Content() {
                 your own that no document has.
             </p>
 
-            <Related topics={["documents-fields", "documents-saved-routes", "admin-registration-journals", "roles-permissions"]} />
+            <Related topics={["admin-document-packs", "documents-fields", "documents-saved-routes", "admin-registration-journals", "roles-permissions"]} />
         </>
     );
 }

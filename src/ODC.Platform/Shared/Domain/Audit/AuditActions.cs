@@ -284,6 +284,9 @@ public static class AuditActions
     /// <summary>Type of documents deleted.</summary>
     public const string DocumentTypeDeleted = "documents.type-deleted";
 
+    /// <summary>Ready-made pack of document types installed.</summary>
+    public const string DocumentPackInstalled = "documents.pack-installed";
+
     /// <summary>Template of documents added.</summary>
     public const string DocumentTemplateCreated = "documents.template-created";
 

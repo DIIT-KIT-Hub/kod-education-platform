@@ -491,6 +491,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "casefiles.act-executed": msg({ message: "Акт про знищення виконано", context: "audit" }),
     "documents.integrity-failed": msg({ message: "Перевірка виявила пошкоджений файл", context: "audit" }),
     "documents.integrity-acknowledged": msg({ message: "Пошкодження файлу взято до відома", context: "audit" }),
+    "documents.pack-installed": msg({ message: "Набір видів документів додано", context: "audit" }),
     "counterparties.created": msg({ message: "Контрагента додано", context: "audit" }),
     "counterparties.updated": msg({ message: "Контрагента змінено", context: "audit" }),
     "counterparties.deactivated": msg({ message: "Контрагента зроблено неактивним", context: "audit" }),

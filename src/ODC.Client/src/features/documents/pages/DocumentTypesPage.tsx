@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Files, Plus } from "lucide-react";
+import { Files, Library, Plus } from "lucide-react";
 import type { DocumentTypeDto } from "@/shared/api/schema";
 import { kyivDay } from "@/shared/i18n/format";
 import { pageOf } from "@/shared/lib/pagedList";
@@ -59,9 +59,14 @@ export function DocumentTypesPage() {
                 subtitle={t`Що обирає автор нового документа: власні поля, нумерація та маршрут за замовчуванням для кожного виду.`}
                 breadcrumbs={[...hub, { text: t`Види документів` }]}
                 actions={
-                    <ButtonLink to="/admin/document-types/new" icon={Plus}>
-                        {t`Новий вид`}
-                    </ButtonLink>
+                    <>
+                        <ButtonLink to="/admin/document-types/packs" variant="secondary" icon={Library}>
+                            {t`Готові набори`}
+                        </ButtonLink>
+                        <ButtonLink to="/admin/document-types/new" icon={Plus}>
+                            {t`Новий вид`}
+                        </ButtonLink>
+                    </>
                 }
             />
             {types.isPending && <SkeletonTable columns={4} />}
@@ -73,7 +78,7 @@ export function DocumentTypesPage() {
                     caption={t`Види документів`}
                     emptyIcon={Files}
                     emptyTitle={t`Видів документів ще немає`}
-                    emptyText={t`Створіть перший вид, щоб автори могли додавати документи.`}
+                    emptyText={t`Створіть перший вид або додайте готовий набір, щоб автори могли додавати документи.`}
                 />
             )}
         </>
