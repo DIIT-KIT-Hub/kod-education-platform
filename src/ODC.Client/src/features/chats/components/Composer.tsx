@@ -244,7 +244,8 @@ export function Composer({ chatId, editing }: ComposerProps) {
         const body = editor.isEmpty ? "" : editor.getHTML();
         const text = editor.getText().trim();
         if (editing) {
-            if (!text) {
+            // Enter pressed again while the text is on its way saves nothing twice.
+            if (!text || saving) {
                 return;
             }
 

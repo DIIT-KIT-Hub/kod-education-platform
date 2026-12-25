@@ -2,8 +2,9 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import { isElsewhere } from "@/shared/api/organization";
 import { describeError } from "@/shared/api/problem";
-import { useCurrentUser } from "@/shared/session/session";
+import { useCurrentUser, useOrganization } from "@/shared/session/session";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Dialog } from "@/shared/ui/Dialog";
 import { SearchInput } from "@/shared/ui/SearchInput";
@@ -40,13 +41,17 @@ export function ForwardDialog({ open, onClose, chatId, messageIds }: ForwardDial
     const queryClient = useQueryClient();
     const navigate = useNavigate();
     const me = useCurrentUser().id;
+    const organization = useOrganization()?.code;
     const [filter, setFilter] = useState("");
     const [busy, setBusy] = useState(false);
     const chats = useQuery(chatsQuery);
     const people = useQuery(peopleQuery(filter));
 
     const needle = filter.trim().toLocaleLowerCase();
-    const listed = (chats.data ?? []).map((chat) => ({ chat, title: chatTitle(chat, me) }));
+    // The list gathers the chats of all organizations, but a message is forwarded only within its own.
+    const listed = (chats.data ?? [])
+        .filter((chat) => !isElsewhere(chat.organizationCode, organization))
+        .map((chat) => ({ chat, title: chatTitle(chat, me) }));
     const shownChats = needle ? listed.filter(({ title }) => title.toLocaleLowerCase().includes(needle)) : listed;
 
     // People already in a one-to-one chat are found among the chats.
