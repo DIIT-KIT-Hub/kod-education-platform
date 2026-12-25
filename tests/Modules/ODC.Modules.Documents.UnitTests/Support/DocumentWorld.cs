@@ -11,6 +11,7 @@ using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Documents.Composition.Options;
 using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.External.Options;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
@@ -19,6 +20,7 @@ using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -168,6 +170,15 @@ internal sealed class DocumentWorld : IDisposable
 
     /// <summary>Gets a user of the file signing tool.</summary>
     public User ToolUser { get; }
+
+    /// <summary>Gets the settings of the signing without an account (switched on).</summary>
+    public ExternalSigningOptions ExternalSigning { get; } = new() { Enabled = true };
+
+    /// <summary>Gets the limits of the invitations.</summary>
+    public ExternalRateLimitOptions ExternalLimits { get; } = new();
+
+    /// <summary>Gets the request of the browser: the visit of an invited person is read from it.</summary>
+    public IHttpContextAccessor Requests { get; } = new FixedRequest();
 
     /// <summary>Gets the clock.</summary>
     public ManualClock Clock { get; } = new(Start);
@@ -378,6 +389,10 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton(Options.Create(Signing));
         services.AddSingleton(Options.Create(RateLimits));
         services.AddSingleton(Options.Create(new ConversionOptions()));
+        services.AddSingleton(Options.Create(ExternalSigning));
+        services.AddSingleton(Options.Create(ExternalLimits));
+        services.AddSingleton(Requests);
+        services.AddSingleton<SignInGuardStore>();
         services.AddSingleton<IDocumentConverter>(Converter);
         services.AddSingleton<IDocumentNumberGenerator>(RealNumbers ? new DocumentNumberGenerator(db, Clock) : Numbers);
 
@@ -731,6 +746,15 @@ internal sealed class DocumentWorld : IDisposable
             await source.ReadExactlyAsync(first, cancellationToken);
             return first[0] == 0 ? null : new ProcessedImage([1, 2, 3, 4], [5, 6], 100, 80);
         }
+    }
+
+    /// <summary>
+    /// One request, whichever thread asks (the framework's accessor remembers it per asynchronous flow).
+    /// </summary>
+    private sealed class FixedRequest : IHttpContextAccessor
+    {
+        /// <inheritdoc />
+        public HttpContext? HttpContext { get; set; } = new DefaultHttpContext();
     }
 
     /// <summary>

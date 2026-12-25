@@ -43,6 +43,10 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "GET /scalar/scalar.js",
         "GET /scalar/scalar.aspnetcore.js",
         "GET /scalar/favicon.svg",
+        "GET /api/v1/external-signing/info",
+        "GET /api/v1/external-signing/session",
+        "DELETE /api/v1/external-signing/session",
+        "POST /api/v1/external-signing/code",
         "GET /api/v1/auth/context",
         "POST /api/v1/auth/login",
         "POST /api/v1/auth/login/passkey/options",
@@ -146,7 +150,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
     public void The_pages_and_files_outside_the_api_read_no_sign_in()
     {
         var reading = Endpoints()
-            .Where(static e => e.Endpoint.Metadata.GetMetadata<WithoutSignInAttribute>() is null && e.Endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Where(static e => e.Endpoint.Metadata.GetMetadata<WithoutSignInAttribute>() is null && e.Endpoint.Metadata.GetMetadata<ExternalSignerAttribute>() is null && e.Endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
             .Select(static e => e.Name)
             .Where(static name => !name.Contains(" /api/v1/auth/", StringComparison.Ordinal) && !name.Contains(" /openapi/", StringComparison.Ordinal) && !name.Contains(" /scalar/", StringComparison.Ordinal));
 
