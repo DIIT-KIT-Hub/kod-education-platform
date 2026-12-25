@@ -137,6 +137,7 @@ internal sealed class AddSignatureHandler(
 
         // The file the signature is verified against: the document may get another one while the check runs.
         var signedFile = document.File;
+        var international = document.SignatureInternational;
 
         // The new file must be the previous version plus exactly one signature (the chain rules themselves are
         // enforced by Document.AddSignature, again after any reload).
@@ -173,7 +174,8 @@ internal sealed class AddSignatureHandler(
                 now + AllowedClockSkew,
                 now,
                 taxNumber.Value,
-                Level: document.SignatureLevel),
+                Level: document.SignatureLevel,
+                International: international),
             cancellationToken);
         if (!verified.IsSuccess)
         {
@@ -219,6 +221,12 @@ internal sealed class AddSignatureHandler(
                     if (await CheckAgainAsync(document, me, taxNumber.Value, signedFile, cancellationToken) is { } refusal)
                     {
                         return refusal;
+                    }
+
+                    // The author may have sent it anew for recipients in the EU: the algorithm was not asked for that.
+                    if (document.SignatureInternational && !international)
+                    {
+                        return Error.Conflict(Texts.T("Поки Ви підписували, автор змінив вимоги до підпису. Підпишіть ще раз."), DocumentChangedCode);
                     }
                 }
             });

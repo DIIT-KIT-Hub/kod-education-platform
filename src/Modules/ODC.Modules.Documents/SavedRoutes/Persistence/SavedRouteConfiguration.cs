@@ -26,6 +26,7 @@ internal sealed class SavedRouteConfiguration : IEntityTypeConfiguration<SavedRo
         builder.ToTable("saved_routes");
         builder.Property(static r => r.Name).HasMaxLength(SavedRoute.NameMaxLength).HasColumnType("citext");
         builder.Property(static r => r.SignatureLevel).HasMaxLength(SignatureChain.LevelMaxLength);
+        builder.Property(static r => r.SignatureInternational).HasDefaultValue(false);
 
         // PostgreSQL "xmin" system column as the optimistic concurrency token.
         builder.Property<uint>("Version").IsRowVersion();

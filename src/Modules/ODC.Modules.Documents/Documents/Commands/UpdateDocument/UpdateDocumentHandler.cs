@@ -178,7 +178,7 @@ internal sealed class UpdateDocumentHandler(
                     removed.AddRange(replaced);
                 }
 
-                var reformatted = document.ChooseSignature(command.Signature.Format, command.Signature.Packaging, command.Signature.Level);
+                var reformatted = document.ChooseSignature(command.Signature.Format, command.Signature.Packaging, command.Signature.Level, command.Signature.International);
                 document.Annul(reformatted, previousFile, AnnulmentReason.FormatChanged, now);
                 removed.AddRange(reformatted);
                 package.FollowMain(now);

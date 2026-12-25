@@ -14,10 +14,12 @@ namespace ODC.Modules.Documents.SavedRoutes.Dtos;
 /// <param name="SignaturePackaging">The packaging, CAdES only (none: enveloped).</param>
 /// <param name="SignatureLevel">The signature level (none: the default of the format).</param>
 /// <param name="Stages">The stages in order.</param>
+/// <param name="SignatureInternational">Whether the documents go to recipients in the EU (then the format is named: PAdES or ASiC-E, at B-LT or B-LTA).</param>
 public sealed record SavedRouteRequestDto(
     [Display(Name = "Назва")][Required][MaxLength(SavedRoute.NameMaxLength)] string Name,
     bool IsShared,
     SignatureFormat? SignatureFormat,
     SignaturePackaging? SignaturePackaging,
     [Display(Name = "Рівень підпису")][MaxLength(SignatureChain.LevelMaxLength)] string? SignatureLevel,
-    [Display(Name = "Етапи маршруту")][Required][MinLength(1)][MaxLength(Document.MaxSigners)] IReadOnlyList<RouteStageInputDto> Stages);
+    [Display(Name = "Етапи маршруту")][Required][MinLength(1)][MaxLength(Document.MaxSigners)] IReadOnlyList<RouteStageInputDto> Stages,
+    bool SignatureInternational = false);

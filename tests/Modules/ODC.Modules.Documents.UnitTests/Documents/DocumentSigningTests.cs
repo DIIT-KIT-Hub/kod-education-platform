@@ -12,6 +12,7 @@ using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
+using ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerification;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
@@ -237,6 +238,26 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         (await SignAsync(World.SignerA, id, SignatureFormat.AsicE)).Ok();
         (await SignAsync(World.SignerA2, id, SignatureFormat.AsicE)).Ok();
         Assert.Equal(DocumentStatus.Signed, (await GetAsync(World.AuthorA, id)).Status);
+    }
+
+    [Fact]
+    public async Task A_document_for_the_EU_says_so_everywhere_and_asks_the_verifier_for_it()
+    {
+        var command = Create([World.SignerA], submit: true, file: Upload("order.docx", "PK\u0003\u0004docx")) with { Signature = new SignatureChoiceDto(null, null, null, true) };
+        var id = (await World.As(World.AuthorA).SendAsync(command)).Ok();
+        var expected = new SignatureProfileDto(SignatureFormat.AsicE, SignaturePackaging.Enveloped, "B-LT", International: true);
+
+        Assert.Equal(expected, (await GetAsync(World.AuthorA, id)).Signature);
+        Assert.True((await World.As(World.AuthorA).SendAsync(new GetDocumentVerificationQuery(id))).Ok().International);
+        Assert.Equal(expected, (await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(id))).Ok().Profile);
+        (await SignAsync(World.SignerA, id, SignatureFormat.AsicE)).Ok();
+        Assert.True(World.Verifier.Last?.International);
+
+        // Any other document asks for nothing of the kind.
+        var usual = await CreateAsync(submit: true, signers: [World.SignerA]);
+        Assert.False((await GetAsync(World.AuthorA, usual)).Signature.International);
+        (await SignAsync(World.SignerA, usual)).Ok();
+        Assert.False(World.Verifier.Last?.International);
     }
 
     [Fact]

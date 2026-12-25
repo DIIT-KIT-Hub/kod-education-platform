@@ -91,6 +91,11 @@ public sealed class SavedRoute : AuditableEntity
     public string? SignatureLevel { get; private set; }
 
     /// <summary>
+    /// Gets a value indicating whether the route is for recipients in the EU (<see cref="Document.SignatureInternational"/>).
+    /// </summary>
+    public bool SignatureInternational { get; private set; }
+
+    /// <summary>
     /// Gets the people of the route (<see cref="SavedRouteSigner.Order"/> and <see cref="SavedRouteSigner.Stage"/> say when they act).
     /// </summary>
     public IReadOnlyCollection<SavedRouteSigner> Signers => _signers;
@@ -147,10 +152,12 @@ public sealed class SavedRoute : AuditableEntity
     /// <param name="format">The format, or <see langword="null"/> to leave the whole signature to the file.</param>
     /// <param name="packaging">The packaging, or <see langword="null"/> for the default one.</param>
     /// <param name="level">The level, or <see langword="null"/> for the format's default.</param>
-    public void SetSignature(SignatureFormat? format, SignaturePackaging? packaging, string? level)
+    /// <param name="international">Whether the documents go to recipients in the EU; such a route names its format.</param>
+    public void SetSignature(SignatureFormat? format, SignaturePackaging? packaging, string? level, bool international = false)
     {
-        if (format is null && packaging is null && level is null)
+        if (format is null && packaging is null && level is null && !international)
         {
+            SignatureInternational = false;
             (SignatureFormat, SignaturePackaging, SignatureLevel) = (null, null, null);
             return;
         }
@@ -172,8 +179,14 @@ public sealed class SavedRoute : AuditableEntity
             throw new DomainException(Texts.T("Оберіть розміщення підпису: окремо від даних або разом з даними."));
         }
 
+        if (international && !SignatureChain.IsInternational(chosen, level))
+        {
+            throw new DomainException(SignatureChain.NotInternationalMessage());
+        }
+
         SignatureFormat = chosen;
         SignaturePackaging = SignatureChain.PackagingOf(chosen, wrapped);
         SignatureLevel = level;
+        SignatureInternational = international;
     }
 }

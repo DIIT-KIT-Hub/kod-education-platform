@@ -36,7 +36,7 @@ internal sealed class CreateSavedRouteHandler(OrganizationDbContext db, ICurrent
         {
             var route = new SavedRoute(me, request.Name, request.IsShared);
             route.SetStages(request.Stages);
-            route.SetSignature(request.Signature.Format, request.Signature.Packaging, request.Signature.Level);
+            route.SetSignature(request.Signature.Format, request.Signature.Packaging, request.Signature.Level, request.Signature.International == true);
             if (await routes.CheckAsync(route, joins: true, cancellationToken) is { } refused)
             {
                 return refused;
