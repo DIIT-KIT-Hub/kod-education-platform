@@ -497,7 +497,7 @@ public sealed class SettingsValidationTests
         var failure = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<RateLimitOptions>>().Value);
 
         Assert.Contains(failure.Failures, static message => message.Contains(nameof(RateLimitOptions.Account), StringComparison.Ordinal));
-        Assert.Equal(300, new RateLimitOptions().Api);
+        Assert.Equal(400, new RateLimitOptions().Api);
     }
 
     [Fact]

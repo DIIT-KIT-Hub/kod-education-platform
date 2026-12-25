@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Save } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
@@ -67,6 +67,7 @@ function CounterpartyForm({ existing }: { readonly existing: CounterpartyDetails
     const form = useRef<HTMLFormElement>(null);
     const leaving = useRef(false);
     const [checked, setChecked] = useState(false);
+    const [refusals, setRefusals] = useState(0);
     const [start] = useState(() => contactDraftsOf(existing?.contacts ?? []));
     const [contacts, setContacts] = useState<readonly ContactDraft[]>(start);
 
@@ -102,6 +103,14 @@ function CounterpartyForm({ existing }: { readonly existing: CounterpartyDetails
         },
     });
     const kind = useWatch({ control, name: "kind" });
+
+    // A refused save takes the focus to the first wrong field of a contact, once the fields are marked.
+    useEffect(() => {
+        if (refusals > 0) {
+            form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+        }
+    }, [refusals]);
+
     const { isDirty, isSubmitting } = formState;
     useUnsavedChanges(() => !leaving.current && (isDirty || contacts !== start));
     const backTo = existing ? `/counterparties/${existing.id}` : "/counterparties";
@@ -113,7 +122,7 @@ function CounterpartyForm({ existing }: { readonly existing: CounterpartyDetails
     async function save(values: z.infer<typeof schema>): Promise<void> {
         if (contacts.some((contact) => Object.keys(contactProblems(contact)).length > 0)) {
             setChecked(true);
-            requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+            setRefusals((count) => count + 1);
             return;
         }
 

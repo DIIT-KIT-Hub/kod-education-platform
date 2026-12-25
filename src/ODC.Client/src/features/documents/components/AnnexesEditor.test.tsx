@@ -36,7 +36,8 @@ describe("AnnexesEditor", () => {
         expect(await screen.findByText("Додатки додано")).toBeInTheDocument();
         expect(screen.getByText("Цей тип файлу не підтримується.")).toBeInTheDocument();
         expect(added.map(({ body }) => (body as FormData).get("title"))).toEqual(["Кошторис", "Графік"]);
-        expect(((added[0]?.body as FormData).get("file") as File).name).toBe("Кошторис.pdf");
+        // happy-dom reads a non-ASCII file name of a form as Latin-1, so the file is told by its content.
+        expect(await ((added[0]?.body as FormData).get("file") as File).text()).toBe("%PDF");
     });
 
     it("moves an annex and names all of them in the new order", async () => {

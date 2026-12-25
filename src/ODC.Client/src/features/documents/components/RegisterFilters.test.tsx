@@ -77,7 +77,7 @@ describe("RegisterFilters", () => {
         await user.click(await screen.findByRole("button", { name: "Прибрати фільтр: Контрагент: ФОП Коваль" }));
         expect(onFilter).toHaveBeenCalledWith("counterparty", "");
 
-        await user.click(screen.getByRole("button", { name: "Більше фільтрів" }));
+        await user.click(screen.getByRole("button", { name: "Більше фільтрів (1)" }));
         await user.type(screen.getByRole("searchbox", { name: "Контрагент: назва або код ЄДРПОУ" }), "при");
         await user.click(await screen.findByRole("button", { name: /ТОВ «Приклад»/ }));
 

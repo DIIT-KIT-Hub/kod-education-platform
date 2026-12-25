@@ -73,7 +73,11 @@ describe("CounterpartiesPage", () => {
         await user.type(screen.getByRole("searchbox"), "ніхто");
         await user.click(await screen.findByRole("button", { name: "Скинути фільтри" }));
 
-        await waitFor(() => expect(calls.at(-1)?.query.get("Search")).toBeNull());
+        // The list without filters is still in the cache, so the page shows it without asking the server again.
+        expect(calls.at(-1)?.query.get("Search")).toBe("ніхто");
+        expect(await screen.findByText("Контрагентів ще немає")).toBeInTheDocument();
+        expect(screen.getByRole("searchbox")).toHaveValue("");
+        expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
     });
 
     it("exports what is shown", async () => {

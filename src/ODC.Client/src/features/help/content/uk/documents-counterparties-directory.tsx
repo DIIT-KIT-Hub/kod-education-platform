@@ -1,7 +1,7 @@
 import { Note, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
- * The manual page "admin-counterparties" (Ukrainian).
+ * The manual page "documents-counterparties-directory" (Ukrainian).
  * @returns The page content.
  */
 export function Content() {
