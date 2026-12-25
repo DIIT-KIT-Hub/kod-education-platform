@@ -91,7 +91,7 @@ internal static class WebServiceCollectionExtensions
             services.AddSignalR(static options => options.AddFilter<OrganizationHubFilter>()).AddJsonProtocol(static options => ConfigureJson(options.PayloadSerializerOptions)).AddBackplane(configuration);
             services.AddSingleton<LiveConnections>();
             services.AddSingleton<ILiveSignIns>(static sp => sp.GetRequiredService<LiveConnections>());
-            services.AddHostedService<LiveSignInCheckService>();
+            services.AddBackgroundWork<LiveSignInCheckService>(WorkPlace.Web);
             services.AddSingleton<TypingSignals>();
             services.AddSingleton<IUserIdProvider, SubjectUserIdProvider>();
             services.AddSingleton<ILiveMessages, LiveMessages>();
@@ -257,7 +257,7 @@ internal static class WebServiceCollectionExtensions
     /// ignored: a page opened before an upgrade may still send one the new version dropped.
     /// </summary>
     /// <param name="options">The serializer options.</param>
-    private static void ConfigureJson(JsonSerializerOptions options)
+    internal static void ConfigureJson(JsonSerializerOptions options)
     {
         options.Converters.Add(new JsonStringEnumConverter());
         options.NumberHandling = JsonNumberHandling.Strict;

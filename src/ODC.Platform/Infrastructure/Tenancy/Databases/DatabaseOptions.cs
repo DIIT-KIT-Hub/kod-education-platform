@@ -74,7 +74,8 @@ public sealed class DatabaseOptions
     /// <summary>
     /// The connections of the master's application role one server holds outside its pool for the locks of organizations'
     /// lives (<c>MasterLocks</c>, each on a connection of its own for the whole work; reviews R5-V09, R5-Y05): the lifecycle
-    /// lock of the background work's round (a creation, a deletion or a deferred preparation, one at a time), the
+    /// lock of the background work's round (a creation or a deletion, one at a time; a preparation a start put off is still
+    /// counted with that start), the
     /// lifecycle lock of a deletion a request finishes, the lifecycle lock of another request of the administration (a
     /// suspension, a resumption, a rotation of the passwords) and the lock of the platform's
     /// administrators (<c>PlatformAdministrators</c>, one request of the server at a time), which a suspension takes besides.
@@ -269,10 +270,10 @@ public sealed class DatabaseOptions
         => OperatorMasterConnections + (logsOnThisServer ? LogsMaxPoolSize : 0) + organizations + OperatorWorkConnections;
 
     /// <summary>
-    /// The connections every server of the cabinet may hold at once (review R5-V09): the pools of each
+    /// The connections every process of the cabinet may hold at once (review R5-V09; a worker has the pools of a server): the pools of each
     /// (<see cref="ConnectionsOfOneServer"/>) and their work outside the pools (<see cref="WorkConnectionsPerServer"/>),
-    /// one operator command (<see cref="ConnectionsOfOperatorCommand"/>) and one start — the servers start one at a time,
-    /// under the start's lock, while the others serve (<see cref="ConnectionsOfStart"/>).
+    /// one operator command (<see cref="ConnectionsOfOperatorCommand"/>) and one start — the processes start one at a time,
+    /// under the start's lock, while the others work (<see cref="ConnectionsOfStart"/>).
     /// </summary>
     /// <param name="organizations">The organizations' databases.</param>
     /// <param name="organizationOptions">The settings of the organizations' databases.</param>
@@ -281,25 +282,25 @@ public sealed class DatabaseOptions
     public int ConnectionsOfAllServers(int organizations, OrganizationOptions organizationOptions, bool logsOnThisServer)
     {
         ArgumentNullException.ThrowIfNull(organizationOptions);
-        return (organizationOptions.Servers * (ConnectionsOfOneServer(organizations, organizationOptions, logsOnThisServer) + WorkConnectionsPerServer))
+        return (organizationOptions.ProcessCount() * (ConnectionsOfOneServer(organizations, organizationOptions, logsOnThisServer) + WorkConnectionsPerServer))
             + ConnectionsOfOperatorCommand(organizations, logsOnThisServer)
             + ConnectionsOfStart(organizationOptions.MigrationParallelism);
     }
 
     /// <summary>
-    /// The connection limit of the master's application role (reviews R5-V09, R5-Y05): its pool on every server and on one
+    /// The connection limit of the master's application role (reviews R5-V09, R5-Y05): its pool in every process and in one
     /// operator command (a process with the same pool: a limit is a ceiling, not a reservation, so it admits all of it and
-    /// a nightly backup is never refused during a burst of sign-ins), the locks of every server
+    /// a nightly backup is never refused during a burst of sign-ins), the locks of every process
     /// (<see cref="LockConnectionsPerServer"/>), the lifecycle lock of the operator command, the lifecycle locks of a start
     /// (one per organization prepared at once) and two more (the start's check that the role signs in with its derived
     /// password, one to spare).
     /// </summary>
-    /// <param name="servers">The servers of the cabinet (<see cref="OrganizationOptions.Servers"/>).</param>
+    /// <param name="processes">The processes that open the databases (<see cref="OrganizationOptions.ProcessCount"/>).</param>
     /// <param name="migrationParallelism">How many organizations a start prepares at once
     /// (<see cref="OrganizationOptions.MigrationParallelism"/>).</param>
     /// <returns>The limit.</returns>
-    public int ApplicationConnectionLimit(int servers, int migrationParallelism)
-        => (MaxPoolSize * (servers + 1)) + (LockConnectionsPerServer * servers) + 1 + migrationParallelism + 2;
+    public int ApplicationConnectionLimit(int processes, int migrationParallelism)
+        => (MaxPoolSize * (processes + 1)) + (LockConnectionsPerServer * processes) + 1 + migrationParallelism + 2;
 
     /// <summary>
     /// Reads a whole number of a range, else the default.

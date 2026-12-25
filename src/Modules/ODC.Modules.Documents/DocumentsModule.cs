@@ -217,7 +217,7 @@ public sealed class DocumentsModule : IModule
             options.AddPolicy(SigningRateLimitPolicies.TaxNumberConfirmations, context => PersonRateLimits.Within(context, SigningRateLimitPolicies.TaxNumberConfirmations, limit, TimeSpan.FromHours(1)));
         });
         services.AddScoped<SignedFileRetention>();
-        services.AddHostedService<SignedFileRetentionService>();
+        services.AddBackgroundWork<SignedFileRetentionService>(WorkPlace.Worker);
 
         services.AddOptions<SigningOptions>().BindConfiguration(SigningOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<SigningOptions>, SigningSettings>();
@@ -252,13 +252,17 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton<INationalSignatures>(static provider => provider.GetRequiredService<IitSignatureVerifier>());
         services.AddSingleton<TrustDecisions>();
         services.AddSingleton<ITrustListApproval, TrustListApproval>();
-        services.AddHostedService<TrustListRefreshService>();
+        services.AddBackgroundWork<TrustListRefreshService>(WorkPlace.Web);
         services.AddSingleton<ISigningLibraryIntegrity, SigningLibraryIntegrity>();
-        services.AddHostedService<SigningLibraryCheckService>();
+        services.AddBackgroundWork<SigningLibraryCheckService>(WorkPlace.Web);
 
-        // The readiness of the signing (/health/ready). It keeps its answer, so it is one instance.
-        services.AddSingleton<SigningHealthCheck>();
-        services.AddHealthChecks().AddCheck<SigningHealthCheck>("signing", tags: [HealthCheckTags.Ready]);
+        // The readiness of the signing (/health/ready), where signatures are verified: with the requests. It keeps its answer,
+        // so it is one instance.
+        if (services.FindProcessRole().ServesRequests)
+        {
+            services.AddSingleton<SigningHealthCheck>();
+            services.AddHealthChecks().AddCheck<SigningHealthCheck>("signing", tags: [HealthCheckTags.Ready]);
+        }
 
         // Straight to the publisher (no proxy of the system, which could answer in its place) and to a public address only.
         services.AddHttpClient(TrustListRefreshService.HttpClientName, static client => client.Timeout = TimeSpan.FromMinutes(2))

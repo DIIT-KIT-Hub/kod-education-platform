@@ -65,7 +65,7 @@ public sealed class NotificationsModule : IModule
         services.AddScoped<IParticipationEvidence, NotificationParticipation>();
         services.AddSingleton<INotificationEvents, LiveNotificationEvents>();
         services.AddOptions<NotificationRetentionOptions>().BindConfiguration(NotificationRetentionOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
-        services.AddHostedService<NotificationRetentionService>();
+        services.AddBackgroundWork<NotificationRetentionService>(WorkPlace.Worker);
         AddDelivery(services);
         AddPush(services);
         AddTelegram(services);
@@ -109,8 +109,8 @@ public sealed class NotificationsModule : IModule
         services.AddScoped<IAccountTraces, DeliveryTraces>();
         services.AddSingleton<UnsubscribeTokens>();
         services.AddSingleton<NotificationEmailComposer>();
-        services.AddHostedService<NotificationDeliveryService>();
-        services.AddHostedService<NotificationDigestService>();
+        services.AddBackgroundWork<NotificationDeliveryService>(WorkPlace.Worker);
+        services.AddBackgroundWork<NotificationDigestService>(WorkPlace.Worker);
     }
 
     /// <summary>
@@ -152,7 +152,7 @@ public sealed class NotificationsModule : IModule
         services.AddScoped<TelegramCommands>();
         services.AddScoped<TelegramMessages>();
         services.AddScoped<INotificationChannel, TelegramNotificationChannel>();
-        services.AddHostedService<TelegramPollingService>();
+        services.AddBackgroundWork<TelegramPollingService>(WorkPlace.Worker);
     }
 
     /// <summary>

@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
-using ODC.Platform.Infrastructure.Persistence.Seeding;
-using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
 
 namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
@@ -14,8 +12,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 /// per organization keeps two servers from working on one. The same rounds finish the deletions a request began and did
 /// not finish (<see cref="FinishDeletionsAsync"/>), so a deletion cut off by its client waits for no restart; a deletion
 /// that keeps failing is tried again after growing pauses (<see cref="PauseAfter"/>), not at every round (review
-/// R4-V04). The rounds also prepare the organizations a start put off because another operation held their lifecycle
-/// lock (<see cref="PrepareDeferredAsync"/>, review R4-Y04).
+/// R4-V04). All of it is in the registry, so one process of the cabinet does it for all; what a start put off is prepared by
+/// each process itself (<see cref="DeferredOrganizationsService"/>).
 /// </summary>
 /// <param name="scopeFactory">Creates the scope of each creation.</param>
 /// <param name="queue">The signals of new registrations.</param>
@@ -81,27 +79,7 @@ public sealed partial class OrganizationCreationService(IServiceScopeFactory sco
         }
 
         await FinishDeletionsAsync(cancellationToken);
-        await PrepareDeferredAsync(cancellationToken);
         return created;
-    }
-
-    /// <summary>
-    /// Prepares the organizations whose preparation the start put off (review R4-Y04): another operation held their
-    /// lifecycle lock longer than the start waits. Each whose lock is free now is prepared and serves again; a failure is
-    /// logged and leaves it unavailable, like a failure at the start.
-    /// </summary>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>How many were prepared.</returns>
-    public async Task<int> PrepareDeferredAsync(CancellationToken cancellationToken)
-    {
-        await using var scope = scopeFactory.CreateAsyncScope();
-        if (scope.ServiceProvider.GetService<OrganizationSchema>()?.GetDeferredOrganizations() is not { Count: > 0 }
-            || scope.ServiceProvider.GetService<DatabaseInitializer>() is not { } initializer)
-        {
-            return 0;
-        }
-
-        return await initializer.PrepareDeferredAsync(cancellationToken);
     }
 
     /// <summary>

@@ -18,6 +18,7 @@ public sealed class StartRefusalTests : IDisposable
 
     [Theory]
     [InlineData("ConnectionStrings:Database")]
+    [InlineData("Hosting:Role", "--ConnectionStrings:Database=Host=localhost;Database=odc_t_refused;Username=nobody", "--Hosting:Role=Server")]
     [InlineData("Email:SiteUrl", "--ConnectionStrings:Database=Host=localhost;Database=odc_t_refused;Username=nobody", "--Email:SiteUrl=http://localhost")]
     public async Task A_start_with_wrong_settings_names_them_and_exits_2(string named, params string[] settings)
     {

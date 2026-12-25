@@ -483,9 +483,9 @@ public sealed partial class DatabaseInitializer(
     /// Logs that several servers do not say their backup folder is shared (review R5-V04).
     /// </summary>
     /// <param name="logger">The logger.</param>
-    /// <param name="servers">The servers of the cabinet.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{Servers} servers of the cabinet (Organizations:Servers) and Organizations:BackupRootShared is not set: the backups and the operator's audit archives must live on storage every server shares, or deleting an organization leaves the archives another server wrote encrypted with a key that is gone. Mount one shared Organizations:BackupRoot on every server and set Organizations:BackupRootShared=true (docs/DEPLOYMENT.md)")]
-    private static partial void LogBackupRootNotShared(ILogger logger, int servers);
+    /// <param name="processes">The processes of the cabinet.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Processes} processes of the cabinet (Organizations:Processes, else Organizations:Servers) and Organizations:BackupRootShared is not set: the backups and the operator's audit archives must live on storage every process shares, or deleting an organization leaves the archives another process wrote encrypted with a key that is gone. Mount one shared Organizations:BackupRoot in every process and set Organizations:BackupRootShared=true (docs/DEPLOYMENT.md)")]
+    private static partial void LogBackupRootNotShared(ILogger logger, int processes);
 
     /// <summary>
     /// Logs that the first administrator was created and where it is activated (not the address: logs keep no e-mail
@@ -726,7 +726,8 @@ public sealed partial class DatabaseInitializer(
     {
         if (organizationOptions.Value.IsBackupRootUnshared())
         {
-            LogBackupRootNotShared(logger, organizationOptions.Value.Servers);
+            var processes = organizationOptions.Value.ProcessCount();
+            LogBackupRootNotShared(logger, processes);
         }
     }
 
@@ -877,7 +878,7 @@ public sealed partial class DatabaseInitializer(
     /// <returns>A task.</returns>
     private async Task PrepareMasterRoleAsync(bool onlyAdd, CancellationToken cancellationToken)
     {
-        var limit = databaseOptions.Value.ApplicationConnectionLimit(organizationOptions.Value.Servers, organizationOptions.Value.MigrationParallelism);
+        var limit = databaseOptions.Value.ApplicationConnectionLimit(organizationOptions.Value.ProcessCount(), organizationOptions.Value.MigrationParallelism);
         var logs = configuration.GetConnectionString("Logs");
 
         // The cabinet's own accounts are let into the master before the administration account opens it, everybody else is

@@ -37,12 +37,15 @@ try
     builder.AddApplicationLogging();
     builder.AddApplicationTelemetry();
 
-    // The modules of the cabinet: the platform takes their data, services, seeds and endpoints from them.
+    // The modules of the cabinet: the platform takes their data, services, seeds and endpoints from them. What this process
+    // does (Hosting:Role) is registered first, since the rest depends on it; an operator's command runs in any role, for it
+    // starts no background service and answers no request.
     ModuleCatalog.Use(ApplicationModules.All);
     builder.Services
+        .AddProcessRole(ProcessRoles.Read(builder.Configuration))
         .AddApplication()
         .AddInfrastructure(builder.Configuration, builder.Environment)
-        .AddWebServices(builder.Configuration)
+        .AddHostServices(builder.Configuration)
         .AddSettingsValidation();
 
     var app = builder.Build();
@@ -94,9 +97,10 @@ try
     }
 
     DataFolders.WarnOpen(app.Services);
+    StartReport.ReportRole(app.Services);
     BackplaneExtensions.ReportBackplane(app.Services);
     await app.InitializeDatabaseAsync();
-    app.UseWebPipeline();
+    app.UseHostPipeline();
     await app.RunAsync();
     return 0;
 }

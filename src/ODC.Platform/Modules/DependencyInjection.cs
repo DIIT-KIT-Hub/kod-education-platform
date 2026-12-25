@@ -23,6 +23,8 @@ public static class DependencyInjection
         /// <returns>The service collection.</returns>
         public IServiceCollection AddApplication()
         {
+            // One process does everything unless the host said otherwise before (Hosting:Role).
+            services.AddProcessRole(ProcessRole.All);
             services.AddMessaging(ModuleCatalog.Assemblies);
             services.AddScoped<IPermissionResolver, PermissionResolver>();
             services.AddScoped<IAccessScope, AccessScope>();

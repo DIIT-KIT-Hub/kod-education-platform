@@ -25,8 +25,13 @@ internal static class PreservationServices
         services.AddSingleton<TimeStampTrust>();
         services.AddSingleton<TimeStampAuthority>();
         services.AddSingleton<EvidenceAlerts>();
-        services.AddHostedService<CaseEvidenceService>();
-        services.AddHealthChecks().AddCheck<EvidenceHealthCheck>("documents-evidence", tags: [HealthCheckTags.Ready]);
+        services.AddBackgroundWork<CaseEvidenceService>(WorkPlace.Worker);
+
+        // The alerts are in the memory of the process that stamps, so only its readiness tells them.
+        if (services.FindProcessRole().RunsBackgroundWork)
+        {
+            services.AddHealthChecks().AddCheck<EvidenceHealthCheck>("documents-evidence", tags: [HealthCheckTags.Ready]);
+        }
 
         // To public addresses only, no proxy, no redirects; the deadline of the whole exchange is the caller's.
         services.AddHttpClient(TimeStampAuthority.HttpClientName, static client => client.Timeout = Timeout.InfiniteTimeSpan)

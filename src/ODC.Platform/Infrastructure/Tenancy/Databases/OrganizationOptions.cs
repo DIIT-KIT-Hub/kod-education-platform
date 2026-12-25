@@ -47,19 +47,28 @@ public sealed class OrganizationOptions
 
     /// <summary>
     /// Gets or sets the largest connection pool of one organization's database on one server; its application role gets
-    /// a connection limit of the pools of every server (<see cref="Servers"/>) and of one operator command, and two more
+    /// a connection limit of the pools of every process (<see cref="ProcessCount"/>) and of one operator command, and two more
     /// (<see cref="AppConnectionLimit"/>, applied at every start). The
-    /// sum over the organizations and servers must stay below the PostgreSQL <c>max_connections</c>.
+    /// sum over the organizations and processes must stay below the PostgreSQL <c>max_connections</c>.
     /// </summary>
     [Range(1, 200)]
     public int MaxPoolSize { get; set; } = 10;
 
     /// <summary>
-    /// Gets or sets how many servers of the cabinet share the databases (behind a load balancer): the application role
-    /// of an organization admits the pools of all of them.
+    /// Gets or sets how many servers answer the requests of the cabinet (behind a load balancer): each enforces its share of
+    /// the limits over time (<c>RateLimitShare</c>). A worker answers none and is not counted here but in
+    /// <see cref="Processes"/>.
     /// </summary>
     [Range(1, 64)]
     public int Servers { get; set; } = 1;
+
+    /// <summary>
+    /// Gets or sets how many processes of the cabinet open the databases at once: every server and every worker
+    /// (<c>Hosting:Role</c>). Without it as many as there are <see cref="Servers"/>, each doing everything. The connection
+    /// limits of the PostgreSQL roles follow it, so every process is given the same number.
+    /// </summary>
+    [Range(1, 128)]
+    public int? Processes { get; set; }
 
     /// <summary>
     /// Gets or sets how long one command of a migration may run, in seconds (a migration that rewrites a large table
@@ -74,7 +83,7 @@ public sealed class OrganizationOptions
     /// another operation holds — an operator's backup of an hour, a restore, a deletion — in seconds (review R4-Y04 =
     /// R5-Y03). The start no longer waits for ever: an organization whose lock it did not get in time is left out with a
     /// warning, stays unavailable (503 <c>organization_unavailable</c>) and is prepared by the background work as soon as
-    /// the lock is free (<c>OrganizationCreationService</c>, every 30 s); <c>migrate</c> names it and exits 1.
+    /// the lock is free (<c>DeferredOrganizationsService</c>, every 30 s); <c>migrate</c> names it and exits 1.
     /// </summary>
     [Range(0, 3600)]
     public int StartLockWaitSeconds { get; set; } = 30;
@@ -90,29 +99,35 @@ public sealed class OrganizationOptions
     public string BackupRoot { get; set; } = "App_Data/backups";
 
     /// <summary>
-    /// Gets or sets a value indicating whether <see cref="BackupRoot"/> is storage every server of the cabinet shares (a
-    /// network share, a mounted volume). With several servers (<see cref="Servers"/> above 1) it must be: the operator's
+    /// Gets or sets a value indicating whether <see cref="BackupRoot"/> is storage every process of the cabinet shares (a
+    /// network share, a mounted volume). With several of them (<see cref="ProcessCount"/> above 1) it must be: the operator's
     /// audit archives of an organization are written where the command ran, and the deletion of the organization encrypts
     /// them again with the platform's key only where it runs — an archive on another server's own disk would stay
-    /// encrypted with a key that is gone (review R5-V04). The start warns while several servers do not say so.
+    /// encrypted with a key that is gone (review R5-V04). The start warns while several processes do not say so.
     /// </summary>
     public bool BackupRootShared { get; set; }
 
     /// <summary>
-    /// Gets a value indicating whether the backup folder may hold archives the other servers cannot see: several servers
+    /// Gets how many processes open the databases: <see cref="Processes"/>, else as many as there are <see cref="Servers"/>.
+    /// </summary>
+    /// <returns>The number.</returns>
+    public int ProcessCount() => Processes ?? Servers;
+
+    /// <summary>
+    /// Gets a value indicating whether the backup folder may hold archives the other processes cannot see: several of them
     /// whose <see cref="BackupRoot"/> is not marked as shared.
     /// </summary>
     /// <returns><see langword="true"/> when the start should warn.</returns>
-    public bool IsBackupRootUnshared() => Servers > 1 && !BackupRootShared;
+    public bool IsBackupRootUnshared() => ProcessCount() > 1 && !BackupRootShared;
 
     /// <summary>
-    /// Gets the connection limit of an organization's application role (review R5-V09): the pools of every server and of
+    /// Gets the connection limit of an organization's application role (review R5-V09): the pools of every process and of
     /// one operator command (a process with the same pools: <c>outbox</c> in that organization; a limit is a ceiling, so
     /// it admits the whole pool) and two more (the start's check that the role signs in with its password, and one to
     /// spare).
     /// </summary>
     /// <returns>The limit.</returns>
-    public int AppConnectionLimit() => (MaxPoolSize * (Servers + 1)) + 2;
+    public int AppConnectionLimit() => (MaxPoolSize * (ProcessCount() + 1)) + 2;
 
     /// <summary>
     /// Why organizations' databases are served without roles of their own (review R2-X03), for the warning of every

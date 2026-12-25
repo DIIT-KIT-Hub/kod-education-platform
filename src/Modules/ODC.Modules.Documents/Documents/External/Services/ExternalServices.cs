@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.External.Options;
+using ODC.Platform.Modules;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Documents.External.Services;
@@ -31,8 +32,11 @@ internal static class ExternalServices
         services.AddScoped<ExternalUpkeep>();
         services.AddSingleton<ExternalSessions>();
         services.AddSingleton<ExternalChallenges>();
-        services.AddHostedService<ExternalUpkeepService>();
-        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ExternalAuthenticationHandler>(ExternalSignerDefaults.AuthenticationScheme, static _ => { });
+        services.AddBackgroundWork<ExternalUpkeepService>(WorkPlace.Worker);
+        if (services.FindProcessRole().ServesRequests)
+        {
+            services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ExternalAuthenticationHandler>(ExternalSignerDefaults.AuthenticationScheme, static _ => { });
+        }
 
         services.AddOptions<ExternalRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
 

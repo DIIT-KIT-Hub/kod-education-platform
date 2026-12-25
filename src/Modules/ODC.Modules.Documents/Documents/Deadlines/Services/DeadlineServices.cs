@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Deadlines.Options;
+using ODC.Platform.Modules;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Documents.Deadlines.Services;
@@ -19,7 +20,7 @@ internal static class DeadlineServices
         services.AddOptions<DeadlineOptions>().BindConfiguration(DeadlineOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<WorkCalendars>();
         services.AddScoped<DeadlineReminders>();
-        services.AddHostedService<DeadlineReminderService>();
+        services.AddBackgroundWork<DeadlineReminderService>(WorkPlace.Worker);
 
         services.AddOptions<DeadlineRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<DeadlineRateLimitOptions>>(static (options, settings) =>

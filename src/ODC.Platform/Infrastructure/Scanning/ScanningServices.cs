@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using ODC.Platform.Modules;
 
 namespace ODC.Platform.Infrastructure.Scanning;
 
@@ -23,7 +24,7 @@ internal static class ScanningServices
                 var options = provider.GetRequiredService<IOptions<AntivirusOptions>>();
                 return options.Value.IsConfigured ? new ClamAvScanner(options, provider.GetRequiredService<TimeProvider>()) : new NoScanner();
             });
-            services.AddHostedService<UnscannedUploadsNotice>();
+            services.AddBackgroundWork<UnscannedUploadsNotice>(WorkPlace.Web);
             return services;
         }
     }

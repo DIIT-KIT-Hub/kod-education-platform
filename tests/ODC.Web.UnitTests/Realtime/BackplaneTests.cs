@@ -4,7 +4,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting.Internal;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
@@ -82,20 +81,22 @@ public sealed class BackplaneTests
     }
 
     [Theory]
-    [InlineData(1, null, false)]
-    [InlineData(2, null, true)]
-    [InlineData(2, "localhost:6379", false)]
-    public async Task Several_servers_without_a_backplane_are_a_warning_at_the_start(int servers, string? connection, bool warned)
+    [InlineData(1, null, null, true)]
+    [InlineData(2, null, null, false)]
+    [InlineData(1, 2, null, false)]
+    [InlineData(1, 2, " ", false)]
+    [InlineData(1, 2, "localhost:6379", true)]
+    [InlineData(2, null, "localhost:6379", true)]
+    public void Several_processes_without_a_backplane_stop_the_start(int servers, int? processes, string? connection, bool valid)
     {
-        var log = new Warnings();
-        var services = Services(connection);
-        services.AddLogging(builder => builder.AddProvider(log));
-        services.Configure<OrganizationOptions>(options => options.Servers = servers);
-        await using var provider = services.BuildServiceProvider();
+        // In every environment: what a worker sends would reach nobody at all.
+        var result = Validate("Development", connection, "odc", new OrganizationOptions { Servers = servers, Processes = processes });
 
-        BackplaneExtensions.ReportBackplane(provider);
-
-        Assert.Equal(warned ? 1 : 0, log.Count);
+        Assert.Equal(valid, result.Succeeded);
+        if (!valid)
+        {
+            Assert.Contains(RealtimeOptions.RedisConnectionStringKey, result.FailureMessage, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -131,9 +132,10 @@ public sealed class BackplaneTests
     /// <param name="environment">The environment's name.</param>
     /// <param name="connection">The connection string.</param>
     /// <param name="prefix">The channel prefix.</param>
+    /// <param name="organizations">The number of processes; one when left out.</param>
     /// <returns>The result.</returns>
-    private static ValidateOptionsResult Validate(string environment, string? connection, string prefix)
-        => new RealtimeSettings(new HostingEnvironment { EnvironmentName = environment })
+    private static ValidateOptionsResult Validate(string environment, string? connection, string prefix, OrganizationOptions? organizations = null)
+        => new RealtimeSettings(new HostingEnvironment { EnvironmentName = environment }, Options.Create(organizations ?? new OrganizationOptions()))
             .Validate(null, new RealtimeOptions { Redis = new RedisBackplaneOptions { ConnectionString = connection, ChannelPrefix = prefix } });
 
     /// <summary>
@@ -185,38 +187,6 @@ public sealed class BackplaneTests
         {
             Asked++;
             return Failure is null ? Task.FromResult(Connected) : Task.FromException<bool>(Failure);
-        }
-    }
-
-    /// <summary>
-    /// Counts the warnings.
-    /// </summary>
-    private sealed class Warnings : ILoggerProvider, ILogger
-    {
-        /// <summary>
-        /// Gets how many there were.
-        /// </summary>
-        public int Count { get; private set; }
-
-        /// <inheritdoc />
-        public ILogger CreateLogger(string categoryName) => this;
-
-        /// <inheritdoc />
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull
-            => null;
-
-        /// <inheritdoc />
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        /// <inheritdoc />
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => Count += logLevel == LogLevel.Warning ? 1 : 0;
-
-        /// <inheritdoc />
-        public void Dispose()
-        {
-            // Nothing is held.
         }
     }
 }
