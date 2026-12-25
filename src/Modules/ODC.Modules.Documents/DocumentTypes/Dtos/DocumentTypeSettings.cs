@@ -18,6 +18,7 @@ namespace ODC.Modules.Documents.DocumentTypes.Dtos;
 /// <param name="IsContract">Whether its documents are contracts.</param>
 /// <param name="LetterheadId">The letterhead of its documents written in the cabinet, if any.</param>
 /// <param name="LetterheadRequisites">What is printed on the letterhead besides it.</param>
+/// <param name="RequiresSignedResolutions">Whether the resolutions on its documents must be signed.</param>
 public sealed record DocumentTypeSettings(
     string? Description,
     int SortOrder,
@@ -30,7 +31,8 @@ public sealed record DocumentTypeSettings(
     Guid? JournalId = null,
     bool IsContract = false,
     Guid? LetterheadId = null,
-    LetterheadRequisites? LetterheadRequisites = null)
+    LetterheadRequisites? LetterheadRequisites = null,
+    bool RequiresSignedResolutions = false)
 {
     /// <summary>
     /// Sets them on a type.
@@ -46,5 +48,6 @@ public sealed record DocumentTypeSettings(
         type.RegisterIn(NumberedAt, JournalId);
         type.TreatAsContract(IsContract);
         type.PrintOn(LetterheadId, LetterheadRequisites);
+        type.RequireSignedResolutions(RequiresSignedResolutions);
     }
 }

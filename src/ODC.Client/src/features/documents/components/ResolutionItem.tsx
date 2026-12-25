@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { CalendarClock, Check, CircleX, ClipboardPen, Eye, EyeOff, Forward, TriangleAlert, Undo2, Users } from "lucide-react";
+import { CalendarClock, Check, CircleX, ClipboardPen, Eye, EyeOff, Forward, Signature, TriangleAlert, Undo2, Users } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { ResolutionAssigneeDto, ResolutionDto } from "@/shared/api/schema";
@@ -15,14 +15,17 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { resolutionsApi } from "@/features/documents/api/resolutionsApi";
 import { useResolutionChange } from "@/features/documents/hooks/useResolutionChange";
 import styles from "./Resolutions.module.css";
+import { ResolutionSignatureBadge } from "./ResolutionSignatureBadge";
+import { ResolutionSignatures } from "./ResolutionSignatures";
 import { ResolutionStateBadge } from "./ResolutionStateBadge";
+import { WorkingDaysText } from "./WorkingDaysText";
 
 /**
  * What a dialog is open for.
  */
 export type ResolutionAction =
     | { readonly kind: "create" }
-    | { readonly kind: "delegate" | "due" | "assignees" | "cancel"; readonly resolution: ResolutionDto }
+    | { readonly kind: "delegate" | "due" | "assignees" | "cancel" | "sign" | "uncontrol"; readonly resolution: ResolutionDto }
     | { readonly kind: "report" | "return"; readonly resolution: ResolutionDto; readonly assignee: ResolutionAssigneeDto };
 
 /** The look of the state of a part. */
@@ -94,15 +97,15 @@ function Resolution({ resolution, onAction }: ResolutionProps) {
     // The days left are counted only while the responsible person's report is awaited.
     const counting = state === "Active" && dueAt !== null && (responsible?.state === "Pending" || responsible?.state === "Returned");
 
+    const isSigned = resolution.signatures.length > 0;
+    const isChanged = isSigned && !resolution.signatures.some((signature) => signature.isCurrent);
+
     /**
-     * Takes the resolution under control or off it.
+     * Takes the resolution under control; taking it off asks for a reason first.
      */
-    async function toggleControl(): Promise<void> {
+    async function takeUnderControl(): Promise<void> {
         setBusy(true);
-        await run(
-            () => resolutionsApi.setControl(resolution.id, !isControlled, resolution.revision),
-            isControlled ? t`Доручення знято з контролю` : t`Доручення взято на контроль`,
-        );
+        await run(() => resolutionsApi.takeUnderControl(resolution.id, resolution.revision), t`Доручення взято на контроль`);
         setBusy(false);
     }
 
@@ -112,6 +115,7 @@ function Resolution({ resolution, onAction }: ResolutionProps) {
                 <PersonName name={authorName} photoId={author.photoId} meta={formatDateTime(resolution.createdAt)} />
                 <span className={layout.cluster}>
                     <ResolutionStateBadge state={state} hasReports={hasReports} />
+                    <ResolutionSignatureBadge isSigned={isSigned} isChanged={isChanged} />
                     {counting && <DeadlineBadge dueAt={dueAt} />}
                     {resolution.isLate && (
                         <Badge tone="warning" icon={TriangleAlert}>
@@ -126,7 +130,15 @@ function Resolution({ resolution, onAction }: ResolutionProps) {
                 </span>
             </header>
             <p className={styles.text}>{resolution.text}</p>
+            {state === "Draft" && (
+                <p className={styles.note}>{t`Виконавці ще не бачать цього доручення: вони отримають його після підпису автора.`}</p>
+            )}
             {resolution.dueOn && <p className={styles.note}>{t`Строк: до ${day}`}</p>}
+            {resolution.workingDays !== null && (counting || resolution.isLate) && (
+                <p className={styles.note}>
+                    <WorkingDaysText days={resolution.workingDays} late={resolution.isOverdue || resolution.isLate} />
+                </p>
+            )}
             {resolution.dueChanges.map((change) => {
                 const before = change.previousDueOn ? formatDay(change.previousDueOn) : t`без строку`;
                 const after = formatDay(change.dueOn);
@@ -137,14 +149,35 @@ function Resolution({ resolution, onAction }: ResolutionProps) {
                     </p>
                 );
             })}
+            {resolution.controlChanges.map((change) => {
+                const by = change.by.fullName;
+                const moment = formatDateTime(change.changedAt);
+                const reason = change.reason ?? "";
+                return (
+                    <p key={change.changedAt} className={styles.note}>
+                        {change.isControlled ? t`На контроль взято: ${by}, ${moment}` : t`З контролю знято: ${by}, ${moment}. Причина: ${reason}`}
+                    </p>
+                );
+            })}
+            <ResolutionSignatures resolution={resolution} />
             {state === "Cancelled" && cancelReason && <p className={styles.note}>{t`Причина скасування: ${cancelReason}`}</p>}
             <ul className={styles.assignees} aria-label={t`Виконавці доручення`}>
                 {resolution.assignees.map((assignee) => (
                     <Assignee key={assignee.person.id} resolution={resolution} assignee={assignee} onAction={onAction} />
                 ))}
             </ul>
-            {(resolution.canDelegate || resolution.canChange) && (
+            {(resolution.canDelegate || resolution.canChange || resolution.canSign) && (
                 <div className={styles.actions}>
+                    {resolution.canSign && (
+                        <Button
+                            variant={state === "Draft" || isChanged ? "primary" : "secondary"}
+                            size="sm"
+                            icon={Signature}
+                            onClick={() => onAction({ kind: "sign", resolution })}
+                        >
+                            {state === "Draft" ? t`Підписати й надіслати` : t`Підписати доручення`}
+                        </Button>
+                    )}
                     {resolution.canDelegate && (
                         <Button variant="secondary" size="sm" icon={Forward} onClick={() => onAction({ kind: "delegate", resolution })}>
                             {t`Передати частину`}
@@ -163,7 +196,7 @@ function Resolution({ resolution, onAction }: ResolutionProps) {
                                 size="sm"
                                 icon={isControlled ? EyeOff : Eye}
                                 busy={busy}
-                                onClick={() => void toggleControl()}
+                                onClick={() => (isControlled ? onAction({ kind: "uncontrol", resolution }) : void takeUnderControl())}
                             >
                                 {isControlled ? t`Зняти з контролю` : t`Взяти на контроль`}
                             </Button>

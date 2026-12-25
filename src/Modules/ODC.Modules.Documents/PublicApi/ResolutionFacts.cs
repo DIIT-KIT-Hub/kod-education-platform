@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
+using ODC.Modules.Documents.Documents.Deadlines.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Resolutions.Domain;
 using ODC.Modules.Documents.Resolutions.Persistence;
@@ -14,8 +15,9 @@ namespace ODC.Modules.Documents.PublicApi;
 /// The Documents module's answers about resolutions to other modules (the notifications).
 /// </summary>
 /// <param name="db">The organization's database.</param>
+/// <param name="calendars">Reads the working days.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class ResolutionFacts(OrganizationDbContext db, TimeProvider timeProvider) : IResolutionFacts
+internal sealed class ResolutionFacts(OrganizationDbContext db, WorkCalendars calendars, TimeProvider timeProvider) : IResolutionFacts
 {
     /// <inheritdoc />
     public async Task<ResolutionFactsDto?> GetAsync(Guid resolutionId, CancellationToken cancellationToken)
@@ -39,7 +41,8 @@ internal sealed class ResolutionFacts(OrganizationDbContext db, TimeProvider tim
         var author = resolution.AuthorId;
         var isActive = resolution.State == ResolutionState.Active && document.IsOpen;
         List<Guid> waiting = isActive ? [.. resolution.Assignees.Where(static a => a.IsAwaited).Select(static a => a.UserId)] : [];
-        var substitutes = await ActiveAbsences.On(db, DeadlineRules.DayOf(timeProvider.GetUtcNow()))
+        var today = DeadlineRules.DayOf(timeProvider.GetUtcNow());
+        var substitutes = await ActiveAbsences.On(db, today)
             .Where(a => waiting.Contains(a.MemberId))
             .Select(static a => new DocumentSubstituteDto(a.MemberId, a.SubstituteId))
             .ToListAsync(cancellationToken);
@@ -56,7 +59,8 @@ internal sealed class ResolutionFacts(OrganizationDbContext db, TimeProvider tim
             isActive ? [.. resolution.Assignees.Where(static a => a.State == ResolutionPartState.Reported).Select(static a => a.UserId)] : [],
             [.. resolution.Assignees.Select(static a => a.UserId)],
             resolution.Responsible.UserId,
-            substitutes);
+            substitutes,
+            ResolutionDays.Of(resolution, today, await calendars.GetAsync(cancellationToken)));
     }
 
     /// <inheritdoc />

@@ -53,6 +53,11 @@ export function makeResolution(overrides: Partial<Schemas["ResolutionDto"]> = {}
         canDelegate: false,
         canDecide: false,
         canChange: false,
+        workingDays: null,
+        requiresSignature: false,
+        signatures: [],
+        controlChanges: [],
+        canSign: false,
         ...overrides,
     };
 }
@@ -80,6 +85,9 @@ export function makeResolutionRow(overrides: Partial<Schemas["ResolutionListItem
         isLate: false,
         executedOn: null,
         createdAt: "2027-01-08T09:00:00Z",
+        workingDays: null,
+        isSigned: false,
+        isChangedAfterSigning: false,
         ...overrides,
     };
 }

@@ -160,6 +160,12 @@ public sealed class DocumentType : Entity
     public LetterheadRequisites? LetterheadRequisites { get; private set; }
 
     /// <summary>
+    /// Gets a value indicating whether a resolution on a document of the type is given to its people only once its author
+    /// signed it.
+    /// </summary>
+    public bool RequiresSignedResolutions { get; private set; }
+
+    /// <summary>
     /// Changes the name of an own type; a built-in one keeps its name.
     /// </summary>
     /// <param name="name">The name.</param>
@@ -241,6 +247,13 @@ public sealed class DocumentType : Entity
         LetterheadId = requisites is null ? null : letterheadId;
         LetterheadRequisites = letterheadId is null ? null : requisites?.Checked();
     }
+
+    /// <summary>
+    /// Sets whether the resolutions on the documents of the type, a built-in one too, must be signed; those written before
+    /// stay as they are.
+    /// </summary>
+    /// <param name="isRequired">Whether they must.</param>
+    public void RequireSignedResolutions(bool isRequired) => RequiresSignedResolutions = isRequired;
 
     /// <summary>
     /// Replaces the fields; the documents saved before keep their values until they are saved again.

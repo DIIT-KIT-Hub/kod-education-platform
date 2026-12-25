@@ -24,6 +24,7 @@ namespace ODC.Modules.Documents.DocumentTypes.Queries.ListManagedDocumentTypes;
 /// <param name="JournalId">The journal its documents are registered in, if any.</param>
 /// <param name="IsContract">Whether its documents are contracts.</param>
 /// <param name="Letterhead">The letterhead of its documents written in the cabinet, if any.</param>
+/// <param name="RequiresSignedResolutions">Whether the resolutions on its documents must be signed.</param>
 public sealed record DocumentTypeDto(
     Guid Id,
     string Code,
@@ -41,4 +42,5 @@ public sealed record DocumentTypeDto(
     DocumentNumbering NumberedAt,
     Guid? JournalId,
     bool IsContract,
-    DocumentTypeLetterheadDto? Letterhead);
+    DocumentTypeLetterheadDto? Letterhead,
+    bool RequiresSignedResolutions);

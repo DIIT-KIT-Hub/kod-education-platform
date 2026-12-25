@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Resolutions.Domain;
 using ODC.SharedKernel.Domain;
 
@@ -104,7 +105,7 @@ public sealed class ResolutionTests
         Assert.Equal((ResolutionState.Done, (DateOnly?)Today.AddDays(1)), (resolution.State, resolution.ExecutedOn));
 
         Assert.Throws<DomainException>(() => resolution.Cancel(null, Author, Now));
-        Assert.Throws<DomainException>(() => resolution.SetControl(true));
+        Assert.Throws<DomainException>(() => resolution.SetControl(true, null, Author, Now));
         Assert.Throws<DomainException>(() => HandOn(resolution, null));
     }
 
@@ -144,14 +145,105 @@ public sealed class ResolutionTests
         var resolution = Write(Today, Lead());
         var before = resolution.Revision;
 
-        Assert.False(resolution.SetControl(false));
+        Assert.Null(resolution.SetControl(false, null, Author, Now));
         Assert.Equal(before, resolution.Revision);
-        Assert.True(resolution.SetControl(true));
+        Assert.NotNull(resolution.SetControl(true, null, Author, Now));
         resolution.MoveDue(Today.AddDays(1), "Чекаємо на лист", Author, Now, null, null);
         Assert.Equal(before + 2, resolution.Revision);
         Assert.Throws<DomainException>(() => resolution.MoveDue(Today.AddDays(1), "Той самий день", Author, Now, null, null));
         Assert.All(resolution.Assignees, a => Assert.Equal(resolution.DueOn, a.DueOn));
     }
+
+    [Fact]
+    public void Taking_off_control_needs_a_reason_and_taking_under_it_none()
+    {
+        var resolution = Write(Today, Lead());
+
+        Assert.Null(resolution.SetControl(true, null, Author, Now)!.Reason);
+        Assert.Throws<DomainException>(() => resolution.SetControl(false, null, Author, Now));
+        Assert.True(resolution.IsControlled);
+        var change = resolution.SetControl(false, "Питання вирішено", Author, Now);
+        Assert.Equal((false, "Питання вирішено", Author), (change!.IsControlled, change.Reason, change.UserId));
+    }
+
+    [Fact]
+    public void A_resolution_that_needs_a_signature_is_a_draft_until_it_is_signed()
+    {
+        var resolution = Draft(Today.AddDays(2));
+        Assert.Equal((ResolutionState.Draft, false), (resolution.State, resolution.IsIssued));
+        Assert.Empty(resolution.TakeDomainEvents());
+        Assert.Throws<DomainException>(() => resolution.Report(resolution.Responsible, "Готово", [], Leader, Now));
+
+        var signature = resolution.Sign(Evidence(), Now, null);
+
+        Assert.Equal((ResolutionState.Active, true, false), (resolution.State, resolution.IsIssued, resolution.IsChangedAfterSigning));
+        Assert.Equal((resolution.Wording, "serial-1"), (signature.Wording, signature.CertificateSerialNumber));
+        Assert.Single(resolution.TakeDomainEvents());
+        Assert.Throws<DomainException>(() => resolution.Sign(Evidence(), Now, null));
+    }
+
+    [Fact]
+    public void A_draft_whose_day_has_passed_is_not_signed_until_the_day_is_moved()
+    {
+        var resolution = Draft(Today);
+
+        Assert.Throws<DomainException>(() => resolution.Sign(Evidence(), Now.AddDays(2), null));
+        resolution.MoveDue(Today.AddDays(5), "Підпис затримався", Author, Now.AddDays(2), null, null);
+        resolution.Sign(Evidence(), Now.AddDays(2), null);
+        Assert.Equal(ResolutionState.Active, resolution.State);
+    }
+
+    [Fact]
+    public void Another_day_or_other_people_change_what_was_signed_and_control_does_not()
+    {
+        var resolution = Write(Today, Lead(), Help());
+        resolution.Sign(Evidence(), Now, null);
+
+        resolution.SetControl(true, null, Author, Now);
+        Assert.False(resolution.IsChangedAfterSigning);
+        resolution.MoveDue(Today.AddDays(1), "Чекаємо на лист", Author, Now, null, null);
+        Assert.True(resolution.IsChangedAfterSigning);
+        resolution.Sign(Evidence(), Now, null);
+        Assert.False(resolution.IsChangedAfterSigning);
+        resolution.SetPeople([Lead()], Author, Now, hasOpenBelow: false);
+        Assert.True(resolution.IsChangedAfterSigning);
+    }
+
+    [Fact]
+    public void Working_days_pass_over_the_weekend_and_the_days_nobody_works()
+    {
+        // Today is a Wednesday; the last day is the Tuesday after, and nobody works on the Friday between.
+        var resolution = Write(Today.AddDays(6), Lead());
+        var calendar = new WorkCalendar([Today.AddDays(2)]);
+
+        Assert.Equal(3, ResolutionDays.Of(resolution, Today, calendar));
+        Assert.Equal(4, ResolutionDays.Of(resolution, Today, new WorkCalendar([])));
+        Assert.Equal(0, ResolutionDays.Of(resolution, Today.AddDays(6), calendar));
+        Assert.Equal(2, ResolutionDays.Of(resolution, Today.AddDays(8), calendar));
+        Assert.Null(ResolutionDays.Of(Write(null, Lead()), Today, calendar));
+
+        resolution.MoveDue(Today.AddDays(7), "Чекаємо на лист", Author, Now, null, null);
+        Assert.Equal(4, ResolutionDays.Of(resolution, Today, calendar));
+    }
+
+    [Fact]
+    public void What_was_executed_late_tells_by_how_many_working_days_and_what_was_in_time_tells_nothing()
+    {
+        // The last day is the Friday; the report came on the Monday after it.
+        var late = Write(Today.AddDays(2), Lead());
+        late.Report(late.Responsible, "Готово", [], Leader, Now.AddDays(5));
+        late.Accept(late.Responsible, Author, Now.AddDays(9));
+        Assert.Equal(1, ResolutionDays.Of(late, Today.AddDays(20), new WorkCalendar([])));
+
+        var intime = Write(Today.AddDays(2), Lead());
+        intime.Report(intime.Responsible, "Готово", [], Leader, Now);
+        intime.Accept(intime.Responsible, Author, Now);
+        Assert.Null(ResolutionDays.Of(intime, Today.AddDays(20), new WorkCalendar([])));
+    }
+
+    private static SignedResolutionStatement Evidence() => new([1], [2], "КНЕДП «Тест»", "serial-1");
+
+    private static Resolution Draft(DateOnly? dueOn) => new(Guid.NewGuid(), null, Author, "Підготувати відповідь", dueOn, false, [Lead()], Now, requiresSignature: true);
 
     private static ResolutionPerson Lead() => new(Leader, ResolutionPart.Responsible);
 

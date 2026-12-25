@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { CircleCheck, CircleX, ClipboardPen, Hourglass } from "lucide-react";
+import { CircleCheck, CircleX, ClipboardPen, Hourglass, PenLine } from "lucide-react";
 import type { ResolutionState } from "@/shared/api/schema";
 import { Badge } from "@/shared/ui/Badge";
 
@@ -32,6 +32,14 @@ export function ResolutionStateBadge({ state, hasReports }: ResolutionStateBadge
         return (
             <Badge tone="neutral" icon={CircleX}>
                 {t({ message: "Скасовано", context: "resolution-state" })}
+            </Badge>
+        );
+    }
+
+    if (state === "Draft") {
+        return (
+            <Badge tone="warning" icon={PenLine}>
+                {t({ message: "Чекає на підпис", context: "resolution-state" })}
             </Badge>
         );
     }

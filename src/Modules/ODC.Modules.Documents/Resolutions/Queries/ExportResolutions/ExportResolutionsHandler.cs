@@ -75,6 +75,9 @@ internal sealed class ExportResolutionsHandler(
             Texts.T("Виконано"),
             Texts.T("Вчасно"),
             Texts.T("На контролі"),
+            Texts.T("Робочих днів до строку"),
+            Texts.T("Робочих днів прострочення"),
+            Texts.T("Підпис автора"),
         ];
         var items = await rows.DescribeAsync(resolutions, cancellationToken);
         var lines = items.Select(IReadOnlyList<string?> (r) =>
@@ -89,6 +92,9 @@ internal sealed class ExportResolutionsHandler(
             DayOf(r.ExecutedOn),
             InTimeOf(r),
             YesOrNo(r.IsControlled),
+            r.IsOverdue || r.IsLate ? null : r.WorkingDays?.ToString(CultureInfo.InvariantCulture),
+            r.IsOverdue || r.IsLate ? r.WorkingDays?.ToString(CultureInfo.InvariantCulture) : null,
+            SignatureOf(r),
         ]);
         var content = RegisterSheet.Write(request.Format, Texts.T("Доручення"), headers, lines);
         audit.Add(AuditActions.ResolutionsExported, details: Describe(request, search, items.Count));
@@ -133,6 +139,7 @@ internal sealed class ExportResolutionsHandler(
     {
         ResolutionState.Done => Texts.In("resolution", "Виконано"),
         ResolutionState.Cancelled => Texts.In("resolution", "Скасовано"),
+        ResolutionState.Draft => Texts.In("resolution", "Чекає на підпис"),
         _ when item.IsOverdue => Texts.In("resolution", "Прострочено"),
         _ when item.HasReports => Texts.In("resolution", "Є звіт"),
         _ => Texts.In("resolution", "На виконанні"),
@@ -144,6 +151,21 @@ internal sealed class ExportResolutionsHandler(
     /// <param name="item">The resolution.</param>
     /// <returns>Yes or no; nothing until it is executed.</returns>
     private static string? InTimeOf(ResolutionListItemDto item) => item.ExecutedOn is null ? null : YesOrNo(!item.IsLate);
+
+    /// <summary>
+    /// Tells whether the author signed a resolution.
+    /// </summary>
+    /// <param name="item">The resolution.</param>
+    /// <returns>The words.</returns>
+    private static string SignatureOf(ResolutionListItemDto item)
+    {
+        if (!item.IsSigned)
+        {
+            return Texts.In("resolution", "Без підпису");
+        }
+
+        return item.IsChangedAfterSigning ? Texts.In("resolution", "Змінено після підпису") : Texts.In("resolution", "Підписано");
+    }
 
     /// <summary>
     /// Writes a flag.

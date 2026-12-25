@@ -32,6 +32,7 @@ internal static class HistoryTimeline
         AuditActions.DocumentAnnulled,
         AuditActions.DocumentReassigned,
         AuditActions.ResolutionCreated,
+        AuditActions.ResolutionSigned,
         AuditActions.ResolutionDelegated,
         AuditActions.ResolutionReported,
         AuditActions.ResolutionAccepted,
@@ -61,6 +62,7 @@ internal static class HistoryTimeline
     private static readonly Dictionary<string, DocumentHistoryEventType> Resolutions = new(StringComparer.Ordinal)
     {
         [AuditActions.ResolutionCreated] = DocumentHistoryEventType.ResolutionCreated,
+        [AuditActions.ResolutionSigned] = DocumentHistoryEventType.ResolutionSigned,
         [AuditActions.ResolutionDelegated] = DocumentHistoryEventType.ResolutionDelegated,
         [AuditActions.ResolutionReported] = DocumentHistoryEventType.ResolutionReported,
         [AuditActions.ResolutionAccepted] = DocumentHistoryEventType.ResolutionAccepted,

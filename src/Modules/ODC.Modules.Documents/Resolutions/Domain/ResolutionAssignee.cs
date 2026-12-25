@@ -196,6 +196,12 @@ public sealed class ResolutionAssignee : Entity
     internal void MoveDue(DateOnly? dueOn) => DueOn = dueOn;
 
     /// <summary>
+    /// Gives the part to the person: their resolution was a draft until now.
+    /// </summary>
+    /// <param name="moment">When.</param>
+    internal void Begin(DateTimeOffset moment) => AssignedAt = moment;
+
+    /// <summary>
     /// Forgets why the report was returned: the person was erased.
     /// </summary>
     internal void ForgetReason() => ReturnReason = null;

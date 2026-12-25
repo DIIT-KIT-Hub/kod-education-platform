@@ -32,6 +32,9 @@ internal sealed class GetDocumentResolutionsHandler(ResolutionDesk desk, Resolut
             domainEvents.Raise(new ItemSeen(view.UserId, item.Id));
         }
 
-        return new DocumentResolutionsDto(items, ResolutionDesk.TakesResolutions(view.Document) && await desk.MayWriteAsync(view.Document, cancellationToken));
+        return new DocumentResolutionsDto(
+            items,
+            ResolutionDesk.TakesResolutions(view.Document) && await desk.MayWriteAsync(view.Document, cancellationToken),
+            await desk.RequiresSignatureAsync(view.Document, cancellationToken));
     }
 }

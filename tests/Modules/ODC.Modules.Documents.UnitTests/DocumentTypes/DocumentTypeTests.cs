@@ -47,9 +47,9 @@ public sealed class DocumentTypeTests(PostgresDatabase database) : DocumentCardT
         var type = await FindAsync(id);
         Assert.Equal(("INVOICE", "Рахунок", "{yyyy}/{n}", false, true), (type.Code, type.Name, type.NumberTemplate, type.IsBuiltIn, type.CanDelete));
 
-        Assert.True((await Keeper().SendAsync(new UpdateDocumentTypeCommand(id, "Рахунок-фактура", Plain with { Description = "Оплата", Fields = [Partner] }))).IsSuccess);
+        Assert.True((await Keeper().SendAsync(new UpdateDocumentTypeCommand(id, "Рахунок-фактура", Plain with { Description = "Оплата", Fields = [Partner], RequiresSignedResolutions = true }))).IsSuccess);
         type = await FindAsync(id);
-        Assert.Equal(("Рахунок-фактура", "Оплата"), (type.Name, type.Description));
+        Assert.Equal(("Рахунок-фактура", "Оплата", true), (type.Name, type.Description, type.RequiresSignedResolutions));
         Assert.Equal("partner", Assert.Single(type.Fields).Key);
 
         Assert.True((await Keeper().SendAsync(new DeleteDocumentTypeCommand(id))).IsSuccess);

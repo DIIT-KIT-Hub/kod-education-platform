@@ -49,6 +49,8 @@ using ODC.Modules.Documents.CaseFiles.Dtos;
 using ODC.Modules.Documents.Counterparties.Commands.SetCounterpartyStatus;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Dtos;
+using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.Documents.Annulment.Dtos;
 using ODC.Modules.Documents.Documents.Commands.AcknowledgeDocument;
 using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
@@ -85,6 +87,7 @@ using ODC.Modules.Documents.Resolutions.Commands.ChangeControl;
 using ODC.Modules.Documents.Resolutions.Commands.MoveResolutionDue;
 using ODC.Modules.Documents.Resolutions.Commands.ReportResolution;
 using ODC.Modules.Documents.Resolutions.Commands.ReturnReport;
+using ODC.Modules.Documents.Resolutions.Commands.SignResolution;
 using ODC.Modules.Documents.Resolutions.Domain;
 using ODC.Modules.Documents.Resolutions.Dtos;
 using ODC.Modules.Documents.SavedRoutes.Dtos;
@@ -1001,6 +1004,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("letterheads", "id") => fund.LetterheadId.ToString(),
             ("resolutions", "id") => fund.ResolutionId.ToString(),
             ("resolutions", "userId") => fund.EmployeeId.ToString(),
+            ("resolutions", "signatureId") => Guid.NewGuid().ToString(),
             ("case-files", "id") => fund.CaseFileId.ToString(),
             ("appeals", "id") => fund.AppealId.ToString(),
             ("appeals", "documentId") => fund.DocumentId.ToString(),
@@ -1085,7 +1089,9 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/resolutions/{id}/reports/{userId}/return") => Json(new ReportReturnRequestDto(Taken, 1)),
             ("POST", "/api/v1/resolutions/{id}/cancellation") => Json(new ResolutionCancelRequestDto(Taken, 1)),
             ("PUT", "/api/v1/resolutions/{id}/due") => Json(new ResolutionDueRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7), Taken, 1)),
-            ("PUT", "/api/v1/resolutions/{id}/control") => Json(new ResolutionControlRequestDto(false, 1)),
+            ("PUT", "/api/v1/resolutions/{id}/control") => Json(new ResolutionControlRequestDto(false, 1, Taken)),
+            ("POST", "/api/v1/resolutions/{id}/statement") => Json(new ResolutionRevisionDto(1)),
+            ("POST", "/api/v1/resolutions/{id}/signature") => Json(new SignResolutionRequestDto(Taken, "MAMCAQA=")),
             ("PUT", "/api/v1/resolutions/{id}/assignees") => Json(new ResolutionAssigneesRequestDto([LedBy(fund.EmployeeId)], 1)),
             ("POST", "/api/v1/documents/{id}/annulment") => Json(new StartAnnulmentRequestDto(Taken)),
             ("POST", "/api/v1/documents/{id}/links") => Json(new DocumentLinkRequestDto(fund.DocumentId, DocumentLinkKind.Related)),

@@ -20,7 +20,7 @@ internal sealed class ChangeControlEndpoint : IEndpoint
     /// Takes a resolution under control or off it.
     /// </summary>
     /// <param name="id">The resolution.</param>
-    /// <param name="body">Whether its execution is watched.</param>
+    /// <param name="body">Whether its execution is watched, and why not.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>204 on success.</returns>
@@ -29,5 +29,5 @@ internal sealed class ChangeControlEndpoint : IEndpoint
         ResolutionControlRequestDto body,
         IRequestHandler<ChangeControlCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new ChangeControlCommand(id, body.IsControlled!.Value, body.Revision!.Value), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new ChangeControlCommand(id, body.IsControlled!.Value, body.Revision!.Value, body.Reason), cancellationToken)).ToNoContent();
 }

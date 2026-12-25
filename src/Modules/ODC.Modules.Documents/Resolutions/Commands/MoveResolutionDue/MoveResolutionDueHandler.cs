@@ -3,6 +3,7 @@ using ODC.Modules.Documents.Resolutions.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Resolutions.Commands.MoveResolutionDue;
@@ -23,17 +24,28 @@ internal sealed class MoveResolutionDueHandler(OrganizationDbContext db, Resolut
             request.Id,
             request.Revision,
             AuditActions.ResolutionDueMoved,
-            (view, resolution) =>
+            async (view, resolution) =>
             {
                 if (!view.MayChange(resolution))
                 {
-                    return Task.FromResult<Error?>(ResolutionDesk.CannotChange());
+                    return ResolutionDesk.CannotChange();
+                }
+
+                var (day, refusal) = await desk.FindDueAsync(request.Day, request.WorkingDays, view.Moment, cancellationToken);
+                if (refusal is not null)
+                {
+                    return refusal;
+                }
+
+                if (day is not { } dueOn)
+                {
+                    return Error.Validation(Texts.T("Вкажіть новий строк."), ResolutionDesk.DueErrorCode);
                 }
 
                 var latestBelow = view.Tree.OpenUnder(resolution).Max(static r => r.DueOn);
-                var change = resolution.MoveDue(request.Day, request.Reason, view.UserId, view.Moment, view.Tree.Find(resolution.ParentId), latestBelow);
+                var change = resolution.MoveDue(dueOn, request.Reason, view.UserId, view.Moment, view.Tree.Find(resolution.ParentId), latestBelow);
                 db.ResolutionDueChanges.Add(change);
-                return Task.FromResult<Error?>(null);
+                return null;
             },
             cancellationToken);
     }

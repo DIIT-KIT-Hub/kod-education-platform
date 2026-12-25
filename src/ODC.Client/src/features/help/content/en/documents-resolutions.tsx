@@ -40,6 +40,32 @@ export function Content() {
             </Table>
             <p>People with the “Assignments on documents” permission can give assignments, only on the documents of their own units.</p>
 
+            <p>
+                A due date can be a day or a number of working days. Working days are counted from the next day, without weekends and the
+                organization's non-working days.
+            </p>
+
+            <h2>Sign an assignment with your key</h2>
+            <ol>
+                <li>
+                    In the assignment, press <Ui>Sign assignment</Ui> and read your key.
+                </li>
+                <li>
+                    Press <Ui>Go to the statement</Ui> and read it: it repeats the text, the assignees and the due date.
+                </li>
+                <li>
+                    Tick the box that says you have read the statement and press <Ui>Sign the statement</Ui>.
+                </li>
+            </ol>
+            <p>
+                Only the author can sign, not a substitute. If the due date or the assignees change later, the assignment is marked{" "}
+                <Ui>Changed after signing</Ui> until the author signs it again. The earlier signature and its statement are kept.
+            </p>
+            <Note>
+                Some document types require a signature. The assignment then waits as a draft, and the assignees learn of it only once it is
+                signed. This is set in <Ui>Document types</Ui>.
+            </Note>
+
             <h2>Report on the work</h2>
             <ol>
                 <li>
@@ -69,7 +95,7 @@ export function Content() {
 
             <h2>Change an assignment</h2>
             <p>
-                Until an assignment is closed, its author can change the due date and the assignees, put it under control or cancel it. So
+                Until an assignment is closed, its author can change the due date and the assignees, put it under control, take it off control with a reason, or cancel it. So
                 can a person who manages the documents. The text can't be changed: cancel the assignment and give a new one.
             </p>
 

@@ -105,12 +105,23 @@ const titles = {
 
 /**
  * The deadline a notification carries in its code.
- * @param code The code: the day (`yyyy-MM-dd`).
+ * @param code The code: the day (`yyyy-MM-dd`), of a resolution with the working days after it (`yyyy-MM-dd;3`).
  * @returns The day as people read it, or null when there is none.
  */
 function deadlineOf(code: string | null): string | null {
     // Noon keeps the day the same in Kyiv.
-    return code && /^\d{4}-\d{2}-\d{2}$/.test(code) ? formatDay(`${code}T12:00:00Z`) : null;
+    const day = code && /^(\d{4}-\d{2}-\d{2})(?:;\d+)?$/.exec(code)?.[1];
+    return day ? formatDay(`${day}T12:00:00Z`) : null;
+}
+
+/**
+ * Reads the working days to the last day of a resolution, or since it.
+ * @param code The code (`yyyy-MM-dd;3`).
+ * @returns The number, or null when there is none to tell.
+ */
+function workingDaysOf(code: string | null): string | null {
+    const days = code && /^\d{4}-\d{2}-\d{2};(\d+)$/.exec(code)?.[1];
+    return days && days !== "0" ? days : null;
 }
 
 /** What follows the day in the code of a contract's reminder whose person sees unsettled disagreements (the server's mark). */
@@ -170,7 +181,24 @@ export function notificationTitle(notification: NotificationDto, i18n: I18n): st
         }
         case "ResolutionDueSoon": {
             const day = deadlineOf(notification.code);
+            const left = workingDaysOf(notification.code);
+            if (day && left) {
+                return i18n._(msg`Виконайте доручення до ${day}. Робочих днів до строку: ${left}`);
+            }
+
             return day ? i18n._(msg`Виконайте доручення до ${day}`) : i18n._(msg`Наближається строк Вашого доручення`);
+        }
+        case "ResolutionOverdue": {
+            const late = workingDaysOf(notification.code);
+            return late
+                ? i18n._(msg`Ваше доручення прострочено. Робочих днів після строку: ${late}`)
+                : i18n._(titles.ResolutionOverdue);
+        }
+        case "ResolutionOverdueForAuthor": {
+            const late = workingDaysOf(notification.code);
+            return late
+                ? i18n._(msg`Виконавці прострочили Ваше доручення. Робочих днів після строку: ${late}`)
+                : i18n._(titles.ResolutionOverdueForAuthor);
         }
         case "ResolutionDueMoved": {
             const day = deadlineOf(notification.code);

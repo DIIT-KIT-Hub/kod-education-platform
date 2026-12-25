@@ -11,11 +11,13 @@ import { Card } from "@/shared/ui/Card";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { documentResolutionsQuery } from "@/features/documents/api/resolutionsApi";
 import { ResolutionAssigneesDialog } from "./ResolutionAssigneesDialog";
+import { ResolutionControlDialog } from "./ResolutionControlDialog";
 import { ResolutionDialog } from "./ResolutionDialog";
 import { ResolutionDueDialog } from "./ResolutionDueDialog";
 import { ResolutionItem, type ResolutionAction } from "./ResolutionItem";
 import { ResolutionReasonDialog } from "./ResolutionReasonDialog";
 import { ResolutionReportDialog } from "./ResolutionReportDialog";
+import { ResolutionSigningDialog } from "./ResolutionSigningDialog";
 
 /** The start of the anchor of a resolution (`#resolution-{id}`), which the links of notifications and lists carry. */
 const resolutionAnchor = "#resolution-";
@@ -56,7 +58,7 @@ export function DocumentResolutions({ documentId }: { readonly documentId: strin
         return null;
     }
 
-    const { items, canCreate } = resolutions.data;
+    const { items, canCreate, requiresSignature } = resolutions.data;
 
     /**
      * Opens the dialog of an action.
@@ -88,7 +90,15 @@ export function DocumentResolutions({ documentId }: { readonly documentId: strin
                 <ResolutionItem items={items} parentId={null} onAction={begin} />
             )}
             {action && (
-                <ActionDialog key={turn} documentId={documentId} action={action} items={items} open={open} onClose={() => setOpen(false)} />
+                <ActionDialog
+                    key={turn}
+                    documentId={documentId}
+                    action={action}
+                    items={items}
+                    requiresSignature={requiresSignature}
+                    open={open}
+                    onClose={() => setOpen(false)}
+                />
             )}
         </Card>
     );
@@ -104,6 +114,8 @@ interface ActionDialogProps {
     readonly action: ResolutionAction;
     /** The resolutions as they are now. */
     readonly items: readonly ResolutionDto[];
+    /** Whether the type of the document asks for signed resolutions. */
+    readonly requiresSignature: boolean;
     /** Whether it is shown. */
     readonly open: boolean;
     /** Called when it is to close. */
@@ -116,16 +128,30 @@ interface ActionDialogProps {
  * @param props The props.
  * @returns The dialog.
  */
-function ActionDialog({ documentId, action, items, open, onClose }: ActionDialogProps) {
+function ActionDialog({ documentId, action, items, requiresSignature, open, onClose }: ActionDialogProps) {
     const user = useCurrentUser();
     if (action.kind === "create") {
-        return <ResolutionDialog documentId={documentId} parent={null} open={open} onClose={onClose} />;
+        return (
+            <ResolutionDialog documentId={documentId} parent={null} requiresSignature={requiresSignature} open={open} onClose={onClose} />
+        );
     }
 
     const resolution = items.find((item) => item.id === action.resolution.id) ?? action.resolution;
     switch (action.kind) {
         case "delegate":
-            return <ResolutionDialog documentId={documentId} parent={resolution} open={open} onClose={onClose} />;
+            return (
+                <ResolutionDialog
+                    documentId={documentId}
+                    parent={resolution}
+                    requiresSignature={requiresSignature}
+                    open={open}
+                    onClose={onClose}
+                />
+            );
+        case "sign":
+            return <ResolutionSigningDialog resolution={resolution} open={open} onClose={onClose} />;
+        case "uncontrol":
+            return <ResolutionControlDialog resolution={resolution} open={open} onClose={onClose} />;
         case "due":
             return <ResolutionDueDialog resolution={resolution} open={open} onClose={onClose} />;
         case "assignees":

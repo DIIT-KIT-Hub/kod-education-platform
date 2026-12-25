@@ -1,8 +1,8 @@
-namespace ODC.Modules.Documents.Appeals.Domain;
+namespace ODC.Modules.Documents.Documents.Deadlines.Domain;
 
 /// <summary>
 /// The working days of the organization: every day but Saturday, Sunday and the days its keeper named
-/// (<see cref="NonWorkingDay"/>).
+/// (<c>NonWorkingDay</c> of the citizens' appeals). The appeals and the resolutions count by it alike.
 /// </summary>
 /// <param name="nonWorkingDays">The named days.</param>
 public sealed class WorkCalendar(IEnumerable<DateOnly> nonWorkingDays)
@@ -38,5 +38,28 @@ public sealed class WorkCalendar(IEnumerable<DateOnly> nonWorkingDays)
         }
 
         return day;
+    }
+
+    /// <summary>
+    /// How many working days there are after a day up to another one; the first day itself is not counted, the last one is.
+    /// It is the reverse of <see cref="After"/>: so many working days after the first day the last one comes, or the working
+    /// day before it.
+    /// </summary>
+    /// <param name="day">The first day.</param>
+    /// <param name="until">The last day.</param>
+    /// <returns>The number; none when the last day is not after the first one.</returns>
+    public int Between(DateOnly day, DateOnly until)
+    {
+        var count = 0;
+        while (day < until)
+        {
+            day = day.AddDays(1);
+            if (IsWorking(day))
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 }

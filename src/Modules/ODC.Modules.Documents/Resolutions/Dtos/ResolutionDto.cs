@@ -26,6 +26,11 @@ namespace ODC.Modules.Documents.Resolutions.Dtos;
 /// <param name="CanDelegate">Whether the reader hands a part of it on.</param>
 /// <param name="CanDecide">Whether the reader accepts and returns the reports.</param>
 /// <param name="CanChange">Whether the reader cancels it, moves its last day, changes its people and its control.</param>
+/// <param name="WorkingDays">The working days left to the last day, those it is overdue by, or those it was executed late by.</param>
+/// <param name="RequiresSignature">Whether its people have it only once its author signed it.</param>
+/// <param name="Signatures">The signatures of its author, the latest first.</param>
+/// <param name="ControlChanges">How it was taken under control and off it, the latest first.</param>
+/// <param name="CanSign">Whether the reader signs it as it is now.</param>
 public sealed record ResolutionDto(
     Guid Id,
     Guid? ParentId,
@@ -46,4 +51,9 @@ public sealed record ResolutionDto(
     IReadOnlyList<ResolutionDueChangeDto> DueChanges,
     bool CanDelegate,
     bool CanDecide,
-    bool CanChange);
+    bool CanChange,
+    int? WorkingDays,
+    bool RequiresSignature,
+    IReadOnlyList<ResolutionSignatureDto> Signatures,
+    IReadOnlyList<ResolutionControlChangeDto> ControlChanges,
+    bool CanSign);

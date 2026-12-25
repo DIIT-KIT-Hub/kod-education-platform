@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Persistence;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
+using ODC.Modules.Documents.Documents.Deadlines.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Substitution.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -26,6 +27,7 @@ namespace ODC.Modules.Documents.Appeals.Services;
 /// <param name="accessScope">Where the user's positions grant a permission.</param>
 /// <param name="catalog">The shared catalogs (whose roles open documents).</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="calendars">Reads the working days.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class AppealDesk(
     OrganizationDbContext db,
@@ -34,6 +36,7 @@ internal sealed class AppealDesk(
     IAccessScope accessScope,
     Catalog catalog,
     IAuditLogger audit,
+    WorkCalendars calendars,
     TimeProvider timeProvider)
 {
     /// <summary>
@@ -137,8 +140,7 @@ internal sealed class AppealDesk(
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The calendar.</returns>
-    public async Task<WorkCalendar> GetCalendarAsync(CancellationToken cancellationToken)
-        => new(await db.NonWorkingDays.AsNoTracking().Select(static d => d.Day).ToListAsync(cancellationToken));
+    public Task<WorkCalendar> GetCalendarAsync(CancellationToken cancellationToken) => calendars.GetAsync(cancellationToken);
 
     /// <summary>
     /// The people an appeal may be given to: those who work here and open documents.

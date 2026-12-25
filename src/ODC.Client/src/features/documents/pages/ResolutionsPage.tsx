@@ -20,8 +20,10 @@ import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { resolutionListQuery, type ResolutionFilters } from "@/features/documents/api/resolutionsApi";
 import { ResolutionExport } from "@/features/documents/components/ResolutionExport";
+import { ResolutionSignatureBadge } from "@/features/documents/components/ResolutionSignatureBadge";
 import { ResolutionStateBadge } from "@/features/documents/components/ResolutionStateBadge";
 import resolutionStyles from "@/features/documents/components/Resolutions.module.css";
+import { WorkingDaysText } from "@/features/documents/components/WorkingDaysText";
 import styles from "./documents.module.css";
 
 /** The lists: their tabs and what an empty one says. */
@@ -38,6 +40,7 @@ const states: Record<ResolutionListState, MessageDescriptor> = {
     Overdue: msg({ message: "Прострочені", context: "resolution-list" }),
     Soon: msg({ message: "Строк невдовзі", context: "resolution-list" }),
     Done: msg({ message: "Виконані", context: "resolution-list" }),
+    Draft: msg({ message: "Чекають на підпис", context: "resolution-list" }),
 };
 
 /**
@@ -110,6 +113,7 @@ export function ResolutionsPage() {
             render: (item) => (
                 <span className={layout.cluster}>
                     <ResolutionStateBadge state={item.state} hasReports={item.hasReports} />
+                    <ResolutionSignatureBadge isSigned={item.isSigned} isChanged={item.isChangedAfterSigning} />
                     {item.isLate && <Badge tone="warning">{t`Із запізненням`}</Badge>}
                     {item.isControlled && scope !== "Controlled" && (
                         <Badge tone="outline" icon={Eye}>
@@ -125,7 +129,14 @@ export function ResolutionsPage() {
             nowrap: true,
             render: (item) => {
                 if (item.state === "Active" && item.executedOn === null && item.dueAt) {
-                    return <DeadlineBadge dueAt={item.dueAt} />;
+                    return (
+                        <span className={layout.cluster}>
+                            <DeadlineBadge dueAt={item.dueAt} />
+                            <span className={[layout.textSm, layout.muted].join(" ")}>
+                                <WorkingDaysText days={item.workingDays} late={item.isOverdue} />
+                            </span>
+                        </span>
+                    );
                 }
 
                 return item.dueOn ? formatDay(item.dueOn) : t`Без строку`;

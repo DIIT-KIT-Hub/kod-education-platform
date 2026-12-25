@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.DocumentTypes.Persistence;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
+using ODC.Modules.Documents.Documents.Deadlines.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Resolutions.Domain;
@@ -8,6 +10,7 @@ using ODC.Modules.Documents.Substitution.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Identity;
@@ -27,6 +30,7 @@ namespace ODC.Modules.Documents.Resolutions.Services;
 /// <param name="visibility">Whether the user is a guest.</param>
 /// <param name="accessScope">Where the user's positions grant a permission.</param>
 /// <param name="catalog">The shared catalogs (whose roles open documents).</param>
+/// <param name="calendars">Reads the working days.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class ResolutionDesk(
@@ -36,6 +40,7 @@ internal sealed class ResolutionDesk(
     DocumentVisibility visibility,
     IAccessScope accessScope,
     Catalog catalog,
+    WorkCalendars calendars,
     IAuditLogger audit,
     TimeProvider timeProvider)
 {
@@ -63,6 +68,11 @@ internal sealed class ResolutionDesk(
     /// The error code of one resolution more than a document takes.
     /// </summary>
     public const string LimitErrorCode = "resolution_limit";
+
+    /// <summary>
+    /// The error code of a last day given both as a day and as a number of working days, or as no number the rules take.
+    /// </summary>
+    public const string DueErrorCode = "resolution_due";
 
     /// <summary>
     /// How many open resolutions a refusal names.
@@ -121,7 +131,10 @@ internal sealed class ResolutionDesk(
         var manages = (await accessScope.GetAdministrationScopeAsync(Permissions.Documents.Manage, cancellationToken)).Contains(reading.Document.OrganizationUnitId);
         var readable = reading.IsWhole || manages
             ? resolutions.Select(static r => r.Id).ToHashSet()
-            : tree.ReadableBy(r => r.AuthorId == me || (r.State != ResolutionState.Cancelled && r.Assignees.Any(a => a.UserId == me || a.ReportedById == me || (r.State == ResolutionState.Active && a.IsAwaited && absent.Contains(a.UserId)))));
+            : tree.ReadableBy(r => r.AuthorId == me || (r.IsIssued && r.State != ResolutionState.Cancelled && r.Assignees.Any(a => a.UserId == me || a.ReportedById == me || (r.State == ResolutionState.Active && a.IsAwaited && absent.Contains(a.UserId)))));
+
+        // One that was never signed though it had to be is its author's draft, whoever else reads the document whole.
+        readable.ExceptWith(resolutions.Where(r => !r.IsIssued && r.AuthorId != me && !manages).Select(static r => r.Id));
         return new ResolutionView(reading.Document, tree, readable, me, absent.ToHashSet(), manages, moment);
     }
 
@@ -181,26 +194,112 @@ internal sealed class ResolutionDesk(
             return refusal;
         }
 
+        var (day, wrongDay) = await FindDueAsync(draft.DueOn, draft.WorkingDays, view.Moment, cancellationToken);
+        if (wrongDay is not null)
+        {
+            return wrongDay;
+        }
+
+        var requiresSignature = await RequiresSignatureAsync(view.Document, cancellationToken);
         return await DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
-            var resolution = new Resolution(view.Document.Id, parent, view.UserId, draft.Text, draft.DueOn, draft.IsControlled, draft.People, view.Moment);
+            var resolution = new Resolution(view.Document.Id, parent, view.UserId, draft.Text, day, draft.IsControlled, draft.People, view.Moment, requiresSignature);
             db.Resolutions.Add(resolution);
-            Record(action, view.Document);
+            Record(action, resolution, view.Document);
             await db.SaveChangesAsync(cancellationToken);
             return resolution.Id;
         });
     }
 
     /// <summary>
+    /// Whether the resolutions on a document must be signed: its type says so.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether they must.</returns>
+    public Task<bool> RequiresSignatureAsync(Document document, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var type = document.DocumentTypeId;
+        return db.DocumentTypes.AsNoTracking().AnyAsync(t => t.Id == type && t.RequiresSignedResolutions, cancellationToken);
+    }
+
+    /// <summary>
+    /// Finds the last day somebody asked for: a day, or a number of working days counted from today, which itself is not
+    /// counted.
+    /// </summary>
+    /// <param name="day">The day.</param>
+    /// <param name="workingDays">The number of working days instead of it.</param>
+    /// <param name="moment">The current moment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The day, if there is one, or the refusal.</returns>
+    public async Task<(DateOnly? Day, Error? Refusal)> FindDueAsync(DateOnly? day, int? workingDays, DateTimeOffset moment, CancellationToken cancellationToken)
+    {
+        if (workingDays is not { } count)
+        {
+            return (day, null);
+        }
+
+        if (day is not null)
+        {
+            return (null, Error.Validation(Texts.T("Вкажіть строк або днем, або кількістю робочих днів, а не обома способами."), DueErrorCode));
+        }
+
+        if (count is < 1 or > Resolution.MaxWorkingDays)
+        {
+            return (null, Error.Validation(Texts.T("Кількість робочих днів має бути від 1 до {0}.", Resolution.MaxWorkingDays), DueErrorCode));
+        }
+
+        var calendar = await calendars.GetAsync(cancellationToken);
+        return (calendar.After(DeadlineRules.DayOf(moment), count), null);
+    }
+
+    /// <summary>
+    /// Refuses a signature that is not the user's to make: only the author signs, never a substitute, and gives a draft to
+    /// its people only while they could write it anew. The document must be with its participants or completed, so the
+    /// statement names the very file and title everybody reads.
+    /// </summary>
+    /// <param name="view">The resolutions of the document.</param>
+    /// <param name="resolution">The resolution.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The error, or <see langword="null"/>.</returns>
+    public async Task<Error?> CheckSignerAsync(ResolutionView view, Resolution resolution, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        ArgumentNullException.ThrowIfNull(resolution);
+        if (resolution.AuthorId != view.UserId)
+        {
+            return Error.Forbidden(Texts.T("Підписати доручення може лише його автор."));
+        }
+
+        if (!TakesResolutions(view.Document))
+        {
+            return Error.Conflict(Texts.T("Підписати доручення можна, лише коли документ надіслано, підписано або погоджено."), ClosedErrorCode);
+        }
+
+        if (resolution.State != ResolutionState.Draft)
+        {
+            return null;
+        }
+
+        var mayGive = view.Tree.Find(resolution.ParentId) is { } parent
+            ? parent.Responsible.UserId == view.UserId
+            : await MayWriteAsync(view.Document, cancellationToken);
+        return mayGive
+            ? await CheckPeopleAsync(resolution.Assignees.Select(static a => a.UserId), cancellationToken)
+            : Error.Forbidden(Texts.T("Ви більше не можете давати це доручення. Скасуйте чернетку."));
+    }
+
+    /// <summary>
     /// Changes a resolution the user was shown. One that went on meanwhile answers 409: they decided about another state.
     /// </summary>
     /// <param name="id">The resolution.</param>
-    /// <param name="revision">The revision they were shown.</param>
+    /// <param name="revision">The revision they were shown; <see langword="null"/> when the change itself checks what it is about.</param>
     /// <param name="action">The audit action.</param>
     /// <param name="change">The change: its refusal, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The outcome.</returns>
-    public async Task<Result> ChangeAsync(Guid id, int revision, string action, Func<ResolutionView, Resolution, Task<Error?>> change, CancellationToken cancellationToken)
+    public async Task<Result> ChangeAsync(Guid id, int? revision, string action, Func<ResolutionView, Resolution, Task<Error?>> change, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(change);
         if (await FindAsync(id, cancellationToken) is not (var view, var resolution))
@@ -208,11 +307,12 @@ internal sealed class ResolutionDesk(
             return NotFound();
         }
 
-        if (resolution.Revision != revision)
+        if (revision is { } shown && resolution.Revision != shown)
         {
             return Error.Concurrency();
         }
 
+        var before = resolution.Revision;
         return await DomainErrors.RunGuardedAsync(async () =>
         {
             if (await change(view, resolution) is { } refusal)
@@ -220,12 +320,12 @@ internal sealed class ResolutionDesk(
                 return refusal;
             }
 
-            if (resolution.Revision == revision)
+            if (resolution.Revision == before)
             {
                 return Result.Success();
             }
 
-            Record(action, view.Document);
+            Record(action, resolution, view.Document);
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });
@@ -279,9 +379,12 @@ internal sealed class ResolutionDesk(
     }
 
     /// <summary>
-    /// Audits a change with the document it is about, so that its history tells of it.
+    /// Audits a change with the document it is about, so that its history tells of it; of a draft the history tells nothing,
+    /// since its readers do not see it.
     /// </summary>
     /// <param name="action">The action.</param>
+    /// <param name="resolution">The resolution as it is after the change.</param>
     /// <param name="document">The document.</param>
-    private void Record(string action, Document document) => audit.Add(action, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+    private void Record(string action, Resolution resolution, Document document)
+        => audit.Add(resolution.IsIssued ? action : AuditActions.ResolutionDrafted, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
 }

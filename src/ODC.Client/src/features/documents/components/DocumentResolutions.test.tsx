@@ -15,7 +15,7 @@ import { DocumentResolutions } from "./DocumentResolutions";
  * @returns The rendered section and the requests for the list.
  */
 function renderSection(items: Schemas["ResolutionDto"][], canCreate = false) {
-    const calls = mockApi("get", "/api/v1/documents/{id}/resolutions", { items, canCreate });
+    const calls = mockApi("get", "/api/v1/documents/{id}/resolutions", { items, canCreate, requiresSignature: false });
     return { calls, ...renderPage(<DocumentResolutions documentId="doc-1" />) };
 }
 
@@ -161,6 +161,7 @@ describe("DocumentResolutions", () => {
         mockApi("get", "/api/v1/documents/{id}/resolutions", () =>
             Response.json({
                 canCreate: false,
+                requiresSignature: false,
                 items: [
                     makeResolution({
                         revision,
@@ -230,6 +231,39 @@ describe("DocumentResolutions", () => {
 
         expect(await screen.findByText("Звіт повернуто")).toBeInTheDocument();
         expect(returned[0]?.body).toEqual({ reason: "Додайте суми", revision: 3 });
+    });
+
+    it("takes a resolution off control only with a reason", async () => {
+        const changed = mockApi("put", "/api/v1/resolutions/{id}/control", 204);
+        const { user } = renderSection([makeResolution({ canChange: true, isControlled: true })]);
+
+        await user.click(await screen.findByRole("button", { name: "Зняти з контролю" }));
+        const dialog = within(await screen.findByRole("dialog"));
+        await user.click(dialog.getByRole("button", { name: "Зняти з контролю" }));
+        expect(await dialog.findByText("Вкажіть, чому контроль більше не потрібен.")).toBeInTheDocument();
+        expect(changed).toHaveLength(0);
+        await user.type(dialog.getByRole("textbox", { name: /Причина/ }), "Питання вирішено");
+        await user.click(dialog.getByRole("button", { name: "Зняти з контролю" }));
+
+        expect(await screen.findByText("Доручення знято з контролю")).toBeInTheDocument();
+        expect(changed[0]?.body).toEqual({ isControlled: false, reason: "Питання вирішено", revision: 3 });
+    });
+
+    it("moves the last day by working days and shows the day they end on", async () => {
+        mockApi("get", "/api/v1/resolutions/due-day", { day: "2027-01-12" });
+        const moved = mockApi("put", "/api/v1/resolutions/{id}/due", 204);
+        const { user } = renderSection([makeResolution({ canChange: true })]);
+
+        await user.click(await screen.findByRole("button", { name: "Встановити строк" }));
+        const dialog = within(await screen.findByRole("dialog"));
+        await user.click(dialog.getByRole("radio", { name: "Робочі дні" }));
+        await user.type(dialog.getByRole("textbox", { name: /Кількість робочих днів/ }), "3");
+        expect(await dialog.findByText("Останній день: 12.01.2027.")).toBeInTheDocument();
+        await user.type(dialog.getByRole("textbox", { name: /Причина/ }), "Чекаємо на лист");
+        await user.click(dialog.getByRole("button", { name: "Зберегти строк" }));
+
+        expect(await screen.findByText("Строк доручення змінено")).toBeInTheDocument();
+        expect(moved[0]?.body).toEqual({ day: null, workingDays: 3, reason: "Чекаємо на лист", revision: 3 });
     });
 
     it("takes a resolution under control and cancels it", async () => {

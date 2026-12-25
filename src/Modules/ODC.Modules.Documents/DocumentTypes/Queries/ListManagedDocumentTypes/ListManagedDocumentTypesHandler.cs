@@ -46,6 +46,7 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
                 t.IsContract,
                 t.LetterheadId,
                 t.LetterheadRequisites,
+                t.RequiresSignedResolutions,
                 Count = documents.Count(d => d.DocumentTypeId == t.Id),
                 WasSent = sent.Any(v => v.DocumentTypeId == t.Id),
                 HasTemplates = templates.Any(x => x.DocumentTypeId == t.Id),
@@ -68,6 +69,7 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
             t.NumberedAt,
             t.JournalId,
             t.IsContract,
-            DocumentTypeLetterheadDto.Of(t.LetterheadId, t.LetterheadRequisites)));
+            DocumentTypeLetterheadDto.Of(t.LetterheadId, t.LetterheadRequisites),
+            t.RequiresSignedResolutions));
     }
 }

@@ -1,0 +1,22 @@
+{
+  "Причина зняття з контролю": "Reason for taking it off control",
+  "Вкажіть новий строк.": "Enter the new due date.",
+  "Кількість робочих днів": "Number of working days",
+  "Файл документа змінився, відколи Ви відкрили доручення. Підпишіть ще раз.": "The document's file has changed since you opened the assignment. Sign again.",
+  "Заява до доручення": "Statement of the assignment",
+  "Це доручення вже підписано.": "This assignment is already signed.",
+  "Доручення ще не підписано.": "The assignment is not signed yet.",
+  "Робочих днів до строку": "Working days left",
+  "Робочих днів прострочення": "Working days overdue",
+  "Підпис автора": "Author's signature",
+  "resolution|Чекає на підпис": "Awaiting signature",
+  "resolution|Без підпису": "Not signed",
+  "resolution|Змінено після підпису": "Changed after signing",
+  "resolution|Підписано": "Signed",
+  "Вкажіть строк або днем, або кількістю робочих днів, а не обома способами.": "Set the due date either as a day or as a number of working days, not both.",
+  "Кількість робочих днів має бути від 1 до {0}.": "The number of working days must be from 1 to {0}.",
+  "Підписати доручення може лише його автор.": "Only the author of an assignment may sign it.",
+  "Підписати доручення можна, лише коли документ надіслано, підписано або погоджено.": "An assignment may be signed only while the document is sent, signed or approved.",
+  "Ви більше не можете давати це доручення. Скасуйте чернетку.": "You may no longer give this assignment. Cancel the draft.",
+  "Заява до доручення недійсна або застаріла. Підпишіть ще раз.": "The statement of the assignment is invalid or out of date. Sign again."
+}

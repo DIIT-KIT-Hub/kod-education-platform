@@ -152,8 +152,8 @@ public sealed class ResolutionWorkTests(PostgresDatabase database) : ResolutionT
         // Two changes at the same moment: the row's own version refuses the second.
         await using var first = World.OpenContext();
         await using var second = World.OpenContext();
-        (await first.Resolutions.SingleAsync(r => r.Id == id, Token)).SetControl(false);
-        (await second.Resolutions.SingleAsync(r => r.Id == id, Token)).SetControl(false);
+        (await first.Resolutions.SingleAsync(r => r.Id == id, Token)).SetControl(false, "Причина", Head.Id, World.Clock.Now);
+        (await second.Resolutions.SingleAsync(r => r.Id == id, Token)).SetControl(false, "Причина", Head.Id, World.Clock.Now);
         await first.SaveChangesAsync(Token);
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync(Token));
     }
@@ -174,7 +174,7 @@ public sealed class ResolutionWorkTests(PostgresDatabase database) : ResolutionT
         Assert.Empty((await SectionAsync(World.SignerA, document)).Items);
         Assert.Equal(ErrorType.NotFound, (await Member(World.SignerA).SendAsync(new CancelResolutionCommand(id, null, revision))).Failure());
 
-        Assert.True((await Member(World.RegistrarA).SendAsync(new ChangeControlCommand(id, false, revision))).IsSuccess);
+        Assert.True((await Member(World.RegistrarA).SendAsync(new ChangeControlCommand(id, false, revision, "Причина"))).IsSuccess);
         Assert.Equal(ErrorType.Forbidden, (await AcceptAsync(World.RegistrarA, id, World.ReaderA)).Failure());
     }
 

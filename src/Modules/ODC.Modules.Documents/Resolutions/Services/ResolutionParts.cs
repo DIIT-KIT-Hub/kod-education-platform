@@ -15,7 +15,7 @@ namespace ODC.Modules.Documents.Resolutions.Services;
 internal static class ResolutionParts
 {
     /// <summary>
-    /// The parts of a person in the resolutions that were not called off.
+    /// The parts of a person in the resolutions that were given and not called off.
     /// </summary>
     /// <param name="db">The organization's database.</param>
     /// <param name="userId">The person, who works here.</param>
@@ -26,7 +26,7 @@ internal static class ResolutionParts
         ArgumentNullException.ThrowIfNull(db);
         var awaited = AwaitedFrom(db, userId, day).Select(static a => a.Id);
         return db.ResolutionAssignees.AsNoTracking()
-            .Where(static a => a.Resolution!.State != ResolutionState.Cancelled)
+            .Where(static a => a.Resolution!.State != ResolutionState.Cancelled && a.Resolution.State != ResolutionState.Draft)
             .Where(a => a.UserId == userId || a.ReportedById == userId || awaited.Contains(a.Id));
     }
 

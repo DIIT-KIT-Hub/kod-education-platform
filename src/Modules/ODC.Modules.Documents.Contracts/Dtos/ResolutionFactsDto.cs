@@ -16,6 +16,7 @@ namespace ODC.Modules.Documents.Contracts.Dtos;
 /// <param name="People">Everybody it names.</param>
 /// <param name="ResponsibleId">Who answers for it.</param>
 /// <param name="Substitutes">Who stands in today for the people it waits for.</param>
+/// <param name="WorkingDays">The working days left to the last day, or those it is overdue by.</param>
 public sealed record ResolutionFactsDto(
     Guid DocumentId,
     string? RegistrationNumber,
@@ -29,4 +30,5 @@ public sealed record ResolutionFactsDto(
     IReadOnlyList<Guid> Reported,
     IReadOnlyList<Guid> People,
     Guid ResponsibleId,
-    IReadOnlyList<DocumentSubstituteDto> Substitutes);
+    IReadOnlyList<DocumentSubstituteDto> Substitutes,
+    int? WorkingDays);

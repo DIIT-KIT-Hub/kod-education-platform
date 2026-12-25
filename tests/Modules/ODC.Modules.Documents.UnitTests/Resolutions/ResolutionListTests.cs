@@ -1,9 +1,18 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Appeals.Domain;
+using ODC.Modules.Documents.Appeals.Persistence;
 using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
+using ODC.Modules.Documents.Resolutions.Commands.ChangeControl;
+using ODC.Modules.Documents.Resolutions.Commands.CreateResolution;
+using ODC.Modules.Documents.Resolutions.Commands.MoveResolutionDue;
 using ODC.Modules.Documents.Resolutions.Dtos;
 using ODC.Modules.Documents.Resolutions.Queries.ExportResolutions;
 using ODC.Modules.Documents.Resolutions.Queries.GetControlBoard;
+using ODC.Modules.Documents.Resolutions.Queries.GetResolutionDueDay;
+using ODC.Modules.Documents.Resolutions.Queries.ListControlRemovals;
 using ODC.Modules.Documents.Resolutions.Queries.ListResolutions;
+using ODC.Modules.Documents.Resolutions.Services;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -57,6 +66,53 @@ public sealed class ResolutionListTests(PostgresDatabase database) : ResolutionT
 
         Assert.Equal(ErrorType.Validation, (await Member(Head).SendAsync(new GetControlBoardQuery(31))).Failure());
         Assert.Equal(ErrorType.Forbidden, (await Member(World.ReaderA).SendAsync(new GetControlBoardQuery(30))).Failure());
+    }
+
+    [Fact]
+    public async Task The_board_tells_what_was_not_executed_and_what_was_taken_off_control()
+    {
+        var (late, soon, _) = await PrepareAsync();
+        var before = (await Member(Head).SendAsync(new GetControlBoardQuery(30))).Ok();
+        Assert.Equal((1, 0), (before.NotExecuted, before.TakenOff));
+        Assert.Equal(1, before.People.Single(p => p.Person.Id == World.ReaderA.Id).NotExecuted);
+        Assert.Equal(1, Assert.Single(before.Units).NotExecuted);
+
+        Assert.Equal(ErrorType.Validation, (await Member(Head).SendAsync(new ChangeControlCommand(soon, false, await RevisionAsync(soon)))).Failure());
+        Assert.True((await Member(Head).SendAsync(new ChangeControlCommand(late, false, await RevisionAsync(late), "Питання вирішено"))).IsSuccess);
+
+        var after = (await Member(Head).SendAsync(new GetControlBoardQuery(30))).Ok();
+        Assert.Equal((0, 1), (after.NotExecuted, after.TakenOff));
+        var removal = Assert.Single((await Member(Head).SendAsync(new ListControlRemovalsQuery { Days = 30 })).Ok().Items);
+        Assert.Equal((late, Head.Id, "Питання вирішено", World.Clock.Now), (removal.Resolution.Id, removal.By.Id, removal.Reason, removal.RemovedAt));
+        Assert.Equal(ErrorType.Validation, (await Member(Head).SendAsync(new ListControlRemovalsQuery { Days = 31 })).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await Member(World.ReaderA).SendAsync(new ListControlRemovalsQuery { Days = 30 })).Failure());
+    }
+
+    [Fact]
+    public async Task A_number_of_working_days_gives_the_day_by_the_calendar_of_the_organization()
+    {
+        await using (var db = World.OpenContext())
+        {
+            db.NonWorkingDays.Add(new NonWorkingDay(Today.AddDays(2), "Свято"));
+            await db.SaveChangesAsync(Token);
+        }
+
+        // Wednesday and three working days: the Thursday, then past the holiday and the weekend the Monday and the Tuesday.
+        Assert.Equal(new DateOnly(2026, 10, 27), (await Member(Head).SendAsync(new GetResolutionDueDayQuery(3))).Ok().Day);
+        Assert.Equal(ErrorType.Validation, (await Member(Head).SendAsync(new GetResolutionDueDayQuery(0))).Failure());
+
+        var document = await RegisterAsync(submit: true, World.SignerA);
+        var id = (await Member(Head).SendAsync(new CreateResolutionCommand(document, new ResolutionDraft("Підготувати відповідь", null, false, [Leads(World.ReaderA)], 3)))).Ok();
+        var row = Assert.Single((await SectionAsync(Head, document)).Items);
+        Assert.Equal(((DateOnly?)new DateOnly(2026, 10, 27), (int?)3), (row.DueOn, row.WorkingDays));
+
+        Assert.True((await Member(Head).SendAsync(new MoveResolutionDueCommand(id, null, "Чекаємо на лист", await RevisionAsync(id), 4))).IsSuccess);
+        var moved = Assert.Single((await SectionAsync(Head, document)).Items);
+        Assert.Equal(((DateOnly?)new DateOnly(2026, 10, 28), (int?)4), (moved.DueOn, moved.WorkingDays));
+        Assert.Equal((DateOnly?)new DateOnly(2026, 10, 27), Assert.Single(moved.DueChanges).PreviousDueOn);
+
+        var both = await Member(Head).SendAsync(new MoveResolutionDueCommand(id, Today.AddDays(9), "Причина", await RevisionAsync(id), 4));
+        Assert.Equal("resolution_due", both.Error?.Code);
     }
 
     [Fact]

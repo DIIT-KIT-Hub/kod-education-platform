@@ -66,6 +66,11 @@ public sealed class ResolutionReminderTests(PostgresDatabase database) : Resolut
         At(23, 9);
         await DeliverAsync(await RemindAsync());
         Assert.Equal([(World.ReaderA.Id, NotificationKind.ResolutionDueSoon)], await UnreadAsync());
+        await using (var db = World.OpenContext())
+        {
+            // The last day is a Saturday: no working day is left after this Friday.
+            Assert.Equal("2026-10-24;0", await db.Set<Notification>().Where(static n => n.Kind == NotificationKind.ResolutionDueSoon).Select(static n => n.Code).SingleAsync(Token));
+        }
 
         At(25, 9);
         var overdue = await RemindAsync();

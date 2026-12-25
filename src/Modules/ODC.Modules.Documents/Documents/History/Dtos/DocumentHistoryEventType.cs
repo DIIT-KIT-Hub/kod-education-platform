@@ -99,6 +99,9 @@ public enum DocumentHistoryEventType
     /// stage, the note tells why).</summary>
     StageSkipped = 40,
 
+    /// <summary>A resolution on it was signed by its author.</summary>
+    ResolutionSigned = 50,
+
     /// <summary>Its parties were asked to annul it: they have the act.</summary>
     AnnulmentStarted = 60,
 

@@ -6,14 +6,16 @@ using ODC.Modules.Documents.Resolutions.Domain;
 namespace ODC.Modules.Documents.Resolutions.Persistence;
 
 /// <summary>
-/// Maps the resolutions with their people, the documents their reports name, the changes of their last days and the marks
-/// of the reminders.
+/// Maps the resolutions with their people, the documents their reports name, the changes of their last days and of their
+/// control, the signatures of their authors and the marks of the reminders.
 /// </summary>
 internal sealed class ResolutionConfiguration :
     IEntityTypeConfiguration<Resolution>,
     IEntityTypeConfiguration<ResolutionAssignee>,
     IEntityTypeConfiguration<ResolutionAnswer>,
     IEntityTypeConfiguration<ResolutionDueChange>,
+    IEntityTypeConfiguration<ResolutionControlChange>,
+    IEntityTypeConfiguration<ResolutionSignature>,
     IEntityTypeConfiguration<ResolutionNotice>
 {
     /// <inheritdoc />
@@ -22,7 +24,9 @@ internal sealed class ResolutionConfiguration :
         builder.ToTable("resolutions", static table =>
         {
             table.HasCheckConstraint("ck_resolutions_depth", "depth BETWEEN 1 AND 5 AND (depth = 1) = (parent_id IS NULL)");
-            table.HasCheckConstraint("ck_resolutions_closed", "(state = 'Active') = (closed_at IS NULL)");
+            table.HasCheckConstraint("ck_resolutions_closed", "(state IN ('Active', 'Draft')) = (closed_at IS NULL)");
+            table.HasCheckConstraint("ck_resolutions_draft", "state <> 'Draft' OR (requires_signature AND signed_wording IS NULL)");
+            table.HasCheckConstraint("ck_resolutions_signed_wording", "signed_wording IS NULL OR signed_wording BETWEEN 0 AND wording");
         });
         builder.Property(static r => r.Text).HasMaxLength(Resolution.TextMaxLength);
         builder.Property(static r => r.CancelReason).HasMaxLength(Resolution.ReasonMaxLength);
@@ -123,6 +127,43 @@ internal sealed class ResolutionConfiguration :
             .WithMany()
             .HasForeignKey(static c => c.UserId)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<ResolutionControlChange> builder)
+    {
+        builder.ToTable("resolution_control_changes", static table => table.HasCheckConstraint("ck_resolution_control_changes_reason", "is_controlled OR reason IS NOT NULL"));
+        builder.Property(static c => c.Reason).HasMaxLength(ResolutionControlChange.ReasonMaxLength);
+        builder.HasIndex(static c => new { c.ResolutionId, c.ChangedAt });
+
+        // What was taken off control in a period.
+        builder.HasIndex(static c => c.ChangedAt).HasFilter("NOT is_controlled");
+
+        builder.HasOne<Resolution>()
+            .WithMany()
+            .HasForeignKey(static c => c.ResolutionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(static c => c.User)
+            .WithMany()
+            .HasForeignKey(static c => c.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<ResolutionSignature> builder)
+    {
+        builder.ToTable("resolution_signatures");
+        builder.Property(static s => s.CertificateIssuer).HasMaxLength(ResolutionSignature.IssuerMaxLength);
+        builder.Property(static s => s.CertificateSerialNumber).HasMaxLength(ResolutionSignature.SerialNumberMaxLength);
+
+        // One wording is signed once, whatever two servers do at a time.
+        builder.HasIndex(static s => new { s.ResolutionId, s.Wording }).IsUnique();
+
+        builder.HasOne<Resolution>()
+            .WithMany()
+            .HasForeignKey(static s => s.ResolutionId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 
     /// <inheritdoc />
