@@ -243,7 +243,13 @@ internal sealed class StartAnnulmentHandler(
                         if (again)
                         {
                             Forget();
-                            await desk.AdmitSignersAsync(build(NumberTemplates.Counter), ct);
+                            var next = build(NumberTemplates.Counter);
+                            if (await FindSavedAsync(next, ct) is { } saved)
+                            {
+                                return saved;
+                            }
+
+                            await desk.AdmitSignersAsync(next, ct);
                         }
 
                         again = true;
@@ -260,6 +266,22 @@ internal sealed class StartAnnulmentHandler(
                 Forget();
             }
         }
+    }
+
+    /// <summary>
+    /// Finds the act an attempt before saved although its answer was lost with the connection: its file is this request's own.
+    /// </summary>
+    /// <param name="act">The act as it would be made again.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The saved act, or <see langword="null"/>.</returns>
+    private Task<Guid?> FindSavedAsync(Document act, CancellationToken cancellationToken)
+    {
+        var originalId = act.AnnulsDocumentId;
+        var key = act.File.StorageKey;
+        return db.Documents.AsNoTracking()
+            .Where(d => d.AnnulsDocumentId == originalId && d.File.StorageKey == key)
+            .Select(static d => (Guid?)d.Id)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     /// <summary>

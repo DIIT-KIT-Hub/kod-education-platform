@@ -69,10 +69,11 @@ internal sealed class DocumentConfiguration :
                 "ck_documents_annulled",
                 "(status = 'Annulled' OR (status = 'Archived' AND archived_from IS NOT DISTINCT FROM 'Annulled')) = (annulled_at IS NOT NULL)");
 
-            // An act names the document it annuls and the reason; it is no annex, has none and is annulled by nothing.
+            // An act names the document it annuls, until that one is destroyed, and the reason; it is no annex, has none and is
+            // annulled by nothing.
             table.HasCheckConstraint(
                 "ck_documents_annulment_act",
-                "(annuls_document_id IS NULL) = (annulment_grounds IS NULL) AND (annuls_document_id IS NULL OR (annulment_act_id IS NULL AND annulled_at IS NULL AND package_id IS NULL AND annex_count = 0))");
+                "(annuls_document_id IS NULL OR annulment_grounds IS NOT NULL) AND (annulment_grounds IS NULL OR (annulment_act_id IS NULL AND annulled_at IS NULL AND package_id IS NULL AND annex_count = 0))");
         });
         builder.Metadata.Model.AddSequence(NumberSequence);
         builder.Property(static d => d.RegistrationNumber).HasMaxLength(Document.RegistrationNumberMaxLength);
@@ -148,14 +149,18 @@ internal sealed class DocumentConfiguration :
             .HasForeignKey(static d => d.FiledById)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // The act that annuls the document. A destroyed act leaves the document annulled; the document an act was about has no
-        // foreign key, since the act stays one when that document is destroyed.
+        // The act that annuls the document, and the document an act is about. A destroyed act leaves the document annulled; an
+        // act whose document was destroyed stays one (its reason tells so) and goes to the archive by itself from then on.
         builder.Property(static d => d.AnnulmentGrounds).HasMaxLength(Document.AnnulmentGroundsMaxLength);
         builder.HasIndex(static d => d.AnnulmentActId).IsUnique().HasDatabaseName(AnnulmentIndex);
         builder.HasIndex(static d => d.AnnulsDocumentId);
         builder.HasOne<Document>()
             .WithMany()
             .HasForeignKey(static d => d.AnnulmentActId)
+            .OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<Document>()
+            .WithMany()
+            .HasForeignKey(static d => d.AnnulsDocumentId)
             .OnDelete(DeleteBehavior.SetNull);
 
         // The documents finished within a period (the overview).

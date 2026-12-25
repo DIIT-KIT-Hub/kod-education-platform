@@ -98,5 +98,5 @@ public enum NotificationKind
     ResolutionDueMoved = 29,
 
     /// <summary>A document of the user, or one they took part in, was annulled by agreement of its parties.</summary>
-    DocumentAnnulled = 30,
+    DocumentAnnulled = 60,
 }

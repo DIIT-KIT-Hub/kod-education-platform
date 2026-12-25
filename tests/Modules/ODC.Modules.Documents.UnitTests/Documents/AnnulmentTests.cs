@@ -13,6 +13,7 @@ using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Documents.Comments.Commands.AddDocumentComment;
 using ODC.Modules.Documents.Documents.Comments.Services;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.History.Dtos;
 using ODC.Modules.Documents.Documents.History.Queries.GetDocumentHistory;
 using ODC.Modules.Documents.Documents.Links.Commands.AddDocumentLink;
@@ -60,7 +61,7 @@ public sealed class AnnulmentTests(PostgresDatabase database) : DocumentCardTest
 
         var pending = await CardAsync(World.SignerA, id);
         Assert.Equal(DocumentStatus.Signed, pending.Status);
-        Assert.Equal((null, act, Reason, 1, 2), (pending.Annulment?.AnnulledAt, pending.Annulment?.ActId, pending.Annulment?.Reason, pending.Annulment?.Agreed, pending.Annulment?.Parties));
+        Assert.Equal(((DateTimeOffset?)null, act, Reason, 1, 2), (pending.Annulment?.AnnulledAt, pending.Annulment?.ActId, pending.Annulment?.Reason, pending.Annulment?.Agreed, pending.Annulment?.Parties));
         Assert.False((await CardAsync(World.AuthorA, id)).Actions.CanAnnul);
 
         Pass(TimeSpan.FromHours(1));
@@ -223,7 +224,7 @@ public sealed class AnnulmentTests(PostgresDatabase database) : DocumentCardTest
         var id = await SignedAsync();
         var code = (await Member(World.AuthorA).SendAsync(new CreateVerificationCodeCommand(id))).Ok();
         var act = (await StartAsync(World.AuthorA, id)).Ok();
-        Assert.Equal((VerifiedDocumentState.Signed, null), StateOf(await FindAsync(code.Code!)));
+        Assert.Equal((VerifiedDocumentState.Signed, (DateTimeOffset?)null), StateOf(await FindAsync(code.Code!)));
         await AgreeAsync(World.SignerA, act);
         await AgreeAsync(World.SignerA2, act);
 
@@ -234,7 +235,7 @@ public sealed class AnnulmentTests(PostgresDatabase database) : DocumentCardTest
         // Anybody with the code learns that it is annulled and since when, never why.
         var facts = await FindAsync(code.Code!);
         Assert.Equal((VerifiedDocumentState.Annulled, (DateTimeOffset?)World.Clock.Now), StateOf(facts));
-        Assert.DoesNotContain(Reason, System.Text.Json.JsonSerializer.Serialize(facts), StringComparison.Ordinal);
+        Assert.DoesNotContain(Reason, facts!.ToString(), StringComparison.Ordinal);
 
         var protocol = (await Member(World.SignerA).SendAsync(new GetDocumentVerificationQuery(id))).Ok();
         Assert.Equal((World.Clock.Now, 2), (protocol.AnnulledAt, protocol.Signatures.Count));
@@ -307,13 +308,14 @@ public sealed class AnnulmentTests(PostgresDatabase database) : DocumentCardTest
     }
 
     /// <summary>
-    /// Signs a document of the two usual signers.
+    /// Signs a document of the two usual signers, one a minute after the other.
     /// </summary>
     /// <param name="id">The document.</param>
     /// <returns>A task that completes when both signed.</returns>
     private async Task SignAllAsync(Guid id)
     {
         await AgreeAsync(World.SignerA, id);
+        Pass(TimeSpan.FromMinutes(1));
         await AgreeAsync(World.SignerA2, id);
     }
 
@@ -383,7 +385,7 @@ public sealed class AnnulmentTests(PostgresDatabase database) : DocumentCardTest
     /// <param name="user">The reader.</param>
     /// <param name="id">The document.</param>
     /// <returns>The card.</returns>
-    private async Task<ODC.Modules.Documents.Documents.Dtos.DocumentDetailsDto> CardAsync(User user, Guid id)
+    private async Task<DocumentDetailsDto> CardAsync(User user, Guid id)
         => (await Member(user).SendAsync(new GetDocumentQuery(id))).Ok();
 
     /// <summary>

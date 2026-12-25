@@ -30,8 +30,8 @@ public sealed partial class Document
     public DateTimeOffset? AnnulledAt { get; private set; }
 
     /// <summary>
-    /// Gets the document this one is an act of annulment of. It outlives that document, so nothing in the database holds the
-    /// two together.
+    /// Gets the document this one is an act of annulment of; <see langword="null"/> once that document was destroyed with its
+    /// case: the act stays one (<see cref="IsAnnulmentAct"/>) and goes to the archive by itself from then on.
     /// </summary>
     public Guid? AnnulsDocumentId { get; private set; }
 
@@ -44,7 +44,7 @@ public sealed partial class Document
     /// <summary>
     /// Gets a value indicating whether the document is an act of annulment: it goes along its route once, as it was made.
     /// </summary>
-    public bool IsAnnulmentAct => AnnulsDocumentId is not null;
+    public bool IsAnnulmentAct => AnnulmentGrounds is not null;
 
     /// <summary>
     /// Gets a value indicating whether the parties are deciding on an act that annuls the document. It is in force until the

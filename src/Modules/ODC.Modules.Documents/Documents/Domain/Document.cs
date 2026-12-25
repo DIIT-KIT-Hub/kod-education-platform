@@ -278,9 +278,9 @@ public sealed partial class Document : AuditableEntity
     /// <summary>
     /// Gets a value indicating whether the document may be archived: signed, approved, rejected, annulled, or a draft that keeps
     /// annulled signatures or stands in a journal (it can no longer be deleted). One whose parties are deciding on its annulment
-    /// waits for them, and an act of annulment goes to the archive only with the document it is about.
+    /// waits for them, and an act of annulment goes to the archive only with the document it is about, while that one exists.
     /// </summary>
-    public bool CanBeArchived => !IsBeingAnnulled && !IsAnnulmentAct
+    public bool CanBeArchived => !IsBeingAnnulled && AnnulsDocumentId is null
         && (Status is DocumentStatus.Signed or DocumentStatus.Approved or DocumentStatus.Rejected or DocumentStatus.Annulled
             || (Status == DocumentStatus.Draft && (_annulled.Count > 0 || IsRegistered)));
 
@@ -944,7 +944,7 @@ public sealed partial class Document : AuditableEntity
     /// </summary>
     public void Archive()
     {
-        if (IsAnnulmentAct)
+        if (AnnulsDocumentId is not null)
         {
             throw new DomainException(Texts.T("Акт про анулювання архівують лише разом із документом, якого він стосується."));
         }

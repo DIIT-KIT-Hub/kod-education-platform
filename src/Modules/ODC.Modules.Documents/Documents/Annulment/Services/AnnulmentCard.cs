@@ -66,20 +66,24 @@ internal sealed class AnnulmentCard(OrganizationDbContext db, DocumentService de
     public async Task<AnnulledByActDto?> FindOriginalAsync(Document document, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
-        if (document.AnnulsDocumentId is not { } originalId)
+        if (!document.IsAnnulmentAct)
         {
             return null;
+        }
+
+        if (document.AnnulsDocumentId is not { } originalId)
+        {
+            // The document was destroyed with its case; the act itself tells whether its parties agreed.
+            return new AnnulledByActDto(null, null, (document.ArchivedFrom ?? document.Status) is DocumentStatus.Signed or DocumentStatus.Approved);
         }
 
         var original = await db.Documents.AsNoTracking()
             .Where(d => d.Id == originalId)
             .Select(static d => new { d.RegistrationNumber, d.AnnulmentActId, d.AnnulledAt })
-            .FirstOrDefaultAsync(cancellationToken);
-        return original is null
-            ? new AnnulledByActDto(null, null, document.Status is DocumentStatus.Signed or DocumentStatus.Approved)
-            : new AnnulledByActDto(
-                await desk.IsVisibleAsync(originalId, cancellationToken) ? originalId : null,
-                original.RegistrationNumber,
-                original.AnnulledAt is not null && original.AnnulmentActId == document.Id);
+            .FirstAsync(cancellationToken);
+        return new AnnulledByActDto(
+            await desk.IsVisibleAsync(originalId, cancellationToken) ? originalId : null,
+            original.RegistrationNumber,
+            original.AnnulledAt is not null && original.AnnulmentActId == document.Id);
     }
 }

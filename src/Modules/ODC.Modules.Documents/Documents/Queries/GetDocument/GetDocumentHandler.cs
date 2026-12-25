@@ -373,7 +373,7 @@ internal sealed class GetDocumentHandler(
             CanApprove: approving is not null,
             CanAcknowledge: reading is not null,
             CanArchive: canManage && whole.CanBeArchived,
-            CanRestore: canManage && document.Status == DocumentStatus.Archived && !document.IsAnnulmentAct,
+            CanRestore: canManage && document.Status == DocumentStatus.Archived && document.AnnulsDocumentId is null,
             CanDelete: canManage && whole.CanBeDeleted,
             CanMoveDeadline: canManage && whole.CurrentStage is not null,
             CanAnnul: canManage && !visibility.IsGuest && currentUser.Has(Permissions.Documents.Create) && document.MayBeAnnulled);

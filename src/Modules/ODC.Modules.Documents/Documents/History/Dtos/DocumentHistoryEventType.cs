@@ -87,11 +87,11 @@ public enum DocumentHistoryEventType
     Registered = 26,
 
     /// <summary>Its parties were asked to annul it: they have the act.</summary>
-    AnnulmentStarted = 27,
+    AnnulmentStarted = 60,
 
     /// <summary>A party refused to annul it, or the act was withdrawn: it stays in force.</summary>
-    AnnulmentDeclined = 28,
+    AnnulmentDeclined = 61,
 
     /// <summary>Its parties agreed: it is annulled.</summary>
-    Annulled = 29,
+    Annulled = 62,
 }

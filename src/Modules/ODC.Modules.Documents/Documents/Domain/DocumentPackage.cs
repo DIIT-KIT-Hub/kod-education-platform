@@ -150,7 +150,7 @@ public sealed class DocumentPackage
     /// </summary>
     public void Restore()
     {
-        if (Main.IsAnnulmentAct)
+        if (Main.AnnulsDocumentId is not null)
         {
             throw new DomainException(Texts.T("Акт про анулювання повертають з архіву лише разом із документом, якого він стосується."));
         }
