@@ -70,9 +70,27 @@ export function Content() {
                 </tr>
             </Table>
             <p>
-                The dates of the signatures are estimates. The cabinet doesn't renew time-stamps yet. If a file is damaged, tell the server
-                administrator: they may have a backup.
+                The dates of the signatures are estimates: the cabinet neither changes nor renews the signatures themselves. If a file is
+                damaged, tell the server administrator: they may have a backup.
             </p>
+
+            <h2>Verify the evidence of preservation</h2>
+            <p>
+                If the server administrator turned time-stamps on, the cabinet creates evidence for every closed case by itself. It proves
+                that the files of the case existed and haven't changed since the first time-stamp. The cabinet renews the evidence in
+                advance, while the certificate of the time-stamping service is in force.
+            </p>
+            <Steps>
+                <li>Open a closed case and find the “Evidence of preservation” section.</li>
+                <li>
+                    Click <Ui>Verify the evidence</Ui>. The cabinet reads every file of the case, so a large case takes longer.
+                </li>
+            </Steps>
+            <Note>
+                The evidence doesn't extend the validity of the signatures, nor does it make an invalid signature valid. It doesn't cover
+                annulled signatures. The archive package holds the evidence record in the RFC 4998 format and explains how to verify it
+                without the cabinet.
+            </Note>
             <p>
                 When the retention period is over, draw up an <Ref to="documents-destruction">act of destruction</Ref>.
             </p>
