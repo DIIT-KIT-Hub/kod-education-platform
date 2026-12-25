@@ -10,10 +10,12 @@ import {
     CircleCheck,
     Eraser,
     Eye,
+    FileCheck2,
     FilePlus,
     FileUp,
     Pencil,
     Route,
+    ScrollText,
     Send,
     Signature,
     ThumbsUp,
@@ -57,6 +59,8 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     Acknowledged: { title: msg({ message: "Ознайомлено", context: "document-history" }), icon: Eye },
     DeadlineMoved: { title: msg({ message: "Строк змінено", context: "document-history" }), icon: CalendarClock },
     Reassigned: { title: msg({ message: "Учасника замінено", context: "document-history" }), icon: UserCog },
+    ContractTermsChanged: { title: msg({ message: "Умови договору змінено", context: "document-history" }), icon: ScrollText },
+    ContractClosed: { title: msg({ message: "Договір завершено або розірвано", context: "document-history" }), icon: FileCheck2 },
 };
 
 /**

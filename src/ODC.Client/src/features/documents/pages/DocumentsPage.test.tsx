@@ -65,6 +65,7 @@ function awaiting(organizationCode: string, awaitingMyDecision: number): Schemas
         myInSigning: 0,
         signedThisMonth: 0,
         filesSignedThisMonth: 0,
+        expiringContracts: 0,
     };
 }
 
@@ -87,6 +88,7 @@ function renderList(
         myInSigning: 0,
         signedThisMonth: 0,
         filesSignedThisMonth: 0,
+        expiringContracts: 0,
         awaiting: [],
         latestNews: [],
         organizations: options.organizations ?? [awaiting("ORG", 1)],

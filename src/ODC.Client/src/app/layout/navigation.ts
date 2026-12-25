@@ -13,6 +13,7 @@ import {
     MessageCircle,
     Network,
     Newspaper,
+    ScrollText,
     Shield,
     Signature,
     User,
@@ -106,6 +107,7 @@ const groups: readonly NavigationGroup[] = [
                 permissions: [Permissions.documentsManage],
                 tabBar: false,
             },
+            { to: "/contracts", text: msg`Договори`, icon: ScrollText, permissions: [Permissions.documentsView], tabBar: false },
             {
                 to: "/counterparties",
                 text: msg`Контрагенти`,

@@ -31,6 +31,7 @@ describe("navigationFor", () => {
         expect(menuOf(Permissions.documentsView, Permissions.chatsUse, Permissions.structureView)).toEqual([
             "/",
             "/documents",
+            "/contracts",
             "/chats",
             "/news",
             "/requests",

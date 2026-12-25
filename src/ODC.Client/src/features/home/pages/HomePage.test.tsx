@@ -63,6 +63,7 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
                 viewCount: 0,
             },
         ],
+        expiringContracts: 0,
         organizations: [makeFigures({ awaitingMyDecision: 2, myDrafts: 1, myInSigning: 3, signedThisMonth: 12, filesSignedThisMonth: 4 })],
         ...overrides,
     };
@@ -82,6 +83,7 @@ function makeFigures(overrides: Partial<Schemas["DashboardOrganizationDto"]> = {
         myInSigning: 0,
         signedThisMonth: 0,
         filesSignedThisMonth: 0,
+        expiringContracts: 0,
         ...overrides,
     };
 }
@@ -134,6 +136,29 @@ describe("HomePage", () => {
         renderPage(<HomePage />, { path: "/", user: makeUser({ fullName: "Адміністратор Системний" }) });
 
         expect(screen.getByRole("heading", { level: 1, name: /^Доб\S+ \S+!$/ })).toBeInTheDocument();
+    });
+
+    it("shows the contracts that end soon to whoever is responsible for them", async () => {
+        mockApi(
+            "get",
+            "/api/v1/dashboard",
+            makeSummary({ expiringContracts: 2, organizations: [makeFigures({ organizationCode: "FUND", expiringContracts: 2 })] }),
+        );
+        renderPage(<HomePage />, { path: "/", user: makeUser({ id: "user-7" }) });
+
+        const stats = within(await screen.findByRole("region", { name: "Показники" }));
+        expect(stats.getByRole("link", { name: /2\s*Договори, що спливають/ })).toHaveAttribute(
+            "href",
+            "/o/FUND/contracts?state=Expiring&responsible=user-7",
+        );
+    });
+
+    it("shows no figure of contracts when none ends soon", async () => {
+        mockApi("get", "/api/v1/dashboard", makeSummary());
+        renderPage(<HomePage />, { path: "/" });
+
+        const stats = within(await screen.findByRole("region", { name: "Показники" }));
+        expect(stats.queryByText("Договори, що спливають")).not.toBeInTheDocument();
     });
 
     it("leads from a figure to the organization that holds what it counts", async () => {

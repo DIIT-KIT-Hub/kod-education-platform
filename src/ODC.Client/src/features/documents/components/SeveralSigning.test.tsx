@@ -105,6 +105,7 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
         combinedSignatureId: null,
         annulledSignatures: [],
         refusals: [],
+        isContract: false,
         annexCount: 0,
         mainDocument: null,
         actingFor: null,

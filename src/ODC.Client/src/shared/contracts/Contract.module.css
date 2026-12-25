@@ -1,0 +1,77 @@
+/* The fields of the terms, in two columns when there is room. */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: var(--ds-space-5);
+}
+
+.full {
+    grid-column: 1 / -1;
+}
+
+/* A currency that is not on the list: its code beside the choice. */
+.currency {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+    gap: var(--ds-space-2);
+}
+
+.currency > button {
+    width: 100%;
+    min-width: 0;
+}
+
+.notes {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.part {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-3);
+}
+
+.heading {
+    margin: 0;
+    font-size: var(--ds-fs-md);
+}
+
+/* The documents of the contract. */
+.related {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.related li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-3);
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+}
+
+.text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem;
+    flex: 1 1 14rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* What a change did, a line per term. */
+.fields {
+    display: grid;
+    gap: var(--ds-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+}

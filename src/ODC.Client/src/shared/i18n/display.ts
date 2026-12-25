@@ -121,6 +121,14 @@ export const documentLinkNames: Record<DocumentLinkKind, { readonly outgoing: Me
         outgoing: msg({ message: "Відповідь на", context: "document-link" }),
         incoming: msg({ message: "Відповідь у документі", context: "document-link" }),
     },
+    SupplementTo: {
+        outgoing: msg({ message: "Додаткова угода до", context: "document-link" }),
+        incoming: msg({ message: "Має додаткову угоду", context: "document-link" }),
+    },
+    ActTo: {
+        outgoing: msg({ message: "Акт до", context: "document-link" }),
+        incoming: msg({ message: "Має акт", context: "document-link" }),
+    },
 };
 
 /**
@@ -216,6 +224,7 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "auth.", platform: true, name: msg`Автентифікація` },
     { prefix: "documents.", name: msg`Документи` },
     { prefix: "acquaintance.", name: msg`Ознайомлення працівників` },
+    { prefix: "contracts.", name: msg`Договори` },
     { prefix: "counterparties.", name: msg`Контрагенти` },
     { prefix: "users.", name: msg`Користувачі` },
     { prefix: "roles.", platform: true, name: msg`Ролі` },
@@ -342,6 +351,11 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.type-created": msg({ message: "Вид документа додано", context: "audit" }),
     "documents.type-updated": msg({ message: "Вид документа змінено", context: "audit" }),
     "documents.type-deleted": msg({ message: "Вид документа видалено", context: "audit" }),
+    "contracts.terms-set": msg({ message: "Умови договору заповнено", context: "audit" }),
+    "contracts.terms-changed": msg({ message: "Умови договору змінено", context: "audit" }),
+    "contracts.terminated": msg({ message: "Договір позначено розірваним", context: "audit" }),
+    "contracts.completed": msg({ message: "Договір позначено виконаним", context: "audit" }),
+    "contracts.exported": msg({ message: "Реєстр договорів вивантажено", context: "audit" }),
     "counterparties.created": msg({ message: "Контрагента додано", context: "audit" }),
     "counterparties.updated": msg({ message: "Контрагента змінено", context: "audit" }),
     "counterparties.deactivated": msg({ message: "Контрагента зроблено неактивним", context: "audit" }),
