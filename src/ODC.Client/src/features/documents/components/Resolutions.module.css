@@ -1,0 +1,125 @@
+/* The tree of resolutions: each one a sheet, those handed on from it under it, a step to the right. */
+.tree,
+.children,
+.assignees,
+.answers,
+.chosen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.node {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-3);
+    min-width: 0;
+}
+
+.children {
+    padding-inline-start: var(--ds-space-3);
+    border-inline-start: 2px solid var(--ds-color-text);
+}
+
+.resolution {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-3);
+    padding: var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+    scroll-margin-top: 1.5rem;
+}
+
+/* The resolution a notification or a list leads to. */
+.resolution:target {
+    outline: 2px solid var(--ds-color-text);
+    outline-offset: 2px;
+}
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ds-space-2) var(--ds-space-4);
+    min-width: 0;
+}
+
+.text {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.note {
+    margin: 0;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    overflow-wrap: anywhere;
+}
+
+.assignee {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-2);
+    padding-top: var(--ds-space-3);
+    border-top: 1px solid var(--ds-color-border);
+}
+
+.report {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-2);
+}
+
+.answers {
+    gap: var(--ds-space-1);
+    font-size: var(--ds-fs-sm);
+    overflow-wrap: anywhere;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+}
+
+/* The beginning of a text in a list. */
+.excerpt {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+}
+
+/* The people and the documents chosen in a dialog. */
+.chosen {
+    gap: var(--ds-space-2);
+}
+
+.chosenPerson {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2) var(--ds-space-3);
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border-radius: var(--ds-radius-sm);
+    background: var(--ds-color-surface-2);
+}
+
+.chosenName {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+.answer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}

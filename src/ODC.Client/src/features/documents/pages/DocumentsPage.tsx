@@ -29,6 +29,7 @@ import { AnnexCountBadge } from "@/features/documents/components/DocumentAnnexes
 import { ContentSearchSwitch } from "@/features/documents/components/ContentSearchSwitch";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { DocumentTags } from "@/features/documents/components/DocumentTags";
+import { MyResolutionsFilter } from "@/features/documents/components/MyResolutionsFilter";
 import { OverdueFilter } from "@/features/documents/components/OverdueFilter";
 import { RegisterFilters } from "@/features/documents/components/RegisterFilters";
 import { SelectDocument } from "@/features/documents/components/SelectDocument";
@@ -116,7 +117,8 @@ export function DocumentsPage() {
     // Every document waiting for somebody is on a route now, and the archived ones have the archive's state.
     const oneStatus = archive || scope === "AwaitingMe";
     // A guest searches titles and numbers alone: the server refuses them the texts.
-    const searchesTexts = useOrganization()?.access !== "Guest";
+    const guest = useOrganization()?.access === "Guest";
+    const searchesTexts = !guest;
     const inTexts = searchesTexts && params.get("content") === "true";
     const canCreate = hasPermission(user, Permissions.documentsCreate);
     const chosenTags = params.getAll("tag").slice(0, maxTags);
@@ -133,6 +135,7 @@ export function DocumentsPage() {
         participantId: params.get("participant") ?? undefined,
         counterpartyId: params.get("counterparty") ?? undefined,
         overdue: (!archive && params.get("overdue") === "true") || undefined,
+        withMyResolutions: (!guest && params.get("resolutions") === "mine") || undefined,
         showAnnexes: params.get("annexes") === "true" || undefined,
         search: params.get("search") ?? undefined,
         content: (inTexts && Boolean(params.get("search"))) || undefined,
@@ -157,6 +160,7 @@ export function DocumentsPage() {
         filters.participantId,
         filters.counterpartyId,
         filters.overdue,
+        filters.withMyResolutions,
     ].some(Boolean);
     const unfiltered = !filters.search && !narrowed;
     const nothingToSign = filters.scope === "AwaitingMe" && unfiltered;
@@ -372,6 +376,13 @@ export function DocumentsPage() {
                     />
                 )}
                 {!archive && <OverdueFilter on={filters.overdue === true} onChange={(on) => filter("overdue", on ? "true" : "")} />}
+                {/* Resolutions are the organization's own: a guest has none. */}
+                {!guest && (
+                    <MyResolutionsFilter
+                        on={filters.withMyResolutions === true}
+                        onChange={(on) => filter("resolutions", on ? "mine" : "")}
+                    />
+                )}
                 <AnnexesFilter on={filters.showAnnexes === true} onChange={(on) => filter("annexes", on ? "true" : "")} />
                 {/* An empty list offers the same itself. */}
                 {narrowed && !nothingFound && (

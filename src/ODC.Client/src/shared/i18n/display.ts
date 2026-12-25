@@ -12,6 +12,8 @@ import type {
     OrganizationState,
     ParticipantRole,
     ReactionKind,
+    ResolutionPart,
+    ResolutionPartState,
     SignatureCheck,
     SignaturePackaging,
     SignerStatus,
@@ -215,6 +217,7 @@ export const userStatusNames: Record<UserStatusFilter, MessageDescriptor> = {
 export const auditCategories: readonly { readonly prefix: string; readonly name: MessageDescriptor; readonly platform?: true }[] = [
     { prefix: "auth.", platform: true, name: msg`Автентифікація` },
     { prefix: "documents.", name: msg`Документи` },
+    { prefix: "resolutions.", name: msg`Доручення` },
     { prefix: "counterparties.", name: msg`Контрагенти` },
     { prefix: "users.", name: msg`Користувачі` },
     { prefix: "roles.", platform: true, name: msg`Ролі` },
@@ -230,6 +233,25 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "notifications.", platform: true, name: msg`Сповіщення` },
     { prefix: "data.", name: msg`Інші зміни даних` },
 ];
+
+/**
+ * The parts of people in a resolution.
+ */
+export const resolutionPartNames: Record<ResolutionPart, MessageDescriptor> = {
+    Responsible: msg({ message: "Відповідальний(а)", context: "resolution-part" }),
+    CoExecutor: msg({ message: "Співвиконавець(ця)", context: "resolution-part" }),
+    ForInformation: msg({ message: "До відома", context: "resolution-part" }),
+};
+
+/**
+ * Where the part of a person in a resolution stands.
+ */
+export const resolutionPartStateNames: Record<ResolutionPartState, MessageDescriptor> = {
+    Pending: msg({ message: "Виконує", context: "resolution-part-state" }),
+    Reported: msg({ message: "Відзвітовано", context: "resolution-part-state" }),
+    Accepted: msg({ message: "Звіт прийнято", context: "resolution-part-state" }),
+    Returned: msg({ message: "Звіт повернуто", context: "resolution-part-state" }),
+};
 
 /**
  * The states of an organization.
@@ -367,6 +389,16 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.signer-group-created": msg({ message: "Групу підписантів створено", context: "audit" }),
     "documents.signer-group-updated": msg({ message: "Групу підписантів змінено", context: "audit" }),
     "documents.signer-group-deleted": msg({ message: "Групу підписантів видалено", context: "audit" }),
+    "resolutions.created": msg({ message: "Доручення створено", context: "audit" }),
+    "resolutions.delegated": msg({ message: "Доручення передано далі", context: "audit" }),
+    "resolutions.reported": msg({ message: "Про виконання доручення відзвітовано", context: "audit" }),
+    "resolutions.accepted": msg({ message: "Звіт за дорученням прийнято", context: "audit" }),
+    "resolutions.returned": msg({ message: "Звіт за дорученням повернуто", context: "audit" }),
+    "resolutions.cancelled": msg({ message: "Доручення скасовано", context: "audit" }),
+    "resolutions.due-moved": msg({ message: "Строк доручення змінено", context: "audit" }),
+    "resolutions.control-changed": msg({ message: "Контроль доручення змінено", context: "audit" }),
+    "resolutions.assignees-changed": msg({ message: "Виконавців доручення змінено", context: "audit" }),
+    "resolutions.exported": msg({ message: "Список доручень експортовано", context: "audit" }),
     "news.changed": msg({ message: "Новину збережено", context: "audit" }),
     "news.deleted": msg({ message: "Новину видалено", context: "audit" }),
     "news.comment-deleted": msg({ message: "Коментар видалено", context: "audit" }),

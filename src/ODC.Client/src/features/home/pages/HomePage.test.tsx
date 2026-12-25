@@ -17,6 +17,7 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
         myInSigning: 3,
         signedThisMonth: 12,
         filesSignedThisMonth: 4,
+        resolutionsToDo: 3,
         awaiting: [
             {
                 organizationId: "00000000-0000-7000-8000-0000000000f1",
@@ -63,7 +64,7 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
                 viewCount: 0,
             },
         ],
-        organizations: [makeFigures({ awaitingMyDecision: 2, myDrafts: 1, myInSigning: 3, signedThisMonth: 12, filesSignedThisMonth: 4 })],
+        organizations: [makeFigures({ awaitingMyDecision: 2, myDrafts: 1, myInSigning: 3, signedThisMonth: 12, filesSignedThisMonth: 4, resolutionsToDo: 3 })],
         ...overrides,
     };
 }
@@ -82,6 +83,7 @@ function makeFigures(overrides: Partial<Schemas["DashboardOrganizationDto"]> = {
         myInSigning: 0,
         signedThisMonth: 0,
         filesSignedThisMonth: 0,
+        resolutionsToDo: 0,
         ...overrides,
     };
 }

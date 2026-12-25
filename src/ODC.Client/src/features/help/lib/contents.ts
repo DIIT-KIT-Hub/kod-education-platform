@@ -276,6 +276,18 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.create", "documents.manage"],
             },
             {
+                id: "documents-resolutions",
+                title: msg({ message: "Резолюції та доручення", context: "help" }),
+                summary: msg({ message: "Як дати доручення за документом, відзвітувати про нього та прийняти звіт.", context: "help" }),
+                permissions: ["documents.view"],
+            },
+            {
+                id: "documents-control",
+                title: msg({ message: "Контроль виконання", context: "help" }),
+                summary: msg({ message: "Де побачити, що виконано вчасно, а що прострочено, і за ким.", context: "help" }),
+                permissions: ["documents.control", "documents.manage"],
+            },
+            {
                 id: "documents-card",
                 title: msg({ message: "Сторінка документа", context: "help" }),
                 summary: msg({ message: "Реквізити, файл, маршрут і підписи в одному місці.", context: "help" }),

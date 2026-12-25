@@ -6,6 +6,7 @@ import {
     BadgeCheck,
     ChevronRight,
     CircleCheck,
+    ClipboardList,
     FilePlus,
     FileClock,
     FileSignature,
@@ -96,7 +97,7 @@ export function HomePage() {
 
             {summary.isPending && (
                 <div className={layout.stackLg}>
-                    {canDocuments && <SkeletonCards variant="stats" count={canSign ? 5 : 4} />}
+                    {canDocuments && <SkeletonCards variant="stats" count={canSign ? 6 : 5} />}
                     <SkeletonPage header={false} />
                 </div>
             )}
@@ -111,6 +112,12 @@ export function HomePage() {
                                 icon={FileClock}
                                 {...awaitingTarget}
                                 inverse={summary.data.awaitingMyDecision > 0}
+                            />
+                            <StatCard
+                                label={t`Доручення до виконання`}
+                                value={formatNumber(summary.data.resolutionsToDo)}
+                                icon={ClipboardList}
+                                {...target((item) => item.resolutionsToDo, "/documents/resolutions?scope=Assigned&state=ToDo")}
                             />
                             <StatCard
                                 label={t`Мої чернетки`}

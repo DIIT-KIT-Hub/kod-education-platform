@@ -4,6 +4,10 @@ import {
     BookOpenCheck,
     CalendarClock,
     CalendarX2,
+    ClipboardCheck,
+    ClipboardList,
+    ClipboardPen,
+    ClipboardX,
     FileCheck2,
     FileText,
     FileX2,
@@ -45,6 +49,14 @@ export const notificationIcons: Record<NotificationKind, LucideIcon> = {
     DocumentDeadlineMoved: CalendarClock,
     DocumentTaskDone: UserCheck,
     DocumentStepUnfilled: UserX,
+    ResolutionAssigned: ClipboardList,
+    ResolutionReported: ClipboardPen,
+    ResolutionReturned: ClipboardX,
+    ResolutionDone: ClipboardCheck,
+    ResolutionDueSoon: CalendarClock,
+    ResolutionOverdue: CalendarX2,
+    ResolutionOverdueForAuthor: CalendarX2,
+    ResolutionDueMoved: CalendarClock,
 };
 
 /**
@@ -66,6 +78,12 @@ const titles = {
     DocumentOverdueForAuthor: msg`Учасники прострочили Ваш документ`,
     DocumentTaskDone: msg`Завдання за документом уже виконано`,
     DocumentStepUnfilled: msg`Етап документа нікому виконати`,
+    ResolutionAssigned: msg`Вам дали доручення`,
+    ResolutionReported: msg`За Вашим дорученням є звіт`,
+    ResolutionReturned: msg`Ваш звіт за дорученням повернуто`,
+    ResolutionDone: msg`Доручення виконано`,
+    ResolutionOverdue: msg`Ваше доручення прострочено`,
+    ResolutionOverdueForAuthor: msg`Виконавці прострочили Ваше доручення`,
 } as const;
 
 /**
@@ -101,6 +119,14 @@ export function notificationTitle(notification: NotificationDto, i18n: I18n): st
         case "DocumentDeadlineMoved": {
             const day = deadlineOf(notification.code);
             return day ? i18n._(msg`Новий строк документа: до ${day}`) : i18n._(msg`Строк документа змінено`);
+        }
+        case "ResolutionDueSoon": {
+            const day = deadlineOf(notification.code);
+            return day ? i18n._(msg`Виконайте доручення до ${day}`) : i18n._(msg`Наближається строк Вашого доручення`);
+        }
+        case "ResolutionDueMoved": {
+            const day = deadlineOf(notification.code);
+            return day ? i18n._(msg`Новий строк доручення: до ${day}`) : i18n._(msg`Строк доручення змінено`);
         }
         case "TicketStatusChanged": {
             // Own keys only: a code such as "constructor" must not pick up a member of Object.prototype.

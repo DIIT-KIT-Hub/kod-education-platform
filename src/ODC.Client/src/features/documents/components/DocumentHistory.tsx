@@ -8,6 +8,10 @@ import {
     Ban,
     CalendarClock,
     CircleCheck,
+    ClipboardCheck,
+    ClipboardList,
+    ClipboardPen,
+    ClipboardX,
     Eraser,
     Eye,
     FilePlus,
@@ -57,6 +61,15 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     Acknowledged: { title: msg({ message: "Ознайомлено", context: "document-history" }), icon: Eye },
     DeadlineMoved: { title: msg({ message: "Строк змінено", context: "document-history" }), icon: CalendarClock },
     Reassigned: { title: msg({ message: "Учасника замінено", context: "document-history" }), icon: UserCog },
+    ResolutionCreated: { title: msg({ message: "Дано доручення", context: "document-history" }), icon: ClipboardList },
+    ResolutionDelegated: { title: msg({ message: "Доручення передано далі", context: "document-history" }), icon: ClipboardList },
+    ResolutionReported: { title: msg({ message: "Відзвітовано за дорученням", context: "document-history" }), icon: ClipboardPen },
+    ResolutionAccepted: { title: msg({ message: "Звіт за дорученням прийнято", context: "document-history" }), icon: ClipboardCheck },
+    ResolutionReturned: { title: msg({ message: "Звіт за дорученням повернуто", context: "document-history" }), icon: ClipboardX },
+    ResolutionCancelled: { title: msg({ message: "Доручення скасовано", context: "document-history" }), icon: ClipboardX },
+    ResolutionDueMoved: { title: msg({ message: "Строк доручення змінено", context: "document-history" }), icon: CalendarClock },
+    ResolutionControlChanged: { title: msg({ message: "Контроль доручення змінено", context: "document-history" }), icon: Eye },
+    ResolutionAssigneesChanged: { title: msg({ message: "Виконавців доручення змінено", context: "document-history" }), icon: UserCog },
 };
 
 /**

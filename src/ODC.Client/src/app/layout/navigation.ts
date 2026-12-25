@@ -5,6 +5,8 @@ import {
     Briefcase,
     Building2,
     ChartNoAxesColumn,
+    ClipboardCheck,
+    ClipboardList,
     FileText,
     Handshake,
     House,
@@ -99,6 +101,20 @@ const groups: readonly NavigationGroup[] = [
         icon: Briefcase,
         items: [
             { to: "/documents", text: msg`Документи`, icon: FileText, permissions: [Permissions.documentsView], tabBar: true },
+            {
+                to: "/documents/resolutions",
+                text: msg`Доручення`,
+                icon: ClipboardList,
+                permissions: [Permissions.documentsView],
+                tabBar: false,
+            },
+            {
+                to: "/documents/control",
+                text: msg`Контроль виконання`,
+                icon: ClipboardCheck,
+                permissions: [Permissions.documentsControl, Permissions.documentsManage],
+                tabBar: false,
+            },
             {
                 to: "/documents/overview",
                 text: msg`Огляд документів`,

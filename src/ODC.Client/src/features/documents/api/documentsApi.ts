@@ -32,6 +32,8 @@ export interface DocumentFilters {
     readonly counterpartyId?: string | undefined;
     /** Only the documents that wait for somebody whose deadline has passed. */
     readonly overdue?: true | undefined;
+    /** Only the documents with a resolution that waits for the user's report. */
+    readonly withMyResolutions?: true | undefined;
     /** Whether the annexes are rows of their own; otherwise the row of their main document counts them. */
     readonly showAnnexes?: true | undefined;
     readonly search?: string | undefined;
@@ -91,6 +93,7 @@ export function documentListQuery(filters: DocumentFilters) {
                             ParticipantId: filters.participantId,
                             CounterpartyId: filters.counterpartyId,
                             Overdue: filters.overdue,
+                            WithMyResolutions: filters.withMyResolutions,
                             ShowAnnexes: filters.showAnnexes,
                             Search: filters.search,
                             Content: filters.content,

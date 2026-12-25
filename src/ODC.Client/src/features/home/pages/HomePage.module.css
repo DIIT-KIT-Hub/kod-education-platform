@@ -1,6 +1,6 @@
-/* Five figures fit one row on a laptop screen (the shared minimum would leave the fifth alone below). */
+/* Six figures fit one row on a laptop screen (the shared minimum would leave the last ones alone below). */
 section.stats {
-    --_col-min: 10.5rem;
+    --_col-min: 9.25rem;
 }
 
 /* Two columns on phones: with an odd number of figures the first one, the documents awaiting the signature, takes the
