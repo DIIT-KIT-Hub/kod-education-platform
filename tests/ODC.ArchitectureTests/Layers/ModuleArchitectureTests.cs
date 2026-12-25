@@ -123,6 +123,29 @@ public sealed class ModuleArchitectureTests
     }
 
     [Fact]
+    public void A_separate_service_takes_nothing_of_the_cabinet_but_the_leaf_library()
+    {
+        // A service that parses other people's files must not carry the cabinet's code, its database or its keys along.
+        var services = Path.Combine(ServerAssemblies.RepositoryRoot(), "services");
+        var projects = Directory.EnumerateFiles(services, "*.csproj", SearchOption.AllDirectories).ToList();
+        var own = projects.Select(static p => Path.GetFileNameWithoutExtension(p)).ToHashSet(StringComparer.Ordinal);
+        var violations =
+            from project in projects
+            from reference in ProjectReferences(Path.GetDirectoryName(project)!)
+            where reference != "ODC.Processing.Core" && !own.Contains(reference)
+            select $"{Path.GetFileNameWithoutExtension(project)} → {reference}";
+        var backwards =
+            from project in ServerAssemblies.SourceProjects()
+            from reference in ProjectReferences(project)
+            where own.Contains(reference)
+            select $"{Path.GetFileName(project)} → {reference}";
+
+        Assert.NotEmpty(projects);
+        Assert.Empty(violations);
+        Assert.Empty(backwards);
+    }
+
+    [Fact]
     public void The_host_takes_a_module_only_through_its_module_class()
     {
         var insides = ServerAssemblies.Modules
@@ -335,9 +358,9 @@ public sealed class ModuleArchitectureTests
     }
 
     /// <summary>
-    /// Decides whether a project of the server may reference another: the kernel nothing of the cabinet, the platform
-    /// and the contracts only the kernel, a module the kernel, the platform and any module's contracts, the host
-    /// everything.
+    /// Decides whether a project of the server may reference another: the kernel and the leaf library of the processing
+    /// nothing of the cabinet, the contracts only the kernel, the platform the kernel and the leaf library, a module the
+    /// kernel, the platform and any module's contracts (Documents the leaf library too), the host everything.
     /// </summary>
     /// <param name="project">The referencing project (its assembly name).</param>
     /// <param name="reference">The referenced project (its assembly name).</param>
@@ -348,9 +371,11 @@ public sealed class ModuleArchitectureTests
         return project switch
         {
             "ODC.SharedKernel" => false,
-            "ODC.Platform" => reference == "ODC.SharedKernel",
+            "ODC.Processing.Core" => false,
+            "ODC.Platform" => reference is "ODC.SharedKernel" or "ODC.Processing.Core",
             "ODC.Web" => true,
             _ when project.EndsWith(".Contracts", StringComparison.Ordinal) => reference == "ODC.SharedKernel",
+            "ODC.Modules.Documents" => reference is "ODC.SharedKernel" or "ODC.Platform" or "ODC.Processing.Core" || contracts,
             _ when project.StartsWith("ODC.Modules.", StringComparison.Ordinal) => reference is "ODC.SharedKernel" or "ODC.Platform" || contracts,
             _ => throw new InvalidOperationException($"Unknown project {project}: give it a layer here."),
         };

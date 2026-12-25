@@ -18,6 +18,7 @@
     <File Path="src/TestAssemblies.props" />
     <Project Path="src/ODC.SharedKernel/ODC.SharedKernel.csproj" />
     <Project Path="src/ODC.Platform/ODC.Platform.csproj" />
+    <Project Path="src/ODC.Processing.Core/ODC.Processing.Core.csproj" />
     <Project Path="src/ODC.Web/ODC.Web.csproj" />
   </Folder>
   <Folder Name="/src/Modules/">

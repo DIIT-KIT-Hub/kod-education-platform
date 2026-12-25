@@ -1,0 +1,22 @@
+namespace ODC.Processing.Core.Protocol;
+
+/// <summary>
+/// The addresses of the processing service.
+/// </summary>
+public static class ProcessingRoutes
+{
+    /// <summary>
+    /// Encodes an image: the body is the upload with its declared length, the answer the renditions (<see cref="RenditionFrame"/>).
+    /// </summary>
+    public const string Images = "/v1/images";
+
+    /// <summary>
+    /// Makes a PDF: the body is a .docx file with its declared length, the answer the PDF.
+    /// </summary>
+    public const string DocxToPdf = "/v1/conversions/docx-to-pdf";
+
+    /// <summary>
+    /// Says that the service answers.
+    /// </summary>
+    public const string Health = "/health/live";
+}

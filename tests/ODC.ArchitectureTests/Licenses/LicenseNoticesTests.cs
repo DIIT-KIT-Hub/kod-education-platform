@@ -47,14 +47,14 @@ public sealed class LicenseNoticesTests
     }
 
     [Fact]
-    public void Every_native_package_the_platform_ships_is_covered_by_the_notices()
+    public void Every_native_package_the_server_ships_is_covered_by_the_notices()
     {
         var root = RepositoryRoot();
-        var platform = File.ReadAllText(Path.Combine(root, "src", "ODC.Platform", "ODC.Platform.csproj"));
+        var projects = string.Concat(((string[])["ODC.Platform", "ODC.Processing.Core"]).Select(name => File.ReadAllText(Path.Combine(root, "src", name, name + ".csproj")) + "\n"));
         var notices = File.ReadAllText(Path.Combine(root, "THIRD-PARTY-NOTICES.md"));
 
         // A native package added later must be named in the notices before it ships.
-        var natives = platform.Split('\n').Where(static l => l.Contains("PackageReference", StringComparison.Ordinal) && l.Contains(".Native", StringComparison.Ordinal)).ToList();
+        var natives = projects.Split('\n').Where(static l => l.Contains("PackageReference", StringComparison.Ordinal) && l.Contains(".Native", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(natives);
         foreach (var line in natives)
         {
