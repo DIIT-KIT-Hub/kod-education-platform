@@ -35,7 +35,8 @@ export function UnitPage() {
         return <SkeletonPage />;
     }
 
-    if (unit.isError) {
+    // A failed refresh keeps the unit on the page.
+    if (isRefusal(unit.error) || !unit.data) {
         return (
             <>
                 <PageHeader title={t`Підрозділ`} breadcrumbs={[{ text: t`Структура`, to: "/structure" }, { text: t`Підрозділ` }]} />

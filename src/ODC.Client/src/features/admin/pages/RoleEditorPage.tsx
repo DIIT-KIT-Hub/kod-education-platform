@@ -43,8 +43,8 @@ export function RoleEditorPage() {
         return <SkeletonPage variant="form" />;
     }
 
-    const error = existing.error ?? permissions.error;
-    if (error) {
+    // A failed refresh keeps the form and what was typed in it: only a refusal, or data that never came, takes its place.
+    if (isRefusal(existing.error) || (id !== undefined && !existing.data) || !permissions.data) {
         // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
         return (
             <>
@@ -62,7 +62,7 @@ export function RoleEditorPage() {
         );
     }
 
-    return <RoleForm key={id ?? "new"} existing={existing.data ?? null} catalog={permissions.data ?? []} />;
+    return <RoleForm key={id ?? "new"} existing={existing.data ?? null} catalog={permissions.data} />;
 }
 
 /**
@@ -178,7 +178,8 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
         try {
             await adminApi.deleteRole(existing.id);
             leaving.current = true;
-            await queryClient.invalidateQueries({ queryKey: adminKeys.all });
+            // Nothing is read again yet: this page still shows the deleted role, and its answer would be "not found".
+            await queryClient.invalidateQueries({ queryKey: adminKeys.all, refetchType: "none" });
             toast(t`Роль видалено`);
             await navigate("/admin/roles", { replace: true });
         } catch (failure) {

@@ -79,8 +79,14 @@ export function UserEditorPage() {
         return <SkeletonPage variant="form" />;
     }
 
-    const error = existing.error ?? units.error ?? roles.error ?? permissions.error;
-    if (error) {
+    // A failed refresh keeps the form and what was typed in it: only a refusal, or data that never came, takes its place.
+    if (
+        isRefusal(existing.error) ||
+        (id !== undefined && !existing.data) ||
+        !units.data ||
+        !roles.data ||
+        (canEditOverrides && !permissions.data)
+    ) {
         // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
         return (
             <>
@@ -106,8 +112,8 @@ export function UserEditorPage() {
         <UserForm
             key={id ?? "new"}
             existing={existing.data ?? null}
-            units={units.data ?? []}
-            roles={roles.data ?? []}
+            units={units.data}
+            roles={roles.data}
             catalog={canEditOverrides ? (permissions.data ?? []) : []}
         />
     );
