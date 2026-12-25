@@ -13,6 +13,7 @@ namespace ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 /// Applies the transition.
 /// </summary>
 /// <param name="desk">The shared document rules.</param>
+/// <param name="conditions">The conditions of the stages.</param>
 /// <param name="submissions">How often documents may be sent.</param>
 /// <param name="externalInvitations">Whether people without an account may be invited.</param>
 /// <param name="files">Deletes the file the signers were sent before, once nothing refers to it.</param>
@@ -20,6 +21,7 @@ namespace ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 /// <param name="timeProvider">The clock.</param>
 internal sealed class ChangeDocumentStatusHandler(
     DocumentService desk,
+    RouteConditions conditions,
     SubmissionLimits submissions,
     ExternalInvitations externalInvitations,
     DocumentFiles files,
@@ -48,15 +50,32 @@ internal sealed class ChangeDocumentStatusHandler(
     private async Task<Result> SubmitAsync(Guid id, CancellationToken cancellationToken)
     {
         List<(Document Document, string PreviousFile)> sent = [];
+        RouteDecision? decision = null;
         var result = await desk.UpdateAsAuthorAsync(
             id,
             package =>
             {
                 sent = [.. package.Documents.Where(static d => d.SentVersion is not null).Select(static d => (d, d.SentVersion!.File.StorageKey))];
-                package.Submit(timeProvider.GetUtcNow());
+                var now = timeProvider.GetUtcNow();
+                if (decision is not null)
+                {
+                    package.Decide(decision, now);
+                }
+
+                package.Submit(now);
             },
             AuditActions.DocumentSubmitted,
-            package => CheckLimitsAsync(package.Main, cancellationToken),
+            async package =>
+            {
+                var decided = await conditions.DecideAsync(package.Main, cancellationToken);
+                if (!decided.IsSuccess)
+                {
+                    return decided.Error;
+                }
+
+                decision = decided.Value;
+                return await CheckRouteAsync(package.Main, decision, cancellationToken) ?? await CheckLimitsAsync(package.Main, decision, cancellationToken);
+            },
             cancellationToken);
         if (result.IsSuccess)
         {
@@ -70,13 +89,28 @@ internal sealed class ChangeDocumentStatusHandler(
     }
 
     /// <summary>
+    /// Checks the people a decision puts back on the route: they were left out of the last sending, so nobody has asked since whether
+    /// they may still take part.
+    /// </summary>
+    /// <param name="document">The main document.</param>
+    /// <param name="decision">Which stages the document goes along, or <see langword="null"/> without conditional ones.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    private async Task<Error?> CheckRouteAsync(Document document, RouteDecision? decision, CancellationToken cancellationToken)
+    {
+        var added = (decision?.Participants ?? []).Where(p => p.IsPerson && !document.Signers.Any(s => s.UserId == p.UserId)).ToList();
+        return added.Count == 0 ? null : await desk.CheckParticipantsAsync(added, document.OrganizationUnitId, cancellationToken);
+    }
+
+    /// <summary>
     /// Counts the sending of a document that can be sent (the domain refuses another one, which reaches nobody). A document
     /// with annexes is one sending: its participants are told of it once, and the space of every file was counted as it was added.
     /// </summary>
     /// <param name="document">The main document.</param>
+    /// <param name="decision">Which stages the document goes along, or <see langword="null"/> without conditional ones.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The refusal when too much was sent, else <see langword="null"/>.</returns>
-    private async Task<Error?> CheckLimitsAsync(Document document, CancellationToken cancellationToken)
+    private async Task<Error?> CheckLimitsAsync(Document document, RouteDecision? decision, CancellationToken cancellationToken)
     {
         if (currentUser.Id is not { } me || !document.IsEditable || !document.AsksSomebody)
         {
@@ -88,7 +122,8 @@ internal sealed class ChangeDocumentStatusHandler(
             return uninvited;
         }
 
-        return submissions.Count(me, document.Id, document.Signers.Select(static s => s.UserId)).Error;
+        var asked = decision is null ? document.Signers.Select(static s => s.UserId) : decision.Participants.Where(static p => p.IsPerson).Select(static p => p.UserId);
+        return submissions.Count(me, document.Id, asked).Error;
     }
 
     /// <summary>

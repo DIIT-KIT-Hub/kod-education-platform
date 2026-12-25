@@ -1,3 +1,5 @@
+using ODC.Modules.Documents.Documents.Dtos;
+
 namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 
 /// <summary>
@@ -12,10 +14,12 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// other stages).</param>
 /// <param name="Addressees">The positions and groups the stage is addressed to; the people of those the route has reached
 /// are among the participants.</param>
+/// <param name="Conditions">The conditions the stage is on the route by; a guest is told none.</param>
 public sealed record DocumentStageDto(
     int Number,
     bool IsCurrent,
     IReadOnlyList<DocumentParticipantDto> Participants,
     int? DaysLimit,
     DateTimeOffset? DueAt,
-    IReadOnlyList<StageAddresseeDto> Addressees);
+    IReadOnlyList<StageAddresseeDto> Addressees,
+    IReadOnlyList<StageConditionDto> Conditions);

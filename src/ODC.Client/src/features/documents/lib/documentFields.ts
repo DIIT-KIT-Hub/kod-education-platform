@@ -12,6 +12,15 @@ export const longestNumber = 28;
 const numberPattern = /^[+-]?(?:\d+[.,]?\d*|[.,]\d+)$/u;
 
 /**
+ * Whether a text is a number the server accepts.
+ * @param text The text without spaces around it.
+ * @returns The answer.
+ */
+export function isNumberText(text: string): boolean {
+    return text.length <= longestNumber && numberPattern.test(text);
+}
+
+/**
  * The values of a document's own fields by the keys of the fields, as the form holds them. Those of another type stay
  * here while the form is open, so a type chosen by mistake costs nothing.
  */
@@ -71,7 +80,7 @@ export function fieldProblem(field: DocumentFieldDefinitionDto, values: FieldVal
         return field.kind === "Flag" ? msg`Без цієї позначки документ не можна зберегти.` : msg`Заповніть це поле.`;
     }
 
-    if (field.kind === "Number" && value !== "" && (value.length > longestNumber || !numberPattern.test(value))) {
+    if (field.kind === "Number" && value !== "" && !isNumberText(value)) {
         return msg`Вкажіть число, наприклад 1250,50.`;
     }
 

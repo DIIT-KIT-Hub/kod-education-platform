@@ -443,8 +443,11 @@ public sealed partial class Document : AuditableEntity
         ArgumentNullException.ThrowIfNull(stages);
         EnsureEditable();
         var steps = RouteRules.Lay(stages);
+        var conditional = StageConditions.Of(stages);
         EnsureNoneInvitedToPackage(steps);
-        return ChangeRoute(steps, _ => moment, moment);
+        var removed = ChangeRoute(steps, _ => moment, moment);
+        SetConditionalStages(conditional);
+        return removed;
     }
 
     /// <summary>
@@ -549,6 +552,7 @@ public sealed partial class Document : AuditableEntity
             throw new DomainException(AwaitsFileMessage());
         }
 
+        EnsureConditionsDecided();
         KeepRefusals();
         ForgetAddressees();
         foreach (var signer in _signers)

@@ -149,6 +149,7 @@ public sealed class DocumentsModule : IModule
         services.AddOptions<DocumentRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<SubmissionLimits>();
         services.AddScoped<SavedRouteService>();
+        services.AddScoped<RouteConditions>();
         services.AddScoped<IParticipationEvidence, RouteParticipation>();
         services.AddScoped<DocumentTypeService>();
         services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();

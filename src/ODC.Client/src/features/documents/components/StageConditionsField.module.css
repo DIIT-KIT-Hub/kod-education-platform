@@ -1,0 +1,24 @@
+/* A condition: its controls one under another, since the route stands in a narrow column. */
+.condition {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-3);
+    padding: var(--ds-space-3);
+    border-radius: var(--ds-radius-sm);
+    background: var(--ds-color-surface);
+}
+
+/* A button as wide as its words. */
+.add {
+    justify-self: start;
+    align-self: flex-start;
+}
+
+.values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}

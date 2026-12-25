@@ -89,6 +89,7 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
         submittedAt: "2026-11-02T08:00:00Z",
         completedAt: null,
         stages: [],
+        skippedStages: [],
         signatures: [],
         actions: {
             canEdit: false,

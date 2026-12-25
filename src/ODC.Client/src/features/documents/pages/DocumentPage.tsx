@@ -79,6 +79,7 @@ import { TextStatus } from "@/features/documents/components/TextStatus";
 import { useRecordedView } from "@/features/documents/hooks/useRecordedView";
 import { markOpened } from "@/features/documents/lib/openedFiles";
 import { usesKey } from "@/features/documents/lib/route";
+import { describeConditions } from "@/features/documents/lib/stageConditions";
 import styles from "./documents.module.css";
 
 /**
@@ -246,6 +247,34 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     }
 
     /**
+     * Sends the document along its route. One with conditional stages is sent after a question that names their rules: the card
+     * does not hold everything they ask of, so the server decides which of them stay.
+     */
+    async function submit(): Promise<void> {
+        const rules = [
+            ...document.stages.map((stage) => stage.conditions),
+            ...document.skippedStages.map((stage) => stage.reasons.map(({ condition }) => condition)),
+        ]
+            .filter((conditions) => conditions.length > 0)
+            .map((conditions) => describeConditions(conditions, t))
+            .join("; ");
+        const agreed =
+            rules === "" ||
+            (await confirm({
+                title: t`Надіслати документ?`,
+                text: t`Деякі етапи маршруту є лише для документів, що відповідають умовам: ${rules}. Інакше етап буде пропущено. Чи буде етап у маршруті, видно під час редагування документа.`,
+                confirmText: t`Надіслати`,
+            }));
+        if (agreed) {
+            await change(
+                "submit",
+                () => documentsApi.setStatus(document.id, "InSigning"),
+                isSigned ? t`Документ надіслано на підпис` : t`Документ надіслано за маршрутом`,
+            );
+        }
+    }
+
+    /**
      * Confirms that the person has read the document, after a question.
      */
     async function acknowledge(): Promise<void> {
@@ -396,13 +425,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 icon={Send}
                                 busy={running === "submit"}
                                 disabled={running !== null}
-                                onClick={() =>
-                                    void change(
-                                        "submit",
-                                        () => documentsApi.setStatus(document.id, "InSigning"),
-                                        isSigned ? t`Документ надіслано на підпис` : t`Документ надіслано за маршрутом`,
-                                    )
-                                }
+                                onClick={() => void submit()}
                             >
                                 {isSigned ? t`Надіслати на підпис` : t`Надіслати за маршрутом`}
                             </Button>

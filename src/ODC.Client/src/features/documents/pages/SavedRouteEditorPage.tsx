@@ -21,15 +21,23 @@ import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Segmented } from "@/shared/ui/Segmented";
+import { Select } from "@/shared/ui/Select";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { refreshSavedRoutes, savedRoutesApi, savedRoutesQuery } from "@/features/documents/api/documentsApi";
+import { authorUnitsQuery, refreshSavedRoutes, savedRoutesApi, savedRoutesQuery } from "@/features/documents/api/documentsApi";
+import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
 import { InternationalSignature } from "@/features/documents/components/InternationalSignature";
+import { OwnRouteNote } from "@/features/documents/components/OwnRouteNote";
 import { RouteField } from "@/features/documents/components/RouteField";
 import { RouteScope } from "@/features/documents/components/RouteScope";
-import { asksSomebody, hasSigner, type RouteStages } from "@/features/documents/lib/route";
+import { StageConditionsField } from "@/features/documents/components/StageConditionsField";
+import { asksSomebody, conditionsOf, conditionStage, hasConditions, hasSigner, type RouteStages } from "@/features/documents/lib/route";
 import { maxRouteNameLength, missingOf, routeNamed, stagesOf } from "@/features/documents/lib/savedRoutes";
+import { conditionFields, conditionsAreRight } from "@/features/documents/lib/stageConditions";
+
+/** The choice of a route for documents of any type. */
+const anyType = "any";
 
 /**
  * The tab of the list a route stands on.
@@ -132,6 +140,7 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
     const existing = copy ? null : source;
     const saved = useRef(false);
     const nameInput = useRef<HTMLInputElement>(null);
+    const stagesCard = useRef<HTMLElement>(null);
     const [changed, setChanged] = useState(false);
     const [busy, setBusy] = useState(false);
     const [name, setName] = useState(() => (existing ? existing.name : source ? copyName(source.name, t`копія`, routes) : ""));
@@ -150,6 +159,18 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
     const signed = stages.length === 0 || hasSigner(stages);
     const signature = fixed && signed ? { format, packaging: effectivePackaging(format, packaging), level, international } : null;
     const missing = source ? missingOf(source) : [];
+    // Only a base route has stages with conditions, so only it needs what they are made of.
+    const types = useQuery({ ...documentTypesQuery, enabled: shared });
+    const units = useQuery({ ...authorUnitsQuery, enabled: shared });
+    const [forTypeId, setForTypeId] = useState(source?.forTypeId ?? null);
+    const forType = types.data?.find((type) => type.id === forTypeId);
+    const choices = { fields: conditionFields(forType), units: units.data ?? [], types: types.data ?? [] };
+    // What is wrong with the conditions shows once the person tried to save.
+    const [checked, setChecked] = useState(false);
+    const typeOptions = [
+        { value: anyType, label: t`Для будь-якого виду` },
+        ...choices.types.filter((type) => type.isActive || type.id === forTypeId).map((type) => ({ value: type.id, label: type.name })),
+    ];
     useUnsavedChanges(() => changed && !saved.current);
 
     /**
@@ -201,9 +222,15 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
             return;
         }
 
+        if (shared && types.data && !conditionsAreRight(stages, choices.fields)) {
+            setChecked(true);
+            requestAnimationFrame(() => stagesCard.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+            return;
+        }
+
         setBusy(true);
         try {
-            const form = { name: wanted, isShared: shared, stages, signature };
+            const form = { name: wanted, isShared: shared, stages, signature, forTypeId };
             await (existing ? savedRoutesApi.update(existing.id, form) : savedRoutesApi.create(form));
             saved.current = true;
             await refreshSavedRoutes(queryClient);
@@ -246,13 +273,29 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
             />
             <form className={layout.split} noValidate onSubmit={(event) => event.preventDefault()}>
                 <div className={layout.stackLg}>
-                    <Card title={t`Етапи та учасники`}>
+                    <Card ref={stagesCard} title={t`Етапи та учасники`}>
                         {missing.length > 0 && (
                             <Alert tone="outline" icon={TriangleAlert} title={t`Додано не всіх`}>
                                 {t`Зараз не можуть взяти участь у маршруті: ${missingNames}. Після збереження їх не буде в маршруті.`}
                             </Alert>
                         )}
-                        <RouteField stages={stages} onChange={marking(setStages)} />
+                        <RouteField
+                            stages={stages}
+                            onChange={marking(setStages)}
+                            conditionOf={
+                                shared
+                                    ? (stage, index) => (
+                                          <StageConditionsField
+                                              number={index + 1}
+                                              conditions={conditionsOf(stage)}
+                                              choices={choices}
+                                              checked={checked}
+                                              onChange={(conditions) => marking(setStages)(conditionStage(stages, index, conditions))}
+                                          />
+                                      )
+                                    : undefined
+                            }
+                        />
                     </Card>
                     {signed && (
                         <Disclosure
@@ -323,6 +366,22 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
                                     setNameError(null);
                                 }}
                             />
+                        )}
+                        {!shared && hasConditions(stages) && <OwnRouteNote />}
+                        {shared && (
+                            <Field
+                                label={t`Вид документів маршруту`}
+                                hint={t`Умови етапів можуть залежати від власних полів цього виду. Для договорів — ще й від суми в гривнях.`}
+                            >
+                                {(ids) => (
+                                    <Select
+                                        {...ids}
+                                        value={forTypeId ?? anyType}
+                                        onChange={(value) => marking(setForTypeId)(value === anyType ? null : value)}
+                                        options={typeOptions}
+                                    />
+                                )}
+                            </Field>
                         )}
                         <Button block icon={Save} busy={busy} disabled={!asksSomebody(stages)} onClick={() => void save()}>
                             {t`Зберегти маршрут`}

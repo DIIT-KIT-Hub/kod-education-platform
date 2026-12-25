@@ -48,7 +48,7 @@ describe("saved routes", () => {
     it("gives the document the deadlines of the stages", () => {
         const route = makeRoute({
             stages: [
-                { participants: [makeRouteMember("a", "Коваль Ірина")], daysLimit: 3 },
+                { participants: [makeRouteMember("a", "Коваль Ірина")], daysLimit: 3, conditions: [] },
                 ...inTurn(makeRouteMember("b", "Шевчук Петро")),
             ],
         });

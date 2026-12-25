@@ -1,6 +1,7 @@
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.History.Dtos;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -132,6 +133,7 @@ internal static class HistoryTimeline
 
         events.AddRange(deadlines.Select(static c => new HistoryEvent(DocumentHistoryEventType.DeadlineMoved, c.ChangedAt, c.UserId, DueAt: c.DueAt, Note: c.Reason)));
         events.AddRange(contract ?? []);
+        events.AddRange(OfSkipped(document));
 
         if (registration is not null)
         {
@@ -217,7 +219,7 @@ internal static class HistoryTimeline
             types.Add(DocumentHistoryEventType.FileReplaced);
         }
 
-        if (record.Any(ChangesRoute))
+        if (record.Any(ChangesRoute) || ofDocument.Contains(nameof(Document.ConditionalStages)))
         {
             types.Add(DocumentHistoryEventType.RouteChanged);
         }
@@ -289,7 +291,7 @@ internal static class HistoryTimeline
     private static bool IsForParticipants(DocumentHistoryEventType type)
         => type is DocumentHistoryEventType.Sent or DocumentHistoryEventType.Signed or DocumentHistoryEventType.Sealed or DocumentHistoryEventType.Approved or DocumentHistoryEventType.Acknowledged
             or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed or DocumentHistoryEventType.DeadlineMoved or DocumentHistoryEventType.Reassigned
-            or DocumentHistoryEventType.Registered or DocumentHistoryEventType.ContractTermsChanged or DocumentHistoryEventType.ContractClosed
+            or DocumentHistoryEventType.StageSkipped or DocumentHistoryEventType.Registered or DocumentHistoryEventType.ContractTermsChanged or DocumentHistoryEventType.ContractClosed
             or DocumentHistoryEventType.AnnulmentStarted or DocumentHistoryEventType.AnnulmentDeclined or DocumentHistoryEventType.Annulled
             || IsOfResolution(type);
 
@@ -299,6 +301,18 @@ internal static class HistoryTimeline
     /// <param name="status">The status.</param>
     /// <returns>Whether it is.</returns>
     private static bool IsComplete(DocumentStatus status) => status is DocumentStatus.Signed or DocumentStatus.Approved or DocumentStatus.Annulled;
+
+    /// <summary>
+    /// The stages skipped at the last sending; those of an earlier one are told by the audit trail alone.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The events.</returns>
+    private static IEnumerable<HistoryEvent> OfSkipped(Document document)
+        => document.SubmittedAt is not { } submitted
+            ? []
+            : (document.SentVersion?.ConditionalStages ?? document.ConditionalStages)
+                .Where(static s => s.Skipped is not null)
+                .Select(s => new HistoryEvent(DocumentHistoryEventType.StageSkipped, submitted, document.AuthorId, Count: s.Stage, Note: SkippedStageText.Describe(s.Skipped!)));
 
     /// <summary>
     /// The approvals and acknowledgements that stand on the route.

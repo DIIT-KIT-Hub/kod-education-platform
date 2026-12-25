@@ -1,0 +1,22 @@
+{
+  "Поле «{0}» не можна порівняти так в умові етапу.": "The field “{0}” cannot be compared this way in a stage condition.",
+  "Вкажіть, з чим порівняти поле «{0}» в умові етапу.": "Say what to compare the field “{0}” with in the stage condition.",
+  "Етап може мати не більше {0} умов.": "A stage can have at most {0} conditions.",
+  "На етапі з умовою не може бути зовнішніх підписантів. Додайте їх на окремий етап.": "A stage with a condition cannot have external signers. Add them to a separate stage.",
+  "За умовами маршруту пропущено всі етапи, на яких хтось діє. Додайте етап без умови або позначте потрібний етап «Завжди включати».": "The conditions of the route skip every stage where somebody acts. Add a stage without a condition or mark the stage you need “Always include”.",
+  "Умова етапу {0} стосується поля «{1}», якого немає в документа цього виду. Позначте етап «Завжди включати» або приберіть його.": "The condition of stage {0} is about the field “{1}”, which a document of this type does not have. Mark the stage “Always include” or remove it.",
+  "Заповніть поле «{0}»: від нього залежить, чи буде в маршруті етап {1}.": "Fill in the field “{0}”: it decides whether stage {1} is on the route.",
+  "Поле «{0}» в умові етапу порівнюється з числом.": "In a stage condition the field “{0}” is compared with a number.",
+  "Виду документа, для якого цей маршрут, уже немає. Оберіть інший.": "The document type this route is for no longer exists. Choose another one.",
+  "Умову етапу змінено в базовому маршруті, або її там уже немає. Застосуйте маршрут ще раз або позначте етап «Завжди включати».": "The stage condition was changed in the base route or is no longer there. Apply the route again or mark the stage “Always include”.",
+  "Сума договору є лише в документів, які є договорами. Оберіть такий вид або іншу умову.": "Only documents that are contracts have a contract amount. Choose such a type or another condition.",
+  "Умова етапу стосується поля, якого немає в обраному виді документа. Оберіть поле ще раз.": "The stage condition is about a field the chosen document type does not have. Choose the field again.",
+  "Підрозділу або виду документа з умови етапу вже немає. Оберіть інший.": "The unit or document type of the stage condition no longer exists. Choose another one.",
+  "Оберіть вид документа, для якого цей маршрут: умова етапу стосується поля цього виду.": "Choose the document type this route is for: the stage condition is about a field of that type.",
+  "Умови етапів має лише базовий маршрут організації. Приберіть умови або зробіть маршрут базовим.": "Only a base route of the organization has stage conditions. Remove the conditions or make the route a base one.",
+  "Поле умови": "Condition field",
+  "Порівняння": "Comparison",
+  "Значення умови": "Condition value",
+  "Умови етапу": "Stage conditions",
+  "Сума договору": "Contract amount"
+}

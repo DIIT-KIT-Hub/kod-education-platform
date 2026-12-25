@@ -31,6 +31,7 @@ import {
     moveStage,
     removeMember,
     type RouteMember,
+    type RouteStage,
     type RouteStages,
 } from "@/features/documents/lib/route";
 import { AddresseeMark } from "./AddresseeMark";
@@ -60,6 +61,8 @@ export interface RouteFieldProps {
     readonly noteOf?: (member: RouteMember) => ReactNode;
     /** Whether people without an account may be invited: to a document, never to a saved route. */
     readonly invites?: boolean;
+    /** What to show of the conditions of a stage: a base route changes them, a document only shows them. */
+    readonly conditionOf?: ((stage: RouteStage, index: number) => ReactNode) | undefined;
 }
 
 /**
@@ -69,7 +72,7 @@ export interface RouteFieldProps {
  * @param props The props.
  * @returns The field.
  */
-export function RouteField({ stages, onChange, noteOf, invites = false }: RouteFieldProps) {
+export function RouteField({ stages, onChange, noteOf, invites = false, conditionOf }: RouteFieldProps) {
     const { t } = useLingui();
     const root = useRef<HTMLDivElement>(null);
     const [term, setTerm] = useState("");
@@ -390,6 +393,7 @@ export function RouteField({ stages, onChange, noteOf, invites = false }: RouteF
                                     value={limitOf(stage)}
                                     onChange={(days) => onChange(limitStage(stages, index, days))}
                                 />
+                                {conditionOf?.(stage, index)}
                             </li>
                         );
                     })}

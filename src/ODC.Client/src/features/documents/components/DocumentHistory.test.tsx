@@ -75,6 +75,22 @@ describe("DocumentHistory", () => {
         expect(screen.getByText("Причина: Підписант у відпустці")).toBeInTheDocument();
     });
 
+    it("tells the skipped stages of one sending apart, each with its reason", async () => {
+        mockApi("get", "/api/v1/documents/{id}/history", {
+            events: [
+                makeEvent({ type: "StageSkipped", signaturesCount: 2, note: "Сума 80 000 ≤ 100 000" }),
+                makeEvent({ type: "StageSkipped", signaturesCount: 3, note: "Терміново: Ні" }),
+            ],
+            isWhole: true,
+            isTruncated: false,
+        });
+        renderPage(<DocumentHistory documentId="doc-1" />);
+
+        expect(await screen.findByText("Етап пропущено: 2")).toBeInTheDocument();
+        expect(screen.getByText("Причина: Сума 80 000 ≤ 100 000")).toBeInTheDocument();
+        expect(screen.getByText("Етап пропущено: 3")).toBeInTheDocument();
+    });
+
     it("tells who acted for whom and who replaced whom", async () => {
         mockApi("get", "/api/v1/documents/{id}/history", {
             events: [

@@ -29,6 +29,7 @@ namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="addressing">The steps addressed to positions and groups.</param>
+/// <param name="conditions">The conditions of the stages.</param>
 /// <param name="types">The types of documents.</param>
 /// <param name="counterparties">The directory of counterparties.</param>
 /// <param name="sources">Checks the template or the text the file is made of.</param>
@@ -45,6 +46,7 @@ internal sealed class CreateDocumentHandler(
     ICurrentUser currentUser,
     DocumentService desk,
     RouteAddressing addressing,
+    RouteConditions conditions,
     DocumentTypeService types,
     CounterpartyDesk counterparties,
     DocumentSources sources,
@@ -134,7 +136,13 @@ internal sealed class CreateDocumentHandler(
             return addressed.Error;
         }
 
-        command = command with { Stages = addressed.Value };
+        var prepared = await conditions.PrepareAsync(addressed.Value, document: null, type.Value, command.Fields ?? [], command.OrganizationUnitId, command.Submit, cancellationToken);
+        if (!prepared.IsSuccess)
+        {
+            return prepared.Error;
+        }
+
+        command = command with { Stages = prepared.Value.Stages };
         var route = command.Stages.SelectMany(static s => s.Participants).ToList();
         if (await desk.CheckParticipantsAsync(route, command.OrganizationUnitId, cancellationToken) is { } invalidRoute)
         {
@@ -148,7 +156,7 @@ internal sealed class CreateDocumentHandler(
         }
 
         // A new document sent at once asks its participants like one sent again (review R4-C04).
-        if (command.Submit && route.Count > 0 && submissions.Count(me, document: null, route.Where(static p => p.IsPerson).Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
+        if (command.Submit && route.Count > 0 && submissions.Count(me, document: null, prepared.Value.Decision.Participants.Where(static p => p.IsPerson).Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
         {
             return tooOften.Error;
         }
@@ -173,7 +181,7 @@ internal sealed class CreateDocumentHandler(
             var result = await DomainErrors.RunGuardedAsync<Guid>(async () =>
             {
                 var file = new StoredFile(upload.FileName, contentType, blob.Size, blob.Sha256, blob.StorageKey);
-                return await RegisterAsync(number => Build(command, number, me, file, type.Value, source.Value, flow), type.Value, unit.Code, cancellationToken);
+                return await RegisterAsync(number => Build(command, prepared.Value.Decision, number, me, file, type.Value, source.Value, flow), type.Value, unit.Code, cancellationToken);
             });
 
             saved = result.IsSuccess;
@@ -224,7 +232,7 @@ internal sealed class CreateDocumentHandler(
                         var document = build(type.NumberedAt == DocumentNumbering.OnRegistration ? null : await numbers.GetNextAsync(type, unitCode, ct));
                         _ = await addressing.OpenAsync(new DocumentPackage(document, []), timeProvider.GetUtcNow(), ct);
                         db.Documents.Add(document);
-                        audit.Add(AuditActions.DocumentCreated, nameof(Document), document.Id.ToString(), $"{document.NumberInTrail} «{document.Title}»");
+                        audit.Add(AuditActions.DocumentCreated, nameof(Document), document.Id.ToString(), $"{document.NumberInTrail} «{document.Title}»{SkippedStageText.InTrail(document.ConditionalStages)}");
                         await db.SaveChangesAsync(ct);
                         return document.Id;
                     },
@@ -250,6 +258,7 @@ internal sealed class CreateDocumentHandler(
     /// Builds the document of the request.
     /// </summary>
     /// <param name="command">The request.</param>
+    /// <param name="decision">Which stages the document goes along when it is sent.</param>
     /// <param name="number">The registration number, if the document gets it now.</param>
     /// <param name="author">The author.</param>
     /// <param name="file">The stored file.</param>
@@ -257,7 +266,7 @@ internal sealed class CreateDocumentHandler(
     /// <param name="source">What the cabinet makes the file of.</param>
     /// <param name="flow">The flow of the type.</param>
     /// <returns>The document, sent when the request asks for it.</returns>
-    private Document Build(CreateDocumentCommand command, string? number, Guid author, StoredFile file, DocumentType type, DocumentSource source, DocumentFlow flow)
+    private Document Build(CreateDocumentCommand command, RouteDecision decision, string? number, Guid author, StoredFile file, DocumentType type, DocumentSource source, DocumentFlow flow)
     {
         var document = new Document(number, command.Title, command.Description, type.Id, author, command.OrganizationUnitId, file);
         document.FillIn(DocumentFields.Read(type.Fields, command.Fields ?? []), command.Tags ?? []);
@@ -274,7 +283,9 @@ internal sealed class CreateDocumentHandler(
             international);
         if (command.Submit)
         {
-            document.Submit(timeProvider.GetUtcNow());
+            var now = timeProvider.GetUtcNow();
+            _ = document.Decide(decision, now);
+            document.Submit(now);
         }
 
         return document;

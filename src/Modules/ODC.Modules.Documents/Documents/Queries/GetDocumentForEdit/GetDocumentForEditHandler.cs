@@ -67,7 +67,9 @@ internal sealed class GetDocumentForEditHandler(
             return Error.Conflict(Texts.T("Змінювати можна лише чернетку або відхилений документ."));
         }
 
-        var signerIds = document.Signers.Select(static s => s.UserId).ToList();
+        // A stage skipped at the last sending is decided anew at the next one: the author edits the whole route.
+        var route = document.WholeRoute();
+        var signerIds = route.SelectMany(static s => s.Participants).Where(static p => p.IsPerson).Select(static p => p.UserId).ToList();
 
         // A participant of another organization is shown with their organization and without the e-mail, as the pickers show
         // them (audit finding OBJ-06).
@@ -81,13 +83,10 @@ internal sealed class GetDocumentForEditHandler(
             .FirstAsync(cancellationToken);
 
         // The people a position or a group led to are found anew when the document is sent: the author edits the address.
-        var places = document.Signers
-            .Where(s => s.AddressId is null && people.ContainsKey(s.UserId))
-            .Select(s => (s.Stage, s.Order, s.DaysLimit, Place: new RouteParticipantEditDto(people[s.UserId], s.Role, null, null)))
-            .Concat(document.Addresses.Select(static a => (a.Stage, a.Order, a.DaysLimit, Place: new RouteParticipantEditDto(null, a.Role, new RouteAddresseeDto(a.Kind, a.SourceId, a.RoleId, a.Name), null))))
-            .Concat(document.InvitedSigners.Select(static i => (i.Stage, i.Order, i.DaysLimit, Place: new RouteParticipantEditDto(null, ParticipantRole.Sign, null, InviteeEditDto.Of(i)))))
-            .OrderBy(static p => p.Order)
-            .GroupBy(static p => p.Stage);
+        var stages = route
+            .Select(stage => new RouteStageEditDto([.. stage.Participants.Select(p => Describe(document, p, people)).OfType<RouteParticipantEditDto>()], stage.DaysLimit, StageConditionDto.Of(stage.Conditions)))
+            .Where(static s => s.Participants.Count > 0)
+            .ToList();
         return new DocumentEditModelDto(
             document.Id,
             document.RegistrationNumber,
@@ -97,7 +96,7 @@ internal sealed class GetDocumentForEditHandler(
             document.Status,
             unit,
             SignatureProfileDto.Of(document),
-            [.. places.Select(static stage => new RouteStageEditDto([.. stage.Select(static p => p.Place)], stage.First().DaysLimit))],
+            stages,
             new DocumentFileInfoDto(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
             [.. document.Signatures.Select(s => PlaceOf(document, s.StepUserId)).Distinct()],
             DocumentFieldValueDto.Of(document.Fields),
@@ -106,6 +105,28 @@ internal sealed class GetDocumentForEditHandler(
             document.TemplateId,
             document.BodyHtml,
             document.AwaitsFile);
+    }
+
+    /// <summary>
+    /// A place of the route as the author edits it.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="place">The place.</param>
+    /// <param name="people">The people known here.</param>
+    /// <returns>The place, or <see langword="null"/> for a person nothing is known of here.</returns>
+    private static RouteParticipantEditDto? Describe(Document document, RouteParticipant place, Dictionary<Guid, UserLookupItemDto> people)
+    {
+        if (place.Address is { } address)
+        {
+            return new RouteParticipantEditDto(null, place.Role, new RouteAddresseeDto(address.Kind, address.SourceId, address.RoleId, address.Name), null);
+        }
+
+        if (place.Invitee is { } invitee)
+        {
+            return new RouteParticipantEditDto(null, place.Role, null, InviteeEditDto.Of(document.InvitedSigners.First(i => i.Invitee == invitee)));
+        }
+
+        return people.TryGetValue(place.UserId, out var person) ? new RouteParticipantEditDto(person, place.Role, null, null) : null;
     }
 
     /// <summary>
