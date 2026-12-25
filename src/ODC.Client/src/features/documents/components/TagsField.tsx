@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Field } from "@/shared/ui/Field";
@@ -144,7 +145,7 @@ export function TagsField({ label, hint, tags, onChange, className }: TagsFieldP
                             {/* The press keeps the focus in the field: leaving it would add the unfinished text. */}
                             <button
                                 type="button"
-                                onPointerDown={(event) => event.preventDefault()}
+                                onMouseDown={(event) => event.preventDefault()}
                                 onClick={() => {
                                     add([tag]);
                                     input.current?.focus();
@@ -158,14 +159,22 @@ export function TagsField({ label, hint, tags, onChange, className }: TagsFieldP
             )}
             {tags.length > 0 && (
                 <ul className={styles.chips} aria-label={label}>
-                    {tags.map((tag) => (
-                        <li key={tag}>
-                            <button type="button" className={styles.chip} aria-label={t`Прибрати тег «${tag}»`} onClick={() => remove(tag)}>
-                                {tag}
-                                <X aria-hidden="true" />
-                            </button>
-                        </li>
-                    ))}
+                    {tags.map((item) => {
+                        const tag = insideQuotes(item);
+                        return (
+                            <li key={item}>
+                                <button
+                                    type="button"
+                                    className={styles.chip}
+                                    aria-label={t`Прибрати тег «${tag}»`}
+                                    onClick={() => remove(item)}
+                                >
+                                    {item}
+                                    <X aria-hidden="true" />
+                                </button>
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
             <span className={layout.visuallyHidden} role="status">
