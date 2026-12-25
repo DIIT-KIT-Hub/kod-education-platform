@@ -51,7 +51,7 @@ export function Content() {
                     In the assignment, press <Ui>Sign assignment</Ui> and read your key.
                 </li>
                 <li>
-                    Press <Ui>Continue to the statement</Ui> and read it: it repeats the text, the assignees and the due date.
+                    Press <Ui>Go to the statement</Ui> and read it: it repeats the text, the assignees and the due date.
                 </li>
                 <li>
                     Tick the box that says you have read the statement and press <Ui>Sign the statement</Ui>.
