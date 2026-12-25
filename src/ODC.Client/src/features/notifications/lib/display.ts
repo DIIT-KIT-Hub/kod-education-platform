@@ -151,8 +151,8 @@ export function notificationTitle(notification: NotificationDto, i18n: I18n): st
         case "ContractNoticeDeadline": {
             const day = deadlineOf(notification.code);
             return day
-                ? i18n._(msg`Договір продовжиться сам. Повідомити про непродовження можна до ${day}`)
-                : i18n._(msg`Договір скоро продовжиться сам`);
+                ? i18n._(msg`Договір продовжиться автоматично. Повідомити іншу сторону, що Ви його не продовжуєте, можна до ${day}`)
+                : i18n._(msg`Договір скоро продовжиться автоматично`);
         }
         case "AppealDueSoon": {
             const day = deadlineOf(notification.code);

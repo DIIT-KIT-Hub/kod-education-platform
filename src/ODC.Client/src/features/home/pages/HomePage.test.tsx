@@ -160,7 +160,7 @@ describe("HomePage", () => {
         renderPage(<HomePage />, { path: "/", user: makeUser({ id: "user-7" }) });
 
         const stats = within(await screen.findByRole("region", { name: "Показники" }));
-        expect(stats.getByRole("link", { name: /2\s*Договори, що спливають/ })).toHaveAttribute(
+        expect(stats.getByRole("link", { name: /2\s*Договори, строк дії яких закінчується/ })).toHaveAttribute(
             "href",
             "/o/FUND/contracts?state=Expiring&responsible=user-7",
         );
@@ -171,7 +171,7 @@ describe("HomePage", () => {
         renderPage(<HomePage />, { path: "/" });
 
         const stats = within(await screen.findByRole("region", { name: "Показники" }));
-        expect(stats.queryByText("Договори, що спливають")).not.toBeInTheDocument();
+        expect(stats.queryByText("Договори, строк дії яких закінчується")).not.toBeInTheDocument();
     });
 
     it("leads from a figure to the organization that holds what it counts", async () => {

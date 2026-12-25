@@ -61,7 +61,7 @@ const sections: readonly AdminSection[] = [
     {
         to: "/admin/roles",
         title: msg`Ролі та дозволи`,
-        description: msg`Набори дозволів, які дають посади.`,
+        description: msg`Набори дозволів, які людина отримує разом із посадою.`,
         icon: Shield,
         permissions: [Permissions.rolesManage],
     },
@@ -117,7 +117,7 @@ const sections: readonly AdminSection[] = [
     {
         to: "/admin/appeal-topics",
         title: msg`Тематики звернень`,
-        description: msg`Теми, за якими групують звернення громадян у реєстрі та звіті.`,
+        description: msg`Тематики, за якими групують звернення громадян у реєстрі та звіті.`,
         icon: Tags,
         permissions: [Permissions.appealsManage],
     },

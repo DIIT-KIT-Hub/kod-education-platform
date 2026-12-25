@@ -23,8 +23,8 @@ describe("SessionWatch", () => {
         const reports = mockApi("put", "/api/v1/auth/session/activity", { secondsLeft: 200, canExtend: false });
         renderPage(<SessionWatch />);
 
-        expect(await screen.findByRole("dialog", { name: "Час входу спливає" })).toBeInTheDocument();
-        expect(screen.getByText(/Збережіть свою роботу/)).toHaveFocus();
+        expect(await screen.findByRole("dialog", { name: "Вхід скоро завершиться" })).toBeInTheDocument();
+        expect(screen.getByText(/Збережіть роботу/)).toHaveFocus();
         await userEvent.click(screen.getByRole("button", { name: "Зрозуміло" }));
 
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

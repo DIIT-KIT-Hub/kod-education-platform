@@ -30,7 +30,7 @@ export function StepUpHost() {
             onClose={() => settleStepUp(false)}
             locked={busy}
             title={t`Підтвердьте, що це Ви`}
-            description={t`Дія впливає на безпеку, тому кабінет просить другий фактор. Наступні 10 хвилин у цьому браузері він його не проситиме.`}
+            description={t`Дія впливає на безпеку, тому її треба підтвердити. Наступні 10 хвилин кабінет у цьому браузері більше про це не проситиме.`}
         >
             {asked && <StepUpForm busy={busy} onBusy={setBusy} />}
         </Dialog>
