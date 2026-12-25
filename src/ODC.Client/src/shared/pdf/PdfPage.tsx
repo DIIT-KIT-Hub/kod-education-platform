@@ -23,6 +23,25 @@ export interface PdfPageProps {
 }
 
 /**
+ * Gives the memory of a canvas back at once: Safari keeps that of a removed one until it collects garbage, and stops
+ * drawing once all canvases together take too much.
+ * @param canvas The canvas nobody sees any more.
+ */
+function releaseCanvas(canvas: HTMLCanvasElement): void {
+    canvas.width = 0;
+    canvas.height = 0;
+}
+
+/**
+ * Takes the picture and the text of a page away.
+ * @param host The element that holds them.
+ */
+function clearSheet(host: HTMLElement): void {
+    host.querySelectorAll("canvas").forEach(releaseCanvas);
+    host.replaceChildren();
+}
+
+/**
  * A page of the file: a sheet of its size at once, the picture and the text when it comes near the window. A new size
  * keeps the old picture, stretched, until the new one is ready.
  * @param props The props.
@@ -44,21 +63,25 @@ export function PdfPage({ file, number, size, width, near, onIncomplete }: PdfPa
         const drawing = new AbortController();
         file.draw(number, width, drawing.signal).then(
             ({ canvas, text, hasText, complete }) => {
-                if (!drawing.signal.aborted) {
-                    canvas.className = styles.canvas ?? "";
-                    // The text says the same to a screen reader.
-                    canvas.setAttribute("aria-hidden", "true");
-                    text.className = styles.text ?? "";
-                    host.replaceChildren(canvas, text);
-                    setState(hasText ? "text" : "picture");
-                    if (!complete) {
-                        report();
-                    }
+                if (drawing.signal.aborted) {
+                    releaseCanvas(canvas);
+                    return;
+                }
+
+                canvas.className = styles.canvas ?? "";
+                // The text says the same to a screen reader.
+                canvas.setAttribute("aria-hidden", "true");
+                text.className = styles.text ?? "";
+                clearSheet(host);
+                host.append(canvas, text);
+                setState(hasText ? "text" : "picture");
+                if (!complete) {
+                    report();
                 }
             },
             () => {
                 if (!drawing.signal.aborted) {
-                    host.replaceChildren();
+                    clearSheet(host);
                     setState("failed");
                     report();
                 }
@@ -69,12 +92,12 @@ export function PdfPage({ file, number, size, width, near, onIncomplete }: PdfPa
 
     useEffect(() => {
         const host = sheet.current;
-        if (!near) {
+        if (!near || !host) {
             return;
         }
 
         // A page far from the window gives its canvas back: a long file would take gigabytes.
-        return () => host?.replaceChildren();
+        return () => clearSheet(host);
     }, [near]);
 
     const count = file.pages.length;
