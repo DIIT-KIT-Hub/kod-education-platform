@@ -40,6 +40,11 @@ public sealed class LetterheadPagesTests
     private const string Paragraph = "<p style=\"text-align: justify\">Просимо розглянути нашу пропозицію щодо постачання обладнання для навчальних кабінетів і повідомити про своє рішення у встановлений строк.</p>";
 
     /// <summary>
+    /// The names an order's letterhead prints in its middle, from the top.
+    /// </summary>
+    private static readonly string[] OrderNames = ["МІНІСТЕРСТВО", "Назва організації", "(НО)", "Відділ кадрів", "НАКАЗ"];
+
+    /// <summary>
     /// An order on a general letterhead.
     /// </summary>
     private static readonly LetterheadText Order = new(
@@ -80,7 +85,7 @@ public sealed class LetterheadPagesTests
         var texts = PlacedTexts.Read(Write(Order));
         const double Middle = (Left + Right) / 2;
 
-        var names = new[] { "МІНІСТЕРСТВО", "Назва організації", "(НО)", "Відділ кадрів", "НАКАЗ" }.Select(name => Of(texts, name)).ToList();
+        var names = OrderNames.Select(name => Of(texts, name)).ToList();
         Assert.All(names, name => Assert.Equal(Middle, name.Middle, 0.1));
         Assert.Equal(names.OrderByDescending(static n => n.Y), names);
         Assert.Equal(Top - (12 * 1.08), names[0].Y, 0.1);

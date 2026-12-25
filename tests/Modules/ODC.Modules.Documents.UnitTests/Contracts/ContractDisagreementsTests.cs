@@ -7,7 +7,6 @@ using ODC.Modules.Documents.Documents.Commands.DeclineApproval;
 using ODC.Modules.Documents.Documents.Contracts.Commands.NoteDisagreements;
 using ODC.Modules.Documents.Documents.Contracts.Commands.TerminateContract;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
-using ODC.Modules.Documents.Documents.Contracts.Persistence;
 using ODC.Modules.Documents.Documents.Contracts.Queries.ExportContracts;
 using ODC.Modules.Documents.Documents.Contracts.Queries.GetContract;
 using ODC.Modules.Documents.Documents.Contracts.Queries.ListContracts;
