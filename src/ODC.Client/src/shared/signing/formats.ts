@@ -425,12 +425,12 @@ export function packagingProblem(format: SignFormat, packaging: SignPackaging, c
     }
 
     if (count > 1) {
-        return msg`Кілька файлів у форматі XAdES підписуються лише з типом «Підпис та дані в окремих файлах (detached)».`;
+        return msg`Кілька файлів у форматі XAdES можна підписати, лише якщо розміщення — «Підпис та дані в окремих файлах (detached)».`;
     }
 
     return xml
         ? null
-        : msg`Тип «Підпис та дані в одному файлі (enveloped)» формату XAdES вкладає підпис у сам документ XML: оберіть файл XML або тип «Підпис та дані в окремих файлах (detached)».`;
+        : msg`За розміщення «Підпис та дані в одному файлі (enveloped)» підпис XAdES вкладається в сам документ XML. Оберіть файл XML або розміщення «Підпис та дані в окремих файлах (detached)».`;
 }
 
 /**

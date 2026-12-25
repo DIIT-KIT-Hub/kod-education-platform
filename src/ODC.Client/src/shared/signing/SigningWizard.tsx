@@ -463,7 +463,11 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
 
                 // The code of the organization is entered in its structure: without it no seal can be checked.
                 if (failure instanceof ApiError && failure.code === "organization_code_required") {
-                    throw new DataStepError(failure.detail || t`Адміністратор ще не вказав код ЄДРПОУ організації.`, true);
+                    throw new DataStepError(
+                        failure.detail ||
+                            t`Адміністратор ще не вказав код ЄДРПОУ організації. Без нього накласти печатку не можна: зверніться до адміністратора.`,
+                        true,
+                    );
                 }
 
                 if (failure instanceof ApiError && failure.code === "signing_turn") {
@@ -495,7 +499,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             const buffer = await readFileBytes(
                 apiUrl(`/api/v1/documents/${target.documentId}/signatures/${fresh.baseSignatureId}/file`),
             ).catch(() => {
-                throw new DataStepError(t`Не вдалося завантажити останню підписану версію документа.`, false);
+                throw new DataStepError(t`Не вдалося завантажити останню підписану версію документа. Спробуйте ще раз.`, false);
             });
             if ((await sha256(buffer)) !== (fresh.baseSha256 ?? "").toLowerCase()) {
                 throw new DataStepError(
@@ -538,10 +542,13 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             if (files.length === 0) {
                 setData({ kind: "loading" });
                 const buffer = await readFileBytes(apiUrl(`/api/v1/documents/${target.documentId}/file`)).catch(() => {
-                    throw new DataStepError(t`Не вдалося завантажити файл документа.`, false);
+                    throw new DataStepError(t`Не вдалося завантажити файл документа. Спробуйте ще раз.`, false);
                 });
                 if (buffer.byteLength > maxDataBytes) {
-                    throw new DataStepError(t`Файл завеликий для підписання у браузері (понад 25 МБ).`, true);
+                    throw new DataStepError(
+                        t`Файл завеликий для підписання у браузері (понад 25 МБ). Попросіть автора замінити його меншим.`,
+                        true,
+                    );
                 }
 
                 if ((await sha256(buffer)) !== target.sha256.toLowerCase()) {
@@ -579,7 +586,10 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         }
 
         setData({ kind: "failed" });
-        const message = failure instanceof DataStepError ? failure.message : describeError(failure, t`Не вдалося розпочати підписання.`);
+        const message =
+            failure instanceof DataStepError
+                ? failure.message
+                : describeError(failure, t`Не вдалося розпочати підписання. Спробуйте ще раз.`);
         toast(message, { tone: "error" });
     }
 
@@ -1111,7 +1121,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 <Checkbox
                     checked={keepCopy}
                     onChange={(event) => setKeepCopy(event.currentTarget.checked)}
-                    hint={t`Підпис і файли буде надіслано на сервер після підписання: він перевірить підпис і збереже його в розділі «Мої підписані файли». Без цього нічого не залишає Ваш пристрій.`}
+                    hint={t`Після підписання підпис і файли буде надіслано на сервер: він перевірить підпис і збереже копію в розділі «Мої підписані файли». Якщо не позначати, файли не залишать Вашого пристрою.`}
                 >
                     {t`Зберегти копію в кабінеті`}
                 </Checkbox>

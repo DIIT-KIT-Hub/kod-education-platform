@@ -242,7 +242,7 @@ export function OwnerCard({ owner, onForget, busy, title, extra = [] }: OwnerCar
                         ? []
                         : [
                               [t`Сертифікат №`, owner.serial] as const,
-                              [t`Дійсний до`, owner.validTo ? formatDateTime(owner.validTo) : null] as const,
+                              [t`Чинний до`, owner.validTo ? formatDateTime(owner.validTo) : null] as const,
                           ]),
                     ...extra,
                 ]}

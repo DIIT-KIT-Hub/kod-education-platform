@@ -56,8 +56,8 @@ export function SigningSecurity() {
     const never = t`Ніколи`;
     const yes = t`Так`;
     const rows = [
-        { what: t`Особистий ключ`, browser: t`Лише під час підпису`, cabinet: never, provider: never },
-        { what: t`Пароль ключа`, browser: t`Лише під час підпису`, cabinet: never, provider: never },
+        { what: t`Особистий ключ`, browser: t`Лише під час підписання`, cabinet: never, provider: never },
+        { what: t`Пароль ключа`, browser: t`Лише під час підписання`, cabinet: never, provider: never },
         { what: t`Файл, який підписуєте`, browser: yes, cabinet: t`Документ маршруту або копія, яку Ви самі зберегли`, provider: never },
         { what: t`Готовий підпис`, browser: yes, cabinet: t`Разом із документом або копією`, provider: t`Лише геш для позначки часу` },
         { what: t`Номер сертифіката`, browser: yes, cabinet: yes, provider: t`Так, щоб повідомити, чи він чинний` },
@@ -131,7 +131,7 @@ export function SigningSecurity() {
                 <div>
                     <h3>{t`Що перевіряє кабінет`}</h3>
                     <ul>
-                        <li>{t`Бібліотеку підпису: перед запуском кожен її файл звіряють із перевіреною версією.`}</li>
+                        <li>{t`Бібліотека підпису: перед запуском кожен її файл звіряють із перевіреною версією.`}</li>
                         <li>{t`Документ: перед підписом його контрольна сума має збігтися із зареєстрованою.`}</li>
                         <li>{t`Підпис під документом: сервер перевіряє його, сертифікат і РНОКПП підписанта, перш ніж прийняти.`}</li>
                     </ul>

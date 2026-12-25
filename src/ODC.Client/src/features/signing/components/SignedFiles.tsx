@@ -40,7 +40,7 @@ const reasons: Record<string, MessageDescriptor> = {
     certificate_usage: msg`ключ не призначений для підпису`,
     signature_time: msg`час підпису не збігається з часом збереження`,
     signature_signers: msg`у файлі кілька нових підписів`,
-    signature_chain: msg`ланцюжок сертифікатів не підтверджено`,
+    signature_chain: msg`у файлі немає попередніх підписів документа`,
     signature_coverage: msg`підпис PDF охоплює не весь файл`,
     signature_timestamp_untrusted: msg`позначку часу документа видав надавач, якого немає в Довірчому списку`,
 };
@@ -73,7 +73,7 @@ export function SignedFiles() {
             toast(t`Файл видалено`, { tone: "success" });
             void queries.invalidateQueries({ queryKey: signedFileKeys.all });
         },
-        onError: (failure) => toast(describeError(failure, t`Не вдалося видалити файл.`), { tone: "error" }),
+        onError: (failure) => toast(describeError(failure, t`Не вдалося видалити файл. Спробуйте ще раз.`), { tone: "error" }),
     });
 
     /**
@@ -115,7 +115,7 @@ export function SignedFiles() {
      */
     function download(url: string, name: string): void {
         downloadFile(url, name).catch((failure: unknown) =>
-            toast(describeError(failure, t`Не вдалося завантажити файл.`), { tone: "error" }),
+            toast(describeError(failure, t`Не вдалося завантажити файл. Спробуйте ще раз.`), { tone: "error" }),
         );
     }
 

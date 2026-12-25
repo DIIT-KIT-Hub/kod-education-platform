@@ -772,7 +772,7 @@ describe("SigningWizard", () => {
             const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
-            expect(await screen.findByText("Не вдалося завантажити файл документа.")).toBeInTheDocument();
+            expect(await screen.findByText("Не вдалося завантажити файл документа. Спробуйте ще раз.")).toBeInTheDocument();
             expectNoKeyForm();
             expect(sessions).toHaveLength(0);
 
@@ -1501,7 +1501,7 @@ describe("SigningWizard", () => {
             await chooseOption(user, "Розміщення підпису", "Підпис та дані в одному файлі (enveloped)");
             expect(
                 screen.getByText(
-                    "Тип «Підпис та дані в одному файлі (enveloped)» формату XAdES вкладає підпис у сам документ XML: оберіть файл XML або тип «Підпис та дані в окремих файлах (detached)».",
+                    "За розміщення «Підпис та дані в одному файлі (enveloped)» підпис XAdES вкладається в сам документ XML. Оберіть файл XML або розміщення «Підпис та дані в окремих файлах (detached)».",
                 ),
             ).toBeInTheDocument();
             // The step does not go on while the type cannot sign the file, and the settings that say why unfold.

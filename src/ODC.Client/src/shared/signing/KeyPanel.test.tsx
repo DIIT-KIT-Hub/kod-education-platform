@@ -207,7 +207,7 @@ describe("OwnerCard", () => {
         expect(screen.getByText("1234567890")).toBeInTheDocument();
         expect(screen.getByText("Тестовий надавач")).toBeInTheDocument();
         expect(screen.getByText("0A1B2C")).toBeInTheDocument();
-        expect(screen.getByText("Дійсний до")).toBeInTheDocument();
+        expect(screen.getByText("Чинний до")).toBeInTheDocument();
         expect(screen.queryByText("ЄДРПОУ")).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Інший ключ" })).not.toBeInTheDocument();
     });
@@ -220,7 +220,7 @@ describe("OwnerCard", () => {
         expect(screen.getByText("ЄДРПОУ")).toBeInTheDocument();
         expect(screen.getByText("12345678")).toBeInTheDocument();
         expect(screen.getByText("01.12.2026")).toBeInTheDocument();
-        expect(screen.queryByText("Дійсний до")).not.toBeInTheDocument();
+        expect(screen.queryByText("Чинний до")).not.toBeInTheDocument();
     });
 
     it("shows a given title instead of the name and forgets the key on request", async () => {
@@ -274,7 +274,7 @@ describe("OwnerCard", () => {
         expect(screen.getByText("Сертифікати")).toBeInTheDocument();
         // Each certificate names its own number and term: the owner's single number and term are left out.
         expect(screen.queryByText("Сертифікат №")).not.toBeInTheDocument();
-        expect(screen.queryByText("Дійсний до")).not.toBeInTheDocument();
+        expect(screen.queryByText("Чинний до")).not.toBeInTheDocument();
 
         const term = `чинний з ${formatDate("2026-01-10T00:00:00Z")} до ${formatDate("2028-01-10T00:00:00Z")}`;
         const buttons = within(screen.getByRole("list")).getAllByRole("button");

@@ -235,7 +235,7 @@ describe("SignatureReport", () => {
         const button = screen.getByRole("button", { name: "Завантажити протокол Наказ_Validation_Report.pdf" });
         await user.click(button);
 
-        expect(await screen.findByText("Не вдалося створити протокол.")).toBeInTheDocument();
+        expect(await screen.findByText("Не вдалося створити протокол. Спробуйте ще раз.")).toBeInTheDocument();
         expect(saved).toEqual([]);
         await waitFor(() => expect(button).toBeEnabled());
     });

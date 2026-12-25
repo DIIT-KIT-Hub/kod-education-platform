@@ -216,9 +216,10 @@ export function Content() {
                 </tr>
                 <tr>
                     <th scope="row">
-                        “The XAdES type “Signature and data in one file (enveloped)” places the signature inside the XML document itself: …”
+                        “With the placement “Signature and data in one file (enveloped)” a XAdES signature goes inside the XML document
+                        itself. …”
                         <br />
-                        “Several files in XAdES are signed only with the type “Signature and data in separate files (detached)”.”
+                        “Several files can be signed in XAdES only with the placement …”
                     </th>
                     <td>
                         In the <Ui>Signature placement</Ui> field choose <Ui>Signature and data in separate files (detached)</Ui>.

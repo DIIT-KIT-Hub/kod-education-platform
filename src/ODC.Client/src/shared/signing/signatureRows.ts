@@ -163,7 +163,7 @@ export function signatureRows(result: VerifyResult, signature: VerifiedSignature
         row(i18n._(msg`Код ЄДРПОУ`), signer.edrpou),
         row(i18n._(msg`Посада`), signer.title),
         timeRow(signature),
-        row(i18n._(msg`Сертифікат виданий`), signer.issuer),
+        row(i18n._(msg`Хто видав сертифікат`), signer.issuer),
         row(i18n._(msg`Серійний номер`), signer.serial),
         row(i18n._(msg`Алгоритм підпису`), keyTypeName(signature.keyType)),
         signature.qualified === null || signature.qualified === undefined

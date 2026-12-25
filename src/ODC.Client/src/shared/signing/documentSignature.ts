@@ -257,10 +257,12 @@ function sameSignature(one: SignatureProfileDto, other: SignatureProfileDto): bo
  */
 async function readDocument(url: string, registered: string): Promise<ArrayBuffer> {
     const buffer = await readFileBytes(url).catch(() => {
-        throw new DocumentNotSigned(i18n._(msg`Не вдалося завантажити файл документа.`));
+        throw new DocumentNotSigned(i18n._(msg`Не вдалося завантажити файл документа. Спробуйте ще раз.`));
     });
     if (buffer.byteLength > maxDataBytes) {
-        throw new DocumentNotSigned(i18n._(msg`Файл завеликий для підписання у браузері (понад 25 МБ).`));
+        throw new DocumentNotSigned(
+            i18n._(msg`Файл завеликий для підписання у браузері (понад 25 МБ). Попросіть автора замінити його меншим.`),
+        );
     }
 
     if ((await sha256(buffer)) !== registered.toLowerCase()) {
@@ -284,7 +286,7 @@ async function readPrevious(desk: SigningDesk, session: SigningSessionDto): Prom
     }
 
     const buffer = await readFileBytes(desk.versionUrl(session.baseSignatureId)).catch(() => {
-        throw new DocumentNotSigned(i18n._(msg`Не вдалося завантажити останню підписану версію документа.`));
+        throw new DocumentNotSigned(i18n._(msg`Не вдалося завантажити останню підписану версію документа. Спробуйте ще раз.`));
     });
     if ((await sha256(buffer)) !== (session.baseSha256 ?? "").toLowerCase()) {
         throw new DocumentNotSigned(

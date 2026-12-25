@@ -111,7 +111,7 @@ describe("SignFilesPage", () => {
             within(key)
                 .getAllByRole("cell")
                 .map((cell) => cell.textContent),
-        ).toEqual(["Лише під час підпису", "Ніколи", "Ніколи"]);
+        ).toEqual(["Лише під час підписання", "Ніколи", "Ніколи"]);
         await waitFor(() => expect(signingCommands()).toContain("init"));
         // Nothing is kept yet, so nothing is said about it.
         expect(screen.queryByRole("heading", { name: "Мої підписані файли" })).not.toBeInTheDocument();
