@@ -3,7 +3,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.SignerGroups.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 

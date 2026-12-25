@@ -74,7 +74,7 @@ internal sealed class FolderBlobStore(string root) : IBlobStore
     public Task<BlobInfo?> FindAsync(string name, CancellationToken cancellationToken)
     {
         var file = new FileInfo(PathOf(name));
-        return Task.FromResult(file.Exists ? new BlobInfo(name, file.Length, file.LastWriteTimeUtc) : null);
+        return Task.FromResult(file.Exists ? new BlobInfo(name, file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero)) : null);
     }
 
     /// <inheritdoc />
@@ -108,7 +108,7 @@ internal sealed class FolderBlobStore(string root) : IBlobStore
             // One deleted since the folder was read is left out.
             if (file.Exists)
             {
-                yield return new BlobInfo(Path.GetRelativePath(root, file.FullName).Replace('\\', '/'), file.Length, file.LastWriteTimeUtc);
+                yield return new BlobInfo(Path.GetRelativePath(root, file.FullName).Replace('\\', '/'), file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero));
             }
         }
     }

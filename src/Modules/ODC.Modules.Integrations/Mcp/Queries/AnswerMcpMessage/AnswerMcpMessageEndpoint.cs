@@ -1,4 +1,5 @@
 using System.Net.Mime;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Integrations.Mcp.Services;
 using ODC.Platform.Endpoints;
@@ -104,7 +105,7 @@ internal sealed class AnswerMcpMessageEndpoint : IEndpoint
                 return null;
             }
 
-            body.Write(part, 0, read);
+            await body.WriteAsync(part.AsMemory(0, read), cancellationToken);
         }
 
         return body.ToArray();
@@ -117,6 +118,6 @@ internal sealed class AnswerMcpMessageEndpoint : IEndpoint
     /// <param name="code">The code.</param>
     /// <param name="detail">The message.</param>
     /// <returns>The problem.</returns>
-    private static IResult Problem(int status, string code, string detail)
+    private static ProblemHttpResult Problem(int status, string code, string detail)
         => TypedResults.Problem(detail: detail, statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = code });
 }

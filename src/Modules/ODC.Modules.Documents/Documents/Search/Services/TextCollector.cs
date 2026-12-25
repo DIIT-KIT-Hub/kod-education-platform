@@ -107,7 +107,7 @@ internal sealed class TextCollector(int maxBytes)
             _space = false;
         }
 
-        _ = _text.Append(rune.ToString());
+        _ = _text.Append(rune);
         _bytes += size;
     }
 }

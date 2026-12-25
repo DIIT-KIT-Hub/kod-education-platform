@@ -8,7 +8,6 @@ using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
-using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Results;
 

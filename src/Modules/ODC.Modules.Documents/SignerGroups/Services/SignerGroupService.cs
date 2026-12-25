@@ -3,7 +3,6 @@ using ODC.Modules.Documents.SignerGroups.Domain;
 using ODC.Modules.Documents.SignerGroups.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
-using ODC.Platform.Shared.Errors;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 

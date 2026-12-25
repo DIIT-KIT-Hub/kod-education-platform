@@ -88,7 +88,6 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             domainEvents.Raise(new ItemSeen(me, id));
         }
 
-
         var package = document.AnnexCount == 0
             ? null
             : await DocumentPackages.ReadAsync(

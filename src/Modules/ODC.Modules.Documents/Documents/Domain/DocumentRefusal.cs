@@ -57,7 +57,6 @@ public sealed class DocumentRefusal : Entity
     /// </summary>
     public Member? ActedForUser { get; private set; }
 
-
     /// <summary>
     /// Gets the reason they gave.
     /// </summary>

@@ -171,7 +171,7 @@ internal static partial class OfficeTextReader
     /// The parts of a Word document besides its body.
     /// </summary>
     /// <returns>The expression.</returns>
-    [GeneratedRegex("^word/(footnotes|endnotes|header[0-9]+|footer[0-9]+)\\.xml$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^word/(?:footnotes|endnotes|header[0-9]+|footer[0-9]+)\\.xml$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex WordNotesPattern();
 
     /// <summary>

@@ -99,7 +99,6 @@ internal sealed class PdfTextFont
     /// <returns>The characters.</returns>
     public IEnumerable<PdfGlyph> Read(byte[] bytes)
     {
-        ArgumentNullException.ThrowIfNull(bytes);
         var step = _twoBytes ? 2 : 1;
         for (var i = 0; i + step <= bytes.Length; i += step)
         {

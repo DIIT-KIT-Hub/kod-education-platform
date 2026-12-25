@@ -48,6 +48,8 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
         var awaited = visibility.AwaitedStepsOf(me);
 
         // The counts of the participants, and the tags after them, are read for the page's rows only.
+        // The members of a group another one acted for are asked for nothing any more, so they are not counted.
+        // The main document stands for its annexes: a step only an annex still waits for is offered on its row.
         var page = await found.Value.Documents.ToPagedResultAsync(
             rows => rows.Select(d => new DocumentListItemDto(
                 d.Id,
@@ -66,13 +68,9 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
                     ? d.SentVersion!.Signers.Count(static s => s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged)
                     : d.Signers.Count(s => (s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged)
                         && !all.Any(a => a.PackageId == d.Id && a.Signers.Any(o => o.UserId == s.UserId && o.Status == SignerStatus.Pending))),
-
-                // The members of a group another one acted for are asked for nothing any more.
                 withheld.Contains(d.Id)
                     ? d.SentVersion!.Signers.Count(static s => s.Role != ParticipantRole.Inform && s.Status != SignerStatus.Superseded)
                     : d.Signers.Count(static s => s.Role != ParticipantRole.Inform && s.Status != SignerStatus.Superseded),
-
-                // The main document stands for its annexes: a step only an annex still waits for is offered on its row.
                 awaited
                     .Where(s => d.PackageId == null && (s.DocumentId == d.Id || all.Any(a => a.Id == s.DocumentId && a.PackageId == d.Id)))
                     .OrderBy(s => s.UserId == me ? 0 : 1)

@@ -105,7 +105,6 @@ public sealed class DocumentSignature : Entity
     /// </summary>
     public Member? ActedForUser { get; private set; }
 
-
     /// <summary>
     /// Gets the signature format.
     /// </summary>

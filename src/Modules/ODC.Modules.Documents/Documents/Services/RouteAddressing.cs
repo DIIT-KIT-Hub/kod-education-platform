@@ -127,7 +127,7 @@ internal sealed class RouteAddressing(OrganizationDbContext db, Catalog catalog)
     /// </summary>
     /// <param name="participant">The place.</param>
     /// <param name="names">The names.</param>
-    /// <returns>The place.</returns>
+    /// <returns>The place with its address named.</returns>
     private static RouteParticipant Named(RouteParticipant participant, IReadOnlyDictionary<RouteAddress, string> names)
         => participant.Address is { } address ? participant with { UserId = Guid.Empty, Address = address with { Name = names[address] } } : participant;
 

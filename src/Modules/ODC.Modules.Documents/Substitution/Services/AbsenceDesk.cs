@@ -3,7 +3,7 @@ using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Substitution.Domain;
 using ODC.Modules.Documents.Substitution.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;

@@ -59,6 +59,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 /// <param name="administrators">The rule that somebody can always administer the platform.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="stores">The stores of the files; without them the files are a folder of this machine.</param>
 public sealed partial class OrganizationProvisioning(
     MasterDbContext master,
     OrganizationDatabases databases,

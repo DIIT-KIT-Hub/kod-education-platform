@@ -24,6 +24,11 @@ public sealed class StorageCopy(BlobStores stores)
     private const int BeginningSize = 28;
 
     /// <summary>
+    /// The folders of the private root that hold the files.
+    /// </summary>
+    private static readonly string[] CopiedFolders = ["orgs", "platform"];
+
+    /// <summary>
     /// Copies the files.
     /// </summary>
     /// <param name="toObjects">Whether to the object storage (else to the folder).</param>
@@ -62,7 +67,9 @@ public sealed class StorageCopy(BlobStores stores)
 
                 if (verify)
                 {
-                    if (!(await DigestAsync(source, file.Key, token)).AsSpan().SequenceEqual(await DigestAsync(target, file.Key, token)))
+                    var original = await DigestAsync(source, file.Key, token);
+                    var copy = await DigestAsync(target, file.Key, token);
+                    if (!CryptographicOperations.FixedTimeEquals(original, copy))
                     {
                         throw new CryptographicException("The copy is not the same as the file.");
                     }
@@ -78,7 +85,7 @@ public sealed class StorageCopy(BlobStores stores)
         if (!toObjects)
         {
             // On the disk before the operator relies on them.
-            foreach (var folder in new[] { "orgs", "platform" }.Select(name => Path.Combine(stores.Folder.Root, name)).Where(Directory.Exists))
+            foreach (var folder in CopiedFolders.Select(name => Path.Combine(stores.Folder.Root, name)).Where(Directory.Exists))
             {
                 DurableMoves.SyncTree(folder);
             }
@@ -166,7 +173,11 @@ public sealed class StorageCopy(BlobStores stores)
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
     private static async Task<bool> BeginsAlikeAsync(IBlobStore source, IBlobStore target, string name, CancellationToken cancellationToken)
-        => (await ReadBeginningAsync(source, name, cancellationToken)).AsSpan().SequenceEqual(await ReadBeginningAsync(target, name, cancellationToken));
+    {
+        var first = await ReadBeginningAsync(source, name, cancellationToken);
+        var second = await ReadBeginningAsync(target, name, cancellationToken);
+        return first.AsSpan().SequenceEqual(second);
+    }
 
     /// <summary>
     /// Reads the beginning of a file.

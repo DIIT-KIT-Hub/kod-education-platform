@@ -123,6 +123,6 @@ public sealed partial class S3Options
     /// Matches prefixes of object names.
     /// </summary>
     /// <returns>The regular expression.</returns>
-    [GeneratedRegex("^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*/?$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*/?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PrefixPattern();
 }
