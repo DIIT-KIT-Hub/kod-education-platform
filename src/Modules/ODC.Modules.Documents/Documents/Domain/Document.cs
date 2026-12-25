@@ -95,6 +95,7 @@ public sealed partial class Document : AuditableEntity
         OrganizationUnitId = organizationUnitId;
         File = file ?? throw new ArgumentNullException(nameof(file));
         Status = DocumentStatus.Draft;
+        Raise(new DocumentFileStored(Id));
     }
 
     /// <summary>
@@ -386,6 +387,7 @@ public sealed partial class Document : AuditableEntity
         ClearSigningTurn();
         var removed = _signatures.ToList();
         _signatures.Clear();
+        Raise(new DocumentFileStored(Id));
         return removed;
     }
 

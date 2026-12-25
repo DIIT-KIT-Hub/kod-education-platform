@@ -5,6 +5,8 @@ using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Search.Dtos;
+using ODC.Modules.Documents.Documents.Search.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Services;
@@ -27,8 +29,9 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="visibility">Which version of the document the user sees.</param>
+/// <param name="textSearch">Tells whether the text of the file can be searched.</param>
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
-internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, DocumentService desk, DocumentVisibility visibility, DomainEvents domainEvents) : IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>>
+internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, DocumentService desk, DocumentVisibility visibility, DocumentTextSearch textSearch, DomainEvents domainEvents) : IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>>
 {
     /// <inheritdoc />
     public async Task<Result<DocumentDetailsDto>> HandleAsync(GetDocumentQuery request, CancellationToken cancellationToken)
@@ -105,10 +108,12 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
         var type = sent?.DocumentType ?? document.DocumentType!;
         var tags = sent is null ? document.Tags.Select(static t => t.Tag) : sent.Tags.Select(static t => t.Tag);
 
-        // Whom the organization deals with is nothing a person of another organization is told.
+        // Whom the organization deals with is nothing a person of another organization is told; nor do they search the texts.
         IReadOnlyList<CounterpartyRefDto> counterparties = [];
+        (DocumentTextStatus? Status, bool IsTruncated) text = (null, false);
         if (!visibility.IsGuest)
         {
+            text = await textSearch.GetStatusAsync(document.Id, file.Sha256, cancellationToken);
             counterparties = CounterpartyRefDto.Of(sent is null ? document.Counterparties.Select(static c => c.Counterparty!) : sent.Counterparties.Select(static c => c.Counterparty!));
         }
 
@@ -124,7 +129,7 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             sent is null
                 ? new UnitRefDto(document.OrganizationUnitId, document.OrganizationUnit!.Name)
                 : new UnitRefDto(sent.OrganizationUnitId, sent.OrganizationUnit!.Name),
-            new DocumentFileInfoDto(file.FileName, file.ContentType, file.Size, file.Sha256, file.IsPdf),
+            new DocumentFileInfoDto(file.FileName, file.ContentType, file.Size, file.Sha256, file.IsPdf, text.Status, text.IsTruncated),
             document.CreatedAt,
             document.SubmittedAt,
             document.CompletedAt,

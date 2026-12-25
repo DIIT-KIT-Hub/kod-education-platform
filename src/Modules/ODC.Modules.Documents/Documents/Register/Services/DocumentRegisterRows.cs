@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Search.Services;
 using ODC.Modules.Documents.Documents.Services;
 
 namespace ODC.Modules.Documents.Documents.Register.Services;
@@ -11,4 +12,6 @@ namespace ODC.Modules.Documents.Documents.Register.Services;
 /// Those shown to the user by what they were sent, while the author corrects them
 /// (<see cref="DocumentVisibility.GetWithheldAsync"/>).
 /// </param>
-internal sealed record DocumentRegisterRows(IOrderedQueryable<Document> Documents, IQueryable<Guid> Withheld);
+/// <param name="Matches">The texts that hold the searched words, when the texts were searched.</param>
+/// <param name="Terms">Those words.</param>
+internal sealed record DocumentRegisterRows(IOrderedQueryable<Document> Documents, IQueryable<Guid> Withheld, IQueryable<TextMatch>? Matches = null, SearchTerms? Terms = null);

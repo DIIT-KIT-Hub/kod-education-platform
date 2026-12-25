@@ -26,6 +26,7 @@ namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 /// <param name="Tags">The tags every document must have.</param>
 /// <param name="CounterpartyId">The counterparty every document must name.</param>
 /// <param name="ShowAnnexes">Whether annexes have rows of their own.</param>
+/// <param name="Content">Whether the search looks into the texts of the files too.</param>
 public sealed record DocumentExportRequestDto(
     [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
     DocumentScope? Scope = null,
@@ -43,7 +44,8 @@ public sealed record DocumentExportRequestDto(
     bool? Overdue = null,
     [Display(Name = "Теги")][MaxLength(DocumentTag.MaxPerDocument)] IReadOnlyList<string>? Tags = null,
     Guid? CounterpartyId = null,
-    bool? ShowAnnexes = null)
+    bool? ShowAnnexes = null,
+    bool? Content = null)
 {
     /// <summary>
     /// The filters and the sorting as the register takes them.
@@ -67,5 +69,6 @@ public sealed record DocumentExportRequestDto(
         Descending = Descending,
         Overdue = Overdue,
         ShowAnnexes = ShowAnnexes,
+        Content = Content,
     };
 }
