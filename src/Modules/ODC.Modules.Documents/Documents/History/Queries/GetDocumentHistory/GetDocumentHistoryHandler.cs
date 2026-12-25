@@ -77,6 +77,11 @@ internal sealed class GetDocumentHistoryHandler(OrganizationDbContext db, Positi
             .Where(m => actorIds.Contains(m.Id))
             .Select(static m => new UserRefDto(m.Id, m.LastName + " " + m.FirstName + (m.MiddleName != null ? " " + m.MiddleName : string.Empty), m.PhotoId))
             .ToDictionaryAsync(static m => m.Id, cancellationToken);
+        foreach (var (invited, name) in HistoryTimeline.InvitedNames(document))
+        {
+            actors[invited] = new UserRefDto(invited, name, null);
+        }
+
         var positions = await directory.GetPrimaryAsync(actorIds, cancellationToken);
         return new DocumentHistoryDto(
             [.. events.Select(e => ToDto(e, actors, positions))],

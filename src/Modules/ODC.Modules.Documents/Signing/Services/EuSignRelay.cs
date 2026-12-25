@@ -169,15 +169,16 @@ internal static partial class EuSignRelay
     }
 
     /// <summary>
-    /// The person a request of the relay counts for: the signed-in account, else the client's network (the endpoint
-    /// requires a sign-in, so the network is only a fallback). The same key partitions the rate limit.
+    /// The person a request of the relay counts for: the signed-in account, the invitation of somebody who signs without
+    /// one, else the client's network (the endpoint requires either, so the network is only a fallback). The same key
+    /// partitions the rate limit.
     /// </summary>
     /// <param name="context">The HTTP context.</param>
     /// <returns>The key.</returns>
     public static string PersonOf(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress);
+        return (context.User.UserId ?? context.User.ExternalInvitationId)?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress);
     }
 
     /// <summary>

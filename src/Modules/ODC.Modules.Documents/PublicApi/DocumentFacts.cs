@@ -51,6 +51,7 @@ internal sealed class DocumentFacts(OrganizationDbContext db, TimeProvider timeP
         List<Guid> Awaiting(ParticipantRole role) => [.. present.Where(s => package.IsAwaiting(s.UserId, role)).Select(static s => s.UserId)];
         var rejection = document.Status == DocumentStatus.Rejected
             ? package.Documents.SelectMany(static d => d.Signers).Where(static s => s.Status == SignerStatus.Rejected).MaxBy(static s => s.DecidedAt)?.Comment
+                ?? document.InvitedSigners.FirstOrDefault(static i => i.Status == SignerStatus.Rejected)?.Comment
             : null;
         return new DocumentSigningFactsDto(
             document.Id,

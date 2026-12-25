@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.External.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
@@ -13,11 +14,17 @@ namespace ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 /// </summary>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="submissions">How often documents may be sent.</param>
+/// <param name="externalInvitations">Whether people without an account may be invited.</param>
 /// <param name="files">Deletes the file the signers were sent before, once nothing refers to it.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class ChangeDocumentStatusHandler(DocumentService desk, SubmissionLimits submissions, DocumentFiles files, ICurrentUser currentUser, TimeProvider timeProvider)
-    : IRequestHandler<ChangeDocumentStatusCommand, Result>
+internal sealed class ChangeDocumentStatusHandler(
+    DocumentService desk,
+    SubmissionLimits submissions,
+    ExternalInvitations externalInvitations,
+    DocumentFiles files,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider) : IRequestHandler<ChangeDocumentStatusCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(ChangeDocumentStatusCommand request, CancellationToken cancellationToken)
@@ -49,7 +56,7 @@ internal sealed class ChangeDocumentStatusHandler(DocumentService desk, Submissi
                 package.Submit(timeProvider.GetUtcNow());
             },
             AuditActions.DocumentSubmitted,
-            package => Task.FromResult(CheckLimits(package.Main)),
+            package => CheckLimitsAsync(package.Main, cancellationToken),
             cancellationToken);
         if (result.IsSuccess)
         {
@@ -67,12 +74,18 @@ internal sealed class ChangeDocumentStatusHandler(DocumentService desk, Submissi
     /// with annexes is one sending: its participants are told of it once, and the space of every file was counted as it was added.
     /// </summary>
     /// <param name="document">The main document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The refusal when too much was sent, else <see langword="null"/>.</returns>
-    private Error? CheckLimits(Document document)
+    private async Task<Error?> CheckLimitsAsync(Document document, CancellationToken cancellationToken)
     {
         if (currentUser.Id is not { } me || !document.IsEditable || !document.AsksSomebody)
         {
             return null;
+        }
+
+        if (await externalInvitations.CheckSendingAsync(document.InvitedSigners.Count(static s => s.Status != SignerStatus.Signed), cancellationToken) is { } uninvited)
+        {
+            return uninvited;
         }
 
         return submissions.Count(me, document.Id, document.Signers.Select(static s => s.UserId)).Error;

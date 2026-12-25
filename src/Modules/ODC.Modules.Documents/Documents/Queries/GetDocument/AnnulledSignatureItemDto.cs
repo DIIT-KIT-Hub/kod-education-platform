@@ -17,6 +17,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="Reason">Why it no longer counts.</param>
 /// <param name="AnnulledAt">When it stopped counting.</param>
 /// <param name="ActedFor">The absent participant in whose place the signer signed.</param>
+/// <param name="IsExternal">Whether the signer has no account and signed by an invitation.</param>
 public sealed record AnnulledSignatureItemDto(
     Guid Id,
     Guid UserId,
@@ -29,4 +30,5 @@ public sealed record AnnulledSignatureItemDto(
     string SignedFileName,
     AnnulmentReason Reason,
     DateTimeOffset AnnulledAt,
-    string? ActedFor);
+    string? ActedFor,
+    bool IsExternal);

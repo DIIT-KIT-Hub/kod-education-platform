@@ -9,4 +9,5 @@ namespace ODC.Modules.Documents.Documents.Domain;
 /// <param name="Order">The 1-based position on the whole route.</param>
 /// <param name="DaysLimit">The limit of the stage in calendar days (<see cref="RouteStage.DaysLimit"/>).</param>
 /// <param name="Address">The position or the group, or <see langword="null"/> for a person.</param>
-internal sealed record RouteStep(Guid UserId, ParticipantRole Role, int Stage, int Order, int? DaysLimit = null, RouteAddress? Address = null);
+/// <param name="Invitee">The person without an account, or <see langword="null"/> for anybody else.</param>
+internal sealed record RouteStep(Guid UserId, ParticipantRole Role, int Stage, int Order, int? DaysLimit = null, RouteAddress? Address = null, Invitee? Invitee = null);

@@ -135,6 +135,12 @@ public sealed class SavedRoute : AuditableEntity
             throw new DomainException(RouteRules.NobodyActsMessage());
         }
 
+        // Their data belongs to one document.
+        if (steps.Exists(static s => s.Invitee is not null))
+        {
+            throw new DomainException(Texts.T("Зовнішніх підписантів не можна зберегти в маршруті: їх додають до кожного документа окремо."));
+        }
+
         if (_signers.OrderBy(static s => s.Order).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order, s.DaysLimit, s.Address)).SequenceEqual(steps))
         {
             return;

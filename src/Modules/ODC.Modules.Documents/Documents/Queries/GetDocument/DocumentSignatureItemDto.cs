@@ -6,8 +6,8 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// A collected signature.
 /// </summary>
 /// <param name="Id">The signature identifier.</param>
-/// <param name="UserId">The signer's user identifier.</param>
-/// <param name="UserName">The signer's full name in the cabinet.</param>
+/// <param name="UserId">The signer's user identifier; of a person without an account their place on the route.</param>
+/// <param name="UserName">The signer's full name in the cabinet, or the one in the certificate of a person without an account.</param>
 /// <param name="Format">The signature format.</param>
 /// <param name="Packaging">The packaging.</param>
 /// <param name="Level">The signature level.</param>
@@ -18,6 +18,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="Size">The signature file size.</param>
 /// <param name="Check">Who verified the signature when it was received: the server, or only the signer's browser.</param>
 /// <param name="ActedFor">The absent participant in whose place the signer signed, with a key of their own.</param>
+/// <param name="IsExternal">Whether the signer has no account and signed by an invitation.</param>
 public sealed record DocumentSignatureItemDto(
     Guid Id,
     Guid UserId,
@@ -31,4 +32,5 @@ public sealed record DocumentSignatureItemDto(
     string FileName,
     long Size,
     SignatureCheck Check,
-    string? ActedFor);
+    string? ActedFor,
+    bool IsExternal);

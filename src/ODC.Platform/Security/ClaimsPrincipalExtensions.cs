@@ -40,6 +40,23 @@ public static class ClaimsPrincipalExtensions
         }
 
         /// <summary>
+        /// Gets the invitation of a person who signs without an account, or <see langword="null"/> for anybody else. Only the
+        /// identity of that scheme counts, whatever claims another one carries.
+        /// </summary>
+        public Guid? ExternalInvitationId
+        {
+            get
+            {
+                if (principal.Identity?.AuthenticationType != ExternalSignerDefaults.AuthenticationScheme)
+                {
+                    return null;
+                }
+
+                return Guid.TryParse(principal.FindFirstValue(ExternalSignerDefaults.InvitationClaim), out var id) ? id : null;
+            }
+        }
+
+        /// <summary>
         /// Gets the full name of the user.
         /// </summary>
         public string FullName => principal.FindFirstValue(AppClaimTypes.FullName) ?? principal.Identity?.Name ?? string.Empty;

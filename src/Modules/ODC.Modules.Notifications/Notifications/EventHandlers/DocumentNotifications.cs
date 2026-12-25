@@ -30,10 +30,10 @@ internal sealed class DocumentNotifications(IDocumentFacts facts, INotifier noti
         // The one who acted has seen the document: their own notifications about it are done. A request that only went to
         // another person (a substitute, a replacement, a step somebody was found for) is nobody's act.
         var isHandover = domainEvent.Step == DocumentProgressStep.HandedOver;
-        Guid? actor = isHandover ? null : domainEvent.ActorId;
-        if (!isHandover)
+        var actor = isHandover ? null : domainEvent.UserId;
+        if (actor is { } person)
         {
-            await notifier.MarkReadAsync(domainEvent.ActorId, document.Id, cancellationToken);
+            await notifier.MarkReadAsync(person, document.Id, cancellationToken);
         }
 
         // A document declined, withdrawn or completed waits for nobody: those it asked are told so by the badge.
@@ -68,15 +68,15 @@ internal sealed class DocumentNotifications(IDocumentFacts facts, INotifier noti
         switch (document.Stage)
         {
             case DocumentSigningStage.Signed:
-                var signed = new NotificationDraft(NotificationKind.DocumentSigned, domainEvent.ActorId, document.Id, subject, null, link) { OnceSince = document.CompletedAt };
+                var signed = new NotificationDraft(NotificationKind.DocumentSigned, domainEvent.UserId, document.Id, subject, null, link) { OnceSince = document.CompletedAt };
                 await notifier.NotifyAsync(signed, author, cancellationToken);
                 break;
             case DocumentSigningStage.Approved:
-                var approved = new NotificationDraft(NotificationKind.DocumentApproved, domainEvent.ActorId, document.Id, subject, null, link) { OnceSince = document.CompletedAt };
+                var approved = new NotificationDraft(NotificationKind.DocumentApproved, domainEvent.UserId, document.Id, subject, null, link) { OnceSince = document.CompletedAt };
                 await notifier.NotifyAsync(approved, author, cancellationToken);
                 break;
             case DocumentSigningStage.Rejected:
-                var rejected = new NotificationDraft(NotificationKind.DocumentRejected, domainEvent.ActorId, document.Id, subject, document.RejectionComment, link) { OnceSince = document.CompletedAt };
+                var rejected = new NotificationDraft(NotificationKind.DocumentRejected, domainEvent.UserId, document.Id, subject, document.RejectionComment, link) { OnceSince = document.CompletedAt };
                 await notifier.NotifyAsync(rejected, author, cancellationToken);
                 break;
         }

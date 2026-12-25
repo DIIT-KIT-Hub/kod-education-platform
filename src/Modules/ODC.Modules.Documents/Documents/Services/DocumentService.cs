@@ -186,7 +186,7 @@ internal sealed class DocumentService(
     /// Finds which of the given places on a route it may have now: signers who may sign (<see cref="GetPossibleSignersAsync"/>)
     /// and other participants who may open documents (<see cref="GetPossibleReadersAsync"/>). Nobody is admitted by asking
     /// (see <see cref="ExternalParticipants"/>). A place addressed to a position or a group is not judged here
-    /// (<see cref="RouteAddressing"/>).
+    /// (<see cref="RouteAddressing"/>), nor is a person without an account (<see cref="Invitee"/>).
     /// </summary>
     /// <param name="route">The people with their roles.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -194,7 +194,7 @@ internal sealed class DocumentService(
     public async Task<IReadOnlySet<RouteParticipant>> GetPossibleParticipantsAsync(IReadOnlyCollection<RouteParticipant> route, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(route);
-        var named = route.Where(static p => p.Address is null).ToList();
+        var named = route.Where(static p => p.IsPerson).ToList();
         var signers = await GetPossibleSignersAsync([.. named.Where(static p => p.Role == ParticipantRole.Sign).Select(static p => p.UserId).Distinct()], cancellationToken);
         var readers = await GetPossibleReadersAsync([.. named.Where(static p => p.Role != ParticipantRole.Sign).Select(static p => p.UserId).Distinct()], cancellationToken);
         return named.Where(p => (p.Role == ParticipantRole.Sign ? signers : readers).Contains(p.UserId)).ToHashSet();
@@ -210,7 +210,7 @@ internal sealed class DocumentService(
     {
         ArgumentNullException.ThrowIfNull(route);
         var possible = await GetPossibleParticipantsAsync(route, cancellationToken);
-        return route.All(p => p.Address is not null || possible.Contains(p))
+        return route.All(p => !p.IsPerson || possible.Contains(p))
             ? null
             : Error.Validation(Texts.T("Деяких учасників маршруту заблоковано, вже немає в кабінеті або вони не мають потрібних прав. Приберіть їх із маршруту або змініть їхню роль."));
     }

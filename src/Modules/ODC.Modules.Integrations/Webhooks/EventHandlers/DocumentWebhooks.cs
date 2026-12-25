@@ -57,7 +57,7 @@ internal sealed class DocumentWebhooks(
                 }
 
                 var id = Guid.CreateVersion7();
-                db.WebhookDeliveries.Add(new WebhookDelivery(id, subscription.Id, eventId, type, WebhookPayload.OfDocument(id, type, occurredAt, here, document, domainEvent.ActorId), now));
+                db.WebhookDeliveries.Add(new WebhookDelivery(id, subscription.Id, eventId, type, WebhookPayload.OfDocument(id, type, occurredAt, here, document, domainEvent.UserId), now));
                 added = true;
             }
         }

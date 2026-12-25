@@ -196,7 +196,8 @@ public sealed partial class JwtAuthenticationHandler(
         }
 
         // An address for programs knows API keys alone: the cookies a browser sends with it count for nothing.
-        if (endpoint.Metadata.GetMetadata<ApiKeyOnlyAttribute>() is not null)
+        // So does the signing without an account, which has a cookie of its own.
+        if (endpoint.Metadata.GetMetadata<ApiKeyOnlyAttribute>() is not null || endpoint.Metadata.GetMetadata<ExternalSignerAttribute>() is not null)
         {
             return AuthenticateResult.NoResult();
         }

@@ -63,6 +63,11 @@ public sealed partial class Document
             throw new DomainException(Texts.T("Додаток не може мати власних додатків."));
         }
 
+        if (main._invited.Count > 0)
+        {
+            throw new DomainException(NoInvitedInPackageMessage());
+        }
+
         PackageId = main.Id;
         PackageOrder = order;
         Follow(main, moment);
@@ -150,6 +155,7 @@ public sealed partial class Document
     {
         var steps = _signers.Where(static s => s.AddressId is null).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order, s.DaysLimit)).ToList();
         steps.AddRange(_addresses.Select(static a => new RouteStep(Guid.Empty, a.Role, a.Stage, a.Order, a.DaysLimit, a.Address)));
+        steps.AddRange(_invited.Select(static i => new RouteStep(Guid.Empty, ParticipantRole.Sign, i.Stage, i.Order, i.DaysLimit, Invitee: i.Invitee)));
         steps.Sort(static (a, b) => a.Order.CompareTo(b.Order));
         return steps;
     }
@@ -346,7 +352,7 @@ public sealed partial class Document
     {
         if (!IsInPackage)
         {
-            Raise(new DocumentSigningProgressed(Id, userId, step));
+            Raise(new DocumentSigningProgressed(Id, userId, step, FindInvited(userId) is not null));
         }
     }
 }

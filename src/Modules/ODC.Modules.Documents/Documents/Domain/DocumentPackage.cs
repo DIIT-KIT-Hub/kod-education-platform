@@ -435,7 +435,8 @@ public sealed class DocumentPackage
     /// </summary>
     /// <param name="userId">The participant.</param>
     /// <returns><see langword="true"/> when their step is undecided somewhere.</returns>
-    private bool IsPending(Guid userId) => _documents.Exists(d => d.Signers.Any(s => s.UserId == userId && s.Status == SignerStatus.Pending));
+    private bool IsPending(Guid userId)
+        => _documents.Exists(d => d.Signers.Any(s => s.UserId == userId && s.Status == SignerStatus.Pending) || d.FindInvited(userId) is { Status: SignerStatus.Pending });
 
     /// <summary>
     /// Tells whoever a step was asked of that somebody else did it, once for the whole package. A document of its own tells

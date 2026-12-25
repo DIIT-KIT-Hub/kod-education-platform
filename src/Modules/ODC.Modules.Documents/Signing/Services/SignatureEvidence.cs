@@ -48,6 +48,9 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <param name="International">
 /// Whether the signature must be readable in the EU (the route's choice): one of the national algorithms is refused.
 /// </param>
+/// <param name="Invited">
+/// Whom the certificate must belong to when the signer has no account; <paramref name="TaxNumber"/> counts for nothing then.
+/// </param>
 internal sealed record SignatureEvidence(
     SignatureFormat Format,
     ReadOnlyMemory<byte> Document,
@@ -63,4 +66,5 @@ internal sealed record SignatureEvidence(
     bool Enveloped = false,
     bool AtReceipt = false,
     string? Level = null,
-    bool International = false);
+    bool International = false,
+    ExpectedSigner? Invited = null);

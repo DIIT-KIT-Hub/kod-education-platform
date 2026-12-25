@@ -83,8 +83,9 @@ internal sealed class GetDocumentForEditHandler(
         // The people a position or a group led to are found anew when the document is sent: the author edits the address.
         var places = document.Signers
             .Where(s => s.AddressId is null && people.ContainsKey(s.UserId))
-            .Select(s => (s.Stage, s.Order, s.DaysLimit, Place: new RouteParticipantEditDto(people[s.UserId], s.Role, null)))
-            .Concat(document.Addresses.Select(static a => (a.Stage, a.Order, a.DaysLimit, Place: new RouteParticipantEditDto(null, a.Role, new RouteAddresseeDto(a.Kind, a.SourceId, a.RoleId, a.Name)))))
+            .Select(s => (s.Stage, s.Order, s.DaysLimit, Place: new RouteParticipantEditDto(people[s.UserId], s.Role, null, null)))
+            .Concat(document.Addresses.Select(static a => (a.Stage, a.Order, a.DaysLimit, Place: new RouteParticipantEditDto(null, a.Role, new RouteAddresseeDto(a.Kind, a.SourceId, a.RoleId, a.Name), null))))
+            .Concat(document.InvitedSigners.Select(static i => (i.Stage, i.Order, i.DaysLimit, Place: new RouteParticipantEditDto(null, ParticipantRole.Sign, null, InviteeEditDto.Of(i)))))
             .OrderBy(static p => p.Order)
             .GroupBy(static p => p.Stage);
         return new DocumentEditModelDto(

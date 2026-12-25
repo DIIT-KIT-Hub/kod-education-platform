@@ -1,10 +1,12 @@
 using System.ComponentModel.DataAnnotations;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.Modules.Documents.Documents.Dtos;
 
 /// <summary>
-/// A place of a route as an author sends it: a person, a position (a unit and a role) or a group.
+/// A place of a route as an author sends it: a person, a position (a unit and a role), a group, or a person without an
+/// account, who is named and known by the numbers in the certificate of their key.
 /// </summary>
 public sealed class RouteParticipantInputDto
 {
@@ -40,12 +42,49 @@ public sealed class RouteParticipantInputDto
     public ParticipantRole? Role { get; set; }
 
     /// <summary>
+    /// Gets or sets what a person without an account is called; left out for anybody else.
+    /// </summary>
+    [Display(Name = "Ім'я зовнішнього підписанта")]
+    [MaxLength(Invitee.NameMaxLength)]
+    public string? InvitedName { get; set; }
+
+    /// <summary>
+    /// Gets or sets the e-mail address the invitation goes to.
+    /// </summary>
+    [Display(Name = "Пошта зовнішнього підписанта")]
+    [MaxLength(User.EmailMaxLength)]
+    public string? InvitedEmail { get; set; }
+
+    /// <summary>
+    /// Gets or sets the taxpayer number (РНОКПП) their certificate must carry.
+    /// </summary>
+    [Display(Name = "РНОКПП")]
+    [MaxLength(32)]
+    public string? InvitedTaxNumber { get; set; }
+
+    /// <summary>
+    /// Gets or sets the code of the organization (ЄДРПОУ) their certificate must carry.
+    /// </summary>
+    [Display(Name = "Код ЄДРПОУ")]
+    [MaxLength(32)]
+    public string? InvitedEdrpou { get; set; }
+
+    /// <summary>
     /// Reads the place. A position or a group without all it needs is refused by the domain, and a person left out by the
     /// check of the participants.
     /// </summary>
     /// <returns>The place.</returns>
+    /// <exception cref="ODC.SharedKernel.Domain.DomainException">What was typed of a person without an account is wrong
+    /// (400).</exception>
     public RouteParticipant ToParticipant()
-        => SourceKind is { } kind and not RouteSourceKind.Person
+    {
+        if (InvitedName is not null || InvitedEmail is not null)
+        {
+            return new RouteParticipant(Guid.Empty, Role!.Value, Invitee: Invitee.Read(InvitedName, InvitedEmail, InvitedTaxNumber, InvitedEdrpou));
+        }
+
+        return SourceKind is { } kind and not RouteSourceKind.Person
             ? new RouteParticipant(Guid.Empty, Role!.Value, new RouteAddress(kind, SourceId ?? Guid.Empty, RoleId, string.Empty))
             : new RouteParticipant(UserId ?? Guid.Empty, Role!.Value);
+    }
 }

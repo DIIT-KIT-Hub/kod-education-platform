@@ -31,6 +31,7 @@ public sealed class DocumentSignature : Entity
     /// <param name="baseSignatureId">The signature whose file this one was added to (cumulative formats).</param>
     /// <param name="signedFileSha256">The SHA-256 of the document file the signature was made on.</param>
     /// <param name="actedForUserId">The participant in whose place a substitute signs, or <see langword="null"/>.</param>
+    /// <param name="invited">The person without an account who signs, or <see langword="null"/> for a user.</param>
     internal DocumentSignature(
         Guid documentId,
         Guid userId,
@@ -45,10 +46,13 @@ public sealed class DocumentSignature : Entity
         SignatureCheck check,
         Guid? baseSignatureId,
         string signedFileSha256,
-        Guid? actedForUserId = null)
+        Guid? actedForUserId = null,
+        InvitedSigner? invited = null)
     {
         DocumentId = documentId;
-        UserId = userId;
+        UserId = invited is null ? userId : null;
+        InvitedSignerId = invited?.Id;
+        InvitedName = invited is null ? null : NameOf(certificate, invited);
         Format = format;
         Packaging = packaging;
         Level = Guard.OptionalText(level, LevelMaxLength, "Рівень підпису");
@@ -85,14 +89,36 @@ public sealed class DocumentSignature : Entity
     public Guid DocumentId { get; private set; }
 
     /// <summary>
-    /// Gets the signer's user identifier: whose key, certificate and taxpayer number the signature is of.
+    /// Gets the signer's user identifier: whose key, certificate and taxpayer number the signature is of;
+    /// <see langword="null"/> for a person without an account.
     /// </summary>
-    public Guid UserId { get; private set; }
+    public Guid? UserId { get; private set; }
 
     /// <summary>
     /// Gets the signer.
     /// </summary>
     public Member? User { get; private set; }
+
+    /// <summary>
+    /// Gets the step of the person without an account who signed (<see cref="InvitedSigner"/>); <see langword="null"/> for
+    /// a user. No foreign key: the signature outlives the step.
+    /// </summary>
+    public Guid? InvitedSignerId { get; private set; }
+
+    /// <summary>
+    /// Gets the name of the person without an account, from the certificate of their key.
+    /// </summary>
+    public string? InvitedName { get; private set; }
+
+    /// <summary>
+    /// Gets who signed: the user, or the step of the person without an account.
+    /// </summary>
+    public Guid SignerId => UserId ?? InvitedSignerId ?? Guid.Empty;
+
+    /// <summary>
+    /// Gets the name of the signer (of a user, when <see cref="User"/> is loaded).
+    /// </summary>
+    public string SignerName => InvitedName ?? User?.FullName ?? string.Empty;
 
     /// <summary>
     /// Gets the participant of the route in whose place the signer signed as their substitute; <see langword="null"/> for
@@ -159,5 +185,17 @@ public sealed class DocumentSignature : Entity
     /// <summary>
     /// Gets the participant whose step of the route the signature fulfils.
     /// </summary>
-    internal Guid StepUserId => ActedForUserId ?? UserId;
+    internal Guid StepUserId => ActedForUserId ?? SignerId;
+
+    /// <summary>
+    /// What a person without an account is called: by the certificate the server verified, else as the author wrote.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <param name="invited">The step.</param>
+    /// <returns>The name.</returns>
+    private static string NameOf(SignerCertificate certificate, InvitedSigner invited)
+    {
+        var name = string.IsNullOrWhiteSpace(certificate.SubjectFullName) ? invited.Name : certificate.SubjectFullName.Trim();
+        return name.Length > Invitee.NameMaxLength ? name[..Invitee.NameMaxLength] : name;
+    }
 }

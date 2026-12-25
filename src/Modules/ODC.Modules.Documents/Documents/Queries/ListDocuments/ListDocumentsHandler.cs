@@ -66,11 +66,12 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
                 d.CreatedAt,
                 withheld.Contains(d.Id)
                     ? d.SentVersion!.Signers.Count(static s => s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged)
-                    : d.Signers.Count(s => (s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged)
+                        + d.SentVersion.InvitedSigners.Count(static i => i.Status == SignerStatus.Signed)
+                    : d.InvitedSigners.Count(static i => i.Status == SignerStatus.Signed) + d.Signers.Count(s => (s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged)
                         && !all.Any(a => a.PackageId == d.Id && a.Signers.Any(o => o.UserId == s.UserId && o.Status == SignerStatus.Pending))),
                 withheld.Contains(d.Id)
-                    ? d.SentVersion!.Signers.Count(static s => s.Role != ParticipantRole.Inform && s.Status != SignerStatus.Superseded)
-                    : d.Signers.Count(static s => s.Role != ParticipantRole.Inform && s.Status != SignerStatus.Superseded),
+                    ? d.SentVersion!.Signers.Count(static s => s.Role != ParticipantRole.Inform && s.Status != SignerStatus.Superseded) + d.SentVersion.InvitedSigners.Count()
+                    : d.Signers.Count(static s => s.Role != ParticipantRole.Inform && s.Status != SignerStatus.Superseded) + d.InvitedSigners.Count(),
                 awaited
                     .Where(s => d.PackageId == null && (s.DocumentId == d.Id || all.Any(a => a.Id == s.DocumentId && a.PackageId == d.Id)))
                     .OrderBy(s => s.UserId == me ? 0 : 1)
@@ -81,7 +82,9 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
                 d.SubmittedAt,
                 d.Author.PhotoId,
                 d.ArchivedFrom,
-                d.Signers.Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt)
+                d.Signers.Where(static s => s.Status == SignerStatus.Pending).Select(static s => s.DueAt)
+                    .Concat(d.InvitedSigners.Where(static i => i.Status == SignerStatus.Pending).Select(static i => i.DueAt))
+                    .Min()
                     ?? all.Where(a => a.PackageId == d.Id).SelectMany(static a => a.Signers).Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt),
                 Array.Empty<string>(),
                 withheld.Contains(d.Id) ? all.Count(a => a.PackageId == d.Id && a.SubmittedAt != null) : d.AnnexCount,

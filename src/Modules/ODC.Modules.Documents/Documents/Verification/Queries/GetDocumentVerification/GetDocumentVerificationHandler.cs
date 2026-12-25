@@ -102,8 +102,8 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
     private static SignatureEvidenceDto Describe(DocumentSignature signature)
         => new(
             signature.Id,
-            signature.UserId,
-            signature.User!.FullName,
+            signature.SignerId,
+            signature.SignerName,
             signature.Format,
             signature.Packaging,
             signature.Level,
@@ -125,8 +125,8 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
     private static SignatureEvidenceDto Describe(AnnulledSignature signature)
         => new(
             signature.Id,
-            signature.UserId,
-            signature.User!.FullName,
+            signature.SignerId,
+            signature.SignerName,
             signature.Format,
             signature.Packaging,
             signature.Level,

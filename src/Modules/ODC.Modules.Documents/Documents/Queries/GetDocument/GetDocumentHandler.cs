@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Counterparties.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.External.Services;
 using ODC.Modules.Documents.Documents.Packages.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -31,8 +32,18 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="visibility">Which version of the document the user sees.</param>
 /// <param name="acting">Whose step of the route the user may decide.</param>
 /// <param name="textSearch">Tells whether the text of the file can be searched.</param>
+/// <param name="externalInvitations">Tells where the invitations of people without an account stand.</param>
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
-internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, DocumentService desk, DocumentVisibility visibility, RouteActing acting, DocumentTextSearch textSearch, DomainEvents domainEvents) : IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>>
+internal sealed class GetDocumentHandler(
+    OrganizationDbContext db,
+    PositionDirectory directory,
+    ICurrentUser currentUser,
+    DocumentService desk,
+    DocumentVisibility visibility,
+    RouteActing acting,
+    DocumentTextSearch textSearch,
+    ExternalInvitations externalInvitations,
+    DomainEvents domainEvents) : IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>>
 {
     /// <inheritdoc />
     public async Task<Result<DocumentDetailsDto>> HandleAsync(GetDocumentQuery request, CancellationToken cancellationToken)
@@ -99,13 +110,18 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
 
         var file = sent?.File ?? document.File;
 
+        var invitations = await externalInvitations.DescribeAsync(document, cancellationToken);
+        var isAuthor = document.AuthorId == me && !visibility.IsGuest;
+
         // A document everybody of the stage signed may still wait for them on its annexes: the stage is the package's.
         var stages = sent is null
-            ? DescribeRoute(document, positions, package?.CurrentStage ?? document.CurrentStage, package?.CurrentDueAt ?? document.CurrentDueAt)
+            ? DescribeRoute(document, positions, package?.CurrentStage ?? document.CurrentStage, package?.CurrentDueAt ?? document.CurrentDueAt, i => ExternalParticipantDto.Of(i, invitations.GetValueOrDefault(i.Id), isAuthor))
             : DescribeRoute(sent, positions);
 
         // A refusal the correction moved off the route still stands on the route as it was sent: it is not shown twice.
-        var refusals = document.Refusals.Where(r => sent is null || !sent.Signers.Any(s => s.UserId == r.StepUserId && s.Status == SignerStatus.Rejected && s.DecidedAt == r.RefusedAt));
+        var refusals = document.Refusals.Where(r => sent is null
+            || (!sent.Signers.Any(s => s.UserId == r.StepUserId && s.Status == SignerStatus.Rejected && s.DecidedAt == r.RefusedAt)
+                && !sent.InvitedSigners.Any(i => i.InvitedSignerId == r.InvitedSignerId && i.Status == SignerStatus.Rejected && i.DecidedAt == r.RefusedAt)));
 
         var type = sent?.DocumentType ?? document.DocumentType!;
         var tags = sent is null ? document.Tags.Select(static t => t.Tag) : sent.Tags.Select(static t => t.Tag);
@@ -138,18 +154,18 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             stages,
             document.Signatures
                 .OrderBy(static s => s.SignedAt)
-                .Select(s => new DocumentSignatureItemDto(s.Id, s.UserId, s.User!.FullName, s.Format, s.Packaging, s.Level, s.KeyMedia, SignerCertificateDto.From(s.Certificate), s.SignedAt, SignedFileName.For(file.FileName, s.Format), s.File.Size, s.Check, s.ActedForUser?.FullName))
+                .Select(s => new DocumentSignatureItemDto(s.Id, s.SignerId, s.SignerName, s.Format, s.Packaging, s.Level, s.KeyMedia, SignerCertificateDto.From(s.Certificate), s.SignedAt, SignedFileName.For(file.FileName, s.Format), s.File.Size, s.Check, s.ActedForUser?.FullName, s.InvitedSignerId is not null))
                 .ToList(),
             actions,
             document.FirstSignature is { } first && SignatureChain.IsCumulative(first.Format) ? document.LatestSignature?.Id : null,
             document.AnnulledSignatures
                 .OrderByDescending(static s => s.AnnulledAt)
                 .ThenBy(static s => s.SignedAt)
-                .Select(static s => new AnnulledSignatureItemDto(s.Id, s.UserId, s.User!.FullName, s.Format, s.Level, SignerCertificateDto.From(s.Certificate), s.SignedAt, s.Check, s.SignedFile.FileName, s.Reason, s.AnnulledAt, s.ActedForUser?.FullName))
+                .Select(static s => new AnnulledSignatureItemDto(s.Id, s.SignerId, s.SignerName, s.Format, s.Level, SignerCertificateDto.From(s.Certificate), s.SignedAt, s.Check, s.SignedFile.FileName, s.Reason, s.AnnulledAt, s.ActedForUser?.FullName, s.InvitedSignerId is not null))
                 .ToList(),
             refusals
                 .OrderByDescending(static r => r.RefusedAt)
-                .Select(static r => new DocumentRefusalItemDto(r.Id, r.UserId, r.User!.FullName, r.Reason, r.RefusedAt, r.ActedForUser?.FullName))
+                .Select(static r => new DocumentRefusalItemDto(r.Id, r.RefuserId, r.RefuserName, r.Reason, r.RefusedAt, r.ActedForUser?.FullName))
                 .ToList(),
             document.ArchivedFrom,
             DocumentFieldValueDto.Of(sent?.Fields ?? document.Fields),
@@ -178,11 +194,20 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
     /// <param name="positions">The positions of the participants.</param>
     /// <param name="current">The stage the document is on with its annexes, if it is on its route.</param>
     /// <param name="dueAt">The deadline of that stage.</param>
+    /// <param name="describe">Describes a person without an account.</param>
     /// <returns>The stages.</returns>
-    private static List<DocumentStageDto> DescribeRoute(Document document, Dictionary<Guid, string> positions, int? current, DateTimeOffset? dueAt)
+    private static List<DocumentStageDto> DescribeRoute(
+        Document document,
+        Dictionary<Guid, string> positions,
+        int? current,
+        DateTimeOffset? dueAt,
+        Func<InvitedSigner, ExternalParticipantDto> describe)
     {
         var names = document.Addresses.ToDictionary(static a => a.Id, static a => a.Name);
-        var participants = document.Signers.OrderBy(static s => s.Order).ToLookup(static s => s.Stage);
+        var participants = document.Signers.Select(s => (s.Stage, s.Order, s.DaysLimit, Place: DescribePlace(s, positions, names)))
+            .Concat(document.InvitedSigners.Select(i => (i.Stage, i.Order, i.DaysLimit, Place: DescribePlace(i, describe(i)))))
+            .OrderBy(static p => p.Order)
+            .ToLookup(static p => p.Stage);
         var addressees = document.Addresses.OrderBy(static a => a.Order).ToLookup(static a => a.Stage);
         var stages = new List<DocumentStageDto>();
         foreach (var number in participants.Select(static g => g.Key).Union(addressees.Select(static g => g.Key)).Order())
@@ -191,8 +216,8 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             stages.Add(new DocumentStageDto(
                 number,
                 isCurrent,
-                [.. participants[number].Select(s => DescribePlace(s, positions, names))],
-                participants[number].FirstOrDefault()?.DaysLimit ?? addressees[number].FirstOrDefault()?.DaysLimit,
+                [.. participants[number].Select(static p => p.Place)],
+                participants[number].Select(static p => p.DaysLimit).FirstOrDefault() ?? addressees[number].FirstOrDefault()?.DaysLimit,
                 isCurrent ? dueAt : null,
                 [.. addressees[number].Select(static a => new StageAddresseeDto(a.Id, a.Kind, a.Name, a.Role, a.UnfilledSince is not null))]));
         }
@@ -209,13 +234,59 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
     private static List<DocumentStageDto> DescribeRoute(SentVersion sent, Dictionary<Guid, string> positions)
     {
         var stages = new List<DocumentStageDto>();
-        foreach (var stage in sent.Signers.OrderBy(static s => s.Order).GroupBy(static s => s.Stage).OrderBy(static g => g.Key))
+        var places = sent.Signers.Select(s => (s.Stage, s.Order, s.DaysLimit, Place: DescribePlace(s, positions)))
+            .Concat(sent.InvitedSigners.Select(static i => (i.Stage, i.Order, i.DaysLimit, Place: DescribePlace(i))))
+            .OrderBy(static p => p.Order);
+        foreach (var stage in places.GroupBy(static p => p.Stage).OrderBy(static g => g.Key))
         {
-            stages.Add(new DocumentStageDto(stage.Key, false, [.. stage.Select(s => DescribePlace(s, positions))], stage.First().DaysLimit, null, []));
+            stages.Add(new DocumentStageDto(stage.Key, false, [.. stage.Select(static p => p.Place)], stage.First().DaysLimit, null, []));
         }
 
         return stages;
     }
+
+    /// <summary>
+    /// The place of a person without an account.
+    /// </summary>
+    /// <param name="place">The place.</param>
+    /// <param name="description">What is told of them beside the name.</param>
+    /// <returns>The participant.</returns>
+    private static DocumentParticipantDto DescribePlace(InvitedSigner place, ExternalParticipantDto description)
+        => new(
+            place.Id,
+            place.Name,
+            null,
+            ParticipantRole.Sign,
+            place.Status,
+            place.DecidedAt,
+            place.Comment,
+            null,
+            place.Status == SignerStatus.Pending ? place.WaitingSince : null,
+            null,
+            null,
+            null,
+            description);
+
+    /// <summary>
+    /// The place of a person without an account on the route that was sent.
+    /// </summary>
+    /// <param name="place">The place.</param>
+    /// <returns>The participant.</returns>
+    private static DocumentParticipantDto DescribePlace(SentVersionInvited place)
+        => new(
+            place.InvitedSignerId,
+            place.Name,
+            null,
+            ParticipantRole.Sign,
+            place.Status,
+            place.DecidedAt,
+            place.Comment,
+            null,
+            null,
+            null,
+            null,
+            null,
+            new ExternalParticipantDto(null, null, null, null));
 
     /// <summary>
     /// A place of the route.
@@ -237,7 +308,8 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             place.Status == SignerStatus.Pending ? place.WaitingSince : null,
             place.ActedBy?.FullName,
             place.AddressId,
-            place.AddressId is { } address ? names.GetValueOrDefault(address) : null);
+            place.AddressId is { } address ? names.GetValueOrDefault(address) : null,
+            null);
 
     /// <summary>
     /// A place of the route that was sent.
@@ -258,7 +330,8 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             null,
             place.ActedBy?.FullName,
             null,
-            place.AddressName);
+            place.AddressName,
+            null);
 
     /// <summary>
     /// What the user may do now with the document and its annexes, and whose step of the route they would decide.

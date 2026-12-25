@@ -19,6 +19,11 @@ public sealed class SentVersion : Entity
     private readonly List<SentVersionSigner> _signers = [];
 
     /// <summary>
+    /// The people without an account on that route.
+    /// </summary>
+    private readonly List<SentVersionInvited> _invited = [];
+
+    /// <summary>
     /// The tags the document had.
     /// </summary>
     private readonly List<SentVersionTag> _tags = [];
@@ -47,6 +52,7 @@ public sealed class SentVersion : Entity
         File = document.File;
         var addresses = document.Addresses.ToDictionary(static a => a.Id, static a => a.Name);
         _signers.AddRange(document.Signers.Select(s => new SentVersionSigner(Id, s, s.AddressId is { } address ? addresses.GetValueOrDefault(address) : null)));
+        _invited.AddRange(document.InvitedSigners.Select(i => new SentVersionInvited(Id, i)));
         _tags.AddRange(document.Tags.Select(t => new SentVersionTag(Id, t.Tag)));
         _counterparties.AddRange(document.Counterparties.Select(c => new SentVersionCounterparty(Id, c.CounterpartyId)));
     }
@@ -142,4 +148,9 @@ public sealed class SentVersion : Entity
     /// Gets the route with the decisions made on it.
     /// </summary>
     public IReadOnlyCollection<SentVersionSigner> Signers => _signers;
+
+    /// <summary>
+    /// Gets the people without an account on the route, with their decisions.
+    /// </summary>
+    public IReadOnlyCollection<SentVersionInvited> InvitedSigners => _invited;
 }

@@ -51,6 +51,13 @@ public sealed class SignInGuardStore(IServiceScopeFactory scopeFactory, TimeProv
     public static string EmailConfirmationKey(Guid userId) => Hash("odc-email-confirmation:" + userId.ToString("D"));
 
     /// <summary>
+    /// The key of the proofs of one invitation to sign without an account.
+    /// </summary>
+    /// <param name="invitationId">The invitation.</param>
+    /// <returns>The key.</returns>
+    public static string ExternalProofKey(Guid invitationId) => Hash("odc-external-proof:" + invitationId.ToString("D"));
+
+    /// <summary>
     /// The key of the guard of the codes that let an account connect an authenticator after a reset (audit AUTH-02): of one
     /// network, so a stranger who knows the password does not use up the owner's attempts (review SF-4), or of the account.
     /// </summary>
