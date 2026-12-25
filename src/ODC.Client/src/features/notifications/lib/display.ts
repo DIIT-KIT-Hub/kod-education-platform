@@ -1,6 +1,7 @@
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
+    Award,
     BookOpenCheck,
     CalendarClock,
     CalendarX2,
@@ -59,6 +60,7 @@ export const notificationIcons: Record<NotificationKind, LucideIcon> = {
     ResolutionOverdue: CalendarX2,
     ResolutionOverdueForAuthor: CalendarX2,
     ResolutionDueMoved: CalendarClock,
+    DocumentToSeal: Award,
 };
 
 /**
@@ -88,6 +90,7 @@ const titles = {
     ResolutionDone: msg`Доручення виконано`,
     ResolutionOverdue: msg`Ваше доручення прострочено`,
     ResolutionOverdueForAuthor: msg`Виконавці прострочили Ваше доручення`,
+    DocumentToSeal: msg`Документ очікує на печатку організації`,
 } as const;
 
 /**

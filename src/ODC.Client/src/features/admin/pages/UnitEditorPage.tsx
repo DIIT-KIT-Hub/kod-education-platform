@@ -3,12 +3,13 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Eye, Info, Network, Save } from "lucide-react";
 import { useRef } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { UnitDetailsDto, UnitOptionDto, UnitTypeItemDto } from "@/shared/api/schema";
+import { isEdrpou } from "@/shared/lib/edrpou";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -126,6 +127,10 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
             .regex(/^[A-Za-z0-9_-]+$/u, t`Лише латинські літери, цифри, «-» та «_».`),
         typeId: z.string().min(1, t`Оберіть тип.`),
         parentId: z.string(),
+        edrpou: z
+            .string()
+            .trim()
+            .refine((code) => code === "" || isEdrpou(code), t`Перевірте код: 8 цифр, остання — контрольна.`),
         sortOrder: z.number({ error: t`Вкажіть число.` }).int(),
         isActive: z.boolean(),
     });
@@ -138,11 +143,16 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
             code: existing?.code ?? "",
             typeId: existing?.type.id ?? defaultType,
             parentId: existing ? (existing.parentId ?? "") : defaultParent,
+            edrpou: existing?.edrpou ?? "",
             sortOrder: existing?.sortOrder ?? 0,
             isActive: existing?.isActive ?? true,
         },
     });
     const { isDirty } = formState;
+    const [typeId, parentId] = useWatch({ control, name: ["typeId", "parentId"] });
+    // Only an organization has a code of the state register; a new one of its own database gets it once it is created.
+    const isOrganization = types.find((type) => type.id === typeId)?.isOrganization === true;
+    const hasEdrpou = isOrganization && (existing !== null || parentId !== "");
     useUnsavedChanges(() => !leaving.current && isDirty);
 
     /**
@@ -158,6 +168,8 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
             parentId: values.parentId || null,
             sortOrder: values.sortOrder,
             isActive: values.isActive,
+            // Left out, the server keeps what it has; an empty one takes the code off.
+            edrpou: hasEdrpou ? values.edrpou : null,
         };
         try {
             if (existing) {
@@ -236,6 +248,17 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
                             >
                                 {(ids) => <TextInput {...ids} {...register("code")} className={styles.mono} maxLength={32} />}
                             </Field>
+                            {hasEdrpou && (
+                                <Field
+                                    label={t`Код ЄДРПОУ`}
+                                    hint={t`Потрібен для електронної печатки: сервер звіряє його з кодом у сертифікаті печатки.`}
+                                    error={formState.errors.edrpou?.message}
+                                >
+                                    {(ids) => (
+                                        <TextInput {...ids} {...register("edrpou")} className={styles.mono} inputMode="numeric" maxLength={8} />
+                                    )}
+                                </Field>
+                            )}
                             <Field
                                 label={t`Тип`}
                                 required

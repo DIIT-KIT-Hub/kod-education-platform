@@ -44,6 +44,7 @@ internal static class NotificationCategories
         [NotificationKind.ResolutionOverdue] = NotificationCategory.DocumentsAction,
         [NotificationKind.ResolutionOverdueForAuthor] = NotificationCategory.DocumentsProgress,
         [NotificationKind.ResolutionDueMoved] = NotificationCategory.DocumentsAction,
+        [NotificationKind.DocumentToSeal] = NotificationCategory.DocumentsAction,
     };
 
     /// <summary>

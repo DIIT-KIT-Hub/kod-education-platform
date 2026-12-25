@@ -16,6 +16,7 @@ import type { BadgeTone } from "@/shared/ui/Badge";
 export const webhookEvents: readonly { readonly name: string; readonly title: MessageDescriptor }[] = [
     { name: "document.submitted", title: msg`Документ надіслано за маршрутом` },
     { name: "document.signed", title: msg`Підписант підписав документ` },
+    { name: "document.sealed", title: msg`На документ накладено печатку організації` },
     { name: "document.approved", title: msg`Учасник погодив документ` },
     { name: "document.acknowledged", title: msg`Учасник ознайомився з документом` },
     { name: "document.completed", title: msg`Маршрут документа завершено` },

@@ -64,6 +64,7 @@ internal static class DocumentEvents
         {
             DocumentProgressStep.Approved => WebhookEvents.Approved,
             DocumentProgressStep.Acknowledged => WebhookEvents.Acknowledged,
+            DocumentProgressStep.Sealed => WebhookEvents.Sealed,
             _ => WebhookEvents.Signed,
         };
         return finished ? [action, WebhookEvents.Completed] : [action];

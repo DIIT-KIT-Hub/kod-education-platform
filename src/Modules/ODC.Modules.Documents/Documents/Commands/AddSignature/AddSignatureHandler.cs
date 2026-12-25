@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Seals.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Registration.Services;
 using ODC.Modules.Documents.Signing.Services;
@@ -13,7 +14,6 @@ using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -25,7 +25,8 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// of the server's lane (<see cref="DocumentSignatureChecks"/>), and only then is anything read. The signature stands for
 /// the file it was verified against: the digest of that file goes with it into <see cref="Document.AddSignature"/>, which
 /// refuses it once the document has another one, and everything that may have changed meanwhile is decided again on the
-/// document as it is.
+/// document as it is. A step of the route may ask for the seal of the organization instead: the same path, but the
+/// certificate must be a seal of the document's organization, and the number of whoever puts it decides nothing.
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
@@ -34,7 +35,10 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// <param name="scan">Looks for malware in the signature file.</param>
 /// <param name="verifier">Verifies the signature file against the document.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
-/// <param name="acting">Whose step the person signs: the key, the certificate and the number are always their own.</param>
+/// <param name="steps">Whose step the person takes — the key, the certificate and the number of a signature are always
+/// their own — and whether it asks for a signature or for the seal.</param>
+/// <param name="acting">Tells the substitutes that the step is taken.</param>
+/// <param name="seals">The organization whose seal the document needs.</param>
 /// <param name="addressing">Finds the people of the steps the route reaches.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="packages">Reads the document with the rest of its package, whose route goes on with all of them.</param>
@@ -50,7 +54,9 @@ internal sealed class AddSignatureHandler(
     UploadScan scan,
     ISignatureVerifier verifier,
     DocumentService desk,
+    SigningSteps steps,
     RouteActing acting,
+    SealKeepers seals,
     RouteAddressing addressing,
     IAuditLogger audit,
     DocumentPackages packages,
@@ -79,11 +85,6 @@ internal sealed class AddSignatureHandler(
             return Error.Unauthorized();
         }
 
-        if (!currentUser.Has(Permissions.Documents.Sign))
-        {
-            return DocumentService.CannotSign();
-        }
-
         if (command.Signature.Length is <= 0 or > DocumentFileRules.MaxSignatureSize)
         {
             return Error.Validation(Texts.T("Файл підпису порожній або завеликий. Підпишіть ще раз."));
@@ -99,10 +100,13 @@ internal sealed class AddSignatureHandler(
             return DocumentService.NotFound();
         }
 
-        if (await acting.FindAsync(document, me, ParticipantRole.Sign, cancellationToken) is not { } step)
+        var awaited = await steps.RequireAsync(document, me, cancellationToken);
+        if (!awaited.IsSuccess)
         {
-            return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
+            return awaited.Error;
         }
+
+        var step = awaited.Value;
 
         // A signature in another format, packaging or level is refused before anything is read or verified.
         if (!document.IsSignedWith(command.Format, command.Packaging, command.Level))
@@ -123,10 +127,11 @@ internal sealed class AddSignatureHandler(
 
         // The number must be bound to this account by a signature of the cabinet's challenge (review R2-V01): a document
         // signature never binds it, so a signature the owner made elsewhere cannot hand their number to another account.
-        var taxNumber = await taxNumbers.RequireConfirmedAsync(me, cancellationToken);
-        if (!taxNumber.IsSuccess)
+        // A seal is bound to the organization by its code instead.
+        var owner = await FindOwnerAsync(step, document, me, cancellationToken);
+        if (!owner.IsSuccess)
         {
-            return taxNumber.Error;
+            return owner.Error;
         }
 
         // Before the lane: a slow scanner keeps no turn of the signatures.
@@ -180,16 +185,17 @@ internal sealed class AddSignatureHandler(
                 earliest - AllowedClockSkew,
                 now + AllowedClockSkew,
                 now,
-                taxNumber.Value,
+                step.IsSeal ? string.Empty : owner.Value,
                 Level: document.SignatureLevel,
-                International: international),
+                International: international,
+                SealOf: step.IsSeal ? owner.Value : null),
             cancellationToken);
         if (!verified.IsSuccess)
         {
             return verified.Error;
         }
 
-        var (certificate, signedAt, check, level) = verified.Value;
+        var (certificate, signedAt, check, level, seal) = verified.Value;
         await using var content = new MemoryStream(signed, writable: false);
         var blob = await fileStorage.SaveAsync(content, "signatures", DocumentFileRules.MaxSignatureSize, cancellationToken);
         var contentType = DocumentService.GetSignatureContentType(command.Format);
@@ -204,11 +210,16 @@ internal sealed class AddSignatureHandler(
                     try
                     {
                         var file = new StoredFile(SignedFileName.For(signedFile.FileName, command.Format), contentType, blob.Size, blob.Sha256, blob.StorageKey);
-                        var signature = document.AddSignature(me, command.Format, command.Packaging, level, command.KeyMedia, file, certificate, signedAt, now, command.BaseSignatureId, check, signedFile.Sha256, step.ActedFor);
-                        package.AfterSignature(me, now, step.ActedFor);
-                        await acting.TellSubstitutesAsync(package, me, step, cancellationToken);
+                        var signature = document.AddSignature(me, command.Format, command.Packaging, level, command.KeyMedia, file, certificate, signedAt, now, command.BaseSignatureId, check, signedFile.Sha256, step.Acting.ActedFor, seal);
+                        package.AfterSignature(me, now, step.Acting.ActedFor, signature.Kind);
+                        await acting.TellSubstitutesAsync(package, me, step.Acting, cancellationToken);
                         _ = await addressing.OpenAsync(package, now, cancellationToken);
-                        packages.Record(AuditActions.DocumentSigned, package, document, step.Describe($"{document.NumberInTrail}: {command.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}"));
+                        var whose = seal is null ? string.Empty : $"печатка «{seal.Name}» (ЄДРПОУ {seal.Code}), ";
+                        packages.Record(
+                            seal is null ? AuditActions.DocumentSigned : AuditActions.DocumentSealed,
+                            package,
+                            document,
+                            step.Acting.Describe($"{document.NumberInTrail}: {command.Format} {level}, {whose}{certificate.IssuerName}, № {certificate.SerialNumber}, {check}"));
                         await registration.SaveAsync(package, cancellationToken);
                         return signature.Id;
                     }
@@ -227,7 +238,7 @@ internal sealed class AddSignatureHandler(
                         }
                     }
 
-                    if (await CheckAgainAsync(document, me, taxNumber.Value, signedFile, cancellationToken) is { } refusal)
+                    if (await CheckAgainAsync(document, me, signedFile, cancellationToken) is { } refusal)
                     {
                         return refusal;
                     }
@@ -239,12 +250,18 @@ internal sealed class AddSignatureHandler(
                     }
 
                     // The absence may have ended, or the absent signer come to the document themselves.
-                    if (await acting.FindAsync(document, me, ParticipantRole.Sign, cancellationToken) is not { } again)
+                    var again = await steps.RequireAsync(document, me, cancellationToken);
+                    if (!again.IsSuccess)
                     {
-                        return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
+                        return again.Error;
                     }
 
-                    step = again;
+                    if (await CheckOwnerAgainAsync(step, again.Value, document, me, owner.Value, cancellationToken) is { } other)
+                    {
+                        return other;
+                    }
+
+                    step = again.Value;
                 }
             });
 
@@ -272,17 +289,15 @@ internal sealed class AddSignatureHandler(
 
     /// <summary>
     /// Decides again, on the document read anew, what was decided before the check: the document changed while the
-    /// signature was being verified, and with it may have gone the signer's sight of it, their account's confirmed
-    /// number or the very file they signed (the route, the turn and the version are <see cref="Document.AddSignature"/>'s
-    /// own rules).
+    /// signature was being verified, and with it may have gone the signer's sight of it or the very file they signed (the
+    /// route, the turn and the version are <see cref="Document.AddSignature"/>'s own rules).
     /// </summary>
     /// <param name="document">The document as it is now.</param>
     /// <param name="me">The signer.</param>
-    /// <param name="taxNumber">The number the signature was verified under.</param>
     /// <param name="signedFile">The file it was verified against.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The refusal, or <see langword="null"/>.</returns>
-    private async Task<Error?> CheckAgainAsync(Document document, Guid me, string taxNumber, StoredFile signedFile, CancellationToken cancellationToken)
+    private async Task<Error?> CheckAgainAsync(Document document, Guid me, StoredFile signedFile, CancellationToken cancellationToken)
     {
         if (!await desk.IsVisibleAsync(document.Id, cancellationToken))
         {
@@ -294,18 +309,61 @@ internal sealed class AddSignatureHandler(
             return DocumentService.CannotSign();
         }
 
-        var number = await taxNumbers.RequireConfirmedAsync(me, cancellationToken);
-        if (!number.IsSuccess)
-        {
-            return number.Error;
-        }
-
-        if (!string.Equals(number.Value, taxNumber, StringComparison.Ordinal))
-        {
-            return Error.Conflict(Texts.T("Поки Ви підписували, Ваш РНОКПП у кабінеті змінили. Підпишіть ще раз."));
-        }
-
         return document.IsFile(signedFile.Sha256) ? null : Error.Conflict(Document.FileChangedMessage(), DocumentChangedCode);
+    }
+
+    /// <summary>
+    /// The number the certificate must carry: the signer's confirmed taxpayer number, or the code of the organization whose
+    /// seal the step asks for.
+    /// </summary>
+    /// <param name="step">The step.</param>
+    /// <param name="document">The document.</param>
+    /// <param name="me">The signer.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The number, or the refusal while there is none.</returns>
+    private async Task<Result<string>> FindOwnerAsync(SigningStep step, Document document, Guid me, CancellationToken cancellationToken)
+    {
+        if (!step.IsSeal)
+        {
+            return await taxNumbers.RequireConfirmedAsync(me, cancellationToken);
+        }
+
+        var organization = await seals.FindOrganizationAsync(document.OrganizationUnitId, cancellationToken);
+        return organization.IsSuccess ? organization.Value.Code : organization.Error;
+    }
+
+    /// <summary>
+    /// Decides again, on the step as it is now, whose signature it must be: the route may ask for the other act, and the
+    /// signer's number or the organization's code may have changed while the signature was being verified.
+    /// </summary>
+    /// <param name="verified">The step the signature was verified for.</param>
+    /// <param name="now">The step the person has now.</param>
+    /// <param name="document">The document as it is now.</param>
+    /// <param name="me">The signer.</param>
+    /// <param name="owner">The number the signature was verified under.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    private async Task<Error?> CheckOwnerAgainAsync(SigningStep verified, SigningStep now, Document document, Guid me, string owner, CancellationToken cancellationToken)
+    {
+        if (verified.Role != now.Role)
+        {
+            return Error.Conflict(Texts.T("Поки Ви підписували, автор змінив маршрут документа. Відкрийте документ ще раз."), DocumentChangedCode);
+        }
+
+        var current = await FindOwnerAsync(now, document, me, cancellationToken);
+        if (!current.IsSuccess)
+        {
+            return current.Error;
+        }
+
+        if (string.Equals(current.Value, owner, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return now.IsSeal
+            ? Error.Conflict(Texts.T("Поки Ви накладали печатку, код ЄДРПОУ організації в кабінеті змінили. Накладіть її ще раз."))
+            : Error.Conflict(Texts.T("Поки Ви підписували, Ваш РНОКПП у кабінеті змінили. Підпишіть ще раз."));
     }
 
     /// <summary>

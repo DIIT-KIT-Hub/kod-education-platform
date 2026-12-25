@@ -1,0 +1,233 @@
+import { useLingui } from "@lingui/react/macro";
+import { useQuery } from "@tanstack/react-query";
+import { Award, Download, X } from "lucide-react";
+import { useState } from "react";
+import { describeError } from "@/shared/api/problem";
+import type { RegisterFormat, SealUseDto } from "@/shared/api/schema";
+import { formatDateTime } from "@/shared/i18n/format";
+import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import layout from "@/shared/styles/layout.module.css";
+import { Badge } from "@/shared/ui/Badge";
+import { Button } from "@/shared/ui/Button";
+import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { DatePicker } from "@/shared/ui/DatePicker";
+import { Field } from "@/shared/ui/Field";
+import { PageHeader } from "@/shared/ui/PageHeader";
+import { Select } from "@/shared/ui/Select";
+import { SkeletonTable } from "@/shared/ui/Skeleton";
+import { toast } from "@/shared/ui/Toast";
+import { exportSealUses, sealUsersQuery, sealUsesQuery, type SealUseFilters } from "@/features/documents/api/sealsApi";
+import filterStyles from "@/features/documents/components/RegisterFilters.module.css";
+
+/** The formats, in the order of the buttons. */
+const formats: readonly RegisterFormat[] = ["Xlsx", "Csv"];
+
+/**
+ * The journal of the organization's electronic seal: who put it, when, on which document and with which certificate, by days
+ * and by person, with an export of everything the filters show.
+ * @returns The page.
+ */
+export function SealUsesPage() {
+    const { t } = useLingui();
+    const [params, setParams] = useViewParams();
+    const filters: SealUseFilters = {
+        from: params.get("from") ?? undefined,
+        to: params.get("to") ?? undefined,
+        userId: params.get("person") ?? undefined,
+    };
+    const page = Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
+    const uses = useQuery(sealUsesQuery(filters, page, pageSizeOf(params)));
+    const people = useQuery(sealUsersQuery);
+    const narrowed = Object.values(filters).some(Boolean);
+
+    /**
+     * Changes a filter and returns to the first page.
+     * @param key The parameter.
+     * @param value The value; an empty one takes it off.
+     */
+    function filter(key: string, value: string): void {
+        const next = new URLSearchParams(params);
+        if (value) {
+            next.set(key, value);
+        } else {
+            next.delete(key);
+        }
+
+        next.delete("page");
+        setParams(next, { replace: true });
+    }
+
+    /**
+     * Takes every filter off.
+     */
+    function reset(): void {
+        const next = new URLSearchParams(params);
+        ["from", "to", "person", "page"].forEach((key) => next.delete(key));
+        setParams(next, { replace: true });
+    }
+
+    const columns: GridColumn<SealUseDto>[] = [
+        { key: "document", title: t`Документ`, primary: true, render: (use) => <UsedOn use={use} /> },
+        { key: "used", title: t`Коли`, nowrap: true, render: (use) => formatDateTime(use.usedAt) },
+        { key: "person", title: t`Хто наклав`, render: (use) => use.userName },
+        {
+            key: "organization",
+            title: t`Організація`,
+            render: ({ organizationName, organizationCode }) => (
+                <span className={layout.stackSm}>
+                    <span>{organizationName}</span>
+                    <span className={[layout.textSm, layout.muted].join(" ")}>{t`ЄДРПОУ ${organizationCode}`}</span>
+                </span>
+            ),
+        },
+        {
+            key: "certificate",
+            title: t`Сертифікат`,
+            render: (use) => (
+                <span className={layout.stackSm}>
+                    <span>{use.certificateIssuer}</span>
+                    <span className={[layout.textSm, layout.muted, layout.mono].join(" ")}>{use.certificateSerialNumber}</span>
+                </span>
+            ),
+        },
+    ];
+
+    return (
+        <>
+            <PageHeader
+                title={t`Журнал печатки`}
+                subtitle={t`Хто, коли й на який документ наклав електронну печатку організації.`}
+                breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t`Журнал печатки` }]}
+                actions={<JournalExport filters={filters} disabled={uses.data?.totalCount === 0} />}
+            />
+
+            <div className={filterStyles.panel}>
+                <Field label={t`Від`}>
+                    {(ids) => (
+                        <DatePicker {...ids} value={filters.from ?? ""} max={filters.to} onChange={(value) => filter("from", value)} />
+                    )}
+                </Field>
+                <Field label={t`До`}>
+                    {(ids) => (
+                        <DatePicker {...ids} value={filters.to ?? ""} min={filters.from} onChange={(value) => filter("to", value)} />
+                    )}
+                </Field>
+                <Field label={t`Хто наклав печатку`}>
+                    {(ids) => (
+                        <Select
+                            {...ids}
+                            value={filters.userId ?? ""}
+                            onChange={(value) => filter("person", value)}
+                            options={[
+                                { value: "", label: t`Усі працівники` },
+                                ...(people.data ?? []).map((person) => ({ value: person.id, label: person.fullName })),
+                            ]}
+                        />
+                    )}
+                </Field>
+            </div>
+
+            {uses.isPending && <SkeletonTable rows={8} columns={4} />}
+            {uses.data && (
+                <DataGrid
+                    columns={columns}
+                    result={uses.data}
+                    rowKey={(use) => use.id}
+                    caption={t`Журнал печатки`}
+                    emptyIcon={Award}
+                    emptyTitle={narrowed ? t`За цими умовами печатку не накладали` : t`Печатку ще не накладали`}
+                    emptyText={
+                        narrowed
+                            ? t`Змініть дні або працівника.`
+                            : t`Тут з'явиться запис про кожен документ, на який накладуть печатку.`
+                    }
+                    emptyAction={
+                        narrowed ? (
+                            <Button variant="secondary" icon={X} onClick={reset}>
+                                {t`Скинути фільтри`}
+                            </Button>
+                        ) : undefined
+                    }
+                />
+            )}
+        </>
+    );
+}
+
+/**
+ * The document of a use: its title leads to it when the reader may open it, else only its number is told.
+ * @param props The use.
+ * @returns The cell.
+ */
+function UsedOn({ use }: { readonly use: SealUseDto }) {
+    const { t } = useLingui();
+    const { registrationNumber: number, documentId, documentTitle, isAnnulled } = use;
+    return (
+        <span className={layout.stackSm}>
+            {documentId ? (
+                <GridPrimary to={`/documents/${documentId}`} secondary={t`№ ${number}`}>
+                    {documentTitle ?? t`№ ${number}`}
+                </GridPrimary>
+            ) : (
+                <span className={layout.strong}>{t`№ ${number}`}</span>
+            )}
+            {isAnnulled && <Badge tone="warning">{t`Анульовано після змін документа`}</Badge>}
+        </span>
+    );
+}
+
+/**
+ * Props of {@link JournalExport}.
+ */
+interface JournalExportProps {
+    /** The filters of the journal. */
+    readonly filters: SealUseFilters;
+    /** Whether there is nothing to export. */
+    readonly disabled: boolean;
+}
+
+/**
+ * The export of the journal: a button for each format, busy until the file is saved.
+ * @param props The props.
+ * @returns The buttons.
+ */
+function JournalExport({ filters, disabled }: JournalExportProps) {
+    const { t } = useLingui();
+    const [running, setRunning] = useState<RegisterFormat | null>(null);
+
+    /**
+     * Exports the uses and reports the end.
+     * @param format The format.
+     */
+    async function run(format: RegisterFormat): Promise<void> {
+        setRunning(format);
+        try {
+            const fileName = await exportSealUses(filters, format);
+            toast(t`Експорт завершено: файл ${fileName} завантажено.`);
+        } catch (failure) {
+            toast(describeError(failure, t`Не вдалося експортувати журнал печатки. Спробуйте ще раз.`), { tone: "error" });
+        }
+
+        setRunning(null);
+    }
+
+    return (
+        <>
+            {formats.map((format) => {
+                const name = format.toUpperCase();
+                return (
+                    <Button
+                        key={format}
+                        variant="secondary"
+                        icon={Download}
+                        busy={running === format}
+                        disabled={disabled || running !== null}
+                        onClick={() => void run(format)}
+                    >
+                        {t`Експорт ${name}`}
+                    </Button>
+                );
+            })}
+        </>
+    );
+}

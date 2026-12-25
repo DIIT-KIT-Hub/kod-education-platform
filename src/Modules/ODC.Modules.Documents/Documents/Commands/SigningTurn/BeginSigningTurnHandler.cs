@@ -2,13 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Seals.Dtos;
+using ODC.Modules.Documents.Documents.Seals.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel.Access;
-using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Documents.Commands.SigningTurn;
@@ -19,10 +19,11 @@ namespace ODC.Modules.Documents.Documents.Commands.SigningTurn;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
-/// <param name="acting">Whose step the person signs.</param>
+/// <param name="steps">Whose step the person takes, and whether it asks for their signature or for the seal.</param>
+/// <param name="seals">The organization whose seal the document needs (none without a code: the window says so before the key is read).</param>
 /// <param name="taxNumbers">The taxpayer number the signer signs under (none: the window says so before the key is read).</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, RouteActing acting, SignerTaxNumbers taxNumbers, TimeProvider timeProvider) : IRequestHandler<BeginSigningTurnCommand, Result<SigningSessionDto>>
+internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, SigningSteps steps, SealKeepers seals, SignerTaxNumbers taxNumbers, TimeProvider timeProvider) : IRequestHandler<BeginSigningTurnCommand, Result<SigningSessionDto>>
 {
     /// <inheritdoc />
     public async Task<Result<SigningSessionDto>> HandleAsync(BeginSigningTurnCommand request, CancellationToken cancellationToken)
@@ -31,11 +32,6 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
         if (currentUser.Id is not { } me)
         {
             return Error.Unauthorized();
-        }
-
-        if (!currentUser.Has(Permissions.Documents.Sign))
-        {
-            return DocumentService.CannotSign();
         }
 
         for (var attempt = 1; ; attempt++)
@@ -49,15 +45,30 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
                 return DocumentService.NotFound();
             }
 
-            if (await acting.FindAsync(document, me, ParticipantRole.Sign, cancellationToken) is not { } step)
+            var found = await steps.RequireAsync(document, me, cancellationToken);
+            if (!found.IsSuccess)
             {
-                return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
+                return found.Error;
+            }
+
+            var step = found.Value;
+            SealingOrganizationDto? seal = null;
+            if (step.IsSeal)
+            {
+                var organization = await seals.FindOrganizationAsync(document.OrganizationUnitId, cancellationToken);
+                if (!organization.IsSuccess)
+                {
+                    return organization.Error;
+                }
+
+                seal = new SealingOrganizationDto(organization.Value.Name, organization.Value.Code);
             }
 
             // Without a taxpayer number the server would refuse the signature: the signer learns it before their key. An
             // unconfirmed one still takes the turn: the window confirms it (a signature of the cabinet's challenge) once
-            // the key is read, before it signs; only the signature itself requires it confirmed (review R2-V01).
-            if (attempt == 1 && await taxNumbers.RequireAsync(me, cancellationToken) is { IsSuccess: false } missing)
+            // the key is read, before it signs; only the signature itself requires it confirmed (review R2-V01). The seal is
+            // the organization's: the number of whoever puts it decides nothing.
+            if (attempt == 1 && !step.IsSeal && await taxNumbers.RequireAsync(me, cancellationToken) is { IsSuccess: false } missing)
             {
                 return missing.Error;
             }
@@ -70,11 +81,11 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
 
             try
             {
-                var expiresAt = document.BeginSigning(me, now, step.ActedFor);
+                var expiresAt = document.BeginSigning(me, now, step.Acting.ActedFor);
                 await db.SaveChangesAsync(cancellationToken);
 
                 var latest = SignatureChain.IsCumulative(document.SignatureFormat) ? document.LatestSignature : null;
-                return new SigningSessionDto(latest?.Id, latest?.File.Sha256, SignatureProfileDto.Of(document), latest is null ? 0 : document.Signatures.Count, expiresAt);
+                return new SigningSessionDto(latest?.Id, latest?.File.Sha256, SignatureProfileDto.Of(document), latest is null ? 0 : document.Signatures.Count, expiresAt, seal);
             }
             catch (DbUpdateConcurrencyException) when (attempt < DocumentService.MaxSaveAttempts)
             {

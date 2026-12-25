@@ -19,6 +19,9 @@ export const maxInvited = 10;
  */
 export type Invitee = Omit<InviteeEditDto, "id">;
 
+/** The most seals of the organization on a route (matches RouteRules.MaxSeals); a stage has one at most. */
+export const maxSeals = 3;
+
 /**
  * A person of a route in a form.
  */
@@ -211,19 +214,48 @@ export function isBlocking(role: ParticipantRole): boolean {
 /**
  * Whether the route asks somebody for something: only such a document can be sent.
  * @param stages The stages.
- * @returns True when somebody signs, approves or acknowledges.
+ * @returns True when somebody signs, seals, approves or acknowledges.
  */
 export function asksSomebody(stages: RouteStages): boolean {
     return stages.some((stage) => stage.some((member) => isBlocking(member.role)));
 }
 
 /**
- * Whether somebody on the route signs with a key.
+ * Whether somebody on the route works with a key: signs, or puts the seal of the organization.
  * @param stages The stages.
- * @returns True with a signer.
+ * @returns True with a signer or a seal.
  */
 export function hasSigner(stages: RouteStages): boolean {
-    return stages.some((stage) => stage.some((member) => member.role === "Sign"));
+    return stages.some((stage) => stage.some((member) => usesKey(member.role)));
+}
+
+/**
+ * Whether a participant of this role works with a key.
+ * @param role The role.
+ * @returns True for a signature and for the seal of the organization.
+ */
+export function usesKey(role: ParticipantRole): boolean {
+    return role === "Sign" || role === "Seal";
+}
+
+/**
+ * Whether one more seal of the organization may go to a stage: a stage has one, a route {@link maxSeals}.
+ * @param stages The stages.
+ * @param stage The index of the stage; one that does not exist is a new one.
+ * @returns True when the server would accept it.
+ */
+export function canAddSeal(stages: RouteStages, stage: number): boolean {
+    const seals = membersOf(stages).filter((member) => member.role === "Seal").length;
+    return seals < maxSeals && !stages[stage]?.some((member) => member.role === "Seal");
+}
+
+/**
+ * Whether a stage holds more seals of the organization than one, which the server refuses.
+ * @param stage The stage.
+ * @returns True for two seals and more.
+ */
+export function hasExtraSeal(stage: RouteStage): boolean {
+    return stage.filter((member) => member.role === "Seal").length > 1;
 }
 
 /**

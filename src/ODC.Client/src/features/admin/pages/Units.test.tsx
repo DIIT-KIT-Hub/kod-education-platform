@@ -155,7 +155,35 @@ describe("UnitEditorPage", () => {
             parentId: ids.organization,
             sortOrder: 0,
             isActive: true,
+            edrpou: null,
         });
+        expect(screen.queryByRole("textbox", { name: /ЄДРПОУ/ })).not.toBeInTheDocument();
+    });
+
+    it("keeps the state register's code of an organization and refuses a mistyped one", async () => {
+        const updated = mockApi("put", "/api/v1/organization-units/{id}");
+        const page = renderExisting(makeUnitDetails({ typeId: ids.organizationType, parentId: null, edrpou: "00032112" }));
+
+        const code = await screen.findByRole("textbox", { name: /Код ЄДРПОУ/ });
+        expect(code).toHaveValue("00032112");
+        await page.user.clear(code);
+        await page.user.type(code, "00032113");
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+        expect(await screen.findByText("Перевірте код: 8 цифр, остання — контрольна.")).toBeInTheDocument();
+        expect(updated).toHaveLength(0);
+
+        // An empty one takes the code off.
+        await page.user.clear(code);
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+        await waitFor(() => expect(updated).toHaveLength(1));
+        expect(updated[0]?.body).toMatchObject({ edrpou: "" });
+    });
+
+    it("asks for no code of the state register while an organization of the top level is being created", async () => {
+        renderNew("top=true");
+
+        expect(await screen.findByRole("textbox", { name: /Повна назва/ })).toBeInTheDocument();
+        expect(screen.queryByRole("textbox", { name: /ЄДРПОУ/ })).not.toBeInTheDocument();
     });
 
     it("takes the parent from the address only when it is one of the user's units", async () => {
@@ -220,6 +248,7 @@ describe("UnitEditorPage", () => {
             parentId: ids.organization,
             sortOrder: 5,
             isActive: false,
+            edrpou: null,
         });
     });
 

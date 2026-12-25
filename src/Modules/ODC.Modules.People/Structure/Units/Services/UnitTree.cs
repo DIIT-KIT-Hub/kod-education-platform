@@ -67,13 +67,14 @@ internal static class UnitTree
                 u.Code,
                 u.Name,
                 u.ShortName,
+                u.Edrpou,
                 u.TypeId,
                 u.IsActive,
                 u.SortOrder,
                 StaffCount = db.StaffPositions.Count(p => p.OrganizationUnitId == u.Id),
             })
             .ToListAsync(cancellationToken);
-        return [.. units.Select(u => new UnitRow(u.Id, u.ParentId, u.Code, u.Name, u.ShortName, CatalogUnitType.RefOf(types, u.TypeId), u.IsActive, u.SortOrder, u.StaffCount))];
+        return [.. units.Select(u => new UnitRow(u.Id, u.ParentId, u.Code, u.Name, u.ShortName, CatalogUnitType.RefOf(types, u.TypeId), u.IsActive, u.SortOrder, u.StaffCount, u.Edrpou))];
     }
 
     /// <summary>
@@ -98,6 +99,11 @@ internal static class UnitTree
         if (type is null)
         {
             return Error.Validation(Texts.T("Оберіть тип підрозділу."));
+        }
+
+        if (!type.IsOrganization && !string.IsNullOrWhiteSpace(unit.Edrpou))
+        {
+            return Error.Validation(Texts.T("Код ЄДРПОУ має лише організація, а не підрозділ."));
         }
 
         if (unit.ParentId is { } parentId && !await db.OrganizationUnits.AnyAsync(u => u.Id == parentId, cancellationToken))
@@ -125,6 +131,7 @@ internal static class UnitTree
     /// <param name="IsActive">Whether the unit is active.</param>
     /// <param name="SortOrder">The display order.</param>
     /// <param name="StaffCount">The number of positions.</param>
+    /// <param name="Edrpou">The code of an organization in the state register, if entered.</param>
     public sealed record UnitRow(
         Guid Id,
         Guid? ParentId,
@@ -134,5 +141,6 @@ internal static class UnitTree
         UnitTypeRefDto Type,
         bool IsActive,
         int SortOrder,
-        int StaffCount);
+        int StaffCount,
+        string? Edrpou);
 }

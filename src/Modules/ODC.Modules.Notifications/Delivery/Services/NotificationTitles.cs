@@ -50,6 +50,7 @@ internal static class NotificationTitles
         NotificationKind.ResolutionOverdue => Texts.T("Ваше доручення прострочено"),
         NotificationKind.ResolutionOverdueForAuthor => Texts.T("Виконавці прострочили Ваше доручення"),
         NotificationKind.ResolutionDueMoved => Texts.T("Строк доручення змінено"),
+        NotificationKind.DocumentToSeal => Texts.T("Документ очікує на печатку організації"),
         _ when NotificationCategories.Of(kind) == NotificationCategory.DocumentsAction => Texts.T("Документ чекає на Вас"),
         _ => Texts.T("Нове в документі"),
     };

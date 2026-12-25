@@ -1,6 +1,6 @@
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Download, Signature } from "lucide-react";
+import { Award, Download, Signature } from "lucide-react";
 import { Link } from "react-router";
 import { apiUrl } from "@/shared/api/organization";
 import type { AnnexDto } from "@/shared/api/schema";
@@ -53,6 +53,7 @@ function AnnexRow({ annex }: { readonly annex: AnnexDto }) {
     const { t } = useLingui();
     const { title, registrationNumber, signedCount, signersCount, combinedSignatureId } = annex;
     const address = `/api/v1/documents/${annex.id}`;
+    const waits = annex.canSign || annex.canSeal;
     return (
         <li className={styles.annex}>
             <span className={styles.text}>
@@ -66,9 +67,9 @@ function AnnexRow({ annex }: { readonly annex: AnnexDto }) {
                     <span className={[layout.textSm, layout.muted].join(" ")}>{t`Підписано: ${signedCount} з ${signersCount}`}</span>
                 )}
             </span>
-            {annex.canSign ? (
-                <Badge tone="inverse" icon={Signature}>
-                    {t`Ваш підпис`}
+            {waits ? (
+                <Badge tone="inverse" icon={annex.canSeal ? Award : Signature}>
+                    {annex.canSeal ? t`Печатка організації` : t`Ваш підпис`}
                 </Badge>
             ) : (
                 <DocumentStatusBadge status={annex.status} />

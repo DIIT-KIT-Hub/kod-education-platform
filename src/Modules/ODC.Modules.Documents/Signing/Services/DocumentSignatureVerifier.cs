@@ -9,6 +9,7 @@ using System.Xml;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -41,6 +42,11 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     public const string BusyCode = "signature_busy";
 
     /// <summary>
+    /// The refusal of a seal of another organization than the document's (409).
+    /// </summary>
+    public const string OtherOrganizationCode = "seal_other_organization";
+
+    /// <summary>
     /// The X.520 serialNumber attribute that carries «TINUA-…» / «EDRPOU…» identifiers in Ukrainian certificates.
     /// </summary>
     private const string SerialNumberOid = "2.5.4.5";
@@ -56,19 +62,19 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     private const string DrfoOid = "1.2.804.2.1.1.1.11.1.4.1.1";
 
     /// <summary>
-    /// The ЄДРПОУ code of the organization among the same attributes.
+    /// The ЄДРПОУ code of the organization among the subject directory attributes (the same profile).
     /// </summary>
     private const string EdrpouOid = "1.2.804.2.1.1.1.11.1.4.2.1";
 
     /// <summary>
-    /// The organizationIdentifier of the subject (ETSI EN 319 412-1: «NTRUA-…» for a Ukrainian organization).
+    /// The X.520 organizationIdentifier attribute (ETSI EN 319 412-1 §5.1.4).
     /// </summary>
     private const string OrganizationIdentifierOid = "2.5.4.97";
 
     /// <summary>
-    /// The beginning of the national identifier of a Ukrainian organization.
+    /// What stands before the ЄДРПОУ code in that attribute: the national trade register of Ukraine.
     /// </summary>
-    private const string OrganizationIdentifierPrefix = "NTRUA-";
+    private const string TradeRegisterPrefix = "NTRUA-";
 
     /// <summary>
     /// The key algorithms of ДСТУ 4145 (the polynomial and the optimal normal basis), whose XML signatures the
@@ -142,65 +148,25 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
             }
         }
 
-        return DirectoryAttributeOf(certificate, DrfoOid) is { } drfo && TaxNumber.IsValid(drfo) ? drfo : null;
+        return DirectoryAttributes(certificate, DrfoOid).Find(static drfo => TaxNumber.IsValid(drfo));
     }
 
     /// <summary>
-    /// Reads the code of the organization (ЄДРПОУ) a certificate carries: the subject's organizationIdentifier «NTRUA-…», else
-    /// the ЄДРПОУ code of the subject directory attributes.
+    /// Reads the code of the organization (ЄДРПОУ) a certificate carries: the subject's organizationIdentifier
+    /// «NTRUA-…», and the ЄДРПОУ code of the subject directory attributes.
     /// </summary>
     /// <param name="certificate">The certificate.</param>
-    /// <returns>The code, or <see langword="null"/>.</returns>
-    internal static string? EdrpouOf(X509Certificate2 certificate)
+    /// <returns>The code; or <see langword="null"/> when it carries none or its attributes name different ones.</returns>
+    internal static string? OrganizationCodeOf(X509Certificate2 certificate)
     {
-        if (Attribute(certificate.SubjectName, OrganizationIdentifierOid)?.Trim() is { } identifier
-            && identifier.StartsWith(OrganizationIdentifierPrefix, StringComparison.OrdinalIgnoreCase)
-            && EdrpouCode.IsValid(identifier.AsSpan(OrganizationIdentifierPrefix.Length)))
-        {
-            return identifier[OrganizationIdentifierPrefix.Length..];
-        }
-
-        return DirectoryAttributeOf(certificate, EdrpouOid) is { } code && EdrpouCode.IsValid(code) ? code : null;
-    }
-
-    /// <summary>
-    /// Reads a text of the subject directory attributes.
-    /// </summary>
-    /// <param name="certificate">The certificate.</param>
-    /// <param name="oid">The attribute.</param>
-    /// <returns>The text, or <see langword="null"/> without one.</returns>
-    internal static string? DirectoryAttributeOf(X509Certificate2 certificate, string oid)
-    {
-        if (certificate.Extensions[SubjectDirectoryAttributesOid] is not { } extension)
-        {
-            return null;
-        }
-
-        try
-        {
-            var attributes = new AsnReader(extension.RawData, AsnEncodingRules.BER).ReadSequence();
-            while (attributes.HasData)
-            {
-                var attribute = attributes.ReadSequence();
-                var type = attribute.ReadObjectIdentifier();
-                var values = attribute.ReadSetOf();
-                if (type == oid && values.HasData)
-                {
-                    return values.ReadCharacterString(values.PeekTag().TagValue switch
-                    {
-                        (int)UniversalTagNumber.UTF8String => UniversalTagNumber.UTF8String,
-                        (int)UniversalTagNumber.IA5String => UniversalTagNumber.IA5String,
-                        _ => UniversalTagNumber.PrintableString,
-                    }).Trim();
-                }
-            }
-        }
-        catch (AsnContentException)
-        {
-            return null;
-        }
-
-        return null;
+        var codes = Attributes(certificate.SubjectName, OrganizationIdentifierOid)
+            .Select(static v => v.Trim())
+            .Where(static v => v.StartsWith(TradeRegisterPrefix, StringComparison.OrdinalIgnoreCase))
+            .Select(static v => v[TradeRegisterPrefix.Length..])
+            .Concat(DirectoryAttributes(certificate, EdrpouOid))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return codes is [var code] && EdrpouCode.IsValid(code) ? code : null;
     }
 
     /// <summary>
@@ -982,13 +948,94 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     }
 
     /// <summary>
-    /// Why a certificate is no qualified signing certificate of a person: its key usage is neither digital signature nor
+    /// The values a certificate gives an attribute among its subject directory attributes.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <param name="oid">The attribute.</param>
+    /// <returns>The first value of each occurrence; none when the extension cannot be read.</returns>
+    private static List<string> DirectoryAttributes(X509Certificate2 certificate, string oid)
+    {
+        if (certificate.Extensions[SubjectDirectoryAttributesOid] is not { } extension)
+        {
+            return [];
+        }
+
+        try
+        {
+            var found = new List<string>();
+            var attributes = new AsnReader(extension.RawData, AsnEncodingRules.BER).ReadSequence();
+            while (attributes.HasData)
+            {
+                var attribute = attributes.ReadSequence();
+                var type = attribute.ReadObjectIdentifier();
+                var values = attribute.ReadSetOf();
+                if (type == oid && values.HasData)
+                {
+                    found.Add(values.ReadCharacterString(values.PeekTag().TagValue switch
+                    {
+                        (int)UniversalTagNumber.UTF8String => UniversalTagNumber.UTF8String,
+                        (int)UniversalTagNumber.IA5String => UniversalTagNumber.IA5String,
+                        _ => UniversalTagNumber.PrintableString,
+                    }).Trim());
+                }
+            }
+
+            return found;
+        }
+        catch (AsnContentException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Whose signature it must be: the person's, whose taxpayer number identifies them — a namesake's certificate carries
+    /// another one, and a certificate without one cannot be tied to the account at all (review C1) —, or the organization's,
+    /// whose code identifies it, when the evidence asks for a seal.
+    /// </summary>
+    /// <param name="certificate">The certificate: of a person or of a seal, as the evidence asks.</param>
+    /// <param name="evidence">The evidence.</param>
+    /// <returns>The refusal, or none.</returns>
+    private static Error? OfAnother(X509Certificate2 certificate, SignatureEvidence evidence)
+    {
+        if (evidence.SealOf is { } organization)
+        {
+            return string.Equals(OrganizationCodeOf(certificate), organization, StringComparison.Ordinal)
+                ? null
+                : Error.Conflict(Texts.T("Це печатка іншої організації, або в її сертифікаті немає коду ЄДРПОУ. Потрібна печатка організації з кодом {0}.", organization), OtherOrganizationCode);
+        }
+
+        if (TaxNumberOf(certificate) is not { } carried)
+        {
+            return Refused("certificate_other_person", Texts.T("У сертифікаті ключа немає РНОКПП, тому підпис не можна пов'язати з Вашим обліковим записом. Підпишіть ключем, у сертифікаті якого є Ваш РНОКПП."));
+        }
+
+        return string.Equals(carried, evidence.TaxNumber, StringComparison.Ordinal)
+            ? null
+            : Refused("certificate_other_person", Texts.T("Сертифікат ключа видано іншій особі: РНОКПП у сертифікаті не збігається з указаним у картці працівника."));
+    }
+
+    /// <summary>
+    /// The organization a verified seal names.
+    /// </summary>
+    /// <param name="code">Its code.</param>
+    /// <param name="certificate">What the certificate says.</param>
+    /// <returns>The organization, by the name of the certificate's owner when it names no organization apart.</returns>
+    private static SealOwner OwnerOf(string code, SignerCertificate certificate)
+    {
+        var name = certificate.SubjectOrganization ?? certificate.SubjectFullName;
+        return new SealOwner(code, name.Length > SealOwner.NameMaxLength ? name[..SealOwner.NameMaxLength] : name);
+    }
+
+    /// <summary>
+    /// Why a certificate is no qualified signing certificate of a person (or none of a seal, when one is asked for): its key usage is neither digital signature nor
     /// non-repudiation, it is an authority's, a seal's or a web site's, its key is not one the server accepts, or it does
     /// not state that it is qualified (<see cref="QualifiedStatements"/>).
     /// </summary>
     /// <param name="certificate">The certificate.</param>
+    /// <param name="asSeal">Whether it must be a seal's.</param>
     /// <returns>The refusal, or none.</returns>
-    private static Error? Unqualified(X509Certificate2 certificate)
+    private static Error? Unqualified(X509Certificate2 certificate, bool asSeal)
     {
         var usage = certificate.Extensions.OfType<X509KeyUsageExtension>().FirstOrDefault();
         if (usage is null || (usage.KeyUsages & (X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.NonRepudiation)) == X509KeyUsageFlags.None
@@ -997,7 +1044,12 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
             return Refused("certificate_usage", Texts.T("Сертифікат не призначений для підпису: оберіть ключ підпису, а не шифрування."));
         }
 
-        if (QualifiedStatements.IsForAnother(certificate))
+        if (asSeal && !QualifiedStatements.IsSeal(certificate))
+        {
+            return Refused("certificate_usage", Texts.T("Це не сертифікат електронної печатки. Маршрут просить печатку організації: оберіть її ключ, а не особистий ключ підпису."));
+        }
+
+        if (!asSeal && QualifiedStatements.IsForAnother(certificate))
         {
             return Refused("certificate_usage", Texts.T("Сертифікат видано для електронної печатки або вебсайту, а не для підпису. Підпишіть своїм особистим ключем."));
         }
@@ -1010,26 +1062,6 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
         return QualifiedStatements.IsQualified(certificate)
             ? null
             : Refused("certificate_not_qualified", Texts.T("Сертифікат не є кваліфікованим. Підпишіть ключем, для якого надавач видав кваліфікований сертифікат."));
-    }
-
-    /// <summary>
-    /// The refusal of a certificate of another person than the account's. The taxpayer number identifies the owner: a
-    /// namesake's certificate carries another one, and a certificate without one cannot be tied to the account at all
-    /// (review C1).
-    /// </summary>
-    /// <param name="certificate">The certificate.</param>
-    /// <param name="taxNumber">The number of the account.</param>
-    /// <returns>The error, or <see langword="null"/> for the person's own certificate.</returns>
-    private static Error? ForeignToAccount(X509Certificate2 certificate, string taxNumber)
-    {
-        if (TaxNumberOf(certificate) is not { } carried)
-        {
-            return Refused("certificate_other_person", Texts.T("У сертифікаті ключа немає РНОКПП, тому підпис не можна пов'язати з Вашим обліковим записом. Підпишіть ключем, у сертифікаті якого є Ваш РНОКПП."));
-        }
-
-        return string.Equals(carried, taxNumber, StringComparison.Ordinal)
-            ? null
-            : Refused("certificate_other_person", Texts.T("Сертифікат ключа видано іншій особі: РНОКПП у сертифікаті не збігається з указаним у картці працівника."));
     }
 
     /// <summary>
@@ -1046,7 +1078,7 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
         var named = expected.TaxNumber is not null || expected.Edrpou is not null;
         var matches = named
             && (expected.TaxNumber is null || string.Equals(TaxNumberOf(certificate), expected.TaxNumber, StringComparison.Ordinal))
-            && (expected.Edrpou is null || string.Equals(EdrpouOf(certificate), expected.Edrpou, StringComparison.Ordinal))
+            && (expected.Edrpou is null || string.Equals(OrganizationCodeOf(certificate), expected.Edrpou, StringComparison.Ordinal))
             && (expected.SerialNumber is null
                 || (string.Equals(described.SerialNumber, expected.SerialNumber, StringComparison.OrdinalIgnoreCase) && string.Equals(described.IssuerName, expected.Issuer, StringComparison.Ordinal)));
         return matches
@@ -1060,12 +1092,21 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     /// <param name="name">The name.</param>
     /// <param name="oid">The attribute.</param>
     /// <returns>Its value, or null.</returns>
-    private static string? Attribute(X500DistinguishedName name, string oid) =>
+    private static string? Attribute(X500DistinguishedName name, string oid) => Attributes(name, oid).FirstOrDefault();
+
+    /// <summary>
+    /// The values of an attribute of a distinguished name.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="oid">The attribute.</param>
+    /// <returns>The values that say something.</returns>
+    private static IEnumerable<string> Attributes(X500DistinguishedName name, string oid) =>
         name.EnumerateRelativeDistinguishedNames()
             .Where(static r => !r.HasMultipleElements)
             .Where(r => r.GetSingleElementType().Value == oid)
             .Select(static r => r.GetSingleElementValue())
-            .FirstOrDefault(static v => !string.IsNullOrWhiteSpace(v));
+            .OfType<string>()
+            .Where(static v => !string.IsNullOrWhiteSpace(v));
 
     /// <summary>
     /// The refusal of a file that is not a signature the server can read.
@@ -1389,13 +1430,13 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
             return foreign;
         }
 
-        if (Unqualified(certificate) is { } unqualified)
+        if (Unqualified(certificate, evidence.SealOf is not null) is { } unqualified)
         {
             return unqualified;
         }
 
         var described = Describe(certificate);
-        if ((evidence.Invited is { } invited ? ForeignToInvited(certificate, described, invited) : ForeignToAccount(certificate, evidence.TaxNumber)) is { } otherPerson)
+        if ((evidence.Invited is { } invited ? ForeignToInvited(certificate, described, invited) : OfAnother(certificate, evidence)) is { } otherPerson)
         {
             return otherPerson;
         }
@@ -1440,7 +1481,7 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
                 : Refused("signature_level", Texts.T("Підпис має рівень {0}, а документ підписують на рівні {1}. Підпишіть ще раз: сервер позначок часу або статусу сертифіката надавача міг не відповісти.", level, required));
         }
 
-        return new VerifiedSignature(described, signedAt, SignatureCheck.Server, level);
+        return new VerifiedSignature(described, signedAt, SignatureCheck.Server, level, evidence.SealOf is { } code ? OwnerOf(code, described) : null);
     }
 
     /// <summary>

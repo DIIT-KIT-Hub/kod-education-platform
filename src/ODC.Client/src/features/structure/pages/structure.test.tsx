@@ -154,6 +154,7 @@ describe("UnitPage", () => {
             children: [node("hr-1", "Сектор обліку", [], { staffCount: 2 })],
             staffCount: 4,
             canManage: true,
+            edrpou: null,
             ...overrides,
         };
     }

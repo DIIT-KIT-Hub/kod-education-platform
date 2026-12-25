@@ -102,6 +102,7 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
             canRestore: false,
             canDelete: false,
             canMoveDeadline: false,
+            canSeal: false,
         },
         combinedSignatureId: null,
         annulledSignatures: [],
@@ -128,6 +129,7 @@ function mockServer(): void {
             profile: profileOf(id),
             signatureCount: id === "d2" ? 1 : 0,
             turnExpiresAt: "2026-12-01T10:10:00Z",
+            seal: null,
         });
     });
     mockApi("get", "/api/v1/documents/{id}/file", (_, { id = "" }) => {
@@ -317,6 +319,7 @@ describe("SeveralSigning", () => {
             profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK", international: false },
             signatureCount: 0,
             turnExpiresAt: "2026-12-01T10:10:00Z",
+            seal: null,
         });
         await user.click(screen.getByRole("button", { name: "Підписати" }));
 

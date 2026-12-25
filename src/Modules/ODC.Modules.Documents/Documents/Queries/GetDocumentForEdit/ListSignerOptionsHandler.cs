@@ -1,3 +1,5 @@
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Seals.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Members;
@@ -17,7 +19,8 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 /// <param name="directory">The positions of people.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="external">Finds participants of other organizations.</param>
-internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, ExternalParticipants external) : IRequestHandler<ListSignerOptionsQuery, IReadOnlyList<UserLookupItemDto>>
+/// <param name="seals">Who may be asked for the seal of the organization.</param>
+internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, ExternalParticipants external, SealKeepers seals) : IRequestHandler<ListSignerOptionsQuery, IReadOnlyList<UserLookupItemDto>>
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<UserLookupItemDto>> HandleAsync(ListSignerOptionsQuery request, CancellationToken cancellationToken)
@@ -35,7 +38,12 @@ internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, Positio
         // people who work here: a guest's address is not shown, and letters typed one by one would spell it (audit
         // finding OBJ-06).
         var admitted = await external.GetAdmittedAsync(cancellationToken);
-        var people = db.Members.Where(u => u.IsActive && (u.Positions.Any() || admitted.Contains(u.Id)));
+
+        // The seal is put only by its keepers, who work here: nobody of another organization, a guest included, is offered.
+        var isSeal = request.Role == ParticipantRole.Seal;
+        var people = isSeal
+            ? await seals.GetHoldersAsync(cancellationToken)
+            : db.Members.Where(u => u.IsActive && (u.Positions.Any() || admitted.Contains(u.Id)));
 
         // Every word must match a part of the name or the e-mail, like in the picker of the chats ("Іван Петренко" finds
         // "Петренко Іван").
@@ -49,7 +57,7 @@ internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, Positio
         own = await external.DescribeGuestsAsync(own, cancellationToken);
 
         // A person of another organization who may do in theirs what the route would ask of them is found by the exact e-mail.
-        if (own.Count < 10)
+        if (!isSeal && own.Count < 10)
         {
             own.AddRange((await external.SearchAsync(term, DocumentService.PermissionOf(request.Role), currentUser.Id, cancellationToken)).Where(p => own.All(o => o.Id != p.Id)));
         }

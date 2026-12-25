@@ -40,4 +40,9 @@ public enum DocumentProgressStep
     /// longer does), another person was put in place of one, or somebody was found for a position or a group.
     /// </summary>
     HandedOver,
+
+    /// <summary>
+    /// The seal of the organization was put on it.
+    /// </summary>
+    Sealed,
 }

@@ -18,6 +18,9 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="AnnulledAt">When it stopped counting.</param>
 /// <param name="ActedFor">The absent participant in whose place the signer signed.</param>
 /// <param name="IsExternal">Whether the signer has no account and signed by an invitation.</param>
+/// <param name="Kind">Whether it is the person's signature or the seal of the organization they put.</param>
+/// <param name="OrganizationCode">The code (ЄДРПОУ) of the organization in the certificate of the seal.</param>
+/// <param name="OrganizationName">The organization's name in the certificate of the seal.</param>
 public sealed record AnnulledSignatureItemDto(
     Guid Id,
     Guid UserId,
@@ -31,4 +34,7 @@ public sealed record AnnulledSignatureItemDto(
     AnnulmentReason Reason,
     DateTimeOffset AnnulledAt,
     string? ActedFor,
-    bool IsExternal);
+    bool IsExternal,
+    SignatureKind Kind = SignatureKind.Signature,
+    string? OrganizationCode = null,
+    string? OrganizationName = null);

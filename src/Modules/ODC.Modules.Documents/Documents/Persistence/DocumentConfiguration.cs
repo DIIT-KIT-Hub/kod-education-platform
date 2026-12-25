@@ -6,6 +6,7 @@ using ODC.Modules.Documents.DocumentTypes.Persistence;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Modules.Documents.Templates.Domain;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Documents.Documents.Persistence;
 
@@ -32,6 +33,11 @@ internal sealed class DocumentConfiguration :
     /// The unique index of the registration numbers.
     /// </summary>
     public const string NumberIndex = "ix_documents_registration_number";
+
+    /// <summary>
+    /// A seal names its organization as its certificate does; a person's signature names none.
+    /// </summary>
+    private const string SealCheck = "(kind = 'Seal' AND organization_code ~ '^[0-9]{8}$' AND organization_name IS NOT NULL) OR (kind = 'Signature' AND organization_code IS NULL AND organization_name IS NULL)";
 
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Document> builder)
@@ -294,7 +300,17 @@ internal sealed class DocumentConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<AnnulledSignature> builder)
     {
-        builder.ToTable("annulled_signatures", static table => table.HasCheckConstraint("ck_annulled_signatures_signer", InvitedSignerConfiguration.SignerCheck));
+        builder.ToTable("annulled_signatures", static table =>
+        {
+            table.HasCheckConstraint("ck_annulled_signatures_signer", InvitedSignerConfiguration.SignerCheck);
+            table.HasCheckConstraint("ck_annulled_signatures_seal", SealCheck);
+        });
+        builder.Property(static s => s.Kind).HasDefaultValue(SignatureKind.Signature);
+        builder.Property(static s => s.OrganizationCode).HasMaxLength(EdrpouCode.Length);
+        builder.Property(static s => s.OrganizationName).HasMaxLength(SealOwner.NameMaxLength);
+
+        // The journal of the uses of the seal reads the annulled ones too.
+        builder.HasIndex(static s => s.SignedAt).HasFilter("kind = 'Seal'").HasDatabaseName("ix_annulled_signatures_seal_uses");
         builder.Property(static s => s.Level).HasMaxLength(DocumentSignature.LevelMaxLength);
         builder.Property(static s => s.InvitedName).HasMaxLength(Invitee.NameMaxLength);
         builder.HasIndex(static s => s.DocumentId);
@@ -361,7 +377,17 @@ internal sealed class DocumentConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<DocumentSignature> builder)
     {
-        builder.ToTable("document_signatures", static table => table.HasCheckConstraint("ck_document_signatures_signer", InvitedSignerConfiguration.SignerCheck));
+        builder.ToTable("document_signatures", static table =>
+        {
+            table.HasCheckConstraint("ck_document_signatures_signer", InvitedSignerConfiguration.SignerCheck);
+            table.HasCheckConstraint("ck_document_signatures_seal", SealCheck);
+        });
+        builder.Property(static s => s.Kind).HasDefaultValue(SignatureKind.Signature);
+        builder.Property(static s => s.OrganizationCode).HasMaxLength(EdrpouCode.Length);
+        builder.Property(static s => s.OrganizationName).HasMaxLength(SealOwner.NameMaxLength);
+
+        // The journal of the uses of the seal: the newest first.
+        builder.HasIndex(static s => s.SignedAt).HasFilter("kind = 'Seal'").HasDatabaseName("ix_document_signatures_seal_uses");
         builder.Property(static s => s.Level).HasMaxLength(DocumentSignature.LevelMaxLength);
         builder.Property(static s => s.InvitedName).HasMaxLength(Invitee.NameMaxLength);
         builder.Property(static s => s.SignedFileSha256).HasMaxLength(64).IsFixedLength();

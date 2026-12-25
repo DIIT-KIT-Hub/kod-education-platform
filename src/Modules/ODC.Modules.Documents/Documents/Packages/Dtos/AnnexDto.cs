@@ -16,11 +16,12 @@ namespace ODC.Modules.Documents.Documents.Packages.Dtos;
 /// <param name="Fields">The values of the type's own fields.</param>
 /// <param name="Status">The state, which every document of the package shares.</param>
 /// <param name="Signature">The signature every signer makes.</param>
-/// <param name="SignedCount">How many signers signed this annex.</param>
+/// <param name="SignedCount">How many signers signed this annex, and keepers put the seal on it.</param>
 /// <param name="SignersCount">How many have to.</param>
 /// <param name="CanSign">Whether it waits now for the signature of the current user.</param>
 /// <param name="CombinedSignatureId">The signature whose file holds the annex with every signature, if there is one.</param>
 /// <param name="CanBeDeleted">Whether removing it deletes it: one that keeps signatures becomes a document of its own.</param>
+/// <param name="CanSeal">Whether it waits now for the seal of the organization from the current user.</param>
 public sealed record AnnexDto(
     Guid Id,
     string? RegistrationNumber,
@@ -35,4 +36,5 @@ public sealed record AnnexDto(
     int SignersCount,
     bool CanSign,
     Guid? CombinedSignatureId,
-    bool CanBeDeleted);
+    bool CanBeDeleted,
+    bool CanSeal = false);

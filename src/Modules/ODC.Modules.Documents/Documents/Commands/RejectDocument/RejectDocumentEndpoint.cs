@@ -14,7 +14,7 @@ internal sealed class RejectDocumentEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("{id:guid}/rejections", HandleAsync)
-            .RequirePermission(Permissions.Documents.Sign);
+            .RequirePermission(Permissions.Documents.Sign, Permissions.Documents.Seal);
 
     /// <summary>
     /// Declines to sign the document.

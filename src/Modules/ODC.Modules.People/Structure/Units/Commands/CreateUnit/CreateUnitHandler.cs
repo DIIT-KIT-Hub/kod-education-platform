@@ -44,6 +44,12 @@ internal sealed class CreateUnitHandler(OrganizationDbContext db, Catalog catalo
                 return Error.Forbidden(Texts.T("Організації верхнього рівня створює й переміщує лише адміністратор усіх організацій. Оберіть батьківський підрозділ у своїй організації."));
             }
 
+            // The structure of a new organization is made in the background: its code of the state register is entered on its page.
+            if (!string.IsNullOrWhiteSpace(data.Edrpou))
+            {
+                return Error.Validation(Texts.T("Код ЄДРПОУ нової організації вкажіть на її сторінці, коли організацію буде створено."));
+            }
+
             if (await stepUp.RefusalAsync(cancellationToken) is { } unconfirmed)
             {
                 return unconfirmed;
@@ -62,8 +68,14 @@ internal sealed class CreateUnitHandler(OrganizationDbContext db, Catalog catalo
             var unit = new OrganizationUnit(data.Code, data.Name, data.TypeId, data.ParentId);
             unit.Update(data.Code, data.Name, data.ShortName, data.TypeId, data.SortOrder);
             unit.SetActive(data.IsActive!.Value);
+            unit.SetEdrpou(data.Edrpou);
             db.OrganizationUnits.Add(unit);
             audit.Add(AuditActions.UnitChanged, nameof(OrganizationUnit), unit.Id.ToString(), $"Створено {unit.Code} «{unit.Name}»");
+            if (unit.Edrpou is { } edrpou)
+            {
+                audit.Add(AuditActions.OrganizationCodeChanged, nameof(OrganizationUnit), unit.Id.ToString(), $"{unit.Code} «{unit.Name}»: код ЄДРПОУ {edrpou}");
+            }
+
             await db.SaveChangesAsync(cancellationToken);
             return unit.Id;
         });

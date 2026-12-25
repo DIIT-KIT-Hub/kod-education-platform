@@ -88,6 +88,7 @@ import {
     placeOf,
     sameStages,
     stagesOfDocument,
+    usesKey,
     withoutInvited,
     type RouteStages,
 } from "@/features/documents/lib/route";
@@ -367,7 +368,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     const beginsAbroad = international && !existing?.signature.international;
 
     const signedBy = new Set(existing?.signedBy ?? []);
-    const signerIds = people.filter((member) => member.role === "Sign").map(placeOf);
+    const signerIds = people.filter((member) => usesKey(member.role)).map(placeOf);
     // A person who signed and now has another role is no signer of the route any more either.
     const offRoute = existing ? existing.signedBy.filter((userId) => !signerIds.includes(userId)).length : 0;
     // In a cumulative format every later signature file contains the earlier ones, so taking one signer off the route

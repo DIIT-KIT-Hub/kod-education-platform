@@ -2,7 +2,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BookOpenCheck, FileInput, FilePlus, FileText, FolderInput, Route, Search, Signature, Stamp, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, Award, BookOpenCheck, FileInput, FilePlus, FileText, FolderInput, Route, Search, Signature, Stamp, X, type LucideIcon } from "lucide-react";
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { isElsewhere } from "@/shared/api/organization";
 import type { DocumentListItemDto, DocumentOrigin, DocumentScope, DocumentStatus, ParticipantRole } from "@/shared/api/schema";
@@ -68,6 +68,7 @@ const awaited: Record<
     { readonly icon: LucideIcon; readonly badge: MessageDescriptor; readonly action: MessageDescriptor }
 > = {
     Sign: { icon: Signature, badge: msg`Ваш підпис`, action: msg`Підписати` },
+    Seal: { icon: Award, badge: msg`Печатка організації`, action: msg`Накласти печатку` },
     Approve: { icon: Stamp, badge: msg`Ваше погодження`, action: msg`Погодити` },
     Acknowledge: { icon: BookOpenCheck, badge: msg`Ваше ознайомлення`, action: msg`Ознайомитися` },
 };
@@ -344,6 +345,11 @@ export function DocumentsPage() {
                         {canImport && (
                             <ButtonLink to="/documents/import" variant="secondary" icon={FileInput}>
                                 {t`Імпорт`}
+                            </ButtonLink>
+                        )}
+                        {(hasPermission(user, Permissions.documentsSeal) || hasPermission(user, Permissions.auditView)) && (
+                            <ButtonLink to="/documents/seal-uses" variant="secondary" icon={Award}>
+                                {t`Журнал печатки`}
                             </ButtonLink>
                         )}
                         {canCreate && (

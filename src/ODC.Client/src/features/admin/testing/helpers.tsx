@@ -385,6 +385,7 @@ export function makeUnitDetails(overrides: Partial<Schemas["UnitDetailsDto"]> = 
         children: [],
         staffCount: 7,
         canManage: true,
+        edrpou: null,
         ...overrides,
     };
 }

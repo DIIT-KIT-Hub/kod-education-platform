@@ -276,7 +276,7 @@ internal static class HistoryTimeline
     /// <param name="type">The event.</param>
     /// <returns>Whether they are.</returns>
     private static bool IsForParticipants(DocumentHistoryEventType type)
-        => type is DocumentHistoryEventType.Sent or DocumentHistoryEventType.Signed or DocumentHistoryEventType.Approved or DocumentHistoryEventType.Acknowledged
+        => type is DocumentHistoryEventType.Sent or DocumentHistoryEventType.Signed or DocumentHistoryEventType.Sealed or DocumentHistoryEventType.Approved or DocumentHistoryEventType.Acknowledged
             or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed or DocumentHistoryEventType.DeadlineMoved or DocumentHistoryEventType.Reassigned
             or DocumentHistoryEventType.Registered
             || IsOfResolution(type);
@@ -365,6 +365,13 @@ internal static class HistoryTimeline
             && c.After?.GetValueOrDefault(nameof(Document.SubmittedAt)) is not null);
 
     /// <summary>
+    /// The event of a signature or a seal.
+    /// </summary>
+    /// <param name="kind">Which of the two it is.</param>
+    /// <returns>The kind of the event.</returns>
+    private static DocumentHistoryEventType TypeOf(SignatureKind kind) => kind == SignatureKind.Seal ? DocumentHistoryEventType.Sealed : DocumentHistoryEventType.Signed;
+
+    /// <summary>
     /// The signatures made, those that stopped counting too, and the annulments (one event per change that annulled
     /// some).
     /// </summary>
@@ -373,8 +380,8 @@ internal static class HistoryTimeline
     private static IEnumerable<HistoryEvent> OfSignatures(Document document)
         =>
         [
-            .. document.Signatures.Select(static s => new HistoryEvent(DocumentHistoryEventType.Signed, s.SignedAt, s.SignerId, OnBehalfOf: s.ActedForUserId)),
-            .. document.AnnulledSignatures.Select(static s => new HistoryEvent(DocumentHistoryEventType.Signed, s.SignedAt, s.SignerId, OnBehalfOf: s.ActedForUserId)),
+            .. document.Signatures.Select(static s => new HistoryEvent(TypeOf(s.Kind), s.SignedAt, s.SignerId, OnBehalfOf: s.ActedForUserId)),
+            .. document.AnnulledSignatures.Select(static s => new HistoryEvent(TypeOf(s.Kind), s.SignedAt, s.SignerId, OnBehalfOf: s.ActedForUserId)),
             .. document.AnnulledSignatures
                 .GroupBy(static s => (s.AnnulledAt, s.Reason))
                 .Select(g => new HistoryEvent(DocumentHistoryEventType.SignaturesAnnulled, g.Key.AnnulledAt, document.AuthorId, g.Key.Reason, g.Count())),

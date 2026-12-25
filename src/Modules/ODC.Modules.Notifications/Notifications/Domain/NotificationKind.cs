@@ -96,4 +96,7 @@ public enum NotificationKind
 
     /// <summary>The last day of a resolution that waits for the user was moved.</summary>
     ResolutionDueMoved = 29,
+
+    /// <summary>A document waits for the user to put the organization's electronic seal on it.</summary>
+    DocumentToSeal = 30,
 }

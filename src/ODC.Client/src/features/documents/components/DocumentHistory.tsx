@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
     Archive,
     ArchiveRestore,
+    Award,
     Ban,
     BookMarked,
     CalendarClock,
@@ -54,6 +55,7 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     SignaturesAnnulled: { title: msg({ message: "Підписи анульовано", context: "document-history" }), icon: Eraser },
     Sent: { title: msg({ message: "Надіслано за маршрутом", context: "document-history" }), icon: Send },
     Signed: { title: msg({ message: "Підписано", context: "document-history" }), icon: Signature },
+    Sealed: { title: msg({ message: "Накладено печатку організації", context: "document-history" }), icon: Award },
     Refused: { title: msg({ message: "Відмовлено", context: "document-history" }), icon: Ban },
     Withdrawn: { title: msg({ message: "Документ відкликано", context: "document-history" }), icon: Undo2 },
     Completed: { title: msg({ message: "Маршрут завершено", context: "document-history" }), icon: CircleCheck },

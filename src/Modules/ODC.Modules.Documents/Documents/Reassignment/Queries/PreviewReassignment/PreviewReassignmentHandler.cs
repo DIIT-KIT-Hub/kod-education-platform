@@ -1,6 +1,7 @@
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Reassignment.Services;
+using ODC.Modules.Documents.Documents.Seals.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Paging;
@@ -14,8 +15,9 @@ namespace ODC.Modules.Documents.Documents.Reassignment.Queries.PreviewReassignme
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="routes">The routes the user may change.</param>
+/// <param name="seals">Whether the new person keeps the seal a step asks for.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class PreviewReassignmentHandler(OrganizationDbContext db, ManagedRoutes routes, TimeProvider timeProvider)
+internal sealed class PreviewReassignmentHandler(OrganizationDbContext db, ManagedRoutes routes, SealKeepers seals, TimeProvider timeProvider)
     : IRequestHandler<PreviewReassignmentQuery, Result<PagedResult<ReassignableDocumentDto>>>
 {
     /// <inheritdoc />
@@ -42,6 +44,7 @@ internal sealed class PreviewReassignmentHandler(OrganizationDbContext db, Manag
                 m.Id,
                 m.RegistrationNumber,
                 m.Title,
+                m.OrganizationUnitId,
                 Role = steps
                     .Where(s => s.UserId == from && s.Status == SignerStatus.Pending && documents.Any(d => d.Id == s.DocumentId && (d.Id == m.Id || d.PackageId == m.Id)))
                     .OrderBy(static s => s.Order)
@@ -56,9 +59,19 @@ internal sealed class PreviewReassignmentHandler(OrganizationDbContext db, Manag
                 IsBeingSigned = documents.Any(d => (d.Id == m.Id || d.PackageId == m.Id) && d.SigningTurnUserId != null && d.SigningTurnExpiresAt > now),
             })
             .ToPagedResultAsync(request, cancellationToken);
+        // The seal of the document's own organization: whoever keeps that of another one could not put it.
+        var sealable = new HashSet<Guid>();
+        foreach (var unitId in page.Items.Where(static d => d.Role == ParticipantRole.Seal).Select(static d => d.OrganizationUnitId).Distinct())
+        {
+            if ((await seals.FindAsync([to], unitId, cancellationToken)).Contains(to))
+            {
+                _ = sealable.Add(unitId);
+            }
+        }
+
         List<ReassignableDocumentDto> items =
         [
-            .. page.Items.Select(d => new ReassignableDocumentDto(d.Id, d.RegistrationNumber, d.Title, d.Role, d.DueAt, ObstacleOf(d.IsOnRoute, allowed.Contains(d.Role), d.IsPartlySigned, d.IsBeingSigned))),
+            .. page.Items.Select(d => new ReassignableDocumentDto(d.Id, d.RegistrationNumber, d.Title, d.Role, d.DueAt, ObstacleOf(d.IsOnRoute, allowed.Contains(d.Role) && (d.Role != ParticipantRole.Seal || sealable.Contains(d.OrganizationUnitId)), d.IsPartlySigned, d.IsBeingSigned))),
         ];
         return new PagedResult<ReassignableDocumentDto>(items, page.Page, page.PageSize, page.TotalCount);
     }

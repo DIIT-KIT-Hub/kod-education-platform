@@ -29,6 +29,7 @@ public static class Permissions
         new(Documents.ManageJournals, AppModule.Documents, "Журнали реєстрації", "Створення та зміна журналів реєстрації організації: їхніх індексів, порядку та підрозділів."),
         new(Documents.KeepCaseFiles, AppModule.Documents, "Номенклатура справ", "Ведення номенклатури справ, формування справ, експертиза цінності й підготовка актів про знищення документів."),
         new(Documents.Destroy, AppModule.Documents, "Знищення документів", "Погодження актів про знищення документів, строк зберігання яких минув, і правові заборони на знищення."),
+        new(Documents.Seal, AppModule.Documents, "Накладати печатку організації", "Накладання електронної печатки організації на документи, маршрут яких просить про це, і журнал використання печатки."),
         new(Counterparties.Manage, AppModule.Documents, "Довідник контрагентів", "Додавання, зміна, імпорт та експорт контрагентів організації з їхніми кодами й контактними особами."),
         new(Signing.Use, AppModule.Signing, "Підписання та перевірка файлів", "Підписання та перевірка будь-яких файлів у браузері."),
         new(News.Manage, AppModule.News, "Керування новинами", "Створення, редагування та публікація новин, які бачать усі користувачі кабінету в кожній організації."),
@@ -108,6 +109,9 @@ public static class Permissions
 
         /// <summary>Approve the destruction of documents as the head of the organization, place and lift legal holds.</summary>
         public const string Destroy = "documents.destroy";
+
+        /// <summary>Put the electronic seal of the organization on the documents whose route asks for it.</summary>
+        public const string Seal = "documents.seal";
     }
 
     /// <summary>

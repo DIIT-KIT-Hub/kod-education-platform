@@ -8,13 +8,14 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="CanSubmit">Send along the route.</param>
 /// <param name="CanWithdraw">Return to drafts.</param>
 /// <param name="CanSign">Sign this very document now (its annexes tell the same of themselves).</param>
-/// <param name="CanReject">Decline to sign now.</param>
+/// <param name="CanReject">Decline to sign (or to put the seal) now.</param>
 /// <param name="CanApprove">Approve, or decline to approve, now.</param>
 /// <param name="CanAcknowledge">Confirm now that they have read the document.</param>
 /// <param name="CanArchive">Move to the archive.</param>
 /// <param name="CanRestore">Take back from the archive.</param>
 /// <param name="CanDelete">Delete.</param>
 /// <param name="CanMoveDeadline">Move the deadline of the current stage.</param>
+/// <param name="CanSeal">Put the seal of the organization on this very document now.</param>
 public sealed record DocumentActionsDto(
     bool CanEdit,
     bool CanSubmit,
@@ -26,4 +27,5 @@ public sealed record DocumentActionsDto(
     bool CanArchive,
     bool CanRestore,
     bool CanDelete,
-    bool CanMoveDeadline);
+    bool CanMoveDeadline,
+    bool CanSeal = false);

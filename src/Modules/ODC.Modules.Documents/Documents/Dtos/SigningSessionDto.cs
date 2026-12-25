@@ -1,3 +1,5 @@
+using ODC.Modules.Documents.Documents.Seals.Dtos;
+
 namespace ODC.Modules.Documents.Documents.Dtos;
 
 /// <summary>
@@ -8,9 +10,11 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="Profile">The signature the route asks for: the author's format, packaging and level.</param>
 /// <param name="SignatureCount">The number of signatures the base file must already hold.</param>
 /// <param name="TurnExpiresAt">The moment the signing turn ends.</param>
+/// <param name="Seal">The organization whose seal the step asks for, or <see langword="null"/> for the person's own signature.</param>
 public sealed record SigningSessionDto(
     Guid? BaseSignatureId,
     string? BaseSha256,
     SignatureProfileDto Profile,
     int SignatureCount,
-    DateTimeOffset TurnExpiresAt);
+    DateTimeOffset TurnExpiresAt,
+    SealingOrganizationDto? Seal = null);

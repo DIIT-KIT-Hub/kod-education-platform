@@ -593,6 +593,11 @@ internal sealed class DocumentWorld : IDisposable
     /// </summary>
     internal sealed class ScriptedSignatureVerifier : ISignatureVerifier
     {
+        /// <summary>
+        /// The organization the certificate of a seal names.
+        /// </summary>
+        public const string SealName = "Організація печатки";
+
         /// <summary>Gets or sets who verifies the next signatures.</summary>
         public SignatureCheck Check { get; set; } = SignatureCheck.Server;
 
@@ -670,7 +675,8 @@ internal sealed class DocumentWorld : IDisposable
                 return Error.Validation("Файл має містити рівно один підпис.", "signature_signers");
             }
 
-            return new VerifiedSignature(Certificate(serials[^1]), evidence.Now, Check, Level ?? evidence.Level ?? "BES");
+            var seal = evidence.SealOf is { } code ? new SealOwner(code, SealName) : null;
+            return new VerifiedSignature(Certificate(serials[^1]), evidence.Now, Check, Level ?? evidence.Level ?? "BES", seal);
         }
 
         /// <summary>

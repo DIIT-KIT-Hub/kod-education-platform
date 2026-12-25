@@ -32,6 +32,7 @@ public sealed class DocumentSignature : Entity
     /// <param name="signedFileSha256">The SHA-256 of the document file the signature was made on.</param>
     /// <param name="actedForUserId">The participant in whose place a substitute signs, or <see langword="null"/>.</param>
     /// <param name="invited">The person without an account who signs, or <see langword="null"/> for a user.</param>
+    /// <param name="seal">The organization whose seal it is, or <see langword="null"/> for a person's signature.</param>
     internal DocumentSignature(
         Guid documentId,
         Guid userId,
@@ -47,7 +48,8 @@ public sealed class DocumentSignature : Entity
         Guid? baseSignatureId,
         string signedFileSha256,
         Guid? actedForUserId = null,
-        InvitedSigner? invited = null)
+        InvitedSigner? invited = null,
+        SealOwner? seal = null)
     {
         DocumentId = documentId;
         UserId = invited is null ? userId : null;
@@ -65,6 +67,10 @@ public sealed class DocumentSignature : Entity
         BaseSignatureId = baseSignatureId;
         SignedFileSha256 = signedFileSha256;
         ActedForUserId = actedForUserId;
+        if (seal is not null)
+        {
+            (Kind, OrganizationCode, OrganizationName) = (SignatureKind.Seal, seal.Code, seal.Name);
+        }
     }
 
     /// <summary>
@@ -181,6 +187,21 @@ public sealed class DocumentSignature : Entity
     /// Gets the SHA-256 (hexadecimal) of the document file the signature was made on and verified against.
     /// </summary>
     public string SignedFileSha256 { get; private set; }
+
+    /// <summary>
+    /// Gets whether it is the signer's own signature or the seal of an organization.
+    /// </summary>
+    public SignatureKind Kind { get; private set; }
+
+    /// <summary>
+    /// Gets the code (ЄДРПОУ) the certificate of a seal names; <see langword="null"/> for a signature.
+    /// </summary>
+    public string? OrganizationCode { get; private set; }
+
+    /// <summary>
+    /// Gets the name of the organization the certificate of a seal was issued to; <see langword="null"/> for a signature.
+    /// </summary>
+    public string? OrganizationName { get; private set; }
 
     /// <summary>
     /// Gets the participant whose step of the route the signature fulfils.

@@ -135,14 +135,18 @@ function Sheet({ document, code, annexes, imported }: SheetProps) {
                         <PaperBlocks>
                             {document.signatures.map((signature) => {
                                 const signer = people.get(signature.userId);
+                                const seal = signature.kind === "Seal";
+                                const organizationName = signature.organizationName ?? "";
                                 return (
-                                    <PaperBlock key={signature.id} title={signature.userName}>
+                                    <PaperBlock key={signature.id} title={seal ? t`Печатка організації «${organizationName}»` : signature.userName}>
                                         <PaperFacts
                                             facts={[
+                                                [t`Код ЄДРПОУ`, seal ? signature.organizationCode : null],
+                                                [t`Печатку наклав(ла)`, seal ? signature.userName : null],
                                                 [t`Посада`, signer?.position],
                                                 [t`Діє за (заміщення)`, signature.actedFor],
-                                                [t`Роль`, t(participantRoleNames[signer?.role ?? "Sign"])],
-                                                [t`Час підписання`, formatDateTime(signature.signedAt)],
+                                                [t`Роль`, t(participantRoleNames[signer?.role ?? (seal ? "Seal" : "Sign")])],
+                                                [seal ? t`Час накладання` : t`Час підписання`, formatDateTime(signature.signedAt)],
                                                 [t`Сертифікат видав`, signature.certificate.issuerName],
                                                 [t`Серійний номер`, signature.certificate.serialNumber, true],
                                                 [t`Рівень підпису`, signatureName(signature.format, signature.level)],

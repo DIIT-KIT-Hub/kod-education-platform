@@ -4,9 +4,10 @@ import type { AwaitedAcquaintanceDto, DocumentListItemDto, ParticipantRole } fro
 export const maxSelected = 50;
 
 /**
- * What a document may ask of a person: a signature, an approval or an acknowledgement.
+ * What a document may ask of a person in the list: a signature, an approval or an acknowledgement. The seal of the
+ * organization is put on the document's card, one document at a time.
  */
-export type AskedRole = Exclude<ParticipantRole, "Inform">;
+export type AskedRole = Exclude<ParticipantRole, "Inform" | "Seal">;
 
 /**
  * What the route of a document lets the person do now.
@@ -14,7 +15,8 @@ export type AskedRole = Exclude<ParticipantRole, "Inform">;
  * @returns The role they act in, or null when the route asks nothing they may do.
  */
 function askedByRoute(item: DocumentListItemDto): AskedRole | null {
-    return item.canAct && item.awaitedRole && item.awaitedRole !== "Inform" ? item.awaitedRole : null;
+    const role = item.awaitedRole;
+    return item.canAct && role && role !== "Inform" && role !== "Seal" ? role : null;
 }
 
 /**

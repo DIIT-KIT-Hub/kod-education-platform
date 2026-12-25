@@ -550,7 +550,7 @@ public sealed partial class Document : AuditableEntity
         ForgetAddressees();
         foreach (var signer in _signers)
         {
-            var signature = signer.Role == ParticipantRole.Sign ? _signatures.Where(s => s.StepUserId == signer.UserId).MaxBy(static s => s.SignedAt) : null;
+            var signature = _signatures.Where(s => Fulfils(s, signer)).MaxBy(static s => s.SignedAt);
             if (signature is null)
             {
                 signer.Reset();
@@ -600,11 +600,12 @@ public sealed partial class Document : AuditableEntity
     }
 
     /// <summary>
-    /// Determines whether the given user is the signer whose turn it is now.
+    /// Determines whether the given user is the signer whose turn it is now, or the keeper of the seal whose turn it is to
+    /// put it.
     /// </summary>
     /// <param name="userId">The user identifier.</param>
-    /// <returns><see langword="true"/> when the user may sign or reject the document now.</returns>
-    public bool IsAwaitingSignatureFrom(Guid userId) => IsAwaiting(userId, ParticipantRole.Sign);
+    /// <returns><see langword="true"/> when the user may sign (seal) or reject the document now.</returns>
+    public bool IsAwaitingSignatureFrom(Guid userId) => IsAwaiting(userId, ParticipantRole.Sign) || IsAwaiting(userId, ParticipantRole.Seal);
 
     /// <summary>
     /// Determines whether the document waits now for this person to act in this role: they are on the current stage and
@@ -711,6 +712,8 @@ public sealed partial class Document : AuditableEntity
     /// a file the document no longer has is never attached.</param>
     /// <param name="actedFor">The absent participant in whose place the signer signs, with a key of their own, or
     /// <see langword="null"/>. Whether they may is the caller's rule (<c>RouteActing</c>).</param>
+    /// <param name="seal">The organization whose seal it is, or <see langword="null"/> for the person's own signature: a
+    /// step that asks for one is never fulfilled by the other.</param>
     /// <returns>The created signature.</returns>
     public DocumentSignature AddSignature(
         Guid userId,
@@ -725,15 +728,16 @@ public sealed partial class Document : AuditableEntity
         Guid? baseSignatureId,
         SignatureCheck check,
         string signedFileSha256,
-        Guid? actedFor = null)
+        Guid? actedFor = null,
+        SealOwner? seal = null)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(certificate);
 
         var step = actedFor ?? userId;
-        if (!IsAwaitingSignatureFrom(step))
+        if (!IsAwaiting(step, seal is null ? ParticipantRole.Sign : ParticipantRole.Seal))
         {
-            throw new DomainException(Texts.T("Документ зараз не очікує Вашого підпису."));
+            throw new DomainException(seal is null ? Texts.T("Документ зараз не очікує Вашого підпису.") : Texts.T("Документ зараз не очікує від Вас печатки організації."));
         }
 
         if (format == SignatureFormat.PAdES && !File.IsPdf)
@@ -766,7 +770,7 @@ public sealed partial class Document : AuditableEntity
         }
 
         var invited = FindInvited(step);
-        var signature = new DocumentSignature(Id, userId, format, packaging, level, keyMedia, file, certificate, signedAt, moment, check, baseSignatureId, File.Sha256, step == userId ? null : step, invited);
+        var signature = new DocumentSignature(Id, userId, format, packaging, level, keyMedia, file, certificate, signedAt, moment, check, baseSignatureId, File.Sha256, step == userId ? null : step, invited, seal);
         _signatures.Add(signature);
         EndSigning(userId);
 
@@ -783,7 +787,7 @@ public sealed partial class Document : AuditableEntity
         }
 
         Advance(moment);
-        Tell(userId, DocumentProgressStep.Signed);
+        Tell(userId, seal is null ? DocumentProgressStep.Signed : DocumentProgressStep.Sealed);
         return signature;
     }
 
@@ -974,6 +978,17 @@ public sealed partial class Document : AuditableEntity
     }
 
     /// <summary>
+    /// Takes off the seals of a document that is filed under another organization now: the seal of the former one says nothing
+    /// for it.
+    /// </summary>
+    /// <returns>The removed signatures (the whole chain in a cumulative format); the caller keeps them with <see cref="Annul"/>.</returns>
+    public IReadOnlyList<DocumentSignature> RemoveSeals()
+    {
+        EnsureEditable();
+        return Detach(_signatures.FindAll(static s => s.Kind == SignatureKind.Seal));
+    }
+
+    /// <summary>
     /// Tells whether a stored file is still needed: the document's file, the one last sent to the signers, a signature's or
     /// one kept with an annulled signature.
     /// </summary>
@@ -1007,6 +1022,16 @@ public sealed partial class Document : AuditableEntity
     }
 
     /// <summary>
+    /// Whether a signature is the act a participant's step asks for: made for that step, a signature by a signer and a seal
+    /// by whoever is asked for it.
+    /// </summary>
+    /// <param name="signature">The signature.</param>
+    /// <param name="step">The step.</param>
+    /// <returns><see langword="true"/> when it is.</returns>
+    private static bool Fulfils(DocumentSignature signature, DocumentSigner step)
+        => signature.StepUserId == step.UserId && RouteRules.RoleOf(signature.Kind) == step.Role;
+
+    /// <summary>
     /// Puts the steps of a route in place of the present ones, when they differ.
     /// </summary>
     /// <param name="steps">The steps in order.</param>
@@ -1024,11 +1049,18 @@ public sealed partial class Document : AuditableEntity
             Withhold(previous);
         }
 
-        // Someone who stays on the route but is no longer asked to sign it has no place for a signature on it either.
-        var signing = _signers.Where(static s => s.Role == ParticipantRole.Sign).Select(static s => s.UserId).Concat(_invited.Select(static i => i.Id)).ToHashSet();
-        var removed = _signatures.Where(s => !signing.Contains(s.StepUserId)).ToList();
+        // Someone who stays on the route but is no longer asked to sign (or seal) it has no place for a signature on it either.
+        return Detach(_signatures.FindAll(s => !_signers.Exists(p => Fulfils(s, p)) && !_invited.Exists(i => i.Id == s.StepUserId)));
+    }
 
-        // In a cumulative format every later signature file contains the removed signature, so the whole chain goes.
+    /// <summary>
+    /// Takes signatures off the document: in a cumulative format every later signature file contains the removed one, so the
+    /// whole chain goes.
+    /// </summary>
+    /// <param name="removed">The signatures that stop counting.</param>
+    /// <returns>All the removed signatures.</returns>
+    private List<DocumentSignature> Detach(List<DocumentSignature> removed)
+    {
         if (removed.Count > 0 && FirstSignature is { } first && SignatureChain.IsCumulative(first.Format))
         {
             removed = [.. _signatures];
@@ -1073,7 +1105,7 @@ public sealed partial class Document : AuditableEntity
 
     /// <summary>
     /// Opens the stages up to the given one — whoever is only told of the document is told as their stage opens, and the
-    /// days of a stage's limit run for the others from then on — and completes the route when nobody is left to act: signed when it has signers, else approved.
+    /// days of a stage's limit run for the others from then on — and completes the route when nobody is left to act: signed when it has signers (or a seal), else approved.
     /// </summary>
     /// <param name="current">The first stage that waits for somebody (in a package: of any of its documents), or <see langword="null"/>.</param>
     /// <param name="moment">The current moment.</param>
@@ -1098,7 +1130,7 @@ public sealed partial class Document : AuditableEntity
         // The people who are only told of the document may be found after the route has come to its end.
         if (current is null && Status == DocumentStatus.InSigning)
         {
-            Status = _invited.Count > 0 || _signers.Exists(static s => s.Role == ParticipantRole.Sign) ? DocumentStatus.Signed : DocumentStatus.Approved;
+            Status = _invited.Count > 0 || _signers.Exists(static s => RouteRules.ActsWithKey(s.Role)) ? DocumentStatus.Signed : DocumentStatus.Approved;
             CompletedAt = moment;
         }
     }

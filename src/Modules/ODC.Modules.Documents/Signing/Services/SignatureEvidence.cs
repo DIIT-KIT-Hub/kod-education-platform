@@ -51,6 +51,11 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <param name="Invited">
 /// Whom the certificate must belong to when the signer has no account; <paramref name="TaxNumber"/> counts for nothing then.
 /// </param>
+/// <param name="SealOf">
+/// The code (ЄДРПОУ) of the organization whose electronic seal the signature must be, or <see langword="null"/> for a
+/// person's signature. A seal's certificate must be one of a seal and carry this code; <paramref name="TaxNumber"/> is not
+/// compared then. A person's certificate never passes for a seal's, nor a seal's for a person's.
+/// </param>
 internal sealed record SignatureEvidence(
     SignatureFormat Format,
     ReadOnlyMemory<byte> Document,
@@ -67,4 +72,5 @@ internal sealed record SignatureEvidence(
     bool AtReceipt = false,
     string? Level = null,
     bool International = false,
-    ExpectedSigner? Invited = null);
+    ExpectedSigner? Invited = null,
+    string? SealOf = null);

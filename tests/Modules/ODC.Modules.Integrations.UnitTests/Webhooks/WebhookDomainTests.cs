@@ -97,6 +97,10 @@ public sealed class WebhookDomainTests
         Assert.Equal([WebhookEvents.Signed, WebhookEvents.Completed], DocumentEvents.Of(Document(DocumentSigningStage.Signed, sent, Now), Signer, Now, DocumentProgressStep.Signed));
         Assert.Equal([WebhookEvents.Refused], DocumentEvents.Of(Document(DocumentSigningStage.Rejected, sent, Now), Signer, Now, DocumentProgressStep.Refused));
 
+        // The seal of the organization is an event of its own, not another signature.
+        Assert.Equal([WebhookEvents.Sealed], DocumentEvents.Of(Document(DocumentSigningStage.InSigning, sent, null), Signer, Now, DocumentProgressStep.Sealed));
+        Assert.Equal([WebhookEvents.Sealed, WebhookEvents.Completed], DocumentEvents.Of(Document(DocumentSigningStage.Signed, sent, Now), Signer, Now, DocumentProgressStep.Sealed));
+
         // The author who signs at once after sending: the step tells the two apart, the moments do not.
         Assert.Equal([WebhookEvents.Submitted], DocumentEvents.Of(Document(DocumentSigningStage.InSigning, Now, null), Author, Now, DocumentProgressStep.Sent));
         Assert.Equal([WebhookEvents.Signed], DocumentEvents.Of(Document(DocumentSigningStage.InSigning, Now, null), Author, Now, DocumentProgressStep.Signed));

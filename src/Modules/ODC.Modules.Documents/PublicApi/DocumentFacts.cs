@@ -68,7 +68,8 @@ internal sealed class DocumentFacts(OrganizationDbContext db, TimeProvider timeP
             document.CompletedAt,
             rejection,
             !departures.ContainsKey(document.AuthorId),
-            await GetSubstitutesAsync([.. present.Where(s => package.IsAwaiting(s.UserId, s.Role)).Select(static s => s.UserId)], cancellationToken));
+            await GetSubstitutesAsync([.. present.Where(s => package.IsAwaiting(s.UserId, s.Role)).Select(static s => s.UserId)], cancellationToken),
+            Awaiting(ParticipantRole.Seal));
     }
 
     /// <inheritdoc />

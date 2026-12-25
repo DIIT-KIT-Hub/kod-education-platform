@@ -101,7 +101,7 @@ internal sealed class ManagedRoutes(OrganizationDbContext db, Catalog catalog, D
     public async Task<List<ParticipantRole>> GetRolesOfAsync(Guid userId, CancellationToken cancellationToken)
     {
         var allowed = new List<ParticipantRole>();
-        foreach (var role in (ParticipantRole[])[ParticipantRole.Sign, ParticipantRole.Approve, ParticipantRole.Acknowledge])
+        foreach (var role in (ParticipantRole[])[ParticipantRole.Sign, ParticipantRole.Seal, ParticipantRole.Approve, ParticipantRole.Acknowledge])
         {
             var holders = await db.GetMembersWithAsync(catalog, DocumentService.PermissionOf(role), cancellationToken);
             if (await holders.AnyAsync(m => m.Id == userId, cancellationToken))

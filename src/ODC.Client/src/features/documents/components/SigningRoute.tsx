@@ -147,8 +147,18 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
      * @param role Their role.
      * @returns The text.
      */
-    const awaitedOf = (role: ParticipantRole): string =>
-        role === "Sign" ? t`Очікується підпис` : role === "Approve" ? t`Очікується погодження` : t`Очікується ознайомлення`;
+    const awaitedOf = (role: ParticipantRole): string => {
+        switch (role) {
+            case "Sign":
+                return t`Очікується підпис`;
+            case "Seal":
+                return t`Очікується печатка організації`;
+            case "Approve":
+                return t`Очікується погодження`;
+            default:
+                return t`Очікується ознайомлення`;
+        }
+    };
 
     /**
      * What a person had no time to do before the route stopped.
@@ -159,6 +169,8 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
         switch (role) {
             case "Sign":
                 return t`Не підписано`;
+            case "Seal":
+                return t`Печатку не накладено`;
             case "Approve":
                 return t`Не погоджено`;
             case "Acknowledge":
@@ -178,6 +190,10 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
         if (status === "Superseded" && step.participant.actedBy) {
             const { actedBy } = step.participant;
             return t`Виконано іншим учасником: ${actedBy}`;
+        }
+
+        if (status === "Signed" && role === "Seal") {
+            return t`Печатку накладено`;
         }
 
         if (status !== "Pending") {

@@ -69,6 +69,12 @@ public sealed class OrganizationUnit : AuditableEntity
     public string? ShortName { get; private set; }
 
     /// <summary>
+    /// Gets the code of the organization in the state register (ЄДРПОУ), or <see langword="null"/> while nobody entered it
+    /// or the unit is no organization: the electronic seal put on its documents must be one of this code.
+    /// </summary>
+    public string? Edrpou { get; private set; }
+
+    /// <summary>
     /// Gets the unit type identifier (a type of the master database's catalog).
     /// </summary>
     public Guid TypeId { get; private set; }
@@ -126,6 +132,13 @@ public sealed class OrganizationUnit : AuditableEntity
         TypeId = typeId;
         SortOrder = sortOrder;
     }
+
+    /// <summary>
+    /// Sets the code of the organization in the state register.
+    /// </summary>
+    /// <param name="edrpou">The typed code; blank for none.</param>
+    /// <exception cref="DomainException">It is no code.</exception>
+    public void SetEdrpou(string? edrpou) => Edrpou = string.IsNullOrWhiteSpace(edrpou) ? null : EdrpouCode.Read(edrpou);
 
     /// <summary>
     /// Moves the unit under another parent.

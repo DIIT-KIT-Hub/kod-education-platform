@@ -25,6 +25,11 @@ public static class WebhookEvents
     /// </summary>
     public const string Acknowledged = "document.acknowledged";
 
+    /// <summary>
+    /// The electronic seal of the organization was put on a document.
+    /// </summary>
+    public const string Sealed = "document.sealed";
+
     /// <summary>A signer declined a document.</summary>
     public const string Refused = "document.refused";
 
@@ -45,5 +50,5 @@ public static class WebhookEvents
     /// <summary>
     /// Gets the events a subscription chooses from.
     /// </summary>
-    public static IReadOnlyList<string> All { get; } = [Submitted, Signed, Approved, Acknowledged, Completed, Refused, Withdrawn, AcquaintanceCompleted, Registered];
+    public static IReadOnlyList<string> All { get; } = [Submitted, Signed, Approved, Acknowledged, Completed, Refused, Withdrawn, AcquaintanceCompleted, Registered, Sealed];
 }

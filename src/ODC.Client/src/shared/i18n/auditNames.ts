@@ -316,6 +316,8 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     Number: msg({ message: "Номер", context: "audit-field" }),
     NumberTemplate: msg({ message: "Шаблон номера", context: "audit-field" }),
     Order: msg({ message: "Черговість", context: "audit-field" }),
+    OrganizationCode: msg({ message: "Код організації в сертифікаті печатки", context: "audit-field" }),
+    OrganizationName: msg({ message: "Організація в сертифікаті печатки", context: "audit-field" }),
     OrganizationId: msg({ message: "Організація", context: "audit-field" }),
     OrganizationUnitId: msg({ message: "Підрозділ", context: "audit-field" }),
     Origin: msg({ message: "Походження", context: "audit-field" }),

@@ -85,4 +85,7 @@ public enum DocumentHistoryEventType
 
     /// <summary>A journal took it: it got its registration index.</summary>
     Registered = 26,
+
+    /// <summary>A person put the seal of the organization on it.</summary>
+    Sealed = 27,
 }

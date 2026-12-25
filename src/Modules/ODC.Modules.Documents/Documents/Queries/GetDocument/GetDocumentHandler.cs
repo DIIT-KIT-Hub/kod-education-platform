@@ -6,6 +6,7 @@ using ODC.Modules.Documents.Documents.External.Services;
 using ODC.Modules.Documents.Documents.Packages.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Seals.Services;
 using ODC.Modules.Documents.Documents.Search.Dtos;
 using ODC.Modules.Documents.Documents.Search.Services;
 using ODC.Modules.Documents.Documents.Services;
@@ -30,7 +31,8 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="visibility">Which version of the document the user sees.</param>
-/// <param name="acting">Whose step of the route the user may decide.</param>
+/// <param name="steps">Which step the user may take with a key: a signature or the seal.</param>
+/// <param name="acting">Whose step of the route the user may decide without one.</param>
 /// <param name="textSearch">Tells whether the text of the file can be searched.</param>
 /// <param name="externalInvitations">Tells where the invitations of people without an account stand.</param>
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
@@ -40,6 +42,7 @@ internal sealed class GetDocumentHandler(
     ICurrentUser currentUser,
     DocumentService desk,
     DocumentVisibility visibility,
+    SigningSteps steps,
     RouteActing acting,
     DocumentTextSearch textSearch,
     ExternalInvitations externalInvitations,
@@ -154,14 +157,14 @@ internal sealed class GetDocumentHandler(
             stages,
             document.Signatures
                 .OrderBy(static s => s.SignedAt)
-                .Select(s => new DocumentSignatureItemDto(s.Id, s.SignerId, s.SignerName, s.Format, s.Packaging, s.Level, s.KeyMedia, SignerCertificateDto.From(s.Certificate), s.SignedAt, SignedFileName.For(file.FileName, s.Format), s.File.Size, s.Check, s.ActedForUser?.FullName, s.InvitedSignerId is not null))
+                .Select(s => new DocumentSignatureItemDto(s.Id, s.SignerId, s.SignerName, s.Format, s.Packaging, s.Level, s.KeyMedia, SignerCertificateDto.From(s.Certificate), s.SignedAt, SignedFileName.For(file.FileName, s.Format), s.File.Size, s.Check, s.ActedForUser?.FullName, s.InvitedSignerId is not null, s.Kind, s.OrganizationCode, s.OrganizationName))
                 .ToList(),
             actions,
             document.FirstSignature is { } first && SignatureChain.IsCumulative(first.Format) ? document.LatestSignature?.Id : null,
             document.AnnulledSignatures
                 .OrderByDescending(static s => s.AnnulledAt)
                 .ThenBy(static s => s.SignedAt)
-                .Select(static s => new AnnulledSignatureItemDto(s.Id, s.SignerId, s.SignerName, s.Format, s.Level, SignerCertificateDto.From(s.Certificate), s.SignedAt, s.Check, s.SignedFile.FileName, s.Reason, s.AnnulledAt, s.ActedForUser?.FullName, s.InvitedSignerId is not null))
+                .Select(static s => new AnnulledSignatureItemDto(s.Id, s.SignerId, s.SignerName, s.Format, s.Level, SignerCertificateDto.From(s.Certificate), s.SignedAt, s.Check, s.SignedFile.FileName, s.Reason, s.AnnulledAt, s.ActedForUser?.FullName, s.InvitedSignerId is not null, s.Kind, s.OrganizationCode, s.OrganizationName))
                 .ToList(),
             refusals
                 .OrderByDescending(static r => r.RefusedAt)
@@ -345,33 +348,33 @@ internal sealed class GetDocumentHandler(
     /// <returns>The actions, and the step (of an absent participant when the user stands in for them).</returns>
     private async Task<(DocumentActionsDto Actions, ActingStep? Step)> GetActionsAsync(Document document, DocumentPackage? package, Guid me, CancellationToken cancellationToken)
     {
-        var maySign = currentUser.Has(Permissions.Documents.Sign);
-        var signing = maySign ? await acting.FindAsync(document, me, ParticipantRole.Sign, cancellationToken) : null;
+        var signing = await steps.FindAsync(document, me, cancellationToken);
         if (document.IsAnnex)
         {
-            return (new DocumentActionsDto(false, false, false, signing is not null, false, false, false, false, false, false, false), signing);
+            return (new DocumentActionsDto(false, false, false, signing is { IsSeal: false }, false, false, false, false, false, false, false, signing is { IsSeal: true }), signing?.Acting);
         }
 
         var whole = package ?? new DocumentPackage(document, []);
         var isAuthor = document.AuthorId == me && currentUser.Has(Permissions.Documents.Create);
         var canManage = await desk.MayManageAsync(document, cancellationToken);
         var mayOpen = currentUser.Has(Permissions.Documents.View);
-        var refusing = maySign ? signing ?? await acting.FindAsync(whole, me, ParticipantRole.Sign, cancellationToken) : null;
+        var refusing = signing ?? await steps.FindAsync(whole, me, cancellationToken);
         var approving = mayOpen ? await acting.FindAsync(whole, me, ParticipantRole.Approve, cancellationToken) : null;
         var reading = mayOpen ? await acting.FindAsync(whole, me, ParticipantRole.Acknowledge, cancellationToken) : null;
         var actions = new DocumentActionsDto(
             CanEdit: isAuthor && document.IsEditable,
             CanSubmit: isAuthor && document.IsEditable && document.AsksSomebody,
             CanWithdraw: isAuthor && document.Status == DocumentStatus.InSigning && !whole.HasSignatures,
-            CanSign: signing is not null,
+            CanSign: signing is { IsSeal: false },
             CanReject: refusing is not null,
             CanApprove: approving is not null,
             CanAcknowledge: reading is not null,
             CanArchive: canManage && whole.CanBeArchived,
             CanRestore: canManage && document.Status == DocumentStatus.Archived,
             CanDelete: canManage && whole.CanBeDeleted,
-            CanMoveDeadline: canManage && whole.CurrentStage is not null);
-        return (actions, refusing ?? approving ?? reading);
+            CanMoveDeadline: canManage && whole.CurrentStage is not null,
+            CanSeal: signing is { IsSeal: true });
+        return (actions, refusing?.Acting ?? approving ?? reading);
     }
 
     /// <summary>

@@ -16,4 +16,7 @@ public enum ParticipantRole
 
     /// <summary>Is told of the document once their stage opens; nothing is asked of them.</summary>
     Inform = 3,
+
+    /// <summary>Puts the electronic seal of the document's organization on it, with the organization's key.</summary>
+    Seal = 4,
 }

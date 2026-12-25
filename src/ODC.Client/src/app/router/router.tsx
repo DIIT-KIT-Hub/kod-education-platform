@@ -253,6 +253,13 @@ const routes: RouteObject[] = [
                                                 }),
                                             },
                                             {
+                                                path: "seal-uses",
+                                                loader: requirePermission(Permissions.documentsSeal, Permissions.auditView),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/SealUsesPage")).SealUsesPage,
+                                                }),
+                                            },
+                                            {
                                                 path: ":id",
                                                 loader: requirePermission(Permissions.documentsView),
                                                 lazy: async () => ({

@@ -12,10 +12,14 @@ import { Alert } from "@/shared/ui/Alert";
 export function ActingForNotice({ actingFor }: { readonly actingFor: ActingForDto }) {
     const { t } = useLingui();
     const { fullName } = actingFor.person;
+    const texts = {
+        Sign: t`Підписуйте власним ключем: у документі буде Ваш підпис із позначкою про заміщення.`,
+        Seal: t`Накладайте печатку організації: у журналі буде записано Вас із позначкою про заміщення.`,
+    };
     return (
         <Alert tone="outline" icon={UserCheck} title={t`Ви заміщуєте: ${fullName}`}>
-            {actingFor.role === "Sign"
-                ? t`Підписуйте власним ключем: у документі буде Ваш підпис із позначкою про заміщення.`
+            {actingFor.role === "Sign" || actingFor.role === "Seal"
+                ? texts[actingFor.role]
                 : t`Дію буде записано на Ваше ім'я з позначкою про заміщення.`}
         </Alert>
     );

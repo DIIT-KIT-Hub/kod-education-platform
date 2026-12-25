@@ -14,7 +14,7 @@ internal sealed class EndSigningTurnEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapDelete("{id:guid}/signing-session", HandleAsync)
-            .RequirePermission(Permissions.Documents.Sign);
+            .RequirePermission(Permissions.Documents.Sign, Permissions.Documents.Seal);
 
     /// <summary>
     /// Gives up the turn to sign the document (the signing window was closed).

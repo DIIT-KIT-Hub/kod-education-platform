@@ -29,6 +29,8 @@ export interface DocumentToSign {
     readonly sha256: string;
     /** The signature its route asks for. */
     readonly signature: SignatureProfileDto;
+    /** Whether the route asks for the seal of the organization instead of the person's signature. */
+    readonly seal?: boolean;
 }
 
 /**
@@ -199,6 +201,11 @@ export async function signAtDesk(
             throw new DocumentNotSigned(
                 i18n._(msg`Формат підпису змінили після того, як Ви переглянули перелік. Відкрийте документ і підпишіть його окремо.`),
             );
+        }
+
+        // A personal key must not answer for a seal, nor the seal for a personal signature: the person was told what they do.
+        if (Boolean(session.seal) !== Boolean(target.seal)) {
+            throw new DocumentNotSigned(i18n._(msg`Маршрут документа змінився. Відкрийте документ ще раз.`));
         }
 
         const data = await readDocument(desk.fileUrl, target.sha256);

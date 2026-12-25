@@ -312,9 +312,10 @@ function Annexes({ annexes }: { readonly annexes: readonly VerifiedAnnexDto[] })
 function PublicSignature({ signature }: { readonly signature: PublicSignatureDto }) {
     const { t } = useLingui();
     const meaning = levelMeaning(signature.level);
+    const { signerName } = signature;
     return (
         <li className={styles.signature}>
-            <h3 className={styles.signer}>{signature.signerName}</h3>
+            <h3 className={styles.signer}>{signature.role === "Seal" ? t`Печатка організації: ${signerName}` : signerName}</h3>
             {signature.verifiedByServer ? (
                 <Badge tone="success" icon={BadgeCheck}>
                     {t`Перевірено`}

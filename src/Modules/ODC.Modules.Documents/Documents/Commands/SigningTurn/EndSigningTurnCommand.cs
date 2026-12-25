@@ -9,5 +9,5 @@ namespace ODC.Modules.Documents.Documents.Commands.SigningTurn;
 /// Gives up the turn.
 /// </summary>
 /// <param name="Id">The document.</param>
-[RequirePermission(Permissions.Documents.Sign)]
+[RequirePermission(Permissions.Documents.Sign, Permissions.Documents.Seal)]
 public sealed record EndSigningTurnCommand(Guid Id) : ICommand<Result>;

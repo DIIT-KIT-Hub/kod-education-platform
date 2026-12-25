@@ -3,6 +3,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Reassignment.Services;
+using ODC.Modules.Documents.Documents.Seals.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -22,6 +23,7 @@ namespace ODC.Modules.Documents.Documents.Reassignment.Commands.ReassignDocument
 /// <param name="routes">The routes the user may change.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="packages">Reads a document with its annexes and records the replacement on each.</param>
+/// <param name="seals">Whether the new person keeps the seal a step asks for.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class ReassignDocumentsHandler(
     OrganizationDbContext db,
@@ -29,6 +31,7 @@ internal sealed class ReassignDocumentsHandler(
     ManagedRoutes routes,
     IAuditLogger audit,
     DocumentPackages packages,
+    SealKeepers seals,
     TimeProvider timeProvider) : IRequestHandler<ReassignDocumentsCommand, Result<ReassignmentResultDto>>
 {
     /// <summary>
@@ -97,6 +100,13 @@ internal sealed class ReassignDocumentsHandler(
         if (package is null
             || !package.CanReassign(request.FromId, request.ToId, now)
             || !package.Documents.SelectMany(static d => d.Signers).Any(s => s.UserId == request.FromId && s.Status == SignerStatus.Pending && allowed.Contains(s.Role)))
+        {
+            return false;
+        }
+
+        // The seal of this very organization: whoever keeps that of another one could not put it.
+        if (package.Documents.Any(d => d.Signers.Any(s => s.UserId == request.FromId && s is { Status: SignerStatus.Pending, Role: ParticipantRole.Seal }))
+            && !(await seals.FindAsync([request.ToId], package.Main.OrganizationUnitId, cancellationToken)).Contains(request.ToId))
         {
             return false;
         }
