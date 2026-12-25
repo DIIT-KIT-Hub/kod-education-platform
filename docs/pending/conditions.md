@@ -1,67 +1,84 @@
 # Conditional stages of a base route (package `conditions`)
 
-**Status: design only. No code of this package is written yet** — no server, client, tests, translations or manual section.
-The code it builds on was read at `149193bd`; per-stage conditions need no refactoring of how routes keep their stages.
+**Status: written, never built or run.** Server, server tests, client, client tests, manual (uk, en) and translations are on the
+branch; no compiler, analyzer, test or browser has seen them. Base: `149193bd`.
 
-## The constraint found in the code
+## What was built
 
-A stage is no entity: every step row carries `Stage`, `Order`, `DaysLimit`. So the conditions, and the places of skipped
-stages, are kept beside the steps in one jsonb list. A sent document's step tables hold the resolved route only, so
-visibility, admission, notifications and deadlines need no change.
+A stage of a base (shared) saved route may have up to 3 conditions, all of which must hold. They are judged once, when the
+document is sent; a stage that does not meet them is left out, and the document keeps what was skipped and why.
 
-## Domain (`Documents/Domain` of the module Documents)
+- `StageConditionOperator`: `GreaterThan`, `GreaterOrEqual`, `LessThan`, `Equal`, `NotEqual`, `In`, `IsTrue`, `IsFalse`.
+- What a condition asks of: `$unit` (the unit or any above it), `$type`, `$amount` (contracts only, in UAH), or an own field of the
+  route's type: number, choice, flag. Texts and dates are not compared. `In` takes 1 to 50 values.
+- An own field or `$amount` needs the route's type (`ForTypeId`).
+- A flag nobody ticked is false. An empty number or choice, or a field the document's type lacks, refuses the sending (400) and names
+  the field. **An amount that is not known (no contract card, no amount, another currency, not a contract) keeps the stage on the
+  route.**
+- A route on which nobody is waited for after the skipping is refused.
+- A document has no conditions of its own: they must match a stage of a shared route or stand on the document already. The author
+  may only take one away («Завжди включати»).
+- After a refusal or a withdrawal the editor gets the whole route again, and the next sending judges anew.
+- Annexes follow the main document's decision. A person without an account may not stand on a conditional stage.
+- Guests are told of no condition and no skipped stage, neither on the card nor in the history.
 
-- `StageConditionOperator`: `GreaterThan`, `GreaterOrEqual`, `LessThan`, `Equals`, `NotEquals`, `In`, `IsTrue`, `IsFalse`.
-- `StageCondition(Field, Operator, Values, Label, Names)`: an own field by its key, or the built-in `$unit`, `$type`, `$amount`
-  (own keys match `^[a-z][a-z0-9_]*$`, so they never collide). `Label` and `Names` are snapshots for display and are ignored
-  when conditions are compared.
-- Operators: number and `$amount`: >, >=, <, =, <> with one number; choice, `$unit` ("or below"), `$type`: `Equals`, `NotEquals`
-  with one value, `In` with 1 to 50; flag: `IsTrue`, `IsFalse` without a value. At most 3 per stage, all must hold.
-- `ConditionalStage(Stage, Conditions, Skipped?)`, `Stage` being the number on the unfolded route;
-  `SkippedStage(Places, DaysLimit, Reasons)`, `SkippedPlace(UserId, Role, Kind?, SourceId?, RoleId?, Name?)` (`Name` only of a position or
-  a group, never of a person), `SkipReason(Condition, Seen)`. Each needs a `ToString()` without personal data: `AuditChanges` records it.
-- `RouteStage` gets an optional `Conditions`. `StageConditions` (neighbour of `RouteRules`): validate, evaluate, fold, unfold; stages without
-  participants are left out before numbering, like in `RouteRules.Lay`.
-- `Document.Conditions.cs`: `ApplyConditions(facts, moment)` unfolds the route, evaluates, folds, refuses when nobody is waited for, then goes
-  through `ChangeRoute` and `Annul`. `Submit(moment)` keeps its signature and throws when there are conditional stages nobody decided.
-- `SetRoute` sets the list after `ChangeRoute` (which keeps the sent version first). `Follow` copies the list and the decision to annexes;
-  a package is judged by its main document. A person without an account may not stand on a conditional stage.
-- A missing value is 400 naming the field; an unticked flag counts as false.
-- Withdrawal and refusal leave the route folded; the editor gets it unfolded, and the next sending decides again.
+Client: the builder on the page of a base route with the type of the route; the rule with a live preview («Етап буде в
+маршруті», «Етап буде пропущено», «Залежить від даних документа») in the form of a document; a question before sending that names
+the stages to be skipped; the rules, the skipped stages and their reasons on the card; `StageSkipped` in the history. The preview is
+computed in the browser (`lib/stageConditions.ts`); the server alone decides. From the card, which does not hold all the data, the
+question names the rules without a verdict.
 
-## Schema (no migration written)
+## Schema for the migration (organization database)
 
-- `documents`, `document_sent_versions`, `saved_routes`: `conditional_stages jsonb not null default '[]'` with
-  `ck_<table>_conditional_stages` `jsonb_typeof(conditional_stages) = 'array'` (`HasJsonList`).
-- `saved_routes.for_type_id uuid null`, without a foreign key and with a column comment: `document_types.default_route_id` already points at
-  saved routes, so a key would close a cycle.
+- `documents`, `document_sent_versions`, `saved_routes`: `conditional_stages jsonb NOT NULL`; existing rows need `'[]'`. Check
+  `ck_<table>_conditional_stages`: `jsonb_typeof(conditional_stages) = 'array'`.
+- `saved_routes.for_type_id uuid NULL`, no foreign key, column comment "The type of documents the route is written for; no foreign
+  key: document_types.default_route_id points here already."
 
-## Services and contracts
+The master database does not change.
 
-- `RouteConditions` (scoped): checks a saved route's conditions against its type, the units and the types and fills the snapshots; checks that a
-  document's conditions come from a shared route or stand on the document already; gathers the facts (`UnitHierarchy`, `ContractTerms`).
-- Conditions only on shared routes; `ForTypeId` is required for an own field or `$amount` (a contract type only).
-- Requests: `RouteStageInputDto.Conditions` (`Field`, `Operator`, `Values`), `SavedRouteRequestDto.ForTypeId` (last, with a default: the
-  integration tests construct it). Answers: conditions on `SavedRouteStageDto`, `RouteStageEditDto`, `DocumentStageDto`; `ForTypeId` on
-  `SavedRouteDto`; `SkippedStages` on `DocumentDetailsDto`. No new address. Guests are told of no condition and no skipped stage.
-- Sending happens in `CreateDocumentHandler`, `UpdateDocumentHandler` and `ChangeDocumentStatusHandler` (its asynchronous check runs before the
-  change: the place to gather facts and check the people of stages put back).
-- Audit: the details of `DocumentSubmitted`, and of `DocumentCreated` when sent at once, name the skipped stages, rule and value.
-- History: `DocumentHistoryEventType.StageSkipped = 40`, read from the document's last sending; earlier sendings stay in the audit trail only.
+## API
 
-## Client
+No new address, setting or audit action.
 
-A pure evaluator mirroring the server, the «Умова» builder on the page of base routes, badges with the live state and «Завжди включати» in the
-route field, the skipped stages in the confirmation of sending, muted on the card and in the history, names of `ConditionalStages` and
-`ForTypeId` in `auditNames.ts`, the section «Умовні етапи» in the manual's topic about routes (uk, en).
+- Requests: `RouteStageInputDto.conditions` (`StageConditionInputDto`: `field`, `operator`, `values`); `SavedRouteRequestDto.forTypeId`.
+- Answers: `conditions` (`StageConditionDto`: `field`, `label`, `operator`, `values`, `names`) on `SavedRouteStageDto`,
+  `RouteStageEditDto`, `DocumentStageDto`; `SavedRouteDto.forTypeId`; `DocumentDetailsDto.skippedStages` (`SkippedStageDto`,
+  `SkippedPlaceDto`, `SkipReasonDto`).
+- `DocumentHistoryEventType.StageSkipped = 40`: `signaturesCount` is the number of the stage on the whole route, `note` the reason.
+- New error code: `route_condition_unknown` (400). The other refusals are ordinary validation errors.
+- Audit: the details of `documents.created` and `documents.submitted` name the skipped stages; the recorded fields
+  `ConditionalStages` and `ForTypeId` are named in `auditNames.ts`.
+
+## To do when merging
+
+- Write the migration and its pins, regenerate `schema.d.ts` and `docs/API.md`, extract the texts and fill them from
+  `src/ODC.Client/src/locales/pending/conditions.json` (an array of `uk`, `en` and an optional `context`; texts the catalogue has
+  already are left out). Server texts are in `en/conditions.json`.
+- Root `CLAUDE.md`, "Saved routes" and "The route": conditions only on shared routes, judged at sending, an unknown amount keeps the
+  stage, `conditional_stages` beside the steps, the step tables hold only the resolved route. `docs/CLIENT.md`, "Маршрут документа": the
+  conditions of a stage and the preview.
+
+## Limits and risks
+
+- A person stands on a route once, so two alternative conditional stages cannot name the same person.
+- The history tells the skips of the last sending only; the earlier ones are in the audit trail.
+- When a base route's condition changes, a draft keeps and may send its own; applying a copy read before the change is refused with
+  `route_condition_unknown` until the page is read again.
+- Deleting a type a route is written for is not blocked: `for_type_id` then points at nothing and the next save of the route is refused.
+- Packs of documents create routes without conditions.
+- The name of a built-in type in a kept reason is not translated.
+- The builder offers the units its keeper may write documents in; the others already in a condition keep their names.
+- An author who is not offered the head of the unit tree sees «Залежить від даних документа» for some rules about units.
+- A document created and sent by one API request has no contract terms yet, so a rule on the amount keeps the stage. The client saves the
+  terms before it sends.
 
 ## For the owner
 
-- An amount in another currency than UAH cannot be compared: the design includes the stage.
-- A person stands on a route once, so two alternative conditional stages cannot name the same person.
-- To check: whether contract terms can be filled in before the first save; otherwise "create and send at once" with a rule on the amount always
-  answers 400.
+- An unknown amount or one in another currency includes the stage (decided by the coordinator, to be confirmed).
+- Should deleting a type be blocked while a base route is written for it?
+- Should amounts in other currencies be compared, and at which rate?
 
-## Left to do
+## Left out
 
-Everything: server, server tests, client, client tests, manual, `en/conditions.json`, `locales/pending/conditions.json`.
+Conditions on dates and texts, "any of" between conditions, conditions on routes of one's own, conditions in packs.
