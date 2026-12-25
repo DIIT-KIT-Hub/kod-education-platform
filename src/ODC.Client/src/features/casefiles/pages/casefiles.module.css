@@ -1,0 +1,59 @@
+/* The search and the filters over a list. */
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-3);
+    margin-bottom: var(--ds-space-4);
+}
+
+.filter {
+    flex: 0 1 11rem;
+    min-width: 0;
+}
+
+.toolActions {
+    margin-inline-start: auto;
+}
+
+.formGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: var(--ds-space-4);
+}
+
+.full {
+    grid-column: 1 / -1;
+}
+
+.text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* The two approvals of an act side by side. */
+.approvals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--ds-space-4);
+}
+
+.approval {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--ds-space-2);
+    padding: var(--ds-space-4);
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+}
+
+@media (max-width: 479.98px) {
+    .filter {
+        flex: 1 1 100%;
+    }
+
+    .toolActions {
+        margin-inline-start: 0;
+    }
+}

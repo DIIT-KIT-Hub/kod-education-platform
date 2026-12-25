@@ -154,6 +154,14 @@ describe("pages of the cabinet", () => {
         "/counterparties/import",
         "/counterparties/7",
         "/counterparties/7/edit",
+        "/case-files",
+        "/case-files/new",
+        "/case-files/long-term",
+        "/case-files/acts",
+        "/case-files/acts/new",
+        "/case-files/acts/7",
+        "/case-files/7",
+        "/case-files/7/edit",
         "/chats",
         "/chats/7",
         "/news",
@@ -340,6 +348,14 @@ describe("guards in the table", () => {
         "/counterparties/import",
         "/counterparties/7",
         "/counterparties/7/edit",
+        "/case-files",
+        "/case-files/new",
+        "/case-files/long-term",
+        "/case-files/acts",
+        "/case-files/acts/new",
+        "/case-files/acts/7",
+        "/case-files/7",
+        "/case-files/7/edit",
         "/chats",
         "/news/manage",
         "/signing",
@@ -402,6 +418,23 @@ describe("guards in the table", () => {
         expect(refusal(await open("/counterparties/new"))).toBe(403);
         expect(refusal(await open("/counterparties/7/edit"))).toBe(403);
         expect(refusal(await open("/counterparties/import"))).toBe(403);
+    });
+
+    it("lets a reader open the cases and only whoever works with them change or destroy them", async () => {
+        signedIn(makeUser({ permissions: [Permissions.documentsView] }));
+        expect(refusal(await open("/case-files"))).toBeNull();
+        expect(refusal(await open("/case-files/7"))).toBeNull();
+        for (const url of ["/case-files/new", "/case-files/7/edit", "/case-files/acts", "/case-files/acts/new", "/case-files/long-term"]) {
+            expect(refusal(await open(url))).toBe(403);
+        }
+    });
+
+    it("opens the acts of destruction for whoever approves them, but not their drawing up", async () => {
+        signedIn(makeUser({ permissions: [Permissions.documentsDestroy] }));
+
+        expect(refusal(await open("/case-files/acts"))).toBeNull();
+        expect(refusal(await open("/case-files/acts/7"))).toBeNull();
+        expect(refusal(await open("/case-files/acts/new"))).toBe(403);
     });
 
     it("opens the import page for a holder of the export permission alone", async () => {

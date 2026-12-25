@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { DocumentLinkDto } from "@/shared/api/schema";
 import { documentLinkNames, numberLabel } from "@/shared/i18n/display";
+import { formatDay } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
@@ -22,7 +23,7 @@ import { DocumentStatusBadge } from "./DocumentStatusBadge";
 /**
  * The documents a document is linked to, in both directions: what it replaces, belongs to or answers, and what replaces
  * it, is its annex or answers it. Only the documents the reader sees are here; whoever may change the document adds and
- * removes the links it makes.
+ * removes the links it makes. A linked document that was destroyed keeps its number, its title and the act.
  * @param props The document.
  * @returns The card; nothing without links for whoever may not add one.
  */
@@ -41,12 +42,12 @@ export function DocumentLinks({ documentId }: { readonly documentId: string }) {
         );
     }
 
-    if (links.isError || (links.data.items.length === 0 && !links.data.canEdit)) {
+    if (links.isError || (links.data.items.length + links.data.destroyed.length === 0 && !links.data.canEdit)) {
         // The reason of a failure is a toast (the query cache).
         return null;
     }
 
-    const { items, canEdit } = links.data;
+    const { items, destroyed, canEdit } = links.data;
 
     /**
      * Removes a link once the person confirms it.
@@ -87,7 +88,7 @@ export function DocumentLinks({ documentId }: { readonly documentId: string }) {
                 )
             }
         >
-            {items.length === 0 ? (
+            {items.length + destroyed.length === 0 ? (
                 <p className={[layout.textSm, layout.muted].join(" ")}>
                     {t`Зв'язків ще немає. Вкажіть, що цей документ замінює, до чого він додаток або на що відповідає.`}
                 </p>
@@ -121,6 +122,23 @@ export function DocumentLinks({ documentId }: { readonly documentId: string }) {
                                         {t`Прибрати зв'язок: ${title}`}
                                     </Button>
                                 )}
+                            </li>
+                        );
+                    })}
+                    {destroyed.map((link) => {
+                        const names = documentLinkNames[link.kind];
+                        const { registrationNumber, actName } = link;
+                        const day = formatDay(link.destroyedAt);
+                        return (
+                            <li key={link.id} className={styles.link}>
+                                <span className={styles.text}>
+                                    <span className={[layout.textSm, layout.muted].join(" ")}>
+                                        {t(link.isIncoming ? names.incoming : names.outgoing)}
+                                    </span>
+                                    <span>{link.title}</span>
+                                    <span className={[layout.textSm, layout.muted].join(" ")}>{t`№ ${registrationNumber}`}</span>
+                                    <span className={[layout.textSm, layout.muted].join(" ")}>{t`Знищено за актом ${actName}, ${day}`}</span>
+                                </span>
                             </li>
                         );
                     })}

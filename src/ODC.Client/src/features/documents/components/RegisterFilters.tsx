@@ -8,9 +8,11 @@ import { Button } from "@/shared/ui/Button";
 import { DatePicker } from "@/shared/ui/DatePicker";
 import { Field } from "@/shared/ui/Field";
 import { Select } from "@/shared/ui/Select";
+import { filterCaseQuery } from "@/features/documents/api/caseFilingApi";
 import { filterPersonQuery, filterUnitsQuery } from "@/features/documents/api/documentCardApi";
 import { filterCounterpartyQuery } from "@/features/documents/api/documentCounterpartiesApi";
 import type { DocumentFilters } from "@/features/documents/api/documentsApi";
+import { CaseFilter } from "./CaseFilter";
 import { CounterpartyFilter } from "./CounterpartyFilter";
 import { PersonFilter } from "./PersonFilter";
 import { RegisterExport } from "./RegisterExport";
@@ -49,7 +51,8 @@ export function RegisterFilters({ filters, onFilter, onTags }: RegisterFiltersPr
     const author = useQuery(filterPersonQuery(guest ? undefined : filters.authorId)).data;
     const participant = useQuery(filterPersonQuery(guest ? undefined : filters.participantId)).data;
     const counterparty = useQuery(filterCounterpartyQuery(readsCounterparties ? filters.counterpartyId : undefined)).data;
-    const { createdFrom, createdTo, authorId, unitId, participantId, counterpartyId, origin, tags = [] } = filters;
+    const caseFile = useQuery(filterCaseQuery(guest ? undefined : filters.caseFileId)).data;
+    const { createdFrom, createdTo, authorId, unitId, participantId, counterpartyId, caseFileId, origin, tags = [] } = filters;
 
     const from = formatDay(createdFrom);
     const to = formatDay(createdTo);
@@ -57,6 +60,7 @@ export function RegisterFilters({ filters, onFilter, onTags }: RegisterFiltersPr
     const unitName = units.data?.find((unit) => unit.id === unitId)?.name ?? "…";
     const participantName = participant?.fullName ?? "…";
     const counterpartyName = counterparty?.name ?? "…";
+    const caseName = caseFile ? `${caseFile.index} (${caseFile.year})` : "…";
     const chips = [
         createdFrom && { key: "from", label: t`Створено від ${from}` },
         createdTo && { key: "to", label: t`Створено до ${to}` },
@@ -65,6 +69,7 @@ export function RegisterFilters({ filters, onFilter, onTags }: RegisterFiltersPr
         participantId && { key: "participant", label: t`У маршруті: ${participantName}` },
         counterpartyId && { key: "counterparty", label: t`Контрагент: ${counterpartyName}` },
         origin && { key: "origin", label: origin === "Imported" ? t`Імпортовані` : t`Створені в кабінеті` },
+        caseFileId && { key: "case", label: t`Справа: ${caseName}` },
     ].filter((chip) => typeof chip === "object");
     const tagChips = tags.map((tag) => ({ tag, label: t`Тег: ${tag}` }));
     const count = chips.length + tags.length;
@@ -154,6 +159,7 @@ export function RegisterFilters({ filters, onFilter, onTags }: RegisterFiltersPr
                                     onPerson={(id) => onFilter("participant", id)}
                                 />
                                 {readsCounterparties && <CounterpartyFilter onCounterparty={(id) => onFilter("counterparty", id)} />}
+                                <CaseFilter onCase={(id) => onFilter("case", id)} />
                                 <TagsField
                                     label={t`Теги`}
                                     hint={t`Документи, які мають усі вказані теги`}

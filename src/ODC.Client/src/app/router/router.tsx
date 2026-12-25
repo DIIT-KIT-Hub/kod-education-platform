@@ -321,6 +321,67 @@ const routes: RouteObject[] = [
                                         ],
                                     },
                                     {
+                                        path: "case-files",
+                                        children: [
+                                            {
+                                                index: true,
+                                                loader: requirePermission(Permissions.documentsView),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/casefiles/pages/CaseFilesPage")).CaseFilesPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "new",
+                                                loader: requirePermission(Permissions.documentsCaseFiles),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/casefiles/pages/CaseFileEditorPage")).CaseFileEditorPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "long-term",
+                                                loader: requirePermission(Permissions.documentsCaseFiles, Permissions.documentsDestroy),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/casefiles/pages/LongTermPage")).LongTermPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "acts",
+                                                loader: requirePermission(Permissions.documentsCaseFiles, Permissions.documentsDestroy),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/casefiles/pages/DestructionActsPage")).DestructionActsPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "acts/new",
+                                                loader: requirePermission(Permissions.documentsCaseFiles),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/casefiles/pages/DestructionActEditorPage")).DestructionActEditorPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "acts/:id",
+                                                loader: requirePermission(Permissions.documentsCaseFiles, Permissions.documentsDestroy),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/casefiles/pages/DestructionActPage")).DestructionActPage,
+                                                }),
+                                            },
+                                            {
+                                                path: ":id",
+                                                loader: requirePermission(Permissions.documentsView),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/casefiles/pages/CaseFilePage")).CaseFilePage,
+                                                }),
+                                            },
+                                            {
+                                                path: ":id/edit",
+                                                loader: requirePermission(Permissions.documentsCaseFiles),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/casefiles/pages/CaseFileEditorPage")).CaseFileEditorPage,
+                                                }),
+                                            },
+                                        ],
+                                    },
+                                    {
                                         path: "chats",
                                         loader: requirePermission(Permissions.chatsUse),
                                         children: [

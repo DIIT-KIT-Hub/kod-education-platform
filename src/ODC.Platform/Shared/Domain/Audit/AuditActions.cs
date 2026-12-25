@@ -323,6 +323,60 @@ public static class AuditActions
     /// <summary>What a journal says of a document corrected.</summary>
     public const string DocumentRegistrationChanged = "documents.registration-changed";
 
+    /// <summary>Case added to the nomenclature.</summary>
+    public const string CaseFileCreated = "casefiles.created";
+
+    /// <summary>Case of the nomenclature changed.</summary>
+    public const string CaseFileUpdated = "casefiles.updated";
+
+    /// <summary>Nomenclature copied to the next year.</summary>
+    public const string CaseFilesRolledOver = "casefiles.rolled-over";
+
+    /// <summary>Case closed.</summary>
+    public const string CaseFileClosed = "casefiles.closed";
+
+    /// <summary>Document filed into a case or moved to another one.</summary>
+    public const string CaseFileDocumentFiled = "casefiles.document-filed";
+
+    /// <summary>Archive package of a case downloaded.</summary>
+    public const string CaseFileArchiveDownloaded = "casefiles.archive-downloaded";
+
+    /// <summary>Case handed over to the archive.</summary>
+    public const string CaseFileTransferred = "casefiles.transferred";
+
+    /// <summary>Destruction of a case or a document forbidden.</summary>
+    public const string LegalHoldPlaced = "casefiles.hold-placed";
+
+    /// <summary>Prohibition to destroy a case or a document lifted.</summary>
+    public const string LegalHoldLifted = "casefiles.hold-lifted";
+
+    /// <summary>Act of destruction prepared.</summary>
+    public const string DestructionActPrepared = "casefiles.act-prepared";
+
+    /// <summary>Act of destruction approved by one of its two approvers.</summary>
+    public const string DestructionActApproved = "casefiles.act-approved";
+
+    /// <summary>Act of destruction refused.</summary>
+    public const string DestructionActRefused = "casefiles.act-refused";
+
+    /// <summary>Act of destruction cancelled.</summary>
+    public const string DestructionActCancelled = "casefiles.act-cancelled";
+
+    /// <summary>Execution of an act of destruction begun.</summary>
+    public const string DestructionStarted = "casefiles.destruction-started";
+
+    /// <summary>Documents of a case destroyed by an act.</summary>
+    public const string CaseFileDestroyed = "casefiles.destroyed";
+
+    /// <summary>Act of destruction carried out whole.</summary>
+    public const string DestructionActExecuted = "casefiles.act-executed";
+
+    /// <summary>Stored file of a document lost or changed.</summary>
+    public const string DocumentIntegrityFailed = "documents.integrity-failed";
+
+    /// <summary>Failed check of a stored file acknowledged.</summary>
+    public const string DocumentIntegrityAcknowledged = "documents.integrity-acknowledged";
+
     /// <summary>Document linked to another one.</summary>
     public const string DocumentLinked = "documents.linked";
 

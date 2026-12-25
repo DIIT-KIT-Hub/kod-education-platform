@@ -189,6 +189,7 @@ internal sealed class ExportDocumentsHandler(
         Add("підрозділ", filter.UnitId);
         Add("учасник", filter.ParticipantId);
         Add("контрагент", filter.CounterpartyId);
+        Add("справа", filter.CaseFileId);
         Add("підписані мною цього місяця", filter.SignedThisMonth == true ? "так" : null);
         Add("прострочені", filter.Overdue == true ? "так" : null);
         Add("з моїми дорученнями", filter.WithMyResolutions == true ? "так" : null);

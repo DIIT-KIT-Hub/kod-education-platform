@@ -32,6 +32,12 @@ using ODC.Modules.Documents.Acquaintance.Domain;
 using ODC.Modules.Documents.Acquaintance.Dtos;
 using ODC.Modules.Documents.Acquaintance.Queries.CountAcquaintanceRecipients;
 using ODC.Modules.Documents.Acquaintance.Queries.ExportAcquaintance;
+using ODC.Modules.Documents.CaseFiles.Commands.ApproveDestructionAct;
+using ODC.Modules.Documents.CaseFiles.Commands.ExecuteDestructionAct;
+using ODC.Modules.Documents.CaseFiles.Commands.FileDocument;
+using ODC.Modules.Documents.CaseFiles.Commands.RefuseDestructionAct;
+using ODC.Modules.Documents.CaseFiles.Domain;
+using ODC.Modules.Documents.CaseFiles.Dtos;
 using ODC.Modules.Documents.Counterparties.Commands.SetCounterpartyStatus;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Dtos;
@@ -975,6 +981,12 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("document-templates", "id") => fund.TemplateId.ToString(),
             ("resolutions", "id") => fund.ResolutionId.ToString(),
             ("resolutions", "userId") => fund.EmployeeId.ToString(),
+            ("case-files", "id") => fund.CaseFileId.ToString(),
+            ("document-integrity", "id") => fund.DocumentId.ToString(),
+
+            // An act and a hold made up: preparing an act needs a case whose retention is over.
+            ("destruction-acts", "id") => Guid.NewGuid().ToString(),
+            ("legal-holds", "id") => Guid.NewGuid().ToString(),
             ("saved-routes", "id") => fund.SavedRouteId.ToString(),
             ("signer-groups", "id") => fund.SignerGroupId.ToString(),
             ("members", "memberId") => fund.EmployeeId.ToString(),
@@ -1065,6 +1077,13 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/documents/{id}/registration") => Json(new RegisterDocumentRequestDto(BuiltInRegistrationJournals.Internal)),
             ("PUT", "/api/v1/documents/{id}/registration") => Json(new RegistrationFactsRequestDto(Summary: Taken)),
             ("PUT", "/api/v1/document-templates/{id}") => Form([("Name", Taken), ("IsActive", "false")]),
+            ("PUT", "/api/v1/case-files/{id}") => Json(CaseOf("TAKEN", Taken, fund.UnitId)),
+            ("POST", "/api/v1/case-files/{id}/holds") => Json(new LegalHoldRequestDto(Taken)),
+            ("PUT", "/api/v1/documents/{id}/case-file") => Json(new FileDocumentRequestDto(fund.CaseFileId)),
+            ("POST", "/api/v1/documents/{id}/legal-holds") => Json(new LegalHoldRequestDto(Taken)),
+            ("POST", "/api/v1/destruction-acts/{id}/approvals") => Json(new DestructionApprovalRequestDto(DestructionApprover.Head)),
+            ("POST", "/api/v1/destruction-acts/{id}/refusal") => Json(new DestructionRefusalRequestDto(Taken)),
+            ("POST", "/api/v1/destruction-acts/{id}/execution") => Json(new DestructionExecutionRequestDto("2026/1")),
             ("PUT", "/api/v1/counterparties/{id}") => Json(new CounterpartyRequestDto(CounterpartyKind.Individual, Taken, null, null, null, null, null)),
             ("PUT", "/api/v1/counterparties/{id}/status") => Json(new CounterpartyStatusRequestDto(false)),
             ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)])),
@@ -1090,6 +1109,15 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             _ => null,
         };
     }
+
+    /// <summary>
+    /// The particulars of a case kept for five years.
+    /// </summary>
+    /// <param name="index">The index.</param>
+    /// <param name="title">The title.</param>
+    /// <param name="unit">The unit that keeps it.</param>
+    /// <returns>The particulars.</returns>
+    private static CaseFileRequestDto CaseOf(string index, string title, Guid unit) => new(2026, index, title, unit, CaseRetentionKind.Years, 5, null, null);
 
     /// <summary>
     /// A stage of a route with one signer.
@@ -1205,7 +1233,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
     /// <summary>
     /// Creates the fund's work: a document of its head for its employee to sign (and with it the employee's
-    /// notification), a resolution on it, a shared signing route, a document type of the fund's own, a counterparty, a link between two documents, a chat of the two with a message, an
+    /// notification), a resolution on it, a shared signing route, a document type of the fund's own, a counterparty, a case of the nomenclature, a link between two documents, a chat of the two with a message, an
     /// image of a news editor in no article yet, a request of the employee to the support, and finds a unit and the employee.
     /// </summary>
     /// <returns>The identifiers.</returns>
@@ -1242,6 +1270,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var root = (await app.Services.GetRequiredService<OrganizationRegistry>().FindByCodeAsync("FUND", Token))!.Id;
         var tree = await head.GetAsync<JsonElement>("/api/v1/organization-units");
         var unit = tree.EnumerateArray().Single().GetProperty("children").EnumerateArray().First(static u => u.GetProperty("code").GetString() == "FUND-PROJ");
+        var caseFile = await head.PostAsync<CreatedIdDto>("/api/v1/case-files", CaseOf($"F{Guid.NewGuid():N}"[..12], "Справа фонду", unit.GetProperty("id").GetGuid()));
         var role = (await admin.GetAsync<JsonElement>("/api/v1/roles")).GetProperty("items").EnumerateArray().First().GetProperty("id").GetGuid();
 
         using var uploaded = await admin.SendFormAsync(HttpMethod.Post, "/o/FUND/api/v1/media", [], new UploadedFile("file", "photo.png", TestFiles.Png(), "image/png"));
@@ -1293,7 +1322,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             signerGroup.Id,
             template,
             resolution.Id,
-            journal.Id);
+            journal.Id,
+            caseFile.Id);
     }
 
     /// <summary>
@@ -1376,6 +1406,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="TemplateId">A template of the fund's document type.</param>
     /// <param name="ResolutionId">A resolution of the head on the document for the employee.</param>
     /// <param name="JournalId">A registration journal of the fund's own.</param>
+    /// <param name="CaseFileId">A case of the fund's nomenclature.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1399,5 +1430,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid SignerGroupId,
         Guid TemplateId,
         Guid ResolutionId,
-        Guid JournalId);
+        Guid JournalId,
+        Guid CaseFileId);
 }

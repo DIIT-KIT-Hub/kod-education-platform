@@ -1,0 +1,49 @@
+/* What the search found, under the field. */
+.results {
+    display: grid;
+    gap: var(--ds-space-1);
+    max-height: 18rem;
+    margin: 0;
+    padding: var(--ds-space-2);
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
+}
+
+.results button {
+    display: grid;
+    width: 100%;
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border: 1px solid transparent;
+    border-radius: var(--ds-radius-sm);
+    background: transparent;
+    color: var(--ds-color-text);
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.results button:hover,
+.results button:focus-visible {
+    background: var(--ds-color-surface-3);
+}
+
+.results button[aria-pressed="true"] {
+    border-color: var(--ds-color-border-strong);
+    background: var(--ds-color-surface-2);
+}
+
+.results small {
+    color: var(--ds-color-text-muted);
+}
+
+.nothing {
+    margin: 0;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+}

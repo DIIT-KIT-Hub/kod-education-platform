@@ -59,6 +59,7 @@ import { DocumentAnnexes } from "@/features/documents/components/DocumentAnnexes
 import { SignatureSheetLink } from "@/features/documents/components/DocumentPaperLinks";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { SigningRoute } from "@/features/documents/components/SigningRoute";
+import { DocumentCase } from "@/features/documents/components/DocumentCase";
 import { DocumentComments } from "@/features/documents/components/DocumentComments";
 import { DocumentCounterparties } from "@/features/documents/components/DocumentCounterparties";
 import { DocumentHistory } from "@/features/documents/components/DocumentHistory";
@@ -645,6 +646,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
 
                 <div className={[styles.cardWide, layout.stackLg].join(" ")}>
                     {!main && <DocumentResolutions documentId={document.id} />}
+                    <DocumentCase document={{ id: document.id, title: document.title, registrationNumber: document.registrationNumber }} />
                     <DocumentLinks documentId={document.id} />
                     <DocumentComments documentId={document.id} />
                     <DocumentHistory documentId={document.id} />

@@ -60,6 +60,7 @@ vi.mock("@/shared/pdf/pdfDocument", async (original) => ({
 }));
 
 // The sections under the card read data of their own and have their own tests.
+vi.mock("@/features/documents/components/DocumentCase", () => ({ DocumentCase: () => null }));
 vi.mock("@/features/documents/components/DocumentComments", () => ({ DocumentComments: () => null }));
 vi.mock("@/features/documents/components/DocumentHistory", () => ({ DocumentHistory: () => null }));
 vi.mock("@/features/documents/components/DocumentLinks", () => ({ DocumentLinks: () => null }));

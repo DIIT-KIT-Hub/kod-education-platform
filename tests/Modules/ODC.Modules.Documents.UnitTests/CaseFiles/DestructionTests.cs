@@ -1,0 +1,233 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.CaseFiles.Commands.ApproveDestructionAct;
+using ODC.Modules.Documents.CaseFiles.Commands.CancelDestructionAct;
+using ODC.Modules.Documents.CaseFiles.Commands.ExecuteDestructionAct;
+using ODC.Modules.Documents.CaseFiles.Commands.LiftLegalHold;
+using ODC.Modules.Documents.CaseFiles.Commands.PlaceCaseFileHold;
+using ODC.Modules.Documents.CaseFiles.Commands.PlaceDocumentHold;
+using ODC.Modules.Documents.CaseFiles.Commands.PrepareDestructionAct;
+using ODC.Modules.Documents.CaseFiles.Commands.RefuseDestructionAct;
+using ODC.Modules.Documents.CaseFiles.Commands.TransferCaseFile;
+using ODC.Modules.Documents.CaseFiles.Domain;
+using ODC.Modules.Documents.CaseFiles.Persistence;
+using ODC.Modules.Documents.CaseFiles.Queries.GetCaseInventory;
+using ODC.Modules.Documents.CaseFiles.Queries.GetDestructionAct;
+using ODC.Modules.Documents.CaseFiles.Services;
+using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
+using ODC.Modules.Documents.Documents.Links.Commands.AddDocumentLink;
+using ODC.Modules.Documents.Documents.Links.Domain;
+using ODC.Modules.Documents.Documents.Links.Queries.ListDocumentLinks;
+using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Queries.GetDocument;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel.Paging;
+using ODC.SharedKernel.Results;
+
+namespace ODC.Modules.Documents.UnitTests.CaseFiles;
+
+/// <summary>
+/// The destruction of documents through the pipeline: who may take part, what stops it, what goes and what stays, and
+/// how it goes on after a failure.
+/// </summary>
+/// <param name="database">The test databases of the class.</param>
+public sealed class DestructionTests(PostgresDatabase database) : CaseFileTestBase(database), IClassFixture<PostgresDatabase>
+{
+    [Fact]
+    public async Task An_act_takes_only_closed_cases_whose_retention_is_over()
+    {
+        var open = await OpenCaseAsync(Details("01-01"));
+        var recent = await OpenCaseAsync(Details("01-02", years: 5));
+        var permanent = await OpenCaseAsync(Details("01-03", CaseRetentionKind.Permanent, null));
+        await CloseAsync(recent);
+        await CloseAsync(permanent);
+        PassRetention();
+
+        foreach (var id in new[] { open, recent, permanent })
+        {
+            Assert.Equal(ErrorType.Validation, (await Member(Keeper).SendAsync(new PrepareDestructionActCommand([id], null))).Failure());
+        }
+
+        Assert.Equal(ErrorType.NotFound, (await Member(Keeper).SendAsync(new PrepareDestructionActCommand([Guid.NewGuid()], null))).Failure());
+        Assert.Empty(await Dated.DestructionActs.ToListAsync(Token));
+    }
+
+    [Fact]
+    public async Task A_case_is_in_one_act_at_a_time_and_free_again_after_a_refusal_or_a_cancellation()
+    {
+        var (id, _) = await ExpiredAsync();
+        var first = await PrepareAsync(id);
+        Assert.Equal(ErrorType.Validation, (await Member(Keeper).SendAsync(new PrepareDestructionActCommand([id], null))).Failure());
+        Assert.Equal(ErrorType.Validation, (await Member(Keeper).SendAsync(new TransferCaseFileCommand(id))).Failure());
+
+        Assert.True((await Member(Expert).SendAsync(new RefuseDestructionActCommand(first, "Ще потрібні"))).IsSuccess);
+        var second = await PrepareAsync(id);
+        Assert.True((await Member(Keeper).SendAsync(new CancelDestructionActCommand(second))).IsSuccess);
+        _ = await PrepareAsync(id);
+    }
+
+    [Fact]
+    public async Task Nobody_approves_twice_or_an_act_of_their_own_and_a_keeper_not_as_the_head()
+    {
+        var (id, _) = await ExpiredAsync();
+        var act = await PrepareAsync(id);
+
+        Assert.Equal(ErrorType.Validation, (await Member(Keeper).SendAsync(new ApproveDestructionActCommand(act, DestructionApprover.Expert))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await Member(Expert).SendAsync(new ApproveDestructionActCommand(act, DestructionApprover.Head))).Failure());
+        Assert.True((await Member(Head).SendAsync(new ApproveDestructionActCommand(act, DestructionApprover.Expert))).IsSuccess);
+        Assert.Equal(ErrorType.Validation, (await Member(Head).SendAsync(new ApproveDestructionActCommand(act, DestructionApprover.Head))).Failure());
+        Assert.Equal(DestructionActState.Pending, (await Member(Keeper).SendAsync(new GetDestructionActQuery(act))).Ok().State);
+    }
+
+    [Fact]
+    public async Task Approving_carrying_out_and_lifting_a_hold_ask_for_a_fresh_confirmation()
+    {
+        var (id, _) = await ExpiredAsync();
+        var act = await PrepareAsync(id);
+        var head = Member(Head);
+        ((ScriptedStepUp)head.Get<IStepUp>()).Confirmed = false;
+
+        Assert.Equal("step_up_required", (await head.SendAsync(new ApproveDestructionActCommand(act, DestructionApprover.Head))).Error?.Code);
+        Assert.Equal("step_up_required", (await head.SendAsync(new ExecuteDestructionActCommand(act, FirstAct))).Error?.Code);
+        Assert.Equal("step_up_required", (await head.SendAsync(new LiftLegalHoldCommand(Guid.NewGuid()))).Error?.Code);
+    }
+
+    [Fact]
+    public async Task An_act_of_another_organization_is_not_there()
+    {
+        var (id, _) = await ExpiredAsync();
+        var act = await PrepareAsync(id);
+        var stranger = World.Person("head.b@example.com", "Савченко", "Світлана", World.World.B, HeadRole);
+
+        Assert.Equal(ErrorType.NotFound, (await Member(stranger).SendAsync(new GetDestructionActQuery(act))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await Member(stranger).SendAsync(new ApproveDestructionActCommand(act, DestructionApprover.Head))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await Member(stranger).SendAsync(new CancelDestructionActCommand(act))).Failure());
+    }
+
+    [Fact]
+    public async Task A_hold_on_a_case_or_on_one_document_stops_every_step()
+    {
+        var (id, documents) = await ExpiredAsync(count: 2);
+        Assert.True((await Member(Head).SendAsync(new PlaceCaseFileHoldCommand(id, "Перевірка"))).IsSuccess);
+        Assert.Equal(LegalHolds.HeldCode, (await Member(Keeper).SendAsync(new PrepareDestructionActCommand([id], null))).Error?.Code);
+        await LiftAsync();
+
+        var act = await PrepareAsync(id);
+        Assert.True((await Member(Expert).SendAsync(new ApproveDestructionActCommand(act, DestructionApprover.Expert))).IsSuccess);
+        Assert.True((await Member(Head).SendAsync(new PlaceDocumentHoldCommand(documents[1], "Судова справа"))).IsSuccess);
+        Assert.Equal(LegalHolds.HeldCode, (await Member(Head).SendAsync(new ApproveDestructionActCommand(act, DestructionApprover.Head))).Error?.Code);
+        await LiftAsync();
+
+        Assert.True((await Member(Head).SendAsync(new ApproveDestructionActCommand(act, DestructionApprover.Head))).IsSuccess);
+        Assert.True((await Member(Head).SendAsync(new PlaceDocumentHoldCommand(documents[0], "Судова справа"))).IsSuccess);
+        Assert.Equal(LegalHolds.HeldCode, (await Member(Keeper).SendAsync(new ExecuteDestructionActCommand(act, FirstAct))).Error?.Code);
+        Assert.Equal(0, await DestroyAsync());
+        Assert.Equal(2, await Dated.Documents.CountAsync(d => d.CaseFileId == id, Token));
+    }
+
+    [Fact]
+    public async Task A_hold_placed_past_every_check_still_keeps_the_documents()
+    {
+        // As if a hold were written beside the cabinet's rules once the act was under way.
+        var (id, documents) = await ExpiredAsync();
+        _ = await BeginAsync(id);
+        Dated.LegalHolds.Add(new LegalHold(null, documents[0], "Судова справа", Head.Id, World.Clock.Now));
+        await Dated.SaveChangesAsync(Token);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(DestroyAsync);
+        Assert.True(await Dated.Documents.AsNoTracking().AnyAsync(d => d.Id == documents[0], Token));
+        Assert.Empty(World.Files.Deleted);
+    }
+
+    [Fact]
+    public async Task The_wrong_number_or_the_expert_begins_nothing()
+    {
+        var (id, _) = await ExpiredAsync();
+        var act = await PrepareAsync(id);
+        await ApproveAsync(act);
+
+        Assert.Equal(ErrorType.Validation, (await Member(Keeper).SendAsync(new ExecuteDestructionActCommand(act, "2028/2"))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await Member(Expert).SendAsync(new ExecuteDestructionActCommand(act, FirstAct))).Failure());
+        Assert.Equal(CaseFileState.Closed, (await CaseAsync(id)).State);
+        Assert.Equal(0, await DestroyAsync());
+    }
+
+    [Fact]
+    public async Task The_documents_and_their_files_go_and_the_record_the_act_and_the_case_stay()
+    {
+        var caseFile = await OpenCaseAsync();
+        var destroyed = await SignedAsync();
+        var left = await RegisterAsync(submit: false, World.SignerA);
+        Assert.True((await Member(World.AuthorA).SendAsync(new AddDocumentLinkCommand(left, destroyed, DocumentLinkKind.Related))).IsSuccess);
+        var file = await KeyAsync(destroyed);
+        var signature = await Dated.DocumentSignatures.Where(s => s.DocumentId == destroyed).Select(static s => s.File.StorageKey).SingleAsync(Token);
+        var other = await KeyAsync(left);
+        await FileAsync(destroyed, caseFile);
+        await CloseAsync(caseFile);
+        PassRetention();
+        var act = await BeginAsync(caseFile);
+
+        Assert.Equal(1, await DestroyAsync());
+
+        Assert.False(await Dated.Documents.AsNoTracking().AnyAsync(d => d.Id == destroyed, Token));
+        Assert.Equal(ErrorType.NotFound, (await Member(World.AuthorA).SendAsync(new GetDocumentQuery(destroyed))).Failure());
+        Assert.DoesNotContain(file, World.Files.Stored.Keys);
+        Assert.DoesNotContain(signature, World.Files.Stored.Keys);
+        Assert.Contains(other, World.Files.Stored.Keys);
+        Assert.Empty(await Dated.DestroyedFiles.AsNoTracking().ToListAsync(Token));
+
+        Assert.Equal(CaseFileState.Destroyed, (await CaseAsync(caseFile)).State);
+        Assert.Equal(DestructionActState.Executed, (await Member(Keeper).SendAsync(new GetDestructionActQuery(act))).Ok().State);
+        var line = Assert.Single((await Member(Keeper).SendAsync(new GetCaseInventoryQuery(caseFile, new PageRequest()))).Ok().Items);
+        Assert.Equal((null, "Наказ про відпустки", FirstAct), (line.DocumentId, line.Title, line.ActName));
+        Assert.NotNull(line.FileSha256);
+        var links = (await Member(World.AuthorA).SendAsync(new ListDocumentLinksQuery(left))).Ok();
+        Assert.Equal((destroyed, FirstAct), (Assert.Single(links.Destroyed).Id, links.Destroyed[0].ActName));
+        Assert.Contains(AuditActions.CaseFileDestroyed, World.Audit.Actions());
+        Assert.Contains(AuditActions.DestructionActExecuted, World.Audit.Actions());
+
+        Assert.Equal(0, await DestroyAsync());
+    }
+
+    [Fact]
+    public async Task A_file_that_cannot_be_deleted_keeps_the_act_open_until_the_next_round()
+    {
+        var (id, documents) = await ExpiredAsync(count: 2);
+        var stubborn = await KeyAsync(documents[1]);
+        var act = await BeginAsync(id);
+        World.Files.RefusesToDelete = key => key == stubborn;
+
+        Assert.Equal(2, await DestroyAsync());
+        Assert.Equal(stubborn, (await Dated.DestroyedFiles.AsNoTracking().SingleAsync(Token)).StorageKey);
+        Assert.Equal(CaseFileState.Destroying, (await CaseAsync(id)).State);
+        Assert.Equal(DestructionActState.Executing, (await Member(Keeper).SendAsync(new GetDestructionActQuery(act))).Ok().State);
+
+        World.Files.RefusesToDelete = null;
+        Assert.Equal(0, await DestroyAsync());
+        Assert.DoesNotContain(stubborn, World.Files.Stored.Keys);
+        Assert.Equal(DestructionActState.Executed, (await Member(Keeper).SendAsync(new GetDestructionActQuery(act))).Ok().State);
+    }
+
+    [Fact]
+    public async Task A_signed_document_is_deleted_in_no_other_way()
+    {
+        var id = await SignedAsync();
+
+        foreach (var person in new[] { World.AuthorA, World.RegistrarA })
+        {
+            Assert.False((await Member(person).SendAsync(new DeleteDocumentCommand(id))).IsSuccess);
+        }
+
+        Assert.True(await Dated.Documents.AsNoTracking().AnyAsync(d => d.Id == id, Token));
+    }
+
+    /// <summary>
+    /// Lifts the one hold in force, as the head.
+    /// </summary>
+    /// <returns>A task.</returns>
+    private async Task LiftAsync()
+    {
+        var hold = await Dated.LegalHolds.AsNoTracking().Where(static h => h.LiftedAt == null).Select(static h => h.Id).SingleAsync(Token);
+        Assert.True((await Member(Head).SendAsync(new LiftLegalHoldCommand(hold))).IsSuccess);
+    }
+}

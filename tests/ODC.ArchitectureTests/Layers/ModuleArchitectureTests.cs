@@ -30,6 +30,7 @@ public sealed class ModuleArchitectureTests
     /// </summary>
     private static readonly string[] StepUpRequests =
     [
+        "ApproveDestructionActCommand",
         "CancelOrganizationDeletionCommand",
         "ChangePasswordCommand",
         "CreateApiKeyCommand",
@@ -41,7 +42,9 @@ public sealed class ModuleArchitectureTests
         "DeleteRoleCommand",
         "DeleteSignInProviderCommand",
         "EndSessionCommand",
+        "ExecuteDestructionActCommand",
         "ImportUsersCommand",
+        "LiftLegalHoldCommand",
         "ReassignDocumentsCommand",
         "RemovePasskeyCommand",
         "RemoveSignInLinkCommand",

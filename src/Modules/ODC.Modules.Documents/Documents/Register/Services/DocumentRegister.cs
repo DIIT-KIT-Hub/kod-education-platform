@@ -71,7 +71,7 @@ internal sealed class DocumentRegister(
 
         // The people, the units and the counterparties of the organization are nothing a guest may ask about, not even by the number of rows an
         // identifier leaves. Nor do they search the texts.
-        if (visibility.IsGuest && (request.Content == true || request.AuthorId is not null || request.UnitId is not null || request.ParticipantId is not null || request.CounterpartyId is not null))
+        if (visibility.IsGuest && (request.Content == true || request.AuthorId is not null || request.UnitId is not null || request.ParticipantId is not null || request.CounterpartyId is not null || request.CaseFileId is not null))
         {
             return NotForGuests();
         }
@@ -113,6 +113,11 @@ internal sealed class DocumentRegister(
         {
             documents = documents.Where(d => (d.Counterparties.Any(c => c.CounterpartyId == counterparty) && !withheld.Contains(d.Id))
                 || (d.SentVersion!.Counterparties.Any(c => c.CounterpartyId == counterparty) && withheld.Contains(d.Id)));
+        }
+
+        if (request.CaseFileId is { } caseFile)
+        {
+            documents = documents.Where(d => d.CaseFileId == caseFile);
         }
 
         if (request.AuthorId is { } author)
@@ -325,8 +330,8 @@ internal sealed class DocumentRegister(
         };
 
         // The archive is a section of its own: a working list leaves its documents out, unless they are asked for by
-        // their state or counted among those signed this month (the home page counts every signature).
-        if (request.Scope != DocumentScope.Archive && request.Status != DocumentStatus.Archived && request.SignedThisMonth != true)
+        // their state, by the case they lie in or counted among those signed this month (the home page counts every signature).
+        if (request.Scope != DocumentScope.Archive && request.Status != DocumentStatus.Archived && request.SignedThisMonth != true && request.CaseFileId is null)
         {
             documents = documents.Where(static d => d.Status != DocumentStatus.Archived);
         }

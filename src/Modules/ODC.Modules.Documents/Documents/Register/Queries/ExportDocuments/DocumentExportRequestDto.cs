@@ -29,6 +29,7 @@ namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 /// <param name="Content">Whether the search looks into the texts of the files too.</param>
 /// <param name="Origin">The origin filter.</param>
 /// <param name="WithMyResolutions">Whether to take only the documents with a resolution that waits for the user's report.</param>
+/// <param name="CaseFileId">The case every document must lie in.</param>
 public sealed record DocumentExportRequestDto(
     [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
     DocumentScope? Scope = null,
@@ -49,7 +50,8 @@ public sealed record DocumentExportRequestDto(
     bool? ShowAnnexes = null,
     bool? Content = null,
     DocumentOrigin? Origin = null,
-    bool? WithMyResolutions = null)
+    bool? WithMyResolutions = null,
+    Guid? CaseFileId = null)
 {
     /// <summary>
     /// The filters and the sorting as the register takes them.
@@ -68,6 +70,7 @@ public sealed record DocumentExportRequestDto(
         UnitId = UnitId,
         ParticipantId = ParticipantId,
         CounterpartyId = CounterpartyId,
+        CaseFileId = CaseFileId,
         Search = Search,
         SortBy = SortBy,
         Descending = Descending,

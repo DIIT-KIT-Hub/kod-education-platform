@@ -27,6 +27,8 @@ public static class Permissions
         new(Documents.Control, AppModule.Documents, "Контроль виконання доручень", "Перегляд стану доручень на контролі за доступними документами організації та їх експорт."),
         new(Documents.Register, AppModule.Documents, "Реєстрація документів", "Реєстрація вхідних, вихідних і внутрішніх документів у журналах організації та перегляд цих журналів."),
         new(Documents.ManageJournals, AppModule.Documents, "Журнали реєстрації", "Створення та зміна журналів реєстрації організації: їхніх індексів, порядку та підрозділів."),
+        new(Documents.KeepCaseFiles, AppModule.Documents, "Номенклатура справ", "Ведення номенклатури справ, формування справ, експертиза цінності й підготовка актів про знищення документів."),
+        new(Documents.Destroy, AppModule.Documents, "Знищення документів", "Погодження актів про знищення документів, строк зберігання яких минув, і правові заборони на знищення."),
         new(Counterparties.Manage, AppModule.Documents, "Довідник контрагентів", "Додавання, зміна, імпорт та експорт контрагентів організації з їхніми кодами й контактними особами."),
         new(Signing.Use, AppModule.Signing, "Підписання та перевірка файлів", "Підписання та перевірка будь-яких файлів у браузері."),
         new(News.Manage, AppModule.News, "Керування новинами", "Створення, редагування та публікація новин, які бачать усі користувачі кабінету в кожній організації."),
@@ -100,6 +102,12 @@ public static class Permissions
 
         /// <summary>Keep the registration journals of the organization.</summary>
         public const string ManageJournals = "documents.journals";
+
+        /// <summary>Keep the nomenclature of cases, file documents, examine them and prepare the acts of destruction.</summary>
+        public const string KeepCaseFiles = "documents.casefiles";
+
+        /// <summary>Approve the destruction of documents as the head of the organization, place and lift legal holds.</summary>
+        public const string Destroy = "documents.destroy";
     }
 
     /// <summary>

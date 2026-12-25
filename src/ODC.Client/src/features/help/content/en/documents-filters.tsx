@@ -38,6 +38,10 @@ export function Content() {
                     <td>Documents this person has to sign or has already signed.</td>
                 </tr>
                 <tr>
+                    <th scope="row">Case</th>
+                    <td>Documents that lie in this case.</td>
+                </tr>
+                <tr>
                     <th scope="row">Tags</th>
                     <td>Documents that have all the tags you entered.</td>
                 </tr>

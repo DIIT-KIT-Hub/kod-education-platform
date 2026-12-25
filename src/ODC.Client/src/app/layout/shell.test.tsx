@@ -75,6 +75,11 @@ describe("navigationFor", () => {
         expect(menuOf(permission)).toContain("/counterparties");
     });
 
+    it.each([Permissions.documentsCaseFiles, Permissions.documentsDestroy])("adds the cases with %s", (permission) => {
+        expect(menuOf(Permissions.documentsView)).not.toContain("/case-files");
+        expect(menuOf(permission)).toContain("/case-files");
+    });
+
     it("drops a section with no items for the user", () => {
         const groups = navigationFor(makeUser({ permissions: [] })).groups.map((group) => group.id);
 

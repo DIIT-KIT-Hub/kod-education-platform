@@ -30,6 +30,8 @@ export interface DocumentFilters {
     readonly participantId?: string | undefined;
     /** A counterparty the document names. */
     readonly counterpartyId?: string | undefined;
+    /** The case the document lies in. */
+    readonly caseFileId?: string | undefined;
     /** Only the documents that wait for somebody whose deadline has passed. */
     readonly overdue?: true | undefined;
     /** Only the documents with a resolution that waits for the user's report. */
@@ -94,6 +96,7 @@ export function documentListQuery(filters: DocumentFilters) {
                             UnitId: filters.unitId,
                             ParticipantId: filters.participantId,
                             CounterpartyId: filters.counterpartyId,
+                            CaseFileId: filters.caseFileId,
                             Overdue: filters.overdue,
                             WithMyResolutions: filters.withMyResolutions,
                             ShowAnnexes: filters.showAnnexes,

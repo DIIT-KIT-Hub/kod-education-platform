@@ -1,0 +1,319 @@
+using System.Buffers;
+using System.Globalization;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.CaseFiles.Domain;
+using ODC.Modules.Documents.CaseFiles.Dtos;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Modules.Documents.Documents.Register.Services;
+using ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerification;
+using ODC.Modules.Documents.DocumentTypes.Services;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Files;
+using ODC.Platform.Shared.Text;
+using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
+
+namespace ODC.Modules.Documents.CaseFiles.Services;
+
+/// <summary>
+/// Writes the archive package of a case (scoped): a ZIP with every document, its signatures as the cabinet keeps them and the
+/// protocol of their verification, the inventory and a manifest with the digest of every entry. It is written straight into
+/// the answer, a file at a time, so a case of any size takes the memory of one buffer. A file that is not the registered one
+/// ends the answer before the package is whole: a broken package never opens.
+/// </summary>
+/// <param name="db">The organization's database.</param>
+/// <param name="storage">The private files.</param>
+/// <param name="verification">Reads the protocol of a document.</param>
+/// <param name="time">The clock.</param>
+internal sealed class CaseArchive(
+    OrganizationDbContext db,
+    IFileStorage storage,
+    IRequestHandler<GetDocumentVerificationQuery, Result<DocumentVerificationDto>> verification,
+    TimeProvider time)
+{
+    /// <summary>
+    /// The version of the layout, named in the manifest.
+    /// </summary>
+    public const int FormatVersion = 1;
+
+    /// <summary>
+    /// How many bytes are copied at once.
+    /// </summary>
+    private const int BufferSize = 81920;
+
+    /// <summary>
+    /// The longest name of a file inside the package.
+    /// </summary>
+    private const int NameMaxLength = 100;
+
+    /// <summary>
+    /// How the JSON files are written: readable, Ukrainian letters as they are (the files are never shown as HTML).
+    /// </summary>
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    /// <summary>
+    /// The characters no name inside the package has.
+    /// </summary>
+    private static readonly SearchValues<char> Forbidden = SearchValues.Create("<>:\"/\\|?*");
+
+    /// <summary>
+    /// The name of the package of a case.
+    /// </summary>
+    /// <param name="caseFile">The case.</param>
+    /// <returns>The name of the file.</returns>
+    public static string NameOf(CaseFile caseFile)
+    {
+        ArgumentNullException.ThrowIfNull(caseFile);
+        return string.Create(CultureInfo.InvariantCulture, $"case-{caseFile.Year}-{SafeName(caseFile.Index, "case")}.zip");
+    }
+
+    /// <summary>
+    /// Writes the package.
+    /// </summary>
+    /// <param name="caseFileId">The case, whose documents the user sees all.</param>
+    /// <param name="output">Where to write.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when the package is whole.</returns>
+    public async Task WriteAsync(Guid caseFileId, Stream output, CancellationToken cancellationToken)
+    {
+        var caseFile = await db.CaseFiles.AsNoTracking().Include(static c => c.OrganizationUnit).SingleAsync(c => c.Id == caseFileId, cancellationToken);
+        var ids = await InOrder(db.Documents.AsNoTracking().Where(d => d.CaseFileId == caseFileId)).Select(static d => d.Id).ToListAsync(cancellationToken);
+        List<ArchiveEntryDto> entries = [];
+        List<ArchiveDocumentDto> documents = [];
+
+        // Not disposed when something fails: the end of the package (its central directory) is written only for a whole one.
+        var zip = await ZipArchive.CreateAsync(output, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, cancellationToken);
+        for (var position = 1; position <= ids.Count; position++)
+        {
+            documents.Add(await WriteDocumentAsync(zip, entries, ids[position - 1], position, cancellationToken));
+        }
+
+        var described = new ArchiveCaseDto(
+            caseFile.Year,
+            caseFile.Index,
+            caseFile.Title,
+            caseFile.OrganizationUnit!.Name,
+            caseFile.RetentionKind,
+            caseFile.RetentionYears,
+            caseFile.ScheduleReference,
+            caseFile.ClosedAt,
+            caseFile.RetainUntil);
+        await WriteTextAsync(zip, entries, "inventory.csv", InventoryOf(documents), cancellationToken);
+        await WriteTextAsync(zip, entries, "inventory.json", JsonSerializer.SerializeToUtf8Bytes(new ArchiveInventoryDto(described, documents), Json), cancellationToken);
+
+        // The manifest comes last and names everything before it.
+        var manifest = new ArchiveManifestDto(FormatVersion, time.GetUtcNow(), described, documents.Count, [.. entries]);
+        await WriteTextAsync(zip, entries, "manifest.json", JsonSerializer.SerializeToUtf8Bytes(manifest, Json), cancellationToken);
+        await zip.DisposeAsync();
+    }
+
+    /// <summary>
+    /// The documents of a case in the order of the inventory: as they were filed, an annex after its main document.
+    /// </summary>
+    /// <param name="documents">The documents of the case.</param>
+    /// <returns>The sorted documents.</returns>
+    internal static IOrderedQueryable<Document> InOrder(IQueryable<Document> documents)
+        => documents.OrderBy(static d => d.FiledAt).ThenBy(static d => d.PackageId ?? d.Id).ThenBy(static d => d.PackageOrder ?? 0).ThenBy(static d => d.Id);
+
+    /// <summary>
+    /// A name a file system takes: without the signs of a path, control characters and dots at its ends.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="otherwise">The name when nothing is left.</param>
+    /// <returns>The safe name.</returns>
+    internal static string SafeName(string name, string otherwise)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var text = new StringBuilder(name.Length);
+        foreach (var character in name)
+        {
+            _ = text.Append(char.IsControl(character) || Forbidden.Contains(character) ? '_' : character);
+        }
+
+        var safe = text.ToString().Trim(' ', '.');
+        if (safe.Length > NameMaxLength)
+        {
+            var extension = Path.GetExtension(safe);
+            extension = extension.Length > 10 ? string.Empty : extension;
+            var kept = NameMaxLength - extension.Length;
+            kept -= char.IsHighSurrogate(safe[kept - 1]) ? 1 : 0;
+            safe = string.Concat(safe.AsSpan(0, kept), extension);
+        }
+
+        return safe.Length == 0 ? otherwise : safe;
+    }
+
+    /// <summary>
+    /// The inventory as a table.
+    /// </summary>
+    /// <param name="documents">The documents.</param>
+    /// <returns>The CSV file.</returns>
+    private static byte[] InventoryOf(List<ArchiveDocumentDto> documents)
+    {
+        string[] headers =
+        [
+            Texts.T("№ з/п"),
+            Texts.T("Номер"),
+            Texts.T("Дата реєстрації"),
+            Texts.T("Назва"),
+            Texts.T("Вид документа"),
+            Texts.T("Додаток до"),
+            Texts.T("Файл"),
+            "SHA-256",
+            Texts.T("Підписали"),
+            Texts.T("Перевірка підписів"),
+        ];
+        var rows = documents.Select(IReadOnlyList<string?> (d) =>
+        [
+            d.Position.ToString(CultureInfo.InvariantCulture),
+            d.RegistrationNumber,
+            d.RegisteredOn.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
+            d.Title,
+            d.TypeName,
+            d.MainDocumentNumber,
+            d.File,
+            d.Sha256,
+            string.Join("; ", d.Signatures.Select(static s => s.SignerName)),
+            string.Join("; ", d.Signatures.Select(static s => s.Check.ToString())),
+        ]);
+        return RegisterSheet.Write(RegisterFormat.Csv, Texts.T("Внутрішній опис"), headers, rows);
+    }
+
+    /// <summary>
+    /// Writes an entry made in memory.
+    /// </summary>
+    /// <param name="zip">The package.</param>
+    /// <param name="entries">The entries written so far.</param>
+    /// <param name="name">The name.</param>
+    /// <param name="content">The content.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when it is written.</returns>
+    private static async Task WriteTextAsync(ZipArchive zip, List<ArchiveEntryDto> entries, string name, byte[] content, CancellationToken cancellationToken)
+    {
+        await using (var target = await zip.CreateEntry(name, CompressionLevel.Fastest).OpenAsync(cancellationToken))
+        {
+            await target.WriteAsync(content, cancellationToken);
+        }
+
+        entries.Add(new ArchiveEntryDto(name, content.Length, Convert.ToHexStringLower(SHA256.HashData(content))));
+    }
+
+    /// <summary>
+    /// Writes a document with its signatures and the protocol of their verification.
+    /// </summary>
+    /// <param name="zip">The package.</param>
+    /// <param name="entries">The entries written so far.</param>
+    /// <param name="id">The document.</param>
+    /// <param name="position">Its place in the inventory.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Its line of the inventory.</returns>
+    private async Task<ArchiveDocumentDto> WriteDocumentAsync(ZipArchive zip, List<ArchiveEntryDto> entries, Guid id, int position, CancellationToken cancellationToken)
+    {
+        var document = await db.Documents.AsNoTracking()
+            .Where(d => d.Id == id)
+            .Select(static d => new { d.RegistrationNumber, d.CreatedAt, d.Title, TypeName = d.DocumentType!.Name, d.DocumentType.IsBuiltIn, d.File })
+            .SingleAsync(cancellationToken);
+        var signatures = await db.DocumentSignatures.AsNoTracking()
+            .Where(s => s.DocumentId == id)
+            .OrderBy(static s => s.SignedAt)
+            .ThenBy(static s => s.Id)
+            .Select(static s => new { s.Format, s.File })
+            .ToListAsync(cancellationToken);
+        var annulled = await db.Set<AnnulledSignature>().AsNoTracking()
+            .Where(s => s.DocumentId == id)
+            .OrderBy(static s => s.AnnulledAt)
+            .ThenBy(static s => s.Id)
+            .Select(static s => new { s.Format, s.File, s.SignedFile })
+            .ToListAsync(cancellationToken);
+        var protocol = await verification.HandleAsync(new GetDocumentVerificationQuery(id), cancellationToken);
+        if (!protocol.IsSuccess)
+        {
+            throw new InvalidOperationException("The user no longer sees a document of the case.");
+        }
+
+        var folder = string.Create(CultureInfo.InvariantCulture, $"documents/{position:0000}_{SafeName(document.RegistrationNumber, "document")}");
+        var name = $"{folder}/{SafeName(document.File.FileName, "document")}";
+        await CopyAsync(zip, entries, name, document.File, cancellationToken);
+        for (var index = 0; index < signatures.Count; index++)
+        {
+            var signature = signatures[index];
+            var entry = SafeName(SignedFileName.For(document.File.FileName, signature.Format), "signature");
+            await CopyAsync(zip, entries, string.Create(CultureInfo.InvariantCulture, $"{folder}/signatures/{index + 1:00}_{entry}"), signature.File, cancellationToken);
+        }
+
+        for (var index = 0; index < annulled.Count; index++)
+        {
+            var signature = annulled[index];
+            var place = string.Create(CultureInfo.InvariantCulture, $"{folder}/annulled/{index + 1:00}");
+            await CopyAsync(zip, entries, $"{place}/signature_{SafeName(SignedFileName.For(signature.SignedFile.FileName, signature.Format), "signature")}", signature.File, cancellationToken);
+            await CopyAsync(zip, entries, $"{place}/document_{SafeName(signature.SignedFile.FileName, "document")}", signature.SignedFile, cancellationToken);
+        }
+
+        await WriteTextAsync(zip, entries, $"{folder}/verification.json", JsonSerializer.SerializeToUtf8Bytes(protocol.Value, Json), cancellationToken);
+        return new ArchiveDocumentDto(
+            position,
+            document.RegistrationNumber,
+            DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(document.CreatedAt, KyivTime.Zone).DateTime),
+            document.Title,
+            DocumentTypeNames.Display(document.TypeName, document.IsBuiltIn),
+            protocol.Value.MainDocumentNumber,
+            name,
+            document.File.Sha256,
+            [.. protocol.Value.Signatures.Select(static s => new ArchiveSignatureDto(s.UserName, s.ActedFor, s.SignedAt, s.Level, s.Check, s.SignedFileSha256))]);
+    }
+
+    /// <summary>
+    /// Copies a stored file and compares it with what was registered.
+    /// </summary>
+    /// <param name="zip">The package.</param>
+    /// <param name="entries">The entries written so far.</param>
+    /// <param name="name">The name of the entry.</param>
+    /// <param name="file">The file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when it is written.</returns>
+    /// <exception cref="InvalidDataException">The stored file is not the registered one.</exception>
+    private async Task CopyAsync(ZipArchive zip, List<ArchiveEntryDto> entries, string name, StoredFile file, CancellationToken cancellationToken)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        long size = 0;
+        var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        try
+        {
+            await using var source = await storage.OpenReadAsync(file.StorageKey, cancellationToken);
+            await using var target = await zip.CreateEntry(name, CompressionLevel.Fastest).OpenAsync(cancellationToken);
+            int read;
+            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                hash.AppendData(buffer, 0, read);
+                await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                size += read;
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+
+        var digest = Convert.ToHexStringLower(hash.GetHashAndReset());
+        if (!string.Equals(digest, file.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("A stored file of the case is not the registered one.");
+        }
+
+        entries.Add(new ArchiveEntryDto(name, size, digest));
+    }
+}

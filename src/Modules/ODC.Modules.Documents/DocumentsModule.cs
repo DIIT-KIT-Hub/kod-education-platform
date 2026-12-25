@@ -4,6 +4,9 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Acquaintance.Domain;
 using ODC.Modules.Documents.Acquaintance.Endpoints;
 using ODC.Modules.Documents.Acquaintance.Services;
+using ODC.Modules.Documents.CaseFiles.Domain;
+using ODC.Modules.Documents.CaseFiles.Endpoints;
+using ODC.Modules.Documents.CaseFiles.Services;
 using ODC.Modules.Documents.Composition.Endpoints;
 using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Contracts.Services;
@@ -78,7 +81,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate), typeof(RegistrationJournal), typeof(RegistrationJournalUnit), typeof(RegistrationJournalCounter), typeof(DocumentRegistration), typeof(DocumentImport), typeof(ImportedSignature), typeof(Resolution), typeof(ResolutionAssignee), typeof(ResolutionAnswer), typeof(ResolutionDueChange), typeof(ResolutionNotice), typeof(AcquaintanceRound), typeof(AcquaintanceSource), typeof(AcquaintanceEntry), typeof(AcquaintanceSignature), typeof(AcquaintanceNotice)],
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate), typeof(CaseFile), typeof(LegalHold), typeof(DestructionAct), typeof(DestructionActCase), typeof(DestroyedDocument), typeof(DestroyedDocumentLink), typeof(DestroyedFile), typeof(DocumentIntegrityCheck), typeof(RegistrationJournal), typeof(RegistrationJournalUnit), typeof(RegistrationJournalCounter), typeof(DocumentRegistration), typeof(DocumentImport), typeof(ImportedSignature), typeof(Resolution), typeof(ResolutionAssignee), typeof(ResolutionAnswer), typeof(ResolutionDueChange), typeof(ResolutionNotice), typeof(AcquaintanceRound), typeof(AcquaintanceSource), typeof(AcquaintanceEntry), typeof(AcquaintanceSignature), typeof(AcquaintanceNotice)],
         static builder =>
         {
             builder.Properties<CounterpartyKind>().HaveConversion<string>().HaveMaxLength(32);
@@ -109,6 +112,10 @@ public sealed class DocumentsModule : IModule
             builder.Properties<ResolutionState>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<ResolutionPart>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<ResolutionPartState>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<CaseFileState>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<CaseRetentionKind>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<DestructionActState>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<IntegrityFailure>().HaveConversion<string>().HaveMaxLength(32);
         })
     {
         AppendOnly = [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
@@ -244,6 +251,7 @@ public sealed class DocumentsModule : IModule
         services.AddDocumentImport();
         services.AddResolutions();
         services.AddRegistration();
+        services.AddCaseFiles();
     }
 
     /// <inheritdoc />
@@ -271,5 +279,6 @@ public sealed class DocumentsModule : IModule
         endpoints.MapDocumentImport();
         endpoints.MapResolutions();
         endpoints.MapRegistration();
+        endpoints.MapCaseFiles();
     }
 }

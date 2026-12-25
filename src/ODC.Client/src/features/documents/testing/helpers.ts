@@ -227,3 +227,25 @@ export function makeAwaitingRow(id: string, changes: Partial<Schemas["DocumentLi
         ...changes,
     };
 }
+
+/**
+ * An open case of the nomenclature the person keeps, as the search of a case shows it.
+ * @returns The case.
+ */
+export function makeCaseOption(): Schemas["CaseFileListItemDto"] {
+    return {
+        id: "case-7",
+        year: 2026,
+        index: "02-01",
+        title: "Листування з установами",
+        unitName: "Канцелярія",
+        retentionKind: "Years",
+        retentionYears: 5,
+        state: "Open",
+        documentCount: 1,
+        retainUntil: null,
+        isHeld: false,
+        isInAct: false,
+        canKeep: true,
+    };
+}
