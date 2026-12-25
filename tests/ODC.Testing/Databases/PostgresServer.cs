@@ -158,13 +158,17 @@ public sealed class PostgresServer : IAsyncLifetime
     public sealed class Lease : IAsyncDisposable
     {
         /// <summary>
-        /// Brings the document types back to the built-in ones as the model seeds them: unlike the other seeded tables, an
+        /// Brings the document types and the registration journals back to the built-in ones as the model seeds them: unlike the other seeded tables, an
         /// organization adds rows of its own there and changes the seeded ones, their order too (the orders are those of
         /// <c>BuiltInDocumentTypes.All</c>). The braces of the template are put in by the
         /// server, since EF Core reads those of a statement as its parameters.
         /// </summary>
         private const string BuiltInTypesOnly =
-            "DELETE FROM document_types WHERE NOT is_built_in;"
+            "UPDATE document_types SET numbered_at = 'OnCreation', journal_id = NULL WHERE numbered_at <> 'OnCreation' OR journal_id IS NOT NULL;"
+            + "DELETE FROM registration_journals WHERE NOT is_built_in;"
+            + "UPDATE registration_journals AS j SET is_active = TRUE, sort_order = v.sort_order, index_template = v.prefix || translate('(yyyy)/(n)', '()', chr(123) || chr(125)) "
+            + "FROM (VALUES ('IN', 10, 'ВХ-'), ('OUT', 20, 'ВИХ-'), ('INT', 30, 'ВН-')) AS v (code, sort_order, prefix) WHERE j.code = v.code::citext;"
+            + "DELETE FROM document_types WHERE NOT is_built_in;"
             + "UPDATE document_types SET description = NULL, is_active = TRUE, number_template = translate('(yyyy)/(n)', '()', chr(123) || chr(125)), has_own_numbers = FALSE, default_route_id = NULL, fields = '[]' "
             + "WHERE NOT is_active OR has_own_numbers OR description IS NOT NULL OR number_template <> translate('(yyyy)/(n)', '()', chr(123) || chr(125)) OR default_route_id IS NOT NULL OR fields <> '[]';"
             + "UPDATE document_types AS t SET sort_order = v.sort_order FROM (VALUES ('Order', 10), ('Directive', 20), ('Memo', 30), ('Application', 40), ('Report', 50), "

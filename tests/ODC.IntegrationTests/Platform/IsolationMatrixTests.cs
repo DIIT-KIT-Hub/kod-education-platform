@@ -41,8 +41,15 @@ using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Links.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Commands.ReorderAnnexes;
 using ODC.Modules.Documents.Documents.Reassignment.Commands.ReassignDocuments;
+using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
+using ODC.Modules.Documents.Registration.Commands.CreateRegistrationJournal;
+using ODC.Modules.Documents.Registration.Commands.RegisterDocument;
+using ODC.Modules.Documents.Registration.Commands.UpdateRegistrationJournal;
+using ODC.Modules.Documents.Registration.Domain;
+using ODC.Modules.Documents.Registration.Dtos;
+using ODC.Modules.Documents.Registration.Queries.ExportJournal;
 using ODC.Modules.Documents.SavedRoutes.Dtos;
 using ODC.Modules.Documents.SignerGroups.Dtos;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
@@ -944,6 +951,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("documents", "linkId") => fund.LinkId.ToString(),
             ("documents", "annexId") => fund.AnnexId.ToString(),
             ("document-types", "id") => fund.DocumentTypeId.ToString(),
+            ("registration-journals", "id") => fund.JournalId.ToString(),
             ("counterparties", "id") => fund.CounterpartyId.ToString(),
             ("document-templates", "id") => fund.TemplateId.ToString(),
             ("saved-routes", "id") => fund.SavedRouteId.ToString(),
@@ -1016,6 +1024,10 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("PUT", "/api/v1/documents/{id}/annexes/order") => Json(new AnnexOrderRequestDto([fund.AnnexId])),
             ("PUT", "/api/v1/documents/{id}/annexes/{annexId}") => Form([("Title", Taken), ("TypeId", BuiltInDocumentTypes.Order.ToString())], new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
             ("PUT", "/api/v1/document-types/{id}") => Json(new DocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null)),
+            ("PUT", "/api/v1/registration-journals/{id}") => Json(new UpdateRegistrationJournalRequestDto(Taken)),
+            ("POST", "/api/v1/registration-journals/{id}/exports") => Json(new JournalExportRequestDto(RegisterFormat.Csv)),
+            ("POST", "/api/v1/documents/{id}/registration") => Json(new RegisterDocumentRequestDto(BuiltInRegistrationJournals.Internal)),
+            ("PUT", "/api/v1/documents/{id}/registration") => Json(new RegistrationFactsRequestDto(Summary: Taken)),
             ("PUT", "/api/v1/document-templates/{id}") => Form([("Name", Taken), ("IsActive", "false")]),
             ("PUT", "/api/v1/counterparties/{id}") => Json(new CounterpartyRequestDto(CounterpartyKind.Individual, Taken, null, null, null, null, null)),
             ("PUT", "/api/v1/counterparties/{id}/status") => Json(new CounterpartyStatusRequestDto(false)),
@@ -1163,6 +1175,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var document = await DocumentRegistry.SubmitAsync(head, SecretDocument, SecretDocument, employeeId);
         var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto($"Маршрут фонду {Guid.NewGuid():N}", true, null, null, null, [SignedBy(employeeId)]));
         var documentType = await head.PostAsync<CreatedIdDto>("/api/v1/document-types", new DocumentTypeRequestDto($"F{Guid.NewGuid():N}"[..12], $"Вид фонду {Guid.NewGuid():N}", null, 500, true, null, false, null, null));
+        var journal = await head.PostAsync<CreatedIdDto>("/api/v1/registration-journals", new CreateRegistrationJournalRequestDto($"J{Guid.NewGuid():N}"[..12], $"Журнал фонду {Guid.NewGuid():N}", DocumentFlow.Incoming));
         using var templated = await head.SendFormAsync(HttpMethod.Post, "/api/v1/document-templates", [("Name", $"Шаблон фонду {Guid.NewGuid():N}"), ("TypeId", documentType.Id.ToString())], new UploadedFile("file", "template.docx", TestFiles.Docx("{{title}}"), "application/octet-stream"));
         var template = (await ApiClient.ReadAsync<CreatedIdDto>(templated)).Id;
         var counterparty = await head.PostAsync<CreatedIdDto>("/api/v1/counterparties", new CounterpartyRequestDto(CounterpartyKind.Individual, "Контрагент фонду", null, null, null, null, null));
@@ -1234,7 +1247,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             counterparty.Id,
             annex,
             signerGroup.Id,
-            template);
+            template,
+            journal.Id);
     }
 
     /// <summary>
@@ -1315,6 +1329,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="AnnexId">An annex of the fund's draft.</param>
     /// <param name="SignerGroupId">A group of the fund a step of a route may be addressed to.</param>
     /// <param name="TemplateId">A template of the fund's document type.</param>
+    /// <param name="JournalId">A registration journal of the fund's own.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1336,5 +1351,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid CounterpartyId,
         Guid AnnexId,
         Guid SignerGroupId,
-        Guid TemplateId);
+        Guid TemplateId,
+        Guid JournalId);
 }
