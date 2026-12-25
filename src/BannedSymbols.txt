@@ -8,3 +8,8 @@ M:ODC.Platform.Infrastructure.Persistence.Contexts.OrganizationDbContext.#ctor(M
 M:ODC.Platform.Infrastructure.Tenancy.Routing.OrganizationContext.Enter(ODC.Platform.Shared.Domain.Tenancy.Organization,ODC.Platform.Infrastructure.Tenancy.Routing.OrganizationAccess);Only the request pipeline (OrganizationMiddleware, OrganizationHubFilter) and the server's own scopes (OrganizationScopes) choose the organization of a unit of work
 P:ODC.Platform.Infrastructure.Files.StorageOptions.PrivateRoot;The private folder is reached only through the storages (IFileStorage, IMediaStorage): files are encrypted with the key of their owner
 M:ODC.Platform.Infrastructure.Files.StorageOptions.OrganizationFolder(System.String,System.Guid);The private folder is reached only through the storages (IFileStorage, IMediaStorage): files are encrypted with the key of their owner
+
+# The place of every background service (Hosting:Role; BackgroundWorkTests holds the table to the roles).
+
+M:Microsoft.Extensions.DependencyInjection.ServiceCollectionHostedServiceExtensions.AddHostedService``1(Microsoft.Extensions.DependencyInjection.IServiceCollection);A background service names its place: AddBackgroundWork<T>(WorkPlace.…) (ODC.Platform.Modules.BackgroundWork), or it would run twice once the cabinet is split into a web process and a worker
+M:Microsoft.Extensions.DependencyInjection.ServiceCollectionHostedServiceExtensions.AddHostedService``1(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.Func{System.IServiceProvider,``0});A background service names its place: AddBackgroundWork<T>(WorkPlace.…) (ODC.Platform.Modules.BackgroundWork), or it would run twice once the cabinet is split into a web process and a worker

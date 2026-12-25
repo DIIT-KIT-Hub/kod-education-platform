@@ -74,7 +74,7 @@ public sealed class OrganizationOptions
     /// another operation holds — an operator's backup of an hour, a restore, a deletion — in seconds (review R4-Y04 =
     /// R5-Y03). The start no longer waits for ever: an organization whose lock it did not get in time is left out with a
     /// warning, stays unavailable (503 <c>organization_unavailable</c>) and is prepared by the background work as soon as
-    /// the lock is free (<c>OrganizationCreationService</c>, every 30 s); <c>migrate</c> names it and exits 1.
+    /// the lock is free (<c>DeferredOrganizationsService</c>, every 30 s); <c>migrate</c> names it and exits 1.
     /// </summary>
     [Range(0, 3600)]
     public int StartLockWaitSeconds { get; set; } = 30;

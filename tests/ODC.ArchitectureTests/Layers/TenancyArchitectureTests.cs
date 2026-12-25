@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ODC.ArchitectureTests.Layers;
 
@@ -55,7 +56,7 @@ public sealed class TenancyArchitectureTests
         // ID of a member that exists (not only its name), and a new overload — another constructor of
         // OrganizationDbContext — must be listed too, or it would open what the entry closes.
         var src = Path.Combine(ServerAssemblies.RepositoryRoot(), "src");
-        var assemblies = ServerAssemblies.All.Append(typeof(Npgsql.NpgsqlConnection).Assembly).ToList();
+        var assemblies = ServerAssemblies.All.Append(typeof(Npgsql.NpgsqlConnection).Assembly).Append(typeof(ServiceCollectionHostedServiceExtensions).Assembly).ToList();
         var entries = Lists
             .SelectMany(list => File.ReadAllLines(Path.Combine(src, list.File)))
             .Where(static line => line.Length > 1 && line[1] == ':')

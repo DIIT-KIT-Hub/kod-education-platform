@@ -79,13 +79,17 @@ public sealed class IntegrationsModule : IModule
     private static void AddApiKeys(IServiceCollection services)
     {
         services.AddOptions<ApiKeyOptions>().BindConfiguration(ApiKeyOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
-        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyDefaults.AuthenticationScheme, static _ => { });
+        if (services.FindProcessRole().ServesRequests)
+        {
+            services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyDefaults.AuthenticationScheme, static _ => { });
+        }
+
         services.AddSingleton<ApiKeyLimits>();
         services.AddScoped<ApiKeyEnding>();
         services.AddScoped<ICredentialCopies, ApiKeyCopies>();
         services.AddScoped<ApiKeyLists>();
         services.AddScoped<ApiKeyAdministration>();
-        services.AddHostedService<ApiKeyRetentionService>();
+        services.AddBackgroundWork<ApiKeyRetentionService>(WorkPlace.Worker);
     }
 
     /// <summary>
@@ -115,6 +119,6 @@ public sealed class IntegrationsModule : IModule
         services.AddSingleton<WebhookSchedule>();
         services.AddScoped<WebhookService>();
         services.AddSingleton<WebhookSender>();
-        services.AddHostedService<WebhookDeliveryService>();
+        services.AddBackgroundWork<WebhookDeliveryService>(WorkPlace.Worker);
     }
 }

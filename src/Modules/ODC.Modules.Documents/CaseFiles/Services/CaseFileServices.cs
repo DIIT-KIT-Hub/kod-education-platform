@@ -25,13 +25,18 @@ internal static class CaseFileServices
         services.AddOptions<CaseFileOptions>().BindConfiguration(CaseFileOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<DestructionSignal>();
         services.AddScoped<DocumentDestruction>();
-        services.AddHostedService<DestructionService>();
+        services.AddBackgroundWork<DestructionService>(WorkPlace.Worker);
 
         services.AddOptions<LongTermOptions>().BindConfiguration(LongTermOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<DocumentIntegrity>();
         services.AddSingleton<IntegrityAlerts>();
-        services.AddHostedService<CaseFileIntegrityService>();
-        services.AddHealthChecks().AddCheck<IntegrityHealthCheck>("documents-integrity", tags: [HealthCheckTags.Ready]);
+        services.AddBackgroundWork<CaseFileIntegrityService>(WorkPlace.Worker);
+
+        // The alerts are in the memory of the process that checks the files, so only its readiness tells them.
+        if (services.FindProcessRole().RunsBackgroundWork)
+        {
+            services.AddHealthChecks().AddCheck<IntegrityHealthCheck>("documents-integrity", tags: [HealthCheckTags.Ready]);
+        }
 
         services.AddOptions<CaseFileRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<CaseFileRateLimitOptions>>(static (options, settings) =>

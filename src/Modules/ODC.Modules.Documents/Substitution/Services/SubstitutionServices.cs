@@ -7,6 +7,7 @@ using ODC.Modules.Documents.PublicApi;
 using ODC.Modules.Documents.SignerGroups.Services;
 using ODC.Modules.Documents.Substitution.Options;
 using ODC.Platform.Infrastructure.Tenancy.Members;
+using ODC.Platform.Modules;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Substitution.Services;
@@ -32,7 +33,7 @@ internal static class SubstitutionServices
 
         services.AddOptions<SubstitutionOptions>().BindConfiguration(SubstitutionOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<RouteUpkeep>();
-        services.AddHostedService<RouteUpkeepService>();
+        services.AddBackgroundWork<RouteUpkeepService>(WorkPlace.Worker);
 
         services.AddOptions<SubstitutionRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<SubstitutionRateLimitOptions>>(static (options, settings) =>

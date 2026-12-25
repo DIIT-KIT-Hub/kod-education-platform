@@ -31,6 +31,7 @@ using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Infrastructure.Text;
 using ODC.Platform.Messaging;
+using ODC.Platform.Modules;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
@@ -94,7 +95,7 @@ public static class DependencyInjection
             services.AddSingleton<AccessCache>();
             services.AddSingleton<MemberRepairs>();
             services.AddSingleton<MemberCopies>();
-            services.AddHostedService<MemberRepairService>();
+            services.AddBackgroundWork<MemberRepairService>(WorkPlace.Every);
             services.AddSingleton<IAccountPermissions, AccountPermissions>();
             services.AddSingleton<PlatformAdministrators>();
             services.AddSingleton<AdministratorGrants>();
@@ -113,7 +114,9 @@ public static class DependencyInjection
             services.AddScoped<IOrganizationProvisioning>(static provider => provider.GetRequiredService<OrganizationProvisioning>());
             services.AddSingleton<OrganizationCreationQueue>();
             services.AddSingleton<OrganizationCreationService>();
-            services.AddHostedService(static provider => provider.GetRequiredService<OrganizationCreationService>());
+            services.AddBackgroundWork<OrganizationCreationService>(WorkPlace.Worker);
+            services.AddSingleton<DeferredOrganizationsService>();
+            services.AddBackgroundWork<DeferredOrganizationsService>(WorkPlace.Every);
 
             // Backups: by the schedule, on request and by the operator's command, all recorded.
             services.Configure<BackupOptions>(configuration.GetSection(BackupOptions.SectionName));
@@ -122,7 +125,7 @@ public static class DependencyInjection
             services.AddSingleton<BackupPruning>();
             services.AddSingleton<BackupQueue>();
             services.AddScoped<BackupStatusReader>();
-            services.AddHostedService<BackupService>();
+            services.AddBackgroundWork<BackupService>(WorkPlace.Worker);
 
             // The cabinet's own metrics and the database commands of a request (its log line, OpenTelemetry).
             services.AddMetrics();
@@ -142,7 +145,7 @@ public static class DependencyInjection
             services.AddScoped<AuditChainInterceptor>();
             services.Configure<AuditChainOptions>(configuration.GetSection(AuditChainOptions.SectionName));
             services.AddSingleton<AuditTrails>();
-            services.AddHostedService<AuditCheckpointService>();
+            services.AddBackgroundWork<AuditCheckpointService>(WorkPlace.Worker);
             services.AddScoped<OutboxLedger>();
             services.AddScoped<OutboxInterceptor>();
             services.AddScoped<OutboxDelivery>();
@@ -151,7 +154,7 @@ public static class DependencyInjection
             services.AddSingleton<OutboxStatus>();
             services.AddSingleton<OutboxSchedule>();
             services.AddSingleton<OutboxAdministration>();
-            services.AddHostedService<OutboxDispatcher>();
+            services.AddBackgroundWork<OutboxDispatcher>(WorkPlace.Worker);
             services.AddScoped(static provider =>
             {
                 var copies = provider.GetRequiredService<MemberCopies>();
@@ -233,14 +236,14 @@ public static class DependencyInjection
                 provider.GetRequiredService<ICurrentUser>(),
                 provider.GetRequiredService<ImageFairness>()));
             services.AddSingleton<IMediaStorage, LocalMediaStorage>();
-            services.AddHostedService<MediaCleanupService>();
+            services.AddBackgroundWork<MediaCleanupService>(WorkPlace.Worker);
             services.AddSingleton<EmailQueue>();
             services.AddScoped<EmailWakeInterceptor>();
             services.AddScoped<IEmailOutbox, EmailOutbox>();
             services.AddSingleton<EmailAdministration>();
             services.AddSingleton<IDomainRecords, DnsDomainRecords>();
             services.AddSingleton<SenderDomain>();
-            services.AddHostedService<SmtpEmailSender>();
+            services.AddBackgroundWork<SmtpEmailSender>(WorkPlace.Worker);
 
             return services;
         }
@@ -305,9 +308,20 @@ public static class DependencyInjection
             services.AddSingleton<IConfigureOptions<IdentityPasskeyOptions>, PasskeySettings>();
             services.AddScoped<AccountLockout>();
             services.AddScoped<AccountSaves>();
-            services.AddSingleton<JwtSigningKey>();
+
+            // Only a process that answers requests holds the key of the tokens: another one neither reads nor makes it, and
+            // whatever asked for it there would be a mistake. The factory keeps the classes of the sign-in resolvable.
+            if (services.FindProcessRole().ServesRequests)
+            {
+                services.AddSingleton<JwtSigningKey>();
+            }
+            else
+            {
+                services.AddSingleton<JwtSigningKey>(static _ => throw new InvalidOperationException("This process answers no requests (Hosting:Role=Worker): it holds no signing key of the tokens."));
+            }
+
             services.AddSingleton<JwtTokenService>();
-            services.AddHostedService<JwtKeyMonitor>();
+            services.AddBackgroundWork<JwtKeyMonitor>(WorkPlace.Web);
             services.AddSingleton<SignInStandings>();
             services.AddSingleton<RefreshTokenStore>();
             services.AddSingleton<TokenCookies>();
@@ -316,9 +330,9 @@ public static class DependencyInjection
             services.AddScoped<SignInRenewal>();
             services.AddScoped<IStepUp, StepUp>();
             services.AddSingleton<TwoFactorRedemptions>();
-            services.AddHostedService<RefreshTokenCleanupService>();
+            services.AddBackgroundWork<RefreshTokenCleanupService>(WorkPlace.Worker);
             services.AddSingleton<SignInGuardStore>();
-            services.AddHostedService<SignInGuardCleanupService>();
+            services.AddBackgroundWork<SignInGuardCleanupService>(WorkPlace.Worker);
             services.AddScoped<AccountAddresses>();
         }
 

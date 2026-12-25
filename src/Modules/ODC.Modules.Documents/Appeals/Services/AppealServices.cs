@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Appeals.Options;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.PublicApi;
+using ODC.Platform.Modules;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Appeals.Services;
@@ -29,7 +30,7 @@ internal static class AppealServices
         services.AddScoped<AppealReminders>();
         services.AddScoped<AppealRetention>();
         services.AddScoped<IAppealFacts, AppealFacts>();
-        services.AddHostedService<AppealRetentionService>();
+        services.AddBackgroundWork<AppealRetentionService>(WorkPlace.Worker);
 
         services.AddOptions<AppealOptions>().BindConfiguration(AppealOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<AppealRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();

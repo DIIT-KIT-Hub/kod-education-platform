@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Search.Domain;
 using ODC.Modules.Documents.Documents.Search.Options;
 using ODC.Modules.Documents.Signing.Services;
+using ODC.Platform.Modules;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Documents.Search.Services;
@@ -30,7 +31,7 @@ internal static class SearchServices
         services.AddScoped<DocumentTextSearch>();
         services.AddScoped<ManagedTexts>();
         services.AddScoped<DocumentIndexer>();
-        services.AddHostedService<DocumentIndexingService>();
+        services.AddBackgroundWork<DocumentIndexingService>(WorkPlace.Worker);
 
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
         {

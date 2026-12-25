@@ -815,11 +815,11 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
             Assert.Equal("organization_unavailable", await ApiClient.ProblemCodeAsync(unavailable));
 
             // Still held: the background work's round leaves it waiting.
-            await app.Services.GetRequiredService<OrganizationCreationService>().PrepareDeferredAsync(TestContext.Current.CancellationToken);
+            await app.Services.GetRequiredService<DeferredOrganizationsService>().PrepareDeferredAsync(TestContext.Current.CancellationToken);
             Assert.Contains(id, schema.GetDeferredOrganizations());
         }
 
-        await app.Services.GetRequiredService<OrganizationCreationService>().PrepareDeferredAsync(TestContext.Current.CancellationToken);
+        await app.Services.GetRequiredService<DeferredOrganizationsService>().PrepareDeferredAsync(TestContext.Current.CancellationToken);
         Assert.DoesNotContain(id, schema.GetDeferredOrganizations());
         Assert.Contains(code, (await admin.GetAsync<JsonElement>($"/o/{code}/api/v1/organization-units")).GetRawText(), StringComparison.Ordinal);
     }
