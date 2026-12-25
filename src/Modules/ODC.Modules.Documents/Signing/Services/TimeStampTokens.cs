@@ -129,33 +129,40 @@ internal static class TimeStampTokens
     public static TimeStamp? Verify(byte[] token, byte[]? covered)
     {
         ArgumentNullException.ThrowIfNull(token);
+        return Read(token, (oid, imprint) => covered is null || CryptographicOperations.FixedTimeEquals(ImprintOf(oid, covered), imprint.Span));
+    }
+
+    /// <summary>
+    /// Verifies a token like <see cref="Verify"/>, of a digest computed by the caller (the root of a hash tree).
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <param name="digestOid">The identifier of the digest's algorithm.</param>
+    /// <param name="digest">The digest it must stamp.</param>
+    /// <returns>The time-stamp, or <see langword="null"/> when the token is no valid one of that digest.</returns>
+    public static TimeStamp? VerifyImprint(byte[] token, string digestOid, byte[] digest)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        ArgumentNullException.ThrowIfNull(digest);
+        return Read(token, (oid, imprint) => string.Equals(oid, digestOid, StringComparison.Ordinal) && CryptographicOperations.FixedTimeEquals(digest, imprint.Span));
+    }
+
+    /// <summary>
+    /// The nonce a token repeats from its request, read without verifying anything.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <returns>The nonce, or <see langword="null"/> when there is none or it is no token.</returns>
+    public static ReadOnlyMemory<byte>? NonceOf(byte[] token)
+    {
         try
         {
             var cms = new SignedCms();
             cms.Decode(token);
-            if (cms.ContentInfo.ContentType.Value != TstInfoOid || cms.SignerInfos.Count != 1
-                || !Rfc3161TimestampTokenInfo.TryDecode(cms.ContentInfo.Content, out var info, out _))
-            {
-                return null;
-            }
-
-            var signer = cms.SignerInfos[0];
-            if (signer.Certificate is not { } authority
-                || info.Timestamp < new DateTimeOffset(authority.NotBefore) || info.Timestamp > new DateTimeOffset(authority.NotAfter)
-                || !SignatureAlgorithms.IsSha2(signer.DigestAlgorithm.Value) || !SignatureAlgorithms.IsSha2(info.HashAlgorithmId.Value)
-                || !SignatureAlgorithms.IsKey(authority)
-                || !CmsSignedAttributes.NameAuthority(signer, authority)
-                || (covered is not null && !CryptographicOperations.FixedTimeEquals(ImprintOf(info.HashAlgorithmId.Value, covered), info.GetMessageHash().Span)))
-            {
-                return null;
-            }
-
-            signer.CheckSignature(verifySignatureOnly: true);
-            return new TimeStamp(info.Timestamp, authority, cms.Certificates);
+            return cms.ContentInfo.ContentType.Value == TstInfoOid && Rfc3161TimestampTokenInfo.TryDecode(cms.ContentInfo.Content, out var info, out _)
+                ? info.GetNonce()
+                : null;
         }
         catch (CryptographicException)
         {
-            // No token, a signature that does not match, or an algorithm .NET does not know.
             return null;
         }
     }
@@ -179,6 +186,45 @@ internal static class TimeStampTokens
     /// <param name="listed">Whether the trust list holds that very certificate.</param>
     /// <returns>Whether it may.</returns>
     public static bool MayStamp(X509Certificate2 authority, bool listed) => UsagesOf(authority) is { } usages && IsTimeStamping(usages) && (listed || usages.Critical);
+
+    /// <summary>
+    /// Verifies a token of whatever its imprint is asked to be.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <param name="isExpected">Whether an imprint, with the identifier of its digest, is the one asked for.</param>
+    /// <returns>The time-stamp, or <see langword="null"/> when the token is not valid.</returns>
+    private static TimeStamp? Read(byte[] token, Func<string?, ReadOnlyMemory<byte>, bool> isExpected)
+    {
+        try
+        {
+            var cms = new SignedCms();
+            cms.Decode(token);
+            if (cms.ContentInfo.ContentType.Value != TstInfoOid || cms.SignerInfos.Count != 1
+                || !Rfc3161TimestampTokenInfo.TryDecode(cms.ContentInfo.Content, out var info, out _))
+            {
+                return null;
+            }
+
+            var signer = cms.SignerInfos[0];
+            if (signer.Certificate is not { } authority
+                || info.Timestamp < new DateTimeOffset(authority.NotBefore) || info.Timestamp > new DateTimeOffset(authority.NotAfter)
+                || !SignatureAlgorithms.IsSha2(signer.DigestAlgorithm.Value) || !SignatureAlgorithms.IsSha2(info.HashAlgorithmId.Value)
+                || !SignatureAlgorithms.IsKey(authority)
+                || !CmsSignedAttributes.NameAuthority(signer, authority)
+                || !isExpected(info.HashAlgorithmId.Value, info.GetMessageHash()))
+            {
+                return null;
+            }
+
+            signer.CheckSignature(verifySignatureOnly: true);
+            return new TimeStamp(info.Timestamp, authority, cms.Certificates);
+        }
+        catch (CryptographicException)
+        {
+            // No token, a signature that does not match, or an algorithm .NET does not know.
+            return null;
+        }
+    }
 
     /// <summary>
     /// The extended key usages of a certificate.

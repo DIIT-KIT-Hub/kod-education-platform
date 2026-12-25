@@ -10,7 +10,10 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Dtos;
 using ODC.Modules.Documents.CaseFiles.Persistence;
+using ODC.Modules.Documents.CaseFiles.Preservation.Persistence;
+using ODC.Modules.Documents.CaseFiles.Preservation.Services;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Import.Persistence;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Documents.Register.Services;
@@ -27,7 +30,7 @@ namespace ODC.Modules.Documents.CaseFiles.Services;
 
 /// <summary>
 /// Writes the archive package of a case (scoped): a ZIP with every document, its signatures as the cabinet keeps them and the
-/// protocol of their verification, the inventory and a manifest with the digest of every entry. It is written straight into
+/// protocol of their verification, the evidence record of a stamped case, the inventory and a manifest with the digest of every entry. It is written straight into
 /// the answer, a file at a time, so a case of any size takes the memory of one buffer. A file that is not the registered one
 /// ends the answer before the package is whole: a broken package never opens.
 /// </summary>
@@ -115,6 +118,14 @@ internal sealed class CaseArchive(
             caseFile.RetainUntil);
         await WriteTextAsync(zip, entries, "inventory.csv", InventoryOf(documents), cancellationToken);
         await WriteTextAsync(zip, entries, "inventory.json", JsonSerializer.SerializeToUtf8Bytes(new ArchiveInventoryDto(described, documents), Json), cancellationToken);
+
+        var evidence = await db.CaseEvidence.AsNoTracking().FirstOrDefaultAsync(e => e.CaseFileId == caseFileId, cancellationToken);
+        if (evidence is { Record: { } record, Inventory: { } covered })
+        {
+            await WriteTextAsync(zip, entries, "evidence/record.ers", record, cancellationToken);
+            await WriteTextAsync(zip, entries, "evidence/objects.json", covered, cancellationToken);
+            await WriteTextAsync(zip, entries, "evidence/README.txt", EvidenceReadme.Write(), cancellationToken);
+        }
 
         // The manifest comes last and names everything before it.
         var manifest = new ArchiveManifestDto(FormatVersion, time.GetUtcNow(), described, documents.Count, [.. entries]);
@@ -240,6 +251,7 @@ internal sealed class CaseArchive(
             .ThenBy(static s => s.Id)
             .Select(static s => new { s.Format, s.File, s.SignedFile })
             .ToListAsync(cancellationToken);
+        var received = await db.DocumentImports.AsNoTracking().Where(i => i.DocumentId == id).Select(static i => i.Container).FirstOrDefaultAsync(cancellationToken);
         var protocol = await verification.HandleAsync(new GetDocumentVerificationQuery(id), cancellationToken);
         if (!protocol.IsSuccess)
         {
@@ -262,6 +274,12 @@ internal sealed class CaseArchive(
             var place = string.Create(CultureInfo.InvariantCulture, $"{folder}/annulled/{index + 1:00}");
             await CopyAsync(zip, entries, $"{place}/signature_{SafeName(SignedFileName.For(signature.SignedFile.FileName, signature.Format), "signature")}", signature.File, cancellationToken);
             await CopyAsync(zip, entries, $"{place}/document_{SafeName(signature.SignedFile.FileName, "document")}", signature.SignedFile, cancellationToken);
+        }
+
+        // The file an imported document was received in holds its signatures, and the evidence record covers it.
+        if (received is not null && !string.Equals(received.StorageKey, document.File.StorageKey, StringComparison.Ordinal))
+        {
+            await CopyAsync(zip, entries, $"{folder}/received/{SafeName(received.FileName, "received")}", received, cancellationToken);
         }
 
         await WriteTextAsync(zip, entries, $"{folder}/verification.json", JsonSerializer.SerializeToUtf8Bytes(protocol.Value, Json), cancellationToken);
