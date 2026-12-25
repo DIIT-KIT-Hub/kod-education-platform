@@ -269,17 +269,20 @@ public sealed partial class Document : AuditableEntity
 
     /// <summary>
     /// Gets a value indicating whether the document may be deleted: nobody has signed any version of it, its route
-    /// did not end with an approval and no journal holds it. A draft whose signatures were annulled keeps them as evidence, so it is archived
+    /// did not end with an approval, no journal holds it and it annuls nothing. A draft whose signatures were annulled keeps them as evidence, so it is archived
     /// instead (review M7).
     /// </summary>
-    public bool CanBeDeleted => !IsImported && _signatures.Count == 0 && _annulled.Count == 0 && !IsRegistered && Status is not (DocumentStatus.Approved or DocumentStatus.Archived);
+    public bool CanBeDeleted => !IsImported && _signatures.Count == 0 && _annulled.Count == 0 && !IsRegistered && !IsAnnulmentAct
+        && Status is not (DocumentStatus.Approved or DocumentStatus.Archived or DocumentStatus.Annulled);
 
     /// <summary>
-    /// Gets a value indicating whether the document may be archived: signed, approved, rejected, or a draft that keeps annulled
-    /// signatures or stands in a journal (it can no longer be deleted).
+    /// Gets a value indicating whether the document may be archived: signed, approved, rejected, annulled, or a draft that keeps
+    /// annulled signatures or stands in a journal (it can no longer be deleted). One whose parties are deciding on its annulment
+    /// waits for them, and an act of annulment goes to the archive only with the document it is about, while that one exists.
     /// </summary>
-    public bool CanBeArchived => Status is DocumentStatus.Signed or DocumentStatus.Approved or DocumentStatus.Rejected
-        || (Status == DocumentStatus.Draft && (_annulled.Count > 0 || IsRegistered));
+    public bool CanBeArchived => !IsBeingAnnulled && AnnulsDocumentId is null
+        && (Status is DocumentStatus.Signed or DocumentStatus.Approved or DocumentStatus.Rejected or DocumentStatus.Annulled
+            || (Status == DocumentStatus.Draft && (_annulled.Count > 0 || IsRegistered)));
 
     /// <summary>
     /// Gets the signer who holds the turn to add the next signature (see <see cref="BeginSigning"/>), if any.
@@ -310,15 +313,15 @@ public sealed partial class Document : AuditableEntity
 
     /// <summary>
     /// Gets a value indicating whether the author may change the document: a draft, or a rejected document that is being
-    /// corrected before it is sent again.
+    /// corrected before it is sent again. A refused act of annulment is not corrected: another one is made.
     /// </summary>
-    public bool IsEditable => Status is DocumentStatus.Draft or DocumentStatus.Rejected;
+    public bool IsEditable => Status == DocumentStatus.Draft || (Status == DocumentStatus.Rejected && !IsAnnulmentAct);
 
     /// <summary>
     /// Gets a value indicating whether the document is with its participants now: on its route or at the end of it.
     /// Everyone on its route sees it then, whatever their stage; a route being written or corrected opens the document to nobody new.
     /// </summary>
-    public bool IsSent => Status is DocumentStatus.InSigning or DocumentStatus.Signed or DocumentStatus.Approved;
+    public bool IsSent => Status is DocumentStatus.InSigning or DocumentStatus.Signed or DocumentStatus.Approved or DocumentStatus.Annulled;
 
     /// <summary>
     /// Gets the stage of the route the document is on: the first one that still waits for somebody.
@@ -440,8 +443,11 @@ public sealed partial class Document : AuditableEntity
         ArgumentNullException.ThrowIfNull(stages);
         EnsureEditable();
         var steps = RouteRules.Lay(stages);
+        var conditional = StageConditions.Of(stages);
         EnsureNoneInvitedToPackage(steps);
-        return ChangeRoute(steps, _ => moment, moment);
+        var removed = ChangeRoute(steps, _ => moment, moment);
+        SetConditionalStages(conditional);
+        return removed;
     }
 
     /// <summary>
@@ -546,6 +552,7 @@ public sealed partial class Document : AuditableEntity
             throw new DomainException(AwaitsFileMessage());
         }
 
+        EnsureConditionsDecided();
         KeepRefusals();
         ForgetAddressees();
         foreach (var signer in _signers)
@@ -574,20 +581,26 @@ public sealed partial class Document : AuditableEntity
 
     /// <summary>
     /// Returns a document from its route back to the draft state (only before anyone signed it, and not while a signer
-    /// holds the signing turn). The approvals and acknowledgements made so far go: the next sending asks for them again.
+    /// holds the signing turn); an act of annulment ends instead, signed by some already or not. The approvals and acknowledgements made so far go: the next sending asks for them again.
     /// </summary>
     /// <param name="userId">Who withdraws it.</param>
     /// <param name="moment">The current moment.</param>
     public void Withdraw(Guid userId, DateTimeOffset moment)
     {
         EnsureStatus(DocumentStatus.InSigning, Texts.T("Відкликати можна лише документ на підписанні."));
-        if (_signatures.Count > 0)
+        if (_signatures.Count > 0 && !IsAnnulmentAct)
         {
             throw new DomainException(Texts.T("Документ уже має підписи, його не можна відкликати."));
         }
 
         EnsureNobodyElseSigns(userId, moment);
         ClearSigningTurn();
+        if (IsAnnulmentAct)
+        {
+            WithdrawAct(moment);
+            return;
+        }
+
         var previous = _signers.ConvertAll(static s => s.UserId);
         ForgetAddressees();
         Withhold(previous);
@@ -939,6 +952,16 @@ public sealed partial class Document : AuditableEntity
     /// </summary>
     public void Archive()
     {
+        if (AnnulsDocumentId is not null)
+        {
+            throw new DomainException(Texts.T("Акт про анулювання архівують лише разом із документом, якого він стосується."));
+        }
+
+        if (IsBeingAnnulled)
+        {
+            throw new DomainException(Texts.T("Триває анулювання документа. Архівувати його можна буде, коли сторони ухвалять рішення."));
+        }
+
         if (!CanBeArchived)
         {
             throw new DomainException(Texts.T("Архівувати можна лише підписаний, погоджений або відхилений документ."));
@@ -1005,6 +1028,16 @@ public sealed partial class Document : AuditableEntity
     /// </summary>
     public void EnsureCanBeDeleted()
     {
+        if (IsAnnulmentAct)
+        {
+            throw new DomainException(Texts.T("Акт про анулювання не можна видалити."));
+        }
+
+        if (Status == DocumentStatus.Annulled)
+        {
+            throw new DomainException(Texts.T("Анульований документ не можна видалити — його можна лише архівувати."));
+        }
+
         if (Status == DocumentStatus.Approved)
         {
             throw new DomainException(Texts.T("Погоджений документ не можна видалити — його можна лише архівувати."));

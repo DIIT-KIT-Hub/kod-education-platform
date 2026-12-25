@@ -48,6 +48,10 @@ internal static class NotificationCategories
         [NotificationKind.ContractExpiring] = NotificationCategory.DocumentsAction,
         [NotificationKind.ContractNoticeDeadline] = NotificationCategory.DocumentsAction,
         [NotificationKind.ContractExpired] = NotificationCategory.DocumentsAction,
+        [NotificationKind.DocumentAnnulled] = NotificationCategory.DocumentsProgress,
+        [NotificationKind.AppealAssigned] = NotificationCategory.DocumentsAction,
+        [NotificationKind.AppealDueSoon] = NotificationCategory.DocumentsAction,
+        [NotificationKind.AppealOverdue] = NotificationCategory.DocumentsAction,
     };
 
     /// <summary>

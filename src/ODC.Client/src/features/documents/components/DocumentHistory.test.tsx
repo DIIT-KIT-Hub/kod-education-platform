@@ -45,6 +45,23 @@ describe("DocumentHistory", () => {
         expect(screen.getByRole("heading", { name: "Історія" })).toBeInTheDocument();
     });
 
+    it("names the steps of an annulment", async () => {
+        mockApi("get", "/api/v1/documents/{id}/history", {
+            events: [
+                makeEvent({ type: "Annulled", actor: null }),
+                makeEvent({ type: "AnnulmentStarted" }),
+                makeEvent({ type: "AnnulmentDeclined", actor: null }),
+            ],
+            isWhole: true,
+            isTruncated: false,
+        });
+        renderPage(<DocumentHistory documentId="doc-1" />);
+
+        expect(await screen.findByText("Документ анульовано за згодою сторін")).toBeInTheDocument();
+        expect(screen.getByText("Розпочато анулювання за згодою сторін")).toBeInTheDocument();
+        expect(screen.getByText("Анулювання не відбулося")).toBeInTheDocument();
+    });
+
     it("tells the new deadline and why it was changed", async () => {
         mockApi("get", "/api/v1/documents/{id}/history", {
             events: [makeEvent({ type: "DeadlineMoved", dueAt: "2027-01-12T21:59:59Z", note: "Підписант у відпустці" })],
@@ -56,6 +73,22 @@ describe("DocumentHistory", () => {
         expect(await screen.findByText("Строк змінено")).toBeInTheDocument();
         expect(screen.getByText("Новий строк: до 12.01.2027")).toBeInTheDocument();
         expect(screen.getByText("Причина: Підписант у відпустці")).toBeInTheDocument();
+    });
+
+    it("tells the skipped stages of one sending apart, each with its reason", async () => {
+        mockApi("get", "/api/v1/documents/{id}/history", {
+            events: [
+                makeEvent({ type: "StageSkipped", signaturesCount: 2, note: "Сума 80 000 ≤ 100 000" }),
+                makeEvent({ type: "StageSkipped", signaturesCount: 3, note: "Терміново: Ні" }),
+            ],
+            isWhole: true,
+            isTruncated: false,
+        });
+        renderPage(<DocumentHistory documentId="doc-1" />);
+
+        expect(await screen.findByText("Етап пропущено: 2")).toBeInTheDocument();
+        expect(screen.getByText("Причина: Сума 80 000 ≤ 100 000")).toBeInTheDocument();
+        expect(screen.getByText("Етап пропущено: 3")).toBeInTheDocument();
     });
 
     it("tells who acted for whom and who replaced whom", async () => {

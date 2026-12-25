@@ -96,9 +96,32 @@ public sealed class SavedRoute : AuditableEntity
     public bool SignatureInternational { get; private set; }
 
     /// <summary>
+    /// Gets the type of the documents a shared route is written for, or <see langword="null"/> for any: the conditions of its stages may
+    /// then ask of the type's own fields.
+    /// </summary>
+    public Guid? ForTypeId { get; private set; }
+
+    /// <summary>
+    /// Gets the stages that have conditions (only of a shared route).
+    /// </summary>
+    public IReadOnlyList<ConditionalStage> ConditionalStages { get; private set; } = [];
+
+    /// <summary>
     /// Gets the people of the route (<see cref="SavedRouteSigner.Order"/> and <see cref="SavedRouteSigner.Stage"/> say when they act).
     /// </summary>
     public IReadOnlyCollection<SavedRouteSigner> Signers => _signers;
+
+    /// <summary>
+    /// What the keeper of a route hears whose condition asks of a field of no type.
+    /// </summary>
+    /// <returns>The message.</returns>
+    public static string NeedsTypeMessage() => Texts.T("Оберіть вид документа, для якого цей маршрут: умова етапу стосується поля цього виду.");
+
+    /// <summary>
+    /// What the owner of a personal route hears whose stage has a condition.
+    /// </summary>
+    /// <returns>The refusal.</returns>
+    public static string OnlySharedMessage() => Texts.T("Умови етапів має лише базовий маршрут організації. Приберіть умови або зробіть маршрут базовим.");
 
     /// <summary>
     /// Renames the route, or keeps its name.
@@ -123,8 +146,15 @@ public sealed class SavedRoute : AuditableEntity
     }
 
     /// <summary>
+    /// Says which documents the route is written for.
+    /// </summary>
+    /// <param name="typeId">The type, or <see langword="null"/> for any. A personal route has none.</param>
+    public void WriteFor(Guid? typeId) => ForTypeId = IsShared ? typeId : null;
+
+    /// <summary>
     /// Sets the stages with their people, by the rules of a document's route (<see cref="Document.SetRoute"/>) — but a
-    /// saved route always asks something of somebody.
+    /// saved route always asks something of somebody. Only a shared route has conditional stages; <see cref="WriteFor"/> is called
+    /// before.
     /// </summary>
     /// <param name="stages">The stages in order.</param>
     public void SetStages(IReadOnlyList<RouteStage> stages)
@@ -139,6 +169,22 @@ public sealed class SavedRoute : AuditableEntity
         if (steps.Exists(static s => s.Invitee is not null))
         {
             throw new DomainException(Texts.T("Зовнішніх підписантів не можна зберегти в маршруті: їх додають до кожного документа окремо."));
+        }
+
+        var conditional = StageConditions.Of(stages);
+        if (conditional.Count > 0 && !IsShared)
+        {
+            throw new DomainException(OnlySharedMessage());
+        }
+
+        if (ForTypeId is null && conditional.Any(static c => c.Conditions.Any(StageConditions.NeedsType)))
+        {
+            throw new DomainException(NeedsTypeMessage());
+        }
+
+        if (!ConditionalStages.SequenceEqual(conditional))
+        {
+            ConditionalStages = conditional;
         }
 
         if (_signers.OrderBy(static s => s.Order).Select(static s => new RouteStep(s.UserId, s.Role, s.Stage, s.Order, s.DaysLimit, s.Address)).SequenceEqual(steps))

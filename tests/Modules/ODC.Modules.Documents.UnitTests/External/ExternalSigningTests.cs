@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Annulment.Commands.StartAnnulment;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
@@ -97,6 +98,24 @@ public sealed class ExternalSigningTests(PostgresDatabase database) : DocumentCa
         Assert.Equal(ExternalDesk.UnavailableCode, (await Stranger().SendAsync(new GetExternalDocumentQuery())).Error?.Code);
         string[] trail = [AuditActions.ExternalInvited, AuditActions.ExternalIdentified, AuditActions.ExternalOpened, AuditActions.ExternalSigned];
         Assert.Equal(trail, World.Audit.Actions().Where(static a => a.StartsWith("documents.external-", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task An_invited_party_agrees_to_an_annulment_by_a_letter_of_its_own()
+    {
+        var id = await SendAsync();
+        await EnterAsync(LetterCode());
+        await ProveAsync();
+        await SignAsInvitedAsync();
+
+        var act = (await Member(World.AuthorA).SendAsync(new StartAnnulmentCommand(id, "Сторони домовилися інакше."))).Ok();
+        await SettleAsync(act);
+        await EnterAsync(LetterCode());
+        await ProveAsync();
+        await SignAsInvitedAsync();
+
+        Assert.Equal(DocumentStatus.Signed, (await Member(World.AuthorA).SendAsync(new GetDocumentQuery(act))).Ok().Status);
+        Assert.Equal(DocumentStatus.Annulled, (await Member(World.AuthorA).SendAsync(new GetDocumentQuery(id))).Ok().Status);
     }
 
     [Fact]

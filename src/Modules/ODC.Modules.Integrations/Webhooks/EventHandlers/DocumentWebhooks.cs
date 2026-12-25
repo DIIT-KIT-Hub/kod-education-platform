@@ -13,7 +13,7 @@ using ODC.Platform.Messaging;
 namespace ODC.Modules.Integrations.Webhooks.EventHandlers;
 
 /// <summary>
-/// Puts the events of a document's signing and its registration into the queue of every active webhook that asked for them. Nothing is sent here:
+/// Puts the events of a document's signing, its registration and its annulment into the queue of every active webhook that asked for them. Nothing is sent here:
 /// the sender does it later (<see cref="WebhookSender"/>). A second delivery of the same message adds nothing (the unique
 /// index of the webhook, the message and the event).
 /// </summary>
@@ -29,7 +29,7 @@ internal sealed class DocumentWebhooks(
     DeliveredMessage message,
     OrganizationContext organization,
     WebhookSchedule schedule,
-    TimeProvider time) : IDomainEventHandler<DocumentSigningProgressed>, IDomainEventHandler<DocumentRegistered>
+    TimeProvider time) : IDomainEventHandler<DocumentSigningProgressed>, IDomainEventHandler<DocumentRegistered>, IDomainEventHandler<DocumentAnnulled>
 {
     /// <inheritdoc />
     public Task HandleAsync(DocumentSigningProgressed domainEvent, CancellationToken cancellationToken)
@@ -43,6 +43,13 @@ internal sealed class DocumentWebhooks(
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
         return QueueAsync(domainEvent.DocumentId, domainEvent.RegistrarId, static (_, _) => [WebhookEvents.Registered], cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task HandleAsync(DocumentAnnulled domainEvent, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(domainEvent);
+        return QueueAsync(domainEvent.DocumentId, domainEvent.ActorId, static (_, _) => [WebhookEvents.Annulled], cancellationToken);
     }
 
     /// <summary>

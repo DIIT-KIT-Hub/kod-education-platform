@@ -89,6 +89,7 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
         submittedAt: "2026-11-02T08:00:00Z",
         completedAt: null,
         stages: [],
+        skippedStages: [],
         signatures: [],
         actions: {
             canEdit: false,
@@ -103,6 +104,7 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
             canDelete: false,
             canMoveDeadline: false,
             canSeal: false,
+            canAnnul: false,
         },
         combinedSignatureId: null,
         annulledSignatures: [],
@@ -111,6 +113,8 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
         annexCount: 0,
         mainDocument: null,
         actingFor: null,
+        annulment: null,
+        annuls: null,
         origin: "Created",
     };
 }

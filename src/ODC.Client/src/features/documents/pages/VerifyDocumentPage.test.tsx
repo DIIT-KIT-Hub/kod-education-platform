@@ -54,6 +54,7 @@ function makeVerified(overrides: Partial<Schemas["VerifiedDocumentDto"]> = {}): 
         mainDocumentNumber: null,
         isImported: false,
         importedSignatures: [],
+        annulledAt: null,
         ...overrides,
     };
 }
@@ -105,6 +106,17 @@ describe("VerifyDocumentPage", () => {
         expect(await screen.findByText("Документ не чинний")).toBeInTheDocument();
         expect(screen.getByText("Не перевірено")).toBeInTheDocument();
         expect(screen.getByText("Анульовано підписів після змін документа: 2")).toBeInTheDocument();
+    });
+
+    it("says that a document was annulled and since when", async () => {
+        mockApi("get", "/api/v1/verification/{code}", makeVerified({ state: "Annulled", annulledAt: "2026-11-20T10:00:00Z" }));
+        renderCode();
+
+        const alert = await screen.findByRole("alert");
+        expect(alert).toHaveTextContent("Документ анульовано за згодою сторін");
+        expect(screen.getByText("Анульовано")).toBeInTheDocument();
+        expect(screen.getByText("20.11.2026, 12:00")).toBeInTheDocument();
+        expect(screen.queryByText("Документ чинний: його підписали всі")).not.toBeInTheDocument();
     });
 
     it("recognizes the same file without sending it anywhere", async () => {

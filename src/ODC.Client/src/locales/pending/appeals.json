@@ -1,0 +1,1312 @@
+[
+    {
+        "uk": "Звернення громадян",
+        "en": "Citizens' appeals"
+    },
+    {
+        "uk": "Вилучити персональні дані?",
+        "en": "Erase the personal data?"
+    },
+    {
+        "uk": "Ім'я, контакти, зміст звернення та примітки буде стерто назавжди. Тема, строки й підсумок залишаться для звітів. Документи звернення не зміняться.",
+        "en": "The name, the contacts, the content of the appeal and the notes will be erased for good. The subject, the deadlines and the outcome stay for the reports. The documents of the appeal do not change."
+    },
+    {
+        "uk": "Вилучити персональні дані",
+        "en": "Erase personal data"
+    },
+    {
+        "uk": "Персональні дані вилучено",
+        "en": "Personal data erased"
+    },
+    {
+        "uk": "Призначити виконавця",
+        "en": "Assign"
+    },
+    {
+        "uk": "Змінити призначення",
+        "en": "Change the assignment"
+    },
+    {
+        "uk": "Продовжити строк",
+        "en": "Extend the deadline"
+    },
+    {
+        "uk": "Переслати за належністю",
+        "en": "Forward to the proper body"
+    },
+    {
+        "uk": "Повернути до роботи",
+        "en": "Reopen"
+    },
+    {
+        "uk": "Закрити звернення",
+        "en": "Close the appeal",
+        "context": "appeal"
+    },
+    {
+        "uk": "Документ-відповідь прибрано",
+        "en": "Answer document removed"
+    },
+    {
+        "uk": "Відповідь",
+        "en": "Answer"
+    },
+    {
+        "uk": "Обрати документ",
+        "en": "Choose the document"
+    },
+    {
+        "uk": "Створіть відповідь у розділі «Документи» та оберіть її тут. Після підписання строк буде виконано.",
+        "en": "Create the answer in “Documents” and choose it here. Once it is signed, the deadline is met."
+    },
+    {
+        "uk": "Документа-відповіді немає.",
+        "en": "There is no answer document."
+    },
+    {
+        "uk": "Прибрати документ зі звернення?",
+        "en": "Remove the document from the appeal?"
+    },
+    {
+        "uk": "Сам документ залишиться в кабінеті. Виконавець більше не бачитиме його через це звернення.",
+        "en": "The document itself stays in the cabinet. The assignee no longer sees it through this appeal."
+    },
+    {
+        "uk": "Документ прибрано зі звернення",
+        "en": "Document removed from the appeal"
+    },
+    {
+        "uk": "Документи звернення",
+        "en": "Documents of the appeal"
+    },
+    {
+        "uk": "Додати документ",
+        "en": "Add a document"
+    },
+    {
+        "uk": "Документів ще не додано.",
+        "en": "No documents added yet."
+    },
+    {
+        "uk": "Документ Вам недоступний",
+        "en": "You cannot open this document"
+    },
+    {
+        "uk": "Прибрати документ «{name}»",
+        "en": "Remove the document “{name}”"
+    },
+    {
+        "uk": "Вид звернення",
+        "en": "Kind of appeal"
+    },
+    {
+        "uk": "Тематика",
+        "en": "Topic"
+    },
+    {
+        "uk": "Хто переслав",
+        "en": "Forwarded by"
+    },
+    {
+        "uk": "Надійшло",
+        "en": "Received"
+    },
+    {
+        "uk": "Підрозділ реєстрації",
+        "en": "Registering unit"
+    },
+    {
+        "uk": "Відповідальний підрозділ",
+        "en": "Responsible unit"
+    },
+    {
+        "uk": "Строк розгляду",
+        "en": "Deadline"
+    },
+    {
+        "uk": "Заявника повідомлено про продовження",
+        "en": "Applicant told of the extension"
+    },
+    {
+        "uk": "Переслано",
+        "en": "Forwarded"
+    },
+    {
+        "uk": "Відповідь надано",
+        "en": "Answered"
+    },
+    {
+        "uk": "Дотримання строку",
+        "en": "Deadline met"
+    },
+    {
+        "uk": "Підсумок розгляду",
+        "en": "Outcome"
+    },
+    {
+        "uk": "Заявник",
+        "en": "Applicant"
+    },
+    {
+        "uk": "Дані заявника бачать лише ті, хто працює зі зверненням, і відповідальний підрозділ.",
+        "en": "Only those who work on the appeal and the responsible unit see the applicant's data."
+    },
+    {
+        "uk": "Соціальна категорія",
+        "en": "Social category"
+    },
+    {
+        "uk": "Дані вилучено",
+        "en": "Data erased"
+    },
+    {
+        "uk": "Зміст звернення",
+        "en": "Content of the appeal"
+    },
+    {
+        "uk": "Звернення громадянина",
+        "en": "Citizen's appeal"
+    },
+    {
+        "uk": "До звернень громадян",
+        "en": "To the citizens' appeals"
+    },
+    {
+        "uk": "Звернення не знайдено",
+        "en": "Appeal not found",
+        "context": "appeal"
+    },
+    {
+        "uk": "Історія звернення",
+        "en": "History of the appeal"
+    },
+    {
+        "uk": "Спочатку найновіше.",
+        "en": "Newest first."
+    },
+    {
+        "uk": "Звернення зареєстровано",
+        "en": "Appeal registered",
+        "context": "appeal-history"
+    },
+    {
+        "uk": "Призначення змінено",
+        "en": "Assignment changed",
+        "context": "appeal-history"
+    },
+    {
+        "uk": "Строк продовжено",
+        "en": "Deadline extended",
+        "context": "appeal-history"
+    },
+    {
+        "uk": "Переслано за належністю",
+        "en": "Forwarded to the proper body",
+        "context": "appeal-history"
+    },
+    {
+        "uk": "Обрано документ-відповідь",
+        "en": "Answer document chosen",
+        "context": "appeal-history"
+    },
+    {
+        "uk": "Документ-відповідь прибрано",
+        "en": "Answer document removed",
+        "context": "appeal-history"
+    },
+    {
+        "uk": "Відповідь підписано",
+        "en": "Answer signed",
+        "context": "appeal-history"
+    },
+    {
+        "uk": "Звернення закрито",
+        "en": "Appeal closed",
+        "context": "appeal-history"
+    },
+    {
+        "uk": "Повернуто до роботи",
+        "en": "Reopened",
+        "context": "appeal-history"
+    },
+    {
+        "uk": "Додано документ",
+        "en": "Document added",
+        "context": "appeal-history"
+    },
+    {
+        "uk": "Документ прибрано",
+        "en": "Document removed",
+        "context": "appeal-history"
+    },
+    {
+        "uk": "Персональні дані вилучено",
+        "en": "Personal data erased",
+        "context": "appeal-history"
+    },
+    {
+        "uk": "Без підпису",
+        "en": "Unsigned"
+    },
+    {
+        "uk": "Заявник (дані вилучено)",
+        "en": "Applicant (data erased)"
+    },
+    {
+        "uk": "Дані заявника приховано",
+        "en": "Applicant's data is hidden"
+    },
+    {
+        "uk": "Призначення збережено",
+        "en": "Assignment saved"
+    },
+    {
+        "uk": "Виконавець отримає сповіщення зі строком розгляду.",
+        "en": "The assignee is notified of the deadline."
+    },
+    {
+        "uk": "Звернення буде у списку «На контролі».",
+        "en": "The appeal will be in the “Under control” list."
+    },
+    {
+        "uk": "Зберегти призначення",
+        "en": "Save the assignment"
+    },
+    {
+        "uk": "Оберіть підсумок розгляду.",
+        "en": "Choose the outcome."
+    },
+    {
+        "uk": "Вкажіть день відповіді.",
+        "en": "Enter the day of the answer."
+    },
+    {
+        "uk": "Оберіть день між надходженням звернення та сьогодні.",
+        "en": "Choose a day between the receipt of the appeal and today."
+    },
+    {
+        "uk": "Опишіть, як заявнику надали відповідь.",
+        "en": "Describe how the applicant was answered."
+    },
+    {
+        "uk": "Відповідь уже підписано. Залишилося вказати підсумок розгляду.",
+        "en": "The answer is signed. Only the outcome is left to enter."
+    },
+    {
+        "uk": "Звернення закриється без документа-відповіді, тому вкажіть, коли та як відповіли заявнику.",
+        "en": "The appeal will be closed without an answer document, so enter when and how the applicant was answered."
+    },
+    {
+        "uk": "Оберіть підсумок",
+        "en": "Choose the outcome"
+    },
+    {
+        "uk": "День відповіді",
+        "en": "Day of the answer"
+    },
+    {
+        "uk": "Як надали відповідь",
+        "en": "How the answer was given"
+    },
+    {
+        "uk": "Звернення закрито",
+        "en": "Appeal closed",
+        "context": "appeal"
+    },
+    {
+        "uk": "Закрити звернення?",
+        "en": "Close the appeal?",
+        "context": "appeal"
+    },
+    {
+        "uk": "Відповідь потрібно дати до {day}",
+        "en": "The answer is due by {day}"
+    },
+    {
+        "uk": "Якщо звернення стосується іншого органу, перешліть його до {last}.",
+        "en": "If the appeal concerns another body, forward it by {last}."
+    },
+    {
+        "uk": "Схоже на повторне звернення",
+        "en": "This looks like a repeated appeal"
+    },
+    {
+        "uk": "Цей заявник уже звертався з такою темою протягом року. Перевірте та, якщо це так, позначте звернення повторним.",
+        "en": "This applicant has already appealed on this subject within a year. Check it and, if so, mark the appeal as repeated."
+    },
+    {
+        "uk": "від {day}, стан: {state}",
+        "en": "of {day}, state: {state}"
+    },
+    {
+        "uk": "Отримає сповіщення та побачить дані заявника. Можна призначити пізніше.",
+        "en": "Will be notified and see the applicant's data. You can assign one later."
+    },
+    {
+        "uk": "Оберіть день від {from} до {to}.",
+        "en": "Choose a day from {from} to {to}."
+    },
+    {
+        "uk": "Вкажіть, коли повідомили заявника.",
+        "en": "Enter when the applicant was told."
+    },
+    {
+        "uk": "Причина не може бути довшою за {maxNoteLength} символів.",
+        "en": "The reason cannot be longer than {maxNoteLength} characters."
+    },
+    {
+        "uk": "Строк продовжено",
+        "en": "Deadline extended"
+    },
+    {
+        "uk": "Продовжити строк розгляду?",
+        "en": "Extend the deadline?"
+    },
+    {
+        "uk": "Спершу повідомте заявника про продовження та його причину. Найпізніший строк — {to}.",
+        "en": "First tell the applicant of the extension and its reason. The latest deadline is {to}."
+    },
+    {
+        "uk": "Заявника повідомлено",
+        "en": "Applicant told on"
+    },
+    {
+        "uk": "Документ-відповідь обрано",
+        "en": "Answer document chosen"
+    },
+    {
+        "uk": "Документ додано до звернення",
+        "en": "Document added to the appeal"
+    },
+    {
+        "uk": "Обрати документ-відповідь",
+        "en": "Choose the answer document"
+    },
+    {
+        "uk": "Додати документ до звернення",
+        "en": "Add a document to the appeal"
+    },
+    {
+        "uk": "Оберіть документ організації, не вхідний. Коли його підпишуть, звернення отримає стан «Відповідь надано».",
+        "en": "Choose a document of the organization, not an incoming one. Once it is signed, the appeal becomes “Answered”."
+    },
+    {
+        "uk": "Оберіть зареєстрований вхідний документ, наприклад лист заявника. Виконавець звернення теж зможе його відкрити.",
+        "en": "Choose a registered incoming document, for example the applicant's letter. The assignee of the appeal will be able to open it too."
+    },
+    {
+        "uk": "Оберіть день.",
+        "en": "Choose a day."
+    },
+    {
+        "uk": "Вкажіть, чому день неробочий.",
+        "en": "Enter why the day is non-working."
+    },
+    {
+        "uk": "Не вдалося зберегти день. Спробуйте ще раз.",
+        "en": "Could not save the day. Try again."
+    },
+    {
+        "uk": "Неробочий день збережено",
+        "en": "Non-working day saved"
+    },
+    {
+        "uk": "Редагування неробочого дня",
+        "en": "Edit the non-working day"
+    },
+    {
+        "uk": "Новий неробочий день",
+        "en": "New non-working day"
+    },
+    {
+        "uk": "Суботи й неділі вже враховано. Зміна вплине лише на строки, які обчислять після неї.",
+        "en": "Saturdays and Sundays are already counted. The change affects only the deadlines worked out after it."
+    },
+    {
+        "uk": "День",
+        "en": "Day"
+    },
+    {
+        "uk": "Наприклад, назва свята.",
+        "en": "For example, the name of a holiday."
+    },
+    {
+        "uk": "Зберегти день",
+        "en": "Save the day"
+    },
+    {
+        "uk": "Вкажіть, кому переслано звернення.",
+        "en": "Enter whom the appeal was forwarded to."
+    },
+    {
+        "uk": "Вкажіть день пересилання.",
+        "en": "Enter the day of forwarding."
+    },
+    {
+        "uk": "Оберіть день від надходження звернення, але не пізніше {until} і не пізніше сьогодні.",
+        "en": "Choose a day from the receipt of the appeal, no later than {until} and no later than today."
+    },
+    {
+        "uk": "Звернення переслано",
+        "en": "Appeal forwarded"
+    },
+    {
+        "uk": "Переслати за належністю?",
+        "en": "Forward to the proper body?"
+    },
+    {
+        "uk": "Кабінет лише запише пересилання: сам лист надішліть окремо та повідомте заявника. Останній день для пересилання — {until}.",
+        "en": "The cabinet only records the forwarding: send the letter itself separately and tell the applicant. The last day to forward is {until}."
+    },
+    {
+        "uk": "Кому переслано",
+        "en": "Forwarded to"
+    },
+    {
+        "uk": "День пересилання",
+        "en": "Day of forwarding"
+    },
+    {
+        "uk": "Записати пересилання",
+        "en": "Record the forwarding"
+    },
+    {
+        "uk": "Звернення повернуто до роботи",
+        "en": "Appeal reopened"
+    },
+    {
+        "uk": "Повернути звернення до роботи?",
+        "en": "Reopen the appeal?"
+    },
+    {
+        "uk": "Підсумок і відповідь буде прибрано зі звернення, а строк залишиться таким, як був.",
+        "en": "The outcome and the answer will be removed from the appeal, and the deadline stays as it was."
+    },
+    {
+        "uk": "Вкажіть назву тематики.",
+        "en": "Enter the name of the topic."
+    },
+    {
+        "uk": "Вкажіть ціле число від 0 до {maxSortOrder}.",
+        "en": "Enter a whole number from 0 to {maxSortOrder}."
+    },
+    {
+        "uk": "Не вдалося зберегти тематику. Спробуйте ще раз.",
+        "en": "Could not save the topic. Try again."
+    },
+    {
+        "uk": "Тематику збережено",
+        "en": "Topic saved"
+    },
+    {
+        "uk": "Редагування тематики",
+        "en": "Edit the topic"
+    },
+    {
+        "uk": "Нова тематика",
+        "en": "New topic"
+    },
+    {
+        "uk": "Порядок у списку",
+        "en": "Order in the list"
+    },
+    {
+        "uk": "Менші числа йдуть першими.",
+        "en": "Smaller numbers come first."
+    },
+    {
+        "uk": "Неактивну тематику не можна обрати для нового звернення.",
+        "en": "An inactive topic cannot be chosen for a new appeal."
+    },
+    {
+        "uk": "Активна",
+        "en": "Active"
+    },
+    {
+        "uk": "Зберегти тематику",
+        "en": "Save the topic"
+    },
+    {
+        "uk": "Терміновий запит",
+        "en": "Urgent request"
+    },
+    {
+        "uk": "Колективне",
+        "en": "Collective"
+    },
+    {
+        "uk": "Повторне",
+        "en": "Repeated"
+    },
+    {
+        "uk": "Нове звернення громадянина",
+        "en": "New citizen's appeal"
+    },
+    {
+        "uk": "Після реєстрації звернення отримає індекс, а кабінет стежитиме за строком.",
+        "en": "Once registered, the appeal gets an index and the cabinet watches its deadline."
+    },
+    {
+        "uk": "Вкажіть день надходження: не пізніше сьогодні й не раніше, ніж рік тому.",
+        "en": "Enter the day of receipt: no later than today and no earlier than a year ago."
+    },
+    {
+        "uk": "Вкажіть тему звернення.",
+        "en": "Enter the subject of the appeal."
+    },
+    {
+        "uk": "Вкажіть, хто переслав звернення.",
+        "en": "Enter who forwarded the appeal."
+    },
+    {
+        "uk": "Вкажіть час: строк термінового запиту рахується в годинах.",
+        "en": "Enter the time: the deadline of an urgent request is counted in hours."
+    },
+    {
+        "uk": "Вкажіть ім'я заявника або позначте, що звернення без підпису.",
+        "en": "Enter the applicant's name or mark the appeal as unsigned."
+    },
+    {
+        "uk": "Звернення зареєстровано",
+        "en": "Appeal registered"
+    },
+    {
+        "uk": "Не вдалося зареєструвати звернення. Спробуйте ще раз.",
+        "en": "Could not register the appeal. Try again."
+    },
+    {
+        "uk": "Номер супровідного листа",
+        "en": "Number of the cover letter"
+    },
+    {
+        "uk": "День надходження",
+        "en": "Day of receipt"
+    },
+    {
+        "uk": "Час надходження",
+        "en": "Time of receipt"
+    },
+    {
+        "uk": "Тема",
+        "en": "Subject"
+    },
+    {
+        "uk": "Не пишіть тут персональних даних: тема залишиться у звітах і після їх вилучення.",
+        "en": "Do not put personal data here: the subject stays in the reports even after the data is erased."
+    },
+    {
+        "uk": "Без тематики",
+        "en": "No topic"
+    },
+    {
+        "uk": "Інформація стосується життя чи свободи людини, довкілля, аварії або іншої загрози. Строк — 48 годин.",
+        "en": "The information concerns a person's life or freedom, the environment, an accident or another danger. The deadline is 48 hours."
+    },
+    {
+        "uk": "Строк скорочується з місяця до 15 днів.",
+        "en": "The deadline is cut from a month to 15 days."
+    },
+    {
+        "uk": "Не потребує додаткового вивчення",
+        "en": "Needs no additional study"
+    },
+    {
+        "uk": "Колективне звернення",
+        "en": "Collective appeal"
+    },
+    {
+        "uk": "Повторне звернення",
+        "en": "Repeated appeal"
+    },
+    {
+        "uk": "Без імені або без підпису. Таке звернення реєструється, але не розглядається.",
+        "en": "Without a name or a signature. Such an appeal is registered but not considered."
+    },
+    {
+        "uk": "Звернення без підпису",
+        "en": "Unsigned appeal"
+    },
+    {
+        "uk": "Звернення не розглядатиметься",
+        "en": "The appeal will not be considered"
+    },
+    {
+        "uk": "Після реєстрації воно одразу отримає стан «Не розглядається», виконавця не призначають.",
+        "en": "Once registered, it becomes “Not considered” at once, and nobody is assigned."
+    },
+    {
+        "uk": "Ці дані побачать ті, хто працює зі зверненням, і відповідальний підрозділ.",
+        "en": "Those who work on the appeal and the responsible unit will see this data."
+    },
+    {
+        "uk": "ПІБ заявника",
+        "en": "Applicant's full name"
+    },
+    {
+        "uk": "Лише якщо вона потрібна для розгляду або звітності.",
+        "en": "Only if it is needed for the work on the appeal or for reports."
+    },
+    {
+        "uk": "Розгляд",
+        "en": "Consideration"
+    },
+    {
+        "uk": "Той самий, що й реєстрації",
+        "en": "The same as the registering one"
+    },
+    {
+        "uk": "Зареєструвати звернення",
+        "en": "Register an appeal"
+    },
+    {
+        "uk": "Звернення",
+        "en": "Appeal",
+        "context": "appeal"
+    },
+    {
+        "uk": "Звіт про звернення громадян",
+        "en": "Report on citizens' appeals"
+    },
+    {
+        "uk": "Звернення, зареєстровані за період. Форму державної статистичної звітності цей звіт не замінює.",
+        "en": "Appeals registered in the period. This report does not replace the state statistical form."
+    },
+    {
+        "uk": "Звіт",
+        "en": "Report"
+    },
+    {
+        "uk": "Оберіть період до п'яти років. Останній день не може бути раніше першого.",
+        "en": "Choose a period of up to five years. The last day cannot be earlier than the first."
+    },
+    {
+        "uk": "Відповіли вчасно",
+        "en": "Answered in time"
+    },
+    {
+        "uk": "Відповіли із запізненням",
+        "en": "Answered late"
+    },
+    {
+        "uk": "У роботі, строк не минув",
+        "en": "In progress, not due yet"
+    },
+    {
+        "uk": "Не розглядалися",
+        "en": "Not considered"
+    },
+    {
+        "uk": "Колективні",
+        "en": "Collective"
+    },
+    {
+        "uk": "Повторні",
+        "en": "Repeated"
+    },
+    {
+        "uk": "За цей період звернень не було",
+        "en": "No appeals in this period"
+    },
+    {
+        "uk": "Не вдалося експортувати звіт. Спробуйте ще раз.",
+        "en": "Could not export the report. Try again."
+    },
+    {
+        "uk": "Порядок",
+        "en": "Order"
+    },
+    {
+        "uk": "Неактивна",
+        "en": "Inactive"
+    },
+    {
+        "uk": "Тематики звернень",
+        "en": "Topics of appeals"
+    },
+    {
+        "uk": "За ними групують звернення громадян у реєстрі та звіті.",
+        "en": "Citizens' appeals are grouped by them in the register and the report."
+    },
+    {
+        "uk": "Тематик ще немає",
+        "en": "No topics yet"
+    },
+    {
+        "uk": "Додайте тематики, з якими до організації звертаються найчастіше.",
+        "en": "Add the topics people write to the organization about most often."
+    },
+    {
+        "uk": "Тематику видалено",
+        "en": "Topic deleted"
+    },
+    {
+        "uk": "Не вдалося видалити тематику. Спробуйте ще раз.",
+        "en": "Could not delete the topic. Try again."
+    },
+    {
+        "uk": "Видалити тематику?",
+        "en": "Delete the topic?"
+    },
+    {
+        "uk": "Видалити можна лише тематику, якої не має жодне звернення: «{name}».",
+        "en": "Only a topic that no appeal has can be deleted: “{name}”."
+    },
+    {
+        "uk": "Видалити тематику",
+        "en": "Delete the topic"
+    },
+    {
+        "uk": "Редагувати тематику «{name}»",
+        "en": "Edit the topic “{name}”"
+    },
+    {
+        "uk": "Видалити тематику «{name}»",
+        "en": "Delete the topic “{name}”"
+    },
+    {
+        "uk": "Тут будуть звернення, роботу над якими ще не завершено.",
+        "en": "Appeals still being worked on will be here."
+    },
+    {
+        "uk": "Тут з'являться звернення, на які не відповіли вчасно.",
+        "en": "Appeals not answered in time will appear here."
+    },
+    {
+        "uk": "Тут будуть звернення, які взято на контроль.",
+        "en": "Appeals put under control will be here."
+    },
+    {
+        "uk": "Тут будуть усі звернення громадян, які Ви можете бачити.",
+        "en": "All citizens' appeals you can see will be here."
+    },
+    {
+        "uk": "Пропозиції, заяви, скарги та запити на інформацію зі строками розгляду.",
+        "en": "Proposals, statements, complaints and information requests with their deadlines."
+    },
+    {
+        "uk": "Списки звернень громадян",
+        "en": "Lists of citizens' appeals"
+    },
+    {
+        "uk": "Індекс, тема або заявник",
+        "en": "Index, subject or applicant"
+    },
+    {
+        "uk": "Стан звернення",
+        "en": "State of the appeal"
+    },
+    {
+        "uk": "Усі тематики",
+        "en": "All topics"
+    },
+    {
+        "uk": "Від дати",
+        "en": "From"
+    },
+    {
+        "uk": "До дати",
+        "en": "To"
+    },
+    {
+        "uk": "Звернень немає",
+        "en": "No appeals"
+    },
+    {
+        "uk": "В роботі",
+        "en": "In progress",
+        "context": "appeal-list"
+    },
+    {
+        "uk": "Прострочені",
+        "en": "Overdue",
+        "context": "appeal-list"
+    },
+    {
+        "uk": "На контролі",
+        "en": "Under control",
+        "context": "appeal-list"
+    },
+    {
+        "uk": "Усі",
+        "en": "All",
+        "context": "appeal-list"
+    },
+    {
+        "uk": "Звернень не знайдено",
+        "en": "No appeals found",
+        "context": "appeal"
+    },
+    {
+        "uk": "Додати день",
+        "en": "Add a day"
+    },
+    {
+        "uk": "Неробочі дні",
+        "en": "Non-working days"
+    },
+    {
+        "uk": "Свята й перенесені вихідні. Їх не враховують у строках, які рахуються в робочих днях.",
+        "en": "Holidays and moved days off. Deadlines counted in working days skip them."
+    },
+    {
+        "uk": "Неробочих днів ще не додано",
+        "en": "No non-working days added yet"
+    },
+    {
+        "uk": "Суботи й неділі враховано й так. Додайте свята та інші неробочі дні організації.",
+        "en": "Saturdays and Sundays are already counted. Add the holidays and other non-working days of the organization."
+    },
+    {
+        "uk": "Неробочий день видалено",
+        "en": "Non-working day deleted"
+    },
+    {
+        "uk": "Не вдалося видалити день. Спробуйте ще раз.",
+        "en": "Could not delete the day. Try again."
+    },
+    {
+        "uk": "Видалити неробочий день?",
+        "en": "Delete the non-working day?"
+    },
+    {
+        "uk": "{date} знову вважатиметься робочим днем. Уже встановлені строки не зміняться.",
+        "en": "{date} will count as a working day again. Deadlines already set do not change."
+    },
+    {
+        "uk": "Видалити день",
+        "en": "Delete the day"
+    },
+    {
+        "uk": "Редагувати день {date}",
+        "en": "Edit the day {date}"
+    },
+    {
+        "uk": "Видалити день {date}",
+        "en": "Delete the day {date}"
+    },
+    {
+        "uk": "Звернення громадян",
+        "en": "Citizens' appeals",
+        "context": "help"
+    },
+    {
+        "uk": "Як реєструвати листи людей, стежити за строком відповіді та скласти звіт.",
+        "en": "How to register people's letters, watch the deadline of the answer and make a report.",
+        "context": "help"
+    },
+    {
+        "uk": "Довідники для звернень громадян",
+        "en": "Lists for citizens' appeals",
+        "context": "help"
+    },
+    {
+        "uk": "Як підготувати тематики, неробочі дні та дозволи.",
+        "en": "How to prepare the topics, the non-working days and the permissions.",
+        "context": "help"
+    },
+    {
+        "uk": "Вам призначено звернення громадянина",
+        "en": "A citizen's appeal was assigned to you"
+    },
+    {
+        "uk": "Строк минув: звернення громадянина без відповіді",
+        "en": "Overdue: a citizen's appeal has no answer"
+    },
+    {
+        "uk": "Розгляньте звернення громадянина до {day}",
+        "en": "Answer a citizen's appeal by {day}"
+    },
+    {
+        "uk": "Наближається строк розгляду звернення громадянина",
+        "en": "The deadline of a citizen's appeal is near"
+    },
+    {
+        "uk": "Звернення громадянина",
+        "en": "Citizen's appeal",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Подія звернення громадянина",
+        "en": "Event of a citizen's appeal",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Документ звернення громадянина",
+        "en": "Document of a citizen's appeal",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Тематика звернень",
+        "en": "Topic of appeals",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Неробочий день",
+        "en": "Non-working day",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Колективне",
+        "en": "Collective",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Повторне",
+        "en": "Repeated",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Без підпису",
+        "en": "Unsigned",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Не потребує додаткового вивчення",
+        "en": "Needs no additional study",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Терміновий запит",
+        "en": "Urgent request",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Ім'я заявника",
+        "en": "Applicant's name",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Адреса заявника",
+        "en": "Applicant's address",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Телефон заявника",
+        "en": "Applicant's phone",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Електронна пошта заявника",
+        "en": "Applicant's email",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Соціальна категорія",
+        "en": "Social category",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто переслав",
+        "en": "Forwarded by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Номер супровідного листа",
+        "en": "Number of the cover letter",
+        "context": "audit-field"
+    },
+    {
+        "uk": "День надходження",
+        "en": "Day of receipt",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час надходження",
+        "en": "Time of receipt",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Тематика",
+        "en": "Topic",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Підрозділ реєстрації",
+        "en": "Registering unit",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Відповідальний підрозділ",
+        "en": "Responsible unit",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто призначив",
+        "en": "Assigned by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Коли повідомлено заявника",
+        "en": "Applicant told on",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Кому переслано",
+        "en": "Forwarded to",
+        "context": "audit-field"
+    },
+    {
+        "uk": "День пересилання",
+        "en": "Day of forwarding",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Документ-відповідь",
+        "en": "Answer document",
+        "context": "audit-field"
+    },
+    {
+        "uk": "День відповіді",
+        "en": "Day of the answer",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Підсумок розгляду",
+        "en": "Outcome",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час вилучення даних",
+        "en": "Time of erasure",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Звернення громадянина",
+        "en": "Citizen's appeal",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто виконав дію",
+        "en": "Who did it",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час",
+        "en": "Time",
+        "context": "audit-field"
+    },
+    {
+        "uk": "День",
+        "en": "Day",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Журнал звернень громадян",
+        "en": "Journal of citizens' appeals",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Пропозиція",
+        "en": "Proposal",
+        "context": "appeal"
+    },
+    {
+        "uk": "Заява",
+        "en": "Statement",
+        "context": "appeal"
+    },
+    {
+        "uk": "Скарга",
+        "en": "Complaint",
+        "context": "appeal"
+    },
+    {
+        "uk": "Запит на інформацію",
+        "en": "Information request",
+        "context": "appeal"
+    },
+    {
+        "uk": "Особисто",
+        "en": "In person",
+        "context": "appeal"
+    },
+    {
+        "uk": "Поштою",
+        "en": "By post",
+        "context": "appeal"
+    },
+    {
+        "uk": "Електронною поштою",
+        "en": "By e-mail",
+        "context": "appeal"
+    },
+    {
+        "uk": "Телефоном",
+        "en": "By phone",
+        "context": "appeal"
+    },
+    {
+        "uk": "Через онлайн-сервіс",
+        "en": "Through an online service",
+        "context": "appeal"
+    },
+    {
+        "uk": "Від іншого органу",
+        "en": "From another body",
+        "context": "appeal"
+    },
+    {
+        "uk": "Зареєстровано",
+        "en": "Registered",
+        "context": "appeal"
+    },
+    {
+        "uk": "В роботі",
+        "en": "In progress",
+        "context": "appeal"
+    },
+    {
+        "uk": "Строк продовжено",
+        "en": "Extended",
+        "context": "appeal"
+    },
+    {
+        "uk": "Переслано",
+        "en": "Forwarded",
+        "context": "appeal"
+    },
+    {
+        "uk": "Відповідь надано",
+        "en": "Answered",
+        "context": "appeal"
+    },
+    {
+        "uk": "Не розглядається",
+        "en": "Not considered",
+        "context": "appeal"
+    },
+    {
+        "uk": "Закрито",
+        "en": "Closed",
+        "context": "appeal"
+    },
+    {
+        "uk": "Задоволено",
+        "en": "Satisfied",
+        "context": "appeal"
+    },
+    {
+        "uk": "Надано роз'яснення",
+        "en": "Explained",
+        "context": "appeal"
+    },
+    {
+        "uk": "Відмовлено",
+        "en": "Refused",
+        "context": "appeal"
+    },
+    {
+        "uk": "Переслано за належністю",
+        "en": "Forwarded to the proper body",
+        "context": "appeal"
+    },
+    {
+        "uk": "Інше",
+        "en": "Other",
+        "context": "appeal"
+    },
+    {
+        "uk": "Звернення громадянина зареєстровано",
+        "en": "Citizen's appeal registered",
+        "context": "audit"
+    },
+    {
+        "uk": "Виконавця звернення призначено",
+        "en": "Appeal assigned",
+        "context": "audit"
+    },
+    {
+        "uk": "Строк звернення продовжено",
+        "en": "Deadline of the appeal extended",
+        "context": "audit"
+    },
+    {
+        "uk": "Звернення переслано за належністю",
+        "en": "Appeal forwarded to the proper body",
+        "context": "audit"
+    },
+    {
+        "uk": "Обрано документ-відповідь на звернення",
+        "en": "Answer document of the appeal chosen",
+        "context": "audit"
+    },
+    {
+        "uk": "Документ-відповідь прибрано зі звернення",
+        "en": "Answer document removed from the appeal",
+        "context": "audit"
+    },
+    {
+        "uk": "Відповідь на звернення підписано",
+        "en": "Answer to the appeal signed",
+        "context": "audit"
+    },
+    {
+        "uk": "Звернення громадянина закрито",
+        "en": "Citizen's appeal closed",
+        "context": "audit"
+    },
+    {
+        "uk": "Звернення повернуто до роботи",
+        "en": "Appeal reopened",
+        "context": "audit"
+    },
+    {
+        "uk": "Документ додано до звернення",
+        "en": "Document added to the appeal",
+        "context": "audit"
+    },
+    {
+        "uk": "Документ прибрано зі звернення",
+        "en": "Document removed from the appeal",
+        "context": "audit"
+    },
+    {
+        "uk": "Персональні дані заявника вилучено",
+        "en": "Applicant's personal data erased",
+        "context": "audit"
+    },
+    {
+        "uk": "Звіт про звернення громадян експортовано",
+        "en": "Report on citizens' appeals exported",
+        "context": "audit"
+    },
+    {
+        "uk": "Тематику звернень створено",
+        "en": "Topic of appeals created",
+        "context": "audit"
+    },
+    {
+        "uk": "Тематику звернень змінено",
+        "en": "Topic of appeals changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Тематику звернень видалено",
+        "en": "Topic of appeals deleted",
+        "context": "audit"
+    },
+    {
+        "uk": "Неробочий день додано",
+        "en": "Non-working day added",
+        "context": "audit"
+    },
+    {
+        "uk": "Неробочий день змінено",
+        "en": "Non-working day changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Неробочий день видалено",
+        "en": "Non-working day deleted",
+        "context": "audit"
+    },
+    {
+        "uk": "Теми, за якими групують звернення громадян у реєстрі та звіті.",
+        "en": "What citizens' appeals are grouped by in the register and the report."
+    },
+    {
+        "uk": "Свята й перенесені вихідні, які не входять до строків у робочих днях.",
+        "en": "Holidays and moved days off left out of deadlines in working days."
+    }
+]

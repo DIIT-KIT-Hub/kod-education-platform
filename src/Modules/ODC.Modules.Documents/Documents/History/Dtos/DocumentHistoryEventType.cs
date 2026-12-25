@@ -94,4 +94,17 @@ public enum DocumentHistoryEventType
 
     /// <summary>The contract was terminated or carried out.</summary>
     ContractClosed = 29,
+
+    /// <summary>A stage of its route was skipped as it was sent: the document did not meet its conditions (the count is the number of the
+    /// stage, the note tells why).</summary>
+    StageSkipped = 40,
+
+    /// <summary>Its parties were asked to annul it: they have the act.</summary>
+    AnnulmentStarted = 60,
+
+    /// <summary>A party refused to annul it, or the act was withdrawn: it stays in force.</summary>
+    AnnulmentDeclined = 61,
+
+    /// <summary>Its parties agreed: it is annulled.</summary>
+    Annulled = 62,
 }

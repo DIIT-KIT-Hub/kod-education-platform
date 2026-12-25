@@ -17,7 +17,7 @@ const shared = makeRoute({
     name: "Комісія",
     isShared: true,
     canEdit: false,
-    stages: [{ participants: [makeRouteMember("u-4", "Мельник Анна", true, "Approve"), makeRouteMember("u-5", "Савченко Іван", false)], daysLimit: null }],
+    stages: [{ participants: [makeRouteMember("u-4", "Мельник Анна", true, "Approve"), makeRouteMember("u-5", "Савченко Іван", false)], daysLimit: null, conditions: [] }],
 });
 
 /** An author who does not keep the base routes of the organization. */
@@ -42,6 +42,8 @@ function renderList(routes: Schemas["SavedRouteDto"][], user = makeUser()) {
  */
 function renderEditor(url: string, user = makeUser()) {
     mockApi("get", "/api/v1/saved-routes", [own, shared]);
+    mockApi("get", "/api/v1/document-types", []);
+    mockApi("get", "/api/v1/documents/author-units", []);
     return renderPage(<SavedRouteEditorPage />, {
         path: url.endsWith("/edit") ? "/documents/routes/:id/edit" : "/documents/routes/new",
         url,

@@ -25,6 +25,13 @@ public sealed class RouteStageInputDto
     public int? DaysLimit { get; set; }
 
     /// <summary>
+    /// Gets or sets the conditions of the stage: all of them must be met for a document to go along it (none: it always does).
+    /// </summary>
+    [Display(Name = "Умови етапу")]
+    [MaxLength(StageConditions.MaxPerStage)]
+    public List<StageConditionInputDto> Conditions { get; set; } = [];
+
+    /// <summary>
     /// Reads the stages of a request (their annotations have been checked; a JSON <c>null</c> among them is left out).
     /// </summary>
     /// <param name="stages">The stages as they were sent.</param>
@@ -34,6 +41,7 @@ public sealed class RouteStageInputDto
         [
             .. (stages ?? []).OfType<RouteStageInputDto>().Select(static stage => new RouteStage(
                 [.. stage.Participants.OfType<RouteParticipantInputDto>().Select(static p => p.ToParticipant())],
-                stage.DaysLimit)),
+                stage.DaysLimit,
+                [.. (stage.Conditions ?? []).OfType<StageConditionInputDto>().Select(static c => c.ToCondition())])),
         ];
 }

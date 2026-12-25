@@ -1,5 +1,5 @@
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
-using ODC.Modules.Documents.Documents.Commands.RejectDocument;
+using ODC.Modules.Documents.Documents.Commands.DeclineApproval;
 using ODC.Modules.Documents.Documents.Contracts.Commands.CompleteContract;
 using ODC.Modules.Documents.Documents.Contracts.Commands.SetContractTerms;
 using ODC.Modules.Documents.Documents.Contracts.Commands.TerminateContract;
@@ -179,7 +179,8 @@ public sealed class ContractCardTests(PostgresDatabase database) : ContractTestB
         Assert.Equal(ErrorType.NotFound, (await Guest(World.SignerB).SendAsync(new GetContractQuery(id))).Error!.Type);
         Assert.False((await Guest(World.SignerB).SendAsync(new GetDocumentQuery(id))).Ok().IsContract);
 
-        Assert.True((await Member(World.SignerA).SendAsync(new RejectDocumentCommand(id, "Сума"))).IsSuccess);
+        var sent = (await GetAsync(World.SignerA, id)).SubmittedAt!.Value;
+        Assert.True((await Member(World.SignerA).SendAsync(new DeclineApprovalCommand(id, sent, "Сума"))).IsSuccess);
         Pass(TimeSpan.FromMinutes(1));
         Assert.True((await SetAsync(World.AuthorA, id, Terms)).IsSuccess);
 

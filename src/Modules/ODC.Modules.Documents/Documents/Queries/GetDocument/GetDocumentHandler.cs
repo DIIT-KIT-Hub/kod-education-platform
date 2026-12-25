@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Counterparties.Dtos;
+using ODC.Modules.Documents.Documents.Annulment.Services;
 using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
@@ -36,6 +37,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="acting">Whose step of the route the user may decide without one.</param>
 /// <param name="textSearch">Tells whether the text of the file can be searched.</param>
 /// <param name="externalInvitations">Tells where the invitations of people without an account stand.</param>
+/// <param name="annulment">Tells of the annulment of the document, or of the document an act annuls.</param>
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
 internal sealed class GetDocumentHandler(
     OrganizationDbContext db,
@@ -47,6 +49,7 @@ internal sealed class GetDocumentHandler(
     RouteActing acting,
     DocumentTextSearch textSearch,
     ExternalInvitations externalInvitations,
+    AnnulmentCard annulment,
     DomainEvents domainEvents) : IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>>
 {
     /// <inheritdoc />
@@ -117,10 +120,14 @@ internal sealed class GetDocumentHandler(
         var invitations = await externalInvitations.DescribeAsync(document, cancellationToken);
         var isAuthor = document.AuthorId == me && !visibility.IsGuest;
 
+        // Why a stage is or is not on the route is the organization's own business.
+        IReadOnlyList<ConditionalStage> conditional = visibility.IsGuest ? [] : sent?.ConditionalStages ?? document.ConditionalStages;
+        var conditions = StageConditions.OnRoute(conditional);
+
         // A document everybody of the stage signed may still wait for them on its annexes: the stage is the package's.
         var stages = sent is null
-            ? DescribeRoute(document, positions, package?.CurrentStage ?? document.CurrentStage, package?.CurrentDueAt ?? document.CurrentDueAt, i => ExternalParticipantDto.Of(i, invitations.GetValueOrDefault(i.Id), isAuthor))
-            : DescribeRoute(sent, positions);
+            ? DescribeRoute(document, positions, package?.CurrentStage ?? document.CurrentStage, package?.CurrentDueAt ?? document.CurrentDueAt, conditions, i => ExternalParticipantDto.Of(i, invitations.GetValueOrDefault(i.Id), isAuthor))
+            : DescribeRoute(sent, positions, conditions);
 
         // A refusal the correction moved off the route still stands on the route as it was sent: it is not shown twice.
         var refusals = document.Refusals.Where(r => sent is null
@@ -180,7 +187,10 @@ internal sealed class GetDocumentHandler(
             DescribeActing(document, step),
             document.Origin,
             document.RegisteredOn,
-            sent is null && !visibility.IsGuest && ContractDesk.HasCard(document));
+            sent is null && !visibility.IsGuest && ContractDesk.HasCard(document),
+            await annulment.DescribeAsync(document, cancellationToken),
+            await annulment.FindOriginalAsync(document, cancellationToken),
+            await DescribeSkippedAsync(conditional, cancellationToken));
     }
 
     /// <summary>
@@ -201,6 +211,7 @@ internal sealed class GetDocumentHandler(
     /// <param name="positions">The positions of the participants.</param>
     /// <param name="current">The stage the document is on with its annexes, if it is on its route.</param>
     /// <param name="dueAt">The deadline of that stage.</param>
+    /// <param name="conditions">The conditions of the stages by their numbers.</param>
     /// <param name="describe">Describes a person without an account.</param>
     /// <returns>The stages.</returns>
     private static List<DocumentStageDto> DescribeRoute(
@@ -208,6 +219,7 @@ internal sealed class GetDocumentHandler(
         Dictionary<Guid, string> positions,
         int? current,
         DateTimeOffset? dueAt,
+        IReadOnlyDictionary<int, IReadOnlyList<StageCondition>> conditions,
         Func<InvitedSigner, ExternalParticipantDto> describe)
     {
         var names = document.Addresses.ToDictionary(static a => a.Id, static a => a.Name);
@@ -226,7 +238,8 @@ internal sealed class GetDocumentHandler(
                 [.. participants[number].Select(static p => p.Place)],
                 participants[number].Select(static p => p.DaysLimit).FirstOrDefault() ?? addressees[number].FirstOrDefault()?.DaysLimit,
                 isCurrent ? dueAt : null,
-                [.. addressees[number].Select(static a => new StageAddresseeDto(a.Id, a.Kind, a.Name, a.Role, a.UnfilledSince is not null))]));
+                [.. addressees[number].Select(static a => new StageAddresseeDto(a.Id, a.Kind, a.Name, a.Role, a.UnfilledSince is not null))],
+                StageConditionDto.Of(conditions.GetValueOrDefault(number))));
         }
 
         return stages;
@@ -237,8 +250,9 @@ internal sealed class GetDocumentHandler(
     /// </summary>
     /// <param name="sent">The sent version.</param>
     /// <param name="positions">The positions of the participants.</param>
+    /// <param name="conditions">The conditions of the stages by their numbers.</param>
     /// <returns>The stages.</returns>
-    private static List<DocumentStageDto> DescribeRoute(SentVersion sent, Dictionary<Guid, string> positions)
+    private static List<DocumentStageDto> DescribeRoute(SentVersion sent, Dictionary<Guid, string> positions, IReadOnlyDictionary<int, IReadOnlyList<StageCondition>> conditions)
     {
         var stages = new List<DocumentStageDto>();
         var places = sent.Signers.Select(s => (s.Stage, s.Order, s.DaysLimit, Place: DescribePlace(s, positions)))
@@ -246,7 +260,7 @@ internal sealed class GetDocumentHandler(
             .OrderBy(static p => p.Order);
         foreach (var stage in places.GroupBy(static p => p.Stage).OrderBy(static g => g.Key))
         {
-            stages.Add(new DocumentStageDto(stage.Key, false, [.. stage.Select(static p => p.Place)], stage.First().DaysLimit, null, []));
+            stages.Add(new DocumentStageDto(stage.Key, false, [.. stage.Select(static p => p.Place)], stage.First().DaysLimit, null, [], StageConditionDto.Of(conditions.GetValueOrDefault(stage.Key))));
         }
 
         return stages;
@@ -341,6 +355,31 @@ internal sealed class GetDocumentHandler(
             null);
 
     /// <summary>
+    /// Describes the stages left out of the route.
+    /// </summary>
+    /// <param name="conditional">The conditional stages the user is told of.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The skipped ones in order.</returns>
+    private async Task<List<SkippedStageDto>> DescribeSkippedAsync(IReadOnlyList<ConditionalStage> conditional, CancellationToken cancellationToken)
+    {
+        var skipped = conditional.Where(static s => s.Skipped is not null).Select(static s => (s.Stage, Skipped: s.Skipped!)).ToList();
+        if (skipped.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = skipped.SelectMany(static s => s.Skipped.Places).Where(static p => p.Address is null).Select(static p => p.UserId).Distinct().ToList();
+        var people = await db.Members.AsNoTracking().Where(m => ids.Contains(m.Id)).ToListAsync(cancellationToken);
+        var names = people.ToDictionary(static m => m.Id, static m => m.FullName);
+        return skipped.ConvertAll(s =>
+        {
+            var places = s.Skipped.Places.Select(p => new SkippedPlaceDto(p.Address?.Name ?? names.GetValueOrDefault(p.UserId), p.Role));
+            var reasons = s.Skipped.Reasons.Select(static r => new SkipReasonDto(StageConditionDto.Of(r.Condition), r.Seen));
+            return new SkippedStageDto(s.Stage, [.. places], [.. reasons]);
+        });
+    }
+
+    /// <summary>
     /// What the user may do now with the document and its annexes, and whose step of the route they would decide.
     /// </summary>
     /// <param name="document">The document.</param>
@@ -366,16 +405,17 @@ internal sealed class GetDocumentHandler(
         var actions = new DocumentActionsDto(
             CanEdit: isAuthor && document.IsEditable,
             CanSubmit: isAuthor && document.IsEditable && document.AsksSomebody,
-            CanWithdraw: isAuthor && document.Status == DocumentStatus.InSigning && !whole.HasSignatures,
+            CanWithdraw: isAuthor && document.Status == DocumentStatus.InSigning && (document.IsAnnulmentAct || !whole.HasSignatures),
             CanSign: signing is { IsSeal: false },
             CanReject: refusing is not null,
             CanApprove: approving is not null,
             CanAcknowledge: reading is not null,
             CanArchive: canManage && whole.CanBeArchived,
-            CanRestore: canManage && document.Status == DocumentStatus.Archived,
+            CanRestore: canManage && document.Status == DocumentStatus.Archived && document.AnnulsDocumentId is null,
             CanDelete: canManage && whole.CanBeDeleted,
             CanMoveDeadline: canManage && whole.CurrentStage is not null,
-            CanSeal: signing is { IsSeal: true });
+            CanSeal: signing is { IsSeal: true },
+            CanAnnul: canManage && !visibility.IsGuest && currentUser.Has(Permissions.Documents.Create) && document.MayBeAnnulled);
         return (actions, refusing?.Acting ?? approving ?? reading);
     }
 

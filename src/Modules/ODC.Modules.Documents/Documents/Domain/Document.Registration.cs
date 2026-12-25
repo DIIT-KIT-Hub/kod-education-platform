@@ -34,7 +34,7 @@ public sealed partial class Document
     /// <summary>
     /// Gets a value indicating whether a journal may still take the document (<see cref="EnsureRegistrable"/>).
     /// </summary>
-    public bool MayBeRegistered => !IsAnnex && !IsRegistered && Status != DocumentStatus.Archived && !IsNumberPrinted;
+    public bool MayBeRegistered => !IsAnnex && !IsRegistered && Status is not (DocumentStatus.Archived or DocumentStatus.Annulled) && !IsNumberPrinted;
 
     /// <summary>
     /// Gets a value indicating whether the file the cabinet made prints the number and may not be made anew any more.
@@ -88,7 +88,7 @@ public sealed partial class Document
     /// Refuses a registration the document cannot have.
     /// </summary>
     /// <param name="flow">The flow of the journal.</param>
-    /// <exception cref="DomainException">It is an annex, registered, archived, of another flow, or its number is printed.</exception>
+    /// <exception cref="DomainException">It is an annex, registered, archived, annulled, of another flow, or its number is printed.</exception>
     internal void EnsureRegistrable(DocumentFlow flow)
     {
         if (IsAnnex)
@@ -104,6 +104,11 @@ public sealed partial class Document
         if (Status == DocumentStatus.Archived)
         {
             throw new DomainException(Texts.T("Архівний документ не реєструють."));
+        }
+
+        if (Status == DocumentStatus.Annulled)
+        {
+            throw new DomainException(Texts.T("Анульований документ не реєструють."));
         }
 
         if ((flow == DocumentFlow.Incoming) != (Flow == DocumentFlow.Incoming))

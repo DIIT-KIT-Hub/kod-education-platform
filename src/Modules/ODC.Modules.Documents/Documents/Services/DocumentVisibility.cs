@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Acquaintance.Domain;
 using ODC.Modules.Documents.Acquaintance.Services;
+using ODC.Modules.Documents.Appeals.Domain;
+using ODC.Modules.Documents.Appeals.Services;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
 using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
@@ -62,6 +64,7 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
             && (d.Status == DocumentStatus.InSigning
                 || d.Status == DocumentStatus.Signed
                 || d.Status == DocumentStatus.Approved
+                || d.Status == DocumentStatus.Annulled
                 || d.SubmittedAt >= s.AdmittedAt
                 || d.AnnulledSignatures.Any(a => (a.ActedForUserId ?? a.UserId) == s.UserId && a.AnnulledAt >= s.AdmittedAt))));
     }
@@ -126,19 +129,24 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
 
         // Whoever is responsible for a completed contract opens it with its annexes: they are reminded of its end.
         var kept = KeptContracts(userId).Select(static t => t.DocumentId);
+
+        // A citizen's appeal opens its received documents, with their annexes, to its executor.
+        var appealed = AppealFilesOf(userId).Select(static f => f.DocumentId);
         if (scope.Count > 0)
         {
             var units = scope.ToList();
             return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id) || units.Contains(d.OrganizationUnitId)
                 || acquainted.Contains(d.Id) || (d.PackageId != null && acquainted.Contains(d.PackageId.Value))
                 || (d.SubmittedAt != null && resolved.Contains(d.PackageId ?? d.Id))
-                || kept.Contains(d.Id) || (d.PackageId != null && kept.Contains(d.PackageId.Value)));
+                || kept.Contains(d.Id) || (d.PackageId != null && kept.Contains(d.PackageId.Value))
+                || appealed.Contains(d.PackageId ?? d.Id));
         }
 
         return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id)
             || acquainted.Contains(d.Id) || (d.PackageId != null && acquainted.Contains(d.PackageId.Value))
             || (d.SubmittedAt != null && resolved.Contains(d.PackageId ?? d.Id))
-            || kept.Contains(d.Id) || (d.PackageId != null && kept.Contains(d.PackageId.Value)));
+            || kept.Contains(d.Id) || (d.PackageId != null && kept.Contains(d.PackageId.Value))
+            || appealed.Contains(d.PackageId ?? d.Id));
     }
 
     /// <summary>
@@ -151,6 +159,18 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
     {
         var parts = ResolutionParts.Of(db, userId, DeadlineRules.DayOf(timeProvider.GetUtcNow()));
         return IsGuest ? parts.Where(static _ => false) : parts;
+    }
+
+    /// <summary>
+    /// The received documents of the citizens' appeals a person carries out, themselves or for an absent colleague; none for
+    /// a guest.
+    /// </summary>
+    /// <param name="userId">The person.</param>
+    /// <returns>The links of the documents.</returns>
+    public IQueryable<AppealFile> AppealFilesOf(Guid userId)
+    {
+        var files = AppealGround.FilesOf(db, userId, DeadlineRules.DayOf(timeProvider.GetUtcNow()));
+        return IsGuest ? files.Where(static _ => false) : files;
     }
 
     /// <summary>

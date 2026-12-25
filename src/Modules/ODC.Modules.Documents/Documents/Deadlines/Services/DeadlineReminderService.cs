@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Acquaintance.Services;
+using ODC.Modules.Documents.Appeals.Services;
 using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Options;
 using ODC.Modules.Documents.Resolutions.Services;
@@ -10,7 +11,8 @@ namespace ODC.Modules.Documents.Documents.Deadlines.Services;
 
 /// <summary>
 /// Every <see cref="DeadlineOptions.Period"/> reminds of the deadlines of every ready organization
-/// (<see cref="DeadlineReminders"/>) and of its resolutions (<see cref="ResolutionReminders"/>), each in a scope of its own: one that is behind or fails is logged and left for the
+/// (<see cref="DeadlineReminders"/>) and of its resolutions (<see cref="ResolutionReminders"/>)
+/// and citizens' appeals (<see cref="AppealReminders"/>), each in a scope of its own: one that is behind or fails is logged and left for the
 /// next round.
 /// </summary>
 /// <param name="registry">The registry of organizations.</param>
@@ -72,6 +74,15 @@ internal sealed partial class DeadlineReminderService(
             if (contractsDone)
             {
                 total += contracts;
+            }
+
+            var (appealsDone, appeals) = await scopes.TryRunAsync(
+                organization,
+                services => services.GetRequiredService<AppealReminders>().RunAsync(cancellationToken),
+                cancellationToken);
+            if (appealsDone)
+            {
+                total += appeals;
             }
         }
 

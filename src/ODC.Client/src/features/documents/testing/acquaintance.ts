@@ -36,6 +36,7 @@ export function makeCompletedDocument(changes: Partial<Schemas["DocumentDetailsD
         submittedAt: "2026-11-02T09:30:00Z",
         completedAt: "2026-11-03T10:00:00Z",
         stages: [],
+        skippedStages: [],
         signatures: [],
         actions: {
             canEdit: false,
@@ -50,6 +51,7 @@ export function makeCompletedDocument(changes: Partial<Schemas["DocumentDetailsD
             canDelete: false,
             canMoveDeadline: false,
             canSeal: false,
+            canAnnul: false,
         },
         combinedSignatureId: null,
         annulledSignatures: [],
@@ -58,6 +60,8 @@ export function makeCompletedDocument(changes: Partial<Schemas["DocumentDetailsD
         annexCount: 0,
         mainDocument: null,
         actingFor: null,
+        annulment: null,
+        annuls: null,
         ...changes,
     };
 }

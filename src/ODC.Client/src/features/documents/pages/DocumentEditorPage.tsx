@@ -19,7 +19,7 @@ import type {
 } from "@/shared/api/schema";
 import { contractQuery, contractsApi } from "@/shared/contracts/contractsApi";
 import { ContractTermsFields } from "@/shared/contracts/ContractTermsFields";
-import { contractFormOf, contractProblems, contractRequest, type ContractForm } from "@/shared/contracts/contractTerms";
+import { contractFormOf, contractProblems, contractRequest, parseAmount, type ContractForm } from "@/shared/contracts/contractTerms";
 import { numberLabel } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
@@ -78,6 +78,7 @@ import { InternationalSignature } from "@/features/documents/components/Internat
 import { RouteField } from "@/features/documents/components/RouteField";
 import { AppliedRoute, SavedRouteChoice, SaveRouteDialog } from "@/features/documents/components/SavedRoutes";
 import { CounterpartiesField } from "@/features/documents/components/CounterpartiesField";
+import { StageConditionState } from "@/features/documents/components/StageConditionState";
 import { StagedAnnexes } from "@/features/documents/components/StagedAnnexes";
 import { TagsField } from "@/features/documents/components/TagsField";
 import type { StagedAnnex } from "@/features/documents/lib/annexes";
@@ -87,6 +88,9 @@ import { sameSource, sourceOf, sourceToSend, templateOptions } from "@/features/
 import { memoTypeId } from "@/features/documents/lib/documentTypes";
 import {
     asksSomebody,
+    conditionsOf,
+    conditionStage,
+    hasConditions,
     hasSigner,
     membersOf,
     placeOf,
@@ -97,6 +101,7 @@ import {
     type RouteStages,
 } from "@/features/documents/lib/route";
 import { followsRoute, signatureToSave, stagesOf } from "@/features/documents/lib/savedRoutes";
+import { describeConditions, outlookOf, skippedOf, unitPathOf, type DocumentFacts } from "@/features/documents/lib/stageConditions";
 import styles from "./documents.module.css";
 
 /**
@@ -332,6 +337,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     });
 
     const typeId = useWatch({ control, name: "typeId" });
+    const unitId = useWatch({ control, name: "unitId" });
     const type = types.find((item) => item.id === typeId);
     const typeFields = type?.fields ?? [];
     const hasContract = existing !== null && types.some((item) => item.id === existing.type.id && item.isContract);
@@ -340,6 +346,15 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     // The terms are for a document whose type is a contract. Without the saved ones there is nothing to change safely.
     const offersContract = type?.isContract === true && (!hasContract || contract.isPending || contract.data?.canEdit === true);
     const typedTerms = offersContract ? contractForm : null;
+    const shownTerms = typedTerms ?? savedTerms;
+    // What the conditions of the stages ask of; the server asks the same when the document is sent.
+    const facts: DocumentFacts = {
+        typeId,
+        fields: typeFields,
+        values: fieldValues,
+        unit: unitPathOf(unitOptions, unitId),
+        amount: type?.isContract && shownTerms.currency.trim().toUpperCase() === "UAH" ? (parseAmount(shownTerms.amount) ?? null) : null,
+    };
     const templates = useQuery(documentTemplatesQuery(typeId));
     const offeredTemplates = templateOptions(templates.data ?? [], typeId, existing, t`Обраний шаблон`);
     // An inactive type is offered only to the document that has it.
@@ -545,6 +560,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                 isShared: route.isShared,
                 stages,
                 signature: signatureToSave(signature, pdf, route),
+                forTypeId: route.forTypeId,
             });
             await refreshSavedRoutes(queryClient);
             keepRoute();
@@ -579,6 +595,30 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     }
 
     /**
+     * Names the stages the document would be sent without and asks whether to send it so.
+     * @returns True when nothing is skipped or the author agreed.
+     */
+    async function agreesToSkip(): Promise<boolean> {
+        const skipped = skippedOf(stages, facts);
+        if (skipped.length === 0) {
+            return true;
+        }
+
+        const list = skipped
+            .map(({ number, stage }) => {
+                const names = stage.map(({ person }) => person.fullName).join(", ");
+                const rules = describeConditions(conditionsOf(stage), t);
+                return t`етап ${number} (${names}), бо він лише для документів, де ${rules}`;
+            })
+            .join("; ");
+        return confirm({
+            title: t`Надіслати без умовних етапів?`,
+            text: t`За умовами маршруту буде пропущено: ${list}.`,
+            confirmText: t`Надіслати`,
+        });
+    }
+
+    /**
      * Saves the document, optionally sending it along its route or making its file to read.
      * @param values The form values.
      * @param intent What the person asked for.
@@ -606,8 +646,12 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             return;
         }
 
+        if (intent === "submit" && !(await agreesToSkip())) {
+            return;
+        }
+
         setSubmitting(intent);
-        const terms = typedTerms && contractRequest(typedTerms, contract.data?.changedAt ?? null, null);
+        const changedTerms = typedTerms && contractRequest(typedTerms, contract.data?.changedAt ?? null, null);
         const form = {
             title: values.title,
             description: values.description,
@@ -624,17 +668,17 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         };
         try {
             if (composing) {
-                await saveComposed(form, intent, terms);
+                await saveComposed(form, intent, changedTerms);
                 return;
             }
 
-            if (!existing && (staged.length > 0 || terms)) {
-                await createInSteps(form, terms);
+            if (!existing && (staged.length > 0 || changedTerms)) {
+                await createInSteps(form, changedTerms);
                 return;
             }
 
-            if (existing && terms) {
-                await updateWithTerms(existing.id, form, terms);
+            if (existing && changedTerms) {
+                await updateWithTerms(existing.id, form, changedTerms);
                 return;
             }
 
@@ -1136,6 +1180,18 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                             stages={stages}
                             onChange={changeStages}
                             invites
+                            conditionOf={(stage, index) => {
+                                const conditions = conditionsOf(stage);
+                                return (
+                                    conditions.length > 0 && (
+                                        <StageConditionState
+                                            conditions={conditions}
+                                            outlook={outlookOf(conditions, facts)}
+                                            onAlways={() => changeStages(conditionStage(stages, index, []))}
+                                        />
+                                    )
+                                );
+                            }}
                             noteOf={(member) =>
                                 kept.includes(placeOf(member)) && (
                                     <Badge tone="inverse" icon={BadgeCheck}>
@@ -1234,7 +1290,12 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             <SaveRouteDialog
                 open={savingRoute}
                 onClose={() => setSavingRoute(false)}
-                draft={{ stages, signature: signatureToSave(signature, pdf, appliedRoute) }}
+                draft={{
+                    stages,
+                    signature: signatureToSave(signature, pdf, appliedRoute),
+                    // The conditions came with the type of their base route.
+                    forTypeId: hasConditions(stages) ? (appliedRoute?.forTypeId ?? typeId) : null,
+                }}
                 routes={savedRoutes}
                 onSaved={(routeId) => setApplied({ routeId, before: null, turn: (applied?.turn ?? 0) + 1 })}
             />

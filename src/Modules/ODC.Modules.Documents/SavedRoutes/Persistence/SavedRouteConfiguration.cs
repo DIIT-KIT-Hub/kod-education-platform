@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.DocumentTypes.Persistence;
 using ODC.Modules.Documents.SavedRoutes.Domain;
 
 namespace ODC.Modules.Documents.SavedRoutes.Persistence;
@@ -23,10 +24,13 @@ internal sealed class SavedRouteConfiguration : IEntityTypeConfiguration<SavedRo
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<SavedRoute> builder)
     {
-        builder.ToTable("saved_routes");
+        builder.ToTable("saved_routes", static table => table.HasCheckConstraint("ck_saved_routes_conditional_stages", "jsonb_typeof(conditional_stages) = 'array'"));
         builder.Property(static r => r.Name).HasMaxLength(SavedRoute.NameMaxLength).HasColumnType("citext");
         builder.Property(static r => r.SignatureLevel).HasMaxLength(SignatureChain.LevelMaxLength);
         builder.Property(static r => r.SignatureInternational).HasDefaultValue(false);
+
+        builder.Property(static r => r.ConditionalStages).HasJsonList();
+        builder.Property(static r => r.ForTypeId).HasComment("The type of documents the route is written for; no foreign key: document_types.default_route_id points here already.");
 
         // PostgreSQL "xmin" system column as the optimistic concurrency token.
         builder.Property<uint>("Version").IsRowVersion();

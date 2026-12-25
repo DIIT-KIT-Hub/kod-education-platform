@@ -3,6 +3,10 @@ import type { MessageDescriptor } from "@lingui/core";
 import type {
     AnnulmentReason,
     AppModule,
+    AppealKind,
+    AppealOutcome,
+    AppealState,
+    AppealWay,
     CaseFileState,
     CaseRetentionKind,
     CorrespondenceWay,
@@ -104,6 +108,52 @@ export const counterpartyKindNames: Record<CounterpartyKind, MessageDescriptor> 
     LegalEntity: msg({ message: "Юридична особа", context: "counterparty" }),
     Entrepreneur: msg({ message: "ФОП", context: "counterparty" }),
     Individual: msg({ message: "Фізична особа", context: "counterparty" }),
+};
+
+/**
+ * The kinds of citizens' appeals.
+ */
+export const appealKindNames: Record<AppealKind, MessageDescriptor> = {
+    Proposal: msg({ message: "Пропозиція", context: "appeal" }),
+    Statement: msg({ message: "Заява", context: "appeal" }),
+    Complaint: msg({ message: "Скарга", context: "appeal" }),
+    InformationRequest: msg({ message: "Запит на інформацію", context: "appeal" }),
+};
+
+/**
+ * How an appeal came.
+ */
+export const appealWayNames: Record<AppealWay, MessageDescriptor> = {
+    InPerson: msg({ message: "Особисто", context: "appeal" }),
+    Post: msg({ message: "Поштою", context: "appeal" }),
+    Email: msg({ message: "Електронною поштою", context: "appeal" }),
+    Phone: msg({ message: "Телефоном", context: "appeal" }),
+    Electronic: msg({ message: "Через онлайн-сервіс", context: "appeal" }),
+    Forwarded: msg({ message: "Від іншого органу", context: "appeal" }),
+};
+
+/**
+ * The states of an appeal.
+ */
+export const appealStateNames: Record<AppealState, MessageDescriptor> = {
+    Registered: msg({ message: "Зареєстровано", context: "appeal" }),
+    InWork: msg({ message: "В роботі", context: "appeal" }),
+    Extended: msg({ message: "Строк продовжено", context: "appeal" }),
+    Redirected: msg({ message: "Переслано", context: "appeal" }),
+    Answered: msg({ message: "Відповідь надано", context: "appeal" }),
+    NotConsidered: msg({ message: "Не розглядається", context: "appeal" }),
+    Closed: msg({ message: "Закрито", context: "appeal" }),
+};
+
+/**
+ * How the work on an appeal ended.
+ */
+export const appealOutcomeNames: Record<AppealOutcome, MessageDescriptor> = {
+    Satisfied: msg({ message: "Задоволено", context: "appeal" }),
+    Explained: msg({ message: "Надано роз'яснення", context: "appeal" }),
+    Refused: msg({ message: "Відмовлено", context: "appeal" }),
+    Redirected: msg({ message: "Переслано за належністю", context: "appeal" }),
+    Other: msg({ message: "Інше", context: "appeal" }),
 };
 
 /**
@@ -220,6 +270,10 @@ export const documentLinkNames: Record<DocumentLinkKind, { readonly outgoing: Me
         outgoing: msg({ message: "Акт до", context: "document-link" }),
         incoming: msg({ message: "Має акт", context: "document-link" }),
     },
+    Annuls: {
+        outgoing: msg({ message: "Анулює документ", context: "document-link" }),
+        incoming: msg({ message: "Анульовано актом", context: "document-link" }),
+    },
 };
 
 /**
@@ -232,6 +286,7 @@ export const documentStatusNames: Record<DocumentStatus, MessageDescriptor> = {
     Rejected: msg`Відхилено`,
     Archived: msg`В архіві`,
     Approved: msg`Погоджено`,
+    Annulled: msg({ message: "Анульовано", context: "document-status" }),
 };
 
 /**
@@ -333,6 +388,7 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "contracts.", name: msg`Договори` },
     { prefix: "counterparties.", name: msg`Контрагенти` },
     { prefix: "casefiles.", name: msg`Справи` },
+    { prefix: "appeals.", name: msg`Звернення громадян` },
     { prefix: "users.", name: msg`Користувачі` },
     { prefix: "roles.", platform: true, name: msg`Ролі` },
     { prefix: "structure.", name: msg`Структура` },
@@ -474,6 +530,9 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "acquaintance.exported": msg({ message: "Лист ознайомлення вивантажено", context: "audit" }),
     "documents.archived": msg({ message: "Документ архівовано", context: "audit" }),
     "documents.restored": msg({ message: "Документ повернуто з архіву", context: "audit" }),
+    "documents.annulment-started": msg({ message: "Розпочато анулювання документа", context: "audit" }),
+    "documents.annulment-declined": msg({ message: "Анулювання документа не відбулося", context: "audit" }),
+    "documents.annulled": msg({ message: "Документ анульовано за згодою сторін", context: "audit" }),
     "documents.deleted": msg({ message: "Документ видалено", context: "audit" }),
     "documents.route-created": msg({ message: "Маршрут збережено", context: "audit" }),
     "documents.route-updated": msg({ message: "Збережений маршрут змінено", context: "audit" }),
@@ -569,6 +628,25 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "resolutions.control-changed": msg({ message: "Контроль доручення змінено", context: "audit" }),
     "resolutions.assignees-changed": msg({ message: "Виконавців доручення змінено", context: "audit" }),
     "resolutions.exported": msg({ message: "Список доручень експортовано", context: "audit" }),
+    "appeals.registered": msg({ message: "Звернення громадянина зареєстровано", context: "audit" }),
+    "appeals.assigned": msg({ message: "Виконавця звернення призначено", context: "audit" }),
+    "appeals.extended": msg({ message: "Строк звернення продовжено", context: "audit" }),
+    "appeals.redirected": msg({ message: "Звернення переслано за належністю", context: "audit" }),
+    "appeals.answer-linked": msg({ message: "Обрано документ-відповідь на звернення", context: "audit" }),
+    "appeals.answer-unlinked": msg({ message: "Документ-відповідь прибрано зі звернення", context: "audit" }),
+    "appeals.answered": msg({ message: "Відповідь на звернення підписано", context: "audit" }),
+    "appeals.closed": msg({ message: "Звернення громадянина закрито", context: "audit" }),
+    "appeals.reopened": msg({ message: "Звернення повернуто до роботи", context: "audit" }),
+    "appeals.file-linked": msg({ message: "Документ додано до звернення", context: "audit" }),
+    "appeals.file-unlinked": msg({ message: "Документ прибрано зі звернення", context: "audit" }),
+    "appeals.applicant-erased": msg({ message: "Персональні дані заявника вилучено", context: "audit" }),
+    "appeals.report-exported": msg({ message: "Звіт про звернення громадян експортовано", context: "audit" }),
+    "appeals.topic-created": msg({ message: "Тематику звернень створено", context: "audit" }),
+    "appeals.topic-updated": msg({ message: "Тематику звернень змінено", context: "audit" }),
+    "appeals.topic-deleted": msg({ message: "Тематику звернень видалено", context: "audit" }),
+    "appeals.non-working-day-created": msg({ message: "Неробочий день додано", context: "audit" }),
+    "appeals.non-working-day-updated": msg({ message: "Неробочий день змінено", context: "audit" }),
+    "appeals.non-working-day-deleted": msg({ message: "Неробочий день видалено", context: "audit" }),
     "news.changed": msg({ message: "Новину збережено", context: "audit" }),
     "news.deleted": msg({ message: "Новину видалено", context: "audit" }),
     "news.comment-deleted": msg({ message: "Коментар видалено", context: "audit" }),

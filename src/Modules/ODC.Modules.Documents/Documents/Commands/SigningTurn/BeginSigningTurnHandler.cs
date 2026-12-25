@@ -48,6 +48,11 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
             var found = await steps.RequireAsync(document, me, cancellationToken);
             if (!found.IsSuccess)
             {
+                if (document.AnnulledAt is not null)
+                {
+                    return Error.Conflict(Texts.T("Документ анульовано за згодою сторін, тому підписати його не можна."));
+                }
+
                 return found.Error;
             }
 

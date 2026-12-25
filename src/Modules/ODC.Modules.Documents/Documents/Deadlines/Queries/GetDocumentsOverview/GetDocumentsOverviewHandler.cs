@@ -59,8 +59,10 @@ internal sealed class GetDocumentsOverviewHandler(
         var finished = managed.Where(d => d.CompletedAt >= since && d.SubmittedAt != null
             && (d.Status == DocumentStatus.Signed
                 || d.Status == DocumentStatus.Approved
+                || d.Status == DocumentStatus.Annulled
                 || d.ArchivedFrom == DocumentStatus.Signed
-                || d.ArchivedFrom == DocumentStatus.Approved));
+                || d.ArchivedFrom == DocumentStatus.Approved
+                || d.ArchivedFrom == DocumentStatus.Annulled));
 
         var finishedCount = await finished.CountAsync(cancellationToken);
         var all = db.Documents;

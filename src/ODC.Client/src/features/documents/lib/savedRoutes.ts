@@ -14,6 +14,8 @@ export interface RouteDraft {
     readonly stages: RouteStages;
     /** The signature every signer makes; null leaves it to the type of the file. */
     readonly signature: SignatureProfileDto | null;
+    /** The type of documents whose data the conditions of the stages ask of; only a base route keeps it. */
+    readonly forTypeId?: string | null | undefined;
 }
 
 /**
@@ -47,7 +49,11 @@ export function stagesOf(route: SavedRouteDto): RouteStages {
         .map((stage) =>
             stage.participants
                 .filter((participant) => participant.canTakePart)
-                .map((participant) => ({ ...memberOf(participant), daysLimit: stage.daysLimit ?? undefined })),
+                .map((participant) => ({
+                    ...memberOf(participant),
+                    daysLimit: stage.daysLimit ?? undefined,
+                    conditions: stage.conditions.length > 0 ? stage.conditions : undefined,
+                })),
         )
         .filter((stage) => stage.length > 0);
 }

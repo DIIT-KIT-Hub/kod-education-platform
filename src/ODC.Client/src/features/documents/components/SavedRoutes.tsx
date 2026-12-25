@@ -15,6 +15,7 @@ import { SearchInput } from "@/shared/ui/SearchInput";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { refreshSavedRoutes, savedRoutesApi } from "@/features/documents/api/documentsApi";
+import { hasConditions } from "@/features/documents/lib/route";
 import {
     findRoutes,
     maxRouteNameLength,
@@ -24,6 +25,7 @@ import {
     routeNamed,
     type RouteDraft,
 } from "@/features/documents/lib/savedRoutes";
+import { OwnRouteNote } from "./OwnRouteNote";
 import { RouteLine, RouteSummary } from "./RouteLine";
 import { RouteScope } from "./RouteScope";
 import styles from "./SavedRoutes.module.css";
@@ -365,7 +367,7 @@ function SaveRouteForm({
 
         onBusy(true);
         try {
-            const route = { ...draft, name: name.trim(), isShared: shared };
+            const route = { ...draft, forTypeId: draft.forTypeId ?? taken?.forTypeId, name: name.trim(), isShared: shared };
             const id = taken ? (await savedRoutesApi.update(taken.id, route), taken.id) : await savedRoutesApi.create(route);
             await refreshSavedRoutes(queryClient);
             toast(taken ? t`Маршрут оновлено` : t`Маршрут збережено`);
@@ -408,6 +410,7 @@ function SaveRouteForm({
                 )}
             </Field>
             {canShare && <RouteScope shared={shared} onChange={setShared} />}
+            {!shared && hasConditions(draft.stages) && <OwnRouteNote />}
             <DialogActions>
                 <Button variant="secondary" disabled={busy} onClick={onClose}>
                     {t`Скасувати`}

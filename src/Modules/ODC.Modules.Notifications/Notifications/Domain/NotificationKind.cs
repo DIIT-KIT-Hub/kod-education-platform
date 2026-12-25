@@ -108,4 +108,16 @@ public enum NotificationKind
 
     /// <summary>The term of such a contract is over.</summary>
     ContractExpired = 33,
+
+    /// <summary>A document of the user, or one they took part in, was annulled by agreement of its parties.</summary>
+    DocumentAnnulled = 60,
+
+    /// <summary>A citizen's appeal was given to the user.</summary>
+    AppealAssigned = 50,
+
+    /// <summary>The deadline of a citizen's appeal the user works on or watches over comes soon or is today.</summary>
+    AppealDueSoon = 51,
+
+    /// <summary>The deadline of a citizen's appeal the user works on or watches over has passed.</summary>
+    AppealOverdue = 52,
 }

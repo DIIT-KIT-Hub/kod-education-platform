@@ -69,10 +69,10 @@ internal sealed class AcquaintanceReminders(OrganizationDbContext db, IOptions<D
         var notices = db.AcquaintanceNotices;
         var documents = db.Documents;
 
-        // Whoever was added today has just been told; an archived document asks nobody.
+        // Whoever was added today has just been told; an archived or annulled document asks nobody.
         return db.AcquaintanceRounds.AsNoTracking()
             .Where(r => r.State == AcquaintanceRoundState.Open && r.CompletedAt == null && r.DueAt != null && r.DueAt <= horizon)
-            .Where(r => documents.Any(d => d.Id == r.DocumentId && d.Status != DocumentStatus.Archived))
+            .Where(r => documents.Any(d => d.Id == r.DocumentId && d.Status != DocumentStatus.Archived && d.Status != DocumentStatus.Annulled))
             .Where(r => entries.Any(e => e.RoundId == r.Id && e.State == AcquaintanceEntryState.Pending && e.AddedAt < startOfToday))
             .Where(r => !notices.Any(n => n.RoundId == r.Id && n.Day == today))
             .Where(r => (r.DueAt < now && notices.Count(n => n.RoundId == r.Id && n.Kind == AcquaintanceNoticeKind.Overdue) < most)

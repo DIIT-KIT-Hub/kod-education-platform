@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Appeals.Persistence;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -56,7 +57,13 @@ internal sealed class JournalRegistrar(OrganizationDbContext db, Catalog catalog
         {
             var number = await MoveCounterAsync(journal.Id, today.Year, cancellationToken);
             var index = $"{prefix}{NumberTemplates.Write(number)}{suffix}";
-            if (!await db.Documents.AnyAsync(d => d.RegistrationNumber == index, cancellationToken))
+
+            // The appeals are a register of their own: a journal of the organization's that already had the template of theirs
+            // never keeps an appeal from being registered.
+            var isTaken = journal.IsForAppeals
+                ? await db.Appeals.AnyAsync(a => a.Index == index, cancellationToken)
+                : await db.Documents.AnyAsync(d => d.RegistrationNumber == index, cancellationToken);
+            if (!isTaken)
             {
                 return new RegistrationStamp(journal.Id, journal.Flow, today.Year, number, index, today);
             }

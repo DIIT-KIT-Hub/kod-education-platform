@@ -114,6 +114,10 @@ describe("DocumentLinks", () => {
 
         await user.click(await screen.findByRole("button", { name: "Пов'язати документ" }));
         expect(screen.getByRole("button", { name: "Пов'язати" })).toBeDisabled();
+        await user.click(screen.getByRole("combobox", { name: "Цей документ" }));
+        // Only the cabinet links an act of annulment to its document.
+        expect(screen.queryByRole("option", { name: "Анулює документ" })).not.toBeInTheDocument();
+        await user.keyboard("{Escape}");
         await chooseOption(user, "Цей документ", "Замінює");
         await user.type(screen.getByRole("searchbox"), "на{Enter}");
         await user.click(await screen.findByRole("button", { name: /Торішній наказ/ }));

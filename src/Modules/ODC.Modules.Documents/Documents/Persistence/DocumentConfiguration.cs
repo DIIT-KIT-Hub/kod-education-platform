@@ -35,6 +35,11 @@ internal sealed class DocumentConfiguration :
     public const string NumberIndex = "ix_documents_registration_number";
 
     /// <summary>
+    /// The unique index of the acts of annulment: an act annuls one document.
+    /// </summary>
+    public const string AnnulmentIndex = "ix_documents_annulment_act_id";
+
+    /// <summary>
     /// A seal names its organization as its certificate does; a person's signature names none.
     /// </summary>
     private const string SealCheck = "(kind = 'Seal' AND organization_code ~ '^[0-9]{8}$' AND organization_name IS NOT NULL) OR (kind = 'Signature' AND organization_code IS NULL AND organization_name IS NULL)";
@@ -45,6 +50,7 @@ internal sealed class DocumentConfiguration :
         builder.ToTable("documents", static table =>
         {
             table.HasCheckConstraint("ck_documents_fields", "jsonb_typeof(fields) = 'array'");
+            table.HasCheckConstraint("ck_documents_conditional_stages", "jsonb_typeof(conditional_stages) = 'array'");
 
             // A package has one level: an annex holds no annexes, and only an annex has a place in a package.
             table.HasCheckConstraint(
@@ -64,12 +70,24 @@ internal sealed class DocumentConfiguration :
 
             // A document lies in a case since a moment, put there by somebody.
             table.HasCheckConstraint("ck_documents_case_file", "(case_file_id IS NULL) = (filed_at IS NULL) AND (case_file_id IS NULL) = (filed_by_id IS NULL)");
+
+            // An annulled document, in the archive too, says since when; whatever is annulled was completed.
+            table.HasCheckConstraint(
+                "ck_documents_annulled",
+                "(status = 'Annulled' OR (status = 'Archived' AND archived_from IS NOT DISTINCT FROM 'Annulled')) = (annulled_at IS NOT NULL)");
+
+            // An act names the document it annuls, until that one is destroyed, and the reason; it is no annex, has none and is
+            // annulled by nothing.
+            table.HasCheckConstraint(
+                "ck_documents_annulment_act",
+                "(annuls_document_id IS NULL OR annulment_grounds IS NOT NULL) AND (annulment_grounds IS NULL OR (annulment_act_id IS NULL AND annulled_at IS NULL AND package_id IS NULL AND annex_count = 0))");
         });
         builder.Metadata.Model.AddSequence(NumberSequence);
         builder.Property(static d => d.RegistrationNumber).HasMaxLength(Document.RegistrationNumberMaxLength);
         builder.Property(static d => d.Title).HasMaxLength(Document.TitleMaxLength);
         builder.Property(static d => d.Description).HasMaxLength(Document.DescriptionMaxLength);
         builder.Property(static d => d.Fields).HasJsonList();
+        builder.Property(static d => d.ConditionalStages).HasJsonList();
         builder.Property(static d => d.BodyHtml).HasMaxLength(Document.BodyHtmlMaxLength);
         builder.Property(static d => d.AwaitsFile).HasDefaultValue(false);
         builder.Property(static d => d.Origin).HasDefaultValue(DocumentOrigin.Created);
@@ -139,6 +157,20 @@ internal sealed class DocumentConfiguration :
             .HasForeignKey(static d => d.FiledById)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // The act that annuls the document, and the document an act is about. A destroyed act leaves the document annulled; an
+        // act whose document was destroyed stays one (its reason tells so) and goes to the archive by itself from then on.
+        builder.Property(static d => d.AnnulmentGrounds).HasMaxLength(Document.AnnulmentGroundsMaxLength);
+        builder.HasIndex(static d => d.AnnulmentActId).IsUnique().HasDatabaseName(AnnulmentIndex);
+        builder.HasIndex(static d => d.AnnulsDocumentId);
+        builder.HasOne<Document>()
+            .WithMany()
+            .HasForeignKey(static d => d.AnnulmentActId)
+            .OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<Document>()
+            .WithMany()
+            .HasForeignKey(static d => d.AnnulsDocumentId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         // The documents finished within a period (the overview).
         builder.HasIndex(static d => d.CompletedAt);
 
@@ -196,10 +228,15 @@ internal sealed class DocumentConfiguration :
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<SentVersion> builder)
     {
-        builder.ToTable("document_sent_versions", static table => table.HasCheckConstraint("ck_document_sent_versions_fields", "jsonb_typeof(fields) = 'array'"));
+        builder.ToTable("document_sent_versions", static table =>
+        {
+            table.HasCheckConstraint("ck_document_sent_versions_fields", "jsonb_typeof(fields) = 'array'");
+            table.HasCheckConstraint("ck_document_sent_versions_conditional_stages", "jsonb_typeof(conditional_stages) = 'array'");
+        });
         builder.Property(static v => v.Title).HasMaxLength(Document.TitleMaxLength);
         builder.Property(static v => v.Description).HasMaxLength(Document.DescriptionMaxLength);
         builder.Property(static v => v.Fields).HasJsonList();
+        builder.Property(static v => v.ConditionalStages).HasJsonList();
         builder.Property(static v => v.SignatureLevel).HasMaxLength(SignatureChain.LevelMaxLength);
         builder.Property(static v => v.SignatureInternational).HasDefaultValue(false);
         ConfigureFile(builder.ComplexProperty(static v => v.File));

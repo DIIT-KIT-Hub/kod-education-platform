@@ -130,7 +130,8 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
     }
 
     /// <summary>
-    /// Finds a document of the cases whose work is not over (the rule of <see cref="Document.CanBeFiled"/>).
+    /// Finds a document of the cases whose work is not over (the rule of <see cref="Document.CanBeFiled"/>), or whose parties
+    /// are deciding on its annulment.
     /// </summary>
     /// <param name="caseIds">The cases.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -141,9 +142,12 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
         var resolutions = db.Resolutions;
         return db.Documents.AsNoTracking()
             .Where(d => d.CaseFileId != null && caseIds.Contains(d.CaseFileId.Value))
-            .Where(d => (d.Status != DocumentStatus.Signed
+            .Where(d => (d.AnnulmentActId != null && d.AnnulledAt == null)
+                || (d.Status != DocumentStatus.Signed
                     && d.Status != DocumentStatus.Approved
-                    && !(d.Status == DocumentStatus.Archived && (d.ArchivedFrom == DocumentStatus.Signed || d.ArchivedFrom == DocumentStatus.Approved)))
+                    && d.Status != DocumentStatus.Annulled
+                    && !(d.Status == DocumentStatus.Archived
+                        && (d.ArchivedFrom == DocumentStatus.Signed || d.ArchivedFrom == DocumentStatus.Approved || d.ArchivedFrom == DocumentStatus.Annulled)))
                 || rounds.Any(r => r.DocumentId == d.Id && r.State == AcquaintanceRoundState.Open)
                 || resolutions.Any(r => r.DocumentId == d.Id && r.State == ResolutionState.Active))
             .Select(static d => d.RegistrationNumber ?? d.Title)

@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Annulment.Services;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Seals.Services;
@@ -21,8 +23,9 @@ namespace ODC.Modules.Documents.Documents.Commands.RejectDocument;
 /// <param name="steps">Whose step the person decides, and whether it asks for a signature or for the seal.</param>
 /// <param name="acting">Tells the substitutes that it is decided.</param>
 /// <param name="packages">Records the decision on every document.</param>
+/// <param name="annulment">Leaves the document of a refused act of annulment in force.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, SigningSteps steps, RouteActing acting, DocumentPackages packages, TimeProvider timeProvider)
+internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, SigningSteps steps, RouteActing acting, DocumentPackages packages, AnnulmentOutcome annulment, TimeProvider timeProvider)
     : IRequestHandler<RejectDocumentCommand, Result>
 {
     /// <inheritdoc />
@@ -57,6 +60,7 @@ internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUs
             package.Reject(me, request.Reason, timeProvider.GetUtcNow(), step.ActedFor);
             await acting.TellSubstitutesAsync(package, me, step, cancellationToken);
             packages.Record(signing is { IsSeal: true } ? AuditActions.DocumentSealDeclined : AuditActions.DocumentRejected, package, step);
+            await annulment.SettleAsync(package, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });

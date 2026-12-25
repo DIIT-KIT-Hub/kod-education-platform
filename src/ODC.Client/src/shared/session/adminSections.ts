@@ -3,6 +3,7 @@ import { msg } from "@lingui/core/macro";
 import {
     BookMarked,
     Building2,
+    CalendarOff,
     DatabaseBackup,
     Files,
     FileSpreadsheet,
@@ -13,6 +14,7 @@ import {
     Network,
     Newspaper,
     Shield,
+    Tags,
     Users,
     type LucideIcon,
 } from "lucide-react";
@@ -111,6 +113,20 @@ const sections: readonly AdminSection[] = [
         description: msg`Журнали вхідних, вихідних і внутрішніх документів: індекси, підрозділи, порядок.`,
         icon: BookMarked,
         permissions: [Permissions.documentsJournals],
+    },
+    {
+        to: "/admin/appeal-topics",
+        title: msg`Тематики звернень`,
+        description: msg`Теми, за якими групують звернення громадян у реєстрі та звіті.`,
+        icon: Tags,
+        permissions: [Permissions.appealsManage],
+    },
+    {
+        to: "/admin/non-working-days",
+        title: msg`Неробочі дні`,
+        description: msg`Свята й перенесені вихідні, які не входять до строків у робочих днях.`,
+        icon: CalendarOff,
+        permissions: [Permissions.appealsManage],
     },
     {
         to: "/news/manage",

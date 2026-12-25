@@ -31,7 +31,7 @@ import { useListParams } from "@/features/admin/hooks/useListParams";
 import styles from "./OrganizationPage.module.css";
 
 /** The order of document states in the summary. */
-const documentStates: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Approved", "Rejected", "Archived"];
+const documentStates: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Approved", "Rejected", "Annulled", "Archived"];
 
 /**
  * One organization for a platform administrator: its state and actions, key figures (people, structure, documents), its people with their positions, its administrators, the registry, the database and the files, and its

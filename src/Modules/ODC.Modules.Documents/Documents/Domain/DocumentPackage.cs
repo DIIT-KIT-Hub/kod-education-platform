@@ -60,7 +60,7 @@ public sealed class DocumentPackage
     /// Gets a value indicating whether the package may be archived: its main document may, or an annex keeps annulled
     /// signatures, so the package can no longer be deleted.
     /// </summary>
-    public bool CanBeArchived => Main.Status is not (DocumentStatus.InSigning or DocumentStatus.Archived) && _documents.Exists(static d => d.CanBeArchived);
+    public bool CanBeArchived => Main is { Status: not (DocumentStatus.InSigning or DocumentStatus.Archived), IsBeingAnnulled: false } && _documents.Exists(static d => d.CanBeArchived);
 
     /// <summary>
     /// Gets a value indicating whether somebody has signed any document of the package.
@@ -148,7 +148,26 @@ public sealed class DocumentPackage
     /// <summary>
     /// Takes every document back from the archive.
     /// </summary>
-    public void Restore() => Each(static d => d.Restore());
+    public void Restore()
+    {
+        if (Main.AnnulsDocumentId is not null)
+        {
+            throw new DomainException(Texts.T("Акт про анулювання повертають з архіву лише разом із документом, якого він стосується."));
+        }
+
+        Each(static d => d.Restore());
+    }
+
+    /// <summary>
+    /// Annuls every document: the parties signed all of them as one.
+    /// </summary>
+    /// <param name="actorId">Who signed the act last, or <see langword="null"/> for a person without an account.</param>
+    /// <param name="moment">When.</param>
+    internal void BecomeAnnulled(Guid? actorId, DateTimeOffset moment)
+    {
+        _documents.ForEach(d => d.BecomeAnnulled(moment));
+        Main.TellOfAnnulment(actorId);
+    }
 
     /// <summary>
     /// Ensures that every document may be deleted.
@@ -314,6 +333,23 @@ public sealed class DocumentPackage
     }
 
     /// <summary>
+    /// Leaves on the route of every document the stages whose conditions the main one meets, right before the package is sent.
+    /// </summary>
+    /// <param name="decision">The decision on the whole route of the main document.</param>
+    /// <param name="moment">The current moment.</param>
+    internal void Decide(RouteDecision decision, DateTimeOffset moment)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+        if (decision.Conditional.Count == 0)
+        {
+            return;
+        }
+
+        Main.Annul(Main.Decide(decision, moment), Main.File, AnnulmentReason.RouteChanged, moment);
+        FollowMain(moment);
+    }
+
+    /// <summary>
     /// Whether a person's step is decided on every document of the package, or the package is not on its route any more.
     /// </summary>
     /// <param name="userId">The participant.</param>
@@ -383,7 +419,8 @@ public sealed class DocumentPackage
     internal bool IsBeingSigned(DateTimeOffset moment) => _documents.Exists(d => d.SigningTurnUserId is not null && d.SigningTurnExpiresAt > moment);
 
     /// <summary>
-    /// Whether a person's undecided step may be given to another one now, on every document of the package.
+    /// Whether a person's undecided step may be given to another one now, on every document of the package. The parties of an
+    /// act of annulment are those of the document it is about: nobody else agrees in their place.
     /// </summary>
     /// <param name="fromId">The person asked now.</param>
     /// <param name="toId">The person to ask instead.</param>
@@ -391,7 +428,7 @@ public sealed class DocumentPackage
     /// <returns><see langword="false"/> when nothing is awaited of the first or they have signed a part of the package, the
     /// second is on the route already, or somebody is signing at this moment.</returns>
     internal bool CanReassign(Guid fromId, Guid toId, DateTimeOffset moment)
-        => Main.Status == DocumentStatus.InSigning
+        => Main is { Status: DocumentStatus.InSigning, IsAnnulmentAct: false }
             && fromId != toId
             && _documents.Exists(d => d.Signers.Any(s => s.UserId == fromId && s.Status == SignerStatus.Pending && RouteRules.IsBlocking(s.Role)))
             && !IsPartlyDecided(fromId)

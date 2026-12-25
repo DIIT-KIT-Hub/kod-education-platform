@@ -35,7 +35,7 @@ export function Content() {
             <p>Anyone can open the verification page without signing in. It shows:</p>
             <ul>
                 <li>the organization's name and the document's number, registration date and kind;</li>
-                <li>whether the document is in force, still being signed or taken back for corrections;</li>
+                <li>whether the document is in force, still being signed, taken back for corrections or annulled;</li>
                 <li>the signers' names and roles, the signing times and the details of their certificates;</li>
                 <li>the size and the checksum of the file.</li>
             </ul>

@@ -1,6 +1,7 @@
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.History.Dtos;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -26,6 +27,9 @@ internal static class HistoryTimeline
         AuditActions.DocumentAcknowledged,
         AuditActions.DocumentArchived,
         AuditActions.DocumentRestored,
+        AuditActions.DocumentAnnulmentStarted,
+        AuditActions.DocumentAnnulmentDeclined,
+        AuditActions.DocumentAnnulled,
         AuditActions.DocumentReassigned,
         AuditActions.ResolutionCreated,
         AuditActions.ResolutionDelegated,
@@ -114,7 +118,7 @@ internal static class HistoryTimeline
     /// <param name="entries">The audit entries about it of <see cref="Actions"/>.</param>
     /// <param name="since">
     /// The admission of a participant, who reads only the sending, the signatures, the other decisions, the refusals, the moved
-    /// deadlines, the registration and the completion since then; <see langword="null"/> for everything.
+    /// deadlines, the registration, the completion and the annulment since then; <see langword="null"/> for everything.
     /// </param>
     /// <param name="deadlines">The changes of its deadlines.</param>
     /// <param name="registration">What a journal says of it, if one holds it.</param>
@@ -129,6 +133,7 @@ internal static class HistoryTimeline
 
         events.AddRange(deadlines.Select(static c => new HistoryEvent(DocumentHistoryEventType.DeadlineMoved, c.ChangedAt, c.UserId, DueAt: c.DueAt, Note: c.Reason)));
         events.AddRange(contract ?? []);
+        events.AddRange(OfSkipped(document));
 
         if (registration is not null)
         {
@@ -154,6 +159,12 @@ internal static class HistoryTimeline
         if (document.CompletedAt is { } completed && (IsComplete(document.Status) || (document.ArchivedFrom is { } before && IsComplete(before))))
         {
             events.Add(new HistoryEvent(DocumentHistoryEventType.Completed, completed, null));
+        }
+
+        // The document knows since when it is annulled: the trail may have been archived.
+        if (document.AnnulledAt is { } annulled && !events.Exists(static e => e.Type == DocumentHistoryEventType.Annulled))
+        {
+            events.Add(new HistoryEvent(DocumentHistoryEventType.Annulled, annulled, null));
         }
 
         if (since is { } admitted)
@@ -208,7 +219,7 @@ internal static class HistoryTimeline
             types.Add(DocumentHistoryEventType.FileReplaced);
         }
 
-        if (record.Any(ChangesRoute))
+        if (record.Any(ChangesRoute) || ofDocument.Contains(nameof(Document.ConditionalStages)))
         {
             types.Add(DocumentHistoryEventType.RouteChanged);
         }
@@ -280,15 +291,28 @@ internal static class HistoryTimeline
     private static bool IsForParticipants(DocumentHistoryEventType type)
         => type is DocumentHistoryEventType.Sent or DocumentHistoryEventType.Signed or DocumentHistoryEventType.Sealed or DocumentHistoryEventType.Approved or DocumentHistoryEventType.Acknowledged
             or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed or DocumentHistoryEventType.DeadlineMoved or DocumentHistoryEventType.Reassigned
-            or DocumentHistoryEventType.Registered or DocumentHistoryEventType.ContractTermsChanged or DocumentHistoryEventType.ContractClosed
+            or DocumentHistoryEventType.StageSkipped or DocumentHistoryEventType.Registered or DocumentHistoryEventType.ContractTermsChanged or DocumentHistoryEventType.ContractClosed
+            or DocumentHistoryEventType.AnnulmentStarted or DocumentHistoryEventType.AnnulmentDeclined or DocumentHistoryEventType.Annulled
             || IsOfResolution(type);
 
     /// <summary>
-    /// Whether a status is that of a route that came to its end: signed or approved.
+    /// Whether a status is that of a route that came to its end: signed or approved, annulled later or not.
     /// </summary>
     /// <param name="status">The status.</param>
     /// <returns>Whether it is.</returns>
-    private static bool IsComplete(DocumentStatus status) => status is DocumentStatus.Signed or DocumentStatus.Approved;
+    private static bool IsComplete(DocumentStatus status) => status is DocumentStatus.Signed or DocumentStatus.Approved or DocumentStatus.Annulled;
+
+    /// <summary>
+    /// The stages skipped at the last sending; those of an earlier one are told by the audit trail alone.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The events.</returns>
+    private static IEnumerable<HistoryEvent> OfSkipped(Document document)
+        => document.SubmittedAt is not { } submitted
+            ? []
+            : (document.SentVersion?.ConditionalStages ?? document.ConditionalStages)
+                .Where(static s => s.Skipped is not null)
+                .Select(s => new HistoryEvent(DocumentHistoryEventType.StageSkipped, submitted, document.AuthorId, Count: s.Stage, Note: SkippedStageText.Describe(s.Skipped!)));
 
     /// <summary>
     /// The approvals and acknowledgements that stand on the route.
@@ -345,6 +369,15 @@ internal static class HistoryTimeline
                     break;
                 case AuditActions.DocumentRestored:
                     yield return new HistoryEvent(DocumentHistoryEventType.Restored, entry.OccurredAt, entry.UserId);
+                    break;
+                case AuditActions.DocumentAnnulmentStarted:
+                    yield return new HistoryEvent(DocumentHistoryEventType.AnnulmentStarted, entry.OccurredAt, entry.UserId);
+                    break;
+                case AuditActions.DocumentAnnulmentDeclined:
+                    yield return new HistoryEvent(DocumentHistoryEventType.AnnulmentDeclined, entry.OccurredAt, entry.UserId);
+                    break;
+                case AuditActions.DocumentAnnulled:
+                    yield return new HistoryEvent(DocumentHistoryEventType.Annulled, entry.OccurredAt, entry.UserId);
                     break;
                 default:
                     if (Resolutions.TryGetValue(entry.Action, out var ofResolution))

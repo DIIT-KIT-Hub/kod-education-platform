@@ -69,6 +69,36 @@ export function Content() {
                 If you have this permission, choose whom the route is for when you save it: <Ui>For myself</Ui> or <Ui>Base</Ui>.
             </p>
 
+            <h2>Conditional stages</h2>
+            <p>
+                A stage of a base route can be for some documents only. For example, the financial director also approves invoices above UAH
+                100,000.
+            </p>
+            <Steps>
+                <li>
+                    Open the base route and choose the type you need in <Ui>Document type of the route</Ui>.
+                </li>
+                <li>
+                    Under the stage, click <Ui>Add a condition to stage</Ui>.
+                </li>
+                <li>Choose what the stage depends on, the comparison and the value.</li>
+                <li>
+                    Click <Ui>Save route</Ui>.
+                </li>
+            </Steps>
+            <p>
+                A stage can depend on the unit, the document type or its own fields: numbers, lists and checkboxes. For contracts, there is
+                also the amount in hryvnias. A stage has at most three conditions, and the document must meet them all.
+            </p>
+            <p>
+                The document form shows whether the stage will be on the route. To keep it there whatever the data, click{" "}
+                <Ui>Always include</Ui>. Before you send the document, the cabinet names the stages it will skip.
+            </p>
+            <p>
+                The cabinet makes the final check when the document is sent. The document's card and history show the skipped stages and the
+                reasons. If the contract amount is missing or in another currency, the stage stays.
+            </p>
+
             <h2>Change or delete a route</h2>
             <p>
                 On the “Documents” page, click <Ui>Saved routes</Ui>. Each route has these actions:

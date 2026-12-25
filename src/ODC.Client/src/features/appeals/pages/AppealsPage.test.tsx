@@ -1,0 +1,84 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { makePage, type Schemas } from "@/test/factories";
+import { renderPage } from "@/test/render";
+import { mockApi } from "@/test/server";
+import { chooseOption } from "@/test/signing";
+import { makeAppealOptions, makeAppealRow } from "@/features/appeals/testing/helpers";
+import { AppealsPage } from "./AppealsPage";
+
+/**
+ * Opens the register.
+ * @param url The address.
+ * @returns The rendered page.
+ */
+function renderRegister(url = "/appeals") {
+    return renderPage(<AppealsPage />, { path: "/appeals", url });
+}
+
+describe("AppealsPage", () => {
+    it("lists the appeals in work and leads to each", async () => {
+        mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
+        const calls = mockApi("post", "/api/v1/appeals/searches", makePage([makeAppealRow()]));
+        renderRegister();
+
+        const table = within(await screen.findByRole("table", { name: "В роботі" }));
+        expect(table.getByRole("link", { name: "Ремонт тротуару" })).toHaveAttribute("href", "/appeals/appeal-1");
+        expect(table.getByText("Заявник Перший")).toBeInTheDocument();
+        expect(calls[0]?.body).toMatchObject({ view: "InWork", page: 1 });
+        expect(screen.getByRole("link", { name: "В роботі" })).toHaveAttribute("aria-current", "page");
+        expect(await screen.findByRole("link", { name: "Зареєструвати звернення" })).toHaveAttribute("href", "/appeals/new");
+        expect(screen.getByRole("link", { name: "Звіт" })).toHaveAttribute("href", "/appeals/report");
+    });
+
+    it("asks for the appeals of the chosen tab and filters them", async () => {
+        mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
+        const calls = mockApi("post", "/api/v1/appeals/searches", makePage([makeAppealRow({ isOverdue: true })]));
+        const { user } = renderRegister("/appeals?view=Overdue&page=2");
+        await screen.findByRole("table", { name: "Прострочені" });
+
+        await chooseOption(user, "Вид звернення", "Скарга");
+
+        await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ view: "Overdue", kind: "Complaint", page: 1 }));
+    });
+
+    it("never names an applicant who is hidden, erased or unknown", async () => {
+        mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
+        mockApi(
+            "post",
+            "/api/v1/appeals/searches",
+            makePage([
+                makeAppealRow({ id: "appeal-1", applicantName: null, isApplicantHidden: true }),
+                makeAppealRow({ id: "appeal-2", applicantName: null, isErased: true }),
+                makeAppealRow({ id: "appeal-3", applicantName: null, isAnonymous: true }),
+            ]),
+        );
+        renderRegister("/appeals?view=All");
+
+        expect(await screen.findByText("Дані заявника приховано")).toBeInTheDocument();
+        expect(screen.getByText("Заявник (дані вилучено)")).toBeInTheDocument();
+        expect(screen.getByText("Без підпису")).toBeInTheDocument();
+    });
+
+    it("offers neither the registration nor the report to an executor", async () => {
+        const options = mockApi("get", "/api/v1/appeals/options", makeAppealOptions({ canManage: false, canReport: false }));
+        mockApi("post", "/api/v1/appeals/searches", makePage<Schemas["AppealListItemDto"]>([]));
+        renderRegister();
+
+        expect(await screen.findByText("Звернень немає")).toBeInTheDocument();
+        await waitFor(() => expect(options).toHaveLength(1));
+        expect(screen.queryByRole("link", { name: "Зареєструвати звернення" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Звіт" })).not.toBeInTheDocument();
+    });
+
+    it("takes the filters off when nothing is found", async () => {
+        mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
+        const calls = mockApi("post", "/api/v1/appeals/searches", makePage<Schemas["AppealListItemDto"]>([]));
+        const { user } = renderRegister("/appeals?view=All&state=Closed");
+
+        await user.click(await screen.findByRole("button", { name: "Скинути фільтри" }));
+
+        await waitFor(() => expect(calls.at(-1)?.body).not.toHaveProperty("state"));
+        expect(calls.at(-1)?.body).toMatchObject({ view: "All" });
+    });
+});

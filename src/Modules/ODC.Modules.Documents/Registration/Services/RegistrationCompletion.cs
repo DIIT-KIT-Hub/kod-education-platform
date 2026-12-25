@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Counterparties.Persistence;
+using ODC.Modules.Documents.Documents.Annulment.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
@@ -16,13 +17,15 @@ namespace ODC.Modules.Documents.Registration.Services;
 /// Saves a change of a document that may leave it without a number it should have: one whose route has just ended is
 /// registered in the journal of its type in the very save that ends the route, and one whose type gives numbers at once gets
 /// its own. Everything else is saved as it is. A journal that cannot take the document never stops a signature: the document
-/// then waits for a registrar.
+/// then waits for a registrar. An act of annulment whose route has ended annuls its document, or leaves it in force, in the same
+/// save (<see cref="AnnulmentOutcome"/>).
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="registrar">Registers the document.</param>
 /// <param name="numbers">The numbers of the types.</param>
+/// <param name="annulment">What the end of an act of annulment means for its document.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class RegistrationCompletion(OrganizationDbContext db, JournalRegistrar registrar, IDocumentNumberGenerator numbers, ILogger<RegistrationCompletion> logger)
+internal sealed partial class RegistrationCompletion(OrganizationDbContext db, JournalRegistrar registrar, IDocumentNumberGenerator numbers, AnnulmentOutcome annulment, ILogger<RegistrationCompletion> logger)
 {
     /// <summary>
     /// Saves the change.
@@ -36,6 +39,7 @@ internal sealed partial class RegistrationCompletion(OrganizationDbContext db, J
     public async Task SaveAsync(DocumentPackage package, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(package);
+        await annulment.SettleAsync(package, cancellationToken);
         var main = package.Main;
         if (main.RegistrationNumber is not null || main.Flow == DocumentFlow.Incoming)
         {

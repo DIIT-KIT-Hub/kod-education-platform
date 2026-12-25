@@ -54,6 +54,8 @@ import { toast } from "@/shared/ui/Toast";
 import { annexesQuery } from "@/features/documents/api/annexesApi";
 import { documentKeys, documentQuery, documentsApi, refreshDocuments } from "@/features/documents/api/documentsApi";
 import { ActingForNotice } from "@/features/documents/components/ActingForNotice";
+import { AnnulDocument } from "@/features/documents/components/AnnulDocument";
+import { AnnulmentNotes } from "@/features/documents/components/AnnulmentNotes";
 import { AnnulledSignatures, DocumentRefusals, DocumentSignatures } from "@/features/documents/components/DocumentSignatures";
 import { DecisionDialog } from "@/features/documents/components/DecisionDialog";
 import { DocumentAcquaintance } from "@/features/documents/components/DocumentAcquaintance";
@@ -77,6 +79,7 @@ import { TextStatus } from "@/features/documents/components/TextStatus";
 import { useRecordedView } from "@/features/documents/hooks/useRecordedView";
 import { markOpened } from "@/features/documents/lib/openedFiles";
 import { usesKey } from "@/features/documents/lib/route";
+import { describeConditions } from "@/features/documents/lib/stageConditions";
 import styles from "./documents.module.css";
 
 /**
@@ -172,6 +175,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const formerStatus = document.archivedFrom ? t(documentStatusNames[document.archivedFrom]) : undefined;
     const rejected = document.status === "Rejected";
     const isImported = document.origin === "Imported";
+    // The act of annulment has rules of its own: refused or withdrawn, it is over, and its document stays in force.
+    const isAct = document.annuls !== null;
     const participants = document.stages.flatMap((stage) => stage.participants);
     const refusal = participants.find((participant) => participant.status === "Rejected");
     // A route without a signer asks for approvals and acknowledgements only: nothing about it is called signing.
@@ -242,6 +247,34 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     }
 
     /**
+     * Sends the document along its route. One with conditional stages is sent after a question that names their rules: the card
+     * does not hold everything they ask of, so the server decides which of them stay.
+     */
+    async function submit(): Promise<void> {
+        const rules = [
+            ...document.stages.map((stage) => stage.conditions),
+            ...document.skippedStages.map((stage) => stage.reasons.map(({ condition }) => condition)),
+        ]
+            .filter((conditions) => conditions.length > 0)
+            .map((conditions) => describeConditions(conditions, t))
+            .join("; ");
+        const agreed =
+            rules === "" ||
+            (await confirm({
+                title: t`Надіслати документ?`,
+                text: t`Деякі етапи маршруту є лише для документів, що відповідають умовам: ${rules}. Інакше етап буде пропущено. Чи буде етап у маршруті, видно під час редагування документа.`,
+                confirmText: t`Надіслати`,
+            }));
+        if (agreed) {
+            await change(
+                "submit",
+                () => documentsApi.setStatus(document.id, "InSigning"),
+                isSigned ? t`Документ надіслано на підпис` : t`Документ надіслано за маршрутом`,
+            );
+        }
+    }
+
+    /**
      * Confirms that the person has read the document, after a question.
      */
     async function acknowledge(): Promise<void> {
@@ -264,12 +297,18 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
      */
     async function withdraw(): Promise<void> {
         const agreed = await confirm({
-            title: t`Відкликати документ?`,
-            text: t`Учасники маршруту більше не бачитимуть його серед документів, що очікують на них. Після змін надішліть документ знову.`,
+            title: isAct ? t`Відкликати акт про анулювання?` : t`Відкликати документ?`,
+            text: isAct
+                ? t`Документ, якого стосується акт, залишиться чинним. Щоб анулювати його, анулювання доведеться розпочати знову.`
+                : t`Учасники маршруту більше не бачитимуть його серед документів, що очікують на них. Після змін надішліть документ знову.`,
             confirmText: t`Відкликати`,
         });
         if (agreed) {
-            await change("withdraw", () => documentsApi.setStatus(document.id, "Draft"), t`Документ повернуто в чернетки`);
+            await change(
+                "withdraw",
+                () => documentsApi.setStatus(document.id, "Draft"),
+                isAct ? t`Акт про анулювання відкликано` : t`Документ повернуто в чернетки`,
+            );
         }
     }
 
@@ -386,13 +425,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 icon={Send}
                                 busy={running === "submit"}
                                 disabled={running !== null}
-                                onClick={() =>
-                                    void change(
-                                        "submit",
-                                        () => documentsApi.setStatus(document.id, "InSigning"),
-                                        isSigned ? t`Документ надіслано на підпис` : t`Документ надіслано за маршрутом`,
-                                    )
-                                }
+                                onClick={() => void submit()}
                             >
                                 {isSigned ? t`Надіслати на підпис` : t`Надіслати за маршрутом`}
                             </Button>
@@ -440,6 +473,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             </Button>
                         )}
                         <SignatureSheetLink document={document} />
+                        {actions.canAnnul && <AnnulDocument document={document} disabled={running !== null} />}
                         {actions.canDelete && (
                             <Button
                                 variant="dangerQuiet"
@@ -467,6 +501,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
 
             <div className={styles.card}>
                 <div className={[layout.stackLg, layout.stagger].join(" ")}>
+                    <AnnulmentNotes document={document} />
                     {isImported && <ImportNote documentId={document.id} />}
                     {document.actingFor && <ActingForNotice actingFor={document.actingFor} />}
                     {canSign && !partlySigned && (
@@ -753,7 +788,11 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                     refusal
                     open={deciding === "reject"}
                     title={actions.canSeal ? t`Відмовити в накладанні печатки?` : t`Відмовити в підписанні?`}
-                    description={t`Автор побачить причину й зможе виправити документ.`}
+                    description={
+                        isAct
+                            ? t`Акт не набуде чинності, а документ, якого він стосується, залишиться чинним. Автор побачить причину.`
+                            : t`Автор побачить причину й зможе виправити документ.`
+                    }
                     action={t`Відмовити`}
                     icon={Ban}
                     onClose={() => setDeciding(null)}
@@ -782,7 +821,11 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         refusal
                         open={deciding === "decline"}
                         title={t`Відхилити документ?`}
-                        description={t`Документ повернеться до автора. Він побачить причину й зможе виправити документ.`}
+                        description={
+                            isAct
+                                ? t`Акт не набуде чинності, а документ, якого він стосується, залишиться чинним. Автор побачить причину.`
+                                : t`Документ повернеться до автора. Він побачить причину й зможе виправити документ.`
+                        }
                         action={t`Відхилити`}
                         icon={Ban}
                         onClose={() => setDeciding(null)}

@@ -103,6 +103,11 @@ internal sealed class AddSignatureHandler(
         var awaited = await steps.RequireAsync(document, me, cancellationToken);
         if (!awaited.IsSuccess)
         {
+            if (document.AnnulledAt is not null)
+            {
+                return Error.Conflict(Texts.T("Документ анульовано за згодою сторін, тому підписати його не можна."));
+            }
+
             return awaited.Error;
         }
 

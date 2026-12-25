@@ -176,6 +176,22 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task An_annulment_is_told_without_its_reason()
+    {
+        await CreateAsync("Підписи");
+        var created = await CreateAsync("Анулювання", WebhookEvents.Annulled);
+        var document = new DocumentSigningFactsDto(Guid.NewGuid(), "18-2026", "Таємна назва", null, DocumentSigningStage.Annulled, _cabinet.HrA.Id, [], [], [], [], _time.GetUtcNow().AddHours(-1), null, null, true);
+        var reaction = new DocumentWebhooks(_cabinet.Db, new Facts(document), new DeliveredMessage { Id = Guid.CreateVersion7() }, _keeper.Get<OrganizationContext>(), new WebhookSchedule(), _time);
+
+        await reaction.HandleAsync(new DocumentAnnulled(document.Id, Guid.NewGuid(), ActorId: null), Token);
+
+        var delivery = await _cabinet.Db.Set<WebhookDelivery>().AsNoTracking().SingleAsync(Token);
+        Assert.Equal((created.Id, WebhookEvents.Annulled), (delivery.SubscriptionId, delivery.EventType));
+        Assert.Equal("Annulled", JsonElement.Parse(delivery.Payload).GetProperty("data").GetProperty("status").GetString());
+        Assert.DoesNotContain("Таємн", delivery.Payload, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_delivery_is_signed_and_logged()
     {
         var created = await CreateAsync("Облік");

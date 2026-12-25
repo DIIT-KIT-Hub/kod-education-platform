@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Annulment.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -30,6 +31,7 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <param name="addressing">Finds the people of the steps addressed to positions and groups.</param>
 /// <param name="registration">Saves the change and gives the document the number it is due.</param>
 /// <param name="seals">Who may be asked for the seal of an organization.</param>
+/// <param name="annulment">Takes the acts of annulment to the archive with their document.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class DocumentService(
     OrganizationDbContext db,
@@ -42,6 +44,7 @@ internal sealed class DocumentService(
     RouteAddressing addressing,
     RegistrationCompletion registration,
     SealKeepers seals,
+    AnnulmentOutcome annulment,
     TimeProvider timeProvider)
 {
     /// <summary>
@@ -245,7 +248,8 @@ internal sealed class DocumentService(
     /// <c>Member.LeftAt</c>, as <see cref="RouteParticipation"/> counts it), so saving a draft that still lists them
     /// lets nobody back in; only taking them off and putting them on again does (review R2-Q02).
     /// </summary>
-    /// <param name="document">The document with its route set.</param>
+    /// <param name="document">The document with its route set. The people of its skipped stages are not let in either: only their profile copies are
+    /// kept for the author, who gets the stages back when they correct the document.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
     public async Task AdmitSignersAsync(Document document, CancellationToken cancellationToken)
@@ -270,6 +274,14 @@ internal sealed class DocumentService(
             {
                 await participants.IntroduceAsync([.. group], group.Key, cancellationToken);
             }
+        }
+
+        var skipped = document.ConditionalStages
+            .SelectMany(static s => s.Skipped?.Places ?? [])
+            .Where(p => p.Address is null && p.Role != ParticipantRole.Seal && p.UserId != currentUser.Id);
+        foreach (var group in skipped.GroupBy(static p => PermissionOf(p.Role), static p => p.UserId))
+        {
+            await participants.IntroduceAsync([.. group], group.Key, cancellationToken);
         }
     }
 
@@ -411,6 +423,7 @@ internal sealed class DocumentService(
         {
             mutation(package);
             packages.Record(auditAction, package);
+            await annulment.FollowArchiveAsync(package, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });
@@ -431,8 +444,11 @@ internal sealed class DocumentService(
         }
 
         // A profile copy without a position here (a person who left, a platform administrator) is no member: such a person
-        // signs only as anyone of another organization would.
-        var members = await db.Members.Where(u => ids.Contains(u.Id) && u.IsActive && u.Positions.Any()).Select(static u => u.Id).ToListAsync(cancellationToken);
+        // signs only as anyone of another organization would. A member is asked for a signature only while a position or
+        // an individual permission lets them sign here, like the other roles need the right to open documents: a route
+        // that waits for a person who may not sign would never end.
+        var holders = await db.GetMembersWithAsync(catalog, Permissions.Documents.Sign, cancellationToken);
+        var members = await holders.Where(u => ids.Contains(u.Id) && u.Positions.Any()).Select(static u => u.Id).ToListAsync(cancellationToken);
         return await WithEligibleAsync(ids, members, Permissions.Documents.Sign, cancellationToken);
     }
 

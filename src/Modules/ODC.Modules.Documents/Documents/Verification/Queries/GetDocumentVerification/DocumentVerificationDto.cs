@@ -17,6 +17,8 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerifi
 /// <param name="International">Whether the route is for recipients in the EU.</param>
 /// <param name="ImportedSignatures">What the last check found in the signatures of a document signed outside the cabinet; <see langword="null"/> for a
 /// document made here.</param>
+/// <param name="AnnulledAt">Since when the document is annulled by agreement of its parties.</param>
+/// <param name="AnnulmentActNumber">The registration number of the act that annuls it.</param>
 public sealed record DocumentVerificationDto(
     string? RegistrationNumber,
     string Title,
@@ -27,4 +29,6 @@ public sealed record DocumentVerificationDto(
     IReadOnlyList<VerificationAnnexDto> Annexes,
     string? MainDocumentNumber,
     bool International = false,
-    IReadOnlyList<ImportedSignatureDto>? ImportedSignatures = null);
+    IReadOnlyList<ImportedSignatureDto>? ImportedSignatures = null,
+    DateTimeOffset? AnnulledAt = null,
+    string? AnnulmentActNumber = null);

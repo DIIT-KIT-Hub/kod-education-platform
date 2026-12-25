@@ -42,6 +42,7 @@ public sealed class ModuleArchitectureTests
         "DeleteRoleCommand",
         "DeleteSignInProviderCommand",
         "EndSessionCommand",
+        "EraseAppealApplicantCommand",
         "ExecuteDestructionActCommand",
         "ImportUsersCommand",
         "LiftLegalHoldCommand",

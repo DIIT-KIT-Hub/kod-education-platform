@@ -7,7 +7,7 @@ import { makeUser, makeUserRef, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
 import { makeAsked } from "@/features/documents/testing/acquaintance";
-import { makeAnnex } from "@/features/documents/testing/helpers";
+import { makeAnnex, makeCondition } from "@/features/documents/testing/helpers";
 import { DocumentPage } from "./DocumentPage";
 
 /** The props the signing wizard stand-in received, newest last. */
@@ -93,6 +93,7 @@ const noActions: Schemas["DocumentActionsDto"] = {
     canDelete: false,
     canMoveDeadline: false,
     canSeal: false,
+    canAnnul: false,
 };
 
 /**
@@ -178,7 +179,7 @@ function makeSigner(overrides: Partial<Schemas["DocumentParticipantDto"]> = {}):
  * @returns The stages.
  */
 function makeStages(current: number, ...stages: Schemas["DocumentParticipantDto"][][]): Schemas["DocumentStageDto"][] {
-    return stages.map((participants, index) => ({ number: index + 1, isCurrent: index + 1 === current, participants, daysLimit: null, dueAt: null, addressees: [] }));
+    return stages.map((participants, index) => ({ number: index + 1, isCurrent: index + 1 === current, participants, daysLimit: null, dueAt: null, addressees: [], conditions: [] }));
 }
 
 /**
@@ -224,6 +225,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         submittedAt: null,
         completedAt: null,
         stages: [],
+        skippedStages: [],
         signatures: [],
         actions: noActions,
         combinedSignatureId: null,
@@ -233,6 +235,8 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         annexCount: 0,
         mainDocument: null,
         actingFor: null,
+        annulment: null,
+        annuls: null,
         origin: "Created",
         ...overrides,
     };
@@ -709,6 +713,51 @@ describe("DocumentPage", () => {
         expect(screen.getByText(/виконано 1 з 2/)).toBeInTheDocument();
     });
 
+    it("shows the stages the document was sent without and the rule of a conditional one", async () => {
+        const [first] = makeStages(1, [makeSigner()]);
+        mockDocument(
+            makeDocument({
+                status: "InSigning",
+                stages: [{ ...(first as Schemas["DocumentStageDto"]), conditions: [makeCondition({ values: ["50000"] })] }],
+                skippedStages: [
+                    {
+                        number: 2,
+                        places: [{ name: "Шевчук Петро", role: "Approve" }],
+                        reasons: [{ condition: makeCondition(), seen: "80000" }],
+                    },
+                ],
+            }),
+        );
+        renderDocument();
+
+        await loaded();
+        expect(screen.getByText("Етап з умовою: Сума > 50 000")).toBeInTheDocument();
+        const skipped = screen.getByRole("region", { name: "Пропущені етапи" });
+        expect(skipped).toHaveTextContent("Шевчук Петро (Погоджує)");
+        expect(skipped).toHaveTextContent("Сума 80 000 ≤ 100 000");
+    });
+
+    it("names the rules of the conditional stages before the document is sent", async () => {
+        const sent = mockApi("put", "/api/v1/documents/{id}/status", 204);
+        const [first] = makeStages(0, [makeSigner()]);
+        mockDocument(
+            makeDocument({
+                stages: [{ ...(first as Schemas["DocumentStageDto"]), conditions: [makeCondition()] }],
+                actions: { ...noActions, canSubmit: true },
+            }),
+        );
+        const { user } = renderDocument();
+
+        await loaded();
+        await user.click(screen.getByRole("button", { name: "Надіслати на підпис" }));
+        const question = await dialog("Надіслати документ?");
+        expect(question.getByText(/відповідають умовам: Сума > 100 000\./)).toBeInTheDocument();
+        expect(sent).toHaveLength(0);
+        await user.click(question.getByRole("button", { name: "Надіслати" }));
+
+        await waitFor(() => expect(sent[0]?.body).toEqual({ status: "InSigning" }));
+    });
+
     it("keeps the refusals of people the author took off the route", async () => {
         mockDocument(
             makeDocument({
@@ -980,6 +1029,7 @@ describe("DocumentPage", () => {
             "Відкликати",
             "Перемістити в архів",
             "Повернути з архіву",
+            "Анулювати за згодою сторін",
             "Видалити",
         ]) {
             expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
@@ -1004,6 +1054,7 @@ describe("DocumentPage", () => {
                     canRestore: true,
                     canDelete: true,
                     canMoveDeadline: true,
+                    canAnnul: true,
                 },
             }),
         );
@@ -1194,6 +1245,27 @@ describe("DocumentPage", () => {
             expect(await screen.findByText("Документ повернуто в чернетки")).toBeInTheDocument();
             expect(calls.map((call) => call.body)).toEqual([{ status: "Draft" }]);
             await waitFor(() => expect(loads).toHaveLength(2));
+        });
+
+        it("withdraws an act of annulment without promising a draft", async () => {
+            mockDocument(
+                makeDocument({
+                    status: "InSigning",
+                    actions: { ...noActions, canWithdraw: true },
+                    annuls: { id: "doc-9", registrationNumber: "2026/0004", isAnnulled: false },
+                }),
+            );
+            mockApi("put", "/api/v1/documents/{id}/status", 204);
+            const { user } = renderDocument();
+
+            await loaded();
+            expect(screen.getByText("Акт анулює документ № 2026/0004")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Відкликати" }));
+            const question = await dialog("Відкликати акт про анулювання?");
+            await user.click(question.getByRole("button", { name: "Відкликати" }));
+
+            expect(await screen.findByText("Акт про анулювання відкликано")).toBeInTheDocument();
+            expect(screen.queryByText("Документ повернуто в чернетки")).not.toBeInTheDocument();
         });
 
         it("restores an archived document at once; the card names the state it gets back", async () => {
