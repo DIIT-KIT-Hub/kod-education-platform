@@ -11,6 +11,9 @@ using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Endpoints;
 using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Modules.Documents.Documents.Comments.Domain;
+using ODC.Modules.Documents.Documents.Contracts.Domain;
+using ODC.Modules.Documents.Documents.Contracts.Endpoints;
+using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Deadlines.Endpoints;
 using ODC.Modules.Documents.Documents.Deadlines.Services;
@@ -70,7 +73,8 @@ public sealed class DocumentsModule : IModule
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
         [typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate),
-        typeof(AcquaintanceRound), typeof(AcquaintanceSource), typeof(AcquaintanceEntry), typeof(AcquaintanceSignature), typeof(AcquaintanceNotice)],
+        typeof(AcquaintanceRound), typeof(AcquaintanceSource), typeof(AcquaintanceEntry), typeof(AcquaintanceSignature), typeof(AcquaintanceNotice),
+        typeof(ContractTerms), typeof(ContractTermChange), typeof(ContractNotice)],
         static builder =>
         {
             builder.Properties<CounterpartyKind>().HaveConversion<string>().HaveMaxLength(32);
@@ -91,6 +95,10 @@ public sealed class DocumentsModule : IModule
             builder.Properties<AcquaintanceEntryState>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<AcquaintanceSourceKind>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<AcquaintanceNoticeKind>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<ContractProlongation>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<ContractClosure>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<ContractField>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<ContractNoticeKind>().HaveConversion<string>().HaveMaxLength(16);
         })
     {
         AppendOnly = [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
@@ -222,6 +230,7 @@ public sealed class DocumentsModule : IModule
         services.AddDocumentTemplates();
         services.AddComposition();
         services.AddAcquaintance();
+        services.AddContracts();
     }
 
     /// <inheritdoc />
@@ -246,5 +255,6 @@ public sealed class DocumentsModule : IModule
         endpoints.MapDocumentTemplates();
         endpoints.MapComposition();
         endpoints.MapAcquaintance();
+        endpoints.MapContracts();
     }
 }

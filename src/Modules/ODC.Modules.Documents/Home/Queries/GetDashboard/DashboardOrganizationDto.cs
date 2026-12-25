@@ -11,6 +11,7 @@ namespace ODC.Modules.Documents.Home.Queries.GetDashboard;
 /// <param name="MyInSigning">The number of the user's documents on signing routes there.</param>
 /// <param name="SignedThisMonth">The number of documents the user signed there this month.</param>
 /// <param name="FilesSignedThisMonth">The number of signatures of the file signing tool the user kept there this month.</param>
+/// <param name="ExpiringContracts">The contracts there the user is responsible for that end soon.</param>
 public sealed record DashboardOrganizationDto(
     Guid OrganizationId,
     string OrganizationCode,
@@ -18,4 +19,5 @@ public sealed record DashboardOrganizationDto(
     int MyDrafts,
     int MyInSigning,
     int SignedThisMonth,
-    int FilesSignedThisMonth);
+    int FilesSignedThisMonth,
+    int ExpiringContracts);

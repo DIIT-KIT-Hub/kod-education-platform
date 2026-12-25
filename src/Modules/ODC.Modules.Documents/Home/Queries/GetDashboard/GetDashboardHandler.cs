@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Contracts.Queries;
+using ODC.Modules.Documents.Documents.Contracts.Domain;
+using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -51,6 +53,10 @@ internal sealed class GetDashboardHandler(
                     // A document with annexes counts once, as it is one task.
                     var visible = await services.GetRequiredService<DocumentVisibility>().FilterVisibleAsync(db.Documents.AsNoTracking().Where(static d => d.PackageId == null), cancellationToken);
                     var mine = visible.Where(d => d.AuthorId == me);
+
+                    // Only one's own contracts: the register shows the others.
+                    var contracts = services.GetRequiredService<ContractRegister>();
+                    var kept = (await contracts.GetVisibleAsync(cancellationToken)).Where(t => t.ResponsibleId == me);
                     return new DashboardFigures(
                         page.IsSuccess ? page.Value.Items : [],
                         page.IsSuccess ? page.Value.TotalCount : 0,
@@ -58,7 +64,8 @@ internal sealed class GetDashboardHandler(
                         await mine.CountAsync(static d => d.Status == DocumentStatus.InSigning, cancellationToken),
                         await visible
                             .CountAsync(d => d.Signers.Any(s => (s.ActedById ?? s.UserId) == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart), cancellationToken),
-                        await db.SignedFiles.AsNoTracking().CountAsync(f => f.OwnerId == me && f.CreatedAt >= monthStart && f.Check != null, cancellationToken));
+                        await db.SignedFiles.AsNoTracking().CountAsync(f => f.OwnerId == me && f.CreatedAt >= monthStart && f.Check != null, cancellationToken),
+                        await contracts.In(kept, ContractState.Expiring).CountAsync(cancellationToken));
                 },
                 cancellationToken);
 
@@ -74,7 +81,8 @@ internal sealed class GetDashboardHandler(
                 p.Value.Drafts,
                 p.Value.InSigning,
                 p.Value.SignedThisMonth,
-                p.Value.FilesSignedThisMonth)));
+                p.Value.FilesSignedThisMonth,
+                p.Value.ExpiringContracts)));
         }
 
         var latestNews = await news.HandleAsync(new ListNewsQuery { PageSize = 3 }, cancellationToken);
@@ -87,6 +95,7 @@ internal sealed class GetDashboardHandler(
             organizations.Sum(static o => o.FilesSignedThisMonth),
             awaiting,
             latestNews.IsSuccess ? latestNews.Value.Items : [],
-            organizations);
+            organizations,
+            organizations.Sum(static o => o.ExpiringContracts));
     }
 }

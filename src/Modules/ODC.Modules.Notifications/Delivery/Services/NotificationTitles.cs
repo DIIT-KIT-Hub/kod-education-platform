@@ -42,6 +42,9 @@ internal static class NotificationTitles
         NotificationKind.DocumentStepUnfilled => Texts.T("Етап документа нікому виконати"),
         NotificationKind.DocumentToAcquaint => Texts.T("Вас просять ознайомитися з документом"),
         NotificationKind.AcquaintanceOverdue => Texts.T("Строк минув: Ви ще не ознайомилися з документом"),
+        NotificationKind.ContractExpiring => Texts.T("Договір скоро спливає"),
+        NotificationKind.ContractNoticeDeadline => Texts.T("Останній день, щоб повідомити про непродовження договору"),
+        NotificationKind.ContractExpired => Texts.T("Строк дії договору минув"),
         _ when NotificationCategories.Of(kind) == NotificationCategory.DocumentsAction => Texts.T("Документ чекає на Вас"),
         _ => Texts.T("Нове в документі"),
     };

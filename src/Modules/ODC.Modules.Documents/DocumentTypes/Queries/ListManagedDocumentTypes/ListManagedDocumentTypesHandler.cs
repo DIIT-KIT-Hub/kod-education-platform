@@ -40,6 +40,7 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
                 t.HasOwnNumbers,
                 RouteId = routes.Where(r => r.Id == t.DefaultRouteId && r.IsShared).Select(static r => (Guid?)r.Id).FirstOrDefault(),
                 t.Fields,
+                t.IsContract,
                 Count = documents.Count(d => d.DocumentTypeId == t.Id),
                 WasSent = sent.Any(v => v.DocumentTypeId == t.Id),
                 HasTemplates = templates.Any(x => x.DocumentTypeId == t.Id),
@@ -58,6 +59,7 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
             t.RouteId,
             DocumentFieldDefinitionDto.Of(t.Fields),
             t.Count,
-            !t.IsBuiltIn && t.Count == 0 && !t.WasSent && !t.HasTemplates));
+            !t.IsBuiltIn && t.Count == 0 && !t.WasSent && !t.HasTemplates,
+            t.IsContract));
     }
 }

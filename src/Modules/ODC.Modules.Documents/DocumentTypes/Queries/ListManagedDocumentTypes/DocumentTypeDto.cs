@@ -18,6 +18,7 @@ namespace ODC.Modules.Documents.DocumentTypes.Queries.ListManagedDocumentTypes;
 /// <param name="Fields">The own fields in their order.</param>
 /// <param name="DocumentsCount">How many documents have it.</param>
 /// <param name="CanDelete">Whether it may be deleted now.</param>
+/// <param name="IsContract">Whether its documents are contracts.</param>
 public sealed record DocumentTypeDto(
     Guid Id,
     string Code,
@@ -31,4 +32,5 @@ public sealed record DocumentTypeDto(
     Guid? DefaultRouteId,
     IReadOnlyList<DocumentFieldDefinitionDto> Fields,
     int DocumentsCount,
-    bool CanDelete);
+    bool CanDelete,
+    bool IsContract);

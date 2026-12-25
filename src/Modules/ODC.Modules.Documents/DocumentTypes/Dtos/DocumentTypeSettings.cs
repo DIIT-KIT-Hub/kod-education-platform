@@ -12,6 +12,7 @@ namespace ODC.Modules.Documents.DocumentTypes.Dtos;
 /// <param name="HasOwnNumbers">Whether it counts on its own.</param>
 /// <param name="DefaultRouteId">The base route offered for a new document.</param>
 /// <param name="Fields">The own fields in their order.</param>
+/// <param name="IsContract">Whether its documents are contracts.</param>
 public sealed record DocumentTypeSettings(
     string? Description,
     int SortOrder,
@@ -19,7 +20,8 @@ public sealed record DocumentTypeSettings(
     string? NumberTemplate,
     bool HasOwnNumbers,
     Guid? DefaultRouteId,
-    IReadOnlyList<DocumentFieldDefinition> Fields)
+    IReadOnlyList<DocumentFieldDefinition> Fields,
+    bool IsContract = false)
 {
     /// <summary>
     /// Sets them on a type.
@@ -32,5 +34,6 @@ public sealed record DocumentTypeSettings(
         type.Number(NumberTemplate, HasOwnNumbers);
         type.OfferRoute(DefaultRouteId);
         type.Define(Fields);
+        type.TreatAsContract(IsContract);
     }
 }

@@ -72,4 +72,13 @@ public enum NotificationKind
 
     /// <summary>The user has not acknowledged a document of a round of acquaintance in time.</summary>
     AcquaintanceOverdue = 21,
+
+    /// <summary>A contract the user is responsible for, or the author of, ends soon.</summary>
+    ContractExpiring = 22,
+
+    /// <summary>It is the last day to refuse the automatic prolongation of such a contract.</summary>
+    ContractNoticeDeadline = 23,
+
+    /// <summary>The term of such a contract is over.</summary>
+    ContractExpired = 24,
 }

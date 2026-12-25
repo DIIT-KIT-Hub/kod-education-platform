@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Contracts.Domain;
+using ODC.Modules.Documents.Documents.Contracts.Persistence;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Identity;
@@ -59,6 +61,16 @@ internal sealed class DocumentAccess(OrganizationDbContext db, ICurrentUser curr
         admitted ??= await visibility.AcquaintedEntries(me)
             .Where(e => e.DocumentId == main)
             .MinAsync(static e => (DateTimeOffset?)e.AddedAt, cancellationToken);
+
+        // The responsible person of a contract reads what happened since they became it, else since it was completed.
+        if (admitted is null && await visibility.KeptContracts(me).AnyAsync(t => t.DocumentId == main, cancellationToken))
+        {
+            var keeper = me.ToString();
+            admitted = await db.ContractTermChanges.AsNoTracking()
+                .Where(c => c.DocumentId == main && c.Field == ContractField.Responsible && c.After == keeper)
+                .MaxAsync(static c => (DateTimeOffset?)c.ChangedAt, cancellationToken) ?? document.CompletedAt;
+        }
+
         return admitted is { } since ? new DocumentReading(document, since) : null;
     }
 }

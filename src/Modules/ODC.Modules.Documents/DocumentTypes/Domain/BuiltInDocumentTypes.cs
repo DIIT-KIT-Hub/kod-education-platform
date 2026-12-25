@@ -77,7 +77,7 @@ public static class BuiltInDocumentTypes
         new(Application, "Application", "Заява", 40),
         new(Report, "Report", "Звіт", 50),
         new(Minutes, "Minutes", "Протокол", 60),
-        new(Contract, "Contract", "Договір", 70),
+        new(Contract, "Contract", "Договір", 70, isContract: true),
         new(Certificate, "Certificate", "Довідка", 80),
         new(Regulation, "Regulation", "Положення / інструкція", 90),
         new(Letter, "Letter", "Лист", 100),

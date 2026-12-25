@@ -11,10 +11,12 @@ namespace ODC.Modules.Documents.DocumentTypes.Queries.ListDocumentTypes;
 /// <param name="IsActive">Whether a new document may take it.</param>
 /// <param name="DefaultRouteId">The base route offered for a new document, if any (not for guests).</param>
 /// <param name="Fields">The own fields in their order (none for guests).</param>
+/// <param name="IsContract">Whether its documents have a card of a contract (not told to guests).</param>
 public sealed record DocumentTypeOptionDto(
     Guid Id,
     string Name,
     string? Description,
     bool IsActive,
     Guid? DefaultRouteId,
-    IReadOnlyList<DocumentFieldDefinitionDto> Fields);
+    IReadOnlyList<DocumentFieldDefinitionDto> Fields,
+    bool IsContract);

@@ -356,6 +356,21 @@ public static class AuditActions
     /// <summary>Document acknowledged by a person of a round of acquaintance.</summary>
     public const string DocumentAcquainted = "documents.acquainted";
 
+    /// <summary>Terms of a contract filled in.</summary>
+    public const string ContractTermsSet = "contracts.terms-set";
+
+    /// <summary>Terms of a contract changed, by a person or by its automatic prolongation.</summary>
+    public const string ContractTermsChanged = "contracts.terms-changed";
+
+    /// <summary>Contract ended early.</summary>
+    public const string ContractTerminated = "contracts.terminated";
+
+    /// <summary>Contract carried out.</summary>
+    public const string ContractCompleted = "contracts.completed";
+
+    /// <summary>Register of contracts exported to a file.</summary>
+    public const string ContractsExported = "contracts.exported";
+
     /// <summary>Texts of the documents asked to be indexed anew.</summary>
     public const string DocumentsReindexRequested = "documents.reindex-requested";
 

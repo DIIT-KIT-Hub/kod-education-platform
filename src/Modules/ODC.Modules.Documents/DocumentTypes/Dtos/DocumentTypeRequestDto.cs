@@ -15,6 +15,7 @@ namespace ODC.Modules.Documents.DocumentTypes.Dtos;
 /// <param name="HasOwnNumbers">Whether the type counts on its own, from one every year.</param>
 /// <param name="DefaultRouteId">The base route of the organization offered for a new document.</param>
 /// <param name="Fields">The own fields in their order.</param>
+/// <param name="IsContract">Whether the documents of the type are contracts (a built-in type ignores it).</param>
 public sealed record DocumentTypeRequestDto(
     [Display(Name = "Код")][MaxLength(DocumentType.CodeMaxLength)] string? Code,
     [Display(Name = "Назва")][Required][MaxLength(DocumentType.NameMaxLength)] string Name,
@@ -24,12 +25,13 @@ public sealed record DocumentTypeRequestDto(
     [Display(Name = "Шаблон номера")][MaxLength(NumberTemplates.MaxLength)] string? NumberTemplate,
     bool HasOwnNumbers,
     Guid? DefaultRouteId,
-    [Display(Name = "Власні поля")][MaxLength(DocumentFields.MaxFields)] IReadOnlyList<DocumentFieldDefinitionInputDto>? Fields)
+    [Display(Name = "Власні поля")][MaxLength(DocumentFields.MaxFields)] IReadOnlyList<DocumentFieldDefinitionInputDto>? Fields,
+    bool IsContract = false)
 {
     /// <summary>
     /// What the request sets of a type besides its code and name.
     /// </summary>
     /// <returns>The settings.</returns>
     public DocumentTypeSettings ToSettings()
-        => new(Description, SortOrder, IsActive, NumberTemplate, HasOwnNumbers, DefaultRouteId, DocumentFieldDefinitionInputDto.Read(Fields));
+        => new(Description, SortOrder, IsActive, NumberTemplate, HasOwnNumbers, DefaultRouteId, DocumentFieldDefinitionInputDto.Read(Fields), IsContract);
 }

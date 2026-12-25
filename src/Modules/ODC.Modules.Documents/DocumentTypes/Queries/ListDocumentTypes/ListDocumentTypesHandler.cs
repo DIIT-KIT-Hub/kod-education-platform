@@ -32,7 +32,7 @@ internal sealed class ListDocumentTypesHandler(OrganizationDbContext db, Documen
                 .ThenBy(static t => t.Name)
                 .Select(static t => new { t.Id, t.Name, t.IsBuiltIn, t.IsActive })
                 .ToListAsync(cancellationToken);
-            return seen.ConvertAll(static t => new DocumentTypeOptionDto(t.Id, DocumentTypeNames.Display(t.Name, t.IsBuiltIn), null, t.IsActive, null, []));
+            return seen.ConvertAll(static t => new DocumentTypeOptionDto(t.Id, DocumentTypeNames.Display(t.Name, t.IsBuiltIn), null, t.IsActive, null, [], false));
         }
 
         // A route taken back to a personal one is nobody's to be offered.
@@ -49,6 +49,7 @@ internal sealed class ListDocumentTypesHandler(OrganizationDbContext db, Documen
                 t.IsActive,
                 RouteId = routes.Where(r => r.Id == t.DefaultRouteId && r.IsShared).Select(static r => (Guid?)r.Id).FirstOrDefault(),
                 t.Fields,
+                t.IsContract,
             })
             .ToListAsync(cancellationToken);
         return all.ConvertAll(static t => new DocumentTypeOptionDto(
@@ -57,6 +58,7 @@ internal sealed class ListDocumentTypesHandler(OrganizationDbContext db, Documen
             t.Description,
             t.IsActive,
             t.RouteId,
-            DocumentFieldDefinitionDto.Of(t.Fields)));
+            DocumentFieldDefinitionDto.Of(t.Fields),
+            t.IsContract));
     }
 }

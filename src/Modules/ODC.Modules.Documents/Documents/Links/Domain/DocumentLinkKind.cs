@@ -16,4 +16,10 @@ public enum DocumentLinkKind
 
     /// <summary>The document answers the other one.</summary>
     AnswerTo = 3,
+
+    /// <summary>The document is a supplementary agreement to the other one, a contract.</summary>
+    SupplementTo = 4,
+
+    /// <summary>The document is an act of acceptance under the other one, a contract.</summary>
+    ActTo = 5,
 }

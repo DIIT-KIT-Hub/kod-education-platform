@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Acquaintance.Services;
+using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Options;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -50,6 +51,16 @@ internal sealed partial class DeadlineReminderService(
             if (roundsDone)
             {
                 total += rounds;
+            }
+
+            // So have the contracts: their prolongations and the reminders of their ends.
+            var (contractsDone, contracts) = await scopes.TryRunAsync(
+                organization,
+                services => services.GetRequiredService<ContractReminders>().RunAsync(cancellationToken),
+                cancellationToken);
+            if (contractsDone)
+            {
+                total += contracts;
             }
         }
 

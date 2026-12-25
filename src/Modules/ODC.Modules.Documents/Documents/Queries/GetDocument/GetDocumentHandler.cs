@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Counterparties.Dtos;
+using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Dtos;
@@ -157,7 +158,8 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             counterparties,
             await CountAnnexesAsync(document, sent, cancellationToken),
             await FindMainAsync(document, cancellationToken),
-            DescribeActing(document, step));
+            DescribeActing(document, step),
+            sent is null && !visibility.IsGuest && ContractDesk.HasCard(document));
     }
 
     /// <summary>

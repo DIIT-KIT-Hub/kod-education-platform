@@ -18,6 +18,7 @@ namespace ODC.Modules.Documents.Home.Queries.GetDashboard;
 /// first, then the newest ones without a deadline.</param>
 /// <param name="LatestNews">The latest published news.</param>
 /// <param name="Organizations">What each of those organizations adds to the figures, in the order of the user's organizations.</param>
+/// <param name="ExpiringContracts">The number of contracts the user is responsible for that end soon, or whose prolongation may soon no longer be refused.</param>
 public sealed record DashboardSummaryDto(
     int AwaitingMyDecision,
     int MyDrafts,
@@ -26,4 +27,5 @@ public sealed record DashboardSummaryDto(
     int FilesSignedThisMonth,
     IReadOnlyList<DashboardDocumentDto> Awaiting,
     IReadOnlyList<NewsListItemDto> LatestNews,
-    IReadOnlyList<DashboardOrganizationDto> Organizations);
+    IReadOnlyList<DashboardOrganizationDto> Organizations,
+    int ExpiringContracts);
