@@ -228,8 +228,9 @@ for role in web worker; do
         "$role" "$(text "$work/valkey_$role")" > "$new/secrets/$role/Realtime__Redis__ConnectionString"
 done
 
-# A service declares, binds and reads only signal queues of its own role; it declares no exchange and no lasting queue. The web
-# process hands pointers over and never reads them; the worker reads them and never writes one.
+# The objects and the permissions the cabinet's broker client needs (docs/pending/broker.md). To bind its own queue a process
+# needs "write" on the queue and "read" on the exchange, hence the signals in all three. A service declares nothing but queues
+# of signals. The web process writes pointers and can neither read nor delete them; the worker reads them and writes none.
 cat > "$new/rabbitmq/definitions.json" << JSON
 {
   "users": [
@@ -240,15 +241,15 @@ cat > "$new/rabbitmq/definitions.json" << JSON
   "permissions": [
     {
       "user": "odc_web", "vhost": "odc",
-      "configure": "^odc\\\\.signals\\\\.web\\\\..*\$",
-      "write": "^(odc\\\\.outbox|odc\\\\.signals|odc\\\\.signals\\\\.web\\\\..*)\$",
-      "read": "^(odc\\\\.signals|odc\\\\.signals\\\\.web\\\\..*)\$"
+      "configure": "^odc\\\\.signals\\\\..*\$",
+      "write": "^(odc\\\\.outbox|odc\\\\.signals(\\\\..*)?)\$",
+      "read": "^odc\\\\.signals(\\\\..*)?\$"
     },
     {
       "user": "odc_worker", "vhost": "odc",
-      "configure": "^odc\\\\.signals\\\\.worker\\\\..*\$",
-      "write": "^(odc\\\\.signals|odc\\\\.signals\\\\.worker\\\\..*)\$",
-      "read": "^(odc\\\\.outbox\\\\.deliver|odc\\\\.signals|odc\\\\.signals\\\\.worker\\\\..*)\$"
+      "configure": "^odc\\\\.signals\\\\..*\$",
+      "write": "^odc\\\\.signals(\\\\..*)?\$",
+      "read": "^(odc\\\\.outbox\\\\.deliver|odc\\\\.signals(\\\\..*)?)\$"
     }
   ],
   "topic_permissions": [],
