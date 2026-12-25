@@ -104,7 +104,7 @@ export function PushCard({ settings }: { readonly settings: NotificationSettings
                     )}
                     {publicKey && devices.length > 0 && (
                         <Button variant="ghost" icon={Send} busy={busy === "test"} onClick={() => void test()}>
-                            {t`Надіслати пробне`}
+                            {t`Надіслати пробне сповіщення`}
                         </Button>
                     )}
                 </div>

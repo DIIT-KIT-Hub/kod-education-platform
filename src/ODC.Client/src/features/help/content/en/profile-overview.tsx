@@ -39,7 +39,7 @@ export function Content() {
                     Enter the six digits in the <Ui>Code from the email</Ui> field. The code is valid for 10 minutes.
                 </li>
                 <li>
-                    Click <Ui>Confirm</Ui>. The message “Address confirmed” appears.
+                    Click <Ui>Confirm</Ui>. The message “Email confirmed” appears.
                 </li>
             </Steps>
             <p>

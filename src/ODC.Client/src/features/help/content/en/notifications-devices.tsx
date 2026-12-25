@@ -21,7 +21,7 @@ export function Content() {
                 </li>
                 <li>Allow notifications when the browser asks.</li>
                 <li>
-                    Click <Ui>Send a test</Ui> to check.
+                    Click <Ui>Send a test notification</Ui> to check.
                 </li>
             </Steps>
             <p>
