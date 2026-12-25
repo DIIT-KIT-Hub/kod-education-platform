@@ -4,7 +4,8 @@ using ODC.SharedKernel.Domain;
 namespace ODC.Modules.Documents.SavedRoutes.Domain;
 
 /// <summary>
-/// A person of a saved route. The identifier is deliberately no foreign key: a person of another organization may have no
+/// A place of a saved route: a person, a position or a group. A position or a group stays one (the people are found by the
+/// document whose route reaches it). The identifier of a person is deliberately no foreign key: a person of another organization may have no
 /// profile copy here yet, and saving a route admits nobody — only a document that puts them on its own route does.
 /// </summary>
 public sealed class SavedRouteSigner : Entity
@@ -23,6 +24,10 @@ public sealed class SavedRouteSigner : Entity
         Stage = step.Stage;
         Order = step.Order;
         DaysLimit = step.DaysLimit;
+        SourceKind = step.Address?.Kind ?? RouteSourceKind.Person;
+        SourceId = step.Address?.SourceId;
+        RoleId = step.Address?.RoleId;
+        SourceName = step.Address?.Name;
     }
 
     /// <summary>
@@ -38,7 +43,7 @@ public sealed class SavedRouteSigner : Entity
     public Guid RouteId { get; private set; }
 
     /// <summary>
-    /// Gets the identifier of the person's account (no foreign key, see the class).
+    /// Gets the identifier of the person's account (no foreign key, see the class); empty for a position and a group.
     /// </summary>
     public Guid UserId { get; private set; }
 
@@ -62,4 +67,34 @@ public sealed class SavedRouteSigner : Entity
     /// same number).
     /// </summary>
     public int? DaysLimit { get; private set; }
+
+    /// <summary>
+    /// Gets whether the place is addressed to a person, a position or a group.
+    /// </summary>
+    public RouteSourceKind SourceKind { get; private set; }
+
+    /// <summary>
+    /// Gets the unit of the position, or the group.
+    /// </summary>
+    public Guid? SourceId { get; private set; }
+
+    /// <summary>
+    /// Gets the role of the position.
+    /// </summary>
+    public Guid? RoleId { get; private set; }
+
+    /// <summary>
+    /// Gets what the position or the group was called when the route was saved.
+    /// </summary>
+    public string? SourceName { get; private set; }
+
+    /// <summary>
+    /// Gets the position or the group, or <see langword="null"/> for a person.
+    /// </summary>
+    internal RouteAddress? Address => SourceId is { } source ? new RouteAddress(SourceKind, source, RoleId, SourceName ?? string.Empty) : null;
+
+    /// <summary>
+    /// Gets the place as a route has it.
+    /// </summary>
+    internal RouteParticipant Place => new(UserId, Role, Address);
 }

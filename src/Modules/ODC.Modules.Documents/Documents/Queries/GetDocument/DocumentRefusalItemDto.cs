@@ -8,4 +8,5 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="FullName">Their name.</param>
 /// <param name="Reason">The reason they gave.</param>
 /// <param name="RefusedAt">When they refused.</param>
-public sealed record DocumentRefusalItemDto(Guid Id, Guid UserId, string FullName, string Reason, DateTimeOffset RefusedAt);
+/// <param name="ActedFor">The absent participant in whose place they refused.</param>
+public sealed record DocumentRefusalItemDto(Guid Id, Guid UserId, string FullName, string Reason, DateTimeOffset RefusedAt, string? ActedFor);

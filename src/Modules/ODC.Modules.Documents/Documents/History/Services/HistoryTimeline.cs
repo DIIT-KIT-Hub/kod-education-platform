@@ -25,6 +25,20 @@ internal static class HistoryTimeline
         AuditActions.DocumentAcknowledged,
         AuditActions.DocumentArchived,
         AuditActions.DocumentRestored,
+        AuditActions.DocumentReassigned,
+    ];
+
+    /// <summary>
+    /// The actions the record of whose changes is read: what the author changed, and whose places on the route a decision
+    /// or a replacement was about.
+    /// </summary>
+    public static readonly IReadOnlyList<string> WithChanges =
+    [
+        AuditActions.DocumentCreated,
+        AuditActions.DocumentUpdated,
+        AuditActions.DocumentApproved,
+        AuditActions.DocumentAcknowledged,
+        AuditActions.DocumentReassigned,
     ];
 
     /// <summary>
@@ -43,7 +57,13 @@ internal static class HistoryTimeline
         nameof(DocumentSigner.Comment),
         nameof(DocumentSigner.WaitingSince),
         nameof(DocumentSigner.DueAt),
+        nameof(DocumentSigner.ActedById),
     ];
+
+    /// <summary>
+    /// What the opening of a step addressed to a position or a group changes of it.
+    /// </summary>
+    private static readonly HashSet<string> Opening = [nameof(DocumentRouteAddress.ResolvedAt), nameof(DocumentRouteAddress.UnfilledSince)];
 
     /// <summary>
     /// The properties of a document its author sets on the form, the route and the file aside.
@@ -145,13 +165,47 @@ internal static class HistoryTimeline
     }
 
     /// <summary>
-    /// Whether a change is one of the route: a person put on it or taken off it, or their place changed.
+    /// Whether a change is one of the route: a person, a position or a group put on it or taken off it, or their place
+    /// changed. The people a position or a group led to are none of the author's changes.
     /// </summary>
     /// <param name="change">The change.</param>
     /// <returns>Whether it is.</returns>
     private static bool ChangesRoute(AuditChange change)
-        => change.Entity == nameof(DocumentSigner)
-            && (change.State is AuditChangeState.Added or AuditChangeState.Deleted || (change.Changed ?? []).Any(static p => !Decisions.Contains(p)));
+    {
+        var allowed = change.Entity == nameof(DocumentRouteAddress) ? Opening : Decisions;
+        if (change.Entity is not (nameof(DocumentSigner) or nameof(DocumentRouteAddress)) || (change.After ?? change.Before)?.GetValueOrDefault(nameof(DocumentSigner.AddressId)) is not null)
+        {
+            return false;
+        }
+
+        return change.State is AuditChangeState.Added or AuditChangeState.Deleted || (change.Changed ?? []).Any(p => !allowed.Contains(p));
+    }
+
+    /// <summary>
+    /// The absent participant in whose place somebody decided, by the record of the decision.
+    /// </summary>
+    /// <param name="entry">The entry of an approval or an acknowledgement.</param>
+    /// <returns>The participant, or <see langword="null"/> when the actor decided their own step.</returns>
+    private static Guid? AbsentOf(HistoryEntry entry)
+    {
+        var decided = AuditChange.ReadAll(entry.Changes).FirstOrDefault(c => c is { Entity: nameof(DocumentSigner), After: { } after }
+            && (c.Changed ?? []).Contains(nameof(DocumentSigner.ActedById))
+            && after.GetValueOrDefault(nameof(DocumentSigner.Status)) is nameof(SignerStatus.Approved) or nameof(SignerStatus.Acknowledged));
+        return Guid.TryParse(decided?.After?.GetValueOrDefault(nameof(DocumentSigner.UserId)), out var participant) ? participant : null;
+    }
+
+    /// <summary>
+    /// The replacement an entry records: who was on the route and who is now.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>The event.</returns>
+    private static HistoryEvent ReplacementOf(HistoryEntry entry)
+    {
+        var place = AuditChange.ReadAll(entry.Changes).FirstOrDefault(static c => c.Entity == nameof(DocumentSigner) && (c.Changed ?? []).Contains(nameof(DocumentSigner.UserId)));
+        Guid? replaced = Guid.TryParse(place?.Before?.GetValueOrDefault(nameof(DocumentSigner.UserId)), out var before) ? before : null;
+        Guid? replacement = Guid.TryParse(place?.After?.GetValueOrDefault(nameof(DocumentSigner.UserId)), out var after) ? after : null;
+        return new HistoryEvent(DocumentHistoryEventType.Reassigned, entry.OccurredAt, entry.UserId, OnBehalfOf: replaced, ReplacedBy: replacement);
+    }
 
     /// <summary>
     /// Whether a participant is told of an event: never of the author's drafts.
@@ -160,7 +214,7 @@ internal static class HistoryTimeline
     /// <returns>Whether they are.</returns>
     private static bool IsForParticipants(DocumentHistoryEventType type)
         => type is DocumentHistoryEventType.Sent or DocumentHistoryEventType.Signed or DocumentHistoryEventType.Approved or DocumentHistoryEventType.Acknowledged
-            or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed or DocumentHistoryEventType.DeadlineMoved;
+            or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed or DocumentHistoryEventType.DeadlineMoved or DocumentHistoryEventType.Reassigned;
 
     /// <summary>
     /// Whether a status is that of a route that came to its end: signed or approved.
@@ -180,7 +234,8 @@ internal static class HistoryTimeline
             .Select(static s => new HistoryEvent(
                 s.Status == SignerStatus.Approved ? DocumentHistoryEventType.Approved : DocumentHistoryEventType.Acknowledged,
                 s.DecidedAt!.Value,
-                s.UserId));
+                s.SubstituteId ?? s.UserId,
+                OnBehalfOf: s.SubstituteId is null ? null : s.UserId));
 
     /// <summary>
     /// The events the audit trail tells of.
@@ -210,10 +265,13 @@ internal static class HistoryTimeline
                     yield return new HistoryEvent(DocumentHistoryEventType.Withdrawn, entry.OccurredAt, entry.UserId);
                     break;
                 case AuditActions.DocumentApproved:
-                    yield return new HistoryEvent(DocumentHistoryEventType.Approved, entry.OccurredAt, entry.UserId);
+                    yield return new HistoryEvent(DocumentHistoryEventType.Approved, entry.OccurredAt, entry.UserId, OnBehalfOf: AbsentOf(entry));
                     break;
                 case AuditActions.DocumentAcknowledged:
-                    yield return new HistoryEvent(DocumentHistoryEventType.Acknowledged, entry.OccurredAt, entry.UserId);
+                    yield return new HistoryEvent(DocumentHistoryEventType.Acknowledged, entry.OccurredAt, entry.UserId, OnBehalfOf: AbsentOf(entry));
+                    break;
+                case AuditActions.DocumentReassigned:
+                    yield return ReplacementOf(entry);
                     break;
                 case AuditActions.DocumentArchived:
                     yield return new HistoryEvent(DocumentHistoryEventType.Archived, entry.OccurredAt, entry.UserId);
@@ -243,8 +301,8 @@ internal static class HistoryTimeline
     private static IEnumerable<HistoryEvent> OfSignatures(Document document)
         =>
         [
-            .. document.Signatures.Select(static s => new HistoryEvent(DocumentHistoryEventType.Signed, s.SignedAt, s.UserId)),
-            .. document.AnnulledSignatures.Select(static s => new HistoryEvent(DocumentHistoryEventType.Signed, s.SignedAt, s.UserId)),
+            .. document.Signatures.Select(static s => new HistoryEvent(DocumentHistoryEventType.Signed, s.SignedAt, s.UserId, OnBehalfOf: s.ActedForUserId)),
+            .. document.AnnulledSignatures.Select(static s => new HistoryEvent(DocumentHistoryEventType.Signed, s.SignedAt, s.UserId, OnBehalfOf: s.ActedForUserId)),
             .. document.AnnulledSignatures
                 .GroupBy(static s => (s.AnnulledAt, s.Reason))
                 .Select(g => new HistoryEvent(DocumentHistoryEventType.SignaturesAnnulled, g.Key.AnnulledAt, document.AuthorId, g.Key.Reason, g.Count())),
@@ -256,8 +314,10 @@ internal static class HistoryTimeline
     /// <param name="document">The document.</param>
     /// <returns>The events.</returns>
     private static IEnumerable<HistoryEvent> OfRefusals(Document document)
-        => document.Refusals.Select(static r => (r.UserId, Moment: r.RefusedAt))
-            .Concat(document.Signers.Where(static s => s is { Status: SignerStatus.Rejected, DecidedAt: not null }).Select(static s => (s.UserId, Moment: s.DecidedAt!.Value)))
+        => document.Refusals.Select(static r => (r.UserId, Absent: r.ActedForUserId, Moment: r.RefusedAt))
+            .Concat(document.Signers
+                .Where(static s => s is { Status: SignerStatus.Rejected, DecidedAt: not null })
+                .Select(static s => (UserId: s.SubstituteId ?? s.UserId, Absent: s.SubstituteId is null ? (Guid?)null : s.UserId, Moment: s.DecidedAt!.Value)))
             .Distinct()
-            .Select(static r => new HistoryEvent(DocumentHistoryEventType.Refused, r.Moment, r.UserId));
+            .Select(static r => new HistoryEvent(DocumentHistoryEventType.Refused, r.Moment, r.UserId, OnBehalfOf: r.Absent));
 }

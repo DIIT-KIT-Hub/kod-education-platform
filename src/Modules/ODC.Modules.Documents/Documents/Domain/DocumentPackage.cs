@@ -77,6 +77,20 @@ public sealed class DocumentPackage
     public DateTimeOffset? CurrentDueAt => _documents.Max(static d => d.CurrentDueAt);
 
     /// <summary>
+    /// Gets the steps addressed to positions and groups which the route of the package has reached and whose people are not
+    /// known yet (<see cref="Resolve"/>), each once whatever number of documents waits for it.
+    /// </summary>
+    internal IReadOnlyList<DocumentRouteAddress> ReachedAddresses
+    {
+        get
+        {
+            var stage = CurrentStage;
+            var steps = _documents.SelectMany(d => d.UnknownUpTo(stage)).DistinctBy(static a => a.Address).ToList();
+            return steps;
+        }
+    }
+
+    /// <summary>
     /// Determines whether the package waits now for this person to act in this role on any of its documents.
     /// </summary>
     /// <param name="userId">The person.</param>
@@ -158,9 +172,11 @@ public sealed class DocumentPackage
     /// <param name="userId">The approver.</param>
     /// <param name="comment">What they add, if anything.</param>
     /// <param name="moment">The current moment.</param>
-    public void Approve(Guid userId, string? comment, DateTimeOffset moment)
+    /// <param name="actedFor">The absent participant they stand in for, or <see langword="null"/>.</param>
+    public void Approve(Guid userId, string? comment, DateTimeOffset moment, Guid? actedFor = null)
     {
-        Each(d => d.Approve(userId, comment, moment));
+        Each(d => d.Approve(userId, comment, moment, actedFor));
+        TellTaskDone(userId, actedFor ?? userId);
         Conclude(userId, DocumentProgressStep.Approved, moment);
     }
 
@@ -169,9 +185,11 @@ public sealed class DocumentPackage
     /// </summary>
     /// <param name="userId">The participant.</param>
     /// <param name="moment">The current moment.</param>
-    public void Acknowledge(Guid userId, DateTimeOffset moment)
+    /// <param name="actedFor">The absent participant they stand in for, or <see langword="null"/>.</param>
+    public void Acknowledge(Guid userId, DateTimeOffset moment, Guid? actedFor = null)
     {
-        Each(d => d.Acknowledge(userId, moment));
+        Each(d => d.Acknowledge(userId, moment, actedFor));
+        TellTaskDone(userId, actedFor ?? userId);
         Conclude(userId, DocumentProgressStep.Acknowledged, moment);
     }
 
@@ -181,36 +199,40 @@ public sealed class DocumentPackage
     /// <param name="userId">The approver.</param>
     /// <param name="reason">The reason.</param>
     /// <param name="moment">The current moment.</param>
-    public void DeclineApproval(Guid userId, string reason, DateTimeOffset moment)
+    /// <param name="actedFor">The absent participant they stand in for, or <see langword="null"/>.</param>
+    public void DeclineApproval(Guid userId, string reason, DateTimeOffset moment, Guid? actedFor = null)
     {
-        Each(d => d.DeclineApproval(userId, reason, moment));
+        Each(d => d.DeclineApproval(userId, reason, moment, actedFor));
         if (IsPackage())
         {
+            TellTaskDone(userId, actedFor ?? userId);
             Main.TellOfPackage(userId, DocumentProgressStep.Refused);
         }
     }
 
     /// <summary>
-    /// Declines to sign the package. A document the person has already signed keeps the signature, and its route stops with
-    /// the others.
+    /// Declines to sign the package. A document that is already signed on the person's step keeps the signature, and its
+    /// route stops with the others.
     /// </summary>
     /// <param name="userId">The signer.</param>
     /// <param name="reason">The reason.</param>
     /// <param name="moment">The current moment.</param>
-    public void Reject(Guid userId, string reason, DateTimeOffset moment)
+    /// <param name="actedFor">The absent participant they stand in for, or <see langword="null"/>.</param>
+    public void Reject(Guid userId, string reason, DateTimeOffset moment, Guid? actedFor = null)
     {
-        if (!IsPackage() || !IsAwaiting(userId, ParticipantRole.Sign))
+        var step = actedFor ?? userId;
+        if (!IsPackage() || !IsAwaiting(step, ParticipantRole.Sign))
         {
-            Main.Reject(userId, reason, moment);
+            Main.Reject(userId, reason, moment, actedFor);
             return;
         }
 
-        var awaited = _documents.ConvertAll(d => (Document: d, Awaited: d.IsAwaitingSignatureFrom(userId)));
+        var awaited = _documents.ConvertAll(d => (Document: d, Awaited: d.IsAwaitingSignatureFrom(step)));
         foreach (var (document, isAwaited) in awaited)
         {
             if (isAwaited)
             {
-                document.Reject(userId, reason, moment);
+                document.Reject(userId, reason, moment, actedFor);
             }
             else
             {
@@ -218,16 +240,18 @@ public sealed class DocumentPackage
             }
         }
 
+        TellTaskDone(userId, step);
         Main.TellOfPackage(userId, DocumentProgressStep.Refused);
     }
 
     /// <summary>
-    /// Moves the package on after a signature was added to one of its documents. The step is told of once the person has
-    /// signed all of them.
+    /// Moves the package on after a signature was added to one of its documents. The step is told of once nothing is left
+    /// to sign on it, whoever signed: the participant or their substitute.
     /// </summary>
     /// <param name="userId">The signer.</param>
     /// <param name="moment">The current moment.</param>
-    public void AfterSignature(Guid userId, DateTimeOffset moment)
+    /// <param name="actedFor">The absent participant they stand in for, or <see langword="null"/>.</param>
+    public void AfterSignature(Guid userId, DateTimeOffset moment, Guid? actedFor = null)
     {
         if (!IsPackage())
         {
@@ -237,8 +261,10 @@ public sealed class DocumentPackage
         // Whoever signs another document of the package at the same moment collides here and decides again.
         Main.Touch(moment);
         Advance(moment);
-        if (_documents.TrueForAll(d => !d.Signers.Any(s => s.UserId == userId && s.Status == SignerStatus.Pending)))
+        var step = actedFor ?? userId;
+        if (!IsPending(step))
         {
+            TellTaskDone(userId, step);
             Main.TellOfPackage(userId, DocumentProgressStep.Signed);
         }
     }
@@ -273,6 +299,115 @@ public sealed class DocumentPackage
     }
 
     /// <summary>
+    /// Whether a person's step is decided on every document of the package, or the package is not on its route any more.
+    /// </summary>
+    /// <param name="userId">The participant.</param>
+    /// <returns><see langword="true"/> when nothing is left to do on it.</returns>
+    internal bool IsDecided(Guid userId) => Main.Status != DocumentStatus.InSigning || !IsPending(userId);
+
+    /// <summary>
+    /// Puts on the routes of the documents the people a reached step addressed to a position or a group leads to, on all of
+    /// them or on none, and moves the package on.
+    /// </summary>
+    /// <param name="step">The step (of one of <see cref="ReachedAddresses"/>).</param>
+    /// <param name="people">Who holds the position or belongs to the group, and may act in the role.</param>
+    /// <param name="moment">The current moment.</param>
+    /// <returns><see langword="false"/> when nobody can act on the step: the route goes on waiting for it.</returns>
+    internal bool Resolve(RouteAddress step, IReadOnlyCollection<Guid> people, DateTimeOffset moment)
+    {
+        ArgumentNullException.ThrowIfNull(people);
+        var stage = CurrentStage;
+        var waiting = _documents
+            .SelectMany(d => d.UnknownUpTo(stage).Where(a => a.Address == step).Select(a => (Document: d, Address: a)))
+            .ToList();
+        if (waiting.Count == 0)
+        {
+            throw new InvalidOperationException("The route has not reached this step, or its people are known.");
+        }
+
+        if (!waiting.TrueForAll(w => w.Document.CanFill(w.Address, people)))
+        {
+            return false;
+        }
+
+        var added = waiting.SelectMany(w => w.Document.Fill(w.Address, people, moment)).Distinct().ToList();
+        _documents.ForEach(d => d.Cover(step, added, people, moment));
+        Advance(moment);
+        return true;
+    }
+
+    /// <summary>
+    /// Tells the author and those who manage documents that nobody can act on a reached step, once until somebody can.
+    /// </summary>
+    /// <param name="step">The step.</param>
+    /// <param name="moment">The current moment.</param>
+    internal void ReportUnfilled(RouteAddress step, DateTimeOffset moment)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        if (_documents.FindAll(d => d.MarkUnfilled(step, moment)).Count > 0)
+        {
+            Main.TellOfUnfilled(step.Name);
+        }
+    }
+
+    /// <summary>
+    /// Whether a person has already signed some document of the package while another one still waits for them: their step
+    /// can no longer be given to anybody else as a whole.
+    /// </summary>
+    /// <param name="userId">The participant.</param>
+    /// <returns><see langword="true"/> when they have.</returns>
+    internal bool IsPartlyDecided(Guid userId)
+        => IsPending(userId)
+            && _documents.Exists(d => d.Signers.Any(s => s.UserId == userId && s.Status is not (SignerStatus.Pending or SignerStatus.Superseded)));
+
+    /// <summary>
+    /// Whether somebody is signing one of the documents at this moment.
+    /// </summary>
+    /// <param name="moment">The current moment.</param>
+    /// <returns><see langword="true"/> while a signing turn lasts.</returns>
+    internal bool IsBeingSigned(DateTimeOffset moment) => _documents.Exists(d => d.SigningTurnUserId is not null && d.SigningTurnExpiresAt > moment);
+
+    /// <summary>
+    /// Whether a person's undecided step may be given to another one now, on every document of the package.
+    /// </summary>
+    /// <param name="fromId">The person asked now.</param>
+    /// <param name="toId">The person to ask instead.</param>
+    /// <param name="moment">The current moment.</param>
+    /// <returns><see langword="false"/> when nothing is awaited of the first or they have signed a part of the package, the
+    /// second is on the route already, or somebody is signing at this moment.</returns>
+    internal bool CanReassign(Guid fromId, Guid toId, DateTimeOffset moment)
+        => Main.Status == DocumentStatus.InSigning
+            && fromId != toId
+            && _documents.Exists(d => d.Signers.Any(s => s.UserId == fromId && s.Status == SignerStatus.Pending && RouteRules.IsBlocking(s.Role)))
+            && !IsPartlyDecided(fromId)
+            && !_documents.Exists(d => d.Signers.Any(s => s.UserId == toId))
+            && !IsBeingSigned(moment);
+
+    /// <summary>
+    /// Gives a person's undecided step to another one on every document. The stage, the role and the deadline stay, and
+    /// nobody who decided already is touched.
+    /// </summary>
+    /// <param name="fromId">The person asked now.</param>
+    /// <param name="toId">The person asked from now on.</param>
+    /// <param name="userId">Who replaces them.</param>
+    /// <param name="moment">The current moment.</param>
+    internal void Reassign(Guid fromId, Guid toId, Guid userId, DateTimeOffset moment)
+    {
+        if (!CanReassign(fromId, toId, moment))
+        {
+            throw new DomainException(Texts.T("Цього учасника зараз не можна замінити в маршруті документа."));
+        }
+
+        foreach (var document in _documents.Where(d => d.Signers.Any(s => s.UserId == fromId)))
+        {
+            document.HandOver(fromId, toId, moment);
+        }
+
+        Main.Touch(moment);
+        Main.AnnounceHandover(userId);
+    }
+
+    /// <summary>
     /// Changes an annex; a refusal names it.
     /// </summary>
     /// <param name="annex">The annex.</param>
@@ -294,6 +429,29 @@ public sealed class DocumentPackage
     /// </summary>
     /// <returns>Whether there are.</returns>
     private bool IsPackage() => _documents.Count > 1;
+
+    /// <summary>
+    /// Whether any document still waits, or will wait, for a person.
+    /// </summary>
+    /// <param name="userId">The participant.</param>
+    /// <returns><see langword="true"/> when their step is undecided somewhere.</returns>
+    private bool IsPending(Guid userId) => _documents.Exists(d => d.Signers.Any(s => s.UserId == userId && s.Status == SignerStatus.Pending));
+
+    /// <summary>
+    /// Tells whoever a step was asked of that somebody else did it, once for the whole package. A document of its own tells
+    /// them by itself.
+    /// </summary>
+    /// <param name="actorId">Who acted.</param>
+    /// <param name="stepUserId">The participant whose step it was.</param>
+    private void TellTaskDone(Guid actorId, Guid stepUserId)
+    {
+        if (!IsPackage())
+        {
+            return;
+        }
+
+        Main.AnnounceTaskDone(actorId, [.. _documents.SelectMany(d => d.AskedWith(stepUserId)).Distinct()]);
+    }
 
     /// <summary>
     /// Moves the package on after a step on all of its documents, and tells of the step once.

@@ -1,0 +1,64 @@
+.search {
+    display: grid;
+    align-content: start;
+    gap: var(--ds-space-2);
+    min-width: 0;
+}
+
+.results {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: var(--ds-space-2);
+    list-style: none;
+    border-radius: var(--ds-radius-md);
+    border: 1px solid var(--ds-color-border);
+    background: var(--ds-color-surface);
+    box-shadow: var(--ds-shadow-md);
+    animation: var(--ds-anim-fade-up-fast);
+}
+
+.results button {
+    width: 100%;
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border: 0;
+    border-radius: var(--ds-radius-sm);
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.results button:hover,
+.results button:focus-visible {
+    background: var(--ds-color-surface-3);
+    outline: none;
+}
+
+.none {
+    margin: 0;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    border: 1px solid var(--ds-color-border);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    animation: var(--ds-anim-fade-up-fast);
+}
+
+/* The chosen person: the button takes a line of its own where it would squeeze the name. */
+.chosen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-3);
+    padding: var(--ds-space-3);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+    animation: var(--ds-anim-scale-in);
+}
+
+.chosenBody {
+    flex: 1 1 9rem;
+    min-width: 0;
+}

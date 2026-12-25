@@ -14,6 +14,7 @@ using ODC.Modules.Documents.Documents.Endpoints;
 using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Packages.Endpoints;
+using ODC.Modules.Documents.Documents.Reassignment.Endpoints;
 using ODC.Modules.Documents.Documents.Register.Endpoints;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Documents.Verification.Domain;
@@ -28,10 +29,15 @@ using ODC.Modules.Documents.PublicApi;
 using ODC.Modules.Documents.SavedRoutes.Domain;
 using ODC.Modules.Documents.SavedRoutes.Endpoints;
 using ODC.Modules.Documents.SavedRoutes.Services;
+using ODC.Modules.Documents.SignerGroups.Domain;
+using ODC.Modules.Documents.SignerGroups.Endpoints;
 using ODC.Modules.Documents.Signing.Domain;
 using ODC.Modules.Documents.Signing.Endpoints;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
+using ODC.Modules.Documents.Substitution.Domain;
+using ODC.Modules.Documents.Substitution.Endpoints;
+using ODC.Modules.Documents.Substitution.Services;
 using ODC.Modules.Organizations.Contracts.Services;
 using ODC.Platform.Infrastructure.Net;
 using ODC.Platform.Infrastructure.Tenancy.Members;
@@ -52,13 +58,14 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty)],
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty)],
         static builder =>
         {
             builder.Properties<CounterpartyKind>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<DocumentLinkKind>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<DocumentStatus>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<ParticipantRole>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<RouteSourceKind>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<SignerStatus>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<SignatureFormat>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<SignaturePackaging>().HaveConversion<string>().HaveMaxLength(32);
@@ -192,6 +199,7 @@ public sealed class DocumentsModule : IModule
         services.AddDocumentVerification();
         services.AddDeadlines();
         services.AddCounterparties();
+        services.AddSubstitution();
     }
 
     /// <inheritdoc />
@@ -209,5 +217,8 @@ public sealed class DocumentsModule : IModule
         endpoints.MapDocumentVerification();
         endpoints.MapDeadlines();
         endpoints.MapCounterparties();
+        endpoints.MapDocumentReassignment();
+        endpoints.MapAbsences();
+        endpoints.MapSignerGroups();
     }
 }

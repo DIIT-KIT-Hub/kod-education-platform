@@ -28,6 +28,9 @@ function makeParticipant(overrides: Partial<Schemas["DocumentParticipantDto"]> =
         comment: null,
         photoId: null,
         waitingSince: null,
+        actedBy: null,
+        addressId: null,
+        addressName: null,
         ...overrides,
     };
 }
@@ -63,8 +66,11 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
                 participants: [
                     makeParticipant({ userId: "user-3", fullName: "Бондар Олег Іванович", position: "Юрист", role: "Approve", status: "Approved" }),
                 ],
+                daysLimit: null,
+                dueAt: null,
+                addressees: [],
             },
-            { number: 2, isCurrent: false, participants: [makeParticipant()] },
+            { number: 2, isCurrent: false, participants: [makeParticipant()], daysLimit: null, dueAt: null, addressees: [] },
         ],
         signatures: [
             {
@@ -88,6 +94,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
                 check: "Server",
                 fileName: "order.pdf.p7s",
                 size: 4096,
+                actedFor: null,
             },
         ],
         actions: {
@@ -107,6 +114,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         refusals: [],
         annexCount: 0,
         mainDocument: null,
+        actingFor: null,
         ...overrides,
     } as Schemas["DocumentDetailsDto"];
 }

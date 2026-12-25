@@ -39,7 +39,9 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
             db.Documents
                 .AsNoTracking()
                 .Include(static d => d.Signatures).ThenInclude(static s => s.User)
+                .Include(static d => d.Signatures).ThenInclude(static s => s.ActedForUser)
                 .Include(static d => d.AnnulledSignatures).ThenInclude(static s => s.User)
+                .Include(static d => d.AnnulledSignatures).ThenInclude(static s => s.ActedForUser)
                 .Include(static d => d.SentVersion),
             d => d.Id == id,
             cancellationToken);
@@ -112,7 +114,8 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
             signature.Check,
             signature.SignedFileSha256,
             null,
-            null);
+            null,
+            signature.ActedForUser?.FullName);
 
     /// <summary>
     /// Describes an annulled signature: the moment it was received is not kept with it.
@@ -134,7 +137,8 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
             signature.Check,
             signature.SignedFile.Sha256,
             signature.Reason,
-            signature.AnnulledAt);
+            signature.AnnulledAt,
+            signature.ActedForUser?.FullName);
 
     /// <summary>
     /// Lists the annexes the user sees, each as they see it, with the addresses that verify them.

@@ -14,6 +14,7 @@ import {
     Signature,
     Stamp,
     UserCheck,
+    UserX,
     type LucideIcon,
 } from "lucide-react";
 import type { NotificationDto, NotificationKind, TicketStatus } from "@/shared/api/schema";
@@ -42,6 +43,8 @@ export const notificationIcons: Record<NotificationKind, LucideIcon> = {
     DocumentOverdue: CalendarX2,
     DocumentOverdueForAuthor: CalendarX2,
     DocumentDeadlineMoved: CalendarClock,
+    DocumentTaskDone: UserCheck,
+    DocumentStepUnfilled: UserX,
 };
 
 /**
@@ -61,6 +64,8 @@ const titles = {
     DocumentApproved: msg`Документ погоджено`,
     DocumentOverdue: msg`Строк минув: документ чекає на Вас`,
     DocumentOverdueForAuthor: msg`Учасники прострочили Ваш документ`,
+    DocumentTaskDone: msg`Завдання за документом уже виконано`,
+    DocumentStepUnfilled: msg`Етап документа нікому виконати`,
 } as const;
 
 /**

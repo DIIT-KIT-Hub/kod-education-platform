@@ -38,12 +38,12 @@ internal sealed class DocumentDeadlineNotifications(IDocumentFacts facts, INotif
         var draft = DraftOf(NotificationKind.DocumentDeadlineSoon, null, domainEvent.DocumentId, document) with { Code = CodeOf(dueAt), OnceSince = today };
         if (dueAt >= now)
         {
-            await notifier.NotifyAsync(draft, [.. document.Waiting.Intersect(domainEvent.Soon)], cancellationToken);
+            await notifier.NotifyAsync(draft, StandIns.With([.. document.Waiting.Intersect(domainEvent.Soon)], document.Substitutes), cancellationToken);
             return;
         }
 
         List<Guid> overdue = [.. document.Waiting.Intersect(domainEvent.Overdue)];
-        await notifier.NotifyAsync(draft with { Kind = NotificationKind.DocumentOverdue }, overdue, cancellationToken);
+        await notifier.NotifyAsync(draft with { Kind = NotificationKind.DocumentOverdue }, StandIns.With(overdue, document.Substitutes), cancellationToken);
         if (document.AuthorSeesIt && overdue.Exists(id => id != document.AuthorId))
         {
             await notifier.NotifyAsync(draft with { Kind = NotificationKind.DocumentOverdueForAuthor }, [document.AuthorId], cancellationToken);
@@ -63,7 +63,7 @@ internal sealed class DocumentDeadlineNotifications(IDocumentFacts facts, INotif
         var reason = await facts.GetDeadlineReasonAsync(domainEvent.DocumentId, domainEvent.ChangeId, cancellationToken);
         var draft = DraftOf(NotificationKind.DocumentDeadlineMoved, domainEvent.ActorId, domainEvent.DocumentId, document) with { Code = CodeOf(dueAt), Preview = reason };
         IReadOnlyList<Guid> author = document.AuthorSeesIt ? [document.AuthorId] : [];
-        await notifier.NotifyAsync(draft, [.. document.Waiting.Union(author)], cancellationToken);
+        await notifier.NotifyAsync(draft, [.. StandIns.With(document.Waiting, document.Substitutes).Union(author)], cancellationToken);
     }
 
     /// <inheritdoc />
@@ -114,9 +114,10 @@ internal sealed class DocumentDeadlineNotifications(IDocumentFacts facts, INotif
         var isOverdue = document.Waiting.Count > 0 && document.DueAt < now;
         IReadOnlyList<Guid> nobody = [];
         IReadOnlyList<Guid> author = [document.AuthorId];
-        await notifier.SettleAsync(documentId, NotificationKind.DocumentDeadlineSoon, isOverdue ? nobody : document.Waiting, cancellationToken);
-        await notifier.SettleAsync(documentId, NotificationKind.DocumentOverdue, isOverdue ? document.Waiting : nobody, cancellationToken);
+        var asked = StandIns.With(document.Waiting, document.Substitutes);
+        await notifier.SettleAsync(documentId, NotificationKind.DocumentDeadlineSoon, isOverdue ? nobody : asked, cancellationToken);
+        await notifier.SettleAsync(documentId, NotificationKind.DocumentOverdue, isOverdue ? asked : nobody, cancellationToken);
         await notifier.SettleAsync(documentId, NotificationKind.DocumentOverdueForAuthor, isOverdue ? author : nobody, cancellationToken);
-        await notifier.SettleAsync(documentId, NotificationKind.DocumentDeadlineMoved, [.. document.Waiting, document.AuthorId], cancellationToken);
+        await notifier.SettleAsync(documentId, NotificationKind.DocumentDeadlineMoved, [.. asked, document.AuthorId], cancellationToken);
     }
 }

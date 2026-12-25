@@ -18,7 +18,8 @@ public sealed class DocumentRefusal : Entity
     internal DocumentRefusal(DocumentSigner signer)
     {
         DocumentId = signer.DocumentId;
-        UserId = signer.UserId;
+        UserId = signer.SubstituteId ?? signer.UserId;
+        ActedForUserId = signer.SubstituteId is null ? null : signer.UserId;
         Reason = signer.Comment ?? string.Empty;
         RefusedAt = signer.DecidedAt!.Value;
     }
@@ -47,6 +48,17 @@ public sealed class DocumentRefusal : Entity
     public Member? User { get; private set; }
 
     /// <summary>
+    /// Gets the participant in whose place they refused as a substitute, if they did.
+    /// </summary>
+    public Guid? ActedForUserId { get; private set; }
+
+    /// <summary>
+    /// Gets the person of <see cref="ActedForUserId"/>.
+    /// </summary>
+    public Member? ActedForUser { get; private set; }
+
+
+    /// <summary>
     /// Gets the reason they gave.
     /// </summary>
     [AuditMask]
@@ -56,4 +68,9 @@ public sealed class DocumentRefusal : Entity
     /// Gets the moment of the refusal.
     /// </summary>
     public DateTimeOffset RefusedAt { get; private set; }
+
+    /// <summary>
+    /// Gets the participant whose step of the route was refused.
+    /// </summary>
+    internal Guid StepUserId => ActedForUserId ?? UserId;
 }

@@ -21,6 +21,7 @@ public sealed class AnnulledSignature : Entity
     {
         DocumentId = signature.DocumentId;
         UserId = signature.UserId;
+        ActedForUserId = signature.ActedForUserId;
         Format = signature.Format;
         Packaging = signature.Packaging;
         Level = signature.Level;
@@ -57,6 +58,16 @@ public sealed class AnnulledSignature : Entity
     /// Gets the signer.
     /// </summary>
     public Member? User { get; private set; }
+
+    /// <summary>
+    /// Gets the participant in whose place the signer signed as their substitute, if they did.
+    /// </summary>
+    public Guid? ActedForUserId { get; private set; }
+
+    /// <summary>
+    /// Gets the person of <see cref="ActedForUserId"/>.
+    /// </summary>
+    public Member? ActedForUser { get; private set; }
 
     /// <summary>
     /// Gets the signature format.

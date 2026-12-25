@@ -99,6 +99,7 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
         refusals: [],
         annexCount: 0,
         mainDocument: null,
+        actingFor: null,
     };
 }
 

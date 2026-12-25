@@ -20,10 +20,20 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <param name="db">The organization's database.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
+/// <param name="acting">Whose step the person decides.</param>
+/// <param name="addressing">Finds the people of the steps the route reaches.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="packages">Records the decision on every document.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class RouteDecisions(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IAuditLogger audit, DocumentPackages packages, TimeProvider timeProvider)
+internal sealed class RouteDecisions(
+    OrganizationDbContext db,
+    ICurrentUser currentUser,
+    DocumentService desk,
+    RouteActing acting,
+    RouteAddressing addressing,
+    IAuditLogger audit,
+    DocumentPackages packages,
+    TimeProvider timeProvider)
 {
     /// <summary>
     /// The error code of a decision on a document that was withdrawn, corrected and sent again since it was shown.
@@ -36,11 +46,12 @@ internal sealed class RouteDecisions(OrganizationDbContext db, ICurrentUser curr
     /// <param name="id">The document.</param>
     /// <param name="role">The role the decision belongs to.</param>
     /// <param name="shownSending">When the document the person was shown had been sent (<see cref="Document.SubmittedAt"/>).</param>
-    /// <param name="decide">Makes the decision (the domain checks whether it is awaited).</param>
+    /// <param name="decide">Makes the decision (the domain checks whether it is awaited): the package, who decides, the
+    /// absent participant they stand in for (if they do), the moment.</param>
     /// <param name="auditAction">The audit action code.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    public async Task<Result> DecideAsync(Guid id, ParticipantRole role, DateTimeOffset shownSending, Action<DocumentPackage, Guid, DateTimeOffset> decide, string auditAction, CancellationToken cancellationToken)
+    public async Task<Result> DecideAsync(Guid id, ParticipantRole role, DateTimeOffset shownSending, Action<DocumentPackage, Guid, Guid?, DateTimeOffset> decide, string auditAction, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(decide);
         if (currentUser.Id is not { } me)
@@ -60,7 +71,7 @@ internal sealed class RouteDecisions(OrganizationDbContext db, ICurrentUser curr
                 }
 
                 var package = found.Value;
-                if (!package.IsAwaiting(me, role))
+                if (await acting.FindAsync(package, me, role, cancellationToken) is not { } step)
                 {
                     return Error.Conflict(Texts.T("Документ зараз не очікує Вашого рішення."));
                 }
@@ -70,8 +81,11 @@ internal sealed class RouteDecisions(OrganizationDbContext db, ICurrentUser curr
                     return Error.Conflict(Texts.T("Документ змінили й надіслали ще раз. Перегляньте його перед рішенням."), DocumentChangedCode);
                 }
 
-                decide(package, me, timeProvider.GetUtcNow());
-                packages.Record(auditAction, package);
+                var now = timeProvider.GetUtcNow();
+                decide(package, me, step.ActedFor, now);
+                await acting.TellSubstitutesAsync(package, me, step, cancellationToken);
+                _ = await addressing.OpenAsync(package, now, cancellationToken);
+                packages.Record(auditAction, package, step);
                 try
                 {
                     await db.SaveChangesAsync(cancellationToken);

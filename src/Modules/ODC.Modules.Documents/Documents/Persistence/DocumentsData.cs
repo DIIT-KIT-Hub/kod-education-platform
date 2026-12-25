@@ -22,6 +22,11 @@ internal static class DocumentsData
         public DbSet<DocumentSigner> DocumentSigners => db.Set<DocumentSigner>();
 
         /// <summary>
+        /// Gets the steps of the documents' routes addressed to positions and groups.
+        /// </summary>
+        public DbSet<DocumentRouteAddress> DocumentRouteAddresses => db.Set<DocumentRouteAddress>();
+
+        /// <summary>
         /// Gets the signatures of the documents.
         /// </summary>
         public DbSet<DocumentSignature> DocumentSignatures => db.Set<DocumentSignature>();

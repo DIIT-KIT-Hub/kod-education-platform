@@ -37,6 +37,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="AnnexCount">How many annexes the document has (<c>GET /documents/{id}/annexes</c> lists them).</param>
 /// <param name="MainDocument">The main document of an annex: the annex is sent, decided on and archived there. For any
 /// other document <see langword="null"/>.</param>
+/// <param name="ActingFor">The absent participant in whose place the actions are, when they are not the user's own.</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
     string RegistrationNumber,
@@ -62,4 +63,5 @@ public sealed record DocumentDetailsDto(
     IReadOnlyList<string> Tags,
     IReadOnlyList<CounterpartyRefDto> Counterparties,
     int AnnexCount,
-    MainDocumentDto? MainDocument);
+    MainDocumentDto? MainDocument,
+    ActingForDto? ActingFor);

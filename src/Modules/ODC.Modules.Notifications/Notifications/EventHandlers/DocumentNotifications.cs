@@ -27,15 +27,21 @@ internal sealed class DocumentNotifications(IDocumentFacts facts, INotifier noti
             return;
         }
 
-        // The one who acted has seen the document: their own notifications about it are done.
-        await notifier.MarkReadAsync(domainEvent.ActorId, document.Id, cancellationToken);
+        // The one who acted has seen the document: their own notifications about it are done. A request that only went to
+        // another person (a substitute, a replacement, a step somebody was found for) is nobody's act.
+        var isHandover = domainEvent.Step == DocumentProgressStep.HandedOver;
+        Guid? actor = isHandover ? null : domainEvent.ActorId;
+        if (!isHandover)
+        {
+            await notifier.MarkReadAsync(domainEvent.ActorId, document.Id, cancellationToken);
+        }
 
         // A document declined, withdrawn or completed waits for nobody: those it asked are told so by the badge.
         (NotificationKind Kind, IReadOnlyList<Guid> People)[] told =
         [
-            (NotificationKind.DocumentToSign, document.AwaitingSigners),
-            (NotificationKind.DocumentToApprove, document.AwaitingApprovers),
-            (NotificationKind.DocumentToAcknowledge, document.AwaitingReaders),
+            (NotificationKind.DocumentToSign, StandIns.With(document.AwaitingSigners, document.Substitutes)),
+            (NotificationKind.DocumentToApprove, StandIns.With(document.AwaitingApprovers, document.Substitutes)),
+            (NotificationKind.DocumentToAcknowledge, StandIns.With(document.AwaitingReaders, document.Substitutes)),
             (NotificationKind.DocumentForInformation, document.Informed),
         ];
         foreach (var (kind, people) in told)
@@ -54,7 +60,7 @@ internal sealed class DocumentNotifications(IDocumentFacts facts, INotifier noti
         {
             foreach (var (kind, people) in told.Where(static t => t.People.Count > 0))
             {
-                var draft = new NotificationDraft(kind, domainEvent.ActorId, document.Id, subject, document.Description, link) { OnceSince = document.SubmittedAt };
+                var draft = new NotificationDraft(kind, actor, document.Id, subject, document.Description, link) { OnceSince = document.SubmittedAt };
                 await notifier.NotifyAsync(draft, people, cancellationToken);
             }
         }

@@ -1,5 +1,5 @@
 import { Plural, useLingui } from "@lingui/react/macro";
-import { BadgeCheck, Ban, BookOpenCheck, Hourglass, MessageSquareText, Send, Stamp, Users, X, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Ban, BookOpenCheck, Hourglass, MessageSquareText, Send, Stamp, UserCheck, Users, X, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import type { DocumentDetailsDto, DocumentParticipantDto, DocumentStageDto, ParticipantRole, SignerStatus } from "@/shared/api/schema";
 import { participantDecisionNames, participantRoleNames } from "@/shared/i18n/display";
@@ -17,6 +17,8 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Timeline, TimelineItem, type TimelineState } from "@/shared/ui/Timeline";
 import { isBlocking } from "@/features/documents/lib/route";
+import { ActedFor } from "./ActedFor";
+import { StageAddressees } from "./StageAddressees";
 import { StageDeadline, WaitingDays } from "./StageDeadline";
 import styles from "./SigningRoute.module.css";
 
@@ -31,6 +33,7 @@ const decisionIcons: Record<SignerStatus, LucideIcon> = {
     Approved: Stamp,
     Acknowledged: BookOpenCheck,
     Informed: Send,
+    Superseded: UserCheck,
 };
 
 /**
@@ -69,22 +72,56 @@ function stateOf(step: Step): TimelineState {
 }
 
 /**
- * The people of a page with their stages again.
- * @param steps The people in route order.
+ * The people of a page with their stages again. A stage addressed only to positions or groups holds nobody until the
+ * document reaches it: it stands after the person before it.
+ * @param stages The stages of the document.
+ * @param steps The people of the page in route order.
+ * @param empty Whether to show the stages that hold nobody yet (not among the results of a search).
+ * @param first Whether it is the first page.
  * @returns The stages of the page.
  */
-function byStage(steps: readonly Step[]): { readonly stage: DocumentStageDto; readonly steps: Step[] }[] {
+function byStage(
+    stages: readonly DocumentStageDto[],
+    steps: readonly Step[],
+    empty: boolean,
+    first: boolean,
+): { readonly stage: DocumentStageDto; readonly steps: Step[] }[] {
     const groups: { readonly stage: DocumentStageDto; readonly steps: Step[] }[] = [];
-    for (const step of steps) {
-        const last = groups.at(-1);
-        if (last?.stage.number === step.stage.number) {
-            last.steps.push(step);
-        } else {
-            groups.push({ stage: step.stage, steps: [step] });
+    let follows = first;
+    for (const stage of stages) {
+        const people = steps.filter((step) => step.stage.number === stage.number);
+        if (stage.participants.length > 0) {
+            follows = people.at(-1)?.participant === stage.participants.at(-1);
+        }
+
+        if (people.length > 0 || (stage.participants.length === 0 && empty && follows)) {
+            groups.push({ stage, steps: people });
         }
     }
 
     return groups;
+}
+
+/**
+ * How many steps a route asks for and how many are done: a position or a group is one step, whoever of it acts.
+ * @param stages The stages.
+ * @returns The two numbers.
+ */
+function progressOf(stages: readonly DocumentStageDto[]): { readonly asked: number; readonly done: number } {
+    const steps = new Map<string, boolean>();
+    for (const stage of stages) {
+        for (const addressee of stage.addressees.filter(({ role }) => isBlocking(role))) {
+            steps.set(addressee.id, false);
+        }
+
+        for (const participant of stage.participants.filter(({ role }) => isBlocking(role))) {
+            const key = participant.addressId ?? participant.userId;
+            const done = participant.status !== "Pending" && participant.status !== "Rejected";
+            steps.set(key, done || steps.get(key) === true);
+        }
+    }
+
+    return { asked: steps.size, done: [...steps.values()].filter(Boolean).length };
 }
 
 /**
@@ -101,9 +138,7 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
     const [chosen, setChosen] = useState<number | null>(null);
     const stagesCount = document.stages.length;
     const steps: Step[] = document.stages.flatMap((stage) => stage.participants.map((participant) => ({ stage, participant })));
-    const asked = steps.filter((step) => isBlocking(step.participant.role));
-    const askedCount = asked.length;
-    const doneCount = asked.filter((step) => stateOf(step) === "done").length;
+    const { asked: askedCount, done: doneCount } = progressOf(document.stages);
     const rejected = document.status === "Rejected";
 
     /**
@@ -139,6 +174,11 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
      */
     const statusOf = (step: Step): string => {
         const { role, status } = step.participant;
+        if (status === "Superseded" && step.participant.actedBy) {
+            const { actedBy } = step.participant;
+            return t`Виконано іншим учасником: ${actedBy}`;
+        }
+
         if (status !== "Pending") {
             return t(participantDecisionNames[status]);
         }
@@ -170,12 +210,15 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
 
         const done =
             document.status !== "Draft" &&
+            stage.participants.length > 0 &&
             stage.participants.every((participant) => participant.status !== "Pending" && participant.status !== "Rejected");
         return done && <Badge tone="outline">{t`Завершено`}</Badge>;
     };
 
     const found = term
-        ? steps.filter(({ participant }) => matchesWords(`${participant.fullName} ${participant.position ?? ""}`, term))
+        ? steps.filter(({ participant }) =>
+              matchesWords(`${participant.fullName} ${participant.position ?? ""} ${participant.actedBy ?? ""}`, term),
+          )
         : steps;
     const standing = term ? 0 : steps.findIndex((step) => step.participant.status === "Rejected" || isAwaited(step));
     const shown = pageOf(found, chosen ?? Math.floor(Math.max(standing, 0) / pageSize) + 1, pageSize);
@@ -185,14 +228,14 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
             ref={card}
             title={t`Маршрут документа`}
             subtitle={
-                steps.length > 0 && (
+                stagesCount > 0 && (
                     <>
                         {stagesCount > 1 ? (
                             <Plural value={stagesCount} one="# етап" few="# етапи" many="# етапів" other="# етапу" />
                         ) : (
                             steps.length > 1 && t`у будь-якому порядку`
                         )}
-                        {document.status !== "Draft" && steps.length > 1 && " · "}
+                        {document.status !== "Draft" && (stagesCount > 1 || steps.length > 1) && " · "}
                         {document.status !== "Draft" && t`виконано ${doneCount} з ${askedCount}`}
                     </>
                 )
@@ -210,19 +253,19 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
                     />
                 </div>
             )}
-            {steps.length === 0 ? (
+            {stagesCount === 0 ? (
                 <EmptyState
                     icon={Users}
                     title={t`Учасників не додано`}
                     text={document.actions.canEdit ? t`Відредагуйте документ, щоб додати їх і надіслати його за маршрутом.` : undefined}
                 />
-            ) : found.length === 0 ? (
+            ) : term && found.length === 0 ? (
                 <p className={layout.muted} role="status">
                     {t`Нікого не знайдено`}
                 </p>
             ) : (
                 <ol className={styles.stages}>
-                    {byStage(shown.items).map(({ stage, steps: people }) => {
+                    {byStage(document.stages, shown.items, !term, shown.page === 1).map(({ stage, steps: people }) => {
                         const number = stage.number;
                         return (
                             <li
@@ -240,6 +283,7 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
                                     </div>
                                 )}
                                 <StageDeadline document={document} stage={stage} />
+                                <StageAddressees stage={stage} />
                                 <Timeline unordered>
                                     {people.map((step) => {
                                         const { participant } = step;
@@ -259,6 +303,9 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
                                                     <WaitingDays since={participant.waitingSince} />
                                                     {participant.decidedAt && ` · ${formatDateTime(participant.decidedAt)}`}
                                                 </span>
+                                                {participant.actedBy && participant.status !== "Superseded" && (
+                                                    <ActedFor actor={participant.actedBy} absent={participant.fullName} />
+                                                )}
                                                 {/* While the document is rejected, the reason stands at the top of the card. */}
                                                 {participant.comment && !(rejected && participant.status === "Rejected") && (
                                                     <Alert

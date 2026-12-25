@@ -44,6 +44,7 @@ function mockChoices() {
  */
 function renderExisting(details = makeUserDetails(), user = userWith(...Object.values(Permissions))) {
     mockApi("get", "/api/v1/users/{id}", details);
+    mockApi("get", "/api/v1/members/{memberId}/absences", { absences: [], standsInFor: [] });
     mockChoices();
     return renderPage(<UserEditorPage />, { path: "/admin/users/:id", url: `/admin/users/${details.id}`, user });
 }
@@ -57,6 +58,19 @@ function renderNew(user = userWith(...Object.values(Permissions))) {
     mockChoices();
     return renderPage(<UserEditorPage />, { path: "/admin/users/new", user });
 }
+
+describe("UserEditorPage — absences", () => {
+    it("lets a manager of the people record an absence, and hides the card from whoever only reads", async () => {
+        const manager = renderExisting();
+        expect(await screen.findByRole("heading", { name: "Відсутність і заступник" })).toBeInTheDocument();
+        expect(await screen.findByRole("button", { name: "Записати відсутність" })).toBeInTheDocument();
+        manager.unmount();
+
+        renderExisting(makeUserDetails({ canEditAccount: false, canEditPositions: false }), userWith(Permissions.usersView));
+        expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
+        expect(screen.queryByRole("heading", { name: "Відсутність і заступник" })).not.toBeInTheDocument();
+    });
+});
 
 describe("UserEditorPage — a new account", () => {
     it("explains that the user activates the account from an invitation", async () => {

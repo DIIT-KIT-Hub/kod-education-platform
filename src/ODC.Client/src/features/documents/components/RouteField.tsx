@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, UserPlus, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
-import type { ParticipantRole, UserLookupItemDto } from "@/shared/api/schema";
+import type { ParticipantRole } from "@/shared/api/schema";
 import { participantRoleNames } from "@/shared/i18n/display";
 import layout from "@/shared/styles/layout.module.css";
 import { Avatar } from "@/shared/ui/Avatar";
@@ -10,10 +10,13 @@ import { Button } from "@/shared/ui/Button";
 import { Field } from "@/shared/ui/Field";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
+import { Segmented } from "@/shared/ui/Segmented";
 import { Select } from "@/shared/ui/Select";
 import { participantSearchQuery } from "@/features/documents/api/documentsApi";
+import { addresseeKindNames, isAddressee } from "@/features/documents/lib/addressees";
 import {
     addMember,
+    addresseeMember,
     canMoveMember,
     changeRole,
     limitOf,
@@ -26,6 +29,8 @@ import {
     type RouteMember,
     type RouteStages,
 } from "@/features/documents/lib/route";
+import { AddresseeMark } from "./AddresseeMark";
+import { AddresseeSearch } from "./AddresseeSearch";
 import { StageLimitField } from "./StageLimitField";
 import styles from "./RouteField.module.css";
 
@@ -34,6 +39,9 @@ const roles: readonly ParticipantRole[] = ["Sign", "Approve", "Acknowledge", "In
 
 /** The choice of a new stage for the next person. */
 const newStage = "new";
+
+/** Whom the next step is addressed to. */
+type Search = "person" | "addressee";
 
 /**
  * Props of {@link RouteField}.
@@ -59,6 +67,7 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
     const root = useRef<HTMLDivElement>(null);
     const [term, setTerm] = useState("");
     const [role, setRole] = useState<ParticipantRole>("Sign");
+    const [search, setSearch] = useState<Search>("person");
     const [chosenStage, setStage] = useState<string>(newStage);
     // What a screen reader hears after a change: the buttons alone do not tell the new place.
     const [announced, setAnnounced] = useState("");
@@ -71,14 +80,14 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
     const roleOptions = roles.map((value) => ({ value, label: t(participantRoleNames[value]) }));
 
     /**
-     * Adds a found person to the chosen stage.
-     * @param person The person.
+     * Adds a found person, position or group to the chosen stage.
+     * @param member The person, the position or the group with the role.
      */
-    function add(person: UserLookupItemDto): void {
+    function add(member: RouteMember): void {
         const number = target + 1;
-        onChange(addMember(stages, { person, role }, target));
+        onChange(addMember(stages, member, target));
         setTerm("");
-        setAnnounced(t`${person.fullName}: додано до етапу ${number}`);
+        setAnnounced(t`${member.person.fullName}: додано до етапу ${number}`);
     }
 
     /**
@@ -170,11 +179,35 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                             </Field>
                         )}
                     </div>
-                    <Field label={t`Знайти учасника`}>
-                        {(ids) => (
-                            <SearchInput id={ids.id} value={term} placeholder={t`Прізвище, ім'я або електронна пошта`} onSearch={setTerm} />
-                        )}
-                    </Field>
+                    <Segmented<Search>
+                        label={t`Кого додати`}
+                        value={search}
+                        onChange={(value) => {
+                            setSearch(value);
+                            setTerm("");
+                        }}
+                        options={[
+                            { value: "person", label: t`Людину` },
+                            { value: "addressee", label: t`Посаду або групу` },
+                        ]}
+                    />
+                    {search === "addressee" ? (
+                        <AddresseeSearch
+                            taken={people.map((member) => member.person.id)}
+                            onAdd={(addressee) => add(addresseeMember(addressee, role))}
+                        />
+                    ) : (
+                        <Field label={t`Знайти учасника`}>
+                            {(ids) => (
+                                <SearchInput
+                                    id={ids.id}
+                                    value={term}
+                                    placeholder={t`Прізвище, ім'я або електронна пошта`}
+                                    onSearch={setTerm}
+                                />
+                            )}
+                        </Field>
+                    )}
                     {term.length >= 2 && candidates?.length === 0 && (
                         <p className={styles.noResults} role="status">
                             {suggestions.data?.length ? t`Усіх знайдених уже додано до маршруту` : t`Нікого не знайдено`}
@@ -184,7 +217,7 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                         <ul className={styles.results}>
                             {candidates.map((user) => (
                                 <li key={user.id}>
-                                    <button type="button" onClick={() => add(user)}>
+                                    <button type="button" onClick={() => add({ person: user, role })}>
                                         <PersonName name={user.fullName} photoId={user.photoId} meta={user.position ?? user.email} />
                                     </button>
                                 </li>
@@ -248,15 +281,21 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                                 </div>
                                 <ul className={styles.people}>
                                     {stage.map((member) => {
-                                        const { person } = member;
+                                        const { person, addressee } = member;
                                         return (
                                             <li key={person.id} className={styles.member}>
                                                 <div className={styles.person}>
-                                                    <Avatar name={person.fullName} photoId={person.photoId} size="sm" decorative />
+                                                    {isAddressee(addressee?.kind) ? (
+                                                        <AddresseeMark kind={addressee.kind} />
+                                                    ) : (
+                                                        <Avatar name={person.fullName} photoId={person.photoId} size="sm" decorative />
+                                                    )}
                                                     <span className={styles.personText}>
                                                         <span className={layout.strong}>{person.fullName}</span>
                                                         <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                            {person.position ?? person.email}
+                                                            {isAddressee(addressee?.kind)
+                                                                ? t(addresseeKindNames[addressee.kind])
+                                                                : (person.position ?? person.email)}
                                                         </span>
                                                         {noteOf?.(member)}
                                                     </span>

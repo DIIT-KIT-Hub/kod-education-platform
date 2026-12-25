@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Link } from "react-router";
 import { z } from "zod";
+import { AbsencesCard } from "@/shared/absences/AbsencesCard";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { ProfileDto } from "@/shared/api/schema";
 import { stepUpRequiredCode } from "@/shared/api/stepUp";
@@ -46,6 +47,7 @@ import styles from "./profile.module.css";
 export function ProfilePage() {
     const { t } = useLingui();
     const profile = useQuery(profileQuery);
+    const user = useCurrentUser();
 
     return (
         <>
@@ -60,6 +62,7 @@ export function ProfilePage() {
                         <Contacts profile={profile.data} />
                         <TaxNumber profile={profile.data} />
                         <Positions profile={profile.data} />
+                        {profile.data.positions.length > 0 && <AbsencesCard memberId={user.id} own />}
                         <MyPermissions profile={profile.data} />
                     </div>
                     <div className={layout.stackLg}>

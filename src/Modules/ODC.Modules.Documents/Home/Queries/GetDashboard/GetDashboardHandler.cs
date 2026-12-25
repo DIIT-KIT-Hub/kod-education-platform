@@ -57,7 +57,7 @@ internal sealed class GetDashboardHandler(
                         await mine.CountAsync(static d => d.Status == DocumentStatus.Draft, cancellationToken),
                         await mine.CountAsync(static d => d.Status == DocumentStatus.InSigning, cancellationToken),
                         await visible
-                            .CountAsync(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart), cancellationToken),
+                            .CountAsync(d => d.Signers.Any(s => (s.ActedById ?? s.UserId) == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart), cancellationToken),
                         await db.SignedFiles.AsNoTracking().CountAsync(f => f.OwnerId == me && f.CreatedAt >= monthStart && f.Check != null, cancellationToken));
                 },
                 cancellationToken);

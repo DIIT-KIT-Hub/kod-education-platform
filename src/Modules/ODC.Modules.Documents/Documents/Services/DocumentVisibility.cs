@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Substitution.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Access;
@@ -25,7 +27,8 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <param name="accessScope">The units and organizations of the user's positions.</param>
 /// <param name="organization">Why the user acts in the organization (a member or a guest).</param>
 /// <param name="db">The organization's database (when a guest left it).</param>
-internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope accessScope, OrganizationContext organization, OrganizationDbContext db)
+/// <param name="timeProvider">The clock (whom the user stands in for today: <see cref="ActiveAbsences"/>).</param>
+internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope accessScope, OrganizationContext organization, OrganizationDbContext db, TimeProvider timeProvider)
 {
     /// <summary>
     /// Gets a value indicating whether the current user acts in the organization as a guest (a participant from
@@ -52,7 +55,7 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
                 || d.Status == DocumentStatus.Signed
                 || d.Status == DocumentStatus.Approved
                 || d.SubmittedAt >= s.AdmittedAt
-                || d.AnnulledSignatures.Any(a => a.UserId == s.UserId && a.AnnulledAt >= s.AdmittedAt))));
+                || d.AnnulledSignatures.Any(a => (a.ActedForUserId ?? a.UserId) == s.UserId && a.AnnulledAt >= s.AdmittedAt))));
     }
 
     /// <summary>
@@ -105,13 +108,44 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
         }
 
         var sent = SentRoutes(db).Where(s => s.UserId == userId).Select(static s => s.DocumentId);
+        var stoodIn = SubstituteSteps(userId).Select(static s => s.DocumentId);
         if (scope.Count > 0)
         {
             var units = scope.ToList();
-            return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || units.Contains(d.OrganizationUnitId));
+            return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id) || units.Contains(d.OrganizationUnitId));
         }
 
-        return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id));
+        return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id));
+    }
+
+    /// <summary>
+    /// The steps of others the current user sees as their substitute (<see cref="ActiveAbsences.StepsOf"/>); none for a
+    /// guest.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <returns>The steps.</returns>
+    public IQueryable<DocumentSigner> SubstituteSteps(Guid userId)
+    {
+        var steps = ActiveAbsences.StepsOf(db, userId, DeadlineRules.DayOf(timeProvider.GetUtcNow()));
+        return IsGuest ? steps.Where(static _ => false) : steps;
+    }
+
+    /// <summary>
+    /// The steps documents wait for the current user to decide now: their own, and those of the absent colleagues they
+    /// stand in for.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <returns>The steps.</returns>
+    public IQueryable<DocumentSigner> AwaitedStepsOf(Guid userId)
+    {
+        var steps = ActiveAbsences.AwaitedSteps(db);
+        if (IsGuest)
+        {
+            return steps.Where(s => s.UserId == userId);
+        }
+
+        var absent = ActiveAbsences.On(db, DeadlineRules.DayOf(timeProvider.GetUtcNow())).Where(a => a.SubstituteId == userId).Select(static a => a.MemberId);
+        return steps.Where(s => s.UserId == userId || absent.Contains(s.UserId));
     }
 
     /// <summary>

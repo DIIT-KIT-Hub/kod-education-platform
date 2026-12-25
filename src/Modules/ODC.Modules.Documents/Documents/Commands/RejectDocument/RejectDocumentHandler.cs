@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
@@ -17,9 +18,10 @@ namespace ODC.Modules.Documents.Documents.Commands.RejectDocument;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
+/// <param name="acting">Whose step the person decides.</param>
 /// <param name="packages">Records the decision on every document.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, DocumentPackages packages, TimeProvider timeProvider)
+internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, RouteActing acting, DocumentPackages packages, TimeProvider timeProvider)
     : IRequestHandler<RejectDocumentCommand, Result>
 {
     /// <inheritdoc />
@@ -41,8 +43,12 @@ internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUs
 
         return await DomainErrors.RunGuardedAsync(async () =>
         {
-            found.Value.Reject(me, request.Reason, timeProvider.GetUtcNow());
-            packages.Record(AuditActions.DocumentRejected, found.Value);
+            // Without a step of theirs the domain says that nothing is awaited of them.
+            var package = found.Value;
+            var step = await acting.FindAsync(package, me, ParticipantRole.Sign, cancellationToken) ?? ActingStep.Own;
+            package.Reject(me, request.Reason, timeProvider.GetUtcNow(), step.ActedFor);
+            await acting.TellSubstitutesAsync(package, me, step, cancellationToken);
+            packages.Record(AuditActions.DocumentRejected, package, step);
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });

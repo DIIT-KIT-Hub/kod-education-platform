@@ -246,6 +246,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.create"],
             },
             {
+                id: "documents-addressees",
+                title: msg({ message: "Посади та групи в маршруті", context: "help" }),
+                summary: msg({ message: "Як адресувати етап посаді або групі, щоб діяв будь-хто з неї.", context: "help" }),
+                permissions: ["documents.create", "documents.routes"],
+            },
+            {
                 id: "documents-deadlines",
                 title: msg({ message: "Строки етапів", context: "help" }),
                 summary: msg({ message: "Як обмежити час на підпис чи погодження і що робити, коли він минув.", context: "help" }),
@@ -325,6 +331,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 title: msg({ message: "Архівування та видалення", context: "help" }),
                 summary: msg({ message: "Що можна видалити, що — лише архівувати, і як повернути документ з архіву.", context: "help" }),
                 permissions: ["documents.create", "documents.manage"],
+            },
+            {
+                id: "documents-reassignment",
+                title: msg({ message: "Заміна учасника в документах", context: "help" }),
+                summary: msg({ message: "Як передати іншій людині всі документи, що чекають на того, хто пішов.", context: "help" }),
+                permissions: ["documents.manage"],
             },
             {
                 id: "documents-overview",
@@ -579,6 +591,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 id: "profile-photo",
                 title: msg({ message: "Фото профілю", context: "help" }),
                 summary: msg({ message: "Як додати або замінити фото й обрати його частину.", context: "help" }),
+                permissions: [],
+            },
+            {
+                id: "profile-absence",
+                title: msg({ message: "Відсутність і заступник", context: "help" }),
+                summary: msg({ message: "Як записати відпустку й обрати, хто діятиме за документами замість Вас.", context: "help" }),
                 permissions: [],
             },
             {

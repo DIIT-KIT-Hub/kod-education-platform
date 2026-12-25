@@ -19,6 +19,7 @@ namespace ODC.Modules.Documents.Contracts.Dtos;
 /// <param name="RejectionComment">The reason of the latest rejection, when it was rejected.</param>
 /// <param name="AuthorSeesIt">Whether the author still sees it (not when they left the organization: what they wrote
 /// as a member is no longer theirs to read).</param>
+/// <param name="Substitutes">Who stands in today for the people it waits for: they are asked too.</param>
 public sealed record DocumentSigningFactsDto(
     Guid Id,
     string RegistrationNumber,
@@ -33,4 +34,5 @@ public sealed record DocumentSigningFactsDto(
     DateTimeOffset? SubmittedAt,
     DateTimeOffset? CompletedAt,
     string? RejectionComment,
-    bool AuthorSeesIt);
+    bool AuthorSeesIt,
+    IReadOnlyList<DocumentSubstituteDto>? Substitutes = null);

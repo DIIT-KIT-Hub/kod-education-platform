@@ -20,6 +20,8 @@ function makeEvent(overrides: Partial<Schemas["DocumentHistoryEventDto"]> = {}):
         signaturesCount: null,
         dueAt: null,
         note: null,
+        onBehalfOf: null,
+        replacedBy: null,
         ...overrides,
     };
 }
@@ -54,6 +56,22 @@ describe("DocumentHistory", () => {
         expect(await screen.findByText("Строк змінено")).toBeInTheDocument();
         expect(screen.getByText("Новий строк: до 12.01.2027")).toBeInTheDocument();
         expect(screen.getByText("Причина: Підписант у відпустці")).toBeInTheDocument();
+    });
+
+    it("tells who acted for whom and who replaced whom", async () => {
+        mockApi("get", "/api/v1/documents/{id}/history", {
+            events: [
+                makeEvent({ type: "Reassigned", onBehalfOf: "Бондар Олег", replacedBy: "Шевчук Петро" }),
+                makeEvent({ type: "Approved", onBehalfOf: "Бондар Олег" }),
+            ],
+            isWhole: true,
+            isTruncated: false,
+        });
+        renderPage(<DocumentHistory documentId="doc-1" />);
+
+        expect(await screen.findByText("Учасника замінено")).toBeInTheDocument();
+        expect(screen.getByText("Замість Бондар Олег: Шевчук Петро")).toBeInTheDocument();
+        expect(screen.getByText("Коваленко Марія Андріївна за: Бондар Олег (заміщення)")).toBeInTheDocument();
     });
 
     it("folds a long history and says that the earliest events are left out", async () => {

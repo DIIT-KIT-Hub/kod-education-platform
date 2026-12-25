@@ -48,6 +48,11 @@ internal sealed class DocumentAccess(OrganizationDbContext db, ICurrentUser curr
         var admitted = await db.DocumentSigners.AsNoTracking()
             .Where(s => s.DocumentId == id && s.UserId == me)
             .MaxAsync(static s => (DateTimeOffset?)s.AdmittedAt, cancellationToken);
+
+        // A substitute reads what the participant they stand in for does.
+        admitted ??= await visibility.SubstituteSteps(me)
+            .Where(s => s.DocumentId == id)
+            .MaxAsync(static s => (DateTimeOffset?)s.AdmittedAt, cancellationToken);
         return admitted is { } since ? new DocumentReading(document, since) : null;
     }
 }

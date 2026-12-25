@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.SavedRoutes.Services;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
@@ -12,7 +13,8 @@ namespace ODC.Modules.Documents.SavedRoutes.Commands.UpdateSavedRoute;
 /// </summary>
 /// <param name="currentUser">The current user.</param>
 /// <param name="routes">The shared rules of the saved routes.</param>
-internal sealed class UpdateSavedRouteHandler(ICurrentUser currentUser, SavedRouteService routes) : IRequestHandler<UpdateSavedRouteCommand, Result>
+/// <param name="addressing">The steps addressed to positions and groups.</param>
+internal sealed class UpdateSavedRouteHandler(ICurrentUser currentUser, SavedRouteService routes, RouteAddressing addressing) : IRequestHandler<UpdateSavedRouteCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(UpdateSavedRouteCommand request, CancellationToken cancellationToken)
@@ -40,7 +42,13 @@ internal sealed class UpdateSavedRouteHandler(ICurrentUser currentUser, SavedRou
             var joins = route.IsShared != request.IsShared;
             route.Rename(request.Name);
             route.Share(request.IsShared, me);
-            route.SetStages(request.Stages);
+            var stages = await addressing.DescribeAsync(request.Stages, cancellationToken);
+            if (!stages.IsSuccess)
+            {
+                return stages.Error;
+            }
+
+            route.SetStages(stages.Value);
             route.SetSignature(request.Signature.Format, request.Signature.Packaging, request.Signature.Level, request.Signature.International == true);
             return await routes.CheckAsync(route, joins, cancellationToken) is { } refused
                 ? refused

@@ -35,6 +35,7 @@ import { describeError } from "@/shared/api/problem";
 import type { PermissionDto, RoleOptionDto, UnitOptionDto, UserDetailsDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
+import { AbsencesCard } from "@/shared/absences/AbsencesCard";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Avatar } from "@/shared/ui/Avatar";
@@ -951,6 +952,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                         )}
                     </div>
                 </form>
+                {existing && canManage && !isOwn && existing.isActive && <AbsencesCard memberId={existing.id} own={false} />}
                 {existing && hasTaxNumberCard(existing) && <TaxNumberCard user={existing} />}
             </div>
         </>

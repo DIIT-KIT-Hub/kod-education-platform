@@ -1,0 +1,70 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { makePage, type Schemas } from "@/test/factories";
+import { renderPage } from "@/test/render";
+import { mockApi } from "@/test/server";
+import { answerQuestion } from "@/features/documents/testing/helpers";
+import { ReassignDocumentsPage } from "./ReassignDocumentsPage";
+import { SignerGroupsPage } from "./SignerGroupsPage";
+
+/**
+ * A person of a search.
+ * @param id The identifier.
+ * @param fullName The name.
+ * @returns The person.
+ */
+function person(id: string, fullName: string): Schemas["UserLookupItemDto"] {
+    return { id, fullName, email: `${id}@example.com`, position: "Бухгалтер", photoId: null };
+}
+
+describe("SignerGroupsPage", () => {
+    it("creates a group of people", async () => {
+        mockApi("get", "/api/v1/signer-groups", []);
+        mockApi("get", "/api/v1/signer-groups/people", [person("u-1", "Коваль Ірина")]);
+        const created = mockApi("post", "/api/v1/signer-groups", { id: "g-1" });
+        const { user } = renderPage(<SignerGroupsPage />, { path: "/documents/groups" });
+
+        await user.click(await screen.findByRole("button", { name: "Нова група" }));
+        const dialog = await screen.findByRole("dialog");
+        await user.click(within(dialog).getByRole("button", { name: "Зберегти групу" }));
+        expect(within(dialog).getByText("Вкажіть назву групи.")).toBeInTheDocument();
+
+        await user.type(within(dialog).getByRole("textbox", { name: /Назва групи/ }), "Бухгалтерія");
+        await user.type(within(dialog).getByRole("searchbox"), "Кова");
+        await user.click(await within(dialog).findByRole("button", { name: /Коваль Ірина/ }));
+        await user.click(within(dialog).getByRole("button", { name: "Зберегти групу" }));
+
+        await waitFor(() => expect(created[0]?.body).toEqual({ name: "Бухгалтерія", memberIds: ["u-1"] }));
+    });
+});
+
+describe("ReassignDocumentsPage", () => {
+    it("shows the documents of a person and gives them to another after a question", async () => {
+        mockApi("get", "/api/v1/document-reassignments/people", ({ query }) =>
+            Response.json(query.get("awaited") === "true" ? [person("u-1", "Коваль Ірина")] : [person("u-2", "Шевчук Петро")]),
+        );
+        mockApi(
+            "get",
+            "/api/v1/document-reassignments/preview",
+            makePage<Schemas["ReassignableDocumentDto"]>([
+                { id: "d-1", registrationNumber: "2026/1", title: "Договір", role: "Approve", dueAt: null, obstacle: null },
+                { id: "d-2", registrationNumber: "2026/2", title: "Акт", role: "Sign", dueAt: null, obstacle: "OnRoute" },
+            ]),
+        );
+        const sent = mockApi("post", "/api/v1/document-reassignments", { replaced: 1, skipped: 1, remaining: 0 });
+        const { user } = renderPage(<ReassignDocumentsPage />, { path: "/documents/reassignment" });
+
+        await user.type(await screen.findByRole("searchbox", { name: "Кого замінити" }), "Кова");
+        await user.click(await screen.findByRole("button", { name: /Коваль Ірина/ }));
+        await user.type(screen.getByRole("searchbox", { name: "Хто діятиме" }), "Шевч");
+        await user.click(await screen.findByRole("button", { name: /Шевчук Петро/ }));
+
+        expect(await screen.findByText("Уже є в маршруті")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Замінити в документах (2)" }));
+        await answerQuestion(user, "Замінити учасника");
+
+        expect(await screen.findByText("Замінено в документах: 1")).toBeInTheDocument();
+        expect(screen.getByText(/Залишено без змін: 1/)).toBeInTheDocument();
+        expect(sent[0]?.body).toEqual({ fromId: "u-1", toId: "u-2" });
+    });
+});

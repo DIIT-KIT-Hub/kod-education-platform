@@ -19,9 +19,10 @@ namespace ODC.Modules.Documents.Documents.Commands.SigningTurn;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
+/// <param name="acting">Whose step the person signs.</param>
 /// <param name="taxNumbers">The taxpayer number the signer signs under (none: the window says so before the key is read).</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, SignerTaxNumbers taxNumbers, TimeProvider timeProvider) : IRequestHandler<BeginSigningTurnCommand, Result<SigningSessionDto>>
+internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, RouteActing acting, SignerTaxNumbers taxNumbers, TimeProvider timeProvider) : IRequestHandler<BeginSigningTurnCommand, Result<SigningSessionDto>>
 {
     /// <inheritdoc />
     public async Task<Result<SigningSessionDto>> HandleAsync(BeginSigningTurnCommand request, CancellationToken cancellationToken)
@@ -48,7 +49,7 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
                 return DocumentService.NotFound();
             }
 
-            if (!document.IsAwaitingSignatureFrom(me))
+            if (await acting.FindAsync(document, me, ParticipantRole.Sign, cancellationToken) is not { } step)
             {
                 return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
             }
@@ -69,7 +70,7 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
 
             try
             {
-                var expiresAt = document.BeginSigning(me, now);
+                var expiresAt = document.BeginSigning(me, now, step.ActedFor);
                 await db.SaveChangesAsync(cancellationToken);
 
                 var latest = SignatureChain.IsCumulative(document.SignatureFormat) ? document.LatestSignature : null;

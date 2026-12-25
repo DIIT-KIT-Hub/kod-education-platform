@@ -25,6 +25,8 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <param name="visibility">Which documents the user sees.</param>
 /// <param name="packages">Reads documents with their annexes and records what happens to them.</param>
 /// <param name="participants">Admits participants from other organizations.</param>
+/// <param name="addressing">Finds the people of the steps addressed to positions and groups.</param>
+/// <param name="timeProvider">The clock.</param>
 internal sealed class DocumentService(
     OrganizationDbContext db,
     Catalog catalog,
@@ -32,7 +34,9 @@ internal sealed class DocumentService(
     IAccessScope accessScope,
     DocumentVisibility visibility,
     DocumentPackages packages,
-    ExternalParticipants participants)
+    ExternalParticipants participants,
+    RouteAddressing addressing,
+    TimeProvider timeProvider)
 {
     /// <summary>
     /// How many times a change is saved again when concurrent signers of a parallel route keep saving first.
@@ -181,7 +185,8 @@ internal sealed class DocumentService(
     /// <summary>
     /// Finds which of the given places on a route it may have now: signers who may sign (<see cref="GetPossibleSignersAsync"/>)
     /// and other participants who may open documents (<see cref="GetPossibleReadersAsync"/>). Nobody is admitted by asking
-    /// (see <see cref="ExternalParticipants"/>).
+    /// (see <see cref="ExternalParticipants"/>). A place addressed to a position or a group is not judged here
+    /// (<see cref="RouteAddressing"/>).
     /// </summary>
     /// <param name="route">The people with their roles.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -189,9 +194,10 @@ internal sealed class DocumentService(
     public async Task<IReadOnlySet<RouteParticipant>> GetPossibleParticipantsAsync(IReadOnlyCollection<RouteParticipant> route, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(route);
-        var signers = await GetPossibleSignersAsync([.. route.Where(static p => p.Role == ParticipantRole.Sign).Select(static p => p.UserId).Distinct()], cancellationToken);
-        var readers = await GetPossibleReadersAsync([.. route.Where(static p => p.Role != ParticipantRole.Sign).Select(static p => p.UserId).Distinct()], cancellationToken);
-        return route.Where(p => (p.Role == ParticipantRole.Sign ? signers : readers).Contains(p.UserId)).ToHashSet();
+        var named = route.Where(static p => p.Address is null).ToList();
+        var signers = await GetPossibleSignersAsync([.. named.Where(static p => p.Role == ParticipantRole.Sign).Select(static p => p.UserId).Distinct()], cancellationToken);
+        var readers = await GetPossibleReadersAsync([.. named.Where(static p => p.Role != ParticipantRole.Sign).Select(static p => p.UserId).Distinct()], cancellationToken);
+        return named.Where(p => (p.Role == ParticipantRole.Sign ? signers : readers).Contains(p.UserId)).ToHashSet();
     }
 
     /// <summary>
@@ -204,7 +210,7 @@ internal sealed class DocumentService(
     {
         ArgumentNullException.ThrowIfNull(route);
         var possible = await GetPossibleParticipantsAsync(route, cancellationToken);
-        return route.All(possible.Contains)
+        return route.All(p => p.Address is not null || possible.Contains(p))
             ? null
             : Error.Validation(Texts.T("Деяких учасників маршруту заблоковано, вже немає в кабінеті або вони не мають потрібних прав. Приберіть їх із маршруту або змініть їхню роль."));
     }
@@ -342,6 +348,7 @@ internal sealed class DocumentService(
             if (document.IsSent)
             {
                 await AdmitSignersAsync(document, cancellationToken);
+                _ = await addressing.OpenAsync(package, timeProvider.GetUtcNow(), cancellationToken);
             }
 
             await db.SaveChangesAsync(cancellationToken);

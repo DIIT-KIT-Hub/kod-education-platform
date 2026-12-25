@@ -151,17 +151,6 @@ internal sealed class DocumentRegister(
     }
 
     /// <summary>
-    /// The documents, annexes among them, that wait now for a person: they are on the stage their document stands on and have
-    /// not acted, and the document does not stand still for the rest of its package.
-    /// </summary>
-    /// <param name="userId">The person.</param>
-    /// <returns>The documents, whoever sees them.</returns>
-    public IQueryable<Document> AwaitingDocuments(Guid userId)
-        => db.Documents.AsNoTracking().Where(d => d.Status == DocumentStatus.InSigning && !d.WaitsForPackage
-            && d.Signers.Any(s => s.UserId == userId && s.Status == SignerStatus.Pending && s.Role != ParticipantRole.Inform
-                && !d.Signers.Any(o => o.Status == SignerStatus.Pending && o.Role != ParticipantRole.Inform && o.Stage < s.Stage)));
-
-    /// <summary>
     /// Reads the tags of documents the register found, as the user sees each of them.
     /// </summary>
     /// <param name="documentIds">The documents of a page or a file.</param>
@@ -265,14 +254,16 @@ internal sealed class DocumentRegister(
     /// <returns>The restricted query.</returns>
     private IQueryable<Document> InScope(IQueryable<Document> documents, ListDocumentsQuery request, Guid me)
     {
-        // A document waits for a person while any document of its package does.
-        var awaiting = AwaitingDocuments(me);
+        // A document waits for a person while any document of its package does, for them or for somebody they stand in for.
+        // What a substitute did in another's place is theirs here, and not the absent person's.
+        var all = db.Documents;
+        var awaited = visibility.AwaitedStepsOf(me).Select(static s => s.DocumentId);
         documents = request.Scope switch
         {
-            DocumentScope.AwaitingMe => documents.Where(d => awaiting.Any(a => a.Id == d.Id || a.PackageId == d.Id)),
+            DocumentScope.AwaitingMe => documents.Where(d => awaited.Contains(d.Id) || all.Any(a => a.PackageId == d.Id && awaited.Contains(a.Id))),
             DocumentScope.Authored => documents.Where(d => d.AuthorId == me),
-            DocumentScope.Involved => documents.Where(d => d.Signers.Any(s => s.UserId == me)),
-            DocumentScope.SignedByMe => documents.Where(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed)),
+            DocumentScope.Involved => documents.Where(d => d.Signers.Any(s => s.UserId == me || (s.ActedById == me && s.Status != SignerStatus.Superseded))),
+            DocumentScope.SignedByMe => documents.Where(d => d.Signers.Any(s => (s.ActedById ?? s.UserId) == me && s.Status == SignerStatus.Signed)),
             DocumentScope.Archive => documents.Where(static d => d.Status == DocumentStatus.Archived),
             _ => documents,
         };
@@ -292,7 +283,7 @@ internal sealed class DocumentRegister(
         if (request.SignedThisMonth == true)
         {
             var monthStart = KyivTime.StartOfMonth(timeProvider.GetUtcNow());
-            documents = documents.Where(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart));
+            documents = documents.Where(d => d.Signers.Any(s => (s.ActedById ?? s.UserId) == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart));
         }
 
         return documents;
