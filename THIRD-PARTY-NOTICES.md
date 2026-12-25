@@ -53,6 +53,7 @@ them with `dotnet list package --include-transitive` and `pnpm licenses list` (i
 | NetVips.Native (libvips and the libraries it bundles) | LGPL-2.1-or-later (libvips); see "Native image libraries" below |
 | ClosedXML | MIT |
 | CsvHelper | MS-PL or Apache-2.0 |
+| DnsClient | Apache-2.0 |
 | AWSSDK.S3, AWSSDK.Core | Apache-2.0 |
 | HtmlSanitizer | MIT |
 | MailKit, MimeKit | MIT |
@@ -131,4 +132,4 @@ A published build also contains this file and `LICENSE` at its root (`ODC.Web.cs
 
 | Component | Where | License |
 | --- | --- | --- |
-| Manrope | `src/ODC.Client/src/shared/styles/fonts` (the interface, WOFF2) and `src/ODC.Client/src/shared/signing/fonts` (the signature protocol PDF: Regular and Bold TTF, embedded as subsets) | SIL Open Font License 1.1 (`OFL.txt` next to each copy) |
+| Manrope | `src/ODC.Client/src/shared/styles/fonts` (the interface, WOFF2) and `src/ODC.Client/src/shared/signing/fonts` (the signature protocol PDF: Regular and Bold TTF, embedded as subsets; the module `ODC.Modules.Documents` embeds the same two files with their `OFL.txt` for the PDF of a document written in the cabinet) | SIL Open Font License 1.1 (`OFL.txt` next to each copy) |

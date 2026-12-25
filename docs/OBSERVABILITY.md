@@ -95,7 +95,8 @@ AWS CloudTrail чи ledger SQL Server):
 Власні метрики (meter `ODC`, `OdcMetrics`): `odc.request.duration` (с; команди й запити конвеєра за типом, видом,
 результатом і кодом помилки), `odc.outbox.deliveries` (доставки за подією й результатом: processed, retried, dead),
 `odc.email.sent`, `odc.email.dead`, `odc.webhook.deliveries` (спроби доставити вебхук за результатом: delivered, retried,
-dead), `odc.audit.entries` (за журналом: organization, platform), `odc.log.failures`. Рядки логу про вебхук називають лише
+dead), `odc.audit.entries` (за журналом: organization, platform), `odc.files.scanned` (перевірені на шкідливий код файли за
+результатом: clean, infected, unavailable), `odc.log.failures`. Рядки логу про вебхук називають лише
 хост його адреси, а про відхилені ключі API — їхню кількість раз на хвилину, без самих ключів. Запис аудиту дії, яку
 виконав ключ API, має на початку `user_agent` `odc-api-key/<ідентифікатор> "<назва>"`; клієнта, який сам так назвався,
 журнал позначає `(unverified)`.
