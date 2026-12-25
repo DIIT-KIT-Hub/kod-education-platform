@@ -193,7 +193,7 @@ function Sheet({ document, code, annexes, imported }: SheetProps) {
                 <div className={styles.explanation}>
                     {code?.address && (
                         <>
-                            <p>{t`Щоб перевірити документ, скануйте QR-код або відкрийте адресу:`}</p>
+                            <p>{t`Щоб перевірити документ, відскануйте QR-код або відкрийте адресу:`}</p>
                             <p className={styles.address}>{code.address}</p>
                         </>
                     )}

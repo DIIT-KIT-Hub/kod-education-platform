@@ -32,7 +32,7 @@ export function PaperImportedSignatures({ signatures }: { readonly signatures: r
                                     [t`Звідки відомий час`, t(importTimeSourceNames[signature.timeSource])],
                                     [t`Сертифікат видав`, signature.issuer],
                                     [t`Серійний номер`, signature.serialNumber, true],
-                                    [t`Сертифікат дійсний`, signature.validFrom && signature.validTo && `${from} — ${to}`],
+                                    [t`Строк дії сертифіката`, signature.validFrom && signature.validTo && `${from} — ${to}`],
                                     [t`Рівень підпису`, signature.level],
                                 ]}
                             />

@@ -66,7 +66,7 @@ export function ImportedSignatures({ signatures, format }: ImportedSignaturesPro
                                             {signature.serialNumber}
                                         </span>,
                                     ],
-                                    [t`Сертифікат дійсний`, signature.validFrom && signature.validTo && `${from} — ${to}`],
+                                    [t`Строк дії сертифіката`, signature.validFrom && signature.validTo && `${from} — ${to}`],
                                     [
                                         t`Рівень підпису`,
                                         format && signature.level ? signatureName(format, signature.level) : signature.level,
