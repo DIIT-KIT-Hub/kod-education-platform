@@ -691,6 +691,7 @@
         "dependencies": {
           "ODC.Modules.Documents.Contracts": "[1.0.0, )",
           "ODC.Modules.Integrations.Contracts": "[1.0.0, )",
+          "ODC.Modules.People.Contracts": "[1.0.0, )",
           "ODC.Platform": "[1.0.0, )"
         }
       },

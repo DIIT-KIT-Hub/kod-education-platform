@@ -8,6 +8,7 @@
     <ProjectReference Include="..\..\ODC.Platform\ODC.Platform.csproj" />
     <ProjectReference Include="..\ODC.Modules.Integrations.Contracts\ODC.Modules.Integrations.Contracts.csproj" />
     <ProjectReference Include="..\ODC.Modules.Documents.Contracts\ODC.Modules.Documents.Contracts.csproj" />
+    <ProjectReference Include="..\ODC.Modules.People.Contracts\ODC.Modules.People.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

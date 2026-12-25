@@ -74,7 +74,7 @@ internal sealed class ProvisioningRules(
     public async Task<Error?> CheckTargetAsync(Guid unitId, Guid roleId, CancellationToken cancellationToken)
     {
         var role = (await catalog.GetRolesAsync(cancellationToken)).GetValueOrDefault(roleId);
-        return role is not null && IsAllowed(role.Permissions) && await organization.OrganizationUnits.AnyAsync(u => u.Id == unitId, cancellationToken)
+        return role is { IsAdministrator: false } && IsAllowed(role.Permissions) && await organization.OrganizationUnits.AnyAsync(u => u.Id == unitId, cancellationToken)
             ? null
             : Error.Conflict(Texts.T("Підрозділу або ролі цього з'єднання вже немає, або роль дає права, яких з'єднання не може надавати. Створіть нове з'єднання."), ProvisioningCodes.Target);
     }
@@ -92,7 +92,7 @@ internal sealed class ProvisioningRules(
         ArgumentNullException.ThrowIfNull(mark);
         var id = mark.UserId;
         var roles = await catalog.GetRolesAsync(cancellationToken);
-        if (roles.GetValueOrDefault(mark.RoleId) is not { } given
+        if (roles.GetValueOrDefault(mark.RoleId) is not { IsAdministrator: false } given
             || !IsAllowed(given.Permissions)
             || (await directory.GetAccountsWorkingElsewhereAsync([id], cancellationToken)).Count > 0)
         {
@@ -111,7 +111,7 @@ internal sealed class ProvisioningRules(
         // Nested organizations share a database: a position outside the connection's own is another organization's.
         var hierarchy = await UnitHierarchy.LoadAsync(organization, catalog, cancellationToken);
         var own = hierarchy.WithDescendants([hierarchy.OrganizationOf(mark.OrganizationUnitId)]);
-        var within = positions.TrueForAll(p => own.Contains(p.OrganizationUnitId) && roles.GetValueOrDefault(p.RoleId)?.Permissions.IsSubsetOf(given.Permissions) == true);
+        var within = positions.TrueForAll(p => own.Contains(p.OrganizationUnitId) && roles.GetValueOrDefault(p.RoleId) is { IsAdministrator: false } held && held.Permissions.IsSubsetOf(given.Permissions));
         return within && granted.TrueForAll(given.Grants) ? null : Protected();
     }
 

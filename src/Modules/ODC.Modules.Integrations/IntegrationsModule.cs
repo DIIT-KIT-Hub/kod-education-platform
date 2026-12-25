@@ -9,6 +9,12 @@ using ODC.Modules.Integrations.ApiKeys.Options;
 using ODC.Modules.Integrations.ApiKeys.Services;
 using ODC.Modules.Integrations.Mcp.Endpoints;
 using ODC.Modules.Integrations.Mcp.Services;
+using ODC.Modules.Integrations.Scim.Connections.Domain;
+using ODC.Modules.Integrations.Scim.Connections.Endpoints;
+using ODC.Modules.Integrations.Scim.Connections.Options;
+using ODC.Modules.Integrations.Scim.Connections.Services;
+using ODC.Modules.Integrations.Scim.Protocol.Endpoints;
+using ODC.Modules.Integrations.Scim.Protocol.Services;
 using ODC.Modules.Integrations.Webhooks.Domain;
 using ODC.Modules.Integrations.Webhooks.Endpoints;
 using ODC.Modules.Integrations.Webhooks.Options;
@@ -22,8 +28,9 @@ namespace ODC.Modules.Integrations;
 
 /// <summary>
 /// The integrations with other systems: the personal API keys (their authentication scheme, their limits and their end), the
-/// webhooks of an organization (the subscriptions, the queue of deliveries and its sender) and the reading of documents by
-/// AI assistants (the Model Context Protocol over the same keys).
+/// webhooks of an organization (the subscriptions, the queue of deliveries and its sender), the reading of documents by
+/// AI assistants (the Model Context Protocol over the same keys) and the accounts an organization's identity system keeps
+/// (SCIM 2.0 with the token of a connection).
 /// </summary>
 public sealed class IntegrationsModule : IModule
 {
@@ -32,7 +39,7 @@ public sealed class IntegrationsModule : IModule
 
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
-        [typeof(ApiKey)],
+        [typeof(ApiKey), typeof(ScimConnection)],
         [typeof(WebhookSubscription), typeof(WebhookDelivery)],
         static builder =>
         {
@@ -59,6 +66,7 @@ public sealed class IntegrationsModule : IModule
         });
         AddApiKeys(services);
         AddWebhooks(services);
+        AddScim(services);
         services.AddScoped<McpTools>();
         services.AddScoped<McpActivity>();
         services.AddScoped<McpServer>();
@@ -70,6 +78,8 @@ public sealed class IntegrationsModule : IModule
         endpoints.MapApiKeys();
         endpoints.MapWebhooks();
         endpoints.MapMcp();
+        endpoints.MapScimConnections();
+        endpoints.MapScim();
     }
 
     /// <summary>
@@ -86,6 +96,22 @@ public sealed class IntegrationsModule : IModule
         services.AddScoped<ApiKeyLists>();
         services.AddScoped<ApiKeyAdministration>();
         services.AddHostedService<ApiKeyRetentionService>();
+    }
+
+    /// <summary>
+    /// Adds the provisioning connections: their scheme, their limits and what the protocol answers with.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    private static void AddScim(IServiceCollection services)
+    {
+        services.AddOptions<ScimOptions>().BindConfiguration(ScimOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ScimAuthenticationHandler>(ScimDefaults.AuthenticationScheme, static _ => { });
+        services.AddSingleton<ScimLimits>();
+        services.AddScoped<ICredentialCopies, ScimCopies>();
+        services.AddScoped<ScimAddress>();
+        services.AddScoped<ScimIssuing>();
+        services.AddScoped<ScimSources>();
+        services.AddScoped<ScimChanges>();
     }
 
     /// <summary>
