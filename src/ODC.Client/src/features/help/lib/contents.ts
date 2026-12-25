@@ -216,6 +216,18 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: [],
             },
             {
+                id: "documents-templates",
+                title: msg({ message: "Шаблони документів", context: "help" }),
+                summary: msg({ message: "Як створити документ із шаблону й підготувати власний шаблон у форматі DOCX.", context: "help" }),
+                permissions: ["documents.create", "documents.types"],
+            },
+            {
+                id: "documents-text",
+                title: msg({ message: "Документ, набраний у кабінеті", context: "help" }),
+                summary: msg({ message: "Як написати документ просто в кабінеті й отримати готовий PDF.", context: "help" }),
+                permissions: ["documents.create"],
+            },
+            {
                 id: "documents-counterparties",
                 title: msg({ message: "Контрагенти", context: "help" }),
                 summary: msg({ message: "Як указати, з ким пов'язаний документ, і знайти всі документи з ним.", context: "help" }),
