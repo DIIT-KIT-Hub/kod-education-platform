@@ -207,7 +207,7 @@ function ActView({ act }: ActProps) {
                         />
                         <Approval
                             title={t`Керівник`}
-                            hint={t`Вирішує, що документи можна знищити.`}
+                            hint={t`Вирішує, чи можна знищити документи.`}
                             name={act.headName}
                             moment={act.headApprovedAt}
                             can={act.canApproveAsHead}

@@ -106,7 +106,7 @@ export function DestructionActEditorPage() {
             <div className={layout.stackLg}>
                 <StepProgress
                     label={t`Кроки складання акта`}
-                    steps={[t`Вибір справ`, t`Перевірка`, t`Погодження`]}
+                    steps={[t`Вибір справ`, t({ message: "Перевірка", context: "destruction-act" }), t`Погодження`]}
                     current={isReview ? 1 : 0}
                 />
                 <h2 ref={heading} tabIndex={-1} className={layout.visuallyHidden}>

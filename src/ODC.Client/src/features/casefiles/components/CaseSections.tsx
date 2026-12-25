@@ -38,7 +38,7 @@ export function CaseSections({ current }: CaseSectionsProps) {
                 {t`Акти про знищення`}
             </Tab>
             <Tab to="/case-files/long-term" active={current === "long-term"}>
-                {t`Довге зберігання`}
+                {t`Тривале зберігання`}
             </Tab>
         </Tabs>
     );

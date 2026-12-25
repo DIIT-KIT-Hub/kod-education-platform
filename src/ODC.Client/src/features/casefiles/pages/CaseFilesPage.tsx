@@ -95,7 +95,7 @@ export function CaseFilesPage() {
         const to = from + 1;
         const agreed = await confirm({
             title: t`Створити номенклатуру на ${to} рік?`,
-            text: t`До неї перейдуть відкриті справи ${from} року, які Ви ведете: індекс, заголовок, підрозділ і строк зберігання. Документи залишаться у своїх справах.`,
+            text: t`До неї буде скопійовано відкриті справи ${from} року, які Ви ведете: індекс, заголовок, підрозділ і строк зберігання. Документи залишаться у своїх справах.`,
             confirmText: t`Створити номенклатуру`,
         });
         if (!agreed) {
@@ -172,7 +172,7 @@ export function CaseFilesPage() {
 
         if (expired) {
             return {
-                title: t`Справ із минулим строком немає`,
+                title: t`Немає справ, строк зберігання яких минув`,
                 text: t`Тут з'являться закриті справи, строк зберігання яких минув і які ще не внесено до акта.`,
             };
         }
@@ -241,7 +241,7 @@ export function CaseFilesPage() {
                 {canKeep && !expired && year !== undefined && !isEmpty && (
                     <div className={styles.toolActions}>
                         <Button variant="secondary" size="sm" icon={CopyPlus} busy={copying} onClick={() => void rollOver(year)}>
-                            {t`Перенести на наступний рік`}
+                            {t`Скопіювати на наступний рік`}
                         </Button>
                     </div>
                 )}

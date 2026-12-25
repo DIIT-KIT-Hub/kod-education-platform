@@ -58,8 +58,8 @@ export function Content() {
             </p>
             <Note>A transferred case can't be added to an act of destruction. Its documents stay in the cabinet.</Note>
 
-            <h2>Watch over long-term keeping</h2>
-            <Table caption="What the “Long-term keeping” page shows" columns={["Tab", "What is on it"]}>
+            <h2>Watch over long-term storage</h2>
+            <Table caption="What the “Long-term storage” page shows" columns={["Tab", "What is on it"]}>
                 <tr>
                     <th scope="row">Signature dates</th>
                     <td>Documents whose signatures may be hard to verify later.</td>

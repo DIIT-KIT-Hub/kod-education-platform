@@ -24,7 +24,7 @@ export function Content() {
                 </tr>
                 <tr>
                     <th scope="row">Head</th>
-                    <td>Decides that the documents may be destroyed.</td>
+                    <td>Decides whether the documents may be destroyed.</td>
                     <td>Destruction of documents</td>
                 </tr>
             </Table>

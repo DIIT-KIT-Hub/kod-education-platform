@@ -76,7 +76,7 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
                 .trim()
                 .min(1, t`Вкажіть заголовок справи.`)
                 .max(500),
-            organizationUnitId: z.string().min(1, t`Виберіть підрозділ.`),
+            organizationUnitId: z.string().min(1, t`Оберіть підрозділ.`),
             retentionKind: z.enum(["Years", "Permanent", "UntilNoLongerNeeded"]),
             retentionYears: z.string().trim(),
             scheduleReference: z.string().trim().max(200),
@@ -157,7 +157,7 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
                         <Field
                             label={t`Рік`}
                             required
-                            hint={existing ? t`Рік справи не змінюється.` : undefined}
+                            hint={existing ? t`Рік справи змінити не можна.` : undefined}
                             error={errors.year?.message}
                         >
                             {(ids) => (
@@ -184,7 +184,7 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
                                             value={field.value}
                                             onChange={field.onChange}
                                             onBlur={field.onBlur}
-                                            placeholder={t`Виберіть підрозділ`}
+                                            placeholder={t`Оберіть підрозділ`}
                                             options={(units.data ?? []).map((unit) => ({
                                                 value: unit.id,
                                                 label: unit.name,
