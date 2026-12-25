@@ -11,7 +11,7 @@ namespace ODC.Modules.Documents.Contracts.Dtos;
 /// <param name="Waiting">The participants it waits for and who see it; nobody once it is not on its route.</param>
 /// <param name="Substitutes">Who stands in for them today.</param>
 public sealed record DocumentDeadlineFactsDto(
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     Guid AuthorId,
     bool AuthorSeesIt,

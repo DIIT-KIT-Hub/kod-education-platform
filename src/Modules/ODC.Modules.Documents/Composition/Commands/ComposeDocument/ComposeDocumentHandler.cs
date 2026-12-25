@@ -104,7 +104,7 @@ internal sealed class ComposeDocumentHandler(
                 _ = document.ChooseSignature(null, null, null);
                 document.AcceptComposition(composed.Value.Digest);
                 package.FollowMain(now);
-                var details = $"{document.RegistrationNumber} «{document.Title}»: {name}";
+                var details = $"{document.NumberInTrail} «{document.Title}»: {name}";
                 packages.Record(AuditActions.DocumentComposed, package, document, removed.Count > 0 ? $"{details}, анульовано підписів: {removed.Count}" : details);
                 await db.SaveChangesAsync(cancellationToken);
                 return Result.Success();
@@ -149,7 +149,7 @@ internal sealed class ComposeDocumentHandler(
             var result = await DomainErrors.RunGuardedAsync(async () =>
             {
                 document.AcceptComposition(digest);
-                packages.Record(AuditActions.DocumentComposed, package, document, $"{document.RegistrationNumber} «{document.Title}»: файл без змін");
+                packages.Record(AuditActions.DocumentComposed, package, document, $"{document.NumberInTrail} «{document.Title}»: файл без змін");
                 await db.SaveChangesAsync(cancellationToken);
                 return Result.Success();
             });

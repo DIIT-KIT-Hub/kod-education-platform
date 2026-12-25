@@ -212,7 +212,7 @@ internal sealed class CreateDocumentHandler(
                         var document = build(await numbers.GetNextAsync(type, unitCode, ct));
                         _ = await addressing.OpenAsync(new DocumentPackage(document, []), timeProvider.GetUtcNow(), ct);
                         db.Documents.Add(document);
-                        audit.Add(AuditActions.DocumentCreated, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber} «{document.Title}»");
+                        audit.Add(AuditActions.DocumentCreated, nameof(Document), document.Id.ToString(), $"{document.NumberInTrail} «{document.Title}»");
                         await db.SaveChangesAsync(ct);
                         return document.Id;
                     },

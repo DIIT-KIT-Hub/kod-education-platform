@@ -53,7 +53,7 @@ internal sealed class RemoveAnnexHandler(
 
         var result = await DomainErrors.RunGuardedAsync(async () =>
         {
-            packages.Record(AuditActions.DocumentAnnexRemoved, package, annex, $"{annex.RegistrationNumber} «{annex.Title}»");
+            packages.Record(AuditActions.DocumentAnnexRemoved, package, annex, $"{annex.NumberInTrail} «{annex.Title}»");
             var order = 0;
             foreach (var other in package.Annexes.Where(a => a.Id != annex.Id))
             {

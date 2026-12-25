@@ -21,7 +21,7 @@ internal sealed class TextMatch
     public required int? Order { get; init; }
 
     /// <summary>Gets the registration number.</summary>
-    public required string Number { get; init; }
+    public required string? Number { get; init; }
 
     /// <summary>Gets how well the text matches.</summary>
     public required float Rank { get; init; }

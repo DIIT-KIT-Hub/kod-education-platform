@@ -296,6 +296,24 @@ public static class AuditActions
     /// <summary>File of a document made from its template or text.</summary>
     public const string DocumentComposed = "documents.composed";
 
+    /// <summary>Registration journal added.</summary>
+    public const string RegistrationJournalCreated = "registration.journal-created";
+
+    /// <summary>Registration journal changed.</summary>
+    public const string RegistrationJournalUpdated = "registration.journal-updated";
+
+    /// <summary>Registration journal deleted.</summary>
+    public const string RegistrationJournalDeleted = "registration.journal-deleted";
+
+    /// <summary>Book of a registration journal exported.</summary>
+    public const string RegistrationBookExported = "registration.book-exported";
+
+    /// <summary>Document registered in a journal.</summary>
+    public const string DocumentRegistered = "documents.registered";
+
+    /// <summary>What a journal says of a document corrected.</summary>
+    public const string DocumentRegistrationChanged = "documents.registration-changed";
+
     /// <summary>Document linked to another one.</summary>
     public const string DocumentLinked = "documents.linked";
 

@@ -18,6 +18,6 @@ public sealed record DocumentLinkDto(
     DocumentLinkKind Kind,
     bool IsIncoming,
     Guid DocumentId,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     DocumentStatus Status);

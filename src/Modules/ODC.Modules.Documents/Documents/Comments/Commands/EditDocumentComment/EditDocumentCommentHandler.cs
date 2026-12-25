@@ -43,7 +43,7 @@ internal sealed class EditDocumentCommentHandler(OrganizationDbContext db, ICurr
             comment.Edit(request.Body, timeProvider.GetUtcNow());
             if (db.ChangeTracker.HasChanges())
             {
-                audit.Add(AuditActions.DocumentCommentEdited, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+                audit.Add(AuditActions.DocumentCommentEdited, nameof(Document), document.Id.ToString(), document.NumberInTrail);
                 await db.SaveChangesAsync(cancellationToken);
             }
 

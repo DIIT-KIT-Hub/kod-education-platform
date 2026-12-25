@@ -42,7 +42,7 @@ internal sealed class AddDocumentLinkHandler(OrganizationDbContext db, DocumentL
         }
 
         var target = await desk.IsVisibleAsync(request.ToId, cancellationToken)
-            ? await db.Documents.AsNoTracking().Where(d => d.Id == request.ToId).Select(static d => d.RegistrationNumber).FirstOrDefaultAsync(cancellationToken)
+            ? await db.Documents.AsNoTracking().Where(d => d.Id == request.ToId).Select(static d => new { d.RegistrationNumber }).FirstOrDefaultAsync(cancellationToken)
             : null;
         if (target is null)
         {
@@ -69,7 +69,7 @@ internal sealed class AddDocumentLinkHandler(OrganizationDbContext db, DocumentL
             }
 
             db.DocumentLinks.Add(link);
-            audit.Add(AuditActions.DocumentLinked, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {link.Kind} → {target}");
+            audit.Add(AuditActions.DocumentLinked, nameof(Document), document.Id.ToString(), $"{document.NumberInTrail}: {link.Kind} → {target.RegistrationNumber ?? Document.NoNumber}");
             try
             {
                 await db.SaveChangesAsync(cancellationToken);

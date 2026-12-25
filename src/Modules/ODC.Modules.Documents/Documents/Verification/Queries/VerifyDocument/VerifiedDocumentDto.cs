@@ -20,7 +20,7 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.VerifyDocument;
 /// <param name="MainDocumentNumber">The registration number of the document this one is an annex of, if it is one.</param>
 public sealed record VerifiedDocumentDto(
     string OrganizationName,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     DateTimeOffset RegisteredAt,
     string? TypeName,
     VerifiedDocumentState State,

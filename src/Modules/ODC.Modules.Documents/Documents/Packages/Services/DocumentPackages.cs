@@ -76,7 +76,7 @@ internal sealed class DocumentPackages(OrganizationDbContext db, IAuditLogger au
         ArgumentNullException.ThrowIfNull(package);
         foreach (var document in package.Documents)
         {
-            Record(action, package, document, document.RegistrationNumber);
+            Record(action, package, document, document.NumberInTrail);
         }
     }
 
@@ -92,7 +92,7 @@ internal sealed class DocumentPackages(OrganizationDbContext db, IAuditLogger au
         ArgumentNullException.ThrowIfNull(step);
         foreach (var document in package.Documents)
         {
-            Record(action, package, document, step.Describe(document.RegistrationNumber));
+            Record(action, package, document, step.Describe(document.NumberInTrail));
         }
     }
 
@@ -107,6 +107,6 @@ internal sealed class DocumentPackages(OrganizationDbContext db, IAuditLogger au
     {
         ArgumentNullException.ThrowIfNull(package);
         ArgumentNullException.ThrowIfNull(document);
-        audit.Add(action, nameof(Document), document.Id.ToString(), document.IsAnnex ? $"{details} → {package.Main.RegistrationNumber}" : details);
+        audit.Add(action, nameof(Document), document.Id.ToString(), document.IsAnnex ? $"{details} → {package.Main.NumberInTrail}" : details);
     }
 }

@@ -119,8 +119,8 @@ internal sealed class AddAnnexHandler(
                 main.CountAnnexes(order);
                 main.Touch(now);
                 db.Documents.Add(annex);
-                audit.Add(AuditActions.DocumentAnnexAdded, nameof(Document), main.Id.ToString(), $"{main.RegistrationNumber}: {annex.RegistrationNumber} «{annex.Title}»");
-                audit.Add(AuditActions.DocumentCreated, nameof(Document), annex.Id.ToString(), $"{annex.RegistrationNumber} «{annex.Title}» → {main.RegistrationNumber}");
+                audit.Add(AuditActions.DocumentAnnexAdded, nameof(Document), main.Id.ToString(), $"{main.NumberInTrail}: {annex.NumberInTrail} «{annex.Title}»");
+                audit.Add(AuditActions.DocumentCreated, nameof(Document), annex.Id.ToString(), $"{annex.NumberInTrail} «{annex.Title}» → {main.NumberInTrail}");
                 try
                 {
                     await db.SaveChangesAsync(cancellationToken);

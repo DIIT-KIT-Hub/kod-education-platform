@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Modules.Documents.Registration.Domain;
 using ODC.Modules.Documents.SavedRoutes.Domain;
 
 namespace ODC.Modules.Documents.DocumentTypes.Persistence;
@@ -37,6 +38,7 @@ internal sealed class DocumentTypeConfiguration : IEntityTypeConfiguration<Docum
         builder.Property(static t => t.Description).HasMaxLength(DocumentType.DescriptionMaxLength);
         builder.Property(static t => t.NumberTemplate).HasMaxLength(NumberTemplates.MaxLength);
         builder.Property(static t => t.Fields).HasJsonList();
+        builder.Property(static t => t.NumberedAt).HasDefaultValue(DocumentNumbering.OnCreation);
 
         // PostgreSQL "xmin" system column as the optimistic concurrency token.
         builder.Property<uint>("Version").IsRowVersion();
@@ -48,6 +50,11 @@ internal sealed class DocumentTypeConfiguration : IEntityTypeConfiguration<Docum
             .WithMany()
             .HasForeignKey(static t => t.DefaultRouteId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne<RegistrationJournal>()
+            .WithMany()
+            .HasForeignKey(static t => t.JournalId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasData(BuiltInDocumentTypes.All);
     }

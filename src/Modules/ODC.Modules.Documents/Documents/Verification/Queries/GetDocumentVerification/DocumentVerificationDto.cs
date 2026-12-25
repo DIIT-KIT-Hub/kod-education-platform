@@ -15,7 +15,7 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerifi
 /// <param name="MainDocumentNumber">The registration number of the document this one is an annex of, if it is one.</param>
 /// <param name="International">Whether the route is for recipients in the EU.</param>
 public sealed record DocumentVerificationDto(
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     DocumentFileInfoDto File,
     IReadOnlyList<SignatureEvidenceDto> Signatures,

@@ -143,15 +143,15 @@ internal sealed class DocumentRegister(
                 // Read once for the whole query: a subquery that names no row of the list.
                 var found = matches.Select(static m => m.RowId);
                 documents = documents.Where(d => found.Contains(d.Id)
-                    || EF.Functions.ILike(d.RegistrationNumber, pattern, SearchPattern.Escape)
+                    || EF.Functions.ILike(d.RegistrationNumber!, pattern, SearchPattern.Escape)
                     || (EF.Functions.ILike(d.Title, pattern, SearchPattern.Escape) && !withheld.Contains(d.Id))
                     || (EF.Functions.ILike(d.SentVersion!.Title, pattern, SearchPattern.Escape) && withheld.Contains(d.Id)));
             }
             else
             {
                 documents = await visibility.SeesEverythingAsync(cancellationToken)
-                    ? documents.Where(d => EF.Functions.ILike(d.Title, pattern, SearchPattern.Escape) || EF.Functions.ILike(d.RegistrationNumber, pattern, SearchPattern.Escape))
-                    : documents.Where(d => EF.Functions.ILike(d.RegistrationNumber, pattern, SearchPattern.Escape)
+                    ? documents.Where(d => EF.Functions.ILike(d.Title, pattern, SearchPattern.Escape) || EF.Functions.ILike(d.RegistrationNumber!, pattern, SearchPattern.Escape))
+                    : documents.Where(d => EF.Functions.ILike(d.RegistrationNumber!, pattern, SearchPattern.Escape)
                         || (EF.Functions.ILike(d.Title, pattern, SearchPattern.Escape) && !withheld.Contains(d.Id))
                         || (EF.Functions.ILike(d.SentVersion!.Title, pattern, SearchPattern.Escape) && withheld.Contains(d.Id)));
             }

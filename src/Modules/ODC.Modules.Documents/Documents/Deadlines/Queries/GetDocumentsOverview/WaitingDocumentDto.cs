@@ -13,7 +13,7 @@ namespace ODC.Modules.Documents.Documents.Deadlines.Queries.GetDocumentsOverview
 /// <param name="WaitingFor">Whom it waits for.</param>
 public sealed record WaitingDocumentDto(
     Guid Id,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     DateTimeOffset WaitingSince,
     DateTimeOffset? DueAt,

@@ -204,8 +204,8 @@ internal sealed class UpdateDocumentHandler(
                 package.FollowMain(now);
 
                 var details = newFile is null
-                    ? $"{document.RegistrationNumber} «{document.Title}»"
-                    : $"{document.RegistrationNumber} «{document.Title}»: новий файл {newFile.FileName}";
+                    ? $"{document.NumberInTrail} «{document.Title}»"
+                    : $"{document.NumberInTrail} «{document.Title}»: новий файл {newFile.FileName}";
                 if (removed.Count > 0)
                 {
                     details += $", анульовано підписів: {removed.Count}";

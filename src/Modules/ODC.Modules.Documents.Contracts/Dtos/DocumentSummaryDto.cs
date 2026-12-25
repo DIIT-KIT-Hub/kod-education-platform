@@ -21,7 +21,7 @@ namespace ODC.Modules.Documents.Contracts.Dtos;
 /// <param name="AnnexCount">How many annexes it has.</param>
 public sealed record DocumentSummaryDto(
     Guid Id,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     Guid TypeId,
     string Type,

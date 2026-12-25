@@ -30,7 +30,7 @@ internal sealed class DocumentCommentNotifications(IDocumentFacts facts, INotifi
             NotificationKind.DocumentComment,
             domainEvent.AuthorId,
             documentId,
-            $"{comment.RegistrationNumber} · {comment.Title}",
+            DocumentSubject.Of(comment.RegistrationNumber, comment.Title),
             null,
             $"/documents/{documentId}#comment-{domainEvent.CommentId}") { Collect = true, SourceId = domainEvent.CommentId };
         if (comment.AuthorId is { } author)
@@ -39,6 +39,6 @@ internal sealed class DocumentCommentNotifications(IDocumentFacts facts, INotifi
         }
 
         // The people of the route are told the title they were sent (review R2-C02).
-        await notifier.NotifyAsync(draft with { Subject = $"{comment.RegistrationNumber} · {comment.SentTitle}" }, comment.Participants, cancellationToken);
+        await notifier.NotifyAsync(draft with { Subject = DocumentSubject.Of(comment.RegistrationNumber, comment.SentTitle) }, comment.Participants, cancellationToken);
     }
 }

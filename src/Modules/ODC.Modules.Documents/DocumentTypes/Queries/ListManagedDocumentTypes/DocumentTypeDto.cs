@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 
 namespace ODC.Modules.Documents.DocumentTypes.Queries.ListManagedDocumentTypes;
@@ -18,6 +19,8 @@ namespace ODC.Modules.Documents.DocumentTypes.Queries.ListManagedDocumentTypes;
 /// <param name="Fields">The own fields in their order.</param>
 /// <param name="DocumentsCount">How many documents have it.</param>
 /// <param name="CanDelete">Whether it may be deleted now.</param>
+/// <param name="NumberedAt">When its documents get their numbers.</param>
+/// <param name="JournalId">The journal its documents are registered in, if any.</param>
 public sealed record DocumentTypeDto(
     Guid Id,
     string Code,
@@ -31,4 +34,6 @@ public sealed record DocumentTypeDto(
     Guid? DefaultRouteId,
     IReadOnlyList<DocumentFieldDefinitionDto> Fields,
     int DocumentsCount,
-    bool CanDelete);
+    bool CanDelete,
+    DocumentNumbering NumberedAt,
+    Guid? JournalId);

@@ -40,7 +40,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="ActingFor">The absent participant in whose place the actions are, when they are not the user's own.</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     string? Description,
     DocumentTypeRefDto Type,

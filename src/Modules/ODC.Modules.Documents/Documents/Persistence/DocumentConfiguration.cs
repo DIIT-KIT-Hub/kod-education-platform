@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.DocumentTypes.Persistence;
+using ODC.Modules.Documents.Registration.Domain;
 using ODC.Modules.Documents.Templates.Domain;
 
 namespace ODC.Modules.Documents.Documents.Persistence;
@@ -42,6 +43,9 @@ internal sealed class DocumentConfiguration :
                 "ck_documents_package",
                 $"(package_id IS NULL) = (package_order IS NULL) AND package_id <> id AND package_order >= 1 AND annex_count BETWEEN 0 AND {Document.MaxAnnexes} AND (package_id IS NULL OR annex_count = 0)");
 
+            // A journal gives a number with the day of the registration.
+            table.HasCheckConstraint("ck_documents_registered_on", "registered_on IS NULL OR registration_number IS NOT NULL");
+
             // The file is uploaded, made from a template or made of a text; only a made one is awaited.
             table.HasCheckConstraint(
                 "ck_documents_source",
@@ -54,6 +58,7 @@ internal sealed class DocumentConfiguration :
         builder.Property(static d => d.Fields).HasJsonList();
         builder.Property(static d => d.BodyHtml).HasMaxLength(Document.BodyHtmlMaxLength);
         builder.Property(static d => d.AwaitsFile).HasDefaultValue(false);
+        builder.Property(static d => d.Flow).HasDefaultValue(DocumentFlow.Internal);
         builder.Property(static d => d.ComposedFrom).HasMaxLength(Document.ComposedFromLength).IsFixedLength();
         builder.HasOne<DocumentTemplate>()
             .WithMany()

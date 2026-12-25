@@ -47,7 +47,7 @@ internal sealed class VerificationCodeDesk(OrganizationDbContext db, DocumentSer
     /// <param name="main">The document.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Every such annex with its number and code.</returns>
-    public async Task<IReadOnlyList<(Guid AnnexId, string RegistrationNumber, DocumentVerificationCode Code)>> FindOfAnnexesAsync(Document main, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<(Guid AnnexId, string? RegistrationNumber, DocumentVerificationCode Code)>> FindOfAnnexesAsync(Document main, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(main);
         if (main.AnnexCount == 0)
@@ -67,7 +67,7 @@ internal sealed class VerificationCodeDesk(OrganizationDbContext db, DocumentSer
     /// <param name="main">The document.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Their identifiers and numbers.</returns>
-    public async Task<IReadOnlyList<(Guid AnnexId, string RegistrationNumber)>> FindAnnexesWithoutCodeAsync(Document main, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<(Guid AnnexId, string? RegistrationNumber)>> FindAnnexesWithoutCodeAsync(Document main, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(main);
         if (main.AnnexCount == 0)

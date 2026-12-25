@@ -43,8 +43,8 @@ internal sealed class ReorderAnnexesHandler(OrganizationDbContext db, DocumentAn
             }
 
             package.Main.Touch(timeProvider.GetUtcNow());
-            var order = string.Join(", ", request.AnnexIds.Select(id => byId[id].RegistrationNumber));
-            packages.Record(AuditActions.DocumentAnnexesReordered, package, package.Main, $"{package.Main.RegistrationNumber}: {order}");
+            var order = string.Join(", ", request.AnnexIds.Select(id => byId[id].NumberInTrail));
+            packages.Record(AuditActions.DocumentAnnexesReordered, package, package.Main, $"{package.Main.NumberInTrail}: {order}");
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });

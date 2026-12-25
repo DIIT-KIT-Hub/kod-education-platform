@@ -49,11 +49,11 @@ internal sealed class RevokeVerificationCodeHandler(OrganizationDbContext db, IC
 
         var now = time.GetUtcNow();
         code.Revoke(me, now);
-        audit.Add(AuditActions.DocumentVerificationCodeRevoked, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+        audit.Add(AuditActions.DocumentVerificationCodeRevoked, nameof(Document), document.Id.ToString(), document.NumberInTrail);
         foreach (var (annexId, number, annexCode) in await desk.FindOfAnnexesAsync(document, cancellationToken))
         {
             annexCode.Revoke(me, now);
-            audit.Add(AuditActions.DocumentVerificationCodeRevoked, nameof(Document), annexId.ToString(), $"{number} → {document.RegistrationNumber}");
+            audit.Add(AuditActions.DocumentVerificationCodeRevoked, nameof(Document), annexId.ToString(), $"{number ?? Document.NoNumber} → {document.NumberInTrail}");
         }
 
         await db.SaveChangesAsync(cancellationToken);

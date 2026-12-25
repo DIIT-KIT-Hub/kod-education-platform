@@ -64,7 +64,7 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
             {
                 db.Documents.Remove(document);
                 domainEvents.Raise(new ItemDeleted(document.Id));
-                packages.Record(AuditActions.DocumentDeleted, package, document, $"{document.RegistrationNumber} «{document.Title}»");
+                packages.Record(AuditActions.DocumentDeleted, package, document, $"{document.NumberInTrail} «{document.Title}»");
             }
 
             await db.SaveChangesAsync(cancellationToken);

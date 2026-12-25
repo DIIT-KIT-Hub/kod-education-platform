@@ -23,6 +23,11 @@ public sealed partial class Document : AuditableEntity
     public const int RegistrationNumberMaxLength = 32;
 
     /// <summary>
+    /// What the audit trail (whose details are never translated) calls the number of a document that has none yet.
+    /// </summary>
+    public const string NoNumber = "Без номера";
+
+    /// <summary>
     /// Maximum length of <see cref="Title"/>.
     /// </summary>
     public const int TitleMaxLength = 300;
@@ -75,7 +80,7 @@ public sealed partial class Document : AuditableEntity
     /// <summary>
     /// Initializes a new instance of the <see cref="Document"/> class.
     /// </summary>
-    /// <param name="registrationNumber">The unique registration number.</param>
+    /// <param name="registrationNumber">The unique registration number, or <see langword="null"/> for a document that gets one as it is registered.</param>
     /// <param name="title">The title.</param>
     /// <param name="description">The optional description.</param>
     /// <param name="documentTypeId">The type of the document.</param>
@@ -83,7 +88,7 @@ public sealed partial class Document : AuditableEntity
     /// <param name="organizationUnitId">The unit the document belongs to.</param>
     /// <param name="file">The document file.</param>
     public Document(
-        string registrationNumber,
+        string? registrationNumber,
         string title,
         string? description,
         Guid documentTypeId,
@@ -91,7 +96,7 @@ public sealed partial class Document : AuditableEntity
         Guid organizationUnitId,
         StoredFile file)
     {
-        RegistrationNumber = Guard.Text(registrationNumber, RegistrationNumberMaxLength, "Реєстраційний номер");
+        RegistrationNumber = registrationNumber is null ? null : Guard.Text(registrationNumber, RegistrationNumberMaxLength, "Реєстраційний номер");
         Title = Guard.Text(title, TitleMaxLength, "Назва");
         Description = Guard.OptionalText(description, DescriptionMaxLength, "Опис");
         DocumentTypeId = documentTypeId;
@@ -108,16 +113,21 @@ public sealed partial class Document : AuditableEntity
     /// </summary>
     private Document()
     {
-        RegistrationNumber = string.Empty;
         Title = string.Empty;
         Fields = [];
         File = null!;
     }
 
     /// <summary>
-    /// Gets the unique registration number (e.g. <c>2026/000123</c>).
+    /// Gets the unique registration number (e.g. <c>2026/000123</c>), or <see langword="null"/> while the document waits for its
+    /// registration.
     /// </summary>
-    public string RegistrationNumber { get; private set; }
+    public string? RegistrationNumber { get; private set; }
+
+    /// <summary>
+    /// Gets the number as the audit trail names it, also of a document without one.
+    /// </summary>
+    public string NumberInTrail => RegistrationNumber ?? NoNumber;
 
     /// <summary>
     /// Gets the title.
@@ -258,18 +268,18 @@ public sealed partial class Document : AuditableEntity
     public IReadOnlyCollection<DocumentRefusal> Refusals => _refusals;
 
     /// <summary>
-    /// Gets a value indicating whether the document may be deleted: nobody has signed any version of it, and its route
-    /// did not end with an approval. A draft whose signatures were annulled keeps them as evidence, so it is archived
+    /// Gets a value indicating whether the document may be deleted: nobody has signed any version of it, its route
+    /// did not end with an approval and no journal holds it. A draft whose signatures were annulled keeps them as evidence, so it is archived
     /// instead (review M7).
     /// </summary>
-    public bool CanBeDeleted => _signatures.Count == 0 && _annulled.Count == 0 && Status is not (DocumentStatus.Approved or DocumentStatus.Archived);
+    public bool CanBeDeleted => _signatures.Count == 0 && _annulled.Count == 0 && !IsRegistered && Status is not (DocumentStatus.Approved or DocumentStatus.Archived);
 
     /// <summary>
     /// Gets a value indicating whether the document may be archived: signed, approved, rejected, or a draft that keeps annulled
-    /// signatures (it can no longer be deleted).
+    /// signatures or stands in a journal (it can no longer be deleted).
     /// </summary>
     public bool CanBeArchived => Status is DocumentStatus.Signed or DocumentStatus.Approved or DocumentStatus.Rejected
-        || (Status == DocumentStatus.Draft && _annulled.Count > 0);
+        || (Status == DocumentStatus.Draft && (_annulled.Count > 0 || IsRegistered));
 
     /// <summary>
     /// Gets the signer who holds the turn to add the next signature (see <see cref="BeginSigning"/>), if any.
@@ -402,6 +412,7 @@ public sealed partial class Document : AuditableEntity
     {
         ArgumentNullException.ThrowIfNull(file);
         EnsureEditable();
+        EnsureFileMayChange();
         EnsureNobodyElseSigns(userId, moment);
 
         KeepSentVersion();
@@ -963,6 +974,11 @@ public sealed partial class Document : AuditableEntity
         if (Status == DocumentStatus.Approved)
         {
             throw new DomainException(Texts.T("Погоджений документ не можна видалити — його можна лише архівувати."));
+        }
+
+        if (IsRegistered)
+        {
+            throw new DomainException(Texts.T("Зареєстрований документ не можна видалити — його можна лише архівувати."));
         }
 
         if (!CanBeDeleted)

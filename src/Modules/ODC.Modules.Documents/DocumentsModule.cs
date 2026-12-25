@@ -31,6 +31,9 @@ using ODC.Modules.Documents.DocumentTypes.Endpoints;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Modules.Documents.Home.Endpoints;
 using ODC.Modules.Documents.PublicApi;
+using ODC.Modules.Documents.Registration.Domain;
+using ODC.Modules.Documents.Registration.Endpoints;
+using ODC.Modules.Documents.Registration.Services;
 using ODC.Modules.Documents.SavedRoutes.Domain;
 using ODC.Modules.Documents.SavedRoutes.Endpoints;
 using ODC.Modules.Documents.SavedRoutes.Services;
@@ -66,7 +69,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate)],
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate), typeof(RegistrationJournal), typeof(RegistrationJournalUnit), typeof(RegistrationJournalCounter), typeof(DocumentRegistration)],
         static builder =>
         {
             builder.Properties<CounterpartyKind>().HaveConversion<string>().HaveMaxLength(32);
@@ -82,6 +85,9 @@ public sealed class DocumentsModule : IModule
             builder.Properties<SignatureCheck>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<AnnulmentReason>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<DeadlineNoticeKind>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<DocumentFlow>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<CorrespondenceWay>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<DocumentNumbering>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<DocumentTextState>().HaveConversion<string>().HaveMaxLength(16);
         })
     {
@@ -213,6 +219,7 @@ public sealed class DocumentsModule : IModule
         services.AddDocumentSearch();
         services.AddDocumentTemplates();
         services.AddComposition();
+        services.AddRegistration();
     }
 
     /// <inheritdoc />
@@ -236,5 +243,6 @@ public sealed class DocumentsModule : IModule
         endpoints.MapDocumentSearch();
         endpoints.MapDocumentTemplates();
         endpoints.MapComposition();
+        endpoints.MapRegistration();
     }
 }

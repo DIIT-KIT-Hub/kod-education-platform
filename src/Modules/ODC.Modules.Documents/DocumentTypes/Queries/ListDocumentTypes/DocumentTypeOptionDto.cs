@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 
 namespace ODC.Modules.Documents.DocumentTypes.Queries.ListDocumentTypes;
@@ -11,10 +12,12 @@ namespace ODC.Modules.Documents.DocumentTypes.Queries.ListDocumentTypes;
 /// <param name="IsActive">Whether a new document may take it.</param>
 /// <param name="DefaultRouteId">The base route offered for a new document, if any (not for guests).</param>
 /// <param name="Fields">The own fields in their order (none for guests).</param>
+/// <param name="NumberedAt">When a document of the type gets its number (not for guests).</param>
 public sealed record DocumentTypeOptionDto(
     Guid Id,
     string Name,
     string? Description,
     bool IsActive,
     Guid? DefaultRouteId,
-    IReadOnlyList<DocumentFieldDefinitionDto> Fields);
+    IReadOnlyList<DocumentFieldDefinitionDto> Fields,
+    DocumentNumbering? NumberedAt);

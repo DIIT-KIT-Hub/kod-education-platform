@@ -31,7 +31,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 /// <param name="AwaitsFile">Whether the file is to be made anew before the document may be sent.</param>
 public sealed record DocumentEditModelDto(
     Guid Id,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     string? Description,
     DocumentTypeRefDto Type,

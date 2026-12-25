@@ -131,6 +131,16 @@ public sealed class DocumentType : Entity
     public IReadOnlyList<DocumentFieldDefinition> Fields { get; private set; }
 
     /// <summary>
+    /// Gets when the documents of the type get their numbers.
+    /// </summary>
+    public DocumentNumbering NumberedAt { get; private set; }
+
+    /// <summary>
+    /// Gets the journal the documents of the type are registered in as their routes end, if any.
+    /// </summary>
+    public Guid? JournalId { get; private set; }
+
+    /// <summary>
     /// Changes the name of an own type; a built-in one keeps its name.
     /// </summary>
     /// <param name="name">The name.</param>
@@ -169,6 +179,17 @@ public sealed class DocumentType : Entity
     {
         NumberTemplate = NumberTemplates.Check(template, hasOwnNumbers);
         HasOwnNumbers = hasOwnNumbers;
+    }
+
+    /// <summary>
+    /// Sets when the documents of the type get their numbers and which journal registers them.
+    /// </summary>
+    /// <param name="numberedAt">When.</param>
+    /// <param name="journalId">The journal, or none.</param>
+    public void RegisterIn(DocumentNumbering numberedAt, Guid? journalId)
+    {
+        NumberedAt = numberedAt;
+        JournalId = journalId;
     }
 
     /// <summary>

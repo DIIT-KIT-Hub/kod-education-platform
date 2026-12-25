@@ -30,7 +30,7 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="Snippet">Where the searched words stand in the text, when the document was found by its text.</param>
 public sealed record DocumentListItemDto(
     Guid Id,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     DocumentTypeRefDto Type,
     DocumentStatus Status,

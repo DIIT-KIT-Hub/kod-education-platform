@@ -130,7 +130,7 @@ internal sealed class UpdateAnnexHandler(
             annex.Follow(package.Main, now);
             package.Main.Touch(now);
 
-            var details = $"{annex.RegistrationNumber} «{annex.Title}»";
+            var details = $"{annex.NumberInTrail} «{annex.Title}»";
             if (newFile is not null)
             {
                 details += $": новий файл {newFile.FileName}";

@@ -11,4 +11,4 @@ namespace ODC.Modules.Documents.Documents.Reassignment.Queries.PreviewReassignme
 /// <param name="Role">What the person is asked to do.</param>
 /// <param name="DueAt">Their deadline, if their stage opened with one.</param>
 /// <param name="Obstacle">Why this document stays as it is, or <see langword="null"/>.</param>
-public sealed record ReassignableDocumentDto(Guid Id, string RegistrationNumber, string Title, ParticipantRole Role, DateTimeOffset? DueAt, ReassignmentObstacle? Obstacle);
+public sealed record ReassignableDocumentDto(Guid Id, string? RegistrationNumber, string Title, ParticipantRole Role, DateTimeOffset? DueAt, ReassignmentObstacle? Obstacle);

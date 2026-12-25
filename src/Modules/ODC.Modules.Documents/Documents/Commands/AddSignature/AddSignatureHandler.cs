@@ -205,7 +205,7 @@ internal sealed class AddSignatureHandler(
                         package.AfterSignature(me, now, step.ActedFor);
                         await acting.TellSubstitutesAsync(package, me, step, cancellationToken);
                         _ = await addressing.OpenAsync(package, now, cancellationToken);
-                        packages.Record(AuditActions.DocumentSigned, package, document, step.Describe($"{document.RegistrationNumber}: {command.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}"));
+                        packages.Record(AuditActions.DocumentSigned, package, document, step.Describe($"{document.NumberInTrail}: {command.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}"));
                         await db.SaveChangesAsync(cancellationToken);
                         return signature.Id;
                     }

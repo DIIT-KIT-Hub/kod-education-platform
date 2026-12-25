@@ -13,6 +13,6 @@ public sealed record DocumentCardLinkDto(
     Guid DocumentId,
     string Kind,
     bool IsIncoming,
-    string RegistrationNumber,
+    string? RegistrationNumber,
     string Title,
     string Status);
