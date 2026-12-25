@@ -1,0 +1,136 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { Permissions } from "@/shared/session/session";
+import { captureDownloads } from "@/test/downloads";
+import { makePage, makeUser, makeUserRef, type Schemas } from "@/test/factories";
+import { renderPage } from "@/test/render";
+import { file, mockApi, problem } from "@/test/server";
+import { chooseOption } from "@/test/signing";
+import { makeResolutionRow } from "@/features/documents/testing/resolutions";
+import { ControlBoardPage } from "./ControlBoardPage";
+import { ResolutionsPage } from "./ResolutionsPage";
+
+/**
+ * Renders the lists.
+ * @param url The address.
+ * @param permissions The user's permissions (all by default).
+ * @returns The rendered page.
+ */
+function renderLists(url = "/documents/resolutions", permissions?: string[]) {
+    return renderPage(<ResolutionsPage />, {
+        path: "/documents/resolutions",
+        url,
+        user: permissions ? makeUser({ permissions }) : makeUser(),
+    });
+}
+
+/**
+ * The control board as the server returns it.
+ * @param overrides What differs.
+ * @returns The board.
+ */
+function makeBoard(overrides: Partial<Schemas["ControlBoardDto"]> = {}): Schemas["ControlBoardDto"] {
+    return {
+        days: 30,
+        active: 14,
+        overdue: 3,
+        dueSoon: 5,
+        reported: 2,
+        inTime: 21,
+        late: 4,
+        units: [{ unitId: "unit-1", name: "Відділ розробки", active: 14, overdue: 3, inTime: 21, late: 4 }],
+        people: [
+            {
+                person: makeUserRef({ id: "user-2", fullName: "Бондар Олег" }),
+                position: "Інженер · Відділ розробки",
+                active: 6,
+                overdue: 3,
+                inTime: 8,
+                late: 1,
+            },
+        ],
+        ...overrides,
+    };
+}
+
+describe("ResolutionsPage", () => {
+    it("lists the user's resolutions and leads to each on its document", async () => {
+        const calls = mockApi(
+            "get",
+            "/api/v1/resolutions",
+            makePage([makeResolutionRow({ dueOn: "2020-01-12", dueAt: "2020-01-12T21:59:59Z", isOverdue: true })]),
+        );
+        renderLists();
+
+        const table = within(await screen.findByRole("table", { name: "Мої доручення" }));
+        expect(table.getByRole("link", { name: "Підготувати кошторис" })).toHaveAttribute("href", "/documents/doc-1#resolution-res-1");
+        expect(table.getByText("№ 2027/0001 · Наказ про ремонт")).toBeInTheDocument();
+        expect(table.getByText(/^Прострочено на/)).toBeInTheDocument();
+        expect(calls[0]?.query.get("Scope")).toBe("Assigned");
+    });
+
+    it("filters by the state", async () => {
+        const calls = mockApi("get", "/api/v1/resolutions", makePage([makeResolutionRow()]));
+        const { user } = renderLists("/documents/resolutions?scope=Issued");
+        await screen.findByRole("table", { name: "Видані мною" });
+
+        await chooseOption(user, "Стан доручення", "Звіт на розгляді");
+
+        await waitFor(() => expect(calls.at(-1)?.query.get("State")).toBe("Reported"));
+        expect(calls.at(-1)?.query.get("Scope")).toBe("Issued");
+    });
+
+    it("keeps the resolutions under control from whoever does not control them", async () => {
+        const calls = mockApi("get", "/api/v1/resolutions", makePage<Schemas["ResolutionListItemDto"]>([]));
+        renderLists("/documents/resolutions?scope=Controlled", [Permissions.documentsView]);
+
+        expect(await screen.findByText("Доручень ще немає")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "На контролі" })).not.toBeInTheDocument();
+        expect(calls.every((call) => call.query.get("Scope") === "Assigned")).toBe(true);
+    });
+
+    it("exports the list with its filters, and tells why it could not", async () => {
+        const saved = captureDownloads();
+        mockApi("get", "/api/v1/resolutions", makePage([makeResolutionRow()]));
+        const exported = mockApi("post", "/api/v1/resolutions/exports", () => file("resolutions-2027.xlsx"));
+        const { user } = renderLists("/documents/resolutions?scope=Controlled&state=Overdue");
+        await screen.findByRole("table", { name: "На контролі" });
+
+        await user.click(screen.getByRole("button", { name: "Експорт XLSX" }));
+        await waitFor(() => expect(saved.map((item) => item.name)).toEqual(["resolutions-2027.xlsx"]));
+        expect(exported[0]?.body).toEqual({ format: "Xlsx", scope: "Controlled", state: "Overdue" });
+
+        mockApi("post", "/api/v1/resolutions/exports", () => problem(400, "export_too_large", "Доручень забагато для одного файлу."));
+        await waitFor(() => expect(screen.getByRole("button", { name: "Експорт CSV" })).toBeEnabled());
+        await user.click(screen.getByRole("button", { name: "Експорт CSV" }));
+        expect(await screen.findByText("Доручень забагато для одного файлу.")).toBeInTheDocument();
+    });
+});
+
+describe("ControlBoardPage", () => {
+    it("shows the figures, the units and the people, and asks for another period", async () => {
+        const calls = mockApi("get", "/api/v1/resolutions/control", makeBoard());
+        const { user } = renderPage(<ControlBoardPage />, { path: "/documents/control", url: "/documents/control" });
+
+        const figures = within(await screen.findByRole("region", { name: "Показники" }));
+        expect(figures.getByText("14")).toBeInTheDocument();
+        expect(figures.getAllByRole("link")).toHaveLength(4);
+        expect(within(screen.getByRole("table", { name: "Доручення за підрозділами" })).getByText("Відділ розробки")).toBeInTheDocument();
+        expect(within(screen.getByRole("table", { name: "Доручення за людьми" })).getByText("Бондар Олег")).toBeInTheDocument();
+        expect(calls[0]?.query.get("days")).toBe("30");
+
+        await user.click(screen.getByRole("radio", { name: "90 днів" }));
+        await waitFor(() => expect(calls.at(-1)?.query.get("days")).toBe("90"));
+    });
+
+    it("says so when nothing is under control", async () => {
+        mockApi(
+            "get",
+            "/api/v1/resolutions/control",
+            makeBoard({ active: 0, overdue: 0, dueSoon: 0, reported: 0, inTime: 0, late: 0, units: [], people: [] }),
+        );
+        renderPage(<ControlBoardPage />, { path: "/documents/control", url: "/documents/control" });
+
+        expect(await screen.findAllByText("Доручень на контролі немає")).toHaveLength(2);
+    });
+});

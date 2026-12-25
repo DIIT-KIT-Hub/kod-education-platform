@@ -1,0 +1,807 @@
+[
+    {
+        "uk": "Доручення",
+        "en": "Assignments"
+    },
+    {
+        "uk": "Контроль виконання",
+        "en": "Execution control"
+    },
+    {
+        "uk": "Дано доручення",
+        "en": "Assignment given",
+        "context": "document-history"
+    },
+    {
+        "uk": "Доручення передано далі",
+        "en": "Assignment delegated",
+        "context": "document-history"
+    },
+    {
+        "uk": "Відзвітовано за дорученням",
+        "en": "Report on an assignment given",
+        "context": "document-history"
+    },
+    {
+        "uk": "Звіт за дорученням прийнято",
+        "en": "Report on an assignment accepted",
+        "context": "document-history"
+    },
+    {
+        "uk": "Звіт за дорученням повернуто",
+        "en": "Report on an assignment returned",
+        "context": "document-history"
+    },
+    {
+        "uk": "Доручення скасовано",
+        "en": "Assignment cancelled",
+        "context": "document-history"
+    },
+    {
+        "uk": "Строк доручення змінено",
+        "en": "Due date of an assignment changed",
+        "context": "document-history"
+    },
+    {
+        "uk": "Контроль доручення змінено",
+        "en": "Control of an assignment changed",
+        "context": "document-history"
+    },
+    {
+        "uk": "Виконавців доручення змінено",
+        "en": "Assignees of an assignment changed",
+        "context": "document-history"
+    },
+    {
+        "uk": "Резолюції",
+        "en": "Resolutions"
+    },
+    {
+        "uk": "Доручення за цим документом і їх виконання.",
+        "en": "Assignments on this document and how they are carried out."
+    },
+    {
+        "uk": "Дати доручення",
+        "en": "Give an assignment"
+    },
+    {
+        "uk": "Доручень ще немає. Доручіть комусь виконати те, про що йдеться в документі.",
+        "en": "No assignments yet. Ask somebody to do what the document calls for."
+    },
+    {
+        "uk": "З моїми дорученнями",
+        "en": "With my assignments"
+    },
+    {
+        "uk": "Виконавців змінено",
+        "en": "Assignees changed"
+    },
+    {
+        "uk": "Змінити виконавців",
+        "en": "Change assignees"
+    },
+    {
+        "uk": "Нові виконавці отримають сповіщення. Хто вже відзвітував, лишається у своїй ролі.",
+        "en": "New assignees will be notified. Whoever has already reported keeps their role."
+    },
+    {
+        "uk": "Оберіть відповідальну людину.",
+        "en": "Choose the responsible person."
+    },
+    {
+        "uk": "Зберегти виконавців",
+        "en": "Save assignees"
+    },
+    {
+        "uk": "Напишіть, що потрібно зробити.",
+        "en": "Write what needs to be done."
+    },
+    {
+        "uk": "Текст не може бути довшим за {maxTextLength} символів.",
+        "en": "The text can't be longer than {maxTextLength} characters."
+    },
+    {
+        "uk": "Додайте хоча б одну людину.",
+        "en": "Add at least one person."
+    },
+    {
+        "uk": "Оберіть день від сьогодні, не пізніше за найпізніший дозволений.",
+        "en": "Choose a day from today up to the latest day allowed."
+    },
+    {
+        "uk": "Доручення передано",
+        "en": "Assignment delegated"
+    },
+    {
+        "uk": "Доручення надіслано виконавцям",
+        "en": "Assignment sent to the assignees"
+    },
+    {
+        "uk": "Передати частину доручення",
+        "en": "Delegate part of the assignment"
+    },
+    {
+        "uk": "Нове доручення",
+        "en": "New assignment"
+    },
+    {
+        "uk": "Ви й далі відповідаєте за основне доручення. Звіти за переданою частиною прийматимете Ви.",
+        "en": "You stay responsible for the main assignment. You will accept the reports on the delegated part."
+    },
+    {
+        "uk": "Виконавці отримають сповіщення й доступ до документа.",
+        "en": "The assignees will be notified and given access to the document."
+    },
+    {
+        "uk": "Що потрібно зробити",
+        "en": "What needs to be done"
+    },
+    {
+        "uk": "Строк буде як в основного доручення: {parentDay}.",
+        "en": "The due date will be that of the main assignment: {parentDay}."
+    },
+    {
+        "uk": "Строк виконання (необов'язково)",
+        "en": "Due date (optional)"
+    },
+    {
+        "uk": "Не пізніше {parentDay}. Без строку діє строк основного доручення.",
+        "en": "No later than {parentDay}. Without a due date, that of the main assignment applies."
+    },
+    {
+        "uk": "Останній день, до кінця якого потрібно відзвітувати.",
+        "en": "The last day to report, until its end."
+    },
+    {
+        "uk": "Доручення буде на сторінці «Контроль виконання», а Ви отримаєте сповіщення, якщо його прострочать.",
+        "en": "The assignment will be on the “Execution control” page, and you will be notified if it becomes overdue."
+    },
+    {
+        "uk": "Взяти на контроль",
+        "en": "Put under control"
+    },
+    {
+        "uk": "Передати",
+        "en": "Delegate"
+    },
+    {
+        "uk": "Доручення вже має такий строк. Оберіть інший день.",
+        "en": "The assignment already has this due date. Choose another day."
+    },
+    {
+        "uk": "Вкажіть причину: її побачать виконавці.",
+        "en": "Give the reason: the assignees will see it."
+    },
+    {
+        "uk": "Строк доручення змінено",
+        "en": "Due date of the assignment changed"
+    },
+    {
+        "uk": "Змінити строк доручення?",
+        "en": "Change the due date of the assignment?"
+    },
+    {
+        "uk": "Встановити строк доручення?",
+        "en": "Set a due date for the assignment?"
+    },
+    {
+        "uk": "Виконавці отримають сповіщення з новим строком і причиною.",
+        "en": "The assignees will be notified of the new due date and the reason."
+    },
+    {
+        "uk": "Не вдалося експортувати доручення. Спробуйте ще раз.",
+        "en": "Couldn't export the assignments. Try again."
+    },
+    {
+        "uk": "Доручення знято з контролю",
+        "en": "Assignment taken off control"
+    },
+    {
+        "uk": "Доручення взято на контроль",
+        "en": "Assignment put under control"
+    },
+    {
+        "uk": "Доручення, автор: {authorName}",
+        "en": "Assignment by {authorName}"
+    },
+    {
+        "uk": "Із запізненням",
+        "en": "Late"
+    },
+    {
+        "uk": "На контролі",
+        "en": "Under control"
+    },
+    {
+        "uk": "без строку",
+        "en": "no due date"
+    },
+    {
+        "uk": "Строк змінено: {before} → {after}. Причина: {reason}",
+        "en": "Due date changed: {before} → {after}. Reason: {reason}"
+    },
+    {
+        "uk": "Причина скасування: {cancelReason}",
+        "en": "Reason for the cancellation: {cancelReason}"
+    },
+    {
+        "uk": "Виконавці доручення",
+        "en": "Assignees of the assignment"
+    },
+    {
+        "uk": "Передати частину",
+        "en": "Delegate part"
+    },
+    {
+        "uk": "Зняти з контролю",
+        "en": "Take off control"
+    },
+    {
+        "uk": "Скасувати доручення",
+        "en": "Cancel assignment"
+    },
+    {
+        "uk": "Прийняти звіт?",
+        "en": "Accept the report?"
+    },
+    {
+        "uk": "Доручення буде виконано й закрито. Інші виконавці вже не звітуватимуть.",
+        "en": "The assignment will be done and closed. The other assignees will no longer report."
+    },
+    {
+        "uk": "Прийняти звіт",
+        "en": "Accept report"
+    },
+    {
+        "uk": "Доручення виконано",
+        "en": "Assignment done"
+    },
+    {
+        "uk": "Звіт прийнято",
+        "en": "Report accepted"
+    },
+    {
+        "uk": "Документи до звіту",
+        "en": "Documents of the report"
+    },
+    {
+        "uk": "{reported}, замість відсутньої людини відзвітував(ла) {substitute}",
+        "en": "{reported}, reported by {substitute} instead of the absent person"
+    },
+    {
+        "uk": "Звіт повернуто: {returnReason}",
+        "en": "Report returned: {returnReason}"
+    },
+    {
+        "uk": "Відзвітувати",
+        "en": "Report"
+    },
+    {
+        "uk": "Відзвітувати за: {name}",
+        "en": "Report for: {name}"
+    },
+    {
+        "uk": "Повернути звіт",
+        "en": "Return report"
+    },
+    {
+        "uk": "У дорученні вже найбільша кількість людей: {maxAssignees}.",
+        "en": "The assignment already has the most people allowed: {maxAssignees}."
+    },
+    {
+        "uk": "Виконавці",
+        "en": "Assignees"
+    },
+    {
+        "uk": "Перша додана людина стане відповідальною. Роль кожного можна змінити.",
+        "en": "The first person you add becomes responsible. You can change everyone's role."
+    },
+    {
+        "uk": "Роль у дорученні: {fullName}",
+        "en": "Role in the assignment: {fullName}"
+    },
+    {
+        "uk": "Прибрати з доручення: {fullName}",
+        "en": "Remove from the assignment: {fullName}"
+    },
+    {
+        "uk": "Вкажіть, що потрібно доробити.",
+        "en": "Say what needs more work."
+    },
+    {
+        "uk": "Звіт повернуто",
+        "en": "Report returned"
+    },
+    {
+        "uk": "Доручення скасовано",
+        "en": "Assignment cancelled"
+    },
+    {
+        "uk": "Повернути звіт?",
+        "en": "Return the report?"
+    },
+    {
+        "uk": "Скасувати доручення?",
+        "en": "Cancel the assignment?"
+    },
+    {
+        "uk": "{name} отримає сповіщення, побачить причину та зможе відзвітувати знову.",
+        "en": "{name} will be notified, will see the reason and can report again."
+    },
+    {
+        "uk": "Виконувати його більше не потрібно. Відновити доручення не можна. Якщо частину передано далі, спершу завершіть або скасуйте її.",
+        "en": "It no longer needs to be done. A cancelled assignment can't be restored. If part of it was delegated, finish or cancel that part first."
+    },
+    {
+        "uk": "Що потрібно доробити",
+        "en": "What needs more work"
+    },
+    {
+        "uk": "Причина (необов'язково)",
+        "en": "Reason (optional)"
+    },
+    {
+        "uk": "Не скасовувати",
+        "en": "Don't cancel"
+    },
+    {
+        "uk": "Напишіть, що зроблено.",
+        "en": "Write what was done."
+    },
+    {
+        "uk": "Звіт не може бути довшим за {maxReportLength} символів.",
+        "en": "The report can't be longer than {maxReportLength} characters."
+    },
+    {
+        "uk": "Звіт надіслано",
+        "en": "Report sent"
+    },
+    {
+        "uk": "Звіт про виконання",
+        "en": "Report on the assignment"
+    },
+    {
+        "uk": "Ви звітуєте замість відсутньої людини: {absent}. У звіті буде вказано Ваше ім'я.",
+        "en": "You are reporting instead of an absent person: {absent}. The report will show your name."
+    },
+    {
+        "uk": "Автор доручення отримає сповіщення та прийме або поверне звіт.",
+        "en": "The author of the assignment will be notified and will accept or return the report."
+    },
+    {
+        "uk": "Що зроблено",
+        "en": "What was done"
+    },
+    {
+        "uk": "Надіслати звіт",
+        "en": "Send report"
+    },
+    {
+        "uk": "Документи до звіту (необов'язково)",
+        "en": "Documents of the report (optional)"
+    },
+    {
+        "uk": "Автор доручення побачить лише ті документи, до яких має доступ.",
+        "en": "The author of the assignment will only see the documents they have access to."
+    },
+    {
+        "uk": "Прибрати документ: {title}",
+        "en": "Remove document: {title}"
+    },
+    {
+        "uk": "Виконано",
+        "en": "Done",
+        "context": "resolution-state"
+    },
+    {
+        "uk": "Скасовано",
+        "en": "Cancelled",
+        "context": "resolution-state"
+    },
+    {
+        "uk": "Звіт на розгляді",
+        "en": "Report to review",
+        "context": "resolution-state"
+    },
+    {
+        "uk": "Виконується",
+        "en": "In progress",
+        "context": "resolution-state"
+    },
+    {
+        "uk": "Як виконують доручення, узяті на контроль.",
+        "en": "How the assignments under control are carried out."
+    },
+    {
+        "uk": "Виконано за період",
+        "en": "Done over the period"
+    },
+    {
+        "uk": "Своєчасність рахують за днем звіту, який прийняв автор доручення.",
+        "en": "Whether an assignment was done in time is judged by the day of the report its author accepted."
+    },
+    {
+        "uk": "Виконано вчасно",
+        "en": "Done in time"
+    },
+    {
+        "uk": "Виконано із запізненням",
+        "en": "Done late"
+    },
+    {
+        "uk": "За підрозділами",
+        "en": "By unit"
+    },
+    {
+        "uk": "Підрозділ визначено за основною посадою відповідальної людини.",
+        "en": "The unit is that of the responsible person's primary position."
+    },
+    {
+        "uk": "За людьми",
+        "en": "By person"
+    },
+    {
+        "uk": "До ста відповідальних людей, спершу ті, хто має найбільше прострочених доручень.",
+        "en": "Up to a hundred responsible people, those with the most overdue assignments first."
+    },
+    {
+        "uk": "Виконуються зараз",
+        "en": "In progress now"
+    },
+    {
+        "uk": "Строк невдовзі",
+        "en": "Due soon"
+    },
+    {
+        "uk": "Звіт на розгляді",
+        "en": "Reports to review"
+    },
+    {
+        "uk": "Виконуються",
+        "en": "In progress"
+    },
+    {
+        "uk": "Прострочено",
+        "en": "Overdue"
+    },
+    {
+        "uk": "Вчасно",
+        "en": "In time"
+    },
+    {
+        "uk": "Доручення за підрозділами",
+        "en": "Assignments by unit"
+    },
+    {
+        "uk": "Доручень на контролі немає",
+        "en": "No assignments under control"
+    },
+    {
+        "uk": "Візьміть доручення на контроль, коли даєте його, або пізніше на сторінці документа.",
+        "en": "Put an assignment under control when you give it, or later on the document's page."
+    },
+    {
+        "uk": "Доручення за людьми",
+        "en": "Assignments by person"
+    },
+    {
+        "uk": "Тут з'являться люди, відповідальні за доручення на контролі.",
+        "en": "The people responsible for assignments under control will appear here."
+    },
+    {
+        "uk": "Мої доручення",
+        "en": "My assignments"
+    },
+    {
+        "uk": "Тут будуть доручення, які дадуть Вам.",
+        "en": "Assignments given to you will be here."
+    },
+    {
+        "uk": "Видані мною",
+        "en": "Given by me"
+    },
+    {
+        "uk": "Тут будуть доручення, які дасте Ви. Дати доручення можна на сторінці документа.",
+        "en": "Assignments you give will be here. You can give one on a document's page."
+    },
+    {
+        "uk": "Тут будуть доручення, які взято на контроль.",
+        "en": "Assignments put under control will be here."
+    },
+    {
+        "uk": "№ {registrationNumber} · {documentTitle}",
+        "en": "No. {registrationNumber} · {documentTitle}"
+    },
+    {
+        "uk": "Відповідальна людина",
+        "en": "Responsible person"
+    },
+    {
+        "uk": "Що доручили Вам і що доручили Ви за документами.",
+        "en": "What you were asked to do and what you asked others to do on documents."
+    },
+    {
+        "uk": "Списки доручень",
+        "en": "Lists of assignments"
+    },
+    {
+        "uk": "Текст доручення, назва або номер документа",
+        "en": "Assignment text, document title or number"
+    },
+    {
+        "uk": "Стан доручення",
+        "en": "State of the assignment"
+    },
+    {
+        "uk": "Усі стани",
+        "en": "All states"
+    },
+    {
+        "uk": "Доручень не знайдено",
+        "en": "No assignments found"
+    },
+    {
+        "uk": "Доручень ще немає",
+        "en": "No assignments yet"
+    },
+    {
+        "uk": "Змініть пошук або стан.",
+        "en": "Change the search or the state."
+    },
+    {
+        "uk": "Чекають на звіт",
+        "en": "Waiting for a report",
+        "context": "resolution-list"
+    },
+    {
+        "uk": "Звіт на розгляді",
+        "en": "Report to review",
+        "context": "resolution-list"
+    },
+    {
+        "uk": "Прострочені",
+        "en": "Overdue",
+        "context": "resolution-list"
+    },
+    {
+        "uk": "Строк невдовзі",
+        "en": "Due soon",
+        "context": "resolution-list"
+    },
+    {
+        "uk": "Виконані",
+        "en": "Done",
+        "context": "resolution-list"
+    },
+    {
+        "uk": "Резолюції та доручення",
+        "en": "Resolutions and assignments",
+        "context": "help"
+    },
+    {
+        "uk": "Як дати доручення за документом, відзвітувати про нього та прийняти звіт.",
+        "en": "How to give an assignment on a document, report on it and accept the report.",
+        "context": "help"
+    },
+    {
+        "uk": "Контроль виконання",
+        "en": "Execution control",
+        "context": "help"
+    },
+    {
+        "uk": "Де побачити, що виконано вчасно, а що прострочено, і за ким.",
+        "en": "Where to see what was done in time, what is overdue and who is responsible.",
+        "context": "help"
+    },
+    {
+        "uk": "Доручення до виконання",
+        "en": "Assignments to do"
+    },
+    {
+        "uk": "Вам дали доручення",
+        "en": "You were given an assignment"
+    },
+    {
+        "uk": "За Вашим дорученням є звіт",
+        "en": "Your assignment has a report"
+    },
+    {
+        "uk": "Ваш звіт за дорученням повернуто",
+        "en": "Your report on an assignment was returned"
+    },
+    {
+        "uk": "Ваше доручення прострочено",
+        "en": "Your assignment is overdue"
+    },
+    {
+        "uk": "Виконавці прострочили Ваше доручення",
+        "en": "The assignees are late with your assignment"
+    },
+    {
+        "uk": "Виконайте доручення до {day}",
+        "en": "Complete the assignment by {day}"
+    },
+    {
+        "uk": "Наближається строк Вашого доручення",
+        "en": "Your assignment is due soon"
+    },
+    {
+        "uk": "Новий строк доручення: до {day}",
+        "en": "New due date of an assignment: {day}"
+    },
+    {
+        "uk": "Доручення",
+        "en": "Assignment",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Документ до звіту",
+        "en": "Document of a report",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Виконавець доручення",
+        "en": "Assignee of an assignment",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Зміна строку доручення",
+        "en": "Change of an assignment's due date",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Час доручення",
+        "en": "Time of the assignment",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Причина скасування",
+        "en": "Reason for the cancellation",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто закрив",
+        "en": "Closed by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто вирішив",
+        "en": "Decided by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Строк виконання",
+        "en": "Due date",
+        "context": "audit-field"
+    },
+    {
+        "uk": "День виконання",
+        "en": "Day of execution",
+        "context": "audit-field"
+    },
+    {
+        "uk": "На контролі",
+        "en": "Under control",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Роль у дорученні",
+        "en": "Role in the assignment",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час звіту",
+        "en": "Time of the report",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто відзвітував",
+        "en": "Reported by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Звіт про виконання",
+        "en": "Report",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Доручення",
+        "en": "Assignment",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Причина повернення",
+        "en": "Reason for the return",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Версія",
+        "en": "Version",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Відповідальний(а)",
+        "en": "Responsible",
+        "context": "resolution-part"
+    },
+    {
+        "uk": "Співвиконавець(ця)",
+        "en": "Co-executor",
+        "context": "resolution-part"
+    },
+    {
+        "uk": "До відома",
+        "en": "For information",
+        "context": "resolution-part"
+    },
+    {
+        "uk": "Виконує",
+        "en": "In progress",
+        "context": "resolution-part-state"
+    },
+    {
+        "uk": "Відзвітовано",
+        "en": "Reported",
+        "context": "resolution-part-state"
+    },
+    {
+        "uk": "Звіт прийнято",
+        "en": "Report accepted",
+        "context": "resolution-part-state"
+    },
+    {
+        "uk": "Звіт повернуто",
+        "en": "Report returned",
+        "context": "resolution-part-state"
+    },
+    {
+        "uk": "Доручення створено",
+        "en": "Assignment created",
+        "context": "audit"
+    },
+    {
+        "uk": "Доручення передано далі",
+        "en": "Assignment delegated",
+        "context": "audit"
+    },
+    {
+        "uk": "Про виконання доручення відзвітовано",
+        "en": "Assignment reported on",
+        "context": "audit"
+    },
+    {
+        "uk": "Звіт за дорученням прийнято",
+        "en": "Report on an assignment accepted",
+        "context": "audit"
+    },
+    {
+        "uk": "Звіт за дорученням повернуто",
+        "en": "Report on an assignment returned",
+        "context": "audit"
+    },
+    {
+        "uk": "Доручення скасовано",
+        "en": "Assignment cancelled",
+        "context": "audit"
+    },
+    {
+        "uk": "Строк доручення змінено",
+        "en": "Due date of an assignment changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Контроль доручення змінено",
+        "en": "Control of an assignment changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Виконавців доручення змінено",
+        "en": "Assignees of an assignment changed",
+        "context": "audit"
+    },
+    {
+        "uk": "Список доручень експортовано",
+        "en": "List of assignments exported",
+        "context": "audit"
+    }
+]

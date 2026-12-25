@@ -15,6 +15,11 @@ export function Content() {
                     <td>The “Waiting for me” tab of the document registry.</td>
                 </tr>
                 <tr>
+                    <th scope="row">Assignments to do</th>
+                    <td>Assignments that wait for your report.</td>
+                    <td>The “My assignments” tab with the state “Waiting for a report”.</td>
+                </tr>
+                <tr>
                     <th scope="row">My drafts</th>
                     <td>Documents you created that haven't been sent along a route yet.</td>
                     <td>The “Created by me” tab with the “Draft” status.</td>

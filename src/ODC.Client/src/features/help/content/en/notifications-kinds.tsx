@@ -65,6 +65,31 @@ export function Content() {
                     <td>To the document</td>
                 </tr>
                 <tr>
+                    <th scope="row">You were given an assignment</th>
+                    <td>The assignee and, while they are absent, their substitute</td>
+                    <td>To the assignment</td>
+                </tr>
+                <tr>
+                    <th scope="row">Your assignment has a report</th>
+                    <td>The author of the assignment</td>
+                    <td>To the assignment</td>
+                </tr>
+                <tr>
+                    <th scope="row">Your report on an assignment was returned</th>
+                    <td>The person whose report was returned. The reason is in the assignment itself.</td>
+                    <td>To the assignment</td>
+                </tr>
+                <tr>
+                    <th scope="row">The assignment is done</th>
+                    <td>The other people of the assignment, once the responsible person's report is accepted</td>
+                    <td>To the assignment</td>
+                </tr>
+                <tr>
+                    <th scope="row">Due date of an assignment: near, passed or changed</th>
+                    <td>The assignee whose report is awaited. The author is told too when an assignment under control is overdue.</td>
+                    <td>To the assignment</td>
+                </tr>
+                <tr>
                     <th scope="row">New comment on a document</th>
                     <td>The document's author and the people on the route, except the writer</td>
                     <td>To the comment</td>

@@ -190,6 +190,17 @@ describe("DocumentsPage", () => {
         await waitFor(() => expect(lastQuery(calls)).toMatchObject({ SortBy: "due", Descending: "false" }));
     });
 
+    it("leaves the documents with the user's own open resolutions", async () => {
+        const calls = mockList();
+        const { user } = renderList({ url: "/documents?scope=Accessible" });
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+
+        await user.click(screen.getByRole("button", { name: "З моїми дорученнями" }));
+
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Scope: "Accessible", WithMyResolutions: "true" }));
+        expect(screen.getByRole("button", { name: "З моїми дорученнями" })).toHaveAttribute("aria-pressed", "true");
+    });
+
     it("does not offer the overdue filter in the archive", async () => {
         mockList([makeItem()]);
         renderList({ url: "/documents?scope=Archive&overdue=true" });
