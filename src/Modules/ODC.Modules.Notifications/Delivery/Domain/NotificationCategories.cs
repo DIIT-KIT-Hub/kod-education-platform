@@ -36,6 +36,14 @@ internal static class NotificationCategories
         [NotificationKind.DocumentStepUnfilled] = NotificationCategory.DocumentsAction,
         [NotificationKind.DocumentToAcquaint] = NotificationCategory.DocumentsAction,
         [NotificationKind.AcquaintanceOverdue] = NotificationCategory.DocumentsAction,
+        [NotificationKind.ResolutionAssigned] = NotificationCategory.DocumentsAction,
+        [NotificationKind.ResolutionReported] = NotificationCategory.DocumentsAction,
+        [NotificationKind.ResolutionReturned] = NotificationCategory.DocumentsAction,
+        [NotificationKind.ResolutionDone] = NotificationCategory.DocumentsProgress,
+        [NotificationKind.ResolutionDueSoon] = NotificationCategory.DocumentsAction,
+        [NotificationKind.ResolutionOverdue] = NotificationCategory.DocumentsAction,
+        [NotificationKind.ResolutionOverdueForAuthor] = NotificationCategory.DocumentsProgress,
+        [NotificationKind.ResolutionDueMoved] = NotificationCategory.DocumentsAction,
     };
 
     /// <summary>

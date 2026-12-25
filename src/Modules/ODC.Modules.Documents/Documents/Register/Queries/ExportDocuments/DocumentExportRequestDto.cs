@@ -28,6 +28,7 @@ namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 /// <param name="ShowAnnexes">Whether annexes have rows of their own.</param>
 /// <param name="Content">Whether the search looks into the texts of the files too.</param>
 /// <param name="Origin">The origin filter.</param>
+/// <param name="WithMyResolutions">Whether to take only the documents with a resolution that waits for the user's report.</param>
 public sealed record DocumentExportRequestDto(
     [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
     DocumentScope? Scope = null,
@@ -47,7 +48,8 @@ public sealed record DocumentExportRequestDto(
     Guid? CounterpartyId = null,
     bool? ShowAnnexes = null,
     bool? Content = null,
-    DocumentOrigin? Origin = null)
+    DocumentOrigin? Origin = null,
+    bool? WithMyResolutions = null)
 {
     /// <summary>
     /// The filters and the sorting as the register takes them.
@@ -73,5 +75,6 @@ public sealed record DocumentExportRequestDto(
         ShowAnnexes = ShowAnnexes,
         Content = Content,
         Origin = Origin,
+        WithMyResolutions = WithMyResolutions,
     };
 }

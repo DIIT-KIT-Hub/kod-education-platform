@@ -1,0 +1,164 @@
+using ODC.Modules.Documents.Resolutions.Domain;
+using ODC.SharedKernel.Domain;
+
+namespace ODC.Modules.Documents.UnitTests.Resolutions;
+
+/// <summary>
+/// The rules of one resolution: its people, its days, its reports and its end.
+/// </summary>
+public sealed class ResolutionTests
+{
+    /// <summary>
+    /// The author of the resolutions.
+    /// </summary>
+    private static readonly Guid Author = Guid.NewGuid();
+
+    /// <summary>
+    /// The responsible person.
+    /// </summary>
+    private static readonly Guid Leader = Guid.NewGuid();
+
+    /// <summary>
+    /// The person who helps.
+    /// </summary>
+    private static readonly Guid Helper = Guid.NewGuid();
+
+    /// <summary>
+    /// The current moment (13:00 in Kyiv).
+    /// </summary>
+    private static readonly DateTimeOffset Now = new(2026, 10, 21, 10, 0, 0, TimeSpan.Zero);
+
+    /// <summary>
+    /// Today in Kyiv time.
+    /// </summary>
+    private static readonly DateOnly Today = new(2026, 10, 21);
+
+    [Fact]
+    public void Exactly_one_person_is_responsible_and_nobody_is_there_twice()
+    {
+        Assert.Throws<DomainException>(() => Write(null, new ResolutionPerson(Helper, ResolutionPart.CoExecutor)));
+        Assert.Throws<DomainException>(() => Write(null, Lead(), new ResolutionPerson(Helper, ResolutionPart.Responsible)));
+        Assert.Throws<DomainException>(() => Write(null, Lead(), new ResolutionPerson(Leader, ResolutionPart.CoExecutor)));
+        Assert.Throws<DomainException>(() => Write(null, new ResolutionPerson(Author, ResolutionPart.Responsible)));
+        var crowd = Enumerable.Range(0, Resolution.MaxAssignees).Select(static _ => new ResolutionPerson(Guid.NewGuid(), ResolutionPart.ForInformation));
+        Assert.Throws<DomainException>(() => Write(null, [Lead(), .. crowd]));
+
+        Assert.Equal(Leader, Write(null, Lead(), Help()).Responsible.UserId);
+    }
+
+    [Fact]
+    public void The_last_day_is_neither_over_nor_further_than_a_year()
+    {
+        Assert.Throws<DomainException>(() => Write(Today.AddDays(-1), Lead()));
+        Assert.Throws<DomainException>(() => Write(Today.AddDays(366), Lead()));
+        Assert.Equal(Today, Write(Today, Lead()).DueOn);
+        Assert.Null(Write(null, Lead()).DueOn);
+    }
+
+    [Fact]
+    public void A_part_handed_on_ends_no_later_than_the_resolution_above_it()
+    {
+        var above = Write(Today.AddDays(5), Lead());
+
+        Assert.Throws<DomainException>(() => HandOn(above, Today.AddDays(6)));
+        var below = HandOn(above, null);
+
+        Assert.Equal(((Guid?)above.Id, 2, above.DueOn), (below.ParentId, below.Depth, below.DueOn));
+        Assert.Throws<DomainException>(() => above.MoveDue(Today.AddDays(3), "Раніше", Author, Now, null, below.DueOn));
+        Assert.Throws<DomainException>(() => below.MoveDue(Today.AddDays(7), "Пізніше", Leader, Now, above, null));
+    }
+
+    [Fact]
+    public void Resolutions_are_handed_on_only_so_deep()
+    {
+        var current = Write(null, Lead());
+        for (var depth = 2; depth <= Resolution.MaxDepth; depth++)
+        {
+            current = HandOn(current, null);
+            Assert.Equal(depth, current.Depth);
+        }
+
+        Assert.Throws<DomainException>(() => HandOn(current, null));
+    }
+
+    [Fact]
+    public void The_accepted_report_of_the_responsible_person_ends_the_resolution()
+    {
+        var resolution = Write(Today, Lead(), Help());
+        var helper = resolution.Assignees.Single(static a => a.UserId == Helper);
+        resolution.Report(helper, "Дані зібрано", [], Helper, Now);
+        resolution.Accept(helper, Author, Now);
+        Assert.Equal(ResolutionState.Active, resolution.State);
+        Assert.Null(resolution.ExecutedOn);
+
+        resolution.Report(resolution.Responsible, "Готово", [], Leader, Now);
+        Assert.Equal(Today, resolution.ExecutedOn);
+        resolution.Return(resolution.Responsible, "Додайте копію", Author, Now);
+        Assert.Null(resolution.ExecutedOn);
+        Assert.True(resolution.Responsible.IsAwaited);
+
+        // The day of the report counts, not the day it was accepted.
+        resolution.Report(resolution.Responsible, "Копію додано", [], Leader, Now.AddDays(1));
+        Assert.Null(resolution.Responsible.ReturnReason);
+        resolution.Accept(resolution.Responsible, Author, Now.AddDays(3));
+        Assert.Equal((ResolutionState.Done, (DateOnly?)Today.AddDays(1)), (resolution.State, resolution.ExecutedOn));
+
+        Assert.Throws<DomainException>(() => resolution.Cancel(null, Author, Now));
+        Assert.Throws<DomainException>(() => resolution.SetControl(true));
+        Assert.Throws<DomainException>(() => HandOn(resolution, null));
+    }
+
+    [Fact]
+    public void Only_a_report_that_is_there_is_judged_and_only_one_that_is_asked_is_given()
+    {
+        var resolution = Write(null, Lead(), new ResolutionPerson(Helper, ResolutionPart.ForInformation));
+        var told = resolution.Assignees.Single(static a => a.UserId == Helper);
+
+        Assert.Throws<DomainException>(() => resolution.Report(told, "Знаю", [], Helper, Now));
+        Assert.Throws<DomainException>(() => resolution.Accept(resolution.Responsible, Author, Now));
+        Assert.Throws<DomainException>(() => resolution.Return(resolution.Responsible, "Причина", Author, Now));
+        resolution.Report(resolution.Responsible, "Готово", [], Leader, Now);
+        Assert.Throws<DomainException>(() => resolution.Report(resolution.Responsible, "Ще раз", [], Leader, Now));
+    }
+
+    [Fact]
+    public void People_change_while_they_have_not_reported()
+    {
+        var resolution = Write(Today, Lead(), Help());
+        var newcomer = Guid.NewGuid();
+
+        var removed = resolution.SetPeople([Lead(), new ResolutionPerson(newcomer, ResolutionPart.CoExecutor)], Author, Now, hasOpenBelow: true);
+
+        Assert.Equal([Helper], removed);
+        Assert.Equal(Today, resolution.Assignees.Single(a => a.UserId == newcomer).DueOn);
+        var other = new ResolutionPerson(newcomer, ResolutionPart.Responsible);
+        Assert.Throws<DomainException>(() => resolution.SetPeople([other], Author, Now, hasOpenBelow: true));
+
+        resolution.Report(resolution.Responsible, "Готово", [], Leader, Now);
+        Assert.Throws<DomainException>(() => resolution.SetPeople([other], Author, Now, hasOpenBelow: false));
+    }
+
+    [Fact]
+    public void Every_change_counts_and_a_change_of_nothing_does_not()
+    {
+        var resolution = Write(Today, Lead());
+        var before = resolution.Revision;
+
+        Assert.False(resolution.SetControl(false));
+        Assert.Equal(before, resolution.Revision);
+        Assert.True(resolution.SetControl(true));
+        resolution.MoveDue(Today.AddDays(1), "Чекаємо на лист", Author, Now, null, null);
+        Assert.Equal(before + 2, resolution.Revision);
+        Assert.Throws<DomainException>(() => resolution.MoveDue(Today.AddDays(1), "Той самий день", Author, Now, null, null));
+        Assert.All(resolution.Assignees, a => Assert.Equal(resolution.DueOn, a.DueOn));
+    }
+
+    private static ResolutionPerson Lead() => new(Leader, ResolutionPart.Responsible);
+
+    private static ResolutionPerson Help() => new(Helper, ResolutionPart.CoExecutor);
+
+    private static Resolution Write(DateOnly? dueOn, params ResolutionPerson[] people) => new(Guid.NewGuid(), null, Author, "Підготувати відповідь", dueOn, false, people, Now);
+
+    private static Resolution HandOn(Resolution above, DateOnly? dueOn)
+        => new(above.DocumentId, above, Leader, "Зібрати дані", dueOn, false, [new ResolutionPerson(Guid.NewGuid(), ResolutionPart.Responsible)], Now);
+}

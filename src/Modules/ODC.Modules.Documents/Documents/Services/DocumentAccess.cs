@@ -8,7 +8,8 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <summary>
 /// Whether the current user reads everything around a document or only what happened since they were put on its route
 /// (scoped). Its author and whoever sees the documents of its unit (who read drafts too) read everything; a person who
-/// sees it only because it was sent to them or a round of acquaintance named them, and every guest, begins at their admission.
+/// sees it only because it was sent to them or a round of acquaintance named them, and every guest, begins at their admission;
+/// one a resolution was given to, as they were assigned.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="currentUser">The current user.</param>
@@ -59,6 +60,11 @@ internal sealed class DocumentAccess(OrganizationDbContext db, ICurrentUser curr
         admitted ??= await visibility.AcquaintedEntries(me)
             .Where(e => e.DocumentId == main)
             .MinAsync(static e => (DateTimeOffset?)e.AddedAt, cancellationToken);
+
+        // Whoever a resolution on the document was given to reads what happened since they were assigned.
+        admitted ??= await visibility.ResolutionPartsOf(me)
+            .Where(a => a.Resolution!.DocumentId == main)
+            .MinAsync(static a => (DateTimeOffset?)a.AssignedAt, cancellationToken);
         return admitted is { } since ? new DocumentReading(document, since) : null;
     }
 }

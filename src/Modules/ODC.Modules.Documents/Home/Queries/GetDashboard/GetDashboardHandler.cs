@@ -6,6 +6,8 @@ using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Resolutions.Dtos;
+using ODC.Modules.Documents.Resolutions.Services;
 using ODC.Modules.Documents.Signing.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -51,6 +53,7 @@ internal sealed class GetDashboardHandler(
                     // A document with annexes counts once, as it is one task.
                     var visible = await services.GetRequiredService<DocumentVisibility>().FilterVisibleAsync(db.Documents.AsNoTracking().Where(static d => d.PackageId == null), cancellationToken);
                     var mine = visible.Where(d => d.AuthorId == me);
+                    var resolutions = await services.GetRequiredService<ResolutionRegister>().FindAsync(ResolutionListScope.Assigned, ResolutionListState.ToDo, null, cancellationToken);
                     return new DashboardFigures(
                         page.IsSuccess ? page.Value.Items : [],
                         page.IsSuccess ? page.Value.TotalCount : 0,
@@ -58,7 +61,8 @@ internal sealed class GetDashboardHandler(
                         await mine.CountAsync(static d => d.Status == DocumentStatus.InSigning, cancellationToken),
                         await visible
                             .CountAsync(d => d.Signers.Any(s => (s.ActedById ?? s.UserId) == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart), cancellationToken),
-                        await db.SignedFiles.AsNoTracking().CountAsync(f => f.OwnerId == me && f.CreatedAt >= monthStart && f.Check != null, cancellationToken));
+                        await db.SignedFiles.AsNoTracking().CountAsync(f => f.OwnerId == me && f.CreatedAt >= monthStart && f.Check != null, cancellationToken),
+                        await resolutions.CountAsync(cancellationToken));
                 },
                 cancellationToken);
 
@@ -74,7 +78,8 @@ internal sealed class GetDashboardHandler(
                 p.Value.Drafts,
                 p.Value.InSigning,
                 p.Value.SignedThisMonth,
-                p.Value.FilesSignedThisMonth)));
+                p.Value.FilesSignedThisMonth,
+                p.Value.ResolutionsToDo)));
         }
 
         var latestNews = await news.HandleAsync(new ListNewsQuery { PageSize = 3 }, cancellationToken);
@@ -85,6 +90,7 @@ internal sealed class GetDashboardHandler(
             organizations.Sum(static o => o.MyInSigning),
             organizations.Sum(static o => o.SignedThisMonth),
             organizations.Sum(static o => o.FilesSignedThisMonth),
+            organizations.Sum(static o => o.ResolutionsToDo),
             awaiting,
             latestNews.IsSuccess ? latestNews.Value.Items : [],
             organizations);

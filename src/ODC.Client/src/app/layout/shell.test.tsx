@@ -31,6 +31,7 @@ describe("navigationFor", () => {
         expect(menuOf(Permissions.documentsView, Permissions.chatsUse, Permissions.structureView)).toEqual([
             "/",
             "/documents",
+            "/documents/resolutions",
             "/chats",
             "/news",
             "/requests",
@@ -54,6 +55,15 @@ describe("navigationFor", () => {
     it("adds the overview of the documents for whoever manages them", () => {
         expect(menuOf(Permissions.documentsView)).not.toContain("/documents/overview");
         expect(menuOf(Permissions.documentsView, Permissions.documentsManage)).toContain("/documents/overview");
+    });
+
+    it("shows the resolutions to whoever sees documents", () => {
+        expect(menuOf(Permissions.documentsView)).toContain("/documents/resolutions");
+        expect(menuOf(Permissions.documentsView)).not.toContain("/documents/control");
+    });
+
+    it.each([Permissions.documentsControl, Permissions.documentsManage])("adds the control of the execution with %s", (permission) => {
+        expect(menuOf(permission)).toContain("/documents/control");
     });
 
     it.each([Permissions.documentsCreate, Permissions.counterpartiesManage])("adds the counterparties with %s", (permission) => {

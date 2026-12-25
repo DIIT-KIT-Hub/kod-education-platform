@@ -1,0 +1,143 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Deadlines.Domain;
+using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Resolutions.Domain;
+using ODC.Modules.Documents.Resolutions.Dtos;
+using ODC.Modules.Documents.Resolutions.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Identity;
+using ODC.Platform.Shared.Text;
+using ODC.SharedKernel.Access;
+
+namespace ODC.Modules.Documents.Resolutions.Services;
+
+/// <summary>
+/// Finds resolutions for the lists, the control board and the export alike (scoped). Whatever is asked for, only those on
+/// documents the user sees are found, and a guest finds none.
+/// </summary>
+/// <param name="db">The organization's database.</param>
+/// <param name="currentUser">The current user.</param>
+/// <param name="visibility">Which documents the user sees.</param>
+/// <param name="accessScope">Where the user's positions grant a permission.</param>
+/// <param name="timeProvider">The clock.</param>
+internal sealed class ResolutionRegister(OrganizationDbContext db, ICurrentUser currentUser, DocumentVisibility visibility, IAccessScope accessScope, TimeProvider timeProvider)
+{
+    /// <summary>
+    /// How many days ahead a last day counts as coming soon.
+    /// </summary>
+    public const int SoonDays = 3;
+
+    /// <summary>
+    /// Finds the resolutions of a list, sorted.
+    /// </summary>
+    /// <param name="scope">Whose.</param>
+    /// <param name="state">In which state (<see langword="null"/> for every one).</param>
+    /// <param name="search">A part of the text, or of the document's number or title.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The resolutions.</returns>
+    public async Task<IQueryable<Resolution>> FindAsync(ResolutionListScope scope, ResolutionListState? state, string? search, CancellationToken cancellationToken)
+    {
+        if (currentUser.Id is not { } me || visibility.IsGuest)
+        {
+            return db.Resolutions.AsNoTracking().Where(static _ => false);
+        }
+
+        var today = DeadlineRules.DayOf(timeProvider.GetUtcNow());
+        var resolutions = scope switch
+        {
+            ResolutionListScope.Assigned => AssignedIn(db.Resolutions.AsNoTracking(), me, state, today),
+            ResolutionListScope.Issued => InState(db.Resolutions.AsNoTracking().Where(r => r.AuthorId == me), state, today),
+            _ => InState(await FindControlledAsync(cancellationToken), state, today),
+        };
+        var documents = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking(), cancellationToken);
+        resolutions = resolutions.Where(r => documents.Any(d => d.Id == r.DocumentId));
+        if (search is not null)
+        {
+            var pattern = SearchPattern.Containing(search);
+            var withheld = await visibility.GetWithheldAsync(cancellationToken);
+            var all = db.Documents;
+            resolutions = resolutions.Where(r => EF.Functions.ILike(r.Text, pattern, SearchPattern.Escape)
+                || all.Any(d => d.Id == r.DocumentId
+                    && (EF.Functions.ILike(d.RegistrationNumber, pattern, SearchPattern.Escape)
+                        || EF.Functions.ILike(withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title, pattern, SearchPattern.Escape))));
+        }
+
+        // What still waits begins with the closest day; what is over, or everything at once, with the newest.
+        return state is null or ResolutionListState.Done
+            ? resolutions.OrderByDescending(static r => r.CreatedAt).ThenBy(static r => r.Id)
+            : resolutions.OrderBy(static r => r.DueOn == null).ThenBy(static r => r.DueOn).ThenBy(static r => r.Id);
+    }
+
+    /// <summary>
+    /// Narrows resolutions to a state as their author and the control see it.
+    /// </summary>
+    /// <param name="resolutions">The resolutions.</param>
+    /// <param name="state">The state.</param>
+    /// <param name="today">Today, in Kyiv time.</param>
+    /// <returns>The resolutions.</returns>
+    private static IQueryable<Resolution> InState(IQueryable<Resolution> resolutions, ResolutionListState? state, DateOnly today)
+    {
+        var soon = today.AddDays(SoonDays);
+        return state switch
+        {
+            ResolutionListState.ToDo => resolutions.Where(static r => r.State == ResolutionState.Active && r.ExecutedOn == null),
+            ResolutionListState.Overdue => resolutions.Where(r => r.State == ResolutionState.Active && r.ExecutedOn == null && r.DueOn < today),
+            ResolutionListState.Soon => resolutions.Where(r => r.State == ResolutionState.Active && r.ExecutedOn == null && r.DueOn >= today && r.DueOn <= soon),
+            ResolutionListState.Reported => resolutions.Where(static r => r.State == ResolutionState.Active && r.Assignees.Any(a => a.State == ResolutionPartState.Reported)),
+            ResolutionListState.Done => resolutions.Where(static r => r.State == ResolutionState.Done),
+            _ => resolutions,
+        };
+    }
+
+    /// <summary>
+    /// Finds the resolutions under control in the units where a position of the user grants <c>documents.control</c> or
+    /// <c>documents.manage</c>, those called off aside.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The resolutions, on documents the user may not see.</returns>
+    private async Task<IQueryable<Resolution>> FindControlledAsync(CancellationToken cancellationToken)
+    {
+        var controlled = db.Resolutions.AsNoTracking().Where(static r => r.IsControlled && r.State != ResolutionState.Cancelled);
+        var control = await accessScope.GetAdministrationScopeAsync(Permissions.Documents.Control, cancellationToken);
+        var manage = await accessScope.GetAdministrationScopeAsync(Permissions.Documents.Manage, cancellationToken);
+        if (control.Units is not { } first || manage.Units is not { } second)
+        {
+            return controlled;
+        }
+
+        var units = first.Union(second).ToList();
+        var documents = db.Documents;
+        return controlled.Where(r => documents.Any(d => d.Id == r.DocumentId && units.Contains(d.OrganizationUnitId)));
+    }
+
+    /// <summary>
+    /// Narrows resolutions to those in which something is, or was, asked of the user.
+    /// </summary>
+    /// <param name="resolutions">The resolutions.</param>
+    /// <param name="me">The user.</param>
+    /// <param name="state">The state of their part.</param>
+    /// <param name="today">Today, in Kyiv time.</param>
+    /// <returns>The resolutions.</returns>
+    private IQueryable<Resolution> AssignedIn(IQueryable<Resolution> resolutions, Guid me, ResolutionListState? state, DateOnly today)
+    {
+        var parts = ResolutionParts.Of(db, me, today);
+        if (state is ResolutionListState.ToDo or ResolutionListState.Overdue or ResolutionListState.Soon)
+        {
+            parts = ResolutionParts.AwaitedFrom(db, me, today);
+        }
+
+        var soon = today.AddDays(SoonDays);
+        parts = state switch
+        {
+            ResolutionListState.Overdue => parts.Where(a => a.DueOn < today),
+            ResolutionListState.Soon => parts.Where(a => a.DueOn >= today && a.DueOn <= soon),
+            ResolutionListState.Reported => parts.Where(static a => a.State == ResolutionPartState.Reported && a.Resolution!.State == ResolutionState.Active),
+            ResolutionListState.Done => parts.Where(static a => a.Resolution!.State == ResolutionState.Done),
+            _ => parts,
+        };
+        var found = parts.Select(static a => a.ResolutionId);
+        return resolutions.Where(r => found.Contains(r.Id));
+    }
+}

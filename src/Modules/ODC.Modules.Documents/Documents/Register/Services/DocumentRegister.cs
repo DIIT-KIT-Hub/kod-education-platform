@@ -1,12 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Acquaintance.Domain;
 using ODC.Modules.Documents.Counterparties.Persistence;
+using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Search.Services;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Resolutions.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Identity;
@@ -139,6 +141,13 @@ internal sealed class DocumentRegister(
             documents = documents.Where(d => d.Status == DocumentStatus.InSigning
                 && (d.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt < now)
                     || all.Any(a => a.PackageId == d.Id && a.Signers.Any(s => s.Status == SignerStatus.Pending && s.DueAt < now))));
+        }
+
+        if (request.WithMyResolutions == true)
+        {
+            // Nothing is asked of a guest by a resolution.
+            var resolved = ResolutionParts.AwaitedFrom(db, me, DeadlineRules.DayOf(timeProvider.GetUtcNow())).Select(static a => a.Resolution!.DocumentId);
+            documents = visibility.IsGuest ? documents.Where(static _ => false) : documents.Where(d => resolved.Contains(d.Id));
         }
 
         if (request.Search is { } search)

@@ -4,6 +4,8 @@ using ODC.Modules.Documents.Acquaintance.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Resolutions.Domain;
+using ODC.Modules.Documents.Resolutions.Services;
 using ODC.Modules.Documents.Substitution.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -18,7 +20,9 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// them for signing (<see cref="SentRoutes"/>: never a draft that only names them, audit finding OBJ-09), and every
 /// document with <c>documents.view.all</c>, else those of the organizations where a position of theirs grants
 /// <c>documents.view.organization</c> and of the units where one grants <c>documents.view.unit</c> (the platform's
-/// <see cref="IAccessScope"/>; audit finding TEN-07). A guest — a person of
+/// <see cref="IAccessScope"/>; audit finding TEN-07). Whoever a resolution on a document is given to sees it, once it was
+/// sent, for as long as the resolution names them and is not called off (<see cref="ResolutionPartsOf"/>), as its participants
+/// do. A guest — a person of
 /// another organization, or one who left this one — sees only the documents a member sent them for signing, and of a
 /// former member only since they left (<see cref="DocumentSigner.AdmittedAt"/> after <c>Member.LeftAt</c>): never what
 /// they authored or signed while they worked there (review R2-T01). Whoever sees a document only as a participant of its route sees what
@@ -114,15 +118,32 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
 
         // A round of acquaintance opens its document to the people it asks, with the annexes read together with it.
         var acquainted = AcquaintedEntries(userId).Select(static e => e.DocumentId);
+
+        // A resolution stands on the main document and opens its annexes with it, those that were sent.
+        var resolved = ResolutionPartsOf(userId).Select(static a => a.Resolution!.DocumentId);
         if (scope.Count > 0)
         {
             var units = scope.ToList();
             return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id) || units.Contains(d.OrganizationUnitId)
-                || acquainted.Contains(d.Id) || (d.PackageId != null && acquainted.Contains(d.PackageId.Value)));
+                || acquainted.Contains(d.Id) || (d.PackageId != null && acquainted.Contains(d.PackageId.Value))
+                || (d.SubmittedAt != null && resolved.Contains(d.PackageId ?? d.Id)));
         }
 
         return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id)
-            || acquainted.Contains(d.Id) || (d.PackageId != null && acquainted.Contains(d.PackageId.Value)));
+            || acquainted.Contains(d.Id) || (d.PackageId != null && acquainted.Contains(d.PackageId.Value))
+            || (d.SubmittedAt != null && resolved.Contains(d.PackageId ?? d.Id)));
+    }
+
+    /// <summary>
+    /// The parts of the current user in resolutions that open their documents to them (<see cref="ResolutionParts.Of"/>);
+    /// none for a guest.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <returns>The parts.</returns>
+    public IQueryable<ResolutionAssignee> ResolutionPartsOf(Guid userId)
+    {
+        var parts = ResolutionParts.Of(db, userId, DeadlineRules.DayOf(timeProvider.GetUtcNow()));
+        return IsGuest ? parts.Where(static _ => false) : parts;
     }
 
     /// <summary>

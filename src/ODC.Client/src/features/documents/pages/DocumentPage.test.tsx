@@ -63,6 +63,7 @@ vi.mock("@/shared/pdf/pdfDocument", async (original) => ({
 vi.mock("@/features/documents/components/DocumentComments", () => ({ DocumentComments: () => null }));
 vi.mock("@/features/documents/components/DocumentHistory", () => ({ DocumentHistory: () => null }));
 vi.mock("@/features/documents/components/DocumentLinks", () => ({ DocumentLinks: () => null }));
+vi.mock("@/features/documents/components/DocumentResolutions", () => ({ DocumentResolutions: () => null }));
 vi.mock("@/features/documents/components/DocumentViews", () => ({ DocumentViews: () => null }));
 
 beforeEach(() => {

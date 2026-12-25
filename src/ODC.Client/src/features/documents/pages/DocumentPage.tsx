@@ -64,6 +64,7 @@ import { DocumentCounterparties } from "@/features/documents/components/Document
 import { DocumentHistory } from "@/features/documents/components/DocumentHistory";
 import { DocumentLinks } from "@/features/documents/components/DocumentLinks";
 import { DocumentOwnDetails } from "@/features/documents/components/DocumentOwnDetails";
+import { DocumentResolutions } from "@/features/documents/components/DocumentResolutions";
 import { DocumentViews } from "@/features/documents/components/DocumentViews";
 import { ImportNote, ImportSignaturesCard } from "@/features/documents/components/ImportNote";
 import { SeveralSigningDialog } from "@/features/documents/components/SeveralSigningDialog";
@@ -641,6 +642,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                 )}
 
                 <div className={[styles.cardWide, layout.stackLg].join(" ")}>
+                    {!main && <DocumentResolutions documentId={document.id} />}
                     <DocumentLinks documentId={document.id} />
                     <DocumentComments documentId={document.id} />
                     <DocumentHistory documentId={document.id} />

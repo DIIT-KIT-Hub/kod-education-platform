@@ -72,4 +72,28 @@ public enum NotificationKind
 
     /// <summary>The user has not acknowledged a document of a round of acquaintance in time.</summary>
     AcquaintanceOverdue = 21,
+
+    /// <summary>A resolution on a document was given to the user.</summary>
+    ResolutionAssigned = 22,
+
+    /// <summary>A resolution of the user has a report to accept.</summary>
+    ResolutionReported = 23,
+
+    /// <summary>A report of the user was returned.</summary>
+    ResolutionReturned = 24,
+
+    /// <summary>A resolution the user worked on is done.</summary>
+    ResolutionDone = 25,
+
+    /// <summary>The last day of a resolution that waits for the user comes soon or is today.</summary>
+    ResolutionDueSoon = 26,
+
+    /// <summary>The last day of a resolution that waits for the user has passed.</summary>
+    ResolutionOverdue = 27,
+
+    /// <summary>A resolution of the user that is under control is overdue.</summary>
+    ResolutionOverdueForAuthor = 28,
+
+    /// <summary>The last day of a resolution that waits for the user was moved.</summary>
+    ResolutionDueMoved = 29,
 }

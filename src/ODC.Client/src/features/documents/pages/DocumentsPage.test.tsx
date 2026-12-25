@@ -66,6 +66,7 @@ function awaiting(organizationCode: string, awaitingMyDecision: number): Schemas
         myInSigning: 0,
         signedThisMonth: 0,
         filesSignedThisMonth: 0,
+        resolutionsToDo: 0,
     };
 }
 
@@ -88,6 +89,7 @@ function renderList(
         myInSigning: 0,
         signedThisMonth: 0,
         filesSignedThisMonth: 0,
+        resolutionsToDo: 0,
         awaiting: [],
         latestNews: [],
         organizations: options.organizations ?? [awaiting("ORG", 1)],
@@ -187,6 +189,17 @@ describe("DocumentsPage", () => {
         await user.click(within(screen.getByRole("columnheader", { name: "Строк" })).getByRole("link"));
 
         await waitFor(() => expect(lastQuery(calls)).toMatchObject({ SortBy: "due", Descending: "false" }));
+    });
+
+    it("leaves the documents with the user's own open resolutions", async () => {
+        const calls = mockList();
+        const { user } = renderList({ url: "/documents?scope=Accessible" });
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+
+        await user.click(screen.getByRole("button", { name: "З моїми дорученнями" }));
+
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Scope: "Accessible", WithMyResolutions: "true" }));
+        expect(screen.getByRole("button", { name: "З моїми дорученнями" })).toHaveAttribute("aria-pressed", "true");
     });
 
     it("does not offer the overdue filter in the archive", async () => {

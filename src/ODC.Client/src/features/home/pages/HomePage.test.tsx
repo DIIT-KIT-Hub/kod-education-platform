@@ -17,6 +17,7 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
         myInSigning: 3,
         signedThisMonth: 12,
         filesSignedThisMonth: 4,
+        resolutionsToDo: 3,
         awaiting: [
             {
                 organizationId: "00000000-0000-7000-8000-0000000000f1",
@@ -64,7 +65,16 @@ function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): S
                 viewCount: 0,
             },
         ],
-        organizations: [makeFigures({ awaitingMyDecision: 2, myDrafts: 1, myInSigning: 3, signedThisMonth: 12, filesSignedThisMonth: 4 })],
+        organizations: [
+            makeFigures({
+                awaitingMyDecision: 2,
+                myDrafts: 1,
+                myInSigning: 3,
+                signedThisMonth: 12,
+                filesSignedThisMonth: 4,
+                resolutionsToDo: 3,
+            }),
+        ],
         ...overrides,
     };
 }
@@ -83,6 +93,7 @@ function makeFigures(overrides: Partial<Schemas["DashboardOrganizationDto"]> = {
         myInSigning: 0,
         signedThisMonth: 0,
         filesSignedThisMonth: 0,
+        resolutionsToDo: 0,
         ...overrides,
     };
 }
@@ -110,6 +121,7 @@ describe("HomePage", () => {
         expect(screen.getByRole("heading", { level: 1, name: /, Тарасе!$/ })).toBeInTheDocument();
         const stats = await screen.findByRole("region", { name: "Показники" });
         expect(within(stats).getByRole("link", { name: /2\s*Очікують на мене/ })).toHaveAttribute("href", "/documents");
+        expect(within(stats).getByRole("link", { name: /3\s*Доручення до виконання/ })).toHaveAttribute("href", "/documents/resolutions");
         expect(within(stats).getByText("12")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: /Наказ про відпустки/ })).toHaveAttribute("href", "/documents/doc-1");
         expect(screen.getByText(/№ 2026\/0007 · Наказ · Коваленко Марія/)).toBeInTheDocument();

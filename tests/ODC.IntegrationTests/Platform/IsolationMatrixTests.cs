@@ -51,6 +51,14 @@ using ODC.Modules.Documents.Documents.Reassignment.Commands.ReassignDocuments;
 using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
+using ODC.Modules.Documents.Resolutions.Commands.CancelResolution;
+using ODC.Modules.Documents.Resolutions.Commands.ChangeAssignees;
+using ODC.Modules.Documents.Resolutions.Commands.ChangeControl;
+using ODC.Modules.Documents.Resolutions.Commands.MoveResolutionDue;
+using ODC.Modules.Documents.Resolutions.Commands.ReportResolution;
+using ODC.Modules.Documents.Resolutions.Commands.ReturnReport;
+using ODC.Modules.Documents.Resolutions.Domain;
+using ODC.Modules.Documents.Resolutions.Dtos;
 using ODC.Modules.Documents.SavedRoutes.Dtos;
 using ODC.Modules.Documents.SignerGroups.Dtos;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
@@ -958,6 +966,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("document-types", "id") => fund.DocumentTypeId.ToString(),
             ("counterparties", "id") => fund.CounterpartyId.ToString(),
             ("document-templates", "id") => fund.TemplateId.ToString(),
+            ("resolutions", "id") => fund.ResolutionId.ToString(),
+            ("resolutions", "userId") => fund.EmployeeId.ToString(),
             ("saved-routes", "id") => fund.SavedRouteId.ToString(),
             ("signer-groups", "id") => fund.SignerGroupId.ToString(),
             ("members", "memberId") => fund.EmployeeId.ToString(),
@@ -1023,6 +1033,15 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/documents/{id}/comments") => Json(new DocumentCommentRequestDto(Taken)),
             ("PUT", "/api/v1/documents/{id}/comments/{commentId}") => Json(new DocumentCommentRequestDto(Taken)),
             ("PUT", "/api/v1/documents/{id}/deadline") => Json(new DeadlineRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7), Taken, DateTimeOffset.UnixEpoch, 1)),
+            ("POST", "/api/v1/documents/{id}/resolutions") => Json(new ResolutionRequestDto(Taken, null, false, [LedBy(fund.EmployeeId)])),
+            ("POST", "/api/v1/resolutions/{id}/delegations") => Json(new ResolutionRequestDto(Taken, null, false, [LedBy(fund.EmployeeId)])),
+            ("POST", "/api/v1/resolutions/{id}/reports") => Json(new ResolutionReportRequestDto(fund.EmployeeId, Taken, null, 1)),
+            ("POST", "/api/v1/resolutions/{id}/reports/{userId}/acceptance") => Json(new ResolutionRevisionDto(1)),
+            ("POST", "/api/v1/resolutions/{id}/reports/{userId}/return") => Json(new ReportReturnRequestDto(Taken, 1)),
+            ("POST", "/api/v1/resolutions/{id}/cancellation") => Json(new ResolutionCancelRequestDto(Taken, 1)),
+            ("PUT", "/api/v1/resolutions/{id}/due") => Json(new ResolutionDueRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7), Taken, 1)),
+            ("PUT", "/api/v1/resolutions/{id}/control") => Json(new ResolutionControlRequestDto(false, 1)),
+            ("PUT", "/api/v1/resolutions/{id}/assignees") => Json(new ResolutionAssigneesRequestDto([LedBy(fund.EmployeeId)], 1)),
             ("POST", "/api/v1/documents/{id}/links") => Json(new DocumentLinkRequestDto(fund.DocumentId, DocumentLinkKind.Related)),
             ("POST", "/api/v1/documents/{id}/annexes") => Form([("Title", Taken)], new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
             ("PUT", "/api/v1/documents/{id}/annexes/order") => Json(new AnnexOrderRequestDto([fund.AnnexId])),
@@ -1067,6 +1086,13 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="signer">The signer.</param>
     /// <returns>The stage.</returns>
     private static RouteStageInputDto SignedBy(Guid signer) => new() { Participants = [new() { UserId = signer, Role = ParticipantRole.Sign }] };
+
+    /// <summary>
+    /// The responsible person of a resolution.
+    /// </summary>
+    /// <param name="person">The person.</param>
+    /// <returns>Their part.</returns>
+    private static ResolutionPersonDto LedBy(Guid person) => new(person, ResolutionPart.Responsible);
 
     /// <summary>
     /// A JSON body.
@@ -1168,7 +1194,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
     /// <summary>
     /// Creates the fund's work: a document of its head for its employee to sign (and with it the employee's
-    /// notification), a shared signing route, a document type of the fund's own, a counterparty, a link between two documents, a chat of the two with a message, an
+    /// notification), a resolution on it, a shared signing route, a document type of the fund's own, a counterparty, a link between two documents, a chat of the two with a message, an
     /// image of a news editor in no article yet, a request of the employee to the support, and finds a unit and the employee.
     /// </summary>
     /// <returns>The identifiers.</returns>
@@ -1179,6 +1205,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         using var admin = await app.Accounts.AdminAsync();
         var employeeId = employee.Context!.User!.Id;
         var document = await DocumentRegistry.SubmitAsync(head, SecretDocument, SecretDocument, employeeId);
+        var resolution = await head.PostAsync<CreatedIdDto>($"/api/v1/documents/{document}/resolutions", new ResolutionRequestDto(SecretDocument, null, true, [LedBy(employeeId)]));
         var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto($"Маршрут фонду {Guid.NewGuid():N}", true, null, null, null, [SignedBy(employeeId)]));
         var documentType = await head.PostAsync<CreatedIdDto>("/api/v1/document-types", new DocumentTypeRequestDto($"F{Guid.NewGuid():N}"[..12], $"Вид фонду {Guid.NewGuid():N}", null, 500, true, null, false, null, null));
         using var templated = await head.SendFormAsync(HttpMethod.Post, "/api/v1/document-templates", [("Name", $"Шаблон фонду {Guid.NewGuid():N}"), ("TypeId", documentType.Id.ToString())], new UploadedFile("file", "template.docx", TestFiles.Docx("{{title}}"), "application/octet-stream"));
@@ -1252,7 +1279,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             counterparty.Id,
             annex,
             signerGroup.Id,
-            template);
+            template,
+            resolution.Id);
     }
 
     /// <summary>
@@ -1333,6 +1361,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="AnnexId">An annex of the fund's draft.</param>
     /// <param name="SignerGroupId">A group of the fund a step of a route may be addressed to.</param>
     /// <param name="TemplateId">A template of the fund's document type.</param>
+    /// <param name="ResolutionId">A resolution of the head on the document for the employee.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1354,5 +1383,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid CounterpartyId,
         Guid AnnexId,
         Guid SignerGroupId,
-        Guid TemplateId);
+        Guid TemplateId,
+        Guid ResolutionId);
 }

@@ -79,6 +79,11 @@ public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult
     public bool? Overdue { get; init; }
 
     /// <summary>
+    /// Gets whether to list only the documents with a resolution that waits for the user's report.
+    /// </summary>
+    public bool? WithMyResolutions { get; init; }
+
+    /// <summary>
     /// Gets whether annexes have rows of their own beside their main documents (not when not given).
     /// </summary>
     public bool? ShowAnnexes { get; init; }

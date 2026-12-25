@@ -205,6 +205,20 @@ const routes: RouteObject[] = [
                                                 }),
                                             },
                                             {
+                                                path: "resolutions",
+                                                loader: requirePermission(Permissions.documentsView),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/ResolutionsPage")).ResolutionsPage,
+                                                }),
+                                            },
+                                            {
+                                                path: "control",
+                                                loader: requirePermission(Permissions.documentsControl, Permissions.documentsManage),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/documents/pages/ControlBoardPage")).ControlBoardPage,
+                                                }),
+                                            },
+                                            {
                                                 path: ":id",
                                                 loader: requirePermission(Permissions.documentsView),
                                                 lazy: async () => ({

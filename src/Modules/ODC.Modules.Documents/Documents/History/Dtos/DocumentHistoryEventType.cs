@@ -55,4 +55,31 @@ public enum DocumentHistoryEventType
 
     /// <summary>It was signed outside the cabinet and brought in.</summary>
     Imported = 16,
+
+    /// <summary>A resolution was written on it.</summary>
+    ResolutionCreated = 17,
+
+    /// <summary>A part of a resolution on it was handed on.</summary>
+    ResolutionDelegated = 18,
+
+    /// <summary>A report about a resolution on it was given.</summary>
+    ResolutionReported = 19,
+
+    /// <summary>A report about a resolution on it was accepted.</summary>
+    ResolutionAccepted = 20,
+
+    /// <summary>A report about a resolution on it was returned.</summary>
+    ResolutionReturned = 21,
+
+    /// <summary>A resolution on it was called off.</summary>
+    ResolutionCancelled = 22,
+
+    /// <summary>The last day of a resolution on it was moved.</summary>
+    ResolutionDueMoved = 23,
+
+    /// <summary>A resolution on it was taken under control or off it.</summary>
+    ResolutionControlChanged = 24,
+
+    /// <summary>The people of a resolution on it were changed.</summary>
+    ResolutionAssigneesChanged = 25,
 }

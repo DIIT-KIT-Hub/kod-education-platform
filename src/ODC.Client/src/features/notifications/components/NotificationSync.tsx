@@ -29,7 +29,7 @@ export function NotificationSync() {
         void queryClient.invalidateQueries({ queryKey: unreadCountQuery.queryKey });
         if (notification.kind.startsWith("Ticket")) {
             void queryClient.invalidateQueries({ queryKey: ["tickets"] });
-        } else if (notification.kind.startsWith("Document")) {
+        } else if (notification.kind.startsWith("Document") || notification.kind.startsWith("Resolution")) {
             void queryClient.invalidateQueries({ queryKey: ["documents"] });
             void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
         }
