@@ -28,7 +28,7 @@ internal sealed class ScimChanges(ScimSources sources, IAccountProvisioning prov
     /// <param name="ifMatch">The condition of the request, if any.</param>
     /// <param name="change">Makes the person as they should be of the person as they are.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The account.</returns>
+    /// <returns>The account as it is after the change.</returns>
     public async Task<Result<ProvisionedAccountDto>> ApplyAsync(
         Guid connectionId,
         Guid id,

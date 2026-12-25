@@ -18,7 +18,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225124627_RecordsSealsContractsAndAppeals";
+    public override string LastMigrationId => "20261225223023_EvidenceLetterheadsResolutionsAndDisagreements";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1421,7 +1421,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("destroyed_document_links", t =>
                     {
-                        t.HasCheckConstraint("ck_destroyed_document_links_kind", "\"kind\" IN ('Related', 'Replaces', 'AnnexTo', 'AnswerTo', 'SupplementTo', 'ActTo', 'Annuls')");
+                        t.HasCheckConstraint("ck_destroyed_document_links_kind", "\"kind\" IN ('Related', 'Replaces', 'AnnexTo', 'AnswerTo', 'SupplementTo', 'ActTo', 'DisagreementsTo', 'SettlementTo', 'Annuls')");
                     });
             });
 
@@ -1767,6 +1767,138 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Preservation.Domain.CaseEvidence", b =>
+            {
+                b.Property<Guid>("CaseFileId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("case_file_id");
+
+                b.Property<string>("Authority")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("authority");
+
+                b.Property<DateTimeOffset?>("AuthorityValidUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("authority_valid_until");
+
+                b.Property<string>("Digest")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("digest");
+
+                b.Property<DateTimeOffset?>("FailedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("failed_at");
+
+                b.Property<int>("FailedAttempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("failed_attempts");
+
+                b.Property<string>("Failure")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("failure");
+
+                b.Property<int>("FileCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("file_count");
+
+                b.Property<DateTimeOffset?>("FirstStampedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("first_stamped_at");
+
+                b.Property<byte[]>("Inventory")
+                    .HasColumnType("bytea")
+                    .HasColumnName("inventory");
+
+                b.Property<DateTimeOffset?>("LastStampedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_stamped_at");
+
+                b.Property<DateTimeOffset?>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at");
+
+                b.Property<byte[]>("Record")
+                    .HasColumnType("bytea")
+                    .HasColumnName("record");
+
+                b.Property<DateTimeOffset?>("RenewAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("renew_at");
+
+                b.Property<int>("RenewalCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("renewal_count");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("CaseFileId")
+                    .HasName("pk_case_evidence");
+
+                b.HasIndex("RenewAt")
+                    .HasDatabaseName("ix_case_evidence_renew_at");
+
+                b.ToTable("case_evidence", t =>
+                    {
+                        t.HasCheckConstraint("ck_case_evidence_counts", "file_count >= 0 AND renewal_count >= 0 AND failed_attempts >= 0");
+
+                        t.HasCheckConstraint("ck_case_evidence_digest", "\"digest\" IN ('Sha256', 'Sha384', 'Sha512')");
+
+                        t.HasCheckConstraint("ck_case_evidence_failure", "num_nulls(failure, failed_at, next_attempt_at) IN (0, 3)");
+
+                        t.HasCheckConstraint("ck_case_evidence_record", "num_nulls(record, inventory, digest, first_stamped_at, last_stamped_at, authority, authority_valid_until, renew_at) IN (0, 8)");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Preservation.Domain.CaseEvidenceFile", b =>
+            {
+                b.Property<Guid>("CaseFileId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("case_file_id");
+
+                b.Property<string>("StorageKey")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("storage_key");
+
+                b.Property<byte[]>("Digest")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("digest");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id")
+                    .HasComment("documents.id, no foreign key: the row goes with the case, not with the document");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Sha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character(64)")
+                    .HasColumnName("sha256")
+                    .IsFixedLength();
+
+                b.HasKey("CaseFileId", "StorageKey")
+                    .HasName("pk_case_evidence_files");
+
+                b.ToTable("case_evidence_files", t =>
+                    {
+                        t.HasCheckConstraint("ck_case_evidence_files_kind", "\"kind\" IN ('Document', 'Signature', 'Received')");
+                    });
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.Counterparty", b =>
             {
                 b.Property<Guid>("Id")
@@ -2024,6 +2156,14 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("journal_id");
 
+                b.Property<Guid?>("LetterheadId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("letterhead_id");
+
+                b.Property<string>("LetterheadRequisites")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("letterhead_requisites");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(100)
@@ -2043,6 +2183,12 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(16)")
                     .HasDefaultValue("OnCreation")
                     .HasColumnName("numbered_at");
+
+                b.Property<bool>("RequiresSignedResolutions")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("requires_signed_resolutions");
 
                 b.Property<int>("SortOrder")
                     .HasColumnType("integer")
@@ -2067,6 +2213,9 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("JournalId")
                     .HasDatabaseName("ix_document_types_journal_id");
 
+                b.HasIndex("LetterheadId")
+                    .HasDatabaseName("ix_document_types_letterhead_id");
+
                 b.HasIndex("Name")
                     .IsUnique()
                     .HasDatabaseName("ix_document_types_name");
@@ -2078,6 +2227,8 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_document_types_code_length", "char_length(\"code\") <= 32");
 
                         t.HasCheckConstraint("ck_document_types_fields", "jsonb_typeof(fields) = 'array'");
+
+                        t.HasCheckConstraint("ck_document_types_letterhead", "(letterhead_id IS NULL) = (letterhead_requisites IS NULL)");
 
                         t.HasCheckConstraint("ck_document_types_name", "btrim(name::text) <> ''");
 
@@ -2101,6 +2252,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         Name = "Наказ",
                         NumberTemplate = "{yyyy}/{n}",
                         NumberedAt = "OnCreation",
+                        RequiresSignedResolutions = false,
                         SortOrder = 10
                     },
                     new
@@ -2115,6 +2267,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         Name = "Розпорядження",
                         NumberTemplate = "{yyyy}/{n}",
                         NumberedAt = "OnCreation",
+                        RequiresSignedResolutions = false,
                         SortOrder = 20
                     },
                     new
@@ -2129,6 +2282,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         Name = "Службова записка",
                         NumberTemplate = "{yyyy}/{n}",
                         NumberedAt = "OnCreation",
+                        RequiresSignedResolutions = false,
                         SortOrder = 30
                     },
                     new
@@ -2143,6 +2297,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         Name = "Заява",
                         NumberTemplate = "{yyyy}/{n}",
                         NumberedAt = "OnCreation",
+                        RequiresSignedResolutions = false,
                         SortOrder = 40
                     },
                     new
@@ -2157,6 +2312,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         Name = "Звіт",
                         NumberTemplate = "{yyyy}/{n}",
                         NumberedAt = "OnCreation",
+                        RequiresSignedResolutions = false,
                         SortOrder = 50
                     },
                     new
@@ -2171,6 +2327,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         Name = "Протокол",
                         NumberTemplate = "{yyyy}/{n}",
                         NumberedAt = "OnCreation",
+                        RequiresSignedResolutions = false,
                         SortOrder = 60
                     },
                     new
@@ -2185,6 +2342,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         Name = "Договір",
                         NumberTemplate = "{yyyy}/{n}",
                         NumberedAt = "OnCreation",
+                        RequiresSignedResolutions = false,
                         SortOrder = 70
                     },
                     new
@@ -2199,6 +2357,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         Name = "Довідка",
                         NumberTemplate = "{yyyy}/{n}",
                         NumberedAt = "OnCreation",
+                        RequiresSignedResolutions = false,
                         SortOrder = 80
                     },
                     new
@@ -2213,6 +2372,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         Name = "Положення / інструкція",
                         NumberTemplate = "{yyyy}/{n}",
                         NumberedAt = "OnCreation",
+                        RequiresSignedResolutions = false,
                         SortOrder = 90
                     },
                     new
@@ -2227,6 +2387,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         Name = "Лист",
                         NumberTemplate = "{yyyy}/{n}",
                         NumberedAt = "OnCreation",
+                        RequiresSignedResolutions = false,
                         SortOrder = 100
                     },
                     new
@@ -2241,6 +2402,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         Name = "Акт",
                         NumberTemplate = "{yyyy}/{n}",
                         NumberedAt = "OnCreation",
+                        RequiresSignedResolutions = false,
                         SortOrder = 110
                     },
                     new
@@ -2255,6 +2417,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         Name = "Інший документ",
                         NumberTemplate = "{yyyy}/{n}",
                         NumberedAt = "OnCreation",
+                        RequiresSignedResolutions = false,
                         SortOrder = 990
                     });
             });
@@ -2429,7 +2592,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("contract_term_changes", t =>
                     {
-                        t.HasCheckConstraint("ck_contract_term_changes_field", "\"field\" IN ('Number', 'SignedOn', 'Subject', 'Amount', 'Currency', 'Vat', 'StartsOn', 'EndsOn', 'Prolongation', 'ProlongationMonths', 'NoticeDays', 'Responsible', 'Unit', 'Notes')");
+                        t.HasCheckConstraint("ck_contract_term_changes_field", "\"field\" IN ('Number', 'SignedOn', 'Subject', 'Amount', 'Currency', 'Vat', 'StartsOn', 'EndsOn', 'Prolongation', 'ProlongationMonths', 'NoticeDays', 'Responsible', 'Unit', 'Notes', 'DisagreementNote')");
                     });
             });
 
@@ -2474,6 +2637,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(3)
                     .HasColumnType("character varying(3)")
                     .HasColumnName("currency");
+
+                b.Property<string>("DisagreementNote")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("disagreement_note");
 
                 b.Property<Guid>("DocumentId")
                     .HasColumnType("uuid")
@@ -4515,7 +4683,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("document_links", t =>
                     {
-                        t.HasCheckConstraint("ck_document_links_kind", "\"kind\" IN ('Related', 'Replaces', 'AnnexTo', 'AnswerTo', 'SupplementTo', 'ActTo', 'Annuls')");
+                        t.HasCheckConstraint("ck_document_links_kind", "\"kind\" IN ('Related', 'Replaces', 'AnnexTo', 'AnswerTo', 'SupplementTo', 'ActTo', 'DisagreementsTo', 'SettlementTo', 'Annuls')");
 
                         t.HasCheckConstraint("ck_document_links_self", "from_id <> to_id");
                     });
@@ -4699,6 +4867,118 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasAnnotation("Npgsql:StorageParameter:fillfactor", 85);
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Letterheads.Domain.Letterhead", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Address")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("address");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Email")
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)")
+                    .HasColumnName("email");
+
+                b.Property<string>("FullName")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("full_name");
+
+                b.Property<string>("HigherBody")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("higher_body");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("KindName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("kind_name");
+
+                b.Property<string>("Layout")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("layout");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("citext")
+                    .HasColumnName("name");
+
+                b.Property<string>("Phone")
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)")
+                    .HasColumnName("phone");
+
+                b.Property<string>("ShortName")
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)")
+                    .HasColumnName("short_name");
+
+                b.Property<string>("Unit")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("unit");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<bool>("UsesDocumentUnit")
+                    .HasColumnType("boolean")
+                    .HasColumnName("uses_document_unit");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<string>("Website")
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)")
+                    .HasColumnName("website");
+
+                b.HasKey("Id")
+                    .HasName("pk_letterheads");
+
+                b.HasIndex("Name")
+                    .IsUnique()
+                    .HasDatabaseName("ix_letterheads_name");
+
+                b.ToTable("letterheads", t =>
+                    {
+                        t.HasCheckConstraint("ck_letterheads_kind", "\"kind\" IN ('General', 'Letter', 'Specific')");
+
+                        t.HasCheckConstraint("ck_letterheads_kind_name", "(kind = 'Specific') = (kind_name IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_letterheads_layout", "\"layout\" IN ('Centered', 'Cornered')");
+
+                        t.HasCheckConstraint("ck_letterheads_name", "btrim(name::text) <> ''");
+
+                        t.HasCheckConstraint("ck_letterheads_name_length", "char_length(\"name\") <= 150");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Packs.Domain.InstalledDocumentPack", b =>
@@ -5141,9 +5421,17 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("parent_id");
 
+                b.Property<bool>("RequiresSignature")
+                    .HasColumnType("boolean")
+                    .HasColumnName("requires_signature");
+
                 b.Property<int>("Revision")
                     .HasColumnType("integer")
                     .HasColumnName("revision");
+
+                b.Property<int?>("SignedWording")
+                    .HasColumnType("integer")
+                    .HasColumnName("signed_wording");
 
                 b.Property<string>("State")
                     .IsRequired()
@@ -5167,6 +5455,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
 
+                b.Property<int>("Wording")
+                    .HasColumnType("integer")
+                    .HasColumnName("wording");
+
                 b.HasKey("Id")
                     .HasName("pk_resolutions");
 
@@ -5184,11 +5476,15 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("resolutions", t =>
                     {
-                        t.HasCheckConstraint("ck_resolutions_closed", "(state = 'Active') = (closed_at IS NULL)");
+                        t.HasCheckConstraint("ck_resolutions_closed", "(state IN ('Active', 'Draft')) = (closed_at IS NULL)");
 
                         t.HasCheckConstraint("ck_resolutions_depth", "depth BETWEEN 1 AND 5 AND (depth = 1) = (parent_id IS NULL)");
 
-                        t.HasCheckConstraint("ck_resolutions_state", "\"state\" IN ('Active', 'Done', 'Cancelled')");
+                        t.HasCheckConstraint("ck_resolutions_draft", "state <> 'Draft' OR (requires_signature AND signed_wording IS NULL)");
+
+                        t.HasCheckConstraint("ck_resolutions_signed_wording", "signed_wording IS NULL OR signed_wording BETWEEN 0 AND wording");
+
+                        t.HasCheckConstraint("ck_resolutions_state", "\"state\" IN ('Active', 'Done', 'Cancelled', 'Draft')");
                     });
             });
 
@@ -5304,6 +5600,52 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionControlChange", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("ChangedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("changed_at");
+
+                b.Property<bool>("IsControlled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_controlled");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
+
+                b.Property<Guid>("ResolutionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("resolution_id");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_resolution_control_changes");
+
+                b.HasIndex("ChangedAt")
+                    .HasDatabaseName("ix_resolution_control_changes_changed_at")
+                    .HasFilter("NOT is_controlled");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_resolution_control_changes_user_id");
+
+                b.HasIndex("ResolutionId", "ChangedAt")
+                    .HasDatabaseName("ix_resolution_control_changes_resolution_id_changed_at");
+
+                b.ToTable("resolution_control_changes", t =>
+                    {
+                        t.HasCheckConstraint("ck_resolution_control_changes_reason", "is_controlled OR reason IS NOT NULL");
+                    });
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionDueChange", b =>
             {
                 b.Property<Guid>("Id")
@@ -5383,6 +5725,56 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_resolution_notices_kind", "\"kind\" IN ('Ahead', 'DueDay', 'Overdue')");
                     });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionSignature", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("CertificateIssuer")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("certificate_issuer");
+
+                b.Property<string>("CertificateSerialNumber")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("certificate_serial_number");
+
+                b.Property<Guid>("ResolutionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("resolution_id");
+
+                b.Property<byte[]>("Signature")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("signature");
+
+                b.Property<DateTimeOffset>("SignedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("signed_at");
+
+                b.Property<byte[]>("Statement")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("statement");
+
+                b.Property<int>("Wording")
+                    .HasColumnType("integer")
+                    .HasColumnName("wording");
+
+                b.HasKey("Id")
+                    .HasName("pk_resolution_signatures");
+
+                b.HasIndex("ResolutionId", "Wording")
+                    .IsUnique()
+                    .HasDatabaseName("ix_resolution_signatures_resolution_id_wording");
+
+                b.ToTable("resolution_signatures");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", b =>
@@ -7452,6 +7844,26 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("PlacedBy");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Preservation.Domain.CaseEvidence", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.CaseFiles.Domain.CaseFile", null)
+                    .WithOne()
+                    .HasForeignKey("ODC.Modules.Documents.CaseFiles.Preservation.Domain.CaseEvidence", "CaseFileId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_case_evidence_case_files_case_file_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Preservation.Domain.CaseEvidenceFile", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.CaseFiles.Preservation.Domain.CaseEvidence", null)
+                    .WithMany()
+                    .HasForeignKey("CaseFileId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_case_evidence_files_case_evidence_case_file_id");
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.CounterpartyContact", b =>
             {
                 b.HasOne("ODC.Modules.Documents.Counterparties.Domain.Counterparty", null)
@@ -7513,6 +7925,12 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("JournalId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_document_types_registration_journal_journal_id");
+
+                b.HasOne("ODC.Modules.Documents.Letterheads.Domain.Letterhead", null)
+                    .WithMany()
+                    .HasForeignKey("LetterheadId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_document_types_letterhead_letterhead_id");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.DocumentTypes.Domain.DocumentTypeCounter", b =>
@@ -8163,6 +8581,25 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionControlChange", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Resolutions.Domain.Resolution", null)
+                    .WithMany()
+                    .HasForeignKey("ResolutionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_resolution_control_changes_resolutions_resolution_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_resolution_control_changes_members_user_id");
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionDueChange", b =>
             {
                 b.HasOne("ODC.Modules.Documents.Resolutions.Domain.Resolution", null)
@@ -8190,6 +8627,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_resolution_notices_resolution_assignees_assignee_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionSignature", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Resolutions.Domain.Resolution", null)
+                    .WithMany()
+                    .HasForeignKey("ResolutionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_resolution_signatures_resolutions_resolution_id");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", b =>

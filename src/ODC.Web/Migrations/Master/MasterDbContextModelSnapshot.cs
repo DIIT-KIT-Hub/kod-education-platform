@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225162839_NewPermissionsOfPredefinedRoles";
+    public override string LastMigrationId => "20261225223017_DirectoryProvidersAndProvisioning";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -871,6 +871,11 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<string>("BaseDn")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("base_dn");
+
                 b.Property<string>("ClientIdentifier")
                     .IsRequired()
                     .HasMaxLength(256)
@@ -890,6 +895,16 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("issuer");
+
+                b.Property<int>("Kind")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("kind");
+
+                b.Property<int?>("MailAttribute")
+                    .HasColumnType("integer")
+                    .HasColumnName("mail_attribute");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -922,7 +937,11 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("identity_providers", t =>
                     {
-                        t.HasCheckConstraint("ck_identity_providers_issuer", "issuer LIKE 'https://%'");
+                        t.HasCheckConstraint("ck_identity_providers_issuer", "(kind = 'OpenIdConnect' AND issuer LIKE 'https://%' AND base_dn IS NULL AND mail_attribute IS NULL) OR (kind = 'Directory' AND (issuer LIKE 'ldaps://%' OR issuer LIKE 'ldap://%') AND base_dn IS NOT NULL AND mail_attribute IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_identity_providers_kind", "\"kind\" IN (0, 1)");
+
+                        t.HasCheckConstraint("ck_identity_providers_mail_attribute", "\"mail_attribute\" IN (0, 1)");
 
                         t.HasCheckConstraint("ck_identity_providers_name_length", "char_length(\"name\") <= 64");
                     });
@@ -1097,6 +1116,72 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_api_keys_expires_at", "expires_at > created_at");
 
                         t.HasCheckConstraint("ck_api_keys_secret_hash", "octet_length(secret_hash) = 32");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Integrations.Scim.Connections.Domain.ScimConnection", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid?>("CreatedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by_id");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<DateTimeOffset?>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_used_at");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("name");
+
+                b.Property<Guid>("OrganizationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_id");
+
+                b.Property<Guid>("OrganizationUnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_unit_id")
+                    .HasComment("organization_units.id of the organization's database, no foreign key");
+
+                b.Property<Guid>("RoleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("role_id")
+                    .HasComment("roles.id, no foreign key: a role that is gone stops the connection from creating people");
+
+                b.Property<byte[]>("TokenHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("token_hash");
+
+                b.HasKey("Id")
+                    .HasName("pk_scim_connections");
+
+                b.HasIndex("CreatedById")
+                    .HasDatabaseName("ix_scim_connections_created_by_id");
+
+                b.HasIndex("OrganizationId", "CreatedAt")
+                    .HasDatabaseName("ix_scim_connections_organization_id_created_at");
+
+                b.ToTable("scim_connections", t =>
+                    {
+                        t.HasCheckConstraint("ck_scim_connections_token_hash", "octet_length(token_hash) = 32");
                     });
             });
 
@@ -1421,6 +1506,75 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_telegram_link_codes_code_hash");
 
                 b.ToTable("telegram_link_codes");
+            });
+
+        modelBuilder.Entity("ODC.Modules.People.Provisioning.Domain.ProvisionedAccount", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ConnectionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("connection_id")
+                    .HasComment("scim_connections.id, no foreign key: another module's table");
+
+                b.Property<string>("ConnectionName")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("connection_name");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("ExternalId")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("external_id");
+
+                b.Property<Guid>("OrganizationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_id");
+
+                b.Property<Guid>("OrganizationUnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_unit_id")
+                    .HasComment("organization_units.id of the organization's database, no foreign key");
+
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("removed_at");
+
+                b.Property<Guid>("RoleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("role_id")
+                    .HasComment("roles.id, no foreign key: the mark outlives the role");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_provisioned_accounts");
+
+                b.HasIndex("OrganizationId")
+                    .HasDatabaseName("ix_provisioned_accounts_organization_id");
+
+                b.HasIndex("UserId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_provisioned_accounts_user_id");
+
+                b.HasIndex("ConnectionId", "ExternalId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_provisioned_accounts_connection_id_external_id");
+
+                b.ToTable("provisioned_accounts");
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Auditing.AuditCheckpoint", b =>
@@ -3027,6 +3181,22 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_api_keys_users_user_id");
             });
 
+        modelBuilder.Entity("ODC.Modules.Integrations.Scim.Connections.Domain.ScimConnection", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedById")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_scim_connections_users_created_by_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Tenancy.Organization", null)
+                    .WithMany()
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_scim_connections_organizations_organization_id");
+            });
+
         modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.NotificationDigest", b =>
             {
                 b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
@@ -3105,6 +3275,23 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_telegram_link_codes_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.People.Provisioning.Domain.ProvisionedAccount", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Tenancy.Organization", null)
+                    .WithMany()
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_provisioned_accounts_organizations_organization_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_provisioned_accounts_users_user_id");
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>

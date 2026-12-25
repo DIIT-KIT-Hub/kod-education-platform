@@ -375,7 +375,7 @@ internal sealed class AccountProvisioning(
     /// <param name="source">The connection.</param>
     /// <param name="profile">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The account.</returns>
+    /// <returns>The account as it is after the change.</returns>
     private async Task<Result<ProvisionedAccountDto>> AddAsync(ProvisioningSourceDto source, ProvisionedProfileDto profile, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
@@ -413,7 +413,7 @@ internal sealed class AccountProvisioning(
     /// <param name="mark">Its mark.</param>
     /// <param name="profile">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The account.</returns>
+    /// <returns>The account as it is after the change.</returns>
     private async Task<Result<ProvisionedAccountDto>> TakeOverAsync(ProvisioningSourceDto source, User user, ProvisionedAccount mark, ProvisionedProfileDto profile, CancellationToken cancellationToken)
     {
         var before = Describe(user, mark);
@@ -447,7 +447,7 @@ internal sealed class AccountProvisioning(
     /// <param name="before">The account as the change was decided on.</param>
     /// <param name="profile">The person as they should be.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The account.</returns>
+    /// <returns>The account as it is after the change.</returns>
     private async Task<Result<ProvisionedAccountDto>> SaveProfileAsync(User user, ProvisionedAccount mark, ProvisionedAccountDto before, ProvisionedProfileDto profile, CancellationToken cancellationToken)
     {
         var (action, what) = (before.Profile.IsActive, profile.IsActive) switch
