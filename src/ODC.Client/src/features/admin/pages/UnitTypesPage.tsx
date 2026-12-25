@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Info, Layers, Plus } from "lucide-react";
 import type { UnitTypeItemDto } from "@/shared/api/schema";
+import { pageOf } from "@/shared/lib/pagedList";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -76,12 +77,7 @@ export function UnitTypesPage() {
                 {types.data && (
                     <DataGrid
                         columns={columns}
-                        result={{
-                            items: types.data.slice((list.page - 1) * list.pageSize, list.page * list.pageSize),
-                            page: list.page,
-                            pageSize: list.pageSize,
-                            totalCount: types.data.length,
-                        }}
+                        result={pageOf(types.data, list.page, list.pageSize)}
                         rowKey={(type) => type.id}
                         caption={t`Типи підрозділів`}
                         emptyIcon={Layers}

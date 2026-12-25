@@ -7,6 +7,7 @@ import { describeError } from "@/shared/api/problem";
 import type { ImportRowErrorDto, SpreadsheetFormat, UserImportReportDto } from "@/shared/api/schema";
 import { formatNumber } from "@/shared/i18n/format";
 import { downloadFile } from "@/shared/lib/download";
+import { pageOf } from "@/shared/lib/pagedList";
 import { useReveal } from "@/shared/lib/reveal";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -235,8 +236,7 @@ function ImportReport({ report, busy, onImport }: ImportReportProps) {
     const { t } = useLingui();
     const canView = hasPermission(useCurrentUser(), Permissions.usersView);
     const [params] = useViewParams();
-    const page = Math.max(1, Number(params.get("errors")) || 1);
-    const errors = report.errors.slice((page - 1) * errorPageSize, page * errorPageSize);
+    const errors = pageOf(report.errors, Number(params.get("errors")), errorPageSize);
 
     const columns: GridColumn<ImportRowErrorDto>[] = [
         { key: "row", title: t`Рядок`, numeric: true, render: (item) => item.row },
@@ -268,7 +268,7 @@ function ImportReport({ report, busy, onImport }: ImportReportProps) {
                     </Alert>
                     <DataGrid
                         columns={columns}
-                        result={{ items: errors, page, pageSize: errorPageSize, totalCount: report.errors.length }}
+                        result={errors}
                         paged={false}
                         rowKey={(item) => `${item.row}:${item.email}:${item.message}`}
                         caption={t`Помилки імпорту`}
@@ -276,7 +276,7 @@ function ImportReport({ report, busy, onImport }: ImportReportProps) {
                         emptyTitle={t`Помилок не знайдено`}
                     />
                     <Pagination
-                        page={page}
+                        page={errors.page}
                         pageSize={errorPageSize}
                         totalCount={report.errors.length}
                         pageParam="errors"

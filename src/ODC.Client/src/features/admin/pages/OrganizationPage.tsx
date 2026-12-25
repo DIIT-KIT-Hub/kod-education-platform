@@ -7,6 +7,7 @@ import { openInOrganization } from "@/shared/api/organization";
 import type { DocumentStatus, OrganizationDetailsDto, OrganizationPersonDto } from "@/shared/api/schema";
 import { auditActionNames, documentStatusNames, organizationCreationStepNames } from "@/shared/i18n/display";
 import { formatAgo, formatDate, formatDateTime, formatFileSize, formatNumber } from "@/shared/i18n/format";
+import { pageOf } from "@/shared/lib/pagedList";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Avatar } from "@/shared/ui/Avatar";
@@ -293,7 +294,6 @@ function PeopleCard({ organization }: PartProps) {
               ),
           )
         : organization.people;
-    const shown = found.slice((list.page - 1) * list.pageSize, list.page * list.pageSize);
     const all = organization.state === "Active" && organization.storage.isCurrent;
 
     const columns: GridColumn<OrganizationPersonDto>[] = [
@@ -356,7 +356,7 @@ function PeopleCard({ organization }: PartProps) {
                 </div>
                 <DataGrid
                     columns={columns}
-                    result={{ items: shown, page: list.page, pageSize: list.pageSize, totalCount: found.length }}
+                    result={pageOf(found, list.page, list.pageSize)}
                     rowKey={(person) => person.id}
                     caption={t`Люди організації`}
                     emptyIcon={Users}
