@@ -1,0 +1,45 @@
+/* The facts of a registration, in two columns when there is room. */
+.facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--ds-space-5);
+}
+
+.full {
+    grid-column: 1 / -1;
+}
+
+/* The correspondent: the field with what the directory offers under it. */
+.correspondent {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-2);
+    align-content: start;
+    min-width: 0;
+}
+
+/* The index in the journal, the most important fact of the card. */
+.index {
+    font-family: var(--ds-font-mono);
+    font-size: var(--ds-fs-lg);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+}
+
+/* The document an outgoing one answers, once it is chosen. */
+.chosen {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ds-space-3);
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+    overflow-wrap: anywhere;
+}

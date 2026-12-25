@@ -20,7 +20,7 @@ export function TextSnippet({ snippet }: { readonly snippet: DocumentSnippetDto 
             {snippet.annexId && (
                 <>
                     <Link className={layout.link} to={`/documents/${snippet.annexId}`}>
-                        {t`У додатку № ${number}`}
+                        {number ? t`У додатку № ${number}` : t`У додатку`}
                     </Link>
                     {": "}
                 </>

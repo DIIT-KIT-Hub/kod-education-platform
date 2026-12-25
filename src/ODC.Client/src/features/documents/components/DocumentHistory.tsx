@@ -6,6 +6,7 @@ import {
     Archive,
     ArchiveRestore,
     Ban,
+    BookMarked,
     CalendarClock,
     CircleCheck,
     Eraser,
@@ -57,6 +58,7 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     Acknowledged: { title: msg({ message: "Ознайомлено", context: "document-history" }), icon: Eye },
     DeadlineMoved: { title: msg({ message: "Строк змінено", context: "document-history" }), icon: CalendarClock },
     Reassigned: { title: msg({ message: "Учасника замінено", context: "document-history" }), icon: UserCog },
+    Registered: { title: msg({ message: "Зареєстровано в журналі", context: "document-history" }), icon: BookMarked },
 };
 
 /**

@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Check, X } from "lucide-react";
+import { numberLabel } from "@/shared/i18n/display";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import type { Progress } from "@/features/documents/lib/inTurn";
@@ -13,7 +14,7 @@ export interface ProgressListProps {
     /** What is done with the documents. */
     readonly asked: AskedRole;
     /** The documents, in their order. */
-    readonly documents: readonly { readonly id: string; readonly title: string; readonly registrationNumber: string }[];
+    readonly documents: readonly { readonly id: string; readonly title: string; readonly registrationNumber: string | null }[];
     /** How far each one is; one without an entry waits. */
     readonly progress: Readonly<Record<string, Progress>>;
     /** Whether the work goes on: a waiting document will still have its turn. */
@@ -41,7 +42,7 @@ export function ProgressList({ asked, documents, progress, running }: ProgressLi
                     <li key={id} className={styles.row}>
                         <div className={styles.about}>
                             <strong>{title}</strong>
-                            <span className={[layout.textSm, layout.muted].join(" ")}>{t`№ ${number}`}</span>
+                            <span className={[layout.textSm, layout.muted].join(" ")}>{t(numberLabel(number))}</span>
                             {message && <span className={styles.problem}>{message}</span>}
                         </div>
                         {state === "waiting" && <Badge tone="outline">{running ? t`Очікує` : t`Не розпочато`}</Badge>}

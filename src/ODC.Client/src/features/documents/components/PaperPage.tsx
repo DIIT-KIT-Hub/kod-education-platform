@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { ArrowLeft, FileX, Printer } from "lucide-react";
 import type { ReactNode } from "react";
 import { isRefusal } from "@/shared/api/loadErrors";
+import { numberLabel } from "@/shared/i18n/display";
 import layout from "@/shared/styles/layout.module.css";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
@@ -15,8 +16,8 @@ import styles from "./PaperPage.module.css";
 export interface PaperPageProps {
     /** The document. */
     readonly documentId: string;
-    /** Its registration number. */
-    readonly number: string;
+    /** Its registration number; null until it is registered. */
+    readonly number: string | null;
     /** What the paper is («Аркуш підписів»). */
     readonly title: string;
     /** The organization the document belongs to. */
@@ -41,10 +42,10 @@ export function PaperPage({ documentId, number, title, organization, lead, tools
             <div className={[styles.screenOnly, layout.stackLg].join(" ")}>
                 <PageHeader
                     title={title}
-                    documentTitle={`${title} ${t`№ ${number}`}`}
+                    documentTitle={`${title} ${t(numberLabel(number))}`}
                     breadcrumbs={[
                         { text: t`Документи`, to: "/documents" },
-                        { text: t`№ ${number}`, to: `/documents/${documentId}` },
+                        { text: t(numberLabel(number)), to: `/documents/${documentId}` },
                         { text: title },
                     ]}
                     actions={

@@ -4,6 +4,7 @@ import { Paperclip, Pencil } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { AnnexDto, DocumentTypeOptionDto } from "@/shared/api/schema";
+import { numberLabel } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
@@ -142,7 +143,7 @@ export function AnnexesEditor({ documentId, types, accept, disabled, onBusyChang
                                 <span className={styles.text}>
                                     <span className={styles.title}>{title}</span>
                                     <span className={[layout.textSm, layout.muted].join(" ")}>
-                                        {t`№ ${registrationNumber}`} · {annex.type.name}
+                                        {t(numberLabel(registrationNumber))} · {annex.type.name}
                                     </span>
                                     <span className={[layout.textSm, layout.muted].join(" ")}>
                                         {annex.file.fileName} · {formatFileSize(annex.file.size)}

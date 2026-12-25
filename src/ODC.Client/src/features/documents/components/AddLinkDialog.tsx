@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { DocumentLinkKind, DocumentListItemDto } from "@/shared/api/schema";
-import { documentLinkNames } from "@/shared/i18n/display";
+import { documentLinkNames, numberLabel } from "@/shared/i18n/display";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Dialog } from "@/shared/ui/Dialog";
@@ -175,12 +175,11 @@ export function AddLinkDialog({ documentId, open, onClose }: AddLinkDialogProps)
  */
 function FoundDocument({ document }: { readonly document: DocumentListItemDto }) {
     const { t } = useLingui();
-    const number = document.registrationNumber;
     return (
         <span className={styles.found}>
             <span className={layout.strong}>{document.title}</span>
             <span className={[layout.textSm, layout.muted].join(" ")}>
-                {t`№ ${number}`} · {document.type.name}
+                {t(numberLabel(document.registrationNumber))} · {document.type.name}
             </span>
         </span>
     );

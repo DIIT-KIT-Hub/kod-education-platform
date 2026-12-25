@@ -6,7 +6,7 @@ import { ArrowRight, BookOpenCheck, FilePlus, FileText, Route, Search, Signature
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { isElsewhere } from "@/shared/api/organization";
 import type { DocumentListItemDto, DocumentScope, DocumentStatus, ParticipantRole } from "@/shared/api/schema";
-import { documentStatusNames } from "@/shared/i18n/display";
+import { documentStatusNames, numberName } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser, useOrganization, useOrganizationNames } from "@/shared/session/session";
@@ -223,7 +223,7 @@ export function DocumentsPage() {
                 </>
             ),
         },
-        { key: "number", title: t`Номер`, sortKey: "number", numeric: true, render: (item) => item.registrationNumber },
+        { key: "number", title: t`Номер`, sortKey: "number", numeric: true, render: (item) => numberName(item.registrationNumber, t) },
         {
             key: "status",
             title: archive ? t`Статус до архіву` : t`Статус`,

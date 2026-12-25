@@ -6,7 +6,7 @@ import { FileCheck2, UserCog } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ReassignableDocumentDto, ReassignmentObstacle, ReassignmentResultDto, UserLookupItemDto } from "@/shared/api/schema";
-import { participantRoleNames } from "@/shared/i18n/display";
+import { numberName, participantRoleNames } from "@/shared/i18n/display";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -102,7 +102,7 @@ export function ReassignDocumentsPage() {
             title: t`Документ`,
             primary: true,
             render: (document) => (
-                <GridPrimary to={`/documents/${document.id}`} secondary={document.registrationNumber}>
+                <GridPrimary to={`/documents/${document.id}`} secondary={numberName(document.registrationNumber, t)}>
                     {document.title}
                 </GridPrimary>
             ),

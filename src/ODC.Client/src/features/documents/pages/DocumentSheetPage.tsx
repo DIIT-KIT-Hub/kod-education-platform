@@ -8,7 +8,7 @@ import {
     participantRoleNames,
     signatureCheckNames,
 } from "@/shared/i18n/display";
-import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
+import { formatDate, formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { useOrganization } from "@/shared/session/session";
 import { signatureName } from "@/shared/signing/formats";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
@@ -92,7 +92,12 @@ function Sheet({ document, code, annexes }: SheetProps) {
                     [t`Назва`, document.title],
                     [t`Додаток до документа №`, document.mainDocument?.registrationNumber],
                     [t`Вид документа`, document.type.name],
-                    [t`Дата реєстрації`, formatDateTime(document.createdAt)],
+                    [t`Дата реєстрації`, document.registeredOn && formatDate(document.registeredOn)],
+                    // A number given at once is of the moment the document was created.
+                    [
+                        document.registeredOn || document.registrationNumber === null ? t`Створено` : t`Дата реєстрації`,
+                        formatDateTime(document.createdAt),
+                    ],
                     [t`Статус`, t(documentStatusNames[document.status])],
                     [t`Профіль`, document.signature.international ? t`для ЄС` : null],
                     [t`Файл`, document.file.fileName],

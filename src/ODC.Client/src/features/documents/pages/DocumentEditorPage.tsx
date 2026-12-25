@@ -16,6 +16,7 @@ import type {
     SignatureProfileDto,
     UnitOptionDto,
 } from "@/shared/api/schema";
+import { numberLabel } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
 import { revealTop } from "@/shared/lib/reveal";
@@ -748,7 +749,6 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         }
     }
 
-    const number = existing?.registrationNumber ?? "";
     const saving = submitting !== null;
     const busy = saving || annexesBusy;
 
@@ -760,7 +760,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                     subtitle={t`Змініть файл, реквізити чи маршрут, а тоді збережіть документ або надішліть його за маршрутом.`}
                     breadcrumbs={[
                         { text: t`Документи`, to: "/documents" },
-                        { text: t`№ ${number}`, to: `/documents/${existing.id}` },
+                        { text: t(numberLabel(existing.registrationNumber)), to: `/documents/${existing.id}` },
                         { text: t`Редагування` },
                     ]}
                 />

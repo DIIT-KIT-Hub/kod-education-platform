@@ -4,6 +4,7 @@ import { BookOpenCheck, Stamp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { DocumentListItemDto } from "@/shared/api/schema";
+import { numberLabel } from "@/shared/i18n/display";
 import { useReveal } from "@/shared/lib/reveal";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
@@ -139,7 +140,7 @@ export function SeveralDecisionsDialog({ open, role, items, onDone, onClose }: S
                                 <li key={id} className={styles.row}>
                                     <div className={styles.about}>
                                         <strong>{title}</strong>
-                                        <span className={[layout.textSm, layout.muted].join(" ")}>{t`№ ${number}`}</span>
+                                        <span className={[layout.textSm, layout.muted].join(" ")}>{t(numberLabel(number))}</span>
                                     </div>
                                 </li>
                             ))}

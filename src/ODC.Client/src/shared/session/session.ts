@@ -136,6 +136,8 @@ export const Permissions = {
     documentsRoutes: "documents.routes",
     documentsManage: "documents.manage",
     documentsTypes: "documents.types",
+    documentsJournals: "documents.journals",
+    documentsRegister: "documents.register",
     counterpartiesManage: "counterparties.manage",
     signingUse: "signing.use",
     newsManage: "news.manage",

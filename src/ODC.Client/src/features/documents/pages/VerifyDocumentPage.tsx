@@ -210,7 +210,7 @@ function VerifiedDocument({ document }: { readonly document: VerifiedDocumentDto
     const annulled = document.annulledSignatures;
     return (
         <>
-            <Heading title={t`Документ № ${number}`}>{document.organizationName}</Heading>
+            <Heading title={number ? t`Документ № ${number}` : t`Документ без номера`}>{document.organizationName}</Heading>
 
             <Alert tone={look.tone} icon={look.icon} title={t(state.title)}>
                 {t(state.text)}
@@ -224,7 +224,7 @@ function VerifiedDocument({ document }: { readonly document: VerifiedDocumentDto
                         ...(document.mainDocumentNumber
                             ? ([[t`Додаток до документа №`, document.mainDocumentNumber]] as const)
                             : []),
-                        [t`Дата реєстрації`, formatDate(document.registeredAt)],
+                        [t`Дата реєстрації`, number && formatDate(document.registeredAt)],
                         // A type the organization made itself is its own vocabulary: the server does not name it here.
                         ...(document.typeName ? ([[t`Вид документа`, document.typeName]] as const) : []),
                         [t`Розмір файлу`, formatFileSize(document.fileSize)],
@@ -270,9 +270,10 @@ function Annexes({ annexes }: { readonly annexes: readonly VerifiedAnnexDto[] })
             <ol className={styles.signatures}>
                 {annexes.map((annex) => {
                     const { registrationNumber } = annex;
+                    const name = registrationNumber ? t`Додаток № ${registrationNumber}` : t`Додаток без номера`;
                     return (
-                        <li key={registrationNumber} className={styles.signature}>
-                            <h3 className={styles.signer}>{t`Додаток № ${registrationNumber}`}</h3>
+                        <li key={registrationNumber ?? annex.fileSha256} className={styles.signature}>
+                            <h3 className={styles.signer}>{name}</h3>
                             <DescriptionList
                                 items={[
                                     [t`Розмір файлу`, formatFileSize(annex.fileSize)],
@@ -287,7 +288,7 @@ function Annexes({ annexes }: { readonly annexes: readonly VerifiedAnnexDto[] })
                             />
                             {annex.verificationAddress && (
                                 <a className={layout.link} href={annex.verificationAddress}>
-                                    {t`Перевірити додаток № ${registrationNumber}`}
+                                    {registrationNumber ? t`Перевірити додаток № ${registrationNumber}` : t`Перевірити додаток`}
                                 </a>
                             )}
                         </li>

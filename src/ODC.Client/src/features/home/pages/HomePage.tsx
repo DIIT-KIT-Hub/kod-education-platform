@@ -18,6 +18,7 @@ import {
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { isElsewhere, linkTo } from "@/shared/api/organization";
 import type { DashboardOrganizationDto } from "@/shared/api/schema";
+import { numberLabel } from "@/shared/i18n/display";
 import { formatDate, formatNumber, kyivHour } from "@/shared/i18n/format";
 import { addressName } from "@/shared/i18n/vocative";
 import { hasPermission, Permissions, useCurrentUser, useOrganization, useOrganizationNames } from "@/shared/session/session";
@@ -167,7 +168,7 @@ export function HomePage() {
                                                 start={<Avatar name={document.authorName} photoId={document.authorPhotoId} />}
                                                 title={document.title}
                                                 meta={[
-                                                    t`№ ${document.registrationNumber}`,
+                                                    t(numberLabel(document.registrationNumber)),
                                                     document.type.name,
                                                     document.authorName,
                                                     ...(isElsewhere(organizationCode, organization?.code)
