@@ -72,7 +72,8 @@ export function AcquaintanceTools({ documentId, sheet, filters, onFilter }: Acqu
     }
 
     /**
-     * Changes the round, then reads the sheet again (after a refusal too: the round may have changed meanwhile).
+     * Changes the round, then reads the sheet again (after a refusal too: the round may have changed meanwhile). The buttons
+     * wait until the sheet is up to date.
      * @param action The action.
      * @param call The change.
      * @param done The words once it is done.
@@ -81,12 +82,16 @@ export function AcquaintanceTools({ documentId, sheet, filters, onFilter }: Acqu
         await run(
             action,
             async () => {
-                await call();
+                try {
+                    await call();
+                } finally {
+                    await refreshDocuments(queryClient);
+                }
+
                 return done;
             },
             t`Не вдалося виконати дію. Спробуйте ще раз.`,
         );
-        await refreshDocuments(queryClient);
     }
 
     /**

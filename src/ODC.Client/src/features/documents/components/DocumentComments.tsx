@@ -104,8 +104,9 @@ export function DocumentComments({ documentId }: { readonly documentId: string }
     async function edit(commentId: string, body: string): Promise<void> {
         try {
             await documentCardApi.editComment(documentId, commentId, body);
-            setEditing(null);
+            // The form stays until the list is read again: the former text would show for a moment otherwise.
             await reload();
+            setEditing((current) => (current === commentId ? null : current));
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося змінити коментар. Спробуйте ще раз.`), { tone: "error" });
         }

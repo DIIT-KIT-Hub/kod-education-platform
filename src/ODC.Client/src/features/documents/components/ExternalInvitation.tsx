@@ -66,11 +66,10 @@ export function ExternalInvitation({ documentId, name, external }: ExternalInvit
             toast(done);
         } catch (failure) {
             toast(describeError(failure, failed), { tone: "error" });
-        } finally {
-            setBusy(null);
         }
 
         await refreshDocuments(queryClient);
+        setBusy(null);
     }
 
     /**
