@@ -89,6 +89,7 @@ using ODC.Modules.Documents.SignerGroups.Dtos;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
 using ODC.Modules.Documents.Substitution.Commands.RecordAbsence;
 using ODC.Modules.Identity.Auth.Queries.GetAuthContext;
+using ODC.Modules.Integrations.Scim.Connections.Dtos;
 using ODC.Modules.Integrations.Webhooks.Domain;
 using ODC.Modules.Integrations.Webhooks.Dtos;
 using ODC.Modules.Notifications.Notifications.Domain;
@@ -194,6 +195,9 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         ["/api/v1/news/{articleId}/comments/{commentId}/reactions/{kind}"] = CabinetNews,
         ["/api/v1/profile/passkeys/{id}"] = "the person's own account, the same in every organization (PasskeyTests: nobody removes another's)",
         ["/api/v1/integrations/api-keys/{id}"] = "the person's own keys, the same in every organization (IntegrationTests: nobody revokes another's)",
+        ["/api/v1/scim/v2/Users/{id}"] = "opened by the token of a connection alone, in its organization alone (ScimTests: another organization's address and people are unknown)",
+        ["/api/v1/scim/v2/ResourceTypes/{name}"] = "the description of the protocol, the same for every organization",
+        ["/api/v1/scim/v2/Schemas/{name}"] = "the description of the protocol, the same for every organization",
         ["/api/v1/profile/sign-in-links/{provider}"] = "the person's own account, the same in every organization (SsoTests: nobody detaches another's)",
         ["/api/v1/auth/sso/{id}/start"] = "a step of the sign-in before anybody is signed in: the providers belong to the platform",
         ["/api/v1/sign-in-providers/{id}"] = "the providers belong to the platform (administration.all alone: SsoTests)",
@@ -1034,6 +1038,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("signing", "userId") => fund.EmployeeId.ToString(),
 
             // The fund has no API key here (IntegrationTests revokes a real one from the other organization).
+            ("integrations", "id") when route.Contains("/scim-connections/", StringComparison.Ordinal) => fund.ScimConnectionId.ToString(),
             ("integrations", "id") => route.Contains("/webhooks/", StringComparison.Ordinal) ? fund.WebhookId.ToString() : Guid.NewGuid().ToString(),
             ("integrations", "deliveryId") => Guid.NewGuid().ToString(),
             _ => null,
@@ -1141,6 +1146,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("PUT", "/api/v1/tickets/{id}/status") => Json(new TicketStatusRequestDto(TicketStatus.Closed)),
             ("PUT", "/api/v1/tickets/{id}/classification") => Json(new TicketClassificationRequestDto(TicketCategory.Other, TicketPriority.Low)),
             ("POST", "/api/v1/tickets/{id}/messages") => Form([("Body", Taken)]),
+            ("POST", "/api/v1/integrations/scim-connections/{id}/token") => Json(new ScimTokenRequestDto(30)),
             ("PUT", "/api/v1/integrations/webhooks/{id}") => Json(new WebhookRequestDto(Taken, "https://hooks.example.test/taken", [WebhookEvents.Signed], true)),
             _ => null,
         };
@@ -1321,6 +1327,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var ticket = (await ApiClient.ReadAsync<TicketIdResponseDto>(submitted)).Id;
 
         var webhook = await admin.PostAsync<WebhookSecretDto>("/o/FUND/api/v1/integrations/webhooks", new WebhookRequestDto($"Вебхук фонду {Guid.NewGuid():N}", "https://hooks.example.test/fund", [WebhookEvents.Signed], IsActive: false));
+        var provisioning = await admin.GetAsync<ScimOptionsDto>("/o/FUND/api/v1/integrations/scim-connections/options");
+        var connection = await admin.PostAsync<ScimTokenDto>("/o/FUND/api/v1/integrations/scim-connections", new ScimConnectionRequestDto("Каталог фонду", unit.GetProperty("id").GetGuid(), provisioning.Roles[0].Id, 30));
 
         // A file the employee signed with the signing tool and kept in the cabinet with its copy (a detached signature).
         var now = app.Clock.GetUtcNow();
@@ -1377,6 +1385,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             signedOriginal,
             savedRoute.Id,
             webhook.Id,
+            connection.Id,
             documentType.Id,
             link.Id,
             counterparty.Id,
@@ -1462,6 +1471,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="SignedOriginalId">A signed file kept beside its detached signature.</param>
     /// <param name="SavedRouteId">A shared signing route of the fund.</param>
     /// <param name="WebhookId">A webhook of the fund, switched off.</param>
+    /// <param name="ScimConnectionId">A provisioning connection of the fund.</param>
     /// <param name="DocumentTypeId">A document type of the fund's own.</param>
     /// <param name="LinkId">A link between two documents of the fund.</param>
     /// <param name="CounterpartyId">A counterparty of the fund's directory.</param>
@@ -1489,6 +1499,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid SignedOriginalId,
         Guid SavedRouteId,
         Guid WebhookId,
+        Guid ScimConnectionId,
         Guid DocumentTypeId,
         Guid LinkId,
         Guid CounterpartyId,

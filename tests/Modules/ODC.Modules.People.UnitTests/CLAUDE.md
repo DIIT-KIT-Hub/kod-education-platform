@@ -45,6 +45,8 @@ dotnet test tests/Modules/ODC.Modules.People.UnitTests -c Lead --no-build
   that trail too, never naming the searched text, and only in the platform's while the organization is suspended);
 - organization boundaries of shared accounts, the unit tree, the unit list and moves (`UnitAdministrationTests`) and
   unit types, spreadsheets (`UserSpreadsheetTests`: the РНОКПП column under its usual names too);
+- what an identity system may do with accounts (`AccountProvisioningTests`): the marks, one answer to every taken address and
+  its daily limit, nobody else's people seen, an account that holds more or works elsewhere out of reach, a removal and a return;
 - an import file refused for malware (`ImportMalwareTests`);
 - workbooks checked before they are opened (`UserSpreadsheetTests`: an archive that unpacks to far more than it weighs,
   a sheet with a cell far away) and read without evaluating anything (`WorkbookReaderTests`, audit WEB-01: a formula

@@ -76,6 +76,8 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         ("ApiKeys", "Ключі доступу до API"),
         ("Webhooks", "Вебхуки"),
         ("Mcp", "Сервер MCP"),
+        ("ScimConnections", "З'єднання SCIM"),
+        ("Scim", "Протокол SCIM 2.0"),
     ];
 
     /// <summary>

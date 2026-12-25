@@ -16,6 +16,8 @@ dotnet test tests/Modules/ODC.Modules.Integrations.UnitTests -c Lead --no-build
 - webhooks: the rules of an address, the public events of a progress, the pauses and the end of a delivery, what switches
   a webhook off, the signature, the slices (the secret shown once and kept protected, the limit, a taken name), a message
   delivered twice queued once, the sender's outcomes and lease with a scripted server, the retention;
+- SCIM: the persons and changes of Entra ID and Okta read, the filters and versions (`ScimProfileTests`), the addresses the token
+  opens, none of them open to an API key (`ScimSurfaceTests`), the rules of a connection (`ScimConnectionSliceTests`);
 - MCP: the messages of the protocol and their errors, the schemas and the arguments of the tools, the pages and the limit of
   an answer, what the audit trail and the log name, the guards of the address.
 
