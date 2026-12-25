@@ -105,6 +105,6 @@ internal sealed class DocumentWebhooks(
             db.DiscardChanges();
         }
 
-        schedule.Expect(here.Id, now);
+        schedule.Announce(here.Id, now);
     }
 }

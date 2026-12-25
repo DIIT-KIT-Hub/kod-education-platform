@@ -25,6 +25,8 @@
     <!-- JWT access tokens (ES256): the token handler used by ASP.NET Core JwtBearer. -->
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <!-- The message broker between the processes: pointers to the outbox and wake-up signals (Infrastructure/Broker; Broker:Host). -->
+    <PackageReference Include="RabbitMQ.Client" />
   </ItemGroup>
 
   <!-- The words of common passwords (CommonPasswords; audit AUTH-10). -->

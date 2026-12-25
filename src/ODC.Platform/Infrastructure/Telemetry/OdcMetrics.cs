@@ -58,6 +58,21 @@ public sealed class OdcMetrics
     private readonly Counter<long> _filesScanned;
 
     /// <summary>
+    /// The messages given to the broker by their kind and outcome.
+    /// </summary>
+    private readonly Counter<long> _brokerPublished;
+
+    /// <summary>
+    /// The pointers taken from the broker by what became of them.
+    /// </summary>
+    private readonly Counter<long> _brokerConsumed;
+
+    /// <summary>
+    /// The signals of other processes by their name.
+    /// </summary>
+    private readonly Counter<long> _brokerSignals;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="OdcMetrics"/> class.
     /// </summary>
     /// <param name="meterFactory">Creates the meter of the container.</param>
@@ -77,6 +92,9 @@ public sealed class OdcMetrics
         _auditEntries = meter.CreateCounter<long>("odc.audit.entries", unit: "{entry}", description: "The audit entries written, by trail.");
         _logFailures = meter.CreateCounter<long>("odc.log.failures", unit: "{failure}", description: "The failures of the log's own sinks (a database or a collector that does not answer).");
         _filesScanned = meter.CreateCounter<long>("odc.files.scanned", unit: "{file}", description: "The uploads given to the malware scanner by its answer.");
+        _brokerPublished = meter.CreateCounter<long>("odc.broker.published", unit: "{message}", description: "The messages given to the broker by their kind and outcome.");
+        _brokerConsumed = meter.CreateCounter<long>("odc.broker.consumed", unit: "{message}", description: "The pointers to the outbox taken from the broker by what became of them.");
+        _brokerSignals = meter.CreateCounter<long>("odc.broker.signals", unit: "{signal}", description: "The signals received from other processes by their name.");
     }
 
     /// <summary>
@@ -157,4 +175,25 @@ public sealed class OdcMetrics
     /// </summary>
     /// <param name="outcome"><c>clean</c>, <c>infected</c> or <c>unavailable</c>.</param>
     public void RecordScan(string outcome) => _filesScanned.Add(1, new KeyValuePair<string, object?>(OdcTelemetry.Outcome, outcome));
+
+    /// <summary>
+    /// Records a message given to the broker, or one that could not be.
+    /// </summary>
+    /// <param name="kind"><c>pointer</c> or <c>signal</c>.</param>
+    /// <param name="outcome"><c>published</c>, <c>dropped</c> (never offered: not connected, too many waiting) or
+    /// <c>failed</c> (the broker did not take it).</param>
+    public void RecordBrokerPublished(string kind, string outcome)
+        => _brokerPublished.Add(1, new KeyValuePair<string, object?>("odc.broker.message", kind), new KeyValuePair<string, object?>(OdcTelemetry.Outcome, outcome));
+
+    /// <summary>
+    /// Records a pointer taken from the broker.
+    /// </summary>
+    /// <param name="outcome">What became of it (<c>PointerOutcome</c> in lower case, or <c>unreadable</c>).</param>
+    public void RecordBrokerConsumed(string outcome) => _brokerConsumed.Add(1, new KeyValuePair<string, object?>(OdcTelemetry.Outcome, outcome));
+
+    /// <summary>
+    /// Records a signal another process sent.
+    /// </summary>
+    /// <param name="name">One of the fixed names of the signals.</param>
+    public void RecordSignalReceived(string name) => _brokerSignals.Add(1, new KeyValuePair<string, object?>("odc.broker.signal", name));
 }

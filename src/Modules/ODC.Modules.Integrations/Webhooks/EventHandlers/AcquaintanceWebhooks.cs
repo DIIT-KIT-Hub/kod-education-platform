@@ -67,6 +67,6 @@ internal sealed class AcquaintanceWebhooks(
             db.DiscardChanges();
         }
 
-        schedule.Expect(here.Id, now);
+        schedule.Announce(here.Id, now);
     }
 }

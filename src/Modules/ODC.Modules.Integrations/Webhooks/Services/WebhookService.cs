@@ -81,5 +81,5 @@ internal sealed class WebhookService(OrganizationDbContext db, IAuditLogger audi
     /// <summary>
     /// Has the sender visit this organization at its next round.
     /// </summary>
-    public void Wake() => schedule.Expect(organization.Require().Id, time.GetUtcNow());
+    public void Wake() => schedule.Announce(organization.Require().Id, time.GetUtcNow());
 }
