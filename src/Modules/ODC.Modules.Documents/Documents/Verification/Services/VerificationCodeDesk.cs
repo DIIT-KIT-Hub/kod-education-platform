@@ -22,6 +22,17 @@ namespace ODC.Modules.Documents.Documents.Verification.Services;
 internal sealed class VerificationCodeDesk(OrganizationDbContext db, DocumentService desk, DocumentVisibility visibility, OrganizationContext organization, VerificationCodes codes)
 {
     /// <summary>
+    /// Whether a document has signatures to verify: made in the cabinet, or brought in with it.
+    /// </summary>
+    /// <param name="document">The document with its signatures.</param>
+    /// <returns>Whether it has.</returns>
+    public static bool IsSigned(Document document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return document.Signatures.Count > 0 || document.IsImported;
+    }
+
+    /// <summary>
     /// Finds a document the current user sees.
     /// </summary>
     /// <param name="id">The document.</param>
@@ -78,7 +89,7 @@ internal sealed class VerificationCodeDesk(OrganizationDbContext db, DocumentSer
         var inForce = db.DocumentVerificationCodes;
         var rows = await db.Documents
             .AsNoTracking()
-            .Where(d => d.PackageId == main.Id && d.Signatures.Any() && !inForce.Any(c => c.DocumentId == d.Id && c.RevokedAt == null))
+            .Where(d => d.PackageId == main.Id && (d.Signatures.Any() || d.Origin == DocumentOrigin.Imported) && !inForce.Any(c => c.DocumentId == d.Id && c.RevokedAt == null))
             .OrderBy(static d => d.PackageOrder)
             .Select(static d => new { d.Id, d.RegistrationNumber })
             .ToListAsync(cancellationToken);
@@ -94,7 +105,7 @@ internal sealed class VerificationCodeDesk(OrganizationDbContext db, DocumentSer
     public bool MayCreate(Document document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        return !visibility.IsGuest && document.Signatures.Count > 0;
+        return !visibility.IsGuest && IsSigned(document);
     }
 
     /// <summary>

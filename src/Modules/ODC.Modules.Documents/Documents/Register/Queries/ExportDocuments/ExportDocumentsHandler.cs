@@ -74,6 +74,7 @@ internal sealed class ExportDocumentsHandler(
                 IsBuiltInType = withheld.Contains(d.Id) ? d.SentVersion!.DocumentType!.IsBuiltIn : d.DocumentType!.IsBuiltIn,
                 d.Fields,
                 d.Status,
+                d.Origin,
                 Author = d.Author!.LastName + " " + d.Author.FirstName + (d.Author.MiddleName != null ? " " + d.Author.MiddleName : string.Empty),
                 Unit = withheld.Contains(d.Id) ? d.SentVersion!.OrganizationUnit!.Name : d.OrganizationUnit!.Name,
                 d.CreatedAt,
@@ -135,6 +136,7 @@ internal sealed class ExportDocumentsHandler(
             Texts.T("Теги"),
             Texts.T("Контрагенти"),
             Texts.T("Додатків"),
+            Texts.T("Походження"),
         ];
         var rows = documents.Select(IReadOnlyList<string?> (d) =>
         [
@@ -153,6 +155,7 @@ internal sealed class ExportDocumentsHandler(
             string.Join(", ", tags[d.Id]),
             string.Join("; ", counterparties[d.Id]),
             d.Annexes.ToString(CultureInfo.InvariantCulture),
+            d.Origin == DocumentOrigin.Imported ? Texts.In("document-origin", "Імпортовано") : Texts.In("document-origin", "Створено в кабінеті"),
         ]);
 
         var content = RegisterSheet.Write(request.Format, Texts.T("Документи"), headers, rows);
@@ -189,6 +192,7 @@ internal sealed class ExportDocumentsHandler(
         Add("підписані мною цього місяця", filter.SignedThisMonth == true ? "так" : null);
         Add("прострочені", filter.Overdue == true ? "так" : null);
         Add("додатки окремо", filter.ShowAnnexes == true ? "так" : null);
+        Add("походження", filter.Origin);
         Add("пошук", filter.Search is null ? null : "так");
         Add("пошук у тексті", filter.Search is not null && filter.Content == true ? "так" : null);
         return string.Join("; ", parts);

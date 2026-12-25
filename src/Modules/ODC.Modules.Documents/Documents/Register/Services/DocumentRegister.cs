@@ -95,6 +95,11 @@ internal sealed class DocumentRegister(
             documents = documents.Where(d => (d.DocumentTypeId == type && !withheld.Contains(d.Id)) || (d.SentVersion!.DocumentTypeId == type && withheld.Contains(d.Id)));
         }
 
+        if (request.Origin is { } origin)
+        {
+            documents = documents.Where(d => d.Origin == origin);
+        }
+
         // The column compares without regard to case (citext), so the parameter needs no other form.
         foreach (var tag in (request.Tags ?? []).Where(static t => !string.IsNullOrWhiteSpace(t)).Select(static t => t.Trim()).Take(DocumentTag.MaxPerDocument))
         {

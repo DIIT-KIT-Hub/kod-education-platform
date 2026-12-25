@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Import.Dtos;
+using ODC.Modules.Documents.Documents.Import.Persistence;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Services;
@@ -52,6 +54,7 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
 
         var sent = await visibility.FindShownVersionAsync(document, cancellationToken);
         var file = sent?.File ?? document.File;
+        var imported = document.IsImported ? await ListImportedAsync(document.PackageId ?? document.Id, cancellationToken) : null;
         return new DocumentVerificationDto(
             document.RegistrationNumber,
             sent?.Title ?? document.Title,
@@ -59,9 +62,10 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
             document.Signatures.OrderBy(static s => s.SignedAt).Select(Describe).ToList(),
             document.AnnulledSignatures.OrderByDescending(static s => s.AnnulledAt).ThenBy(static s => s.SignedAt).Select(Describe).ToList(),
             time.GetUtcNow(),
-            await ListAnnexesAsync(document, cancellationToken),
+            await ListAnnexesAsync(document, imported?.Count ?? 0, cancellationToken),
             await FindMainNumberAsync(document, cancellationToken),
-            sent?.SignatureInternational ?? document.SignatureInternational);
+            sent?.SignatureInternational ?? document.SignatureInternational,
+            imported);
     }
 
     /// <summary>
@@ -141,12 +145,26 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
             signature.ActedForUser?.FullName);
 
     /// <summary>
+    /// Lists what the last check found in the signatures of an imported document.
+    /// </summary>
+    /// <param name="mainId">The main document of the package.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The signatures in the order of the file.</returns>
+    private async Task<IReadOnlyList<ImportedSignatureDto>> ListImportedAsync(Guid mainId, CancellationToken cancellationToken)
+    {
+        var imports = db.DocumentImports.AsNoTracking().Where(i => i.DocumentId == mainId).Select(static i => i.Id);
+        var found = await db.ImportedSignatures.AsNoTracking().Where(s => imports.Contains(s.ImportId)).OrderBy(static s => s.Order).ToListAsync(cancellationToken);
+        return found.ConvertAll(static s => ImportedSignatureDto.Of(s));
+    }
+
+    /// <summary>
     /// Lists the annexes the user sees, each as they see it, with the addresses that verify them.
     /// </summary>
     /// <param name="main">The document.</param>
+    /// <param name="importedSignatures">How many signatures the import of the package has, if it is an imported one.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The annexes in their order.</returns>
-    private async Task<IReadOnlyList<VerificationAnnexDto>> ListAnnexesAsync(Document main, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<VerificationAnnexDto>> ListAnnexesAsync(Document main, int importedSignatures, CancellationToken cancellationToken)
     {
         if (main.AnnexCount == 0)
         {
@@ -167,7 +185,7 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
                 Size = withheld.Contains(d.Id) ? d.SentVersion!.File.Size : d.File.Size,
                 Sha256 = withheld.Contains(d.Id) ? d.SentVersion!.File.Sha256 : d.File.Sha256,
                 StorageKey = withheld.Contains(d.Id) ? d.SentVersion!.File.StorageKey : d.File.StorageKey,
-                Signatures = d.Signatures.Count,
+                Signatures = d.Origin == DocumentOrigin.Imported ? importedSignatures : d.Signatures.Count,
             })
             .ToListAsync(cancellationToken);
         var ids = rows.ConvertAll(static r => r.Id);

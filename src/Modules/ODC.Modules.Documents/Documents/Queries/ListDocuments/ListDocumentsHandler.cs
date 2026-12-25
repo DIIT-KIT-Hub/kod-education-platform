@@ -85,7 +85,8 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
                     ?? all.Where(a => a.PackageId == d.Id).SelectMany(static a => a.Signers).Where(static s => s.Status == SignerStatus.Pending).Min(static s => s.DueAt),
                 Array.Empty<string>(),
                 withheld.Contains(d.Id) ? all.Count(a => a.PackageId == d.Id && a.SubmittedAt != null) : d.AnnexCount,
-                d.PackageId)),
+                d.PackageId,
+                d.Origin)),
             request,
             cancellationToken);
         List<Guid> ids = [.. page.Items.Select(static d => d.Id)];

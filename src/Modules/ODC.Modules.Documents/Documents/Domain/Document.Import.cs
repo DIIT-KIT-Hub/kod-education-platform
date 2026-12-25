@@ -19,6 +19,12 @@ public sealed partial class Document
     public bool IsImported => Origin == DocumentOrigin.Imported;
 
     /// <summary>
+    /// Gets a value indicating whether its links may change: an imported document is never edited, but it is tied to the
+    /// documents it belongs with.
+    /// </summary>
+    public bool CanBeLinked => IsEditable || (IsImported && Status == DocumentStatus.Signed);
+
+    /// <summary>
     /// Makes a new document one signed elsewhere: it counts as signed without a route, for good. Nobody of the cabinet
     /// becomes its signer, and it tells nobody that a route was completed.
     /// </summary>

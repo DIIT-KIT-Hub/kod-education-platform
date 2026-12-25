@@ -27,6 +27,7 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <param name="Tags">The tags in the alphabetical order.</param>
 /// <param name="AnnexCount">How many annexes the document has: its row stands for all of them.</param>
 /// <param name="PackageId">The main document of an annex, which is decided on there, else <see langword="null"/>.</param>
+/// <param name="Origin">Whether it was made in the cabinet or signed elsewhere and brought in.</param>
 /// <param name="Snippet">Where the searched words stand in the text, when the document was found by its text.</param>
 public sealed record DocumentListItemDto(
     Guid Id,
@@ -48,4 +49,5 @@ public sealed record DocumentListItemDto(
     IReadOnlyList<string> Tags,
     int AnnexCount = 0,
     Guid? PackageId = null,
+    DocumentOrigin Origin = DocumentOrigin.Created,
     DocumentSnippetDto? Snippet = null);

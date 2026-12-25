@@ -245,7 +245,7 @@ internal static class HistoryTimeline
     /// <returns>The events.</returns>
     private static IEnumerable<HistoryEvent> OfEntries(Document document, IReadOnlyCollection<HistoryEntry> entries)
     {
-        yield return new HistoryEvent(DocumentHistoryEventType.Created, document.CreatedAt, document.AuthorId);
+        yield return new HistoryEvent(document.IsImported ? DocumentHistoryEventType.Imported : DocumentHistoryEventType.Created, document.CreatedAt, document.AuthorId);
         foreach (var entry in entries)
         {
             switch (entry.Action)

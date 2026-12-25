@@ -38,6 +38,8 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="MainDocument">The main document of an annex: the annex is sent, decided on and archived there. For any
 /// other document <see langword="null"/>.</param>
 /// <param name="ActingFor">The absent participant in whose place the actions are, when they are not the user's own.</param>
+/// <param name="Origin">Whether it was made in the cabinet or signed elsewhere and brought in: then it has no route, and its signatures are told
+/// by its import.</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
     string RegistrationNumber,
@@ -64,4 +66,5 @@ public sealed record DocumentDetailsDto(
     IReadOnlyList<CounterpartyRefDto> Counterparties,
     int AnnexCount,
     MainDocumentDto? MainDocument,
-    ActingForDto? ActingFor);
+    ActingForDto? ActingFor,
+    DocumentOrigin Origin);

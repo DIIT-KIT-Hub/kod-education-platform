@@ -30,7 +30,7 @@ internal sealed class DocumentLinkDesk(OrganizationDbContext db, ICurrentUser cu
     public bool CanEdit(Document document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        return !visibility.IsGuest && document.AuthorId == currentUser.Id && currentUser.Has(Permissions.Documents.Create) && document.IsEditable;
+        return !visibility.IsGuest && document.AuthorId == currentUser.Id && currentUser.Has(Permissions.Documents.Create) && document.CanBeLinked;
     }
 
     /// <summary>
@@ -52,7 +52,7 @@ internal sealed class DocumentLinkDesk(OrganizationDbContext db, ICurrentUser cu
             return Error.Forbidden(Texts.T("Змінювати документ може лише його автор."));
         }
 
-        return document.IsEditable
+        return document.CanBeLinked
             ? document
             : Error.Conflict(Texts.T("Змінювати можна лише чернетку або відхилений документ."));
     }
