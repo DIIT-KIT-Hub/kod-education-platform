@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { KeyRound } from "lucide-react";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { describeError } from "@/shared/api/problem";
@@ -46,16 +47,27 @@ export interface ApiKeyDialogProps {
  */
 export function ApiKeyDialog({ open, options, onClose, onCreated }: ApiKeyDialogProps) {
     const { t } = useLingui();
+    // An answer under way must still find its form, so the dialog closes only after it.
+    const [saving, setSaving] = useState(false);
     return (
         <Dialog
             open={open}
+            locked={saving}
             onClose={onClose}
             title={t`Новий ключ API`}
             description={t`З ним програма працює з кабінетом від Вашого імені — лише в цій організації та в межах обраних дозволів.`}
         >
-            {open && <ApiKeyForm options={options} onClose={onClose} onCreated={onCreated} />}
+            {open && <ApiKeyForm options={options} onClose={onClose} onCreated={onCreated} onSaving={setSaving} />}
         </Dialog>
     );
+}
+
+/**
+ * Props of {@link ApiKeyForm}.
+ */
+interface ApiKeyFormProps extends Omit<ApiKeyDialogProps, "open"> {
+    /** Called when a request begins (true) and once it is answered (false). */
+    readonly onSaving: (isSaving: boolean) => void;
 }
 
 /**
@@ -63,7 +75,7 @@ export function ApiKeyDialog({ open, options, onClose, onCreated }: ApiKeyDialog
  * @param props What a key may be given, and what to call at the end.
  * @returns The form.
  */
-function ApiKeyForm({ options, onClose, onCreated }: Omit<ApiKeyDialogProps, "open">) {
+function ApiKeyForm({ options, onClose, onCreated, onSaving }: ApiKeyFormProps) {
     const { t } = useLingui();
     const longest = options.longestLifetimeDays;
     const lifetimes = [
@@ -107,9 +119,13 @@ function ApiKeyForm({ options, onClose, onCreated }: Omit<ApiKeyDialogProps, "op
      * @param values The form values.
      */
     async function create(values: z.infer<typeof schema>): Promise<void> {
+        onSaving(true);
         try {
-            onCreated(await integrationsApi.createKey(values), values.scopes.includes(readThroughMcp));
+            const token = await integrationsApi.createKey(values);
+            onSaving(false);
+            onCreated(token, values.scopes.includes(readThroughMcp));
         } catch (failure) {
+            onSaving(false);
             toast(describeError(failure, t`Не вдалося створити ключ. Спробуйте ще раз.`), { tone: "error" });
         }
     }

@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { Save } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { describeError } from "@/shared/api/problem";
@@ -47,9 +48,12 @@ export interface SignInProviderDialogProps {
  */
 export function SignInProviderDialog({ provider, onClose }: SignInProviderDialogProps) {
     const { t } = useLingui();
+    // An answer under way must still find its form, so the dialog closes only after it.
+    const [saving, setSaving] = useState(false);
     return (
         <Dialog
             open={provider !== null}
+            locked={saving}
             onClose={onClose}
             title={provider === "new" ? t`Новий провайдер входу` : t`Змінити провайдера входу`}
         >
@@ -58,10 +62,23 @@ export function SignInProviderDialog({ provider, onClose }: SignInProviderDialog
                     key={provider === "new" ? "new" : provider.id}
                     existing={provider === "new" ? null : provider}
                     onClose={onClose}
+                    onSaving={setSaving}
                 />
             )}
         </Dialog>
     );
+}
+
+/**
+ * Props of {@link ProviderForm}.
+ */
+interface ProviderFormProps {
+    /** The provider being changed, or null for a new one. */
+    readonly existing: SignInProviderDto | null;
+    /** Called when the form is done with. */
+    readonly onClose: () => void;
+    /** Called when a request begins (true) and once it is answered (false). */
+    readonly onSaving: (isSaving: boolean) => void;
 }
 
 /**
@@ -70,7 +87,7 @@ export function SignInProviderDialog({ provider, onClose }: SignInProviderDialog
  * @param props The provider being changed (null for a new one) and what to call at the end.
  * @returns The form.
  */
-function ProviderForm({ existing, onClose }: { readonly existing: SignInProviderDto | null; readonly onClose: () => void }) {
+function ProviderForm({ existing, onClose, onSaving }: ProviderFormProps) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const schema = z
@@ -136,6 +153,7 @@ function ProviderForm({ existing, onClose }: { readonly existing: SignInProvider
             clientSecret: values.clientSecret === "" ? null : values.clientSecret,
             domains: splitDomains(values.domains),
         };
+        onSaving(true);
         try {
             if (existing) {
                 await signInProvidersApi.update(existing.id, body);
@@ -143,10 +161,12 @@ function ProviderForm({ existing, onClose }: { readonly existing: SignInProvider
                 await signInProvidersApi.create(body);
             }
 
+            onSaving(false);
             toast(t`Провайдера входу збережено`);
             onClose();
             await queryClient.invalidateQueries({ queryKey: signInProvidersQuery.queryKey });
         } catch (failure) {
+            onSaving(false);
             toast(describeError(failure, t`Не вдалося зберегти провайдера. Спробуйте ще раз.`), { tone: "error" });
         }
     }
