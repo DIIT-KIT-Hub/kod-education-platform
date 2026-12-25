@@ -847,7 +847,7 @@ export const helpChapters: readonly HelpChapter[] = [
                 id: "admin-sign-in-providers",
                 title: msg({ message: "Вхід через провайдера організації", context: "help" }),
                 summary: msg({
-                    message: "Як під'єднати Entra ID, Google Workspace або Keycloak, щоб люди входили без пароля КОД.",
+                    message: "Як під'єднати Entra ID, Google Workspace, Keycloak або каталог LDAP, щоб люди входили без пароля КОД.",
                     context: "help",
                 }),
                 permissions: ["administration.all"],

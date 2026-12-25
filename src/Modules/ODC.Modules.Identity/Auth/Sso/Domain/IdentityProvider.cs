@@ -1,3 +1,4 @@
+using ODC.Modules.Identity.Auth.Ldap.Domain;
 using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
@@ -5,9 +6,9 @@ using ODC.SharedKernel.Localization;
 namespace ODC.Modules.Identity.Auth.Sso.Domain;
 
 /// <summary>
-/// An OpenID Connect provider an organization signs its people in with (Entra ID, Google Workspace, Keycloak …): it proves
-/// who a person is in place of the cabinet's password, and only for the e-mail domains given to it. The second factor stays
-/// the cabinet's own.
+/// A provider an organization signs its people in with — of OpenID Connect (Entra ID, Google Workspace, Keycloak …) or a
+/// directory that checks its own password (Active Directory, OpenLDAP …): it proves who a person is in place of the cabinet's
+/// password, and only for the e-mail domains given to it. The second factor stays the cabinet's own.
 /// </summary>
 public sealed class IdentityProvider : AuditableEntity
 {
@@ -42,9 +43,13 @@ public sealed class IdentityProvider : AuditableEntity
     /// <param name="clientId">The identifier the provider gave the cabinet.</param>
     /// <param name="domains">The e-mail domains.</param>
     /// <param name="isEnabled">Whether people sign in with it.</param>
+    /// <param name="directory">What a directory has besides; without it this is an OpenID Connect provider.</param>
     /// <exception cref="DomainException">A value breaks a rule.</exception>
-    public IdentityProvider(string name, string issuer, string clientId, IReadOnlyCollection<string> domains, bool isEnabled)
-        => Set(name, issuer, clientId, domains, isEnabled);
+    public IdentityProvider(string name, string issuer, string clientId, IReadOnlyCollection<string> domains, bool isEnabled, DirectorySettings? directory = null)
+    {
+        Kind = directory is null ? IdentityProviderKind.OpenIdConnect : IdentityProviderKind.Directory;
+        Set(name, issuer, clientId, domains, isEnabled, directory);
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="IdentityProvider"/> class for EF Core.
@@ -53,18 +58,28 @@ public sealed class IdentityProvider : AuditableEntity
     {
     }
 
+    /// <summary>Gets the kind; it never changes.</summary>
+    public IdentityProviderKind Kind { get; private set; }
+
     /// <summary>Gets the name on the button of the sign-in page.</summary>
     public string Name { get; private set; } = string.Empty;
 
-    /// <summary>Gets the issuer, exactly as the provider writes it into its tokens.</summary>
+    /// <summary>Gets the issuer, exactly as the provider writes it into its tokens; of a directory its address
+    /// (<see cref="LdapServer.Address"/>).</summary>
     public string Issuer { get; private set; } = string.Empty;
 
-    /// <summary>Gets the identifier the provider gave the cabinet.</summary>
+    /// <summary>Gets the identifier the provider gave the cabinet; of a directory the name of the service account.</summary>
     public string ClientIdentifier { get; private set; } = string.Empty;
 
-    /// <summary>Gets the client secret, encrypted with Data Protection.</summary>
+    /// <summary>Gets the client secret, or the password of the service account, encrypted with Data Protection.</summary>
     [AuditMask]
     public string Secret { get; private set; } = string.Empty;
+
+    /// <summary>Gets the entry of a directory under which the people are looked for.</summary>
+    public string? BaseDn { get; private set; }
+
+    /// <summary>Gets the attribute of a directory with the e-mail address.</summary>
+    public DirectoryMailAttribute? MailAttribute { get; private set; }
 
     /// <summary>Gets a value indicating whether people sign in with it.</summary>
     public bool IsEnabled { get; private set; }
@@ -85,6 +100,24 @@ public sealed class IdentityProvider : AuditableEntity
     public static string LoginProviderOf(Guid id) => id.ToString();
 
     /// <summary>
+    /// Reads the address a person typed.
+    /// </summary>
+    /// <param name="address">The issuer, or the address of a directory.</param>
+    /// <param name="kind">The kind of the provider.</param>
+    /// <returns>The address as it is kept.</returns>
+    /// <exception cref="DomainException">The address breaks a rule.</exception>
+    public static string AddressOf(string? address, IdentityProviderKind kind)
+    {
+        if (kind == IdentityProviderKind.OpenIdConnect)
+        {
+            return ProviderAddress.NormalizeIssuer(address);
+        }
+
+        return LdapServer.Find(address)?.Address
+            ?? throw new DomainException(Texts.T("Вкажіть адресу каталогу: ldaps:// або ldap:// (тоді TLS вмикає StartTLS) і доменне ім'я сервера, без порту."));
+    }
+
+    /// <summary>
     /// Changes what a person sets; the secret apart (<see cref="SetSecret"/>).
     /// </summary>
     /// <param name="name">The name on the button of the sign-in page.</param>
@@ -92,10 +125,16 @@ public sealed class IdentityProvider : AuditableEntity
     /// <param name="clientId">The identifier the provider gave the cabinet.</param>
     /// <param name="domains">The e-mail domains.</param>
     /// <param name="isEnabled">Whether people sign in with it.</param>
+    /// <param name="directory">What a directory has besides.</param>
     /// <exception cref="DomainException">A value breaks a rule.</exception>
-    public void Set(string name, string issuer, string clientId, IReadOnlyCollection<string> domains, bool isEnabled)
+    public void Set(string name, string issuer, string clientId, IReadOnlyCollection<string> domains, bool isEnabled, DirectorySettings? directory = null)
     {
         ArgumentNullException.ThrowIfNull(domains);
+        if (Kind != (directory is null ? IdentityProviderKind.OpenIdConnect : IdentityProviderKind.Directory))
+        {
+            throw new DomainException(Texts.T("Вид провайдера не змінюється. Створіть нового провайдера, а цього видаліть."));
+        }
+
         var chosen = domains.Select(IdentityProviderDomain.Normalize).Distinct(StringComparer.Ordinal).ToList();
         if (chosen.Count is 0 or > MaxDomains)
         {
@@ -103,8 +142,18 @@ public sealed class IdentityProvider : AuditableEntity
         }
 
         Name = Guard.Text(name, NameMaxLength, "Назва провайдера");
-        Issuer = ProviderAddress.NormalizeIssuer(issuer);
-        ClientIdentifier = Guard.Text(clientId, ClientIdMaxLength, "Ідентифікатор клієнта");
+        Issuer = AddressOf(issuer, Kind);
+        if (directory is null)
+        {
+            ClientIdentifier = Guard.Text(clientId, ClientIdMaxLength, "Ідентифікатор клієнта");
+        }
+        else
+        {
+            ClientIdentifier = Guard.Text(clientId, ClientIdMaxLength, "Службовий обліковий запис");
+            BaseDn = Guard.Text(directory.BaseDn, DirectorySettings.BaseDnMaxLength, "Базовий DN");
+            MailAttribute = directory.MailAttribute;
+        }
+
         IsEnabled = isEnabled;
 
         // A domain that stays keeps its row, so only what changed is written.

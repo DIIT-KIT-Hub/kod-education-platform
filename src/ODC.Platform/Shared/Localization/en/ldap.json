@@ -1,0 +1,15 @@
+{
+  "Адреса каталогу": "Directory address",
+  "Базовий DN": "Base DN",
+  "Пароль службового облікового запису": "Service account password",
+  "Службовий обліковий запис": "Service account",
+  "Вид провайдера не змінюється. Створіть нового провайдера, а цього видаліть.": "The kind of a provider does not change. Create a new provider and delete this one.",
+  "Вкажіть адресу каталогу: ldaps:// або ldap:// (тоді TLS вмикає StartTLS) і доменне ім'я сервера, без порту.": "Enter the directory's address: ldaps:// or ldap:// (StartTLS then turns TLS on) and the server's domain name, without a port.",
+  "Вкажіть пароль службового облікового запису. Після зміни адреси каталогу або самого запису його потрібно ввести знову.": "Enter the service account password. After a change of the directory's address or of the account itself it must be entered again.",
+  "Ви входите з паролем каталогу вашої організації, тож змінюють його там, а не в кабінеті.": "You sign in with the password of your organization's directory, so it is changed there and not in the cabinet.",
+  "До цього сервера кабінет не під'єднується: його немає у списку дозволених каталогів, який веде оператор кабінету (Authentication:Ldap:AllowedHosts).": "The cabinet does not connect to this server: it is not in the list of allowed directories kept by the cabinet's operator (Authentication:Ldap:AllowedHosts).",
+  "Каталог вашої організації зараз не відповідає, тому пароль не вдалося перевірити. Спробуйте за кілька хвилин або зверніться до адміністратора.": "Your organization's directory is not answering now, so the password could not be checked. Try again in a few minutes or contact the administrator.",
+  "Каталог відповів, але не прийняв службовий обліковий запис: перевірте його DN і пароль.": "The directory answered but did not accept the service account: check its DN and password.",
+  "Каталог не відповів або його сертифікату не можна довіряти. Перевірте адресу й сертифікат; щоб зберегти налаштування без перевірки, вимкніть каталог.": "The directory did not answer, or its certificate cannot be trusted. Check the address and the certificate; to save the settings without the check, turn the directory off.",
+  "Службовий обліковий запис увійшов, але базового DN у каталозі немає або він недоступний цьому запису.": "The service account signed in, but the base DN does not exist in the directory or this account cannot reach it."
+}

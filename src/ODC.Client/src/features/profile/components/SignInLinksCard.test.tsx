@@ -14,7 +14,7 @@ describe("SignInLinksCard", () => {
     });
 
     it("detaches a provider after a confirmation and takes the card away", async () => {
-        const links = [{ provider: "p-1", name: "Компанія" }];
+        const links = [{ provider: "p-1", name: "Компанія", isDirectory: false }];
         mockApi("get", "/api/v1/profile/sign-in-links", () => Response.json(links));
         const calls = mockApi("delete", "/api/v1/profile/sign-in-links/{provider}", () => {
             links.length = 0;

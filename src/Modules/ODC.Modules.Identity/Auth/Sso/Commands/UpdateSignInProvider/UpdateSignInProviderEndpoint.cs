@@ -30,7 +30,7 @@ internal sealed class UpdateSignInProviderEndpoint : IEndpoint
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(
-            new UpdateSignInProviderCommand(id, body.Name, body.Issuer, body.ClientId, body.ClientSecret, body.Domains, body.IsEnabled ?? true),
+            new UpdateSignInProviderCommand(id, body.Name, body.Issuer, body.ClientId, body.ClientSecret, body.Domains, body.IsEnabled ?? true, body.ReadDirectory()),
             cancellationToken);
         return result.IsSuccess ? TypedResults.NoContent() : result.Error.ToProblem();
     }

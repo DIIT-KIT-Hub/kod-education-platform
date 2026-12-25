@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Identity.Auth.Sso.Domain;
+using ODC.Modules.Identity.Auth.Sso.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
@@ -21,11 +23,16 @@ internal sealed class ListSignInLinksHandler(MasterDbContext db, ICurrentUser cu
             return Error.Unauthorized();
         }
 
+        var directories = await db.IdentityProviders.AsNoTracking()
+            .Where(static p => p.Kind == IdentityProviderKind.Directory && p.IsEnabled)
+            .Select(static p => p.Id)
+            .ToListAsync(cancellationToken);
+        var names = directories.ConvertAll(IdentityProvider.LoginProviderOf);
         return await db.UserLogins.AsNoTracking()
             .Where(l => l.UserId == me)
             .OrderBy(static l => l.ProviderDisplayName)
             .ThenBy(static l => l.LoginProvider)
-            .Select(static l => new SignInLinkDto(l.LoginProvider, l.ProviderDisplayName ?? l.LoginProvider))
+            .Select(l => new SignInLinkDto(l.LoginProvider, l.ProviderDisplayName ?? l.LoginProvider, names.Contains(l.LoginProvider)))
             .ToListAsync(cancellationToken);
     }
 }

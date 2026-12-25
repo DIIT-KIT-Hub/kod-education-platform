@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Identity.Auth.Ldap.Domain;
 using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Modules.Identity.Auth.Sso.Persistence;
 using ODC.Modules.Identity.Auth.Sso.Services;
@@ -12,7 +13,8 @@ namespace ODC.Modules.Identity.Auth.Sso.Commands.UpdateSignInProvider;
 
 /// <summary>
 /// Changes a provider. With another issuer or client its identifiers of people may be other people's, so every link goes,
-/// and the secret is asked for again: the former one is never sent to an address it was not given for.
+/// and the secret is asked for again: the former one is never sent to an address it was not given for. The identifiers of a
+/// directory are its own whatever account reads them, so there only another host drops the links.
 /// </summary>
 /// <param name="db">The master database.</param>
 /// <param name="providers">What the slices of the providers share.</param>
@@ -26,20 +28,65 @@ internal sealed class UpdateSignInProviderHandler(MasterDbContext db, SignInProv
         return DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
             var id = request.Id;
-            var before = await db.IdentityProviders.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
-            if (before is null)
+            var next = await db.IdentityProviders.AsNoTracking().Include(static p => p.Domains).FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+            if (next is null)
             {
                 return Error.NotFound();
             }
 
-            var issuer = ProviderAddress.NormalizeIssuer(request.Issuer);
-            if (request.IsEnabled && (!before.IsEnabled || before.Issuer != issuer) && await providers.CheckAsync(issuer, cancellationToken) is { Error: { } refusal })
+            if (await CheckAsync(request, next, cancellationToken) is { } refusal)
             {
                 return refusal;
             }
 
             return await providers.RunAsync<Guid>(ct => ChangeAsync(request, ct), cancellationToken);
         });
+    }
+
+    /// <summary>
+    /// Whether the links of the former settings lead to other people now.
+    /// </summary>
+    /// <param name="provider">The provider as it becomes.</param>
+    /// <param name="address">Its former address.</param>
+    /// <param name="clientId">Its former client identifier.</param>
+    /// <returns>The result.</returns>
+    private static bool HasOtherPeople(IdentityProvider provider, string address, string clientId)
+        => provider.Kind == IdentityProviderKind.Directory
+            ? LdapServer.Find(provider.Issuer)?.Host != LdapServer.Find(address)?.Host
+            : provider.Issuer != address || provider.ClientIdentifier != clientId;
+
+    /// <summary>
+    /// Asks the provider when what people sign in with changes. A directory is asked with its password; one that is switched
+    /// off is not asked, so it can be switched off after the operator took its host away.
+    /// </summary>
+    /// <param name="request">The request.</param>
+    /// <param name="next">A copy of the provider, changed here and never saved.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    private async Task<Error?> CheckAsync(UpdateSignInProviderCommand request, IdentityProvider next, CancellationToken cancellationToken)
+    {
+        var (wasEnabled, address, account) = (next.IsEnabled, next.Issuer, next.ClientIdentifier);
+        next.Set(request.Name, request.Issuer, request.ClientId, request.Domains, request.IsEnabled, request.Directory);
+        if ((next.IsEnabled || next.Issuer != address) && providers.CheckHost(next) is { Error: { } forbidden })
+        {
+            return forbidden;
+        }
+
+        var isDirectory = next.Kind == IdentityProviderKind.Directory;
+        if (!next.IsEnabled || (wasEnabled && next.Issuer == address && !isDirectory))
+        {
+            return null;
+        }
+
+        var typed = SignInProviders.ReadSecret(request.ClientSecret, next.Kind);
+        if (typed is null && (next.Issuer != address || next.ClientIdentifier != account))
+        {
+            return SignInProviders.SecretRequired(next.Kind);
+        }
+
+        // An OpenID Connect provider is asked for its public document alone. A stored password that cannot be read is asked for.
+        var secret = typed ?? (isDirectory ? secrets.Read(next) : string.Empty);
+        return secret is null ? SignInProviders.SecretRequired(next.Kind) : (await providers.CheckAsync(next, secret, cancellationToken)).Error;
     }
 
     /// <summary>
@@ -56,25 +103,25 @@ internal sealed class UpdateSignInProviderHandler(MasterDbContext db, SignInProv
         }
 
         var (issuer, clientId, name) = (provider.Issuer, provider.ClientIdentifier, provider.Name);
-        provider.Set(request.Name, request.Issuer, request.ClientId, request.Domains, request.IsEnabled);
+        provider.Set(request.Name, request.Issuer, request.ClientId, request.Domains, request.IsEnabled, request.Directory);
         var isAnother = provider.Issuer != issuer || provider.ClientIdentifier != clientId;
-        if (request.ClientSecret?.Trim() is { Length: > 0 } secret)
+        if (SignInProviders.ReadSecret(request.ClientSecret, provider.Kind) is { } secret)
         {
-            provider.SetSecret(secrets.Protect(provider.Id, secret));
+            provider.SetSecret(secrets.Protect(provider, secret));
         }
         else if (isAnother)
         {
-            return SignInProviders.SecretRequired();
+            return SignInProviders.SecretRequired(provider.Kind);
         }
 
-        var unlinked = await providers.UnlinkAsync(provider, isAnother, cancellationToken);
+        var unlinked = await providers.UnlinkAsync(provider, HasOtherPeople(provider, issuer, clientId), cancellationToken);
         if (provider.Name != name)
         {
             var (login, renamed) = (provider.LoginProvider, provider.Name);
             await db.UserLogins.Where(l => l.LoginProvider == login).ExecuteUpdateAsync(s => s.SetProperty(static l => l.ProviderDisplayName, renamed), cancellationToken);
         }
 
-        await providers.SaveAsync(provider, AuditActions.SsoProviderUpdated, unlinked, cancellationToken);
+        await providers.SaveAsync(provider, provider.Kind == IdentityProviderKind.Directory ? AuditActions.LdapProviderUpdated : AuditActions.SsoProviderUpdated, unlinked, cancellationToken);
         return provider.Id;
     }
 }

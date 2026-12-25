@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogIn, Pencil, Plus, Trash2 } from "lucide-react";
+import { FolderTree, LogIn, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { SignInProviderDto } from "@/shared/api/schema";
@@ -19,12 +19,13 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { signInProvidersApi, signInProvidersQuery } from "@/features/admin/api/signInProvidersApi";
+import { SignInDirectoryDialog } from "@/features/admin/components/SignInDirectoryDialog";
 import { SignInProviderDialog } from "@/features/admin/components/SignInProviderDialog";
 import styles from "./SignInProvidersPage.module.css";
 
 /**
- * The organizations' own sign-in providers for a platform administrator: the address to register at a provider, a card per
- * provider and the form.
+ * The organizations' own sign-in providers and directories for a platform administrator: the address to register at a
+ * provider, a card per provider and the forms.
  * @returns The page.
  */
 export function SignInProvidersPage() {
@@ -32,13 +33,22 @@ export function SignInProvidersPage() {
     const providers = useQuery(signInProvidersQuery);
     const hub = useAdminCrumbs();
     const [edited, setEdited] = useState<SignInProviderDto | "new" | null>(null);
+    const [directory, setDirectory] = useState<SignInProviderDto | "new" | null>(null);
+    const hosts = providers.data?.directoryHosts ?? [];
     const items = providers.data?.items ?? [];
     const limit = providers.data?.limit ?? 0;
     const full = items.length >= limit;
     const add = (
-        <Button icon={Plus} disabled={full} onClick={() => setEdited("new")}>
-            {t`Додати провайдера`}
-        </Button>
+        <>
+            <Button icon={Plus} disabled={full} onClick={() => setEdited("new")}>
+                {t`Додати провайдера`}
+            </Button>
+            {hosts.length > 0 && (
+                <Button variant="secondary" icon={FolderTree} disabled={full} onClick={() => setDirectory("new")}>
+                    {t`Додати каталог`}
+                </Button>
+            )}
+        </>
     );
 
     return (
@@ -72,7 +82,10 @@ export function SignInProvidersPage() {
                         <ul className={styles.providers}>
                             {items.map((provider) => (
                                 <li key={provider.id}>
-                                    <ProviderCard provider={provider} onEdit={() => setEdited(provider)} />
+                                    <ProviderCard
+                                        provider={provider}
+                                        onEdit={() => (provider.kind === "Directory" ? setDirectory(provider) : setEdited(provider))}
+                                    />
                                 </li>
                             ))}
                         </ul>
@@ -88,9 +101,15 @@ export function SignInProvidersPage() {
                             </CopyButton>
                         </div>
                     </Card>
+                    {hosts.length === 0 && (
+                        <p
+                            className={layout.muted}
+                        >{t`Вхід із паролем каталогу (Active Directory, OpenLDAP) вимкнено: оператор кабінету ще не дозволив жодного сервера каталогу.`}</p>
+                    )}
                 </div>
             )}
             <SignInProviderDialog provider={edited} onClose={() => setEdited(null)} />
+            <SignInDirectoryDialog directory={directory} hosts={hosts} onClose={() => setDirectory(null)} />
         </>
     );
 }
@@ -139,8 +158,16 @@ function ProviderCard({ provider, onEdit }: { readonly provider: SignInProviderD
                 </div>
                 <DescriptionList
                     items={[
-                        [t`Адреса провайдера (issuer)`, provider.issuer],
-                        [t`Ідентифікатор клієнта`, provider.clientId],
+                        ...(provider.kind === "Directory"
+                            ? ([
+                                  [t`Сервер каталогу`, provider.issuer],
+                                  [t`Службовий обліковий запис (DN)`, provider.clientId],
+                                  [t`Де шукати людей (базовий DN)`, provider.baseDn ?? ""],
+                              ] as const)
+                            : ([
+                                  [t`Адреса провайдера (issuer)`, provider.issuer],
+                                  [t`Ідентифікатор клієнта`, provider.clientId],
+                              ] as const)),
                         [t`Домени електронної пошти`, provider.domains.join(", ")],
                         [t`Пов'язаних облікових записів`, formatNumber(provider.linkedAccounts)],
                         [t`Додано`, formatDate(provider.createdAt)],

@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Identity.Auth.Ldap.Domain;
+using ODC.Modules.Identity.Auth.Ldap.Services;
 using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Modules.Identity.Auth.Sso.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -14,11 +16,12 @@ namespace ODC.Modules.Identity.Auth.Sso.Services;
 /// What the slices of the administration of the providers share.
 /// </summary>
 /// <param name="db">The master database.</param>
-/// <param name="directory">Asks the providers.</param>
+/// <param name="directory">Asks the providers of OpenID Connect.</param>
+/// <param name="probe">Asks the directories.</param>
 /// <param name="buttons">The list of the sign-in page.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="emailOptions">The settings that name the public address of the cabinet.</param>
-internal sealed class SignInProviders(MasterDbContext db, SsoDirectory directory, SsoButtons buttons, IAuditLogger audit, IOptions<EmailOptions> emailOptions)
+internal sealed class SignInProviders(MasterDbContext db, SsoDirectory directory, DirectoryProbe probe, SsoButtons buttons, IAuditLogger audit, IOptions<EmailOptions> emailOptions)
 {
     /// <summary>The code of the refusal of a name another provider has.</summary>
     public const string NameTakenCode = "sign_in_provider_name_taken";
@@ -46,25 +49,60 @@ internal sealed class SignInProviders(MasterDbContext db, SsoDirectory directory
     /// <param name="provider">The provider.</param>
     /// <returns>The text.</returns>
     public static string Describe(IdentityProvider provider)
-        => $"Провайдер «{provider.Name}», {provider.Issuer}, домени: {string.Join(", ", provider.Domains.Select(static d => d.Domain).Order(StringComparer.Ordinal))}, {(provider.IsEnabled ? "увімкнено" : "вимкнено")}";
+        => $"{(provider.Kind == IdentityProviderKind.Directory ? "Каталог" : "Провайдер")} «{provider.Name}», {provider.Issuer}, домени: {string.Join(", ", provider.Domains.Select(static d => d.Domain).Order(StringComparer.Ordinal))}, {(provider.IsEnabled ? "увімкнено" : "вимкнено")}";
 
     /// <summary>
     /// The refusal of a provider without a secret.
     /// </summary>
+    /// <param name="kind">The kind of the provider.</param>
     /// <returns>The error.</returns>
-    public static Error SecretRequired()
-        => Error.Validation(Texts.T("Вкажіть секрет клієнта. Після зміни адреси провайдера або ідентифікатора клієнта його потрібно ввести знову."), SecretRequiredCode);
+    public static Error SecretRequired(IdentityProviderKind kind)
+        => Error.Validation(
+            kind == IdentityProviderKind.Directory
+                ? Texts.T("Вкажіть пароль службового облікового запису. Після зміни адреси каталогу або самого запису його потрібно ввести знову.")
+                : Texts.T("Вкажіть секрет клієнта. Після зміни адреси провайдера або ідентифікатора клієнта його потрібно ввести знову."),
+            SecretRequiredCode);
 
     /// <summary>
-    /// Asks a provider about to be offered to people, outside any transaction: a mistyped issuer is found here, not by them.
+    /// Reads the typed secret: that of a client without the spaces copied with it, a password exactly as it was typed.
     /// </summary>
-    /// <param name="issuer">The issuer.</param>
+    /// <param name="typed">The typed text.</param>
+    /// <param name="kind">The kind of the provider.</param>
+    /// <returns>The secret, or <see langword="null"/> when none was typed.</returns>
+    public static string? ReadSecret(string? typed, IdentityProviderKind kind)
+    {
+        var secret = kind == IdentityProviderKind.Directory ? typed : typed?.Trim();
+        return string.IsNullOrEmpty(secret) ? null : secret;
+    }
+
+    /// <summary>
+    /// Asks a provider about to be offered to people, outside any transaction: a mistyped address is found here, not by them.
+    /// </summary>
+    /// <param name="provider">The provider as it is to be.</param>
+    /// <param name="secret">Its secret.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Success, or the refusal.</returns>
-    public async Task<Result> CheckAsync(string issuer, CancellationToken cancellationToken)
-        => await directory.CheckAsync(issuer, cancellationToken)
+    public async Task<Result> CheckAsync(IdentityProvider provider, string secret, CancellationToken cancellationToken)
+    {
+        if (provider.Kind == IdentityProviderKind.Directory)
+        {
+            var settings = new DirectorySettings(provider.BaseDn, provider.MailAttribute ?? DirectoryMailAttribute.Mail);
+            return await probe.CheckAsync(provider.Issuer, new LdapAccount(provider.ClientIdentifier, secret), settings, cancellationToken);
+        }
+
+        return await directory.CheckAsync(provider.Issuer, cancellationToken)
             ? Result.Success()
             : Error.Validation(Texts.T("Провайдер не відповів або його документ OpenID Connect називає іншу адресу (issuer). Перевірте адресу; щоб зберегти налаштування без перевірки, вимкніть провайдера."), UnreachableCode);
+    }
+
+    /// <summary>
+    /// Whether the operator lets the server connect to the address of a provider; that of an OpenID Connect provider is public
+    /// and guarded otherwise.
+    /// </summary>
+    /// <param name="provider">The provider.</param>
+    /// <returns>Success, or the refusal.</returns>
+    public Result CheckHost(IdentityProvider provider)
+        => provider.Kind == IdentityProviderKind.Directory ? probe.CheckHost(provider.Issuer) : Result.Success();
 
     /// <summary>
     /// Takes the lock of the administration of the providers until the transaction ends: their number and the domains are

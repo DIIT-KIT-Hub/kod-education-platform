@@ -1,3 +1,4 @@
+using ODC.Modules.Identity.Auth.Ldap.Domain;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Results;
@@ -15,6 +16,15 @@ namespace ODC.Modules.Identity.Auth.Sso.Commands.UpdateSignInProvider;
 /// <param name="ClientSecret">A new secret, or nothing to keep the former one.</param>
 /// <param name="Domains">The e-mail domains.</param>
 /// <param name="IsEnabled">Whether people sign in with it.</param>
+/// <param name="Directory">What a directory has besides; the kind never changes.</param>
 [RequirePermission(Permissions.Administration.AllOrganizations)]
 [RequiresStepUp]
-public sealed record UpdateSignInProviderCommand(Guid Id, string Name, string Issuer, string ClientId, string? ClientSecret, IReadOnlyList<string> Domains, bool IsEnabled) : ICommand<Result<Guid>>;
+public sealed record UpdateSignInProviderCommand(
+    Guid Id,
+    string Name,
+    string Issuer,
+    string ClientId,
+    string? ClientSecret,
+    IReadOnlyList<string> Domains,
+    bool IsEnabled,
+    DirectorySettings? Directory = null) : ICommand<Result<Guid>>;

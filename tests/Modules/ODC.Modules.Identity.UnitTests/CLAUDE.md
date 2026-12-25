@@ -26,6 +26,10 @@ dotnet test tests/Modules/ODC.Modules.Identity.UnitTests -c Lead --no-build
   address changed meanwhile — `HookedPasswordValidator` —: reviews R1-W04-1 to 3);
 - the tokens of an organization's identity provider (`SsoTokenTests` on `FakeIdentityProvider`: each check of
   `docs/JWT-CONFORMANCE.md`; the whole sign-in is `SsoTests` of the integration tests);
+- the sign-in with an organization's directory: `DirectorySignInTests` (on `FakeDirectory`: every refusal is one answer after
+  one search and one password sent, which passwords never leave the cabinet, parallel guesses within the limit),
+  `LdapClientTests` (the real client against `LdapTestServer`, a directory over TLS on the loopback), `LdapWireTests` (what a
+  hostile address looks like on the wire) and `LdapSettingsTests`;
 - a profile photo refused for malware (`Profile/PhotoMalwareTests`);
 - the replacement of one's own authenticator, the e-mailed code an enrolment needs after an administrator's reset and the
   notices of security changes (`AccountSettingsTests`, `ProfileTests`, `SignInSessionTests`: audit AUTH-01 to 03);

@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using ODC.Modules.Documents.Signing.Services;
+using ODC.Modules.Identity.Auth.Ldap.Services;
 using ODC.Modules.Identity.Auth.Sso.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
@@ -165,6 +166,11 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
     /// </summary>
     public string AdministrationConnectionString
         => new NpgsqlConnectionStringBuilder(_connectionString) { Database = "postgres", Pooling = false }.ConnectionString;
+
+    /// <summary>
+    /// Gets the directory organizations sign their people in with.
+    /// </summary>
+    internal FakeDirectory LdapDirectory { get; } = new();
 
     /// <summary>
     /// Starts another host in Production on databases of its own: no demo data, a public https address, Data Protection
@@ -396,6 +402,9 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
 
             // So are those of the sign-in providers.
             services.AddHttpClient(SsoClient.ClientName).ConfigurePrimaryHttpMessageHandler(IdentityProvider.Handler);
+
+            // And no directory is connected to.
+            services.AddSingleton<ILdapClient>(LdapDirectory);
         });
     }
 
@@ -439,6 +448,8 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         ["Authentication:Jwt:SigningKeyPath"] = Path.Combine(_folder, "jwt.pem"),
         ["Authentication:Passwords:CheckBreachedPasswords"] = "false",
         ["Authentication:Activation:MinimumRequestDuration"] = "00:00:00",
+        ["Authentication:Ldap:AllowedHosts:0"] = FakeDirectory.Host,
+        ["Authentication:Ldap:MinimumRequestDuration"] = "00:00:00",
         ["DataProtection:CertificatePath"] = string.Empty,
         ["Storage:PrivateRoot"] = Path.Combine(_folder, "storage"),
 

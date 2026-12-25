@@ -1,13 +1,13 @@
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, LogOut, RefreshCw } from "lucide-react";
+import { LogOut, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ProfileDto } from "@/shared/api/schema";
 import { useReveal } from "@/shared/lib/reveal";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
 import layout from "@/shared/styles/layout.module.css";
-import { Button, ButtonLink } from "@/shared/ui/Button";
+import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { CopyButton } from "@/shared/ui/CopyButton";
@@ -20,6 +20,7 @@ import { profileApi, sessionsQuery } from "@/features/profile/api/profileApi";
 import { ActiveSessionsCard } from "@/features/profile/components/ActiveSessionsCard";
 import { AuthenticatorCard } from "@/features/profile/components/AuthenticatorCard";
 import { PasskeysCard } from "@/features/profile/components/PasskeysCard";
+import { PasswordCard } from "@/features/profile/components/PasswordCard";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
 import { SignInLinksCard } from "@/features/profile/components/SignInLinksCard";
 import styles from "./profile.module.css";
@@ -42,17 +43,7 @@ export function SecurityPage() {
             {profile.isPending && <SkeletonPage header={false} />}
             {profile.data && (
                 <div className={[styles.security, layout.stagger].join(" ")}>
-                    <Card
-                        title={t`Пароль`}
-                        subtitle={t`Не використовуйте його в інших сервісах. Змініть, якщо пароль міг стати комусь відомий.`}
-                    >
-                        <div>
-                            <ButtonLink to="/account/change-password" icon={KeyRound}>
-                                {t`Змінити пароль`}
-                            </ButtonLink>
-                        </div>
-                    </Card>
-
+                    <PasswordCard />
                     <AuthenticatorCard twoFactorEnabled={profile.data.twoFactorEnabled} onReplaced={setCodes} />
                     <PasskeysCard twoFactorEnabled={profile.data.twoFactorEnabled} />
                     <SignInLinksCard />

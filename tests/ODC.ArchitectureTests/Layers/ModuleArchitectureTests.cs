@@ -33,6 +33,7 @@ public sealed class ModuleArchitectureTests
         "ApproveDestructionActCommand",
         "CancelOrganizationDeletionCommand",
         "ChangePasswordCommand",
+        "CheckSignInDirectoryCommand",
         "CreateApiKeyCommand",
         "CreateRoleCommand",
         "CreateSignInProviderCommand",

@@ -25,14 +25,19 @@ internal sealed class CreateSignInProviderHandler(MasterDbContext db, SignInProv
         ArgumentNullException.ThrowIfNull(request);
         return DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
-            var provider = new IdentityProvider(request.Name, request.Issuer, request.ClientId, request.Domains, request.IsEnabled);
-            if (request.ClientSecret?.Trim() is not { Length: > 0 } secret)
+            var provider = new IdentityProvider(request.Name, request.Issuer, request.ClientId, request.Domains, request.IsEnabled, request.Directory);
+            if (SignInProviders.ReadSecret(request.ClientSecret, provider.Kind) is not { } secret)
             {
-                return SignInProviders.SecretRequired();
+                return SignInProviders.SecretRequired(provider.Kind);
             }
 
-            provider.SetSecret(secrets.Protect(provider.Id, secret));
-            if (provider.IsEnabled && await providers.CheckAsync(provider.Issuer, cancellationToken) is { Error: { } refusal })
+            if (providers.CheckHost(provider) is { Error: { } forbidden })
+            {
+                return forbidden;
+            }
+
+            provider.SetSecret(secrets.Protect(provider, secret));
+            if (provider.IsEnabled && await providers.CheckAsync(provider, secret, cancellationToken) is { Error: { } refusal })
             {
                 return refusal;
             }
@@ -46,7 +51,7 @@ internal sealed class CreateSignInProviderHandler(MasterDbContext db, SignInProv
                     }
 
                     db.IdentityProviders.Add(provider);
-                    await providers.SaveAsync(provider, AuditActions.SsoProviderCreated, 0, ct);
+                    await providers.SaveAsync(provider, provider.Kind == IdentityProviderKind.Directory ? AuditActions.LdapProviderCreated : AuditActions.SsoProviderCreated, 0, ct);
                     return provider.Id;
                 },
                 cancellationToken);

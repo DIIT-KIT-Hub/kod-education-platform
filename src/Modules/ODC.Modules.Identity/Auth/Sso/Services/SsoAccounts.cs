@@ -202,7 +202,7 @@ internal sealed class SsoAccounts(
         if (subjects.Count == 0)
         {
             db.UserLogins.Add(new IdentityUserLogin<Guid> { LoginProvider = name, ProviderKey = identity.Subject, ProviderDisplayName = provider.Name, UserId = id });
-            audit.AddFor(AuditActions.SsoLinked, id, user.FullName, $"Вхід через «{provider.Name}»");
+            audit.AddFor(provider.Kind == IdentityProviderKind.Directory ? AuditActions.LdapLinked : AuditActions.SsoLinked, id, user.FullName, $"Вхід через «{provider.Name}»");
         }
 
         if (hash is not null)

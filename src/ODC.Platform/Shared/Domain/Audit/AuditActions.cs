@@ -105,6 +105,21 @@ public static class AuditActions
     /// <summary>A sign-in provider deleted with the links of the accounts to it.</summary>
     public const string SsoProviderDeleted = "auth.sso-provider-deleted";
 
+    /// <summary>An account linked with a person of a directory whose password signs them in.</summary>
+    public const string LdapLinked = "auth.ldap-linked";
+
+    /// <summary>A directory set up as a sign-in provider.</summary>
+    public const string LdapProviderCreated = "auth.ldap-provider-created";
+
+    /// <summary>A directory's settings changed.</summary>
+    public const string LdapProviderUpdated = "auth.ldap-provider-updated";
+
+    /// <summary>A directory deleted with the links of the accounts to it.</summary>
+    public const string LdapProviderDeleted = "auth.ldap-provider-deleted";
+
+    /// <summary>The connection to a directory checked by an administrator; the entity's identifier is empty for one not saved yet.</summary>
+    public const string LdapProviderChecked = "auth.ldap-provider-checked";
+
     /// <summary>User created.</summary>
     public const string UserCreated = "users.created";
 
