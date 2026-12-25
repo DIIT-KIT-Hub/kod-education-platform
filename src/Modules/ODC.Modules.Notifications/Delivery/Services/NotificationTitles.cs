@@ -54,6 +54,7 @@ internal static class NotificationTitles
         NotificationKind.ContractExpiring => Texts.T("Договір скоро спливає"),
         NotificationKind.ContractNoticeDeadline => Texts.T("Останній день, щоб повідомити про непродовження договору"),
         NotificationKind.ContractExpired => Texts.T("Строк дії договору минув"),
+        NotificationKind.DocumentAnnulled => Texts.T("Документ анульовано"),
         _ when NotificationCategories.Of(kind) == NotificationCategory.DocumentsAction => Texts.T("Документ чекає на Вас"),
         _ => Texts.T("Нове в документі"),
     };

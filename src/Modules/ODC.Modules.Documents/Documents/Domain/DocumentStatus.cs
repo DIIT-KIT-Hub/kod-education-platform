@@ -22,4 +22,7 @@ public enum DocumentStatus
 
     /// <summary>The route is complete and had no signer: everyone asked approved or acknowledged the document.</summary>
     Approved = 5,
+
+    /// <summary>The document was completed and its parties agreed to annul it; its signatures stay as evidence.</summary>
+    Annulled = 6,
 }

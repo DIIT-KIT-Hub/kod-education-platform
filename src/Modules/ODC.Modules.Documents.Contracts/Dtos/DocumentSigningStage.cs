@@ -29,4 +29,9 @@ public enum DocumentSigningStage
     /// Through a route without signers: approved or acknowledged by everyone asked.
     /// </summary>
     Approved,
+
+    /// <summary>
+    /// Through its route, then annulled by agreement of its parties.
+    /// </summary>
+    Annulled,
 }

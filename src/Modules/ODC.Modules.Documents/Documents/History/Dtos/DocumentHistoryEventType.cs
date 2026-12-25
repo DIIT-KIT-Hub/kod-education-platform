@@ -94,4 +94,13 @@ public enum DocumentHistoryEventType
 
     /// <summary>The contract was terminated or carried out.</summary>
     ContractClosed = 29,
+
+    /// <summary>Its parties were asked to annul it: they have the act.</summary>
+    AnnulmentStarted = 60,
+
+    /// <summary>A party refused to annul it, or the act was withdrawn: it stays in force.</summary>
+    AnnulmentDeclined = 61,
+
+    /// <summary>Its parties agreed: it is annulled.</summary>
+    Annulled = 62,
 }

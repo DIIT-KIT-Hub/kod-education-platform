@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Annulment.Services;
 using ODC.Modules.Documents.Documents.External.Domain;
 using ODC.Modules.Documents.Documents.External.Services;
 using ODC.Modules.Documents.Documents.Services;
@@ -17,9 +18,10 @@ namespace ODC.Modules.Documents.Documents.External.Commands.RefuseExternalDocume
 /// <param name="db">The organization's database.</param>
 /// <param name="desk">Checks the invitation.</param>
 /// <param name="invitations">Writes the audit entry.</param>
+/// <param name="annulment">Leaves the document of a refused act of annulment in force.</param>
 /// <param name="audit">The audit trail.</param>
 /// <param name="time">The clock.</param>
-internal sealed class RefuseExternalDocumentHandler(OrganizationDbContext db, ExternalDesk desk, ExternalInvitations invitations, IAuditLogger audit, TimeProvider time)
+internal sealed class RefuseExternalDocumentHandler(OrganizationDbContext db, ExternalDesk desk, ExternalInvitations invitations, AnnulmentOutcome annulment, IAuditLogger audit, TimeProvider time)
     : IRequestHandler<RefuseExternalDocumentCommand, Result>
 {
     /// <inheritdoc />
@@ -46,6 +48,7 @@ internal sealed class RefuseExternalDocumentHandler(OrganizationDbContext db, Ex
                 invited.Package.Reject(invited.Signer.Id, request.Reason, now);
                 invited.Invitation.End(ExternalInvitationState.Refused, now);
                 invitations.Record(AuditActions.ExternalRefused, invited.Document, invited.Signer.Id);
+                await annulment.SettleAsync(invited.Package, cancellationToken);
                 try
                 {
                     await db.SaveChangesAsync(cancellationToken);

@@ -45,6 +45,23 @@ describe("DocumentHistory", () => {
         expect(screen.getByRole("heading", { name: "Історія" })).toBeInTheDocument();
     });
 
+    it("names the steps of an annulment", async () => {
+        mockApi("get", "/api/v1/documents/{id}/history", {
+            events: [
+                makeEvent({ type: "Annulled", actor: null }),
+                makeEvent({ type: "AnnulmentStarted" }),
+                makeEvent({ type: "AnnulmentDeclined", actor: null }),
+            ],
+            isWhole: true,
+            isTruncated: false,
+        });
+        renderPage(<DocumentHistory documentId="doc-1" />);
+
+        expect(await screen.findByText("Документ анульовано за згодою сторін")).toBeInTheDocument();
+        expect(screen.getByText("Розпочато анулювання за згодою сторін")).toBeInTheDocument();
+        expect(screen.getByText("Анулювання не відбулося")).toBeInTheDocument();
+    });
+
     it("tells the new deadline and why it was changed", async () => {
         mockApi("get", "/api/v1/documents/{id}/history", {
             events: [makeEvent({ type: "DeadlineMoved", dueAt: "2027-01-12T21:59:59Z", note: "Підписант у відпустці" })],

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Annulment.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -30,6 +31,7 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <param name="addressing">Finds the people of the steps addressed to positions and groups.</param>
 /// <param name="registration">Saves the change and gives the document the number it is due.</param>
 /// <param name="seals">Who may be asked for the seal of an organization.</param>
+/// <param name="annulment">Takes the acts of annulment to the archive with their document.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class DocumentService(
     OrganizationDbContext db,
@@ -42,6 +44,7 @@ internal sealed class DocumentService(
     RouteAddressing addressing,
     RegistrationCompletion registration,
     SealKeepers seals,
+    AnnulmentOutcome annulment,
     TimeProvider timeProvider)
 {
     /// <summary>
@@ -411,6 +414,7 @@ internal sealed class DocumentService(
         {
             mutation(package);
             packages.Record(auditAction, package);
+            await annulment.FollowArchiveAsync(package, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });

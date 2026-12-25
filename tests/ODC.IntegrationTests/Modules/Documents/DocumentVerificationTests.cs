@@ -61,7 +61,7 @@ public sealed class DocumentVerificationTests(OdcApplication app)
             Assert.True(Assert.Single(facts!.Signatures).VerifiedByServer);
 
             using var parsed = JsonDocument.Parse(text);
-            string[] names = ["organizationName", "registrationNumber", "registeredAt", "typeName", "state", "fileSha256", "fileSize", "signatures", "annulledSignatures", "annexes", "mainDocumentNumber", "isImported", "importedSignatures"];
+            string[] names = ["organizationName", "registrationNumber", "registeredAt", "typeName", "state", "fileSha256", "fileSize", "signatures", "annulledSignatures", "annexes", "mainDocumentNumber", "isImported", "importedSignatures", "annulledAt"];
             Assert.Equal(names.Order(StringComparer.Ordinal), parsed.RootElement.EnumerateObject().Select(static p => p.Name).Order(StringComparer.Ordinal));
             string[] signature = ["signerName", "role", "signedAt", "certificateIssuer", "certificateSerialNumber", "level", "verifiedByServer"];
             Assert.Equal(signature.Order(StringComparer.Ordinal), parsed.RootElement.GetProperty("signatures")[0].EnumerateObject().Select(static p => p.Name).Order(StringComparer.Ordinal));

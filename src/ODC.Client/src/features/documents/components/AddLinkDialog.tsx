@@ -19,8 +19,8 @@ import { documentLinksApi } from "@/features/documents/api/documentTypesApi";
 import styles from "./DocumentLinks.module.css";
 import picker from "./RouteField.module.css";
 
-/** The kinds in the order of the list. */
-const kinds = Object.keys(documentLinkNames) as DocumentLinkKind[];
+/** The kinds in the order of the list; only the cabinet itself links an act of annulment to its document. */
+const kinds = (Object.keys(documentLinkNames) as DocumentLinkKind[]).filter((kind) => kind !== "Annuls");
 
 /** The shortest text the documents are looked for by. */
 const minTermLength = 2;

@@ -70,7 +70,7 @@ export function documentCaseQuery(id: string) {
  */
 export function isFileable(item: DocumentListItemDto): boolean {
     const status = item.archivedFrom ?? item.status;
-    return item.packageId === null && (status === "Signed" || status === "Approved");
+    return item.packageId === null && (status === "Signed" || status === "Approved" || status === "Annulled");
 }
 
 /**

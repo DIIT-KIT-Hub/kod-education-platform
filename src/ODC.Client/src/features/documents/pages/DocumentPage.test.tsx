@@ -93,6 +93,7 @@ const noActions: Schemas["DocumentActionsDto"] = {
     canDelete: false,
     canMoveDeadline: false,
     canSeal: false,
+    canAnnul: false,
 };
 
 /**
@@ -233,6 +234,8 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         annexCount: 0,
         mainDocument: null,
         actingFor: null,
+        annulment: null,
+        annuls: null,
         origin: "Created",
         ...overrides,
     };
@@ -980,6 +983,7 @@ describe("DocumentPage", () => {
             "Відкликати",
             "Перемістити в архів",
             "Повернути з архіву",
+            "Анулювати за згодою сторін",
             "Видалити",
         ]) {
             expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
@@ -1004,6 +1008,7 @@ describe("DocumentPage", () => {
                     canRestore: true,
                     canDelete: true,
                     canMoveDeadline: true,
+                    canAnnul: true,
                 },
             }),
         );
@@ -1194,6 +1199,27 @@ describe("DocumentPage", () => {
             expect(await screen.findByText("Документ повернуто в чернетки")).toBeInTheDocument();
             expect(calls.map((call) => call.body)).toEqual([{ status: "Draft" }]);
             await waitFor(() => expect(loads).toHaveLength(2));
+        });
+
+        it("withdraws an act of annulment without promising a draft", async () => {
+            mockDocument(
+                makeDocument({
+                    status: "InSigning",
+                    actions: { ...noActions, canWithdraw: true },
+                    annuls: { id: "doc-9", registrationNumber: "2026/0004", isAnnulled: false },
+                }),
+            );
+            mockApi("put", "/api/v1/documents/{id}/status", 204);
+            const { user } = renderDocument();
+
+            await loaded();
+            expect(screen.getByText("Акт анулює документ № 2026/0004")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Відкликати" }));
+            const question = await dialog("Відкликати акт про анулювання?");
+            await user.click(question.getByRole("button", { name: "Відкликати" }));
+
+            expect(await screen.findByText("Акт про анулювання відкликано")).toBeInTheDocument();
+            expect(screen.queryByText("Документ повернуто в чернетки")).not.toBeInTheDocument();
         });
 
         it("restores an archived document at once; the card names the state it gets back", async () => {

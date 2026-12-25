@@ -22,4 +22,7 @@ public enum DocumentLinkKind
 
     /// <summary>The document is an act of acceptance under the other one, a contract.</summary>
     ActTo = 5,
+
+    /// <summary>The document is the act that annulled the other one; the cabinet alone makes such a link.</summary>
+    Annuls = 10,
 }

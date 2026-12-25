@@ -62,6 +62,7 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
             && (d.Status == DocumentStatus.InSigning
                 || d.Status == DocumentStatus.Signed
                 || d.Status == DocumentStatus.Approved
+                || d.Status == DocumentStatus.Annulled
                 || d.SubmittedAt >= s.AdmittedAt
                 || d.AnnulledSignatures.Any(a => (a.ActedForUserId ?? a.UserId) == s.UserId && a.AnnulledAt >= s.AdmittedAt))));
     }

@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Counterparties.Dtos;
+using ODC.Modules.Documents.Documents.Annulment.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Dtos;
@@ -44,6 +45,8 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// was created.</param>
 /// <param name="IsContract">Whether the document has a card of a contract the user is shown
 /// (<c>GET /documents/{id}/contract</c>).</param>
+/// <param name="Annulment">Its annulment by agreement of the parties, under way or completed.</param>
+/// <param name="Annuls">The document this one is an act of annulment of, if it is one.</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
     string? RegistrationNumber,
@@ -73,4 +76,6 @@ public sealed record DocumentDetailsDto(
     ActingForDto? ActingFor,
     DocumentOrigin Origin,
     DateOnly? RegisteredOn,
-    bool IsContract);
+    bool IsContract,
+    DocumentAnnulmentDto? Annulment,
+    AnnulledByActDto? Annuls);

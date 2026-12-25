@@ -13,7 +13,11 @@ using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.CaseFiles.Queries.GetCaseInventory;
 using ODC.Modules.Documents.CaseFiles.Queries.GetDestructionAct;
 using ODC.Modules.Documents.CaseFiles.Services;
+using ODC.Modules.Documents.Documents.Annulment.Commands.StartAnnulment;
+using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
+using ODC.Modules.Documents.Documents.Commands.RestoreDocument;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Links.Commands.AddDocumentLink;
 using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Links.Queries.ListDocumentLinks;
@@ -90,6 +94,30 @@ public sealed class DestructionTests(PostgresDatabase database) : CaseFileTestBa
         Assert.Equal("step_up_required", (await head.SendAsync(new ApproveDestructionActCommand(act, DestructionApprover.Head))).Error?.Code);
         Assert.Equal("step_up_required", (await head.SendAsync(new ExecuteDestructionActCommand(act, FirstAct))).Error?.Code);
         Assert.Equal("step_up_required", (await head.SendAsync(new LiftLegalHoldCommand(Guid.NewGuid()))).Error?.Code);
+    }
+
+    [Fact]
+    public async Task The_act_of_annulment_outlives_the_destroyed_document_and_goes_to_the_archive_by_itself()
+    {
+        var caseFile = await OpenCaseAsync();
+        var id = await SignedAsync();
+        var act = (await Member(World.AuthorA).SendAsync(new StartAnnulmentCommand(id, "Сторони домовилися інакше."))).Ok();
+        World.Db.ChangeTracker.Clear();
+        _ = (await SignAsync(World.SignerA, act)).Ok();
+        await FileAsync(id, caseFile);
+        await CloseAsync(caseFile);
+        PassRetention();
+        _ = await BeginAsync(caseFile);
+        Assert.Equal(1, await DestroyAsync());
+
+        // It stays an act: it tells that the parties agreed, and cannot be annulled itself.
+        var card = (await Member(World.AuthorA).SendAsync(new GetDocumentQuery(act))).Ok();
+        Assert.Equal(((Guid?)null, (string?)null, true), (card.Annuls!.Id, card.Annuls.RegistrationNumber, card.Annuls.IsAnnulled));
+        Assert.Equal((true, false), (card.Actions.CanArchive, card.Actions.CanAnnul));
+        Assert.False((await Member(World.AuthorA).SendAsync(new StartAnnulmentCommand(act, "Ще раз"))).IsSuccess);
+
+        Assert.True((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(act, DocumentStatus.Archived))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(new RestoreDocumentCommand(act))).IsSuccess);
     }
 
     [Fact]

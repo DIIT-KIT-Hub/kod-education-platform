@@ -29,11 +29,11 @@ internal static class AcquaintanceGround
             .Where(e => e.MemberId == userId
                 && (e.State == AcquaintanceEntryState.Acknowledged || rounds.Any(r => r.Id == e.RoundId && r.State == AcquaintanceRoundState.Open))
                 && documents.Any(d => d.Id == e.DocumentId
-                    && (d.Status == DocumentStatus.Signed || d.Status == DocumentStatus.Approved || d.Status == DocumentStatus.Archived)));
+                    && (d.Status == DocumentStatus.Signed || d.Status == DocumentStatus.Approved || d.Status == DocumentStatus.Annulled || d.Status == DocumentStatus.Archived)));
     }
 
     /// <summary>
-    /// The open rounds that wait for a person.
+    /// The open rounds that wait for a person; an annulled document asks nobody.
     /// </summary>
     /// <param name="db">The organization's database.</param>
     /// <param name="userId">The person.</param>
@@ -42,7 +42,9 @@ internal static class AcquaintanceGround
     {
         ArgumentNullException.ThrowIfNull(db);
         var entries = db.AcquaintanceEntries;
+        var documents = db.Documents;
         return db.AcquaintanceRounds.Where(r => r.State == AcquaintanceRoundState.Open
+            && documents.Any(d => d.Id == r.DocumentId && d.AnnulledAt == null)
             && entries.Any(e => e.RoundId == r.Id && e.MemberId == userId && e.State == AcquaintanceEntryState.Pending));
     }
 }

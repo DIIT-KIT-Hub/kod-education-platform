@@ -39,4 +39,9 @@ public enum VerifiedDocumentState
     /// Moved to the archive before everybody signed.
     /// </summary>
     ArchivedUnfinished = 6,
+
+    /// <summary>
+    /// Completed, then annulled by agreement of its parties: it is no longer in force, though its signatures are genuine.
+    /// </summary>
+    Annulled = 7,
 }

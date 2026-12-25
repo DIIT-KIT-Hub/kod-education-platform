@@ -84,6 +84,7 @@ internal sealed class DocumentLinkDesk(OrganizationDbContext db, ICurrentUser cu
                 || d.Status == DocumentStatus.Approved
                 || d.ArchivedFrom == DocumentStatus.Signed
                 || d.ArchivedFrom == DocumentStatus.Approved
+                || d.AnnulledAt != null
                 || l.CreatedAt <= d.SubmittedAt)));
     }
 }

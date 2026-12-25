@@ -257,6 +257,15 @@ public static class AuditActions
     /// <summary>Document deleted.</summary>
     public const string DocumentDeleted = "documents.deleted";
 
+    /// <summary>Parties of a completed document asked to annul it.</summary>
+    public const string DocumentAnnulmentStarted = "documents.annulment-started";
+
+    /// <summary>Annulment of a document refused by a party or withdrawn; it stays in force.</summary>
+    public const string DocumentAnnulmentDeclined = "documents.annulment-declined";
+
+    /// <summary>Document annulled by agreement of its parties.</summary>
+    public const string DocumentAnnulled = "documents.annulled";
+
     /// <summary>Signing route saved under a name.</summary>
     public const string SavedRouteCreated = "documents.route-created";
 

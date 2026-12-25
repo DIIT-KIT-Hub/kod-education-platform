@@ -220,6 +220,10 @@ export const documentLinkNames: Record<DocumentLinkKind, { readonly outgoing: Me
         outgoing: msg({ message: "Акт до", context: "document-link" }),
         incoming: msg({ message: "Має акт", context: "document-link" }),
     },
+    Annuls: {
+        outgoing: msg({ message: "Анулює документ", context: "document-link" }),
+        incoming: msg({ message: "Анульовано актом", context: "document-link" }),
+    },
 };
 
 /**
@@ -232,6 +236,7 @@ export const documentStatusNames: Record<DocumentStatus, MessageDescriptor> = {
     Rejected: msg`Відхилено`,
     Archived: msg`В архіві`,
     Approved: msg`Погоджено`,
+    Annulled: msg({ message: "Анульовано", context: "document-status" }),
 };
 
 /**
@@ -474,6 +479,9 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "acquaintance.exported": msg({ message: "Лист ознайомлення вивантажено", context: "audit" }),
     "documents.archived": msg({ message: "Документ архівовано", context: "audit" }),
     "documents.restored": msg({ message: "Документ повернуто з архіву", context: "audit" }),
+    "documents.annulment-started": msg({ message: "Розпочато анулювання документа", context: "audit" }),
+    "documents.annulment-declined": msg({ message: "Анулювання документа не відбулося", context: "audit" }),
+    "documents.annulled": msg({ message: "Документ анульовано за згодою сторін", context: "audit" }),
     "documents.deleted": msg({ message: "Документ видалено", context: "audit" }),
     "documents.route-created": msg({ message: "Маршрут збережено", context: "audit" }),
     "documents.route-updated": msg({ message: "Збережений маршрут змінено", context: "audit" }),

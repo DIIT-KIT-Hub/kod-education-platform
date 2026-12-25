@@ -393,6 +393,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.import"],
             },
             {
+                id: "documents-annulment",
+                title: msg({ message: "Анулювання документа за згодою сторін", context: "help" }),
+                summary: msg({ message: "Як припинити дію підписаного документа, коли всі, хто його підписав, згодні.", context: "help" }),
+                permissions: ["documents.create", "documents.manage"],
+            },
+            {
                 id: "documents-archive",
                 title: msg({ message: "Архівування та видалення", context: "help" }),
                 summary: msg({ message: "Що можна видалити, що — лише архівувати, і як повернути документ з архіву.", context: "help" }),

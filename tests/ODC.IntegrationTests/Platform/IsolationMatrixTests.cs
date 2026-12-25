@@ -41,6 +41,7 @@ using ODC.Modules.Documents.CaseFiles.Dtos;
 using ODC.Modules.Documents.Counterparties.Commands.SetCounterpartyStatus;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Dtos;
+using ODC.Modules.Documents.Documents.Annulment.Dtos;
 using ODC.Modules.Documents.Documents.Commands.AcknowledgeDocument;
 using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
@@ -1068,6 +1069,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("PUT", "/api/v1/resolutions/{id}/due") => Json(new ResolutionDueRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7), Taken, 1)),
             ("PUT", "/api/v1/resolutions/{id}/control") => Json(new ResolutionControlRequestDto(false, 1)),
             ("PUT", "/api/v1/resolutions/{id}/assignees") => Json(new ResolutionAssigneesRequestDto([LedBy(fund.EmployeeId)], 1)),
+            ("POST", "/api/v1/documents/{id}/annulment") => Json(new StartAnnulmentRequestDto(Taken)),
             ("POST", "/api/v1/documents/{id}/links") => Json(new DocumentLinkRequestDto(fund.DocumentId, DocumentLinkKind.Related)),
             ("POST", "/api/v1/documents/{id}/annexes") => Form([("Title", Taken)], new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
             ("PUT", "/api/v1/documents/{id}/annexes/order") => Json(new AnnexOrderRequestDto([fund.AnnexId])),

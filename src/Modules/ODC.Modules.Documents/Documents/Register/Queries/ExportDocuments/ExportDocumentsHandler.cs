@@ -254,6 +254,7 @@ internal sealed class ExportDocumentsHandler(
         DocumentStatus.Signed => Texts.In("document-status", "Підписано"),
         DocumentStatus.Approved => Texts.In("document-status", "Погоджено"),
         DocumentStatus.Rejected => Texts.In("document-status", "Відхилено"),
+        DocumentStatus.Annulled => Texts.In("document-status", "Анульовано"),
         _ => Texts.In("document-status", "В архіві"),
     };
 

@@ -3,6 +3,7 @@ import { ArrowLeft, FileX, Printer } from "lucide-react";
 import type { ReactNode } from "react";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { numberLabel } from "@/shared/i18n/display";
+import { formatDateTime } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
@@ -88,6 +89,27 @@ export function PaperUnavailable({ title, error }: { readonly title: string; rea
                 </Card>
             )}
         </>
+    );
+}
+
+/**
+ * The mark of a document that was annulled: whoever holds the paper must not take it for one in force.
+ * @param props When it was annulled (nothing is shown for a document in force) and the number of the act.
+ * @returns The mark.
+ */
+export function PaperAnnulment({ annulledAt, actNumber }: { readonly annulledAt: string | null; readonly actNumber: string | null }) {
+    const { t } = useLingui();
+    if (annulledAt === null) {
+        return null;
+    }
+
+    const moment = formatDateTime(annulledAt);
+    return (
+        <section className={styles.annulment}>
+            <h3 className={styles.annulmentTitle}>{t`Документ анульовано`}</h3>
+            <p>{t`За згодою сторін він не чинний з ${moment}.`}</p>
+            {actNumber && <p>{t`Акт про анулювання № ${actNumber}`}</p>}
+        </section>
     );
 }
 
