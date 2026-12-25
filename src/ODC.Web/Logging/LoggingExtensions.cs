@@ -12,7 +12,6 @@ using ODC.Web.Realtime;
 using ODC.Web.Telemetry;
 using Serilog;
 using Serilog.Events;
-using Serilog.Formatting.Compact;
 using Serilog.Sinks.OpenTelemetry;
 using Serilog.Sinks.PostgreSQL.ColumnWriters;
 
@@ -68,6 +67,7 @@ internal static partial class LoggingExtensions
                     .ReadFrom.Services(services)
                     .Enrich.FromLogContext()
                     .Enrich.WithProperty("Application", "ODC")
+                    .Enrich.WithProperty("Service", ServiceNames.Of(builder.Configuration))
                     .Enrich.WithProperty("Version", OdcTelemetry.Version)
                     .Enrich.WithProperty("Environment", environment)
                     .Enrich.WithProperty("MachineName", Environment.MachineName)
@@ -138,12 +138,13 @@ internal static partial class LoggingExtensions
         /// while the role holds something: this step comes after the start's lock is given back, and a revocation changes the
         /// table's row in the catalog even when there is nothing to take, so it met the grants of another server's start
         /// and ended that start with "tuple concurrently updated" (review R4-X03). A failure is logged and the start goes on.
+        /// Without a table (<c>Logs:DatabaseTable</c> empty) nothing is opened at all.
         /// </summary>
         /// <returns>A task that completes when done.</returns>
         public async Task PrepareLogTableAsync()
         {
             var table = (app.Configuration.GetSection(LoggingOptions.SectionName).Get<LoggingOptions>() ?? new LoggingOptions()).DatabaseTable;
-            if (ConnectionStringOf(app.Configuration) is not { Length: > 0 } connectionString || !TableName().IsMatch(table))
+            if (string.IsNullOrWhiteSpace(table) || !TableName().IsMatch(table) || ConnectionStringOf(app.Configuration) is not { Length: > 0 } connectionString)
             {
                 return;
             }
@@ -237,7 +238,7 @@ internal static partial class LoggingExtensions
         if (options.FileFormat == LogFileFormat.Json)
         {
             logger.WriteTo.File(
-                new CompactJsonFormatter(),
+                new CompactEventFormatter(),
                 path,
                 fileSizeLimitBytes: limit,
                 rollingInterval: RollingInterval.Day,

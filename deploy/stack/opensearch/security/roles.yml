@@ -1,0 +1,30 @@
+---
+_meta:
+    type: "roles"
+    config_version: 2
+
+# Creates the indexes of the logs and adds events. It reads and deletes nothing: whoever takes Fluent Bit's password
+# learns nothing of what is stored. (It could write over an event whose identifier it knows: OpenSearch has one
+# permission for both.)
+odc_ingest:
+    reserved: true
+    cluster_permissions:
+        - "indices:data/write/bulk"
+    index_permissions:
+        - index_patterns:
+              - "odc-logs-*"
+          allowed_actions:
+              - "indices:admin/create"
+              - "indices:data/write/index"
+              - "indices:data/write/bulk*"
+
+# Reads the logs and changes nothing.
+odc_reader:
+    reserved: true
+    cluster_permissions:
+        - "cluster_composite_ops_ro"
+    index_permissions:
+        - index_patterns:
+              - "odc-logs-*"
+          allowed_actions:
+              - "read"

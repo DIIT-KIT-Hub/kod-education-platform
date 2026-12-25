@@ -1,0 +1,21 @@
+---
+# The accounts of the store. No password and no hash stands here: init.sh gives securityadmin the passwords of the
+# stack's secrets, and it hashes them (bcrypt) as it writes the accounts.
+_meta:
+    type: "internalusers"
+    config_version: 2
+
+odc_ingest:
+    hash: "${envbc.ODC_INGEST_PASSWORD}"
+    reserved: true
+    description: "Fluent Bit: writes the logs, reads nothing"
+
+odc_reader:
+    hash: "${envbc.ODC_READER_PASSWORD}"
+    reserved: true
+    description: "The operator in Dashboards: reads the logs"
+
+odc_dashboards:
+    hash: "${envbc.ODC_DASHBOARDS_PASSWORD}"
+    reserved: true
+    description: "The server of Dashboards: its own index, no logs"

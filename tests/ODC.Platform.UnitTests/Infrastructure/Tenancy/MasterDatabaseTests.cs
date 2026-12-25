@@ -247,6 +247,14 @@ public sealed class MasterDatabaseTests
         Assert.Equal(30 + 10, pools.ConnectionsOfOneServer(1, organizations, logsOnThisServer: false));
     }
 
+    [Fact]
+    public void A_log_without_a_table_takes_no_connections()
+    {
+        Assert.True(DatabaseOptions.LogTableOnTheMasterServer(Owner, Configuration([])));
+        Assert.True(DatabaseOptions.LogTableOnTheMasterServer(Owner, Configuration(new() { ["Logs:DatabaseTable"] = "logs" })));
+        Assert.False(DatabaseOptions.LogTableOnTheMasterServer(Owner, Configuration(new() { ["Logs:DatabaseTable"] = string.Empty })));
+    }
+
     /// <summary>
     /// A configuration of the given values.
     /// </summary>

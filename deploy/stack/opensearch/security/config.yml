@@ -1,0 +1,38 @@
+---
+_meta:
+    type: "config"
+    config_version: 2
+
+config:
+    dynamic:
+        # A search over more indexes than a person may read answers for those they may.
+        do_not_fail_on_forbidden: true
+        kibana:
+            multitenancy_enabled: false
+            server_username: "odc_dashboards"
+            index: ".opensearch_dashboards"
+        http:
+            anonymous_auth_enabled: false
+            xff:
+                enabled: false
+        authc:
+            basic_internal_auth_domain:
+                description: "A name and a password of internal_users.yml"
+                http_enabled: true
+                transport_enabled: false
+                order: 0
+                http_authenticator:
+                    type: "basic"
+                    challenge: true
+                authentication_backend:
+                    type: "intern"
+        authz: {}
+        auth_failure_listeners:
+            internal_authentication_backend_limiting:
+                type: "username"
+                authentication_backend: "intern"
+                allowed_tries: 10
+                time_window_seconds: 300
+                block_expiry_seconds: 300
+                max_blocked_clients: 1000
+                max_tracked_clients: 1000

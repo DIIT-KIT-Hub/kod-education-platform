@@ -227,6 +227,22 @@ public sealed class DatabaseOptions
     }
 
     /// <summary>
+    /// Whether the log takes connections of the master's PostgreSQL server: it is written into a table
+    /// (<c>Logs:DatabaseTable</c>, which only an empty value turns off) and there
+    /// (<see cref="LogsOnTheMasterServer"/>).
+    /// </summary>
+    /// <param name="masterConnectionString">The master database's connection string.</param>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>The result.</returns>
+    public static bool LogTableOnTheMasterServer(string masterConnectionString, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        var table = configuration["Logs:DatabaseTable"];
+        return (table is null || !string.IsNullOrWhiteSpace(table))
+            && LogsOnTheMasterServer(masterConnectionString, configuration.GetConnectionString("Logs"));
+    }
+
+    /// <summary>
     /// Whether the log's own connection string (<c>ConnectionStrings:Logs</c>) names the master database: its account must
     /// then be let into it (audit DB-05).
     /// </summary>

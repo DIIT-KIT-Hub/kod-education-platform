@@ -1,0 +1,25 @@
+---
+_meta:
+    type: "rolesmapping"
+    config_version: 2
+
+odc_ingest:
+    reserved: true
+    users:
+        - "odc_ingest"
+
+odc_reader:
+    reserved: true
+    users:
+        - "odc_reader"
+
+# The roles of the plugin itself: a person keeps their searches in the index of Dashboards, its server keeps that index.
+kibana_user:
+    reserved: true
+    users:
+        - "odc_reader"
+
+kibana_server:
+    reserved: true
+    users:
+        - "odc_dashboards"

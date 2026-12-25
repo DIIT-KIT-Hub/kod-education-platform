@@ -11,7 +11,8 @@ public enum LogFileFormat
     Text,
 
     /// <summary>
-    /// One compact JSON object (CLEF) per event, with every property and the trace and span identifiers.
+    /// One compact JSON object (CLEF) per event, with its text and its template, every property and the
+    /// trace and span identifiers.
     /// </summary>
     Json,
 }

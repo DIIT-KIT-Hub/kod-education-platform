@@ -21,15 +21,10 @@ namespace ODC.Web.Logging;
 internal sealed class SingleLineSink(ILogEventSink inner) : ILogEventSink, IDisposable
 {
     /// <summary>
-    /// What the lines of an exception begin with: an entry begins with its date.
-    /// </summary>
-    private const string ExceptionIndent = "    ";
-
-    /// <summary>
     /// The characters a value must not write as they are: the C0 and C1 controls, the line and the paragraph separator and
     /// the marks that change the direction of the text after them.
     /// </summary>
-    private static readonly SearchValues<char> Unsafe = SearchValues.Create(
+    internal static readonly SearchValues<char> Unsafe = SearchValues.Create(
     [
         .. Enumerable.Range(0, 0x20).Select(static c => (char)c),
         .. Enumerable.Range(0x7F, 0x21).Select(static c => (char)c),
@@ -37,6 +32,11 @@ internal sealed class SingleLineSink(ILogEventSink inner) : ILogEventSink, IDisp
         .. Enumerable.Range(0x202A, 5).Select(static c => (char)c),
         .. Enumerable.Range(0x2066, 4).Select(static c => (char)c),
     ]);
+
+    /// <summary>
+    /// What the lines of an exception begin with: an entry begins with its date.
+    /// </summary>
+    private const string ExceptionIndent = "    ";
 
     /// <summary>
     /// Adds text sinks whose events stay on lines of their own.

@@ -1,0 +1,37 @@
+{
+    "policy": {
+        "description": "Deletes the logs of the cabinet after 31 days, like its files (Logs:RetainedDays)",
+        "default_state": "kept",
+        "states": [
+            {
+                "name": "kept",
+                "actions": [],
+                "transitions": [
+                    {
+                        "state_name": "deleted",
+                        "conditions": {
+                            "min_index_age": "31d"
+                        }
+                    }
+                ]
+            },
+            {
+                "name": "deleted",
+                "actions": [
+                    {
+                        "delete": {}
+                    }
+                ],
+                "transitions": []
+            }
+        ],
+        "ism_template": [
+            {
+                "index_patterns": [
+                    "odc-logs-app-*"
+                ],
+                "priority": 100
+            }
+        ]
+    }
+}

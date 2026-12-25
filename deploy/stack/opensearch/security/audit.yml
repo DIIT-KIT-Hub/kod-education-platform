@@ -1,0 +1,25 @@
+---
+_meta:
+    type: "audit"
+    config_version: 2
+
+config:
+    enabled: true
+    audit:
+        enable_rest: true
+        enable_transport: false
+        disabled_rest_categories:
+            - "AUTHENTICATED"
+            - "GRANTED_PRIVILEGES"
+        disabled_transport_categories:
+            - "AUTHENTICATED"
+            - "GRANTED_PRIVILEGES"
+        # A refused request of Fluent Bit would carry the events themselves.
+        log_request_body: false
+        resolve_indices: true
+        resolve_bulk_requests: false
+        exclude_sensitive_headers: true
+        ignore_users: []
+        ignore_requests: []
+    compliance:
+        enabled: false

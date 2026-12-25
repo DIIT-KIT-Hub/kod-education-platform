@@ -1,0 +1,109 @@
+{
+    "index_patterns": [
+        "odc-logs-app-*"
+    ],
+    "priority": 100,
+    "_meta": {
+        "description": "The processes of the cabinet: web, worker, processing"
+    },
+    "template": {
+        "settings": {
+            "index": {
+                "number_of_shards": 1,
+                "number_of_replicas": 0,
+                "refresh_interval": "10s",
+                "codec": "best_compression",
+                "query.default_field": [
+                    "message",
+                    "exception",
+                    "trace_id"
+                ]
+            }
+        },
+        "mappings": {
+            "dynamic": false,
+            "properties": {
+                "@timestamp": {
+                    "type": "date_nanos"
+                },
+                "service": {
+                    "type": "keyword",
+                    "ignore_above": 64
+                },
+                "message": {
+                    "type": "text"
+                },
+                "RequestMethod": {
+                    "type": "keyword",
+                    "ignore_above": 32
+                },
+                "RequestPath": {
+                    "type": "keyword",
+                    "ignore_above": 2048
+                },
+                "StatusCode": {
+                    "type": "integer",
+                    "ignore_malformed": true
+                },
+                "Elapsed": {
+                    "type": "double",
+                    "ignore_malformed": true
+                },
+                "ClientIp": {
+                    "type": "ip",
+                    "ignore_malformed": true
+                },
+                "level": {
+                    "type": "keyword",
+                    "ignore_above": 32
+                },
+                "message_template": {
+                    "type": "keyword",
+                    "ignore_above": 2048
+                },
+                "exception": {
+                    "type": "text"
+                },
+                "trace_id": {
+                    "type": "keyword",
+                    "ignore_above": 64
+                },
+                "span_id": {
+                    "type": "keyword",
+                    "ignore_above": 64
+                },
+                "Handler": {
+                    "type": "keyword",
+                    "ignore_above": 256
+                },
+                "ErrorCode": {
+                    "type": "keyword",
+                    "ignore_above": 128
+                },
+                "DbCommands": {
+                    "type": "integer",
+                    "ignore_malformed": true
+                },
+                "DbMilliseconds": {
+                    "type": "double",
+                    "ignore_malformed": true
+                },
+                "Route": {
+                    "type": "keyword",
+                    "ignore_above": 512
+                },
+                "Organization": {
+                    "type": "keyword",
+                    "ignore_above": 128
+                },
+                "UserId": {
+                    "type": "keyword",
+                    "ignore_above": 64
+                },
+                "properties": {
+                    "type": "flat_object"
+                }
+            }
+        }
+    }
+}

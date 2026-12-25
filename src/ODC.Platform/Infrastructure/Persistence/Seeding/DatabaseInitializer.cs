@@ -642,7 +642,7 @@ public sealed partial class DatabaseInitializer(
             .SqlQueryRaw<int>("SELECT current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int - coalesce(nullif(current_setting('reserved_connections', true), '')::int, 0) AS \"Value\"")
             .SingleAsync(cancellationToken);
         var organizations = await db.Organizations.CountAsync(static o => o.State != OrganizationState.Deleting, cancellationToken);
-        var logsHere = DatabaseOptions.LogsOnTheMasterServer(master.OwnerConnectionString, configuration.GetConnectionString("Logs"));
+        var logsHere = DatabaseOptions.LogTableOnTheMasterServer(master.OwnerConnectionString, configuration);
         var needed = databaseOptions.Value.ConnectionsOfAllServers(organizations, organizationOptions.Value, logsHere);
         if (needed > available)
         {
