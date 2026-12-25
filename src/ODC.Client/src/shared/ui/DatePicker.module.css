@@ -5,8 +5,12 @@
 
 .input {
     composes: input from "./TextInput.module.css";
-    padding-right: calc(var(--ds-control-height-sm) + 0.75rem);
     font-variant-numeric: tabular-nums;
+}
+
+/* Stronger than the padding of the text field, whichever of the two files is loaded last. */
+.picker .input {
+    padding-right: calc(var(--ds-control-height-sm) + 0.75rem);
 }
 
 /* The look of toolbars: as high and as round as a compact select beside it. */
@@ -136,6 +140,10 @@
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 2px;
 }
+/* A week for screen readers; its days stand in the columns of the grid. */
+.row {
+    display: contents;
+}
 /* The month grid slides in from the side it comes from. */
 .grid[data-direction="next"] {
     animation: forward var(--ds-duration-base) var(--ds-ease-out) both;
@@ -212,10 +220,11 @@
     font-weight: 800;
     animation: var(--ds-anim-pop);
 }
-.day:disabled {
+.day[aria-disabled="true"] {
     opacity: 0.3;
     cursor: default;
     background: transparent;
+    transform: none;
 }
 .day:focus-visible {
     outline: 2px solid var(--ds-color-focus);

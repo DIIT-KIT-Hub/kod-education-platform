@@ -36,6 +36,8 @@ export interface DatePickerProps {
     readonly "aria-describedby"?: string | undefined;
     /** Marks an invalid value. */
     readonly "aria-invalid"?: boolean | undefined;
+    /** Tells that a date must be given. */
+    readonly "aria-required"?: boolean | undefined;
 }
 
 /**
@@ -204,6 +206,12 @@ export function DatePicker({ value, onChange, min, max, placeholder, compact, id
             ref={root}
             className={[styles.picker, compact ? styles.compact : undefined].filter(Boolean).join(" ")}
             data-open={open || undefined}
+            onBlur={(event) => {
+                // The focus went on to the next control: an open calendar would stay above the page.
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+                    setOpen(false);
+                }
+            }}
         >
             <input
                 {...aria}
@@ -302,6 +310,7 @@ function Calendar({ anchor, selected, start, outOfRange, onPick, onClose }: Cale
     const offset = (month.getDay() + 6) % 7;
     const close = useEffectEvent(onClose);
     const days = Array.from({ length: 42 }, (_, index) => new Date(month.getFullYear(), month.getMonth(), 1 - offset + index));
+    const weeks = Array.from({ length: 6 }, (_, week) => days.slice(week * 7, (week + 1) * 7));
 
     // Shows the calendar in the top layer below the field (above when there is no room), inside the window.
     useEffect(() => {
@@ -445,33 +454,48 @@ function Calendar({ anchor, selected, start, outOfRange, onPick, onClose }: Cale
             </div>
             {/* The days are buttons that take the focus in turn (a roving tabindex); the grid only moves it. */}
             {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- see above */}
-            <div key={turn} className={styles.grid} role="grid" data-direction={direction ?? undefined} onKeyDown={keyDown}>
-                {days.slice(0, 7).map((date) => (
-                    <div key={`w${date.getDay()}`} className={styles.weekday} role="columnheader">
-                        {weekday.format(date).replace(".", "")}
+            <div
+                key={turn}
+                className={styles.grid}
+                role="grid"
+                aria-labelledby={titleId}
+                data-direction={direction ?? undefined}
+                onKeyDown={keyDown}
+            >
+                <div className={styles.row} role="row">
+                    {days.slice(0, 7).map((date) => (
+                        <div key={date.getDay()} className={styles.weekday} role="columnheader">
+                            {weekday.format(date).replace(".", "")}
+                        </div>
+                    ))}
+                </div>
+                {weeks.map((week) => (
+                    <div key={week[0]?.getTime()} className={styles.row} role="row">
+                        {week.map((date) => {
+                            const time = date.getTime();
+                            const unavailable = outOfRange(date);
+                            return (
+                                <button
+                                    key={time}
+                                    type="button"
+                                    className={styles.day}
+                                    role="gridcell"
+                                    aria-label={dayName.format(date)}
+                                    aria-selected={selected?.getTime() === time || undefined}
+                                    aria-current={time === now.getTime() ? "date" : undefined}
+                                    data-outside={date.getMonth() !== month.getMonth() || undefined}
+                                    data-today={time === now.getTime() || undefined}
+                                    // Not `disabled`: the arrows pass through such a day, and the focus must have a place.
+                                    aria-disabled={unavailable || undefined}
+                                    tabIndex={time === focused.getTime() ? 0 : -1}
+                                    onClick={unavailable ? undefined : () => onPick(date)}
+                                >
+                                    {date.getDate()}
+                                </button>
+                            );
+                        })}
                     </div>
                 ))}
-                {days.map((date) => {
-                    const time = date.getTime();
-                    return (
-                        <button
-                            key={time}
-                            type="button"
-                            className={styles.day}
-                            role="gridcell"
-                            aria-label={dayName.format(date)}
-                            aria-selected={selected?.getTime() === time || undefined}
-                            aria-current={time === now.getTime() ? "date" : undefined}
-                            data-outside={date.getMonth() !== month.getMonth() || undefined}
-                            data-today={time === now.getTime() || undefined}
-                            disabled={outOfRange(date)}
-                            tabIndex={time === focused.getTime() ? 0 : -1}
-                            onClick={() => onPick(date)}
-                        >
-                            {date.getDate()}
-                        </button>
-                    );
-                })}
             </div>
             <div className={styles.footer}>
                 <Button variant="ghost" size="sm" disabled={outOfRange(now)} onClick={() => onPick(now)}>
