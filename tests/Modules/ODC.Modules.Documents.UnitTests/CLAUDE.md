@@ -16,6 +16,9 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   manual clock, a scripted verifier `ScriptedSignatureVerifier` reading `SIG:serial,…` files): lifecycle, signing chains
   and turns, annulled signatures, a document read in parts inside one repeatable-read snapshot (`DocumentReadTests`: no
   statement joins two collections, a list is no transaction);
+- the import of documents signed elsewhere: the verdicts with a clock of their own (`Signing/SignatureInspectionTests`), the
+  slices over the real inspection (`Documents/DocumentImportTests`, `DocumentWorld.Inspector`), files made by
+  `Support/SignedElsewhere` and the real samples (`SignatureSampleTests`);
 - the mandatory taxpayer number (no turn, no signature without it, the verifier never asked; no signature under a number
   the account has not confirmed — `DocumentWorld` persons are confirmed, `DocumentWorld.SetTaxNumber` changes that;
   `TaxNumberConfirmationTests`: the statement line by line — the cabinet's name and address, the number, the account's

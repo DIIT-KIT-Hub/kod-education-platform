@@ -143,6 +143,49 @@ public sealed partial class SignatureSampleTests : IDisposable
         Assert.Equal("signature_algorithm_international", verifier.Verify(sample.Evidence(signed, taxNumber) with { International = true }).Error?.Code);
     }
 
+    [Theory]
+    [MemberData(nameof(Samples))]
+    public async Task A_real_signed_file_can_be_imported_and_a_changed_one_cannot(string name)
+    {
+        if (name.Length == 0)
+        {
+            Required.SkipWithoutSigningSamples("signed", MissingReason);
+            return;
+        }
+
+        var sample = Sample.Read(name);
+        var signed = await File.ReadAllBytesAsync(Path.Combine(SignedFolder(), name), TestContext.Current.CancellationToken);
+        var isBeside = sample.Format is SignatureFormat.CAdES or SignatureFormat.XAdES;
+        if (sample.Format == SignatureFormat.XAdES && sample.Files.Count > 1)
+        {
+            // A XAdES file over several files beside it: an import pairs a signature with one original.
+            return;
+        }
+
+        var certificate = SignerOf(signed);
+        Assert.True(certificate is not null, $"{name}: no certificate with a taxpayer number in the file.");
+        var store = Store();
+        var library = Library(store);
+        var inspector = new DocumentSignatureVerifier(new BundledTrust(store.Current), library, new PdfInspection(PdfLimits.Default), new XadesInspection(XadesLimits.Default));
+
+        // Judged while the certificate is in force: what a later moment changes is a matter of the clock, not of the sample.
+        var now = new DateTimeOffset(certificate.NotAfter.ToUniversalTime(), TimeSpan.Zero).AddDays(-1);
+        var original = isBeside ? new InspectedFile(sample.Files[0].Name, sample.Files[0].Data) : null;
+        var read = await inspector.InspectAsync(new SignedContainer(name, signed, original, now), TestContext.Current.CancellationToken);
+
+        Assert.True(read.IsSuccess, $"{name}: {read.Error?.Code}: {read.Error?.Message} {string.Join("; ", _libraryLog.Messages)}");
+        Assert.Equal(sample.Format, read.Value.Format);
+        Assert.Equal(sample.Previous is null ? 1 : 2, read.Value.Signatures.Count);
+        Assert.All(read.Value.Signatures, s => Assert.True(s.IsConfirmed, $"{name}: {s.Verdict} {s.Reason}"));
+
+        if (original is not null)
+        {
+            var other = original with { Content = [.. original.Content, (byte)'!'] };
+            var changed = await inspector.InspectAsync(new SignedContainer(name, signed, other, now), TestContext.Current.CancellationToken);
+            Assert.True(!changed.IsSuccess || changed.Value.Signatures.All(static s => !s.IsConfirmed), $"{name}: confirmed for other bytes.");
+        }
+    }
+
     [Fact]
     public void Every_signature_option_has_a_sample()
     {
