@@ -139,7 +139,7 @@ function AbsenceRow({ memberId, absence }: { readonly memberId: string; readonly
     async function end(): Promise<void> {
         const confirmed = await confirm({
             title: isCurrent ? t`Завершити відсутність?` : t`Скасувати відсутність?`,
-            text: t`${name} більше не зможе діяти за документами в межах цього заміщення. Уже виконане залишиться.`,
+            text: t`${name} більше не зможе працювати з документами замість відсутньої людини. Уже виконане залишиться.`,
             confirmText: isCurrent ? t`Завершити відсутність` : t`Скасувати відсутність`,
             danger: true,
         });
