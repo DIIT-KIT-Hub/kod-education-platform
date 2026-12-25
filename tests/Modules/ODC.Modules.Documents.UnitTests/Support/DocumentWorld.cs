@@ -11,6 +11,7 @@ using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Documents.CaseFiles.Options;
 using ODC.Modules.Documents.Composition.Options;
 using ODC.Modules.Documents.Composition.Services;
+using ODC.Modules.Documents.Documents.Annulment.Options;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.External.Options;
 using ODC.Modules.Documents.Documents.Import.Options;
@@ -176,6 +177,9 @@ internal sealed class DocumentWorld : IDisposable
 
     /// <summary>Gets a user of the file signing tool.</summary>
     public User ToolUser { get; }
+
+    /// <summary>Gets the settings of the annulment by agreement.</summary>
+    public AnnulmentOptions Annulment { get; } = new();
 
     /// <summary>Gets the settings of the signing without an account (switched on).</summary>
     public ExternalSigningOptions ExternalSigning { get; } = new() { Enabled = true };
@@ -408,6 +412,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton(Options.Create(RateLimits));
         services.AddSingleton(Options.Create(new ConversionOptions()));
         services.AddSingleton(Options.Create(new LongTermOptions()));
+        services.AddSingleton(Options.Create(Annulment));
         services.AddSingleton(Options.Create(ExternalSigning));
         services.AddSingleton(Options.Create(ExternalLimits));
         services.AddSingleton(Requests);
