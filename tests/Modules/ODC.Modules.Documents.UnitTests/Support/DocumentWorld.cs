@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Chats.Services;
+using ODC.Modules.Documents.CaseFiles.Options;
 using ODC.Modules.Documents.Composition.Options;
 using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Documents.Domain;
@@ -378,6 +379,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton(Options.Create(Signing));
         services.AddSingleton(Options.Create(RateLimits));
         services.AddSingleton(Options.Create(new ConversionOptions()));
+        services.AddSingleton(Options.Create(new LongTermOptions()));
         services.AddSingleton<IDocumentConverter>(Converter);
         services.AddSingleton<IDocumentNumberGenerator>(RealNumbers ? new DocumentNumberGenerator(db, Clock) : Numbers);
 
@@ -515,7 +517,10 @@ internal sealed class DocumentWorld : IDisposable
         {
             lock (Stored)
             {
-                return Task.FromResult<Stream>(new MemoryStream(Stored[storageKey]));
+                // A file that is gone fails as in the storages of production.
+                return Stored.TryGetValue(storageKey, out var content)
+                    ? Task.FromResult<Stream>(new MemoryStream(content))
+                    : Task.FromException<Stream>(new FileNotFoundException("The stored file is gone.", storageKey));
             }
         }
 
