@@ -256,7 +256,7 @@ function Assignee({ resolution, assignee, onAction }: AssigneeProps) {
                         </ul>
                     )}
                     <p className={styles.note}>
-                        {substitute ? t`${reported}, замість відсутньої людини відзвітував(ла) ${substitute}` : reported}
+                        {substitute ? t`${reported}, звіт за відсутню людину: ${substitute}` : reported}
                     </p>
                 </div>
             )}

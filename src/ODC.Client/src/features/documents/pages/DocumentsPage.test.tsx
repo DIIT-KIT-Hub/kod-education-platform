@@ -749,7 +749,7 @@ describe("DocumentsPage", () => {
         const put = mockApi("put", "/api/v1/documents/{id}/case-file", 204);
         const { user } = renderList({ url: "/documents?scope=Accessible" });
 
-        await user.click(await screen.findByRole("button", { name: "Розкласти до справ" }));
+        await user.click(await screen.findByRole("button", { name: "Розкласти по справах" }));
         expect(screen.queryByRole("checkbox", { name: "Вибрати документ «Незавершений наказ»" })).not.toBeInTheDocument();
         await user.click(screen.getByRole("checkbox", { name: "Вибрати всі на сторінці" }));
         await user.click(screen.getByRole("button", { name: "Покласти вибрані до справи" }));
@@ -766,6 +766,6 @@ describe("DocumentsPage", () => {
         renderList({ url: "/documents?scope=Accessible", user: makeUser({ permissions: ["documents.view"] }) });
 
         await screen.findByText("Про затвердження графіка відпусток");
-        expect(screen.queryByRole("button", { name: "Розкласти до справ" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Розкласти по справах" })).not.toBeInTheDocument();
     });
 });

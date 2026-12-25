@@ -544,7 +544,9 @@ describe("DocumentEditorPage", () => {
         expect(await screen.findByText("Оберіть файл документа.")).toBeInTheDocument();
 
         fireEvent.change(fileInput(), { target: { files: [new File(["MZ"], "setup.exe")] } });
-        expect(await screen.findByText("Цей тип файлу не підтримується.")).toBeInTheDocument();
+        expect(
+            await screen.findByText("Цей тип файлу не підтримується. Оберіть PDF, документ Office, зображення або архів ZIP."),
+        ).toBeInTheDocument();
         const large = new File(["x"], "big.pdf");
         Object.defineProperty(large, "size", { value: 26 * 1024 * 1024 });
         fireEvent.change(fileInput(), { target: { files: [large] } });

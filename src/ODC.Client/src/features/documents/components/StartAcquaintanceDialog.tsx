@@ -146,7 +146,7 @@ function Count({ count }: { readonly count: AcquaintanceCountDto }) {
     return (
         <div className={layout.stackSm}>
             <p className={layout.strong}>{t`Буде запрошено працівників: ${people}`}</p>
-            {count.count > count.limit && <p>{t`За один раз можна запросити не більше ${limit}. Зменште перелік.`}</p>}
+            {count.count > count.limit && <p>{t`За один раз можна запросити не більше ${limit} працівників. Зменште перелік.`}</p>}
             {count.acknowledged > 0 && (
                 <p className={[layout.textSm, layout.muted].join(" ")}>{t`Уже ознайомилися з цим файлом: ${acknowledged}`}</p>
             )}

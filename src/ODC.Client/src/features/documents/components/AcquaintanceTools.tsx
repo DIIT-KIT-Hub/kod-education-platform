@@ -163,7 +163,7 @@ export function AcquaintanceTools({ documentId, sheet, filters, onFilter }: Acqu
                     </div>
                 )}
                 {open && waiting > 0 && remindedToday && (
-                    <p className={[layout.textSm, layout.muted].join(" ")}>{t`Сьогодні вже нагадано. Наступного разу — завтра.`}</p>
+                    <p className={[layout.textSm, layout.muted].join(" ")}>{t`Сьогодні нагадування вже надіслано. Наступне можна надіслати завтра.`}</p>
                 )}
                 <div className={styles.filters}>
                     <Field label={t`Підрозділ`}>

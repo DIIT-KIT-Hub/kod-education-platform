@@ -63,7 +63,7 @@ export function ResolutionDialog({ documentId, parent, open, onClose }: Resoluti
             .string()
             .refine(
                 (day) => day === "" || (day >= today && day <= latest),
-                t`Оберіть день від сьогодні, не пізніше за найпізніший дозволений.`,
+                t`Оберіть день від сьогодні до найпізнішого дозволеного.`,
             ),
         isControlled: z.boolean(),
     });
@@ -123,7 +123,7 @@ export function ResolutionDialog({ documentId, parent, open, onClose }: Resoluti
                         error={formState.errors.dueOn?.message}
                         hint={
                             parent?.dueOn
-                                ? t`Не пізніше ${parentDay}. Без строку діє строк основного доручення.`
+                                ? t`Не пізніше ${parentDay}. Якщо строк не вказати, діятиме строк основного доручення.`
                                 : t`Останній день, до кінця якого потрібно відзвітувати.`
                         }
                     >

@@ -37,7 +37,7 @@ export function DocumentViews({ documentId }: { readonly documentId: string }) {
                     {total > listed && (
                         <p
                             className={[layout.textSm, layout.muted].join(" ")}
-                        >{t`Показано ${listed} із ${total}: тих, хто відкривав останнім.`}</p>
+                        >{t`Показано останніх, хто відкривав документ: ${listed} із ${total}.`}</p>
                     )}
                 </Disclosure>
             )}

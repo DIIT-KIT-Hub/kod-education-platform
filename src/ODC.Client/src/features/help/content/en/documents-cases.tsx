@@ -41,7 +41,7 @@ export function Content() {
             </Steps>
             <p>
                 To file several documents, open the <Ui>All accessible</Ui> or <Ui>Archive</Ui> tab of the list. Click{" "}
-                <Ui>Sort into cases</Ui> and tick up to 50 documents.
+                <Ui>File into cases</Ui> and tick up to 50 documents.
             </p>
 
             <h2>Close a case</h2>

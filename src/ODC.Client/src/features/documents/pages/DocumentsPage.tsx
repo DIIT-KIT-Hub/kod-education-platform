@@ -353,7 +353,7 @@ export function DocumentsPage() {
         <>
             <PageHeader
                 title={t`Документи`}
-                subtitle={t`Погоджуйте й підписуйте документи та стежте, на кому вони зараз.`}
+                subtitle={t`Погоджуйте й підписуйте документи та стежте, у кого вони зараз.`}
                 actions={
                     <>
                         {canImport && (
@@ -458,7 +458,7 @@ export function DocumentsPage() {
                         aria-pressed={filing.on}
                         onClick={filing.toggle}
                     >
-                        {t`Розкласти до справ`}
+                        {t`Розкласти по справах`}
                     </Button>
                 )}
                 {/* An empty list offers the same itself. */}

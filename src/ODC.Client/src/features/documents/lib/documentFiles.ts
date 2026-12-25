@@ -13,7 +13,7 @@ export const accept = ".doc,.docx,.jpeg,.jpg,.odt,.ods,.pdf,.png,.ppt,.pptx,.rtf
 export function fileProblem(file: File): MessageDescriptor | null {
     const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
     if (!accept.split(",").includes(extension)) {
-        return msg`Цей тип файлу не підтримується.`;
+        return msg`Цей тип файлу не підтримується. Оберіть PDF, документ Office, зображення або архів ZIP.`;
     }
 
     return file.size > maxDataBytes ? msg`Файл більший за 25 МБ. Оберіть менший.` : null;
