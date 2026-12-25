@@ -23,6 +23,8 @@ using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Links.Queries.ListDocumentLinks;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
+using ODC.Modules.Documents.Resolutions.Domain;
+using ODC.Modules.Documents.Resolutions.Persistence;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Paging;
@@ -54,6 +56,32 @@ public sealed class DestructionTests(PostgresDatabase database) : CaseFileTestBa
 
         Assert.Equal(ErrorType.NotFound, (await Member(Keeper).SendAsync(new PrepareDestructionActCommand([Guid.NewGuid()], null))).Failure());
         Assert.Empty(await Dated.DestructionActs.ToListAsync(Token));
+    }
+
+    [Fact]
+    public async Task The_signed_statements_of_the_resolutions_go_with_the_document()
+    {
+        var caseFile = await OpenCaseAsync();
+        var id = await SignedAsync();
+        await using (var db = World.OpenContext())
+        {
+            var now = World.Clock.Now;
+            var resolution = new Resolution(id, null, Head.Id, "Підготувати відповідь", null, true, [new ResolutionPerson(World.ReaderA.Id, ResolutionPart.Responsible)], now, requiresSignature: true);
+            db.Resolutions.Add(resolution);
+            db.ResolutionSignatures.Add(resolution.Sign(new SignedResolutionStatement([1], [2], "КНЕДП «Тест»", "serial-1"), now, null));
+            db.ResolutionControlChanges.Add(resolution.SetControl(false, "Питання вирішено", Head.Id, now)!);
+            resolution.Cancel("Уже не потрібно", Head.Id, now);
+            await db.SaveChangesAsync(Token);
+        }
+
+        await FileAsync(id, caseFile);
+        await CloseAsync(caseFile);
+        PassRetention();
+        _ = await BeginAsync(caseFile);
+        Assert.Equal(1, await DestroyAsync());
+
+        await using var after = World.OpenContext();
+        Assert.Equal((0, 0, 0), (await after.Resolutions.CountAsync(Token), await after.ResolutionSignatures.CountAsync(Token), await after.ResolutionControlChanges.CountAsync(Token)));
     }
 
     [Fact]
