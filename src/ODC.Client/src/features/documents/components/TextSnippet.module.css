@@ -1,4 +1,4 @@
-/* A piece of a document's text under its title: two lines at most, the found words marked. */
+/* A piece of a document's text under its title: three lines at most, the found words marked. */
 .snippet {
     display: -webkit-box;
     margin-top: var(--ds-space-1);
