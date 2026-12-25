@@ -243,6 +243,7 @@ describe("the templates of a type", () => {
      */
     function renderType(templates: () => Schemas["DocumentTemplateDto"][]) {
         mockApi("get", "/api/v1/document-types/all", [makeManagedType()]);
+        mockApi("get", "/api/v1/registration-journals", []);
         mockApi("get", "/api/v1/document-templates/all", () => Response.json(templates()));
         mockApi("get", "/api/v1/document-templates/fields", [{ key: "title", label: "Назва документа" }]);
         return renderPage(<DocumentTypeEditorPage />, { path: "/admin/document-types/:id", url: "/admin/document-types/type-1" });

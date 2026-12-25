@@ -85,6 +85,7 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
             isTextTruncated: false,
         },
         createdAt: "2026-11-01T09:30:00Z",
+        registeredOn: null,
         submittedAt: "2026-11-02T08:00:00Z",
         completedAt: null,
         stages: [],

@@ -62,6 +62,7 @@ function makeDocument(current: Partial<Schemas["DocumentStageDto"]> = {}, canMov
             isTextTruncated: false,
         },
         createdAt: "2027-01-08T08:00:00Z",
+        registeredOn: null,
         submittedAt: "2027-01-08T09:00:00Z",
         completedAt: null,
         stages: [

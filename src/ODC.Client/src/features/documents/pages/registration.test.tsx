@@ -1,0 +1,194 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { captureDownloads } from "@/test/downloads";
+import { makePage, makeUser, type Schemas } from "@/test/factories";
+import { navigatedTo, renderPage } from "@/test/render";
+import { file, mockApi, problem } from "@/test/server";
+import { chooseOption } from "@/test/signing";
+import { Permissions } from "@/shared/session/session";
+import { makeJournal, makeTypeOption } from "@/features/documents/testing/helpers";
+import { IncomingDocumentPage } from "./IncomingDocumentPage";
+import { JournalBookPage } from "./JournalBookPage";
+import { JournalEditorPage } from "./JournalEditorPage";
+
+/**
+ * A line of the book of incoming documents.
+ * @param changes What differs.
+ * @returns The line.
+ */
+function makeEntry(changes: Partial<Schemas["JournalEntryDto"]> = {}): Schemas["JournalEntryDto"] {
+    return {
+        index: "ВХ-2026/000002",
+        registeredOn: "2026-11-05",
+        isWithheld: false,
+        documentId: "doc-2",
+        title: "Лист",
+        summary: "Про постачання",
+        correspondent: "ТОВ «Промінь»",
+        correspondentNumber: "55-А",
+        correspondentDate: "2026-11-03",
+        way: "Post",
+        status: "Draft",
+        registrar: "Коваленко Марія",
+        ...changes,
+    };
+}
+
+/** A line of a document the reader does not see. */
+const withheld = makeEntry({
+    index: "ВХ-2026/000001",
+    isWithheld: true,
+    documentId: null,
+    title: null,
+    summary: null,
+    correspondent: null,
+    correspondentNumber: null,
+    correspondentDate: null,
+    way: null,
+    status: null,
+    registrar: null,
+});
+
+describe("JournalBookPage", () => {
+    /**
+     * Opens the book of incoming documents.
+     * @param query The filters of the address.
+     * @returns The page.
+     */
+    function renderBook(query = "") {
+        mockApi("get", "/api/v1/registration-journals", [makeJournal()]);
+        return renderPage(<JournalBookPage />, { path: "/documents/journals/:id", url: `/documents/journals/j-in${query}` });
+    }
+
+    it("shows every index and withholds the documents the reader does not see", async () => {
+        const calls = mockApi("get", "/api/v1/registration-journals/{id}/entries", makePage([makeEntry(), withheld]));
+        renderBook("?search=55&from=2026-11-01");
+
+        expect(await screen.findByRole("link", { name: "ВХ-2026/000002" })).toHaveAttribute("href", "/documents/doc-2");
+        const hidden = screen.getByText("ВХ-2026/000001").closest("tr") as HTMLElement;
+        expect(within(hidden).queryByRole("link")).not.toBeInTheDocument();
+        expect(within(hidden).getByText("Немає доступу до документа")).toBeInTheDocument();
+        expect(calls[0]?.query.get("Search")).toBe("55");
+        expect(calls[0]?.query.get("From")).toBe("2026-11-01");
+        expect(screen.getByRole("link", { name: "Зареєструвати вхідний" })).toHaveAttribute("href", "/documents/incoming/new?journal=j-in");
+    });
+
+    it("exports the book with its filters", async () => {
+        const saved = captureDownloads();
+        mockApi("get", "/api/v1/registration-journals/{id}/entries", makePage([makeEntry()]));
+        const calls = mockApi("post", "/api/v1/registration-journals/{id}/exports", () => file("journal-IN.csv"));
+        const { user } = renderBook("?search=55");
+
+        await user.click(await screen.findByRole("button", { name: "Експорт CSV" }));
+
+        await waitFor(() => expect(calls).toHaveLength(1));
+        expect(calls[0]?.body).toEqual({ format: "Csv", search: "55" });
+        await waitFor(() => expect(saved).toHaveLength(1));
+    });
+
+    it("tells nothing of a journal the reader has no access to", async () => {
+        mockApi("get", "/api/v1/registration-journals", [makeJournal({ canRead: false })]);
+        renderPage(<JournalBookPage />, { path: "/documents/journals/:id", url: "/documents/journals/j-in" });
+
+        expect(await screen.findByText("Журнал не знайдено")).toBeInTheDocument();
+    });
+});
+
+describe("IncomingDocumentPage", () => {
+    beforeEach(() => {
+        mockApi("get", "/api/v1/document-types", [makeTypeOption("type-1", "Лист")]);
+        mockApi("get", "/api/v1/counterparties/options", []);
+        mockApi("get", "/api/v1/incoming-documents/options", {
+            units: [
+                { id: "u-1", name: "Канцелярія", code: "OFFICE", isOrganization: false, depth: 0 },
+                { id: "u-2", name: "Відділ кадрів", code: "HR", isOrganization: false, depth: 0 },
+            ],
+            journals: [
+                { id: "j-in", name: "Вхідні документи", unitIds: [] },
+                { id: "j-hr", name: "Вхідні кадри", unitIds: ["u-2"] },
+            ],
+        });
+    });
+
+    /**
+     * Fills the form in as far as the server needs.
+     * @returns The page.
+     */
+    async function fillIn() {
+        const page = renderPage(<IncomingDocumentPage />, { path: "/documents/incoming/new", url: "/documents/incoming/new?journal=j-hr" });
+        await screen.findByRole("heading", { name: "Вхідний документ" });
+        await page.user.upload(
+            document.querySelector('input[type="file"]') as HTMLInputElement,
+            new File(["%PDF"], "Letter.pdf", { type: "application/pdf" }),
+        );
+        await chooseOption(page.user, "Вид документа", "Лист");
+        await page.user.type(screen.getByRole("textbox", { name: /^Кореспондент/ }), "ТОВ «Промінь»");
+        return page;
+    }
+
+    it("asks for the correspondent before anything is sent", async () => {
+        const sent = mockApi("post", "/api/v1/incoming-documents", { id: "doc-9" });
+        const { user } = renderPage(<IncomingDocumentPage />, { path: "/documents/incoming/new" });
+
+        await user.click(await screen.findByRole("button", { name: "Зареєструвати" }));
+
+        expect(await screen.findByText("Оберіть файл документа.")).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByRole("textbox", { name: /^Кореспондент/ })).toHaveFocus());
+        expect(sent).toHaveLength(0);
+    });
+
+    it("registers the file in the journal of the address with a unit of that journal", async () => {
+        const sent = mockApi("post", "/api/v1/incoming-documents", { id: "doc-9" });
+        const { user } = await fillIn();
+        await user.click(screen.getByRole("button", { name: "Зареєструвати" }));
+
+        expect(await screen.findByText("Документ зареєстровано")).toBeInTheDocument();
+        expect(await navigatedTo()).toBe("/documents/doc-9");
+        const form = sent[0]?.body as FormData;
+        expect(form.get("title")).toBe("Letter");
+        expect(form.get("journalId")).toBe("j-hr");
+        expect(form.get("organizationUnitId")).toBe("u-2");
+        expect(form.get("typeId")).toBe("type-1");
+        expect(form.get("correspondentName")).toBe("ТОВ «Промінь»");
+        expect(form.has("correspondentNumber")).toBe(false);
+    });
+
+    it("warns of the earlier registration of the same document and stays when it is refused", async () => {
+        const checks = mockApi("post", "/api/v1/incoming-documents/duplicate-checks", {
+            duplicate: { index: "ВХ-2026/000001", registeredOn: "2026-11-05", documentId: null },
+        });
+        mockApi("post", "/api/v1/incoming-documents", () => problem(409, "registration_duplicate", "Цей документ уже зареєстровано."));
+        const { user } = await fillIn();
+        await user.type(screen.getByRole("textbox", { name: "Номер кореспондента" }), "55");
+        await user.type(screen.getByRole("textbox", { name: "Дата кореспондента" }), "03.11.2025");
+
+        expect(await screen.findByText("Такий документ уже зареєстровано", undefined, { timeout: 3000 })).toBeInTheDocument();
+        expect(screen.getByText(/має індекс ВХ-2026\/000001 від 05\.11\.2026/)).toBeInTheDocument();
+        expect(checks.at(-1)?.body).toMatchObject({ correspondentNumber: "55", correspondentDate: "2025-11-03" });
+
+        await user.click(screen.getByRole("button", { name: "Зареєструвати" }));
+        expect(await screen.findByText("Цей документ уже зареєстровано.")).toBeInTheDocument();
+        expect(screen.getByRole("textbox", { name: "Номер кореспондента" })).toHaveValue("55");
+    });
+});
+
+describe("JournalEditorPage", () => {
+    it("keeps the flow of an existing journal and saves its template", async () => {
+        const saved = mockApi("put", "/api/v1/registration-journals/{id}", 204);
+        mockApi("get", "/api/v1/registration-journals", [makeJournal({ id: "j-1", code: "HR", name: "Кадри", isBuiltIn: false })]);
+        mockApi("get", "/api/v1/registration-journals/units", []);
+        const { user } = renderPage(<JournalEditorPage />, {
+            path: "/admin/registration-journals/:id",
+            url: "/admin/registration-journals/j-1",
+            user: makeUser({ permissions: [Permissions.documentsJournals] }),
+        });
+
+        const template = await screen.findByRole("textbox", { name: "Шаблон індексу" });
+        await user.clear(template);
+        await user.type(template, "К-{{yyyy}/{{n}");
+        await user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        await waitFor(() => expect(saved).toHaveLength(1));
+        expect(saved[0]?.body).toMatchObject({ name: "Кадри", indexTemplate: "К-{yyyy}/{n}", isActive: true, unitIds: [] });
+    });
+});

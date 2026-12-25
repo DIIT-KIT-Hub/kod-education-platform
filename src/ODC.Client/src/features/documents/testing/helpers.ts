@@ -32,7 +32,7 @@ export function makeTypeOption(
     name: string,
     changes: Partial<Schemas["DocumentTypeOptionDto"]> = {},
 ): Schemas["DocumentTypeOptionDto"] {
-    return { id, name, description: null, isActive: true, defaultRouteId: null, fields: [], ...changes };
+    return { id, name, description: null, isActive: true, defaultRouteId: null, numberedAt: "OnCreation", fields: [], ...changes };
 }
 
 /**
@@ -64,10 +64,35 @@ export function makeManagedType(changes: Partial<Schemas["DocumentTypeDto"]> = {
         isBuiltIn: false,
         numberTemplate: "{yyyy}/{n}",
         hasOwnNumbers: false,
+        numberedAt: "OnCreation",
+        journalId: null,
         defaultRouteId: null,
         fields: [],
         documentsCount: 0,
         canDelete: true,
+        ...changes,
+    };
+}
+
+/**
+ * A registration journal: the built-in one of incoming documents.
+ * @param changes What differs.
+ * @returns The journal.
+ */
+export function makeJournal(changes: Partial<Schemas["RegistrationJournalDto"]> = {}): Schemas["RegistrationJournalDto"] {
+    return {
+        id: "j-in",
+        code: "IN",
+        name: "Вхідні документи",
+        flow: "Incoming",
+        indexTemplate: "ВХ-{yyyy}/{n}",
+        sortOrder: 10,
+        isActive: true,
+        isBuiltIn: true,
+        unitIds: [],
+        canRead: true,
+        canDelete: false,
+        entryCount: 2,
         ...changes,
     };
 }
