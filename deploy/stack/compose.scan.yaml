@@ -1,0 +1,15 @@
+# The malware scan of every upload, beside compose.yaml and with the profile "scan": this file tells the web process where
+# clamd is, so without it nothing is scanned. Taking the file without the profile should be refused by Compose
+# (# verify:), since the web process depends on a service that is not there.
+services:
+  web:
+    depends_on:
+      clamd: { condition: service_healthy }
+    environment:
+      Storage__Antivirus__Host: clamd
+      Storage__Antivirus__Port: "3310"
+      # What could not be scanned is not taken.
+      Storage__Antivirus__WhenUnavailable: Refuse
+      # clamav/clamd.conf: MaxThreads and StreamMaxLength are above these.
+      Storage__Antivirus__MaxConcurrentScans: "4"
+      Storage__Antivirus__MaxScanMegabytes: "100"

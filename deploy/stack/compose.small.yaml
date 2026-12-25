@@ -1,0 +1,87 @@
+# The stack on a machine of 8 GB, the last file of the list: smaller limits, heaps and lanes (docs/SERVICES-ANALYSIS.md,
+# section 6.3; what is lost: docs/pending/stack.md). The limits of everything that keeps running add up to some 7.5 GB, what
+# is expected to be used to 4.6 GB; both are estimates. WSL2 needs some 6 GB and a swap file of 4 GB in .wslconfig. A
+# container over its limit is ended by the system: if that happens, take "scan" and "logs" one after the other instead of
+# together.
+services:
+  db:
+    command: !override
+      - postgres
+      - --listen_addresses=
+      - --max_connections=200
+      - --shared_buffers=128MB
+      - --effective_cache_size=256MB
+      - --maintenance_work_mem=48MB
+    shm_size: 128m
+    mem_limit: 512m
+    cpus: 2
+
+  # The same pools in all three: they decide the connection limits of the roles, and those fit 200 connections.
+  migrate:
+    environment: &small-pools
+      DOTNET_gcServer: "0"
+      Database__MaxPoolSize: "15"
+      Organizations__MaxPoolSize: "5"
+    tmpfs: !override ["/tmp:mode=1777,size=128m"]
+    mem_limit: 640m
+
+  web:
+    environment:
+      <<: *small-pools
+      # Each exchange with a provider holds up to 30 MB.
+      Signing__ProxyConcurrentRequests: "4"
+      Signing__ProxyConcurrentRequestsPerPerson: "2"
+    tmpfs: !override ["/tmp:mode=1777,size=256m"]
+    mem_limit: 1g
+
+  worker:
+    environment: *small-pools
+    tmpfs: !override ["/tmp:mode=1777,size=128m"]
+    mem_limit: 640m
+
+  processing:
+    environment:
+      DOTNET_gcServer: "0"
+      Images__Concurrent: "1"
+    tmpfs: !override ["/work:mode=0700,uid=1654,gid=1654,nosuid,nodev,size=128m", "/tmp:mode=1777,nosuid,nodev,size=16m"]
+    mem_limit: 512m
+
+  rabbitmq:
+    mem_limit: 384m
+
+  valkey:
+    mem_limit: 64m
+
+  proxy:
+    mem_limit: 32m
+
+  clamd:
+    tmpfs: !override ["/tmp:mode=1777,size=384m"]
+    mem_limit: 2g
+
+  freshclam:
+    # Without the trial load of new definitions, which needs as much memory as clamd itself.
+    configs: !override
+      - source: freshclam_small
+        target: /etc/odc/freshclam.conf
+    mem_limit: 256m
+
+  opensearch:
+    environment:
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    mem_limit: 1280m
+
+  # After opensearch is up and before Fluent Bit: it stops again.
+  opensearch-init:
+    mem_limit: 384m
+
+  fluent-bit:
+    mem_limit: 64m
+
+  dashboards:
+    environment:
+      NODE_OPTIONS: --max-old-space-size=384
+    mem_limit: 640m
+
+configs:
+  freshclam_small: { file: ./clamav/freshclam-small.conf }

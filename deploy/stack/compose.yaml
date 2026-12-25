@@ -1,0 +1,764 @@
+# The cabinet split into a web process, a worker and the processing service, with everything they need (docs/pending/stack.md;
+# the design: docs/SERVICES-ANALYSIS.md, section 6). The limits are those of a server of 16 GB, the reference;
+# compose.small.yaml fits a machine of 8 GB. One process that does everything stays supported: deploy/container.
+#
+#   cp env.example .env                          (ODC_HOST, ODC_ADMIN_EMAIL and the files and profiles to take)
+#   docker compose build
+#   docker compose run --rm setup
+#   docker compose up --detach --wait
+#
+# Profiles: none — proxy, web, worker, migrate, processing, db, rabbitmq, valkey; "scan" with compose.scan.yaml — clamd,
+# freshclam; "logs" with compose.logs.yaml — opensearch, opensearch-init, fluent-bit; "dashboards" beside "logs". The
+# operator's commands: docker compose run --rm migrate COMMAND.
+#
+# Secrets are files of state/ (stack-setup.sh), mounted only where they are read, never a variable. "# verify:" marks what
+# was written from documentation and must be looked at when the stack first runs.
+name: odc-stack
+
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+x-odc-image: &odc-image
+  image: ${ODC_IMAGE:-odc:stack}
+  # Never looked up in a registry: somebody else's image could have the name.
+  pull_policy: never
+  platform: linux/amd64
+  build:
+    context: ../..
+    dockerfile: deploy/container/Dockerfile
+
+# What every process of the cabinet is told alike.
+x-odc-environment: &odc-environment
+  # Every file of this folder is a setting of its name (Hosting/ServiceCredentials).
+  CREDENTIALS_DIRECTORY: /run/secrets
+  AllowedHosts: ${ODC_HOST:?name the site in .env}
+  # The name a health check asks by: AllowedHosts holds for it too.
+  ODC_HEALTH_HOST: ${ODC_HOST:?name the site in .env}
+  Email__SiteUrl: https://${ODC_HOST:?name the site in .env}
+  Seed__AdminEmail: ${ODC_ADMIN_EMAIL:?name the first administrator in .env}
+  Seed__DemoData: "false"
+  DataProtection__CertificatePath: /etc/odc/dataprotection.pfx
+  # One process answers requests; two open the databases.
+  Organizations__Servers: "1"
+  Organizations__Processes: "2"
+  Realtime__Redis__ChannelPrefix: odc
+  # The files Fluent Bit reads, a volume per process; the table of the master is off.
+  Logs__FileFormat: Json
+  Logs__FilePath: /var/log/odc/odc-.log
+  Logs__DatabaseTable: ""
+
+# What the two running processes are told alike: where the broker and the backplane are, and whether e-mail exists (the web
+# process queues it, the worker sends it; only the worker has the account of the mail server).
+x-odc-services: &odc-services
+  Broker__Host: rabbitmq
+  Broker__Port: "5671"
+  Broker__VirtualHost: odc
+  Broker__UseTls: "true"
+  Broker__CertificateAuthorityPath: /etc/odc/ca.crt
+  # The client library of Valkey trusts this authority for its connections. (Found in StackExchange.Redis 2.7.27 itself.
+  # verify: the connection is refused without it.)
+  SERedis_IssuerCertPath: /etc/odc/ca.crt
+  Email__Host: ${ODC_SMTP_HOST:-}
+  Email__Port: ${ODC_SMTP_PORT:-587}
+  Email__FromAddress: ${ODC_MAIL_FROM:-}
+  Email__PickupDirectory: ${ODC_MAIL_FOLDER:-}
+  Notifications__Push__Subject: ${ODC_PUSH_CONTACT:-}
+
+x-odc-process: &odc-process
+  pids_limit: 1024
+  ulimits: { core: 0, nofile: 65536 }
+  stop_grace_period: 60s
+  # A setting the start refuses (exit code 2) stays wrong: five attempts, then the container stays stopped.
+  restart: on-failure:5
+
+x-odc-volumes:
+  - &odc-data odc-data:/var/lib/odc
+  # The backups, the archives of the audit trails and the anchors of their chains. On a server another disk or a network
+  # storage takes this volume's place.
+  - &odc-backups odc-backups:/var/backups/odc
+  - &db-socket
+    type: volume
+    source: db-socket
+    target: /run/postgresql
+    read_only: true
+    volume: { nocopy: true }
+
+services:
+  # Makes state/, once: docker compose run --rm setup
+  setup:
+    <<: [*hardening, *odc-image]
+    profiles: [setup]
+    entrypoint: ["/bin/sh", "/work/stack-setup.sh"]
+    # Root, without a network: the files are given to the accounts of the other containers.
+    user: "0:0"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    network_mode: none
+    environment:
+      ODC_HOST: ${ODC_HOST:?name the site in .env}
+      ODC_STATE: /state
+      HOME: /tmp
+    healthcheck: { disable: true }
+    tmpfs: ["/tmp:mode=1777"]
+    volumes:
+      - ./stack-setup.sh:/work/stack-setup.sh:ro
+      - ${ODC_STATE:-./state}:/state
+      # Only to give the empty volume to its account.
+      - fluent-bit-state:/volumes/fluent-bit
+    mem_limit: 256m
+
+  db:
+    <<: *hardening
+    image: postgres:19.0-bookworm@sha256:4883da92f5782327992f60b6ce96c4f20040c73bad8486cf8c40f9ed4c0b578b
+    user: "999:999"
+    # No network at all. The cabinet reaches it through its socket, in a volume of theirs, so no password crosses a network
+    # and no check of TLS is turned off. A database elsewhere needs SSL Mode=VerifyFull.
+    network_mode: none
+    command:
+      - postgres
+      - --listen_addresses=
+      - --max_connections=300
+      - --shared_buffers=640MB
+      - --effective_cache_size=1536MB
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_superuser_password
+      # Ukrainian letters sort and fold by ICU: the image has no Ukrainian locale of the system.
+      POSTGRES_INITDB_ARGS: >-
+        --encoding=UTF8 --locale=en_US.utf8 --locale-provider=icu --icu-locale=uk-UA
+        --auth-local=scram-sha-256 --auth-host=scram-sha-256
+    secrets: [db_superuser_password, db_owner_password, db_admin_password]
+    shm_size: 256m
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    volumes:
+      - db-data:/var/lib/postgresql
+      - db-socket:/run/postgresql
+      - type: bind
+        source: ../container/db-accounts.sh
+        target: /docker-entrypoint-initdb.d/10-accounts.sh
+        read_only: true
+        bind: { create_host_path: false }
+    healthcheck:
+      # While it is being initialized a temporary server answers at the same socket, under the image's script: only the
+      # server that is the container's first process counts.
+      test: ["CMD-SHELL", "test \"$$(cat /proc/1/comm)\" = postgres && pg_isready --quiet --username postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    mem_limit: 2560m
+    cpus: 4
+    pids_limit: 512
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+  # The databases' migrations and the first administrator, before either process starts; and the operator's commands:
+  # docker compose run --rm migrate backup --all
+  migrate:
+    <<: [*hardening, *odc-image]
+    command: ["migrate"]
+    depends_on:
+      db: { condition: service_healthy }
+    # The socket alone. A command that needs the internet (email domain) runs as the worker: docker compose run --rm worker …
+    network_mode: none
+    environment: *odc-environment
+    secrets:
+      - ConnectionStrings__Database
+      - ConnectionStrings__Administration
+      - DataProtection__CertificatePassword
+      # Outside /run/secrets, where it would be read as a setting.
+      - source: dataprotection_certificate
+        target: /etc/odc/dataprotection.pfx
+      # Never connected to: two processes without a backplane are refused, by a command too, and the number of processes
+      # decides the connection limits this container sets.
+      - source: worker_backplane
+        target: Realtime__Redis__ConnectionString
+    healthcheck: { disable: true }
+    tmpfs: ["/tmp:mode=1777,size=256m"]
+    volumes:
+      - *odc-data
+      - *odc-backups
+      - *db-socket
+      - logs-operator:/var/log/odc
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 1024
+    ulimits: { core: 0, nofile: 65536 }
+    stop_grace_period: 60s
+    restart: "no"
+
+  # Serves every request. It holds the key that signs access tokens and no account of a mail server.
+  web:
+    <<: [*hardening, *odc-image, *odc-process]
+    depends_on: &odc-dependencies
+      migrate: { condition: service_completed_successfully }
+      db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      valkey: { condition: service_healthy }
+      processing: { condition: service_healthy }
+    environment:
+      <<: [*odc-environment, *odc-services]
+      Hosting__Role: Web
+      # Hands a pointer to the saved messages to the worker, which delivers them.
+      Outbox__Delivery: Broker
+      Broker__UserName: odc_web
+      Authentication__Jwt__SigningKeyPath: /etc/odc/jwt-signing-key.pem
+      Processing__Url: https://processing:8443
+      Processing__ClientCertificatePath: /etc/odc/processing-client.crt
+      Processing__ClientCertificateKeyPath: /etc/odc/processing-client.key
+      Processing__CertificateAuthorityPath: /etc/odc/ca.crt
+      Processing__TimeoutSeconds: "60"
+      ReverseProxy__KnownProxies__0: ${ODC_EDGE_NETWORK:-172.30.97}.10
+      Signing__ProxyConcurrentRequests: "16"
+    secrets:
+      - ConnectionStrings__Database
+      - ConnectionStrings__Administration
+      - DataProtection__CertificatePassword
+      - source: dataprotection_certificate
+        target: /etc/odc/dataprotection.pfx
+      - source: web_broker_password
+        target: Broker__Password
+      - source: web_backplane
+        target: Realtime__Redis__ConnectionString
+      - source: jwt_signing_key
+        target: /etc/odc/jwt-signing-key.pem
+      - source: web_client_key
+        target: /etc/odc/processing-client.key
+    configs:
+      - source: stack_ca
+        target: /etc/odc/ca.crt
+      - source: web_client_certificate
+        target: /etc/odc/processing-client.crt
+    # Uploads wait here. It counts towards the memory limit.
+    tmpfs: ["/tmp:mode=1777,size=768m"]
+    volumes:
+      - *odc-data
+      - *odc-backups
+      - *db-socket
+      - logs-web:/var/log/odc
+    networks:
+      edge:
+      bus:
+      live:
+      proc:
+      scan:
+      # The way out: trust service providers, sign-in providers, the check of breached passwords. "edge" has none, so the
+      # default route must lead here. # verify: gw_priority needs Docker Engine 28 and Compose 2.33.
+      egress-web: { gw_priority: 1 }
+    mem_limit: 2560m
+    cpus: 4
+
+  # Runs the background work: reactions, e-mail, push, Telegram, webhooks, backups. It holds no key that signs tokens and
+  # serves nothing but /health on 8081.
+  worker:
+    <<: [*hardening, *odc-image, *odc-process]
+    depends_on: *odc-dependencies
+    environment:
+      <<: [*odc-environment, *odc-services]
+      Hosting__Role: Worker
+      ASPNETCORE_HTTP_PORTS: "8081"
+      # What the worker saves itself it delivers itself: it has every handler.
+      Outbox__Delivery: Inline
+      Broker__UserName: odc_worker
+      Email__UserName: ${ODC_SMTP_USER:-}
+      # With the token in state/secrets/worker/Notifications__Telegram__BotToken: both or neither.
+      Notifications__Telegram__BotName: ${ODC_TELEGRAM_BOT:-}
+    secrets:
+      - ConnectionStrings__Database
+      - ConnectionStrings__Administration
+      - DataProtection__CertificatePassword
+      - source: dataprotection_certificate
+        target: /etc/odc/dataprotection.pfx
+      - source: worker_broker_password
+        target: Broker__Password
+      - source: worker_backplane
+        target: Realtime__Redis__ConnectionString
+      - source: smtp_password
+        target: Email__Password
+      - source: telegram_token
+        target: Notifications__Telegram__BotToken
+    configs:
+      - source: stack_ca
+        target: /etc/odc/ca.crt
+      - source: worker_health
+        target: /etc/odc/worker-health.sh
+    healthcheck:
+      test: ["CMD", "/bin/bash", "/etc/odc/worker-health.sh"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 180s
+    tmpfs: ["/tmp:mode=1777,size=256m"]
+    volumes:
+      - *odc-data
+      - *odc-backups
+      - *db-socket
+      - logs-worker:/var/log/odc
+    networks: [bus, live, egress-worker]
+    mem_limit: 1280m
+    cpus: 2
+
+  # Encodes images and turns .docx into PDF: what reads strangers' files stands apart, without a database, a key of the
+  # cabinet or a way out. Only a client with the certificate odc-web is answered.
+  processing:
+    <<: *hardening
+    image: ${ODC_PROCESSING_IMAGE:-odc-processing:stack}
+    pull_policy: never
+    platform: linux/amd64
+    build:
+      context: ../..
+      dockerfile: services/processing/Dockerfile
+    user: "1654:1654"
+    # LibreOffice starts children, which somebody has to reap.
+    init: true
+    environment:
+      Tls__CertificatePath: /etc/odc/tls.crt
+      Tls__KeyPath: /etc/odc/tls.key
+      Tls__ClientAuthorityPath: /etc/odc/ca.crt
+      # The service allows odc-worker too unless both places of the list are taken. The worker calls nothing here: to let it,
+      # name it here and give it the network "proc".
+      Tls__AllowedClients__0: odc-web
+      Tls__AllowedClients__1: odc-web
+      Logs__FilePath: /var/log/odc/processing-.log
+    secrets:
+      - source: processing_key
+        target: /etc/odc/tls.key
+    configs:
+      - source: stack_ca
+        target: /etc/odc/ca.crt
+      - source: processing_certificate
+        target: /etc/odc/tls.crt
+    healthcheck:
+      # Every request needs a client's certificate, that for the health too, and this container holds none: only whether the
+      # port is open. The web process' own readiness check asks the service.
+      test: ["CMD", "/bin/bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8443"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 60s
+    # Documents under way, and the pipes of LibreOffice. They count towards the memory limit.
+    tmpfs: ["/work:mode=0700,uid=1654,gid=1654,nosuid,nodev,size=256m", "/tmp:mode=1777,nosuid,nodev,size=16m"]
+    volumes:
+      - logs-processing:/var/log/odc
+    networks: [proc]
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 256
+    ulimits: { core: 0 }
+    restart: unless-stopped
+
+  # Carries pointers to rows of the outbox and wake-up signals, never the content of an event.
+  rabbitmq:
+    <<: *hardening
+    image: rabbitmq:4.4.2@sha256:adbc4978c0a963c7318bae4ba862473c9ed50d0383c647d27ee22de5af5e13e8
+    user: "999:999"
+    hostname: rabbitmq
+    environment:
+      # The node, its port mapper and the tools' channel stay on the loopback: "bus" sees 5671 alone. # verify: no other
+      # port listens on another address.
+      RABBITMQ_NODENAME: rabbit@localhost
+      ERL_EPMD_ADDRESS: 127.0.0.1
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-kernel inet_dist_use_interface {127,0,0,1}"
+    secrets:
+      - source: rabbitmq_key
+        target: /etc/odc/tls.key
+      - source: rabbitmq_definitions
+        target: /etc/odc/definitions.json
+    configs:
+      - source: stack_ca
+        target: /etc/odc/ca.crt
+      - source: rabbitmq_certificate
+        target: /etc/odc/tls.crt
+      # After the image's 10-defaults.conf.
+      - source: rabbitmq_settings
+        target: /etc/rabbitmq/conf.d/90-odc.conf
+      - source: rabbitmq_plugins
+        target: /etc/rabbitmq/enabled_plugins
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics --quiet check_running && rabbitmq-diagnostics --quiet check_local_alarms"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 90s
+    tmpfs: ["/tmp:mode=1777,size=32m", "/var/log/rabbitmq:mode=1777,size=16m"]
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks: [bus]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 512
+    ulimits: { core: 0, nofile: 65536 }
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+  # Passes live messages between the processes; keeps nothing.
+  valkey:
+    <<: *hardening
+    image: valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
+    user: "999:1000"
+    entrypoint: ["valkey-server", "/etc/odc/valkey.conf"]
+    secrets:
+      - source: valkey_key
+        target: /etc/odc/tls.key
+      - source: valkey_users
+        target: /etc/odc/users.acl
+    configs:
+      - source: stack_ca
+        target: /etc/odc/ca.crt
+      - source: valkey_certificate
+        target: /etc/odc/tls.crt
+      - source: valkey_settings
+        target: /etc/odc/valkey.conf
+    healthcheck:
+      # Nobody without a password may even ask PING: the refusal over verified TLS is the sign of life, and no password
+      # stands in a command.
+      test: ["CMD-SHELL", "valkey-cli --tls --cacert /etc/odc/ca.crt --sni valkey -h 127.0.0.1 -p 6379 PING 2>&1 | grep -q NOAUTH"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 10s
+    tmpfs: ["/data:mode=0700,uid=999,gid=1000,size=8m"]
+    networks: [live]
+    mem_limit: 96m
+    cpus: 0.5
+    pids_limit: 64
+    restart: unless-stopped
+
+  # Profile "scan" (with compose.scan.yaml, which tells the web process about it). No way to the internet.
+  clamd:
+    <<: *hardening
+    profiles: [scan]
+    image: &clamav-image clamav/clamav:1.5.5-debian-unprivileged@sha256:b3270869eb25ca2d1688186d10b6a5d0552bb7c675216eab7c41c5b1d3c8ae08
+    user: "1000:1000"
+    # The image's own script would try to download missing definitions, which this container cannot.
+    entrypoint: ["clamd", "--foreground", "--config-file=/etc/odc/clamd.conf"]
+    depends_on:
+      freshclam: { condition: service_healthy }
+    configs:
+      - source: clamd_settings
+        target: /etc/odc/clamd.conf
+    healthcheck:
+      # The image's own check: PING, PONG at port 3310.
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 360s
+    # The files being scanned, unpacked: in memory, never on a disk. It counts towards the memory limit.
+    tmpfs: ["/tmp:mode=1777,size=768m"]
+    volumes:
+      - clamav-definitions:/var/lib/clamav:ro
+    networks: [scan]
+    mem_limit: 2560m
+    cpus: 2
+    pids_limit: 64
+    restart: unless-stopped
+
+  freshclam:
+    <<: *hardening
+    profiles: [scan]
+    image: *clamav-image
+    user: "1000:1000"
+    entrypoint: ["freshclam", "--daemon", "--foreground", "--config-file=/etc/odc/freshclam.conf"]
+    configs:
+      - source: freshclam_settings
+        target: /etc/odc/freshclam.conf
+    healthcheck:
+      # Both databases are there. The image brings some, which a new volume takes over.
+      test: ["CMD-SHELL", "ls /var/lib/clamav/main.c?d /var/lib/clamav/daily.c?d"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 600s
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    volumes:
+      - clamav-definitions:/var/lib/clamav
+    networks: [egress-av]
+    mem_limit: 1280m
+    cpus: 1
+    pids_limit: 64
+    restart: unless-stopped
+
+  # Profile "logs" (with compose.logs.yaml).
+  opensearch:
+    <<: *hardening
+    profiles: [logs]
+    image: &opensearch-image opensearchproject/opensearch:3.10.1@sha256:e4376b22e50c281676aba06a35eefcb28c6481d956ac751c71f2a4551eb4a108
+    user: "1000:1000"
+    # A read-only root: the configuration is put together in memory (opensearch-start.sh).
+    entrypoint: ["/bin/bash", "/etc/odc/opensearch-start.sh"]
+    environment:
+      # For the image's own entry point, should anybody go back to it.
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms1g -Xmx1g
+    secrets:
+      - source: opensearch_key
+        target: /etc/odc/tls/node.key
+    configs:
+      - source: stack_ca
+        target: /etc/odc/tls/ca.crt
+      - source: opensearch_certificate
+        target: /etc/odc/tls/node.crt
+      - source: opensearch_settings
+        target: /etc/odc/opensearch.yml
+      - source: opensearch_start
+        target: /etc/odc/opensearch-start.sh
+    healthcheck:
+      # Lenient: strictly it would wait for the accounts, which opensearch-init makes once this is healthy.
+      test: ["CMD-SHELL", "curl --silent --fail --max-time 8 --output /dev/null --cacert /etc/odc/tls/ca.crt 'https://localhost:9200/_plugins/_security/health?mode=lenient'"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 180s
+    tmpfs:
+      - /tmp:mode=1777,size=64m,exec
+      - /run/opensearch:mode=0700,uid=1000,gid=1000,size=32m
+      - /usr/share/opensearch/logs:mode=0700,uid=1000,gid=1000,size=64m
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    networks: [logs]
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 1024
+    ulimits: { core: 0, nofile: 65536 }
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+  # Applies the accounts, the roles, the index templates and the retention, then stops: the only holder of the
+  # administrator's certificate.
+  opensearch-init:
+    <<: *hardening
+    profiles: [logs]
+    image: *opensearch-image
+    user: "1000:1000"
+    entrypoint: ["/bin/sh", "/odc/init.sh"]
+    depends_on:
+      opensearch: { condition: service_healthy }
+    secrets:
+      - OpenSearch__IngestPassword
+      - OpenSearch__ReaderPassword
+      - OpenSearch__DashboardsPassword
+      - source: opensearch_admin_key
+        target: /run/tls/admin.key
+    configs:
+      - source: stack_ca
+        target: /run/tls/ca.crt
+      - source: opensearch_admin_certificate
+        target: /run/tls/admin.crt
+    healthcheck: { disable: true }
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    volumes:
+      - ./opensearch:/odc:ro
+    networks: [logs]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 128
+    restart: "no"
+
+  # Reads the files of the three processes and takes the other containers' logs (compose.logs.yaml). The image has no shell,
+  # so there is no health check: its health is asked over the network "logs", http://fluent-bit:2020/api/v1/health.
+  fluent-bit:
+    <<: *hardening
+    profiles: [logs]
+    image: fluent/fluent-bit:5.2.2@sha256:eea52a2acac36efb36a1c19b14adce3b739ac2fe75aaa1a2cb6947a314db4caa
+    # The owner of the files it reads.
+    user: "1654:1654"
+    entrypoint: ["/fluent-bit/bin/fluent-bit", "--config=/fluent-bit/etc/odc/fluent-bit.yaml"]
+    depends_on:
+      opensearch-init: { condition: service_completed_successfully }
+    secrets:
+      - source: fluent_bit_ingest_password
+        target: OpenSearch__IngestPassword
+    configs:
+      - source: stack_ca
+        target: /run/tls/ca.crt
+    tmpfs: ["/tmp:mode=1777,size=16m"]
+    volumes:
+      - ./fluent-bit:/fluent-bit/etc/odc:ro
+      - logs-web:/var/log/odc/web:ro
+      - logs-worker:/var/log/odc/worker:ro
+      - logs-processing:/var/log/odc/processing:ro
+      # Given to 1654 by stack-setup.sh.
+      - fluent-bit-state:/var/lib/fluent-bit
+    networks: [logs]
+    mem_limit: 128m
+    cpus: 1
+    pids_limit: 64
+    restart: unless-stopped
+
+  dashboards:
+    <<: *hardening
+    profiles: [dashboards]
+    image: opensearchproject/opensearch-dashboards:3.10.0@sha256:e4370aec7ab2eef7b99678101d0fa0c686669f3d85817bfefc97f5822ac05393
+    user: "1000:1000"
+    entrypoint: ["/bin/bash", "/odc/start.sh"]
+    environment:
+      NODE_OPTIONS: --max-old-space-size=512
+    secrets:
+      - OpenSearch__DashboardsPassword
+      - OpenSearch__DashboardsCookiePassword
+    configs:
+      - source: stack_ca
+        target: /run/tls/ca.crt
+      - source: dashboards_settings
+        target: /usr/share/opensearch-dashboards/config/opensearch_dashboards.yml
+      - source: dashboards_start
+        target: /odc/start.sh
+    healthcheck:
+      # Any answer: the state itself is told only to who signed in.
+      test: ["CMD-SHELL", "curl --silent --max-time 8 --output /dev/null http://127.0.0.1:5601/api/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+    ports:
+      # This machine alone, whatever ODC_BIND says.
+      - "127.0.0.1:5601:5601"
+    # verify: nothing else of the image is written to.
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+      - /usr/share/opensearch-dashboards/data:mode=0700,uid=1000,gid=1000,size=64m
+    # Docker publishes no port of a container that has internal networks alone.
+    networks: [logs, egress-dashboards]
+    mem_limit: 768m
+    cpus: 1
+    pids_limit: 128
+    restart: unless-stopped
+
+  proxy:
+    <<: *hardening
+    image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    command: ["/bin/sh", "/etc/odc/proxy-start.sh"]
+    depends_on:
+      web: { condition: service_healthy }
+    environment:
+      ODC_HOST: ${ODC_HOST:?name the site in .env}
+    # The master process opens the port and starts the workers as the account nginx.
+    cap_add: [CHOWN, NET_BIND_SERVICE, SETGID, SETUID]
+    ports:
+      - "${ODC_BIND:-127.0.0.1}:443:443"
+    secrets:
+      - source: site_key
+        target: /etc/ssl/odc/privkey.pem
+    configs:
+      - source: site_certificate
+        target: /etc/ssl/odc/fullchain.pem
+      - source: proxy_sample
+        target: /etc/odc/odc.conf.sample
+      - source: proxy_log_format
+        target: /etc/odc/log-format.conf
+      - source: proxy_start
+        target: /etc/odc/proxy-start.sh
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "443"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 15s
+    tmpfs: [/etc/nginx/conf.d, /run, /tmp, /var/cache/nginx]
+    networks:
+      edge:
+        ipv4_address: ${ODC_EDGE_NETWORK:-172.30.97}.10
+    mem_limit: 64m
+    cpus: 1
+    pids_limit: 128
+    restart: unless-stopped
+
+# "internal": no way out and no published port. Only "edge" and the "egress-" networks are not.
+networks:
+  edge:
+    driver_opts:
+      # The proxy answers; it opens no connection to the outside. # verify: with this off the published port still works.
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam:
+      config:
+        # The cabinet trusts the forwarded address of the proxy alone, so the proxy has a fixed address and the others get
+        # theirs from the upper half.
+        - subnet: ${ODC_EDGE_NETWORK:-172.30.97}.0/24
+          gateway: ${ODC_EDGE_NETWORK:-172.30.97}.1
+          ip_range: ${ODC_EDGE_NETWORK:-172.30.97}.128/25
+  bus: { internal: true }
+  live: { internal: true }
+  proc: { internal: true }
+  scan: { internal: true }
+  logs: { internal: true }
+  egress-web:
+  egress-worker:
+  egress-av:
+  # Only so that the port on 127.0.0.1 is published: without address translation it leads nowhere.
+  egress-dashboards:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+
+volumes:
+  db-data:
+  db-socket:
+  odc-data:
+  odc-backups:
+  logs-web:
+  logs-worker:
+  logs-processing:
+  logs-operator:
+  rabbitmq-data:
+  clamav-definitions:
+  opensearch-data:
+  fluent-bit-state:
+
+secrets:
+  db_superuser_password: { file: "${ODC_STATE:-./state}/secrets/db/superuser_password" }
+  db_owner_password: { file: "${ODC_STATE:-./state}/secrets/db/owner_password" }
+  db_admin_password: { file: "${ODC_STATE:-./state}/secrets/db/admin_password" }
+  ConnectionStrings__Database: { file: "${ODC_STATE:-./state}/secrets/shared/ConnectionStrings__Database" }
+  ConnectionStrings__Administration: { file: "${ODC_STATE:-./state}/secrets/shared/ConnectionStrings__Administration" }
+  DataProtection__CertificatePassword: { file: "${ODC_STATE:-./state}/secrets/shared/DataProtection__CertificatePassword" }
+  dataprotection_certificate: { file: "${ODC_STATE:-./state}/secrets/shared/dataprotection.pfx" }
+  web_broker_password: { file: "${ODC_STATE:-./state}/secrets/web/Broker__Password" }
+  web_backplane: { file: "${ODC_STATE:-./state}/secrets/web/Realtime__Redis__ConnectionString" }
+  jwt_signing_key: { file: "${ODC_STATE:-./state}/secrets/web/jwt-signing-key.pem" }
+  web_client_key: { file: "${ODC_STATE:-./state}/tls/web.key" }
+  worker_broker_password: { file: "${ODC_STATE:-./state}/secrets/worker/Broker__Password" }
+  worker_backplane: { file: "${ODC_STATE:-./state}/secrets/worker/Realtime__Redis__ConnectionString" }
+  smtp_password: { file: "${ODC_STATE:-./state}/secrets/worker/Email__Password" }
+  telegram_token: { file: "${ODC_STATE:-./state}/secrets/worker/Notifications__Telegram__BotToken" }
+  processing_key: { file: "${ODC_STATE:-./state}/tls/processing.key" }
+  rabbitmq_key: { file: "${ODC_STATE:-./state}/tls/rabbitmq.key" }
+  rabbitmq_definitions: { file: "${ODC_STATE:-./state}/rabbitmq/definitions.json" }
+  valkey_key: { file: "${ODC_STATE:-./state}/tls/valkey.key" }
+  valkey_users: { file: "${ODC_STATE:-./state}/valkey/users.acl" }
+  opensearch_key: { file: "${ODC_STATE:-./state}/tls/opensearch.key" }
+  opensearch_admin_key: { file: "${ODC_STATE:-./state}/tls/opensearch-admin.key" }
+  OpenSearch__IngestPassword: { file: "${ODC_STATE:-./state}/secrets/logs/OpenSearch__IngestPassword" }
+  OpenSearch__ReaderPassword: { file: "${ODC_STATE:-./state}/secrets/logs/OpenSearch__ReaderPassword" }
+  OpenSearch__DashboardsPassword: { file: "${ODC_STATE:-./state}/secrets/logs/OpenSearch__DashboardsPassword" }
+  OpenSearch__DashboardsCookiePassword: { file: "${ODC_STATE:-./state}/secrets/logs/OpenSearch__DashboardsCookiePassword" }
+  # The same password, owned by the account of Fluent Bit.
+  fluent_bit_ingest_password: { file: "${ODC_STATE:-./state}/secrets/fluent-bit/OpenSearch__IngestPassword" }
+  site_key: { file: "${ODC_STATE:-./state}/tls/site.key" }
+
+# Nothing here is secret: certificates, settings and scripts.
+configs:
+  stack_ca: { file: "${ODC_STATE:-./state}/ca/ca.crt" }
+  web_client_certificate: { file: "${ODC_STATE:-./state}/tls/web.crt" }
+  processing_certificate: { file: "${ODC_STATE:-./state}/tls/processing.crt" }
+  rabbitmq_certificate: { file: "${ODC_STATE:-./state}/tls/rabbitmq.crt" }
+  valkey_certificate: { file: "${ODC_STATE:-./state}/tls/valkey.crt" }
+  opensearch_certificate: { file: "${ODC_STATE:-./state}/tls/opensearch.crt" }
+  opensearch_admin_certificate: { file: "${ODC_STATE:-./state}/tls/opensearch-admin.crt" }
+  site_certificate: { file: "${ODC_STATE:-./state}/tls/site.crt" }
+  worker_health: { file: ./worker-health.sh }
+  rabbitmq_settings: { file: ./rabbitmq/rabbitmq.conf }
+  rabbitmq_plugins: { file: ./rabbitmq/enabled_plugins }
+  valkey_settings: { file: ./valkey/valkey.conf }
+  clamd_settings: { file: ./clamav/clamd.conf }
+  freshclam_settings: { file: ./clamav/freshclam.conf }
+  opensearch_settings: { file: ./opensearch/opensearch.yml }
+  opensearch_start: { file: ./opensearch-start.sh }
+  dashboards_settings: { file: ./dashboards/opensearch_dashboards.yml }
+  dashboards_start: { file: ./dashboards/start.sh }
+  proxy_sample: { file: ../nginx/odc.conf }
+  proxy_log_format: { file: ./nginx/log-format.conf }
+  proxy_start: { file: ./nginx/proxy-start.sh }
