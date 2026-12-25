@@ -270,6 +270,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.create", "documents.routes"],
             },
             {
+                id: "documents-external",
+                title: msg({ message: "Підписант без облікового запису", context: "help" }),
+                summary: msg({ message: "Як запросити людину поза кабінетом підписати документ своїм ключем.", context: "help" }),
+                permissions: ["documents.create"],
+            },
+            {
                 id: "documents-deadlines",
                 title: msg({ message: "Строки етапів", context: "help" }),
                 summary: msg({ message: "Як обмежити час на підпис чи погодження і що робити, коли він минув.", context: "help" }),

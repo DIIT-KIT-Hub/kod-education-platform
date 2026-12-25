@@ -117,8 +117,8 @@ export function Identification({
             onClosed();
         } else if (failure instanceof TaxNumberStatementUnreadable) {
             toast(t`Заяву не вдалося показати саме такою, якою її буде підписано, тому її не підписано.`, { tone: "error" });
-        } else if (failure instanceof ApiError && failure.status === 400) {
-            // The key itself is not suitable: the reason stays on the page and another key can be read at once.
+        } else if (failure instanceof ApiError && (failure.status === 400 || failure.code === "too_many_attempts")) {
+            // The key itself is not suitable, or too many of them were not: the reason stays on the page.
             setProblem(failure.message);
             forget();
         } else {

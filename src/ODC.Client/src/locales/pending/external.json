@@ -1,0 +1,613 @@
+[
+    {
+        "uk": "Як упізнати справжній лист кабінету",
+        "en": "How to recognize a genuine e-mail of the cabinet"
+    },
+    {
+        "uk": "Без облікового запису, за запрошенням",
+        "en": "Without an account, by invitation"
+    },
+    {
+        "uk": "РНОКПП {taxNumber}",
+        "en": "Taxpayer number {taxNumber}"
+    },
+    {
+        "uk": "ЄДРПОУ {edrpou}",
+        "en": "EDRPOU {edrpou}"
+    },
+    {
+        "uk": "Надіслати запрошення ще раз?",
+        "en": "Send the invitation again?"
+    },
+    {
+        "uk": "{name} отримає лист із новим кодом. Код із попереднього листа більше не діятиме.",
+        "en": "{name} will get an e-mail with a new code. The code from the previous e-mail will stop working."
+    },
+    {
+        "uk": "Запрошення надіслано",
+        "en": "Invitation sent"
+    },
+    {
+        "uk": "Не вдалося надіслати запрошення. Спробуйте ще раз.",
+        "en": "Could not send the invitation. Try again."
+    },
+    {
+        "uk": "Відкликати запрошення?",
+        "en": "Revoke the invitation?"
+    },
+    {
+        "uk": "{name} більше не зможе відкрити й підписати документ. Маршрут чекатиме, доки Ви не надішлете запрошення ще раз або не відкличете документ.",
+        "en": "{name} will no longer be able to open and sign the document. The route will wait until you send the invitation again or withdraw the document."
+    },
+    {
+        "uk": "Відкликати запрошення",
+        "en": "Revoke the invitation"
+    },
+    {
+        "uk": "Запрошення відкликано",
+        "en": "Invitation revoked"
+    },
+    {
+        "uk": "Не вдалося відкликати запрошення. Спробуйте ще раз.",
+        "en": "Could not revoke the invitation. Try again."
+    },
+    {
+        "uk": "Без облікового запису · підписує за запрошенням",
+        "en": "Without an account · signs by invitation"
+    },
+    {
+        "uk": "діє до {until}",
+        "en": "valid until {until}"
+    },
+    {
+        "uk": "Без облікового запису документ можуть підписати не більше {maxInvited} людей.",
+        "en": "At most {maxInvited} people can sign a document without an account."
+    },
+    {
+        "uk": "Запросити зовнішнього підписанта",
+        "en": "Invite an external signer"
+    },
+    {
+        "uk": "Для людини без облікового запису. Коли настане її черга, кабінет надішле на пошту посилання з кодом. Документ вона побачить лише після того, як підтвердить особу своїм ключем.",
+        "en": "For a person without an account. When their turn comes, the cabinet e-mails them a link with a code. They see the document only after they confirm who they are with their key."
+    },
+    {
+        "uk": "Вкажіть прізвище, ім'я та по батькові.",
+        "en": "Enter the full name."
+    },
+    {
+        "uk": "Ім'я не може бути довшим за {maxNameLength} символів.",
+        "en": "The name cannot be longer than {maxNameLength} characters."
+    },
+    {
+        "uk": "Вкажіть адресу електронної пошти.",
+        "en": "Enter an e-mail address."
+    },
+    {
+        "uk": "Людину з цією адресою вже запрошено.",
+        "en": "A person with this address is already invited."
+    },
+    {
+        "uk": "Код ЄДРПОУ — це 8 цифр. Перевірте, чи всі цифри правильні.",
+        "en": "An EDRPOU code has 8 digits. Check that all of them are right."
+    },
+    {
+        "uk": "Вкажіть РНОКПП або код ЄДРПОУ: за ними кабінет упізнає ключ цієї людини.",
+        "en": "Enter the taxpayer number or the EDRPOU code: the cabinet recognizes this person's key by them."
+    },
+    {
+        "uk": "Запрошення вимкнено",
+        "en": "Invitations are switched off"
+    },
+    {
+        "uk": "Адміністратор кабінету вимкнув підписання без облікового запису. Додайте до маршруту людину, яка має обліковий запис.",
+        "en": "The administrator of the cabinet has switched off signing without an account. Add a person who has an account to the route."
+    },
+    {
+        "uk": "Прізвище, ім'я та по батькові",
+        "en": "Full name"
+    },
+    {
+        "uk": "Перевірте кожну літеру: сюди надійде код запрошення.",
+        "en": "Check every letter: the invitation code will be sent here."
+    },
+    {
+        "uk": "Має збігатися з номером у сертифікаті ключа.",
+        "en": "Must match the number in the certificate of the key."
+    },
+    {
+        "uk": "Код ЄДРПОУ організації",
+        "en": "EDRPOU code of the organization"
+    },
+    {
+        "uk": "Якщо людина підписує від імені організації. Без РНОКПП підписати зможе будь-хто з ключем цієї організації.",
+        "en": "If the person signs on behalf of an organization. Without a taxpayer number, anybody with a key of this organization will be able to sign."
+    },
+    {
+        "uk": "Додати до маршруту",
+        "en": "Add to the route"
+    },
+    {
+        "uk": "Введіть код із листа.",
+        "en": "Enter the code from the e-mail."
+    },
+    {
+        "uk": "Код запрошення",
+        "en": "Invitation code"
+    },
+    {
+        "uk": "Він є в листі. Великі й малі літери та пробіли не мають значення.",
+        "en": "It is in the e-mail. Upper and lower case and spaces do not matter."
+    },
+    {
+        "uk": "Заяву не вдалося показати саме такою, якою її буде підписано, тому її не підписано.",
+        "en": "The statement could not be shown exactly as it would be signed, so it was not signed."
+    },
+    {
+        "uk": "Не вдалося підтвердити особу. Спробуйте ще раз.",
+        "en": "Could not confirm who you are. Try again."
+    },
+    {
+        "uk": "Підтвердьте особу",
+        "en": "Confirm who you are"
+    },
+    {
+        "uk": "{organization} запрошує Вас підписати документ. Щоб відкрити його, зчитайте свій ключ кваліфікованого електронного підпису.",
+        "en": "{organization} invites you to sign a document. To open it, read your qualified electronic signature key."
+    },
+    {
+        "uk": "Ваш ключ",
+        "en": "Your key"
+    },
+    {
+        "uk": "Ключ і пароль не залишають цей пристрій: підпис створюється у браузері.",
+        "en": "The key and its password never leave this device: the signature is made in the browser."
+    },
+    {
+        "uk": "Цим ключем особу не підтверджено",
+        "en": "This key did not confirm who you are"
+    },
+    {
+        "uk": "Кабінет порівняє РНОКПП і код ЄДРПОУ в сертифікаті ключа з тими, які вказав відправник.",
+        "en": "The cabinet will compare the taxpayer number and the EDRPOU code in the certificate of the key with those the sender entered."
+    },
+    {
+        "uk": "Кабінет порівняє код ЄДРПОУ в сертифікаті ключа з тим, який вказав відправник: потрібен ключ представника організації.",
+        "en": "The cabinet will compare the EDRPOU code in the certificate of the key with the one the sender entered: a key of a representative of the organization is needed."
+    },
+    {
+        "uk": "Кабінет порівняє РНОКПП у сертифікаті ключа з тим, який вказав відправник.",
+        "en": "The cabinet will compare the taxpayer number in the certificate of the key with the one the sender entered."
+    },
+    {
+        "uk": "Підтвердити особу",
+        "en": "Confirm who I am"
+    },
+    {
+        "uk": "Підписати заяву про особу?",
+        "en": "Sign the statement of who you are?"
+    },
+    {
+        "uk": "Ваш ключ підписує цю заяву, щоб кабінет переконався, що запрошення надіслано саме Вам. Документ Ви підпишете окремо, коли прочитаєте його. Підписано буде саме цей текст.",
+        "en": "Your key signs this statement so that the cabinet knows the invitation was sent to you. You will sign the document separately, after you read it. Exactly this text will be signed."
+    },
+    {
+        "uk": "Не вдалося відкрити документ",
+        "en": "Could not open the document"
+    },
+    {
+        "uk": "Спробуйте ще раз трохи пізніше.",
+        "en": "Try again a little later."
+    },
+    {
+        "uk": "Документ на підпис",
+        "en": "Document to sign"
+    },
+    {
+        "uk": "Ваш підпис збережено",
+        "en": "Your signature is saved"
+    },
+    {
+        "uk": "Автор побачить його в кабінеті. Завантажте підписаний файл зараз: за цим запрошенням він доступний до {until}.",
+        "en": "The author will see it in the cabinet. Download the signed file now: this invitation gives access to it until {until}."
+    },
+    {
+        "uk": "Автор побачить його в кабінеті. Завантажте підписаний файл зараз.",
+        "en": "The author will see it in the cabinet. Download the signed file now."
+    },
+    {
+        "uk": "Запрошено",
+        "en": "Invited"
+    },
+    {
+        "uk": "Уже підписали",
+        "en": "Signatures so far"
+    },
+    {
+        "uk": "Запрошення діє до",
+        "en": "Invitation valid until"
+    },
+    {
+        "uk": "Завантажити документ",
+        "en": "Download the document"
+    },
+    {
+        "uk": "Документ зараз не очікує Вашого підпису",
+        "en": "The document does not wait for your signature now"
+    },
+    {
+        "uk": "Автор міг повернути його на виправлення. Коли знову настане Ваша черга, надійде новий лист.",
+        "en": "The author may have taken it back to correct it. When your turn comes again, you will get a new e-mail."
+    },
+    {
+        "uk": "Не вдалося зберегти підпис. Спробуйте ще раз.",
+        "en": "Could not save the signature. Try again."
+    },
+    {
+        "uk": "Прочитайте документ, перш ніж підписувати.",
+        "en": "Read the document before you sign it."
+    },
+    {
+        "uk": "Зараз документ підписує інший підписант",
+        "en": "Another signer is signing the document now"
+    },
+    {
+        "uk": "Не закривайте сторінку: підписання продовжиться, щойно він завершить.",
+        "en": "Do not close the page: signing will go on as soon as they finish."
+    },
+    {
+        "uk": "Підписати документ",
+        "en": "Sign the document"
+    },
+    {
+        "uk": "Відмовитися від підпису",
+        "en": "Refuse to sign"
+    },
+    {
+        "uk": "Не вдалося надіслати відмову. Спробуйте ще раз.",
+        "en": "Could not send the refusal. Try again."
+    },
+    {
+        "uk": "Відмовитися від підпису?",
+        "en": "Refuse to sign?"
+    },
+    {
+        "uk": "Автор побачить причину, а документ повернеться до нього. Підписати його за цим запрошенням Ви вже не зможете.",
+        "en": "The author will see the reason, and the document will go back to them. You will not be able to sign it by this invitation any more."
+    },
+    {
+        "uk": "Відмовитися",
+        "en": "Refuse"
+    },
+    {
+        "uk": "Кроки підписання",
+        "en": "Signing steps"
+    },
+    {
+        "uk": "Підтвердження особи",
+        "en": "Confirming who you are"
+    },
+    {
+        "uk": "Документ і підпис",
+        "en": "Document and signature"
+    },
+    {
+        "uk": "Завершити роботу із запрошенням",
+        "en": "Finish with this invitation"
+    },
+    {
+        "uk": "Листи від кабінету",
+        "en": "E-mails from the cabinet"
+    },
+    {
+        "uk": "Як переконатися, що лист справді надіслав кабінет організаційних документів, і що робити з підозрілим.",
+        "en": "How to make sure that an e-mail really came from the organizational documents cabinet, and what to do with a suspicious one."
+    },
+    {
+        "uk": "Звідки надходять листи",
+        "en": "Where the e-mails come from"
+    },
+    {
+        "uk": "Адреса кабінету",
+        "en": "Address of the cabinet"
+    },
+    {
+        "uk": "Домен відправника",
+        "en": "Sender's domain"
+    },
+    {
+        "uk": "Уточніть у своєї організації",
+        "en": "Ask your organization"
+    },
+    {
+        "uk": "Не вдалося завантажити адреси",
+        "en": "Could not load the addresses"
+    },
+    {
+        "uk": "Оновіть сторінку трохи пізніше.",
+        "en": "Refresh the page a little later."
+    },
+    {
+        "uk": "Ознаки справжнього листа",
+        "en": "Signs of a genuine e-mail"
+    },
+    {
+        "uk": "Адреса відправника закінчується саме доменом, указаним вище, а не схожим на нього.",
+        "en": "The sender's address ends with exactly the domain named above, not with a similar one."
+    },
+    {
+        "uk": "Кнопка веде на адресу кабінету. Наведіть на неї вказівник або затримайте палець, щоб побачити адресу, перш ніж відкривати.",
+        "en": "The button leads to the address of the cabinet. Hover over it or press and hold to see the address before you open it."
+    },
+    {
+        "uk": "У запрошенні підписати документ названо організацію, яка його надіслала. Сам документ і його назву показано лише після підтвердження особи.",
+        "en": "An invitation to sign a document names the organization that sent it. The document itself and its title are shown only after you confirm who you are."
+    },
+    {
+        "uk": "Чого кабінет ніколи не просить",
+        "en": "What the cabinet never asks for"
+    },
+    {
+        "uk": "Надіслати файл ключа або пароль до нього. Ключ зчитує сторінка підписання, і він не залишає Ваш пристрій.",
+        "en": "To send your key file or its password. The signing page reads the key, and it never leaves your device."
+    },
+    {
+        "uk": "Повідомити комусь код із листа, код автентифікатора або пароль до кабінету.",
+        "en": "To tell anybody the code from an e-mail, an authenticator code or your cabinet password."
+    },
+    {
+        "uk": "Заплатити, ввести дані картки або встановити програму.",
+        "en": "To pay, enter card details or install a program."
+    },
+    {
+        "uk": "Якщо лист здається підозрілим",
+        "en": "If an e-mail looks suspicious"
+    },
+    {
+        "uk": "Не натискайте кнопок у ньому. Зателефонуйте людині чи організації, від імені якої він надійшов, за номером, який знаєте, а не з листа.",
+        "en": "Do not press the buttons in it. Call the person or the organization it claims to come from, at a number you know and not one from the e-mail."
+    },
+    {
+        "uk": "Код запрошення можна ввести й без листа: наберіть адресу кабінету самостійно та відкрийте сторінку підписання.",
+        "en": "You can also enter an invitation code without the e-mail: type the address of the cabinet yourself and open the signing page."
+    },
+    {
+        "uk": "Ввести код запрошення",
+        "en": "Enter an invitation code"
+    },
+    {
+        "uk": "Підписання за запрошенням",
+        "en": "Signing by invitation"
+    },
+    {
+        "uk": "Сторінка зараз недоступна",
+        "en": "The page is not available now"
+    },
+    {
+        "uk": "Ви відмовилися від підпису",
+        "en": "You refused to sign"
+    },
+    {
+        "uk": "Автор отримав причину. Якщо він виправить документ і надішле його знову, Вам надійде новий лист.",
+        "en": "The author has received the reason. If they correct the document and send it again, you will get a new e-mail."
+    },
+    {
+        "uk": "Введіть код із листа. Обліковий запис не потрібен: знадобиться лише Ваш ключ кваліфікованого електронного підпису.",
+        "en": "Enter the code from the e-mail. No account is needed: only your qualified electronic signature key."
+    },
+    {
+        "uk": "Сеанс завершено",
+        "en": "The visit has ended"
+    },
+    {
+        "uk": "Минув час очікування або запрошення більше не діє. Введіть код ще раз; якщо він не підходить, зверніться до відправника.",
+        "en": "You were idle for too long or the invitation is no longer valid. Enter the code again; if it does not work, contact the sender."
+    },
+    {
+        "uk": "Роботу із запрошенням завершено",
+        "en": "You have finished with the invitation"
+    },
+    {
+        "uk": "Щоб повернутися до документа, введіть код із листа.",
+        "en": "To return to the document, enter the code from the e-mail."
+    },
+    {
+        "uk": "Підписання за запрошенням вимкнено",
+        "en": "Signing by invitation is switched off"
+    },
+    {
+        "uk": "Зверніться до людини, яка Вас запросила.",
+        "en": "Contact the person who invited you."
+    },
+    {
+        "uk": "Що буде далі",
+        "en": "What happens next"
+    },
+    {
+        "uk": "Ви зчитаєте свій ключ і підпишете коротку заяву: так кабінет переконається, що запрошення надіслано саме Вам.",
+        "en": "You read your key and sign a short statement: this shows the cabinet that the invitation was sent to you."
+    },
+    {
+        "uk": "Відкриється документ: його можна прочитати й завантажити.",
+        "en": "The document opens: you can read and download it."
+    },
+    {
+        "uk": "Ви підпишете документ або відмовитеся й назвете причину.",
+        "en": "You sign the document, or refuse and give the reason."
+    },
+    {
+        "uk": "Запрошення зовнішнього підписанта",
+        "en": "External signer's invitation",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Підтвердження особи зовнішнього підписанта",
+        "en": "External signer's proof of identity",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Зовнішній підписант",
+        "en": "External signer",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Зовнішній підписант надісланої версії документа",
+        "en": "External signer of the sent version of a document",
+        "context": "audit-entity"
+    },
+    {
+        "uk": "Відхилених підтверджень особи",
+        "en": "Rejected proofs of identity",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Особу підтверджено",
+        "en": "Identity confirmed",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Запрошення",
+        "en": "Invitation",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Хто запросив",
+        "en": "Invited by",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Ім'я зовнішнього підписанта",
+        "en": "External signer's name",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Зовнішній підписант",
+        "en": "External signer",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Лист надіслано",
+        "en": "E-mail sent",
+        "context": "audit-field"
+    },
+    {
+        "uk": "День останнього листа",
+        "en": "Day of the last e-mail",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Листів за день",
+        "en": "E-mails that day",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Документ відкрито",
+        "en": "Document opened",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Код, що чекає на надсилання",
+        "en": "Code waiting to be sent",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час підтвердження особи",
+        "en": "Time of the proof of identity",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Час надсилання документа",
+        "en": "Time the document was sent",
+        "context": "audit-field"
+    },
+    {
+        "uk": "Запрошено",
+        "en": "Invited",
+        "context": "invitation"
+    },
+    {
+        "uk": "Особу підтверджено",
+        "en": "Identity confirmed",
+        "context": "invitation"
+    },
+    {
+        "uk": "Підписано",
+        "en": "Signed",
+        "context": "invitation"
+    },
+    {
+        "uk": "Відмовлено",
+        "en": "Refused",
+        "context": "invitation"
+    },
+    {
+        "uk": "Відкликано",
+        "en": "Revoked",
+        "context": "invitation"
+    },
+    {
+        "uk": "Строк минув",
+        "en": "Expired",
+        "context": "invitation"
+    },
+    {
+        "uk": "Зовнішнього підписанта запрошено",
+        "en": "External signer invited",
+        "context": "audit"
+    },
+    {
+        "uk": "Зовнішньому підписанту надіслано новий код",
+        "en": "New code sent to an external signer",
+        "context": "audit"
+    },
+    {
+        "uk": "Запрошення зовнішнього підписанта припинено",
+        "en": "External signer's invitation ended",
+        "context": "audit"
+    },
+    {
+        "uk": "Строк запрошення зовнішнього підписанта минув",
+        "en": "External signer's invitation expired",
+        "context": "audit"
+    },
+    {
+        "uk": "Зовнішній підписант підтвердив особу ключем",
+        "en": "External signer confirmed their identity with a key",
+        "context": "audit"
+    },
+    {
+        "uk": "За кодом запрошення показали чужий ключ",
+        "en": "Somebody else's key was shown for an invitation code",
+        "context": "audit"
+    },
+    {
+        "uk": "Запрошення тимчасово заблоковано",
+        "en": "Invitation locked for a while",
+        "context": "audit"
+    },
+    {
+        "uk": "Зовнішній підписант відкрив документ",
+        "en": "External signer opened the document",
+        "context": "audit"
+    },
+    {
+        "uk": "Документ підписав зовнішній підписант",
+        "en": "Document signed by an external signer",
+        "context": "audit"
+    },
+    {
+        "uk": "Зовнішній підписант відмовився підписати",
+        "en": "External signer refused to sign",
+        "context": "audit"
+    },
+    {
+        "uk": "Підписант без облікового запису",
+        "en": "A signer without an account",
+        "context": "help"
+    },
+    {
+        "uk": "Як запросити людину поза кабінетом підписати документ своїм ключем.",
+        "en": "How to invite a person outside the cabinet to sign a document with their key.",
+        "context": "help"
+    }
+]
