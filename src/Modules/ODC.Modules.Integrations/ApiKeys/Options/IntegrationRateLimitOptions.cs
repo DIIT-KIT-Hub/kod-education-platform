@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace ODC.Modules.Integrations.ApiKeys.Options;
 
 /// <summary>
-/// The rate limits of the integrations' own pages (section <c>RateLimits</c>).
+/// The rate limits of the integrations' own pages and of the MCP address (section <c>RateLimits</c>).
 /// </summary>
 public sealed class IntegrationRateLimitOptions
 {
@@ -13,4 +13,10 @@ public sealed class IntegrationRateLimitOptions
     /// </summary>
     [Range(1, 10_000)]
     public int IntegrationChanges { get; set; } = 60;
+
+    /// <summary>
+    /// Gets or sets how many requests a minute one API key sends to the MCP address.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int Mcp { get; set; } = 120;
 }

@@ -23,12 +23,15 @@ internal static class ApiKeySurface
         "DELETE /api/v1/documents/{id:guid}",
         "GET /api/v1/documents/{id:guid}/edit",
         "GET /api/v1/documents/{id:guid}/file",
+        "GET /api/v1/documents/{id:guid}/history",
+        "GET /api/v1/documents/{id:guid}/links",
         "GET /api/v1/documents/{id:guid}/signatures",
         "GET /api/v1/documents/{id:guid}/signatures/{signatureId:guid}/file",
         "GET /api/v1/documents/{id:guid}/annulled-signatures/{signatureId:guid}/file",
         "GET /api/v1/documents/{id:guid}/annulled-signatures/{signatureId:guid}/document",
         "PUT /api/v1/documents/{id:guid}/status",
         "POST /api/v1/documents/{id:guid}/restore",
+        "GET /api/v1/document-types",
         "GET /api/v1/saved-routes",
         "POST /api/v1/saved-routes",
         "PUT /api/v1/saved-routes/{id:guid}",
@@ -37,7 +40,10 @@ internal static class ApiKeySurface
         "GET /api/v1/organization-units/list",
         "GET /api/v1/organization-units/options",
         "GET /api/v1/organization-units/{id:guid}",
-        "GET /api/v1/organization-units/{id:guid}/staff");
+        "GET /api/v1/organization-units/{id:guid}/staff",
+        "GET /api/v1/mcp",
+        "POST /api/v1/mcp",
+        "DELETE /api/v1/mcp");
 
     /// <summary>
     /// Whether a key may call an endpoint.

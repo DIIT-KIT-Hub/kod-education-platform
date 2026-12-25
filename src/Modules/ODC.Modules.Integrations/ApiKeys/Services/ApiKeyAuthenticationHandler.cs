@@ -99,6 +99,12 @@ internal sealed partial class ApiKeyAuthenticationHandler(
             return true;
         }
 
+        if (Context.GetEndpoint()?.Metadata.GetMetadata<ApiKeyOnlyAttribute>() is { } only && !result.Principal.HasClaim(ApiKeyDefaults.ScopeClaim, only.Scope))
+        {
+            await ProblemAsync(StatusCodes.Status403Forbidden, NotAllowedCode, Texts.T("Цей ключ API створено без дозволу на читання через MCP. Створіть новий ключ із цим дозволом."));
+            return true;
+        }
+
         if (result.Principal.ApiKeyId is { } key && limits.CountRequest(key) is { } after)
         {
             await RefuseManyAsync(after);

@@ -1,0 +1,12 @@
+{
+  "Адреса MCP приймає лише запити POST.": "The MCP address accepts POST requests only.",
+  "Відповідь завелика. Звузьте запит: додайте фільтр або попросіть меншу сторінку.": "The answer is too large. Narrow the query: add a filter or ask for a smaller page.",
+  "Запит до MCP надіслала сторінка іншого сайту.": "The MCP request came from a page of another site.",
+  "Повідомлення MCP завелике.": "The MCP message is too large.",
+  "Повідомлення MCP має бути у форматі JSON.": "The MCP message must be JSON.",
+  "Цей інструмент недоступний: ключ API не має потрібного дозволу.": "This tool is not available: the API key lacks the permission it needs.",
+  "Цей ключ API створено без дозволу на читання через MCP. Створіть новий ключ із цим дозволом.": "This API key was created without the permission to read through MCP. Create a new key with it.",
+  "Ця версія протоколу MCP не підтримується. Підтримувані версії: {0}.": "This version of the MCP protocol is not supported. Supported versions: {0}.",
+  "Читання через MCP (для ШІ-асистентів)": "Reading through MCP (for AI assistants)",
+  "ШІ-асистент зможе читати документи в межах інших дозволів ключа, але нічого не змінить і не підпише. Прочитане потрапляє до постачальника асистента.": "An AI assistant can read documents within the key's other permissions, but changes and signs nothing. What it reads reaches the assistant's provider."
+}

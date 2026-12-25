@@ -1,4 +1,5 @@
 using System.Net;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -6,6 +7,8 @@ using ODC.Modules.Integrations.ApiKeys.Domain;
 using ODC.Modules.Integrations.ApiKeys.Endpoints;
 using ODC.Modules.Integrations.ApiKeys.Options;
 using ODC.Modules.Integrations.ApiKeys.Services;
+using ODC.Modules.Integrations.Mcp.Endpoints;
+using ODC.Modules.Integrations.Mcp.Services;
 using ODC.Modules.Integrations.Webhooks.Domain;
 using ODC.Modules.Integrations.Webhooks.Endpoints;
 using ODC.Modules.Integrations.Webhooks.Options;
@@ -18,8 +21,9 @@ using ODC.Platform.Security;
 namespace ODC.Modules.Integrations;
 
 /// <summary>
-/// The integrations with other systems: the personal API keys (their authentication scheme, their limits and their end) and
-/// the webhooks of an organization (the subscriptions, the queue of deliveries and its sender).
+/// The integrations with other systems: the personal API keys (their authentication scheme, their limits and their end), the
+/// webhooks of an organization (the subscriptions, the queue of deliveries and its sender) and the reading of documents by
+/// AI assistants (the Model Context Protocol over the same keys).
 /// </summary>
 public sealed class IntegrationsModule : IModule
 {
@@ -46,9 +50,18 @@ public sealed class IntegrationsModule : IModule
         {
             var limit = settings.Value.IntegrationChanges;
             options.AddPolicy(IntegrationRateLimitPolicies.Changes, context => PersonRateLimits.Within(context, IntegrationRateLimitPolicies.Changes, limit, TimeSpan.FromHours(1)));
+
+            // Per key, not per person: one assistant that runs wild leaves the owner's other programs their share.
+            var calls = settings.Value.Mcp;
+            options.AddPolicy(IntegrationRateLimitPolicies.Mcp, context => RateLimitPartition.GetFixedWindowLimiter(
+                $"{IntegrationRateLimitPolicies.Mcp}:{context.User.ApiKeyId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = RateLimitShare.Of(context, calls), Window = TimeSpan.FromMinutes(1) }));
         });
         AddApiKeys(services);
         AddWebhooks(services);
+        services.AddScoped<McpTools>();
+        services.AddScoped<McpActivity>();
+        services.AddScoped<McpServer>();
     }
 
     /// <inheritdoc />
@@ -56,6 +69,7 @@ public sealed class IntegrationsModule : IModule
     {
         endpoints.MapApiKeys();
         endpoints.MapWebhooks();
+        endpoints.MapMcp();
     }
 
     /// <summary>

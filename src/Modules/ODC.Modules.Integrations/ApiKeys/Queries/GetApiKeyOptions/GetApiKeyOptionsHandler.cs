@@ -20,7 +20,7 @@ internal sealed class GetApiKeyOptionsHandler(ICurrentUser currentUser, Organiza
     /// <inheritdoc />
     public Task<ApiKeyOptionsDto> HandleAsync(GetApiKeyOptionsQuery request, CancellationToken cancellationToken)
         => Task.FromResult(new ApiKeyOptionsDto(
-            [.. ApiKeyScopes.All.Where(currentUser.Has).Select(ApiKeyScopes.Describe)],
+            [.. ApiKeyScopes.All.Where(scope => ApiKeyScopes.IsHeld(scope, currentUser.Has)).Select(ApiKeyScopes.Describe)],
             options.Value.DefaultLifetimeDays,
             options.Value.LongestLifetimeDays,
             options.Value.MaxPerPerson,
