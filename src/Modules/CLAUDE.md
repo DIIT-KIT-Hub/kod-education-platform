@@ -72,14 +72,16 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   | `Documents/Search` | the texts of files, by their SHA-256, within `DocumentVisibility` |
   | `DocumentTypes`, `Packs`, `SavedRoutes` | what the organization prepares for its authors |
   | `Templates`, `Composition` | files the server makes: `AwaitsFile` until composed |
+  | `Letterheads` | what a text of the editor is printed on, by its type |
   | `Registration` | journals and indexes without gaps |
   | `Documents/Annulment` | an act the parties sign ends a completed document: `AnnulmentOutcome` on every path that ends a route |
   | `Appeals` | citizens' appeals: legal deadlines, `AppealReader`, the applicant erased |
   | `Resolutions`, `Acquaintance` | tasks after a document; who has read it |
   | `CaseFiles` | cases, retention, holds, destruction by three people, the check of the kept files |
+  | `CaseFiles/Preservation` | evidence records of closed cases (RFC 4998): `EvidenceFiles` says what they cover |
   | `Signing`, `Home` | the verifier, the relay, the trust list and the signing tool; the home page |
 
-- Other modules by their newer features: Identity `Auth/Sso` (sign-in through an organization's provider), Notifications `Push` and
+- Other modules by their newer features: Identity `Auth/Sso` (sign-in through an organization's provider) and `Auth/Ldap` (with a directory's password), Notifications `Push` and
   `Telegram` (channels that quote nothing), Integrations `Mcp` (reads through `IDocumentReader` only) and
   `Scim` (writes accounts through `IAccountProvisioning` of People only; its token opens `/api/v1/scim/v2` alone), Organizations the page of
   the backups.
