@@ -669,4 +669,4 @@ MaxScanSize 400M
 
 Засів не змінює ролей, що вже є. Щоб відкрити нові можливості, надайте дозволи ролям у матриці: `counterparties.manage`,
 `documents.acquaint`, `documents.import`, `documents.register`, `documents.journals`, `documents.casefiles`, `documents.destroy`, `documents.resolve`,
-`documents.control`, `documents.seal` (його не має жодна типова роль, крім системного адміністратора).
+`documents.control`, `appeals.manage`, `appeals.view`, `documents.seal` (його не має жодна типова роль, крім системного адміністратора).

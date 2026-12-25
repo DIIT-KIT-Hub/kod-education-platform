@@ -73,6 +73,8 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   | `DocumentTypes`, `Packs`, `SavedRoutes` | what the organization prepares for its authors |
   | `Templates`, `Composition` | files the server makes: `AwaitsFile` until composed |
   | `Registration` | journals and indexes without gaps |
+  | `Documents/Annulment` | an act the parties sign ends a completed document: `AnnulmentOutcome` on every path that ends a route |
+  | `Appeals` | citizens' appeals: legal deadlines, `AppealReader`, the applicant erased |
   | `Resolutions`, `Acquaintance` | tasks after a document; who has read it |
   | `CaseFiles` | cases, retention, holds, destruction by three people, the check of the kept files |
   | `Signing`, `Home` | the verifier, the relay, the trust list and the signing tool; the home page |
@@ -87,7 +89,7 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
 
 Holds what other modules may use, and nothing else:
 
-- interfaces of facts (`IDocumentFacts`, `IRouteFacts`, `IAcquaintanceFacts`, `IResolutionFacts`, `IContractFacts`, `ICommunicationFacts`, `INewsFacts`, `ITicketFacts`, `IOrganizationContent` — implemented by
+- interfaces of facts (`IDocumentFacts`, `IRouteFacts`, `IAcquaintanceFacts`, `IResolutionFacts`, `IContractFacts`, `IAppealFacts`, `ICommunicationFacts`, `INewsFacts`, `ITicketFacts`, `IOrganizationContent` — implemented by
   the modules whose content an organization's card counts), implemented inside a module and registered by its `IModule`;
 - the records they answer (`DocumentSigningFactsDto`, `ChatMessageFactsDto`, `NewsReplyFactsDto`, `TicketFactsDto`,
   `ContentCountDto`, `NewsListItemDto`, …), the enums several modules share (`TicketStatus`,

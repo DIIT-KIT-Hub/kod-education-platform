@@ -356,7 +356,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **The other grounds of `DocumentVisibility`**, none of them a guest's: `SubstituteSteps` (what waits for the absent person one
   stands in for), `AcquaintedEntries` (the document of an open round, or of one the person confirmed, with its annexes),
   `ResolutionPartsOf` (the sent version of a document a resolution in force names them on), `KeptContracts` (a completed contract
-  the person is responsible for, with its annexes). A list, a search or an export starts from the documents this class
+  the person is responsible for, with its annexes), `AppealFilesOf` (the received documents of a citizen's appeal, for its executor
+  until the applicant is erased, and for a substitute while it is open). A list, a search or an export starts from the documents this class
   gives; a new ground belongs here and nowhere else.
 - **A permission counts where a position grants it** (audit finding TEN-07): nested organizations share a database and a
   request's permissions are the union over its positions, so what reaches beyond one's own objects asks
@@ -723,7 +724,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
     "Security invariants": annexes are rows of `documents`; absences, groups and addressed steps (`member_absences`,
     `signer_groups`, `document_route_addresses`), invited signers (`document_invited_signers`, `external_invitations`,
     `external_proofs`), counterparties, contract terms, texts for the search (`document_texts`), templates, installed packs,
-    journals and registrations, imports, resolutions, acquaintance rounds, cases with holds, acts and what they destroyed.
+    journals and registrations, imports, resolutions, acquaintance rounds, citizens' appeals with their topics and the non-working
+    days, cases with holds, acts and what they destroyed.
 - `Member` (table `members`) is the organization's copy of an account's profile (name, e-mail, phone, photo, active,
   awaiting activation, last sign-in). Authors, signers, chat members and notification actors point at members, so the
   organization's queries never join the master database. `MemberSync` (an interceptor of the master context) copies
@@ -1539,8 +1541,8 @@ when it was never activated, else the notice of the reset with its button; its w
   whoever a document stopped waiting for (signed by others, declined, withdrawn: `DocumentNotifications` after every
   `DocumentSigningProgressed`), and `ItemDeleted` (an integration event raised before the save that deletes a document, an
   article or a chat) deletes every notification about it (`DeletedItems`; of an article, which comes from the master's outbox, in
-  every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`), while `ContentDeleted` (a deleted message or comment: `Notification.SourceId`) and `ItemWithheld` (a signer taken off a route) erase only the text a notification quotes (audit OBJ-07); an edited message or comment (`ChatMessageEdited`, `NewsCommentEdited`: identifiers only) is quoted as it is now (`INotifier.RequoteAsync`; review R4-C03); `OnceSince` tells a participant once per submission. A participant is told by their role (`DocumentToSign`, `DocumentToApprove`, `DocumentToAcknowledge`, `DocumentForInformation`), the comments of one document are collected in one notification that never quotes them (`DocumentCommentNotifications`). Seals, contracts, rounds, resolutions and steps taken over or left unfilled have kinds of their own too
-  (`DocumentToSeal`, `Contract*`, `DocumentToAcquaint`, `AcquaintanceOverdue`, `Resolution*`, `DocumentTaskDone`, `DocumentStepUnfilled`). Deadlines have kinds of their own (`DocumentDeadlineNotifications`: `DocumentDeadlineSoon`, `DocumentOverdue`, `DocumentDeadlineMoved`, `DocumentOverdueForAuthor`; `Code` is the Kyiv day of the deadline), at most one a day, settled once the person acted or the deadline moved. Titles are
+  every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`), while `ContentDeleted` (a deleted message or comment: `Notification.SourceId`) and `ItemWithheld` (a signer taken off a route) erase only the text a notification quotes (audit OBJ-07); an edited message or comment (`ChatMessageEdited`, `NewsCommentEdited`: identifiers only) is quoted as it is now (`INotifier.RequoteAsync`; review R4-C03); `OnceSince` tells a participant once per submission. A participant is told by their role (`DocumentToSign`, `DocumentToApprove`, `DocumentToAcknowledge`, `DocumentForInformation`), the comments of one document are collected in one notification that never quotes them (`DocumentCommentNotifications`). Seals, contracts, rounds, resolutions, appeals, an annulment and steps taken over or left unfilled have kinds of their own too
+  (`DocumentToSeal`, `Contract*`, `DocumentToAcquaint`, `AcquaintanceOverdue`, `Resolution*`, `Appeal*`, `DocumentAnnulled`, `DocumentTaskDone`, `DocumentStepUnfilled`). Deadlines have kinds of their own (`DocumentDeadlineNotifications`: `DocumentDeadlineSoon`, `DocumentOverdue`, `DocumentDeadlineMoved`, `DocumentOverdueForAuthor`; `Code` is the Kyiv day of the deadline), at most one a day, settled once the person acted or the deadline moved. Titles are
   built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket
   state). Live: `LiveNotificationEvents` → `NotificationReceived(dto, unreadCount)` / `NotificationsChanged(unreadCount)`
   to the user; `NotificationSync` (shell) updates the badge, invalidates `["tickets"]`/`["documents"]` and toasts (not
@@ -1601,7 +1603,7 @@ when it was never activated, else the notice of the reset with its button; its w
   `DocumentSigningProgressed` and only queues rows (`webhook_deliveries`), naming the public events by the step the event
   carries (`DocumentProgressStep`: a signature, a seal, an approval and an acknowledgement are four events, and the last one of a
   route also tells `document.completed`, for an approved route too: `DocumentEvents`; a step handed over tells only that);
-  `document.registered` and `document.acquaintance-completed` (`AcquaintanceWebhooks`) come from events of their own; `WebhookDeliveryService` and `WebhookSender`
+  `document.registered` `document.annulled` and `document.acquaintance-completed` (`AcquaintanceWebhooks`) come from events of their own; `WebhookDeliveryService` and `WebhookSender`
   send them: at least once, 10 attempts with pauses from a minute to 6 hours, a 10 s deadline, 410 or
   `Integrations:Webhooks:DisableAfterFailures` (50) failures in a row switch the webhook off
   (`integrations.webhook-disabled`). A webhook belongs to the organization and outlives whoever made it. The body holds
@@ -2032,7 +2034,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   act in any order, the next opens once everybody the stage waits for has acted. A participant signs (`Sign`), approves
   (`Approve`), acknowledges (`Acknowledge`) or is told (`Inform`, never waited for: `Informed` as their stage opens). At
   most 50 people, nobody twice; a role left out is refused, never taken for a signer. **Only a participant who acts with a key (`RouteRules.ActsWithKey`: `Sign`, `Seal`)** takes
-  the signing turn: a signer needs `documents.sign` and a taxpayer number, a keeper of the seal `documents.seal`; the others need `documents.view`
+  the signing turn: a signer needs `documents.sign` and a taxpayer number, a keeper of the seal `documents.seal`
+  (a member is accepted as a signer only while they hold `documents.sign` here: `DocumentService.GetPossibleSignersAsync`; a route
+  waiting for someone who may not sign would never end); the others need `documents.view`
   (`DocumentService.PermissionOf`). Ask `Document.IsAwaiting(userId, role)` with the role, or an approver would be let to
   the signing turn. A route ends `Signed` when it has a signer or a seal, else `Approved` (a status that promises no signature); a
   document is sent only when somebody is waited for. Sent again, it keeps the signatures of an unchanged file and asks
@@ -2064,7 +2068,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
     and the suggestions (`GET /documents/tags`) come only from documents the person sees, none for a guest.
   - Type, fields and tags are a part of `SentVersion`: the card, the register with its filters and the export show whoever
     takes part what they were sent while the author corrects the document.
-  - **Links** (`Documents/Links`, `DocumentLinkKind`: related, replaces, annex to, answer to, supplement to, act to; at most 50 per document; 409
+  - **Links** (`Documents/Links`, `DocumentLinkKind`: related, replaces, annex to, answer to, supplement to, act to, and `Annuls`, which only the cabinet makes; at most 50 per document; 409
     `document_link_exists`; audited as `documents.linked`, `documents.unlinked`):
     they give no access and tell nothing — a linked document the reader does not see is neither listed nor counted. Only the
     author adds or removes one, from the document that made it, while that document may be edited, and only to a document
@@ -2124,6 +2128,34 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   verdicts of their own (`ImportVerdict`), stored `Signed` without a route, never sent, signed, changed or deleted, only archived;
   the received file stays byte for byte and enters a database once (409 `document_already_imported`). **Never show such a signature
   as one the cabinet accepted.** Limits: `Documents:Import:*` (500 files a day, 120 MB a request), 20 files, 100 signatures each.
+- **Conditional stages** (`StageConditions`, `RouteConditions`; `conditional_stages`, jsonb): a stage of a shared route has at most
+  3 conditions, all of which must hold: `$unit` (it or any above it), `$type`, `$amount` (a contract's, in UAH) or a number, choice or
+  flag of the route's own type. **Judged once, by the server, at every sending**; the step tables hold only the resolved route, the
+  document keeps the skipped stages with the reason, and a corrected document gets the whole route again. An empty value or a
+  field the type lacks refuses the sending; **an amount that is not known, or is in another currency, keeps the stage**. A document
+  has only conditions of a shared route or those it already has (400 `route_condition_unknown`). A route left with nobody to wait for is
+  refused, an invited person never stands on such a stage, and a guest is told of neither conditions nor skips.
+- **Annulment by agreement** (`Documents/Annulment`, `DocumentStatus.Annulled`): a completed document is neither changed nor
+  deleted. Its author or manager (`documents.create`, never a guest) gives a reason, and the cabinet sends an **act**, a text file
+  and a document of its own, to the parties: everybody who signed as `Sign`, invited people too, or everybody who approved a
+  document of status `Approved`; keepers of the seal are no parties. The save of the last signature annuls the original with its
+  annexes; a refusal or withdrawal leaves it in force. **Whatever may end a route calls `AnnulmentOutcome.SettleAsync` before its
+  save** (signatures and approvals through `RegistrationCompletion`). An imported document, an act, an annex alone, an archived
+  document and one whose case is in a destruction act are refused; 409 `annulment_in_progress`,
+  `annulment_parties_unavailable`, `annulment_limit` (`Documents:Annulment:AttemptsPerDocument`, 5). The reason is masked in the audit
+  trail (`documents.annulment-started`, `-declined`, `documents.annulled`); the public page tells only `annulledAt`. Both pointers
+  between act and original are foreign keys with `SET NULL`: a destruction deletes rows in the database, never tracked entities.
+- **Citizens' appeals** (`Appeals`; not the requests to the support, `Tickets`; `appeals.manage`, `appeals.view`): appeals and requests for
+  public information with legal deadlines, all in `AppealDeadlines` (a month from registration, 15 days, 45 at most; 5 working
+  days, 48 hours, 20 working days at most), which the organization checks against the law in force. A deadline only reminds.
+  `AppealReader` decides who reads what: `appeals.view` shows the applicant only of appeals its unit answers, the executor and an absent
+  one's substitute read theirs whole, a guest and an API key nothing; **names travel only in bodies, and no notification names the
+  applicant**. The answer is a document of the organization (`AnswersOfAppeals` settles the appeal once it is signed); scans enter as
+  incoming documents (20 at most). Four journals of their own (`IsForAppeals`, hidden from every other query of the
+  journals by a query filter). A change carries `revision` (409 `concurrency`). The applicant is
+  erased by hand (step-up) or by `AppealRetentionService` `Documents:Appeals:RetentionYears` (5) after closing: the subject and the
+  linked documents stay. Codes `appeal_executor`, `appeal_topic_taken`, `appeal_topic_in_use`, `appeal_topic_limit`,
+  `non_working_day_taken`; audited as `appeals.*`.
 - **Registration** (`Registration`; `documents.register`, `documents.journals`): a journal gives an index and a day to documents of one
   `DocumentFlow`; its counter moves in the transaction, so no gaps. **`RegistrationNumber` may be null**: of a type numbered at
   registration (`numberedAt: OnRegistration`) the route's end registers it, and a journal that cannot never blocks the signature.
@@ -2180,7 +2212,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   the audit trail (`documents.verification-code-created`, `documents.verification-code-revoked`).
   `GET /api/v1/verification/{code}` is anonymous, writes nothing and answers `VerifiedDocumentDto` **and nothing else** — the
   organization's name, the number, the day, the state, the file's size and SHA-256, the built-in type's name (null for an
-  organization's own type: its vocabulary is not told to strangers), the signatures' names, roles, times, certificates' issuer
+  organization's own type: its vocabulary is not told to strangers), since when it is annulled, the signatures' names, roles, times, certificates' issuer
   and serial number, levels, and the number of annulled ones; of each annex the number, size, SHA-256, count of signatures and the
   address of its own page (never its title), of an annex the main document's number, and of an imported document what the
   server found in its signatures; `DocumentVerificationTests` pins the fields, a new one is a
@@ -2219,7 +2251,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   and saving or listing a route copies and admits nobody (`ExternalParticipants.DescribeEligibleAsync`); only a
   document's route does. Who may take part, and in which role, is one rule for both
   (`DocumentService.GetPossibleParticipantsAsync`, `CheckParticipantsAsync`): the list marks the others (`CanTakePart`), a save
-  refuses them. Unlike a draft, a saved route always asks somebody for something.
+  refuses them. Unlike a draft, a saved route always asks somebody for something. Only a shared route's stages may carry conditions
+  ("Conditional stages" below), and `ForTypeId` names the type it is written for (no foreign key).
 - **Signing turn** (`Document.BeginSigning`, `SignatureChain.TurnDuration` = 10 min): the browser takes it when the signing
   window opens (`POST /api/v1/documents/{id}/signing-session`, 409 code `signing_turn` while someone else holds it — the
   window polls every 5 s), renews it right before signing, and gives it up on close (`DELETE`). `Document` also has an

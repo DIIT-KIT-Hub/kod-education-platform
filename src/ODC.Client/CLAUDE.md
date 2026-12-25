@@ -483,7 +483,8 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
 
 - **Features**: `documents` (cards, routes, types, templates, journals, resolutions, acquaintance, import, seals), `casefiles`
   (`/case-files`, the acts of destruction, `/case-files/long-term`), `contracts` (`/contracts`), `counterparties`
-  (`/counterparties`), `external` (the public pages `/sign` and `/about-emails`, without a guard). What two of them need is shared:
+  (`/counterparties`), `appeals` (`/appeals`, its report, `/admin/appeal-topics`, `/admin/non-working-days`; the
+  requests to the support stay `tickets`), `external` (the public pages `/sign` and `/about-emails`, without a guard). What two of them need is shared:
   `shared/contracts` (the card and the form of the terms), `shared/absences`, `shared/preview` (a file on the screen), `shared/push`,
   `shared/lib/edrpou.ts`. `documents` never imports `casefiles`: both use the query key `["case-files"]`.
 - The keys of what belongs to a document begin with `"documents"`, so `refreshDocuments` and the notifications read it again.
@@ -492,6 +493,8 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
 - **Several documents**: the annexes that wait for the person join the same window (50 at most, annexes included); a document is
   never split from its annexes, and the register offers no seal on several documents at once. `SigningWizard` has a variant `seal`;
   a session of the other kind stops before a key is read.
+- **Conditional stages**: `lib/stageConditions.ts` previews the server's decision in the form and asks before a sending that skips a
+  stage; the server alone decides, and what the page does not know is shown as depending on the document's data.
 - `DocumentTextEditor` has exactly the formats the server's sanitizer and PDF writer know: a new one goes into all three.
 - A snippet of the search is plain text with U+E000 and U+E001 around the hits: `TextSnippet` makes the marks, never HTML.
 - The button of an acquaintance opens once the file was seen in this tab (`lib/openedFiles.ts`): a guide, not evidence.

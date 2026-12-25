@@ -73,6 +73,8 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   confirmations, the sheet);
 - cases (`CaseFiles/`: the nomenclature, retention, filing, acts, the destruction, archives, the check of kept files), contracts
   (`Contracts/`) and counterparties (`Counterparties/`);
+- stages that depend on the document (`Documents/StageConditionsTests`, `ConditionalStageTests`), the annulment by agreement
+  (`Documents/AnnulmentTests`) and citizens' appeals (`Appeals/`: access, deadlines, reminders, the report, the work);
 - files the server makes (`Templates/`, `Composition/`: the PDF of a written text, the converter as a process) and the packs
   (`Packs/`);
 - uploads refused for malware (`DocumentMalwareTests`);
