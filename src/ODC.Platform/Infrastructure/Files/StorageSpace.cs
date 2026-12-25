@@ -11,13 +11,14 @@ namespace ODC.Platform.Infrastructure.Files;
 /// </summary>
 /// <param name="options">The storage options.</param>
 /// <param name="environment">The host environment (the root of relative storage paths).</param>
-internal sealed class StorageSpace(IOptions<StorageOptions> options, IHostEnvironment environment) : IStorageSpace
+/// <param name="stores">Where the files are (null: the private folder): a bucket has no disk to measure, so it always has room.</param>
+internal sealed class StorageSpace(IOptions<StorageOptions> options, IHostEnvironment environment, BlobStores? stores = null) : IStorageSpace
 {
     /// <inheritdoc />
     public bool HasRoomFor(long size)
     {
         var reserve = options.Value.AttachmentReserveMegabytes * 1024L * 1024;
-        return reserve == 0 || MeasureFree() is not { } free || free - size >= reserve;
+        return reserve == 0 || stores?.IsFolder == false || MeasureFree() is not { } free || free - size >= reserve;
     }
 
     /// <summary>

@@ -27,13 +27,16 @@ namespace ODC.Platform.Infrastructure.Files;
 /// <param name="organizations">The settings of organizations (the folder of the audit archives).</param>
 /// <param name="environment">The host environment.</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="stores">Where the files are (null: the private folder); in an object storage they are moved one by one, and
+/// what a cut left under the former names is moved by the next run.</param>
 public sealed class PlatformKeyLoss(
     IServiceScopeFactory scopes,
     FileKeys keys,
     IOptions<StorageOptions> storage,
     IOptions<OrganizationOptions> organizations,
     IHostEnvironment environment,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    BlobStores? stores = null)
 {
     /// <summary>
     /// What shows the lost key existed (<see cref="PlatformKeyMissingException.Traces"/>).
@@ -85,6 +88,13 @@ public sealed class PlatformKeyLoss(
         {
             filesAside = Path.Combine(root, "platform-lost-" + moment);
             DurableMoves.MoveFolder(platformFolder, filesAside);
+        }
+
+        if (stores?.Objects is { } objects && await objects.HoldsAsync(BlobNames.Platform, cancellationToken))
+        {
+            var lost = $"platform-lost-{moment}/";
+            await objects.MoveAllAsync(BlobNames.Platform, lost, cancellationToken);
+            filesAside = objects.AddressOf(lost);
         }
 
         var archivesFolder = AuditArchives.FolderOf(organizations.Value, environment);

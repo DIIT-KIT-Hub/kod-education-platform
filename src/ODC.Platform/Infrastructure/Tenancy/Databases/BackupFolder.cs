@@ -97,6 +97,38 @@ internal static class BackupFolder
     }
 
     /// <summary>
+    /// Packs the files of an owner out of an object storage, as <see cref="PackAsync"/> packs a folder: the same names and
+    /// bytes, so either store restores the backup of the other. Each object is brought whole into a file beside the archive
+    /// before its entry begins, so one deleted meanwhile leaves no half of an entry.
+    /// </summary>
+    /// <param name="objects">The object storage.</param>
+    /// <param name="prefix">What the names of the owner's files begin with.</param>
+    /// <param name="target">The archive (new).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public static async Task PackObjectsAsync(S3BlobStore objects, string prefix, string target, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(objects);
+        await using var zip = new FileStream(target, FileMode.CreateNew);
+        await using var part = new FileStream(target + BlobNames.TemporarySuffix, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+        using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            await foreach (var file in objects.ListAsync(prefix, cancellationToken))
+            {
+                if (BlobNames.IsTemporary(file.Name) || !await objects.DownloadAsync(file.Name, part, cancellationToken))
+                {
+                    continue;
+                }
+
+                await using var entry = await archive.CreateEntry(file.Name[prefix.Length..], CompressionLevel.NoCompression).OpenAsync(cancellationToken);
+                await part.CopyToAsync(entry, cancellationToken);
+            }
+        }
+
+        zip.Flush(flushToDisk: true);
+    }
+
+    /// <summary>
     /// Describes a written file for the manifest, read back from the disk.
     /// </summary>
     /// <param name="folder">The backup folder.</param>
