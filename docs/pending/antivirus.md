@@ -17,7 +17,7 @@ Notes for merging into `CLAUDE.md`, `docs/CONFIGURATION.md`, `docs/DEPLOYMENT.md
 
 | Path | Kind in the audit | Trail |
 | --- | --- | --- |
-| a new document; a new file of a document | `document` | organization |
+| a new document or annex; a new file of either | `document` | organization |
 | a signature of a document (one or several documents) | `signature` | organization |
 | a file kept by the signing tool: the signature and every signed file, also when the originals are not kept | `signed-file` | organization |
 | the signed statement of a taxpayer number (kept as evidence) | `tax-number-signature` | platform |
