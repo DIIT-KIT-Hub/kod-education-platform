@@ -54,6 +54,7 @@ function makeProtocol(overrides: Partial<Schemas["DocumentVerificationDto"]> = {
         preparedAt: "2026-11-05T08:00:00Z",
         annexes: [],
         mainDocumentNumber: null,
+        importedSignatures: null,
         ...overrides,
     };
 }

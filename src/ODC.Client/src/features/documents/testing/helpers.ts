@@ -198,6 +198,7 @@ export function makeAwaitingRow(id: string, changes: Partial<Schemas["DocumentLi
         annexCount: 0,
         packageId: null,
         snippet: null,
+        origin: "Created",
         ...changes,
     };
 }

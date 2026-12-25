@@ -220,6 +220,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         annexCount: 0,
         mainDocument: null,
         actingFor: null,
+        origin: "Created",
         ...overrides,
     };
 }
@@ -1480,5 +1481,52 @@ describe("DocumentPage", () => {
             expect(screen.getByRole("link", { name: "Підписати разом із документом" })).toHaveAttribute("href", "/documents/doc-0");
             expect(screen.queryByRole("button", { name: "Підписати" })).not.toBeInTheDocument();
         });
+    });
+
+    it("shows an imported document with the verdicts on its signatures and without a route", async () => {
+        mockDocument(makeDocument({ status: "Signed", origin: "Imported" }));
+        mockApi("get", "/api/v1/documents/{id}/import", {
+            importedBy: makeUserRef({ id: "user-1", fullName: "Шевченко Тарас Григорович" }),
+            importedAt: "2026-11-05T08:00:00Z",
+            checkedAt: "2026-11-05T08:00:00Z",
+            documentDate: "2025-03-01",
+            fileName: "contract.asice",
+            fileSize: 4096,
+            fileSha256: "ef".repeat(32),
+            format: "AsicE",
+            canRecheck: true,
+            signatures: [
+                {
+                    signerName: "КОВАЛЕНКО МАРІЯ АНДРІЇВНА",
+                    organization: null,
+                    taxId: "******5555",
+                    issuer: "КНЕДП ДПС",
+                    serialNumber: "58E2D9E7F900DD6E",
+                    validFrom: "2024-01-01T00:00:00Z",
+                    validTo: "2025-01-01T00:00:00Z",
+                    isSeal: false,
+                    level: "B-B",
+                    signedAt: null,
+                    timeSource: "None",
+                    verdict: "Indeterminate",
+                    reason: "NotInForce",
+                },
+            ],
+        });
+        const checks = mockApi("post", "/api/v1/documents/{id}/import/checks", 204);
+        const { user } = renderDocument();
+        await loaded();
+
+        expect(screen.getByText("Імпортований документ")).toBeInTheDocument();
+        expect(await screen.findByText("Підтверджено не все")).toBeInTheDocument();
+        expect(screen.getByText(/ніщо не доводить, що підпис зроблено, поки він діяв/)).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Завантажити з підписами" })).toHaveAttribute("href", "/api/v1/documents/doc-1/import/file");
+        // The word of a signature the cabinet itself accepted.
+        expect(screen.queryByText("Перевірено")).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Перевірити знову" }));
+
+        expect(await screen.findByText("Підписи перевірено знову")).toBeInTheDocument();
+        expect(checks).toHaveLength(1);
     });
 });

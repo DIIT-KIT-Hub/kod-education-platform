@@ -33,6 +33,7 @@ function makeItem(overrides: Partial<Schemas["DocumentListItemDto"]> = {}): Sche
         annexCount: 0,
         packageId: null,
         snippet: null,
+        origin: "Created",
         ...overrides,
     };
 }
@@ -686,5 +687,18 @@ describe("DocumentsPage", () => {
         await user.click(screen.getByRole("button", { name: "Показувати додатки окремо" }));
         await waitFor(() => expect(calls.at(-1)?.query.get("ShowAnnexes")).toBe("true"));
         expect(screen.getByRole("button", { name: "Показувати додатки окремо" })).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("marks an imported document and offers the import only with its permission", async () => {
+        mockList([makeItem({ origin: "Imported", status: "Signed" })]);
+        const { unmount } = renderList();
+
+        expect(await screen.findByText("Імпортовано")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Імпорт" })).toHaveAttribute("href", "/documents/import");
+        unmount();
+
+        renderList({ user: makeUser({ permissions: ["documents.view", "documents.create"] }) });
+        await screen.findByRole("link", { name: "Новий документ" });
+        expect(screen.queryByRole("link", { name: "Імпорт" })).not.toBeInTheDocument();
     });
 });

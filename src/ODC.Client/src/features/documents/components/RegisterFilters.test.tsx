@@ -170,4 +170,14 @@ describe("RegisterFilters", () => {
         expect(screen.queryByRole("combobox", { name: "Підрозділ" })).not.toBeInTheDocument();
         expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     });
+
+    it("filters by where a document came from", async () => {
+        const { user, onFilter } = renderFilters();
+        await user.click(screen.getByRole("button", { name: "Більше фільтрів" }));
+
+        await user.click(screen.getByRole("combobox", { name: "Походження" }));
+        await user.click(await screen.findByRole("option", { name: "Імпортовані" }));
+
+        expect(onFilter).toHaveBeenCalledWith("origin", "Imported");
+    });
 });
