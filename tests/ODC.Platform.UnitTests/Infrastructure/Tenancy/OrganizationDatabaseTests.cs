@@ -285,6 +285,22 @@ public sealed class OrganizationDatabaseTests
         // The pools of every server and of one operator command, and two more (review R5-V09).
         Assert.Equal((10 * 2) + 2, new OrganizationDatabases("Host=db;Database=odc", secrets, Options.Create(new OrganizationOptions())).AppConnectionLimit);
         Assert.Equal((20 * 4) + 2, new OrganizationDatabases("Host=db;Database=odc", secrets, Options.Create(new OrganizationOptions { MaxPoolSize = 20, Servers = 3 })).AppConnectionLimit);
+
+        // A worker opens the databases like a server: every process counts, not only those that answer requests.
+        Assert.Equal((20 * 5) + 2, new OrganizationDatabases("Host=db;Database=odc", secrets, Options.Create(new OrganizationOptions { MaxPoolSize = 20, Servers = 3, Processes = 4 })).AppConnectionLimit);
+    }
+
+    [Theory]
+    [InlineData(1, null, false, false)]
+    [InlineData(2, null, false, true)]
+    [InlineData(1, 2, false, true)]
+    [InlineData(1, 2, true, false)]
+    public void The_backups_of_several_processes_need_shared_storage(int servers, int? processes, bool shared, bool warned)
+    {
+        var options = new OrganizationOptions { Servers = servers, Processes = processes, BackupRootShared = shared };
+
+        Assert.Equal(processes ?? servers, options.ProcessCount());
+        Assert.Equal(warned, options.IsBackupRootUnshared());
     }
 
     [Fact]

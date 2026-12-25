@@ -645,6 +645,10 @@ public sealed class SettingsValidationTests
         // command and one start.
         Assert.Equal(7, DatabaseOptions.WorkConnectionsPerServer);
         Assert.Equal((2 * (82 + 7)) + 12 + 13, pools.ConnectionsOfAllServers(5, organizations, logsOnThisServer: true));
+
+        // A worker beside the two servers has the pools of a server.
+        organizations.Processes = 3;
+        Assert.Equal((3 * (82 + 7)) + 12 + 13, pools.ConnectionsOfAllServers(5, organizations, logsOnThisServer: true));
     }
 
     [Theory]
