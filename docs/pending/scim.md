@@ -7,7 +7,7 @@ are kept by module People through `IAccountProvisioning` (`PublicApi/AccountProv
 
 ## The connection
 
-- Made on `/integrations` («Синхронізація користувачів») by a holder of `users.manage`, with the step-up, for one
+- Made on `/integrations` (the tab «Облікові записи (SCIM)») by a holder of `users.manage`, with the step-up, for one
   organization; it names a **unit** the maker administers and a **role** they may hand out. A role with a platform-wide
   permission, `users.manage`, `users.import` or `users.security`, and the administrator's role, are refused
   (`provisioning_target`), also when the role grows later: the connection then changes nobody.
@@ -59,7 +59,7 @@ Base address: `{Email:SiteUrl}/o/{CODE}/api/v1/scim/v2` (without `/o/{CODE}` the
 
 ## Entra ID
 
-1. In the cabinet: Інтеграції → Синхронізація користувачів → create; copy the address and the token.
+1. In the cabinet: Інтеграції → Облікові записи (SCIM) → Створити з'єднання; copy the address and the token.
 2. Entra admin center → Enterprise applications → New application → Create your own → *Integrate any other application*.
 3. Provisioning → Automatic. Tenant URL: the address; Secret Token: the token. Test Connection.
 4. Mappings: switch off *Provision Microsoft Entra ID Groups*. For users keep:
@@ -120,8 +120,9 @@ changes nothing writes nothing.
 
 ## For the threat model
 
-- A stolen token can create people with the connection's role, rename and block the people of that connection; it cannot read
-  documents, sign in as anybody or reach an administrator. Changing an address does not give the account: the password and the
-  authenticator stay, and an activation needs the mailbox. **An account not activated yet is the exception**: whoever holds the
-  token may point it at a mailbox of theirs and activate it with the connection's role. Choose the narrowest role.
+- **A stolen token gives an account with the connection's role**: whoever holds it creates a person at a mailbox of theirs (or points
+  a not yet activated account at it) and activates it as the owner would. Choose the narrowest role, a short life, and watch
+  `integrations.scim-user-created`. It also renames and blocks the people of that connection.
+- It reads no documents by itself and reaches no administrator and nobody else's account. A changed address gives no activated
+  account away: the password and the authenticator stay.
 - The attacker may learn that an address is used in the cabinet, within the daily limit, as an administrator may.
