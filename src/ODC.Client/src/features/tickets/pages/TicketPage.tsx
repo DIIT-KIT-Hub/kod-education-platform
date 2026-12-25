@@ -40,7 +40,7 @@ function useTicketChange(): (change: () => Promise<unknown>) => Promise<void> {
             await change();
             await queryClient.invalidateQueries({ queryKey: ticketKeys.all });
         } catch (error) {
-            toast(describeError(error, t`Не вдалося змінити звернення.`), { tone: "error" });
+            toast(describeError(error, t`Не вдалося змінити звернення. Спробуйте ще раз.`), { tone: "error" });
         }
     };
 }
@@ -133,7 +133,7 @@ export function TicketPage() {
                         />
                     ) : (
                         <Alert tone="outline" icon={Lock}>
-                            {t`Звернення закрито: відповісти на нього не можна. Якщо питання лишилося, створіть нове звернення.`}
+                            {t`Звернення закрито: відповісти на нього не можна. Якщо питання залишилося, створіть нове звернення.`}
                         </Alert>
                     )}
                 </div>
@@ -295,7 +295,7 @@ function CloseCard({ ticketId }: { readonly ticketId: string }) {
         if (
             !(await confirm({
                 title: t`Закрити звернення?`,
-                text: t`Після закриття в ньому не можна буде писати.`,
+                text: t`Після закриття писати у зверненні не можна буде нікому.`,
                 confirmText: t`Закрити`,
             }))
         ) {
@@ -307,7 +307,7 @@ function CloseCard({ ticketId }: { readonly ticketId: string }) {
             await queryClient.invalidateQueries({ queryKey: ticketKeys.all });
             toast(t`Звернення закрито`);
         } catch (error) {
-            toast(describeError(error, t`Не вдалося змінити звернення.`), { tone: "error" });
+            toast(describeError(error, t`Не вдалося змінити звернення. Спробуйте ще раз.`), { tone: "error" });
         }
     }
 

@@ -141,7 +141,7 @@ export function ReplyBox({ ticketId, placeholder }: ReplyBoxProps) {
             setFiles([]);
             await queryClient.invalidateQueries({ queryKey: ticketKeys.all });
         } catch (error) {
-            toast(describeError(error, t`Не вдалося надіслати повідомлення.`), { tone: "error" });
+            toast(describeError(error, t`Не вдалося надіслати повідомлення. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setSending(false);
         }

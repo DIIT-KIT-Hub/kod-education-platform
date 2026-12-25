@@ -96,7 +96,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
             danger: true,
         });
         if (confirmed) {
-            await run(() => chatApi.removeMember(chat.id, person.id), t`Не вдалося вилучити людину з чату.`);
+            await run(() => chatApi.removeMember(chat.id, person.id), t`Не вдалося вилучити людину з чату. Спробуйте ще раз.`);
         }
     }
 
@@ -121,7 +121,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
             onClose();
             void navigate("/chats", { replace: true });
         } catch (failure) {
-            toast(describeError(failure, t`Не вдалося вийти з чату.`), { tone: "error" });
+            toast(describeError(failure, t`Не вдалося вийти з чату. Спробуйте ще раз.`), { tone: "error" });
         }
     }
 
@@ -142,12 +142,12 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
     async function deleteDirect(): Promise<void> {
         const forBoth = await confirmWithOption({
             title: t`Видалити чат?`,
-            text: t`Історія зникне у Вас, а чат повернеться до списку з новим повідомленням.`,
+            text: t`Історія зникне лише у Вас. Чат повернеться до списку, щойно надійде нове повідомлення.`,
             confirmText: t`Видалити`,
             danger: true,
             option: {
                 label: t`Видалити також у співрозмовника: ${peer?.user.fullName ?? ""}`,
-                hint: t`Чат з усіма повідомленнями й файлами буде видалено в обох.`,
+                hint: t`Чат з усіма повідомленнями й файлами буде видалено в обох співрозмовників. Цю дію не можна скасувати.`,
             },
         });
         if (forBoth === null) {
@@ -158,7 +158,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
             await (forBoth ? chatApi.deleteChat(chat.id) : chatApi.clearHistory(chat.id));
             await closeChat();
         } catch (failure) {
-            toast(describeError(failure, t`Не вдалося видалити чат.`), { tone: "error" });
+            toast(describeError(failure, t`Не вдалося видалити чат. Спробуйте ще раз.`), { tone: "error" });
         }
     }
 
@@ -182,7 +182,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
             await queryClient.invalidateQueries({ queryKey: chatKeys.list });
             onClose();
         } catch (failure) {
-            toast(describeError(failure, t`Не вдалося очистити історію.`), { tone: "error" });
+            toast(describeError(failure, t`Не вдалося очистити історію. Спробуйте ще раз.`), { tone: "error" });
         }
     }
 
@@ -204,7 +204,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
             await chatApi.deleteChat(chat.id);
             await closeChat();
         } catch (failure) {
-            toast(describeError(failure, t`Не вдалося видалити чат.`), { tone: "error" });
+            toast(describeError(failure, t`Не вдалося видалити чат. Спробуйте ще раз.`), { tone: "error" });
         }
     }
 
@@ -275,7 +275,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
                                             );
                                             setAdding([]);
                                         },
-                                        t`Не вдалося додати людей.`,
+                                        t`Не вдалося додати людей. Спробуйте ще раз.`,
                                     )
                                 }
                             >
@@ -299,7 +299,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
                         className={styles.renameRow}
                         onSubmit={(event) => {
                             event.preventDefault();
-                            void run(() => chatApi.rename(chat.id, title), t`Не вдалося змінити назву.`);
+                            void run(() => chatApi.rename(chat.id, title), t`Не вдалося змінити назву. Спробуйте ще раз.`);
                         }}
                     >
                         <Field label={t`Назва чату`} className={styles.grow}>

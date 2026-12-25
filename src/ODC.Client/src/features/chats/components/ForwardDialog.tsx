@@ -74,7 +74,7 @@ export function ForwardDialog({ open, onClose, chatId, messageIds }: ForwardDial
                 void navigate(`/chats/${to}`);
             }
         } catch (failure) {
-            toast(describeError(failure, t`Не вдалося переслати повідомлення.`), { tone: "error" });
+            toast(describeError(failure, t`Не вдалося переслати повідомлення. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setBusy(false);
         }
