@@ -162,7 +162,7 @@ export function SavedRouteChoice({ routes, compact, onApply }: SavedRouteChoiceP
                         <h3 className={styles.quickTitle}>{t`Збережені маршрути`}</h3>
                         {count > quickRoutes && (
                             <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-                                {t`Усі (${count})`}
+                                {t`Усі маршрути (${count})`}
                             </Button>
                         )}
                     </div>

@@ -34,7 +34,7 @@ export function Content() {
                 <li>Look through the list. A title opens its document in a new tab.</li>
                 <li>Remove the documents you don't want to sign yet.</li>
                 <li>
-                    Tick <Ui>I have looked through the list and am signing these documents</Ui> and click <Ui>Next</Ui>.
+                    Tick <Ui>I have reviewed the list and am signing these documents</Ui> and click <Ui>Next</Ui>.
                 </li>
                 <li>
                     Choose the key file, enter its password and click <Ui>Read key</Ui>.

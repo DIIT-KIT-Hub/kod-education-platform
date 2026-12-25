@@ -268,7 +268,7 @@ function useRouteNote(state: DocumentPackItemState): string | null {
         case "NotAllowed":
             return t`Не додається: у Вас немає права вести базові маршрути`;
         case "LimitReached":
-            return t`Не додається: базових маршрутів уже найбільша кількість`;
+            return t`Не додається: досягнуто найбільшої кількості базових маршрутів`;
         case "Removed":
             return t`Раніше видалено. Зніміть позначку, якщо він не потрібен`;
         default:

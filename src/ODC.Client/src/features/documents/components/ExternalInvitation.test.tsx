@@ -71,7 +71,7 @@ describe("ExternalInvitation", () => {
             problem(409, "conflict", "Документ більше не очікує рішення цієї особи. Оновіть сторінку."),
         );
         const { user } = renderInvitation(makeExternal());
-        await user.click(await screen.findByRole("button", { name: "Відкликати" }));
+        await user.click(await screen.findByRole("button", { name: "Відкликати запрошення" }));
         await answerQuestion(user, "Відкликати запрошення");
 
         expect(await screen.findByText("Документ більше не очікує рішення цієї особи. Оновіть сторінку.")).toBeInTheDocument();

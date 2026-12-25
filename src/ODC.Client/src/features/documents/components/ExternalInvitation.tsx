@@ -146,7 +146,7 @@ export function ExternalInvitation({ documentId, name, external }: ExternalInvit
                             disabled={busy !== null}
                             onClick={() => void revoke(invitation.id)}
                         >
-                            {t`Відкликати`}
+                            {t`Відкликати запрошення`}
                         </Button>
                     )}
                 </span>
