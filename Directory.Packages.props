@@ -41,6 +41,7 @@
     <PackageVersion Include="NetVips" Version="3.2.0" />
     <PackageVersion Include="NetVips.Native" Version="8.18.8" />
     <PackageVersion Include="QRCoder" Version="1.10.0" />
+    <PackageVersion Include="RabbitMQ.Client" Version="7.3.1" />
     <PackageVersion Include="Scalar.AspNetCore" Version="3.6.0" />
   </ItemGroup>
 
