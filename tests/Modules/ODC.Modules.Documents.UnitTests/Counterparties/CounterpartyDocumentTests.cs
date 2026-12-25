@@ -65,7 +65,9 @@ public sealed class CounterpartyDocumentTests(PostgresDatabase database) : Count
 
         Assert.Equal(["ТОВ «Приклад»"], await ShownAsync(Member(World.SignerA), id));
         Assert.Empty(await ShownAsync(Guest(World.SignerB), id));
-        Assert.Empty((await Guest(World.SignerB).SendAsync(new ListDocumentsQuery { CounterpartyId = counterparty })).Ok().Items);
+
+        // Not even the number of rows an identifier leaves is a guest's to learn.
+        Assert.Equal(ErrorType.Forbidden, (await Guest(World.SignerB).SendAsync(new ListDocumentsQuery { CounterpartyId = counterparty })).Failure());
     }
 
     [Fact]

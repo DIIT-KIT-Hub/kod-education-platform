@@ -119,7 +119,7 @@ internal static class SnippetText
         }
 
         // A word without an end (a file with no spaces) is cut too.
-        var end = Math.Min(text.Length, match.Start + Before + After);
+        var end = Math.Min(text.Length, match.Start + After);
         if (end < text.Length && text[end] != ' ' && match.End < end)
         {
             var blank = text.LastIndexOf(' ', end - 1, end - match.End);

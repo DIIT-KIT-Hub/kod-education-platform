@@ -50,11 +50,6 @@ internal static class QualifiedStatements
     private const string SealUsageOid = "1.2.804.2.1.1.1.3.9";
 
     /// <summary>
-    /// The ETSI certificate type "electronic seal" (<c>id-etsi-qct-eseal</c>).
-    /// </summary>
-    private const string SealTypeOid = "0.4.0.1862.1.6.2";
-
-    /// <summary>
     /// Whether a certificate states that it is a qualified one.
     /// </summary>
     /// <param name="certificate">The certificate.</param>

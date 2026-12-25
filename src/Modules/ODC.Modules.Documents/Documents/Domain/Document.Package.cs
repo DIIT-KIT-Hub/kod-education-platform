@@ -94,12 +94,14 @@ public sealed partial class Document
     }
 
     /// <summary>
-    /// Records how many annexes the document has.
+    /// Records how many annexes the document has. One that came back from its signers is kept as they were sent it first:
+    /// whoever sees it so is told only of the annexes sent with it, not of those added or removed since.
     /// </summary>
     /// <param name="count">Their number.</param>
     internal void CountAnnexes(int count)
     {
         EnsureEditable();
+        KeepSentVersion();
         AnnexCount = count;
     }
 

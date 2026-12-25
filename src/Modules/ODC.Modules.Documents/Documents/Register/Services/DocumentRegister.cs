@@ -329,7 +329,7 @@ internal sealed class DocumentRegister(
         {
             DocumentScope.AwaitingMe => documents.Where(d => awaited.Contains(d.Id) || all.Any(a => a.PackageId == d.Id && awaited.Contains(a.Id)) || acquaintance.Contains(d.Id)),
             DocumentScope.Authored => documents.Where(d => d.AuthorId == me),
-            DocumentScope.Involved => documents.Where(d => d.Signers.Any(s => s.UserId == me || (s.ActedById == me && s.Status != SignerStatus.Superseded))),
+            DocumentScope.Involved => documents.Where(d => awaited.Contains(d.Id) || d.Signers.Any(s => s.UserId == me || (s.ActedById == me && s.Status != SignerStatus.Superseded))),
             DocumentScope.SignedByMe => documents.Where(d => d.Signers.Any(s => (s.ActedById ?? s.UserId) == me && s.Status == SignerStatus.Signed)),
             DocumentScope.Archive => documents.Where(static d => d.Status == DocumentStatus.Archived),
             _ => documents,

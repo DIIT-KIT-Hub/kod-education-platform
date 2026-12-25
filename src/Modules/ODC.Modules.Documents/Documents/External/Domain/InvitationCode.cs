@@ -97,7 +97,7 @@ internal sealed record InvitationCode(string OrganizationCode, string Secret)
         // One dash ends the organization's code.
         var organization = text[..position].Trim();
         return organization.Length is > 1 and <= OrganizationUnit.CodeMaxLength + 1 && organization[^1] == '-'
-            ? new InvitationCode(organization[..^1].Trim(), new string(symbols))
+            ? new InvitationCode(organization[..^1].Trim().ToUpperInvariant(), new string(symbols))
             : null;
     }
 

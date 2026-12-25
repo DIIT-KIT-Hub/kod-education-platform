@@ -83,7 +83,9 @@ public sealed class FilingTests(PostgresDatabase database) : CaseFileTestBase(da
         await CorrectAsync(main, "Наказ із додатком", submit: true, World.SignerA);
         _ = (await SignAsync(World.SignerA, main)).Ok();
 
-        await FileAsync(annex, caseFile);
+        // An annex is filed through its main document, like every action on a package.
+        Assert.Equal(ErrorType.Conflict, (await Member(Keeper).SendAsync(new FileDocumentCommand(annex, caseFile))).Failure());
+        await FileAsync(main, caseFile);
 
         Assert.Equal(2, (await CaseAsync(caseFile)).DocumentCount);
         Assert.Equal(2, await Dated.Documents.CountAsync(d => d.CaseFileId == caseFile, Token));

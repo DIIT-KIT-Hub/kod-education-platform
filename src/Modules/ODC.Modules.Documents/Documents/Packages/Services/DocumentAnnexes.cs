@@ -71,6 +71,7 @@ internal sealed class DocumentAnnexes(OrganizationDbContext db, ICurrentUser cur
                 .Include(static d => d.Signatures)
                 .Include(static d => d.AnnulledSignatures)
                 .Include(static d => d.SentVersion)
+                .Include(static d => d.Counterparties)
                 .Include(static d => d.Tags),
             id,
             cancellationToken);

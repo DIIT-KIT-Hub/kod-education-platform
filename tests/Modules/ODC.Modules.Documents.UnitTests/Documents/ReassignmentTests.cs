@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.History.Dtos;
 using ODC.Modules.Documents.Documents.History.Queries.GetDocumentHistory;
@@ -7,6 +8,7 @@ using ODC.Modules.Documents.Documents.Reassignment.Queries.PreviewReassignment;
 using ODC.Modules.Documents.Documents.Reassignment.Queries.SearchReassignmentPeople;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Notifications.Notifications.Domain;
+using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Results;
 
@@ -40,7 +42,34 @@ public sealed class ReassignmentTests(PostgresDatabase database) : DocumentTestB
         Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerA).SendAsync(new GetDocumentQuery(waiting))).Failure());
         Assert.Contains(World.NotificationEvents.Received, r => r.UserId == World.SignerA2.Id && r.Notification.Kind == NotificationKind.DocumentToSign);
         Assert.Equal(2, World.Audit.Actions().Count(static a => a == AuditActions.DocumentReassigned));
-        Assert.Contains((await World.As(World.AuthorA).SendAsync(new GetDocumentHistoryQuery(waiting))).Ok().Events, static e => e.Type == DocumentHistoryEventType.Reassigned);
+    }
+
+    [Fact]
+    public async Task The_history_names_who_was_replaced_by_whom()
+    {
+        var id = await CreateAsync(signers: [World.SignerA, World.SignerS]);
+        Assert.Equal(new ReassignmentResultDto(1, 0, 0), (await World.As(World.RegistrarA).SendAsync(new ReassignDocumentsCommand(World.SignerA.Id, World.SignerA2.Id))).Ok());
+
+        // The history reads the organization's trail, which these tests record apart: the entry as the audit writes it.
+        var place = new AuditChange(
+            nameof(DocumentSigner),
+            "1",
+            AuditChangeState.Modified,
+            new Dictionary<string, string?> { [nameof(DocumentSigner.UserId)] = World.SignerA.Id.ToString() },
+            new Dictionary<string, string?> { [nameof(DocumentSigner.UserId)] = World.SignerA2.Id.ToString() },
+            [nameof(DocumentSigner.UserId)]);
+        await using (var db = World.OpenContext())
+        {
+            var entry = new AuditEntry(World.Clock.Now, AuditActions.DocumentReassigned, World.RegistrarA.Id, null, nameof(Document), id.ToString(), null, null);
+            db.AuditEntries.Add(entry);
+            db.Entry(entry).Property(static e => e.Changes).CurrentValue = JsonSerializer.Serialize<List<AuditChange>>([place], AuditChange.Json);
+            await db.SaveChangesAsync(Token);
+        }
+
+        var replaced = Assert.Single((await World.As(World.AuthorA).SendAsync(new GetDocumentHistoryQuery(id))).Ok().Events, static e => e.Type == DocumentHistoryEventType.Reassigned);
+        Assert.Contains(World.SignerA.LastName, replaced.OnBehalfOf, StringComparison.Ordinal);
+        Assert.Contains(World.SignerA2.LastName, replaced.ReplacedBy, StringComparison.Ordinal);
+        Assert.Equal(World.RegistrarA.Id, replaced.Actor?.Id);
     }
 
     [Fact]
