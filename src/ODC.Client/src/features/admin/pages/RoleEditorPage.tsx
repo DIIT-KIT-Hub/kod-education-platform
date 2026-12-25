@@ -245,7 +245,7 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
                     {/* The administrator's role has every permission: a list of boxes nobody can change would say nothing more. */}
                     {!readOnly && (
                         <Card title={t`Дозволи`}>
-                            <fieldset className={styles.fieldset}>
+                            <fieldset className={styles.fieldset} aria-label={t`Дозволи`}>
                                 <PermissionModules permissions={catalog}>
                                     {(permission) => (
                                         <Checkbox

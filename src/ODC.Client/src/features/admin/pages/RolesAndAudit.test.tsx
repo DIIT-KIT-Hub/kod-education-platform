@@ -438,6 +438,19 @@ describe("RoleEditorPage", () => {
         expect(deleted).toHaveLength(1);
     });
 
+    it("keeps the form and what was typed when a background refresh fails", async () => {
+        const page = renderExisting();
+        const name = await screen.findByRole("textbox", { name: /Назва/ });
+        await page.user.clear(name);
+        await page.user.type(name, "Нова назва");
+
+        mockApi("get", "/api/v1/roles/{id}", () => problem(500, "error", "Сервер не відповів."));
+        await page.queryClient.invalidateQueries();
+
+        await findToast("Сервер не відповів.");
+        expect(screen.getByRole("textbox", { name: /Назва/ })).toHaveValue("Нова назва");
+    });
+
     it("reports a refused save", async () => {
         mockApi("put", "/api/v1/roles/{id}", () => problem(409, "conflict", "Роль із такою назвою вже існує."));
         const page = renderExisting();
