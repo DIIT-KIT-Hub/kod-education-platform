@@ -1,0 +1,54 @@
+# The other containers' consoles for OpenSearch, beside compose.yaml and with the profile "logs". Without this file they stay
+# in Docker's own files (docker compose logs), and the stack needs no Fluent Bit to start.
+#
+# Never here: db (statements with data), web, worker and processing (Fluent Bit reads their files), and the error log of
+# nginx, which writes whole request lines: it goes to a volume of its own.
+#
+# The Docker daemon connects, not the container, so the port of Fluent Bit is published — for this machine alone. Any
+# program of this machine may write a line into odc-logs-infra-*; the cabinet's own logs do not come this way.
+x-forward: &forward
+  fluentd-address: "127.0.0.1:24224"
+  # Without it a container does not start while Fluent Bit is down.
+  fluentd-async: "true"
+
+# "tag" is the name odc.lua knows the container by; any other is dropped there. "!override": the options of the driver
+# json-file are not this driver's.
+services:
+  proxy:
+    environment:
+      ODC_PROXY_ERROR_LOG: /var/log/odc-proxy/error.log
+    volumes:
+      - proxy-errors:/var/log/odc-proxy
+    logging: !override
+      driver: fluentd
+      options: { <<: *forward, tag: proxy }
+
+  rabbitmq:
+    logging: !override
+      driver: fluentd
+      options: { <<: *forward, tag: rabbitmq }
+
+  valkey:
+    logging: !override
+      driver: fluentd
+      options: { <<: *forward, tag: valkey }
+
+  clamd:
+    logging: !override
+      driver: fluentd
+      options: { <<: *forward, tag: clamd }
+
+  fluent-bit:
+    ports:
+      - "127.0.0.1:24224:24224"
+    # Docker publishes no port of a container that has internal networks alone.
+    networks: [logs, egress-forward]
+
+networks:
+  # Only so that the port on 127.0.0.1 is published: without address translation it leads nowhere.
+  egress-forward:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+
+volumes:
+  proxy-errors:
