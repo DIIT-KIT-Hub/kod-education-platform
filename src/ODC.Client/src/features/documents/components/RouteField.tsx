@@ -31,6 +31,7 @@ import {
 } from "@/features/documents/lib/route";
 import { AddresseeMark } from "./AddresseeMark";
 import { AddresseeSearch } from "./AddresseeSearch";
+import { InviteSigner } from "./InviteSigner";
 import { StageLimitField } from "./StageLimitField";
 import styles from "./RouteField.module.css";
 
@@ -53,6 +54,8 @@ export interface RouteFieldProps {
     readonly onChange: (stages: RouteStages) => void;
     /** What to say of a person under the name (their signature is kept). */
     readonly noteOf?: (member: RouteMember) => ReactNode;
+    /** Whether people without an account may be invited: to a document, never to a saved route. */
+    readonly invites?: boolean;
 }
 
 /**
@@ -62,7 +65,7 @@ export interface RouteFieldProps {
  * @param props The props.
  * @returns The field.
  */
-export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
+export function RouteField({ stages, onChange, noteOf, invites = false }: RouteFieldProps) {
     const { t } = useLingui();
     const root = useRef<HTMLDivElement>(null);
     const [term, setTerm] = useState("");
@@ -224,6 +227,7 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                             ))}
                         </ul>
                     )}
+                    {invites && <InviteSigner people={people} onAdd={add} />}
                 </>
             )}
 
@@ -281,7 +285,7 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                                 </div>
                                 <ul className={styles.people}>
                                     {stage.map((member) => {
-                                        const { person, addressee } = member;
+                                        const { person, addressee, invitee } = member;
                                         return (
                                             <li key={person.id} className={styles.member}>
                                                 <div className={styles.person}>
@@ -297,6 +301,11 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                                                                 ? t(addresseeKindNames[addressee.kind])
                                                                 : (person.position ?? person.email)}
                                                         </span>
+                                                        {invitee && (
+                                                            <span className={[layout.textSm, layout.muted].join(" ")}>
+                                                                {t`Без облікового запису · підписує за запрошенням`}
+                                                            </span>
+                                                        )}
                                                         {noteOf?.(member)}
                                                     </span>
                                                     <Button
@@ -313,6 +322,7 @@ export function RouteField({ stages, onChange, noteOf }: RouteFieldProps) {
                                                     <Select
                                                         aria-label={t`Що має зробити ${person.fullName}`}
                                                         value={member.role}
+                                                        disabled={invitee !== undefined}
                                                         onChange={(value) =>
                                                             onChange(changeRole(stages, person.id, value as ParticipantRole))
                                                         }

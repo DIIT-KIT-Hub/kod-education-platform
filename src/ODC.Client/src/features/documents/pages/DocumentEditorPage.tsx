@@ -80,7 +80,16 @@ import type { StagedAnnex } from "@/features/documents/lib/annexes";
 import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
 import { sameSource, sourceOf, sourceToSend, templateOptions } from "@/features/documents/lib/documentSource";
 import { memoTypeId } from "@/features/documents/lib/documentTypes";
-import { asksSomebody, hasSigner, membersOf, placeOf, sameStages, stagesOfDocument, type RouteStages } from "@/features/documents/lib/route";
+import {
+    asksSomebody,
+    hasSigner,
+    membersOf,
+    placeOf,
+    sameStages,
+    stagesOfDocument,
+    withoutInvited,
+    type RouteStages,
+} from "@/features/documents/lib/route";
 import { followsRoute, signatureToSave, stagesOf } from "@/features/documents/lib/savedRoutes";
 import styles from "./documents.module.css";
 
@@ -347,7 +356,10 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     const packagingIssue = packagingProblem(format, signature.packaging, file || existing ? 1 : 0, xml);
     // A route deleted meanwhile leaves the form as it is, on its own.
     const appliedRoute = savedRoutes.find((route) => route.id === applied?.routeId) ?? null;
-    const followed = appliedRoute !== null && followsRoute(appliedRoute, stages, signature, pdf);
+    // A saved route keeps nobody without an account, so neither the comparison nor the saving counts them.
+    const lasting = withoutInvited(stages);
+    const followed = appliedRoute !== null && followsRoute(appliedRoute, lasting, signature, pdf);
+    const canKeepRoute = asksSomebody(lasting);
     // Another format, packaging or (ASiC) signature inside cannot continue the signatures already made: the whole
     // chain is annulled, and so it is when the document begins to go to the EU. Another level of the same kind keeps them.
     const reformatted =
@@ -999,12 +1011,13 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                                 changed={!followed}
                                 focus={applied.turn > 0}
                                 onUndo={applied.before ? undoRoute : undefined}
-                                onUpdate={appliedRoute.canEdit && canSubmit ? updateRoute : undefined}
+                                onUpdate={appliedRoute.canEdit && canKeepRoute ? updateRoute : undefined}
                             />
                         )}
                         <RouteField
                             stages={stages}
                             onChange={changeStages}
+                            invites
                             noteOf={(member) =>
                                 kept.includes(placeOf(member)) && (
                                     <Badge tone="inverse" icon={BadgeCheck}>
@@ -1016,7 +1029,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                         {stages.length > 0 && (
                             <div className={layout.cluster}>
                                 <SavedRouteChoice routes={savedRoutes} compact onApply={applyRoute} />
-                                {!followed && canSubmit && (
+                                {!followed && canKeepRoute && (
                                     <Button variant="ghost" size="sm" icon={BookmarkPlus} onClick={() => setSavingRoute(true)}>
                                         {t`Зберегти як маршрут`}
                                     </Button>

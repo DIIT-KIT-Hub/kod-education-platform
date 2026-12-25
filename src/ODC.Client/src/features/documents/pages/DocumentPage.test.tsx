@@ -117,6 +117,7 @@ function makeSignature(overrides: Partial<Schemas["DocumentSignatureItemDto"]> =
         fileName: "order.pdf.p7s",
         size: 4096,
         actedFor: null,
+        isExternal: false,
         ...overrides,
     };
 }
@@ -156,6 +157,7 @@ function makeSigner(overrides: Partial<Schemas["DocumentParticipantDto"]> = {}):
         actedBy: null,
         addressId: null,
         addressName: null,
+        external: null,
         ...overrides,
     };
 }
@@ -544,6 +546,7 @@ describe("DocumentPage", () => {
                         signedFileName: "order-v1.pdf",
                         reason: "FileReplaced",
                         annulledAt: "2026-11-04T10:00:00Z",
+                        isExternal: false,
                         actedFor: null,
                     },
                 ],
@@ -574,6 +577,7 @@ describe("DocumentPage", () => {
                         signedFileName: "order-v1.pdf",
                         reason: "FileReplaced",
                         annulledAt: "2026-11-04T10:00:00Z",
+                        isExternal: false,
                         actedFor: null,
                     },
                 ],

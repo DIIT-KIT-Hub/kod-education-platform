@@ -7,6 +7,7 @@ import type {
     DocumentFieldKind,
     DocumentLinkKind,
     DocumentStatus,
+    ExternalInvitationState,
     NotificationCategory,
     OrganizationCreationStep,
     OrganizationState,
@@ -180,6 +181,18 @@ export const annulmentReasonNames: Record<AnnulmentReason, MessageDescriptor> = 
 export const signatureCheckNames: Record<SignatureCheck, MessageDescriptor> = {
     Server: msg`Перевірено сервером: підпис, документ і кваліфікований сертифікат`,
     Library: msg`Не перевірено сервером: прийнято без криптографічної перевірки`,
+};
+
+/**
+ * Where the invitation of a person without an account stands.
+ */
+export const invitationStateNames: Record<ExternalInvitationState, MessageDescriptor> = {
+    Pending: msg({ message: "Запрошено", context: "invitation" }),
+    Identified: msg({ message: "Особу підтверджено", context: "invitation" }),
+    Signed: msg({ message: "Підписано", context: "invitation" }),
+    Refused: msg({ message: "Відмовлено", context: "invitation" }),
+    Revoked: msg({ message: "Відкликано", context: "invitation" }),
+    Expired: msg({ message: "Строк минув", context: "invitation" }),
 };
 
 /**

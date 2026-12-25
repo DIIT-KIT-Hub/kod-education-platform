@@ -54,11 +54,13 @@ export function reportEndedSignIn(response: Response, path: string): void {
 }
 
 /**
- * Adds the antiforgery header to state-changing requests and reports ended sign-ins.
+ * Adds the antiforgery header to state-changing requests, unless the request brings one of its own (the visit of a person
+ * without an account has another identity), and reports ended sign-ins.
  */
 const security: Middleware = {
     onRequest({ request }) {
-        if (request.method !== "GET" && request.method !== "HEAD" && antiforgeryToken) {
+        const changes = request.method !== "GET" && request.method !== "HEAD";
+        if (changes && antiforgeryToken && !request.headers.has("X-CSRF-TOKEN")) {
             request.headers.set("X-CSRF-TOKEN", antiforgeryToken);
         }
 
