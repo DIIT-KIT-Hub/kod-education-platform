@@ -57,6 +57,23 @@ public static class ClaimsPrincipalExtensions
         }
 
         /// <summary>
+        /// Gets the provisioning connection (SCIM) the request was authenticated with, or <see langword="null"/> for anybody
+        /// else. Only the identity of that scheme counts, whatever claims another one carries.
+        /// </summary>
+        public Guid? ScimConnectionId
+        {
+            get
+            {
+                if (principal.Identity?.AuthenticationType != ScimDefaults.AuthenticationScheme)
+                {
+                    return null;
+                }
+
+                return Guid.TryParse(principal.FindFirstValue(ScimDefaults.ConnectionClaim), out var id) ? id : null;
+            }
+        }
+
+        /// <summary>
         /// Gets the full name of the user.
         /// </summary>
         public string FullName => principal.FindFirstValue(AppClaimTypes.FullName) ?? principal.Identity?.Name ?? string.Empty;

@@ -49,9 +49,12 @@ describe("navigationFor", () => {
         },
     );
 
-    it.each([Permissions.integrationsUse, Permissions.integrationsManage])("adds the integrations with %s", (permission) => {
-        expect(menuOf(permission)).toContain("/integrations");
-    });
+    it.each([Permissions.integrationsUse, Permissions.integrationsManage, Permissions.usersManage])(
+        "adds the integrations with %s",
+        (permission) => {
+            expect(menuOf(permission)).toContain("/integrations");
+        },
+    );
 
     it("adds the overview of the documents for whoever manages them", () => {
         expect(menuOf(Permissions.documentsView)).not.toContain("/documents/overview");

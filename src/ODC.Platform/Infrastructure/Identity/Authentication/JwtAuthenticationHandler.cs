@@ -183,7 +183,8 @@ public sealed partial class JwtAuthenticationHandler(
     {
         // A request with an API key is authenticated by the key alone: its cookies are neither read nor renewed. The scheme
         // forwards such requests to the key's one, but the middleware asks this handler first (HandleRequestAsync).
-        if (ApiKeyDefaults.IsPresented(Request))
+        // So is one with the token of a provisioning connection.
+        if (ApiKeyDefaults.IsPresented(Request) || ScimDefaults.IsPresented(Request))
         {
             return AuthenticateResult.NoResult();
         }
@@ -196,8 +197,10 @@ public sealed partial class JwtAuthenticationHandler(
         }
 
         // An address for programs knows API keys alone: the cookies a browser sends with it count for nothing.
-        // So does the signing without an account, which has a cookie of its own.
-        if (endpoint.Metadata.GetMetadata<ApiKeyOnlyAttribute>() is not null || endpoint.Metadata.GetMetadata<ExternalSignerAttribute>() is not null)
+        // So does the signing without an account, which has a cookie of its own, and SCIM, which knows its tokens alone.
+        if (endpoint.Metadata.GetMetadata<ApiKeyOnlyAttribute>() is not null
+            || endpoint.Metadata.GetMetadata<ExternalSignerAttribute>() is not null
+            || endpoint.Metadata.GetMetadata<ScimAttribute>() is not null)
         {
             return AuthenticateResult.NoResult();
         }

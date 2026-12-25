@@ -3,7 +3,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ODC.Modules.People.Audit.Endpoints;
 using ODC.Modules.People.Audit.Services;
+using ODC.Modules.People.Contracts.Services;
 using ODC.Modules.People.PermissionCatalog.Endpoints;
+using ODC.Modules.People.Provisioning.Domain;
+using ODC.Modules.People.Provisioning.Services;
+using ODC.Modules.People.PublicApi;
 using ODC.Modules.People.Roles.Endpoints;
 using ODC.Modules.People.Structure.Units.Endpoints;
 using ODC.Modules.People.Structure.UnitTypes.Endpoints;
@@ -11,6 +15,7 @@ using ODC.Modules.People.Users.Endpoints;
 using ODC.Modules.People.Users.Options;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Spreadsheets;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
 
@@ -26,10 +31,16 @@ public sealed class PeopleModule : IModule
     public string Name => "People";
 
     /// <inheritdoc />
+    public ModuleData Data { get; } = new([typeof(ProvisionedAccount)], []);
+
+    /// <inheritdoc />
     public void AddServices(IServiceCollection services)
     {
         services.AddScoped<AuditPeople>();
         services.AddScoped<UserDirectory>();
+        services.AddScoped<ProvisioningRules>();
+        services.AddScoped<IAccountProvisioning, AccountProvisioning>();
+        services.AddScoped<IAccountTraces, ProvisioningTraces>();
         services.AddSingleton<IUserSpreadsheet, UserSpreadsheet>();
         services.TryAddSingleton<SpreadsheetLane>();
 

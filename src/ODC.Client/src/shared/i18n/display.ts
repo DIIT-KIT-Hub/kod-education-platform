@@ -716,5 +716,13 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "integrations.webhook-redelivered": msg({ message: "Подію вебхука надіслано ще раз", context: "audit" }),
     "integrations.webhook-tested": msg({ message: "Вебхук перевірено", context: "audit" }),
     "integrations.webhook-disabled": msg({ message: "Вебхук вимкнено кабінетом", context: "audit" }),
+    "integrations.scim-connection-created": msg({ message: "З'єднання SCIM створено", context: "audit" }),
+    "integrations.scim-connection-renewed": msg({ message: "Токен з'єднання SCIM замінено", context: "audit" }),
+    "integrations.scim-connection-revoked": msg({ message: "З'єднання SCIM відкликано", context: "audit" }),
+    "integrations.scim-user-created": msg({ message: "Система організації створила користувача", context: "audit" }),
+    "integrations.scim-user-updated": msg({ message: "Система організації змінила користувача", context: "audit" }),
+    "integrations.scim-user-blocked": msg({ message: "Система організації заблокувала користувача", context: "audit" }),
+    "integrations.scim-user-unblocked": msg({ message: "Система організації розблокувала користувача", context: "audit" }),
+    "integrations.scim-user-removed": msg({ message: "Система організації прибрала користувача", context: "audit" }),
     "data.changed": msg({ message: "Дані змінено", context: "audit" }),
 };

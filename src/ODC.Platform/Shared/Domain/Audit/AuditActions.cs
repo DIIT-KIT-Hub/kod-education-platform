@@ -903,4 +903,34 @@ public static class AuditActions
     /// gone (410).
     /// </summary>
     public const string WebhookDisabled = "integrations.webhook-disabled";
+
+    /// <summary>
+    /// A connection of the organization's identity system (SCIM) was created; the details name it, its unit, its role and its
+    /// end, never the token.
+    /// </summary>
+    public const string ScimConnectionCreated = "integrations.scim-connection-created";
+
+    /// <summary>A SCIM connection got a new token (never named); the former one ended.</summary>
+    public const string ScimConnectionRenewed = "integrations.scim-connection-renewed";
+
+    /// <summary>A SCIM connection was revoked: its token works no more, the accounts it created stay.</summary>
+    public const string ScimConnectionRevoked = "integrations.scim-connection-revoked";
+
+    /// <summary>
+    /// A SCIM connection created an account, or took over one a connection of the organization had created. Like every action
+    /// of a connection it is in the organization's trail, by the system; the user agent names the connection.
+    /// </summary>
+    public const string ScimUserCreated = "integrations.scim-user-created";
+
+    /// <summary>A SCIM connection changed an account.</summary>
+    public const string ScimUserUpdated = "integrations.scim-user-updated";
+
+    /// <summary>A SCIM connection blocked an account; its sign-ins ended.</summary>
+    public const string ScimUserBlocked = "integrations.scim-user-blocked";
+
+    /// <summary>A SCIM connection unblocked an account.</summary>
+    public const string ScimUserUnblocked = "integrations.scim-user-unblocked";
+
+    /// <summary>A SCIM connection let an account go: blocked, without the position the connection gave.</summary>
+    public const string ScimUserRemoved = "integrations.scim-user-removed";
 }

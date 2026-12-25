@@ -472,6 +472,9 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         // A start that meets an organization's lifecycle lock held by a test puts its preparation off after two seconds
         // (review R4-Y04), not after the default half minute.
         ["Organizations:StartLockWaitSeconds"] = "2",
+
+        // The isolation tests make a connection of the fund each.
+        ["Integrations:Scim:MaxPerOrganization"] = "50",
     };
 
     /// <summary>

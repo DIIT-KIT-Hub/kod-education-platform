@@ -242,6 +242,7 @@ export function makeUserDetails(overrides: Partial<Schemas["UserDetailsDto"]> = 
         taxNumberConfirmedAt: null,
         taxNumberHolders: null,
         canReadTaxNumberEvidence: false,
+        provisionedBy: null,
         ...overrides,
     };
 }

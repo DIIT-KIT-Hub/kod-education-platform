@@ -183,7 +183,7 @@ const groups: readonly NavigationGroup[] = [
                 to: "/integrations",
                 text: msg`Інтеграції`,
                 icon: Webhook,
-                permissions: [Permissions.integrationsUse, Permissions.integrationsManage],
+                permissions: [Permissions.integrationsUse, Permissions.integrationsManage, Permissions.usersManage],
                 tabBar: false,
             },
             { to: "/admin", text: msg`Адміністрування`, icon: Shield, permissions: adminPermissions, tabBar: false },

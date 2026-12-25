@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Provisioning.Persistence;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Access;
@@ -33,6 +35,7 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// <param name="users">The rules of user administration shared with the commands.</param>
 /// <param name="accessScope">The administration scopes.</param>
 /// <param name="guards">The sign-in locks of the addresses.</param>
+/// <param name="context">The organization of the request.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class GetUserHandler(
     MasterDbContext db,
@@ -44,6 +47,7 @@ internal sealed class GetUserHandler(
     UserDirectory users,
     IAccessScope accessScope,
     SignInGuardStore guards,
+    OrganizationContext context,
     TimeProvider timeProvider) : IRequestHandler<GetUserQuery, Result<UserDetailsDto>>
 {
     /// <inheritdoc />
@@ -124,7 +128,23 @@ internal sealed class GetUserHandler(
             TaxNumberConfirmed: numberShown && user.TaxNumber is not null ? user.TaxNumberConfirmedAt is not null : null,
             TaxNumberConfirmedAt: numberShown && user.TaxNumber is not null ? user.TaxNumberConfirmedAt : null,
             TaxNumberHolders: holders,
-            CanReadTaxNumberEvidence: platform);
+            CanReadTaxNumberEvidence: platform,
+            ProvisionedBy: await GetProvisionedByAsync(id, cancellationToken));
+    }
+
+    /// <summary>
+    /// The connection of this organization that created the account; another organization's is not told of here.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The connection, or <see langword="null"/>.</returns>
+    private Task<ProvisionedByDto?> GetProvisionedByAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var here = context.Require().Id;
+        return db.ProvisionedAccounts.AsNoTracking()
+            .Where(a => a.UserId == id && a.OrganizationId == here)
+            .Select(static a => new ProvisionedByDto(a.ConnectionName, a.CreatedAt, a.RemovedAt == null))
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     /// <summary>

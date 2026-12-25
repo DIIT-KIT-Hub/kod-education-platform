@@ -38,6 +38,7 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// <param name="TaxNumberConfirmedAt">When that signature bound it, shown with the number only.</param>
 /// <param name="TaxNumberHolders">The other accounts that hold the same taxpayer number, for a platform administrator only (review R2-V03: they resolve who the number belongs to); null for anyone else.</param>
 /// <param name="CanReadTaxNumberEvidence">Whether the reader may read the signed statements that bound the account's numbers (a platform administrator: <c>GET /api/v1/signing/tax-number-evidence/{id}</c>, audited).</param>
+/// <param name="ProvisionedBy">The connection of the organization's identity system that created the account (SCIM), if one did.</param>
 public sealed record UserDetailsDto(
     Guid Id,
     string Email,
@@ -72,4 +73,5 @@ public sealed record UserDetailsDto(
     bool? TaxNumberConfirmed,
     DateTimeOffset? TaxNumberConfirmedAt,
     IReadOnlyList<TaxNumberHolderDto>? TaxNumberHolders,
-    bool CanReadTaxNumberEvidence);
+    bool CanReadTaxNumberEvidence,
+    ProvisionedByDto? ProvisionedBy);

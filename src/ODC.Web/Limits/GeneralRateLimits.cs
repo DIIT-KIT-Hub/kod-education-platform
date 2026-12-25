@@ -203,7 +203,8 @@ internal static class GeneralRateLimits
     /// <returns>The partition.</returns>
     private static RateLimitPartition<string> ByMinuteOf(HttpContext context, RateLimitOptions limits)
     {
-        var key = context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress);
+        // The identity system of an organization is counted by its connection: other tenants of its cloud share its address.
+        var key = (context.User.UserId ?? context.User.ScimConnectionId)?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress);
         if (context.Request.Path.StartsWithSegments(MediaUrls.Root, StringComparison.OrdinalIgnoreCase))
         {
             return Bucket("media:" + key, limits.Media);
