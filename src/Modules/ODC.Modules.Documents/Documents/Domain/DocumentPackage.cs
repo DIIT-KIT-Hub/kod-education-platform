@@ -159,17 +159,6 @@ public sealed class DocumentPackage
     }
 
     /// <summary>
-    /// Annuls every document: the parties signed all of them as one.
-    /// </summary>
-    /// <param name="actorId">Who signed the act last, or <see langword="null"/> for a person without an account.</param>
-    /// <param name="moment">When.</param>
-    internal void BecomeAnnulled(Guid? actorId, DateTimeOffset moment)
-    {
-        _documents.ForEach(d => d.BecomeAnnulled(moment));
-        Main.TellOfAnnulment(actorId);
-    }
-
-    /// <summary>
     /// Ensures that every document may be deleted.
     /// </summary>
     public void EnsureCanBeDeleted() => Each(static d => d.EnsureCanBeDeleted());
@@ -330,6 +319,17 @@ public sealed class DocumentPackage
 
         Main.TellOfDeadline(ofMain);
         return changes;
+    }
+
+    /// <summary>
+    /// Annuls every document: the parties signed all of them as one.
+    /// </summary>
+    /// <param name="actorId">Who signed the act last, or <see langword="null"/> for a person without an account.</param>
+    /// <param name="moment">When.</param>
+    internal void BecomeAnnulled(Guid? actorId, DateTimeOffset moment)
+    {
+        _documents.ForEach(d => d.BecomeAnnulled(moment));
+        Main.TellOfAnnulment(actorId);
     }
 
     /// <summary>

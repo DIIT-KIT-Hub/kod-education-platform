@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Options;
 using ODC.Modules.Documents.Appeals.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;

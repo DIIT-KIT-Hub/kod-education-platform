@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Dtos;
-using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;

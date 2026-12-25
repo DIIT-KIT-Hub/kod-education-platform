@@ -77,7 +77,7 @@ internal sealed class AnnulmentRules(OrganizationDbContext db, DocumentService d
             return Error.Conflict(Texts.T("Цей документ ніхто не підписував і не погоджував, тому анулювати його за згодою сторін не можна."), PartiesUnavailableCode);
         }
 
-        var possible = await desk.GetPossibleParticipantsAsync(parties, cancellationToken);
+        var possible = await desk.GetPossibleParticipantsAsync(parties, document.OrganizationUnitId, cancellationToken);
         var ids = parties.Where(static p => p.IsPerson).Select(static p => p.UserId).ToList();
         var departures = await db.Members.AsNoTracking()
             .Where(m => ids.Contains(m.Id) && m.LeftAt != null && !m.Positions.Any())

@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.Documents.Appeals.Dtos;
 using ODC.Modules.Documents.Appeals.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;

@@ -1,6 +1,5 @@
 using System.Globalization;
 using ODC.Modules.Documents.Documents.Domain;
-using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Modules.Documents.Documents.Services;
@@ -111,7 +110,7 @@ internal static class SkippedStageText
     /// <param name="value">The value.</param>
     /// <param name="isNumber">Whether it is a number.</param>
     /// <param name="words">The words of the text.</param>
-    /// <returns>The value.</returns>
+    /// <returns>The value as a text.</returns>
     private static string Format(string value, bool isNumber, Words words)
         => isNumber && decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
             ? number.ToString("#,##0.############################", words.Culture)
