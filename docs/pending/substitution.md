@@ -35,6 +35,10 @@ No new permission. All of them are closed to API keys.
   signatures never change.
 - A guest sees no group, no absence and finds nobody through the new searches.
 
+- **A document with annexes is one**: a substitute and the people of an addressed step act on the main document and on every
+  annex; a step is filled on all of them or on none, and a replacement changes all of them or none. A person who signed a part
+  of the package is not replaced (`PartlySigned`). A substitute sees what the absent person sees of that package.
+
 ## Settings
 
 | Setting | Default | What it does |
@@ -80,4 +84,9 @@ Audit: `documents.absence-recorded`, `documents.absence-ended`, `documents.reass
 
 - A vacant position is not offered in the search. A role's name inside an addressee's name is kept as it was, untranslated.
 - The public verification page says nothing about a substitution.
-- Erasing a person does not erase the notes of their absences yet: `AccountAnonymization` and `ErasedAccounts` need them added.
+- Erasing a person erases the notes of their absences and of those they stood in for, also in an organization restored from a
+  backup (the port `IMemberTraces` of the platform, `AbsenceTraces`; for `src/ODC.Platform/CLAUDE.md`, beside `IAccountTraces`).
+  The notes others wrote of absences without that person are not searched for the name.
+- In a package the card of an annex offers a signature only; approving, acknowledging and refusing is on the main document.
+- A person who signed a part of a package and left cannot be replaced: only a substitute can sign the rest, or somebody on
+  the open stage refuse it.

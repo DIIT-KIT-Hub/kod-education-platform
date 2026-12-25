@@ -162,14 +162,22 @@ public sealed class AccountAnonymization(
     private static AccountAnonymized Refuse(string reason) => new(reason, []);
 
     /// <summary>
-    /// Writes the empty profile over the copy in an organization's database.
+    /// Writes the empty profile over the copy in an organization's database and erases what the modules keep there about the
+    /// person (<see cref="IMemberTraces"/>).
     /// </summary>
     /// <param name="db">The organization's database.</param>
     /// <param name="profile">The empty profile.</param>
+    /// <param name="traces">What the modules keep there about people.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task (nothing is saved yet).</returns>
-    private static async Task CopyAsync(OrganizationDbContext db, MemberProfile profile, CancellationToken cancellationToken)
-        => (await db.Members.FirstAsync(m => m.Id == profile.Id, cancellationToken)).Copy(profile);
+    private static async Task CopyAsync(OrganizationDbContext db, MemberProfile profile, IReadOnlyList<IMemberTraces> traces, CancellationToken cancellationToken)
+    {
+        (await db.Members.FirstAsync(m => m.Id == profile.Id, cancellationToken)).Copy(profile);
+        foreach (var module in traces)
+        {
+            await module.ForgetAsync(db, [profile.Id], cancellationToken);
+        }
+    }
 
     /// <summary>
     /// Saves the erasure: the copies first, then the account with everything that signs in with it, and last the file of
@@ -185,6 +193,7 @@ public sealed class AccountAnonymization(
         var photo = user.PhotoId;
         user.Anonymize();
         var profile = MemberProfile.Of(user);
+        var traces = services.GetServices<IMemberTraces>().ToList();
         foreach (var organization in copies)
         {
             if (organization.IsActive)
@@ -192,7 +201,7 @@ public sealed class AccountAnonymization(
                 await organizations.RunAsync(organization, async there =>
                 {
                     var db = there.GetRequiredService<OrganizationDbContext>();
-                    await CopyAsync(db, profile, cancellationToken);
+                    await CopyAsync(db, profile, traces, cancellationToken);
                     db.AuditEntries.Add(EntryOf(user));
                     await db.SaveChangesAsync(cancellationToken);
                 });
@@ -202,7 +211,7 @@ public sealed class AccountAnonymization(
                 // Its application role may not sign in. Nor is an entry written there: this context links none into the
                 // chain of the trail. The platform's entry is the record.
                 await using var db = admin.OwnerContext(organization);
-                await CopyAsync(db, profile, cancellationToken);
+                await CopyAsync(db, profile, traces, cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
             }
         }

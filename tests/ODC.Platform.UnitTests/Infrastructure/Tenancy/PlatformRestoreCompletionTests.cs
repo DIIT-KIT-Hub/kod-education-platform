@@ -191,15 +191,18 @@ public sealed class PlatformRestoreCompletionTests(PostgresDatabase database) : 
             await restored.SaveChangesAsync(Token);
         }
 
+        var traces = new RecordingTraces();
         await using var master = new MasterDbContext(database.MasterOptions);
         var profiles = await ErasedAccounts.ReadAsync(master, Token);
         await using (var organization = new OrganizationDbContext(database.OrganizationOptions))
         {
-            Assert.Equal(1, await ErasedAccounts.ApplyAsync(organization, profiles, Token));
+            Assert.Equal(1, await ErasedAccounts.ApplyAsync(organization, profiles, [traces], Token));
         }
 
+        Assert.Equal([erased], traces.Forgotten);
+
         await using var after = new OrganizationDbContext(database.OrganizationOptions);
-        Assert.Equal(0, await ErasedAccounts.ApplyAsync(after, profiles, Token));
+        Assert.Equal(0, await ErasedAccounts.ApplyAsync(after, profiles, [], Token));
         var copy = await after.Members.SingleAsync(m => m.Id == erased, Token);
         Assert.Equal(($"{erased:N}{User.AnonymizedDomain}", (string?)null, false), (copy.Email, copy.PhoneNumber, copy.IsActive));
         Assert.False(await after.StaffPositions.AnyAsync(Token));

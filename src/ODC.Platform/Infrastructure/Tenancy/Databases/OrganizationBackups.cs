@@ -544,7 +544,7 @@ public sealed partial class OrganizationBackups(
         await using var scope = scopes.CreateAsyncScope();
         var erased = await ErasedAccounts.ReadAsync(scope.ServiceProvider.GetRequiredService<MasterDbContext>(), cancellationToken);
         await using var restored = admin.OwnerContext(organization, database);
-        return await ErasedAccounts.ApplyAsync(restored, erased, cancellationToken);
+        return await ErasedAccounts.ApplyAsync(restored, erased, scope.ServiceProvider.GetServices<IMemberTraces>(), cancellationToken);
     }
 
     /// <summary>

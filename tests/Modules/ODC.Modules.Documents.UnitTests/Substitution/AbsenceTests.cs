@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Substitution.Commands.EndAbsence;
 using ODC.Modules.Documents.Substitution.Commands.RecordAbsence;
 using ODC.Modules.Documents.Substitution.Domain;
@@ -101,6 +102,23 @@ public sealed class AbsenceTests(PostgresDatabase database) : DocumentTestBase(d
 
         Assert.Equal(ErrorType.NotFound, (await guest.SendAsync(new ListAbsencesQuery(World.SignerA.Id))).Failure());
         Assert.Equal(ErrorType.NotFound, (await guest.SendAsync(new RecordAbsenceCommand(World.SignerA.Id, World.SignerA2.Id, Today, Today, null))).Failure());
+    }
+
+    [Fact]
+    public async Task The_notes_about_an_erased_person_go_and_the_absences_stay()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var own = (await RecordAsync(World.SignerA, World.SignerA, World.SignerA2, 0, 1, "Лікарняний")).Ok();
+        var stoodIn = (await RecordAsync(World.ReaderA, World.ReaderA, World.SignerA, 10, 11, "Замість мене колега")).Ok();
+        var other = (await RecordAsync(World.ReaderA, World.ReaderA, World.UnitViewerHr, 20, 21, "Відпустка")).Ok();
+
+        await new AbsenceTraces().ForgetAsync(World.Db, [World.SignerA.Id], token);
+        await World.Db.SaveChangesAsync(token);
+
+        var notes = await World.Db.Set<MemberAbsence>().AsNoTracking().ToDictionaryAsync(static a => a.Id, static a => a.Note, token);
+        Assert.Equal((3, "Відпустка"), (notes.Count, notes[other]));
+        Assert.Null(notes[own]);
+        Assert.Null(notes[stoodIn]);
     }
 
     private User Administrator()

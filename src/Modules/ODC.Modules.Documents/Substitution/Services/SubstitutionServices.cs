@@ -6,6 +6,7 @@ using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.PublicApi;
 using ODC.Modules.Documents.SignerGroups.Services;
 using ODC.Modules.Documents.Substitution.Options;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Substitution.Services;
@@ -24,6 +25,7 @@ internal static class SubstitutionServices
         services.AddScoped<RouteActing>();
         services.AddScoped<RouteAddressing>();
         services.AddScoped<AbsenceDesk>();
+        services.AddSingleton<IMemberTraces, AbsenceTraces>();
         services.AddScoped<SignerGroupService>();
         services.AddScoped<ManagedRoutes>();
         services.AddScoped<IRouteFacts, RouteFacts>();

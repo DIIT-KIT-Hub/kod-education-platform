@@ -139,6 +139,11 @@ public sealed class MemberAbsence : Entity
     public void End(DateTimeOffset moment) => EndedAt ??= moment;
 
     /// <summary>
+    /// Erases the note: a person it is about was erased from the cabinet.
+    /// </summary>
+    internal void ForgetNote() => Note = null;
+
+    /// <summary>
     /// Marks that the substitute was told.
     /// </summary>
     /// <param name="moment">The current moment.</param>
