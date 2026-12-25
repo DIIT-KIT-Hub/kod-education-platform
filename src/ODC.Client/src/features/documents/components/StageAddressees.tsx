@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { UserX } from "lucide-react";
 import type { DocumentStageDto, StageAddresseeDto } from "@/shared/api/schema";
 import { participantRoleNames } from "@/shared/i18n/display";
+import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { isAddressee } from "@/features/documents/lib/addressees";
@@ -32,7 +33,8 @@ export function StageAddressees({ stage }: { readonly stage: DocumentStageDto })
  */
 function Addressee({ addressee }: { readonly addressee: StageAddresseeDto }) {
     const { t } = useLingui();
-    const { kind, name } = addressee;
+    const { kind } = addressee;
+    const name = insideQuotes(addressee.name);
     return (
         <li className={layout.stackSm}>
             <span className={styles.addressee}>
