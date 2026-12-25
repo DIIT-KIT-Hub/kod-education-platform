@@ -38,7 +38,7 @@ function makeBoard(overrides: Partial<Schemas["ControlBoardDto"]> = {}): Schemas
         reported: 2,
         inTime: 21,
         late: 4,
-        units: [{ unitId: "unit-1", name: "Відділ розробки", active: 14, overdue: 3, inTime: 21, late: 4 }],
+        units: [{ unitId: "unit-1", name: "Відділ розробки", active: 14, overdue: 3, inTime: 21, late: 4, notExecuted: 2 }],
         people: [
             {
                 person: makeUserRef({ id: "user-2", fullName: "Бондар Олег" }),
@@ -47,10 +47,22 @@ function makeBoard(overrides: Partial<Schemas["ControlBoardDto"]> = {}): Schemas
                 overdue: 3,
                 inTime: 8,
                 late: 1,
+                notExecuted: 2,
             },
         ],
+        notExecuted: 6,
+        takenOff: 1,
         ...overrides,
     };
+}
+
+/**
+ * What was taken off control.
+ * @param items The rows.
+ * @returns The recorded calls.
+ */
+function mockRemovals(items: Schemas["ControlRemovalDto"][] = []) {
+    return mockApi("get", "/api/v1/resolutions/control/removals", makePage(items));
 }
 
 describe("ResolutionsPage", () => {
@@ -67,6 +79,27 @@ describe("ResolutionsPage", () => {
         expect(table.getByText("№ 2027/0001 · Наказ про ремонт")).toBeInTheDocument();
         expect(table.getByText(/^Прострочено на/)).toBeInTheDocument();
         expect(calls[0]?.query.get("Scope")).toBe("Assigned");
+    });
+
+    it("tells the working days and what changed after the signature", async () => {
+        mockApi(
+            "get",
+            "/api/v1/resolutions",
+            makePage([
+                makeResolutionRow({
+                    dueOn: "2020-01-12",
+                    dueAt: "2020-01-12T21:59:59Z",
+                    isOverdue: true,
+                    workingDays: 3,
+                    isSigned: true,
+                    isChangedAfterSigning: true,
+                }),
+            ]),
+        );
+        renderLists();
+
+        expect(await screen.findByText("3 робочі дні після строку")).toBeInTheDocument();
+        expect(screen.getByText("Змінено після підпису")).toBeInTheDocument();
     });
 
     it("filters by the state", async () => {
@@ -110,6 +143,15 @@ describe("ResolutionsPage", () => {
 describe("ControlBoardPage", () => {
     it("shows the figures, the units and the people, and asks for another period", async () => {
         const calls = mockApi("get", "/api/v1/resolutions/control", makeBoard());
+        const removals = mockRemovals([
+            {
+                id: "change-1",
+                resolution: makeResolutionRow({ isControlled: false }),
+                by: makeUserRef({ id: "user-1", fullName: "Коваленко Марія" }),
+                removedAt: "2027-01-09T09:00:00Z",
+                reason: "Питання вирішено",
+            },
+        ]);
         const { user } = renderPage(<ControlBoardPage />, { path: "/documents/control", url: "/documents/control" });
 
         const figures = within(await screen.findByRole("region", { name: "Показники" }));
@@ -121,9 +163,14 @@ describe("ControlBoardPage", () => {
 
         await user.click(screen.getByRole("radio", { name: "90 днів" }));
         await waitFor(() => expect(calls.at(-1)?.query.get("days")).toBe("90"));
+        await waitFor(() => expect(removals.at(-1)?.query.get("Days")).toBe("90"));
+        const taken = within(await screen.findByRole("table", { name: "Доручення, зняті з контролю" }));
+        expect(taken.getByText("Питання вирішено")).toBeInTheDocument();
+        expect(taken.getByText("Коваленко Марія")).toBeInTheDocument();
     });
 
     it("says so when nothing is under control", async () => {
+        mockRemovals();
         mockApi(
             "get",
             "/api/v1/resolutions/control",

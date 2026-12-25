@@ -1,13 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { ClipboardList } from "lucide-react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import type { ResolutionDto } from "@/shared/api/schema";
 import { formatDay, kyivDay } from "@/shared/i18n/format";
 import { dayAfter } from "@/shared/lib/deadlines";
 import { useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
+import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { DatePicker } from "@/shared/ui/DatePicker";
@@ -16,6 +17,7 @@ import { Field } from "@/shared/ui/Field";
 import { Textarea } from "@/shared/ui/Textarea";
 import { maxDaysAhead, maxTextLength, resolutionsApi } from "@/features/documents/api/resolutionsApi";
 import { useResolutionChange } from "@/features/documents/hooks/useResolutionChange";
+import { ResolutionDueWay, WorkingDaysField, type DueWay } from "./ResolutionDueWay";
 import { ResolutionPeople, toRequest, type ChosenPerson } from "./ResolutionPeople";
 
 /**
@@ -26,6 +28,8 @@ export interface ResolutionDialogProps {
     readonly documentId: string;
     /** The resolution a part of which is handed on; null for a new one. */
     readonly parent: ResolutionDto | null;
+    /** Whether the type of the document asks for the author's signature: its people get the resolution once it is signed. */
+    readonly requiresSignature: boolean;
     /** Whether the dialog is shown. */
     readonly open: boolean;
     /** Called when it is to close. */
@@ -37,7 +41,7 @@ export interface ResolutionDialogProps {
  * @param props The props.
  * @returns The dialog.
  */
-export function ResolutionDialog({ documentId, parent, open, onClose }: ResolutionDialogProps) {
+export function ResolutionDialog({ documentId, parent, requiresSignature, open, onClose }: ResolutionDialogProps) {
     const { t } = useLingui();
     const user = useCurrentUser();
     const run = useResolutionChange();
@@ -46,41 +50,66 @@ export function ResolutionDialog({ documentId, parent, open, onClose }: Resoluti
     // A part handed on once the main resolution is overdue takes its day, which is over.
     const overdue = latest < today;
     const parentDay = formatDay(parent?.dueOn);
-    const schema = z.object({
-        text: z
-            .string()
-            .trim()
-            .min(1, t`Напишіть, що потрібно зробити.`)
-            .max(maxTextLength, t`Текст не може бути довшим за ${maxTextLength} символів.`),
-        people: z
-            .array(z.custom<ChosenPerson>())
-            .min(1, t`Додайте хоча б одну людину.`)
-            .refine(
-                (people) => people.length === 0 || people.some((person) => person.part === "Responsible"),
-                t`Оберіть відповідальну людину.`,
-            ),
-        dueOn: z
-            .string()
-            .refine(
-                (day) => day === "" || (day >= today && day <= latest),
-                t`Оберіть день від сьогодні, не пізніше за найпізніший дозволений.`,
-            ),
-        isControlled: z.boolean(),
-    });
+    const schema = z
+        .object({
+            text: z
+                .string()
+                .trim()
+                .min(1, t`Напишіть, що потрібно зробити.`)
+                .max(maxTextLength, t`Текст не може бути довшим за ${maxTextLength} символів.`),
+            people: z
+                .array(z.custom<ChosenPerson>())
+                .min(1, t`Додайте хоча б одну людину.`)
+                .refine(
+                    (people) => people.length === 0 || people.some((person) => person.part === "Responsible"),
+                    t`Оберіть відповідальну людину.`,
+                ),
+            dueWay: z.enum(["day", "workingDays"]),
+            dueOn: z.string(),
+            workingDays: z.number().optional(),
+            isControlled: z.boolean(),
+        })
+        .superRefine((form, context) => {
+            if (form.dueWay === "workingDays") {
+                if (form.workingDays === undefined) {
+                    context.addIssue({ code: "custom", path: ["workingDays"], message: t`Вкажіть кількість робочих днів.` });
+                }
+            } else if (form.dueOn !== "" && (form.dueOn < today || form.dueOn > latest)) {
+                context.addIssue({
+                    code: "custom",
+                    path: ["dueOn"],
+                    message: t`Оберіть день від сьогодні, не пізніше за найпізніший дозволений.`,
+                });
+            }
+        });
     const { control, register, handleSubmit, formState } = useForm({
         resolver: zodResolver(schema),
-        defaultValues: { text: "", people: [] as ChosenPerson[], dueOn: "", isControlled: parent?.isControlled ?? false },
+        defaultValues: {
+            text: "",
+            people: [] as ChosenPerson[],
+            dueOn: "",
+            dueWay: "day" as DueWay,
+            isControlled: parent?.isControlled ?? false,
+        },
     });
+    const dueWay = useWatch({ control, name: "dueWay" });
 
     /**
      * Saves the resolution.
      * @param form The form values.
      */
     async function save(form: z.infer<typeof schema>): Promise<void> {
-        const body = { text: form.text, dueOn: form.dueOn || null, isControlled: form.isControlled, assignees: toRequest(form.people) };
+        const body = {
+            text: form.text,
+            dueOn: form.dueWay === "day" ? form.dueOn || null : null,
+            isControlled: form.isControlled,
+            assignees: toRequest(form.people),
+            ...(form.dueWay === "workingDays" && form.workingDays !== undefined ? { workingDays: form.workingDays } : {}),
+        };
+        const drafted = t`Чернетку збережено. Підпишіть доручення, щоб надіслати його виконавцям`;
         const outcome = await (parent
-            ? run(() => resolutionsApi.delegate(parent.id, body), t`Доручення передано`)
-            : run(() => resolutionsApi.create(documentId, body), t`Доручення надіслано виконавцям`));
+            ? run(() => resolutionsApi.delegate(parent.id, body), requiresSignature ? drafted : t`Доручення передано`)
+            : run(() => resolutionsApi.create(documentId, body), requiresSignature ? drafted : t`Доручення надіслано виконавцям`));
         if (outcome === "saved") {
             onClose();
         }
@@ -100,6 +129,9 @@ export function ResolutionDialog({ documentId, parent, open, onClose }: Resoluti
             }
         >
             <form className={layout.stack} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
+                {requiresSignature && (
+                    <Alert>{t`Для цього виду документів доручення підписує автор. Виконавці отримають його після Вашого підпису.`}</Alert>
+                )}
                 <Field label={t`Що потрібно зробити`} required error={formState.errors.text?.message}>
                     {(ids) => <Textarea {...ids} {...register("text")} maxLength={maxTextLength} data-initial-focus="" />}
                 </Field>
@@ -118,6 +150,26 @@ export function ResolutionDialog({ documentId, parent, open, onClose }: Resoluti
                 {overdue ? (
                     <p className={[layout.textSm, layout.muted].join(" ")}>{t`Строк буде як в основного доручення: ${parentDay}.`}</p>
                 ) : (
+                    <Controller
+                        control={control}
+                        name="dueWay"
+                        render={({ field }) => <ResolutionDueWay value={field.value} onChange={field.onChange} />}
+                    />
+                )}
+                {!overdue && dueWay === "workingDays" && (
+                    <Controller
+                        control={control}
+                        name="workingDays"
+                        render={({ field, fieldState }) => (
+                            <WorkingDaysField
+                                value={field.value}
+                                onChange={field.onChange}
+                                error={fieldState.error?.message}
+                            />
+                        )}
+                    />
+                )}
+                {!overdue && dueWay === "day" && (
                     <Field
                         label={t`Строк виконання (необов'язково)`}
                         error={formState.errors.dueOn?.message}

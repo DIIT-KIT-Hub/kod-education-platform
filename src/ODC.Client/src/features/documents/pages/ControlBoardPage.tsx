@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, CircleCheck, ClipboardPen, Hourglass, TriangleAlert } from "lucide-react";
+import { CalendarClock, CircleCheck, CircleX, ClipboardPen, EyeOff, Hourglass, TriangleAlert } from "lucide-react";
 import type { ControlBoardDto, ControlBoardPersonDto, ControlBoardUnitDto } from "@/shared/api/schema";
 import { formatNumber } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
@@ -13,6 +13,7 @@ import { Segmented } from "@/shared/ui/Segmented";
 import { SkeletonCards, SkeletonTable } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
 import { controlBoardQuery, controlPeriods, type ControlPeriod } from "@/features/documents/api/resolutionsApi";
+import { ControlRemovals } from "@/features/documents/components/ControlRemovals";
 import { ResolutionExport } from "@/features/documents/components/ResolutionExport";
 
 /** The list the figures lead to. */
@@ -21,7 +22,7 @@ const list = "/documents/resolutions?scope=Controlled";
 /**
  * The figures a unit and a person have alike.
  */
-type Figures = Pick<ControlBoardUnitDto, "active" | "overdue" | "inTime" | "late">;
+type Figures = Pick<ControlBoardUnitDto, "active" | "overdue" | "inTime" | "late" | "notExecuted">;
 
 /**
  * A short list as the only page of a grid.
@@ -79,6 +80,8 @@ export function ControlBoardPage() {
                         <div className={layout.colsStats}>
                             <StatCard label={t`Виконано вчасно`} value={formatNumber(board.data.inTime)} icon={CircleCheck} />
                             <StatCard label={t`Виконано із запізненням`} value={formatNumber(board.data.late)} icon={TriangleAlert} />
+                            <StatCard label={t`Не виконано в строк`} value={formatNumber(board.data.notExecuted)} icon={CircleX} />
+                            <StatCard label={t`Знято з контролю`} value={formatNumber(board.data.takenOff)} icon={EyeOff} />
                         </div>
                     </Card>
                     <Card title={t`За підрозділами`} subtitle={t`Підрозділ визначено за основною посадою відповідальної людини.`}>
@@ -90,6 +93,7 @@ export function ControlBoardPage() {
                     >
                         <People items={board.data.people} />
                     </Card>
+                    <ControlRemovals days={days} />
                 </div>
             )}
         </>
@@ -135,6 +139,7 @@ function useFigureColumns<T extends Figures>(): GridColumn<T>[] {
         },
         { key: "inTime", title: t`Вчасно`, end: true, render: (item) => formatNumber(item.inTime) },
         { key: "late", title: t`Із запізненням`, end: true, render: (item) => formatNumber(item.late) },
+        { key: "notExecuted", title: t`Не виконано`, end: true, render: (item) => formatNumber(item.notExecuted) },
     ];
 }
 

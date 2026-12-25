@@ -72,6 +72,7 @@ export function makeManagedType(changes: Partial<Schemas["DocumentTypeDto"]> = {
         sortOrder: 200,
         isActive: true,
         isContract: false,
+        requiresSignedResolutions: false,
         isBuiltIn: false,
         numberTemplate: "{yyyy}/{n}",
         hasOwnNumbers: false,

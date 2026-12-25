@@ -35,10 +35,25 @@ export function Content() {
                 the last day. How long the author took to review it doesn't count.
             </p>
 
+            <p>
+                <Ui>Not done by the due date</Ui> — the last day fell within the period and has passed, and there is still no report.
+            </p>
+
+            <h2>What was taken off control</h2>
+            <p>
+                The <Ui>Taken off control</Ui> table shows who took an assignment off control in the period, when and why.
+            </p>
+
             <h2>Units and people</h2>
             <p>
                 The tables show the same figures by unit and by person. An assignment counts for its responsible person, and their unit is
                 that of the primary position they hold now.
+            </p>
+
+            <h2>Working days</h2>
+            <p>
+                Lists and files show how many working days are left until the due date or have passed since. They follow the organization's
+                calendar of non-working days, shared with citizens' appeals.
             </p>
 
             <h2>Save the list to a file</h2>

@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
+import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
 import type {
     RegisterFormat,
@@ -28,6 +29,12 @@ export const maxAnswers = 10;
 
 /** How far ahead a last day may be, in days (matches DeadlineRules.MaxDays). */
 export const maxDaysAhead = 365;
+
+/** The most working days a deadline may be given in (matches Resolution.MaxWorkingDays). */
+export const maxWorkingDays = 250;
+
+/** The new last day of a resolution: a day, or a number of working days from today. */
+export type NewDue = { readonly day: string } | { readonly day: null; readonly workingDays: number };
 
 /** The periods of the control board in days (the server takes no other). */
 export const controlPeriods = [30, 90, 365] as const;
@@ -97,6 +104,66 @@ export function controlBoardQuery(days: ControlPeriod) {
 }
 
 /**
+ * What was taken off control in a period: who did it, when and why.
+ * @param days The period.
+ * @param page The page.
+ * @param pageSize The size of a page.
+ * @returns The query.
+ */
+export function controlRemovalsQuery(days: ControlPeriod, page: number, pageSize: number) {
+    return queryOptions({
+        queryKey: ["documents", "resolutions", "control-removals", days, page, pageSize],
+        queryFn: ({ signal }) =>
+            unwrap(
+                api.GET("/api/v1/resolutions/control/removals", {
+                    signal,
+                    params: { query: { Days: days, Page: page, PageSize: pageSize } },
+                }),
+            ),
+        placeholderData: (previous) => previous,
+    });
+}
+
+/**
+ * The day a number of working days from today ends on, by the calendar of the organization.
+ * @param workingDays The number; undefined asks nothing.
+ * @returns The query.
+ */
+export function resolutionDueDayQuery(workingDays: number | undefined) {
+    return queryOptions({
+        queryKey: ["resolution-due-day", workingDays],
+        queryFn: ({ signal }) =>
+            unwrap(api.GET("/api/v1/resolutions/due-day", { signal, params: { query: { workingDays: workingDays ?? 1 } } })),
+        enabled: workingDays !== undefined,
+        staleTime: 60_000,
+    });
+}
+
+/**
+ * A signature of the author with the statement it stands under.
+ * @param id The resolution.
+ * @param signatureId The signature.
+ * @returns The query.
+ */
+export function resolutionSignatureQuery(id: string, signatureId: string) {
+    return queryOptions({
+        queryKey: ["documents", "resolutions", "signature", id, signatureId],
+        queryFn: ({ signal }) =>
+            unwrap(api.GET("/api/v1/resolutions/{id}/signatures/{signatureId}", { signal, params: { path: { id, signatureId } } })),
+    });
+}
+
+/**
+ * The address of the file of a signature.
+ * @param id The resolution.
+ * @param signatureId The signature.
+ * @returns The address.
+ */
+export function resolutionSignatureUrl(id: string, signatureId: string): string {
+    return apiUrl(`/api/v1/resolutions/${id}/signatures/${signatureId}/file`);
+}
+
+/**
  * Finds people a resolution may be given to.
  * @param term A part of the name or e-mail (at least two characters).
  * @returns The query.
@@ -145,10 +212,18 @@ export const resolutionsApi = {
         ),
     cancel: (id: string, reason: string | null, revision: number) =>
         unwrap(api.POST("/api/v1/resolutions/{id}/cancellation", { params: { path: { id } }, body: { reason, revision } })),
-    moveDue: (id: string, day: string, reason: string, revision: number) =>
-        unwrap(api.PUT("/api/v1/resolutions/{id}/due", { params: { path: { id } }, body: { day, reason, revision } })),
-    setControl: (id: string, isControlled: boolean, revision: number) =>
-        unwrap(api.PUT("/api/v1/resolutions/{id}/control", { params: { path: { id } }, body: { isControlled, revision } })),
+    moveDue: (id: string, due: NewDue, reason: string, revision: number) =>
+        unwrap(api.PUT("/api/v1/resolutions/{id}/due", { params: { path: { id } }, body: { ...due, reason, revision } })),
+    takeUnderControl: (id: string, revision: number) =>
+        unwrap(api.PUT("/api/v1/resolutions/{id}/control", { params: { path: { id } }, body: { isControlled: true, revision } })),
+    takeOffControl: (id: string, reason: string, revision: number) =>
+        unwrap(api.PUT("/api/v1/resolutions/{id}/control", { params: { path: { id } }, body: { isControlled: false, reason, revision } })),
+    /** Asks for the statement the author signs. */
+    statement: (id: string, revision: number) =>
+        unwrap(api.POST("/api/v1/resolutions/{id}/statement", { params: { path: { id } }, body: { revision } })),
+    /** Sends the signed statement. */
+    sign: (id: string, token: string, signature: string) =>
+        unwrap(api.POST("/api/v1/resolutions/{id}/signature", { params: { path: { id } }, body: { token, signature } })),
     setAssignees: (id: string, assignees: ResolutionPersonDto[], revision: number) =>
         unwrap(api.PUT("/api/v1/resolutions/{id}/assignees", { params: { path: { id } }, body: { assignees, revision } })),
 };

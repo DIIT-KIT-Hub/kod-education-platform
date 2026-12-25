@@ -139,6 +139,7 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
                 .max(10_000, t`Вкажіть число від 0 до 10 000.`),
             isActive: z.boolean(),
             isContract: z.boolean(),
+            requiresSignedResolutions: z.boolean(),
             numberTemplate: z.string().trim().max(maxTemplateLength),
             hasOwnNumbers: z.boolean(),
             numberedAt: z.enum(["OnCreation", "OnRegistration"]),
@@ -161,6 +162,7 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
             sortOrder: existing?.sortOrder ?? 200,
             isActive: existing?.isActive ?? true,
             isContract: existing?.isContract ?? false,
+            requiresSignedResolutions: existing?.requiresSignedResolutions ?? false,
             numberTemplate: existing?.numberTemplate ?? defaultTemplate,
             hasOwnNumbers: existing?.hasOwnNumbers ?? false,
             numberedAt: existing?.numberedAt ?? "OnCreation",
@@ -393,6 +395,14 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
                                     hint={t`Такий документ має умови: сторони, суму, строк. Він потрапляє до реєстру договорів, а кабінет нагадує про його строк.`}
                                 >
                                     {t`Це договір`}
+                                </Checkbox>
+                            </div>
+                            <div className={grid.full}>
+                                <Checkbox
+                                    {...register("requiresSignedResolutions")}
+                                    hint={t`Виконавці отримають доручення лише після того, як автор підпише його своїм ключем. На вже дані доручення це не впливає.`}
+                                >
+                                    {t`Доручення за документом підписує автор`}
                                 </Checkbox>
                             </div>
                         </div>

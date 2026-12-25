@@ -77,6 +77,7 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     ResolutionAccepted: { title: msg({ message: "Звіт за дорученням прийнято", context: "document-history" }), icon: ClipboardCheck },
     ResolutionReturned: { title: msg({ message: "Звіт за дорученням повернуто", context: "document-history" }), icon: ClipboardX },
     ResolutionCancelled: { title: msg({ message: "Доручення скасовано", context: "document-history" }), icon: ClipboardX },
+    ResolutionSigned: { title: msg({ message: "Доручення підписано", context: "document-history" }), icon: Signature },
     ResolutionDueMoved: { title: msg({ message: "Строк доручення змінено", context: "document-history" }), icon: CalendarClock },
     ResolutionControlChanged: { title: msg({ message: "Контроль доручення змінено", context: "document-history" }), icon: Eye },
     ResolutionAssigneesChanged: { title: msg({ message: "Виконавців доручення змінено", context: "document-history" }), icon: UserCog },
