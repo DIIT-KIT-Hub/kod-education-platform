@@ -15,6 +15,33 @@
     composes: unfold from "../../../shared/styles/unfold.module.css";
 }
 
+.tree {
+    /* The space around a row's contents: the folding control of a branch is laid over the first of them. */
+    --_pad: var(--ds-space-3);
+}
+
+.item {
+    position: relative;
+}
+
+/*
+ * The control that folds a branch stands where a leaf has its empty place: over the start of the row, at the height of
+ * its first line, so the name beside it stays a link of its own.
+ */
+.toggle {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    display: grid;
+    place-items: center;
+    inline-size: calc(var(--_pad) * 2 + 1em);
+    block-size: calc(var(--ds-space-2) * 2 + 1lh);
+    border-radius: var(--ds-radius-sm);
+}
+.item:has(> .branch > .toggle:hover) > .row {
+    background: var(--ds-color-surface-2);
+}
+
 .tree summary {
     list-style: none;
     cursor: pointer;
@@ -26,8 +53,8 @@
 .row {
     display: flex;
     align-items: center;
-    gap: var(--ds-space-3);
-    padding: var(--ds-space-2) var(--ds-space-3);
+    gap: var(--_pad);
+    padding: var(--ds-space-2) var(--_pad);
     border-radius: var(--ds-radius-sm);
     transition: background-color var(--ds-duration-fast);
 }
@@ -89,8 +116,7 @@ details[open] > ul {
         padding-left: var(--ds-space-2);
     }
 
-    .row {
-        gap: var(--ds-space-2);
-        padding-inline: var(--ds-space-2);
+    .tree {
+        --_pad: var(--ds-space-2);
     }
 }

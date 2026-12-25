@@ -1205,6 +1205,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             <Wizard
                 key={round}
                 label={documentMode ? documentLabel : t`Підписання файлів`}
+                // A document is signed in a dialog, under its title; files on a page of their own, right under its title.
+                headingLevel={documentMode ? 3 : 2}
                 onBusyChange={onBusyChange}
                 finish={
                     sealing ? { text: t`Накласти печатку`, icon: Award, run: sign } : { text: t`Підписати`, icon: Signature, run: sign }

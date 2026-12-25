@@ -16176,6 +16176,11 @@ msgstr "Sign with a key whose certificate contains this number: the cabinet will
 msgid "Підпишіть будь-який файл своїм електронним ключем. Підпис створюється у Вашому браузері — ключ нікуди не передається. Підписаний файл Ви завантажуєте на свій пристрій, а копію в кабінеті зберігаєте лише за бажанням."
 msgstr "Sign any file with your electronic key. The signature is made in your browser, and the key is sent nowhere. You download the signed file to your device and keep a copy in the cabinet only if you want to."
 
+#. placeholder {0}: node.name
+#: src/features/structure/components/UnitTree.tsx
+msgid "Підпорядковані підрозділи: {0}"
+msgstr "Subordinate units: {0}"
+
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitTypesPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx

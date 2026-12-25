@@ -51,6 +51,7 @@ interface BranchProps {
  * @returns The list item.
  */
 function Branch({ node, open, expanded }: BranchProps) {
+    const { t } = useLingui();
     if (node.children.length === 0) {
         return (
             <li>
@@ -63,11 +64,16 @@ function Branch({ node, open, expanded }: BranchProps) {
     }
 
     return (
-        <li>
+        // The name is a link, so it stands beside the folding control, never inside it: a link within a button is read
+        // as one control and cannot be reached apart from it.
+        <li className={styles.item}>
+            <span className={styles.row}>
+                <span className={styles.spacer} />
+                <NodeLabel node={node} />
+            </span>
             <details className={styles.branch} open={open || expanded}>
-                <summary className={styles.row}>
+                <summary className={styles.toggle} aria-label={t`Підпорядковані підрозділи: ${node.name}`}>
                     <Icon icon={ChevronRight} size="sm" className={styles.chevron} />
-                    <NodeLabel node={node} />
                 </summary>
                 <ul>
                     {node.children.map((child) => (
