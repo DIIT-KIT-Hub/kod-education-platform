@@ -452,7 +452,7 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
             />
 
             {expired ? (
-                <p className={styles.note}>{t`Цей код більше не діє. Запросіть новий — попередні коди перестануть діяти.`}</p>
+                <p className={styles.note}>{t`Цей код більше не діє. Надішліть новий і введіть код з останнього листа.`}</p>
             ) : longCode ? (
                 <LongCodeForm onCheck={check} onShortCode={() => setLongCode(false)} />
             ) : (

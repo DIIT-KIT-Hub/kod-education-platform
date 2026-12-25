@@ -65,7 +65,7 @@ export function ChangePasswordPage() {
             <AuthHeader
                 icon={KeyRound}
                 title={t`Зміна пароля`}
-                text={t`Після зміни пароля кабінет вийде з облікового запису на всіх інших пристроях.`}
+                text={t`Після зміни пароля Ви вийдете з кабінету на всіх інших пристроях.`}
             />
 
             <form className={styles.form} noValidate onSubmit={handleSubmit(change)}>
