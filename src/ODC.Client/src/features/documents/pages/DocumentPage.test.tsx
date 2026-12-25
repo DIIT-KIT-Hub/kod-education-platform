@@ -295,6 +295,16 @@ async function dialog(title: string) {
     return within(heading.closest("dialog") as HTMLElement);
 }
 
+/**
+ * The open signing window with its wizard, whose code is loaded only when the window opens.
+ * @returns Queries inside the window.
+ */
+async function signingWindow() {
+    const signing = await dialog("Підписання документа");
+    await signing.findByTestId("wizard");
+    return signing;
+}
+
 describe("DocumentPage", () => {
     it("tells the server once that the card was opened", async () => {
         mockDocument(makeDocument());
@@ -418,6 +428,23 @@ describe("DocumentPage", () => {
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
         await user.click(screen.getByRole("link", { name: "До документів" }));
         expect(await navigatedTo()).toBe("/documents");
+    });
+
+    it("keeps the card when a later reading fails, and leaves it only once the document is gone", async () => {
+        mockDocument(makeDocument());
+        const { queryClient } = renderDocument();
+        await loaded();
+
+        // The server is in trouble: the reason is a toast, the card stays as it was read.
+        mockApi("get", "/api/v1/documents/{id}", () => problem(500, "error", "Помилка сервера."));
+        await queryClient.invalidateQueries({ queryKey: ["documents"] });
+        expect(await screen.findByText("Помилка сервера.")).toBeInTheDocument();
+        expect(screen.getByRole("heading", { level: 1, name: "Про затвердження графіка відпусток" })).toBeInTheDocument();
+
+        mockApi("get", "/api/v1/documents/{id}", () => problem(404, "not_found", "Документ не знайдено або видалено."));
+        await queryClient.invalidateQueries({ queryKey: ["documents"] });
+        expect(await screen.findByText("Документ не знайдено")).toBeInTheDocument();
+        expect(screen.queryByRole("heading", { level: 1, name: "Про затвердження графіка відпусток" })).not.toBeInTheDocument();
     });
 
     it("loads the document by the id of the address", async () => {
@@ -1504,13 +1531,14 @@ describe("DocumentPage", () => {
             expect(screen.queryByRole("heading", { name: "Підписання документа" })).not.toBeInTheDocument();
         });
 
-        it("keeps the wizard inactive until the dialog opens, then passes the document with its registered SHA-256", async () => {
+        it("draws no wizard until the dialog opens, then passes the document with its registered SHA-256", async () => {
             const { user } = await renderSignable();
 
-            expect(wizardProps.at(-1)?.active).toBe(false);
+            // A reader of the card never loads the signing code: the wizard appears with its window.
+            expect(wizardProps).toHaveLength(0);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
-            const signing = await dialog("Підписання документа");
+            const signing = await signingWindow();
             expect(signing.getByText("№ 2026/0001 · order.pdf")).toBeInTheDocument();
             expect(signing.getByTestId("wizard")).toHaveAttribute("data-active", "true");
             expect(wizardProps.at(-1)?.target).toEqual({
@@ -1528,7 +1556,7 @@ describe("DocumentPage", () => {
             const { user } = await renderSignable();
 
             await user.click(screen.getByRole("button", { name: "Підписати" }));
-            const signing = await dialog("Підписання документа");
+            const signing = await signingWindow();
             await user.click(signing.getByRole("button", { name: "wizard busy" }));
             expect(signing.getByRole("button", { name: "Закрити" })).toBeDisabled();
 
@@ -1543,7 +1571,7 @@ describe("DocumentPage", () => {
             const { user } = await renderSignable();
 
             await user.click(screen.getByRole("button", { name: "Підписати" }));
-            const signing = await dialog("Підписання документа");
+            const signing = await signingWindow();
             expect(signing.queryByRole("button", { name: "Готово" })).not.toBeInTheDocument();
             // The signature ends the right to sign: the card read again says so.
             const loads = mockDocument(makeDocument({ status: "Signed" }));
@@ -1564,21 +1592,21 @@ describe("DocumentPage", () => {
             const { user } = await renderSignable();
 
             await user.click(screen.getByRole("button", { name: "Підписати" }));
-            const signing = await dialog("Підписання документа");
+            const signing = await signingWindow();
             await user.click(signing.getByRole("button", { name: "wizard signed" }));
             await user.click(await signing.findByRole("button", { name: "Готово" }));
 
             await waitFor(() => expect(wizardMounts.count).toBe(2));
             expect(wizardProps.at(-1)?.active).toBe(false);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
-            expect((await dialog("Підписання документа")).queryByRole("button", { name: "Готово" })).not.toBeInTheDocument();
+            expect((await signingWindow()).queryByRole("button", { name: "Готово" })).not.toBeInTheDocument();
         });
 
         it("leads from the result to the next documents to sign", async () => {
             const { user, router } = await renderSignable();
 
             await user.click(screen.getByRole("button", { name: "Підписати" }));
-            const signing = await dialog("Підписання документа");
+            const signing = await signingWindow();
             await user.click(signing.getByRole("button", { name: "wizard signed" }));
             await user.click(await signing.findByRole("link", { name: "До документів, що очікують на мене" }));
 

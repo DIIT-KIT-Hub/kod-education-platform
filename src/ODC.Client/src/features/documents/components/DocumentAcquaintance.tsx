@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpenCheck, Check, ClipboardList, Signature } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { AcquaintanceRoundDto, DocumentDetailsDto, MyAcquaintanceDto } from "@/shared/api/schema";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
@@ -17,10 +17,14 @@ import { acquaintanceApi, documentAcquaintanceQuery } from "@/features/documents
 import { refreshDocuments } from "@/features/documents/api/documentsApi";
 import { useOpened } from "@/features/documents/lib/openedFiles";
 import { AcquaintanceBar } from "./AcquaintanceBar";
-import { AcquaintanceSigningDialog } from "./AcquaintanceSigningDialog";
 import styles from "./DocumentAcquaintance.module.css";
 import { RoundBadges } from "./RoundBadges";
 import { StartAcquaintanceDialog } from "./StartAcquaintanceDialog";
+
+/** The window of an acquaintance under a signature: it reads a key, so its code is loaded when it first opens. */
+const AcquaintanceSigningDialog = lazy(() =>
+    import("./AcquaintanceSigningDialog").then((module) => ({ default: module.AcquaintanceSigningDialog })),
+);
 
 /**
  * The acquaintance with a completed document on its card: the request to the person themselves, and the rounds with their
@@ -98,6 +102,8 @@ function MyAcquaintance({ document, asked }: MyAcquaintanceProps) {
     const opened = useOpened(user.id, document.id, document.file.sha256);
     const [saving, setSaving] = useState(false);
     const [signing, setSigning] = useState(false);
+    // The signing window is built when it is first opened.
+    const [signingShown, setSigningShown] = useState(false);
     const { fullName: starter } = asked.startedBy;
 
     if (asked.acknowledgedAt) {
@@ -111,6 +117,14 @@ function MyAcquaintance({ document, asked }: MyAcquaintanceProps) {
     // A round that was closed asks nothing any more: a confirmation would only be refused.
     if (asked.state === "Closed") {
         return null;
+    }
+
+    /**
+     * Opens the window that confirms the acquaintance with a signature.
+     */
+    function openSigning(): void {
+        setSigningShown(true);
+        setSigning(true);
     }
 
     /**
@@ -158,7 +172,7 @@ function MyAcquaintance({ document, asked }: MyAcquaintanceProps) {
                             icon={asked.requiresSignature ? Signature : BookOpenCheck}
                             disabled={!opened}
                             busy={saving}
-                            onClick={() => (asked.requiresSignature ? setSigning(true) : void acknowledge())}
+                            onClick={() => (asked.requiresSignature ? openSigning() : void acknowledge())}
                         >
                             {asked.requiresSignature ? t`Ознайомитися під підпис` : t`Ознайомитися`}
                         </Button>
@@ -166,14 +180,16 @@ function MyAcquaintance({ document, asked }: MyAcquaintanceProps) {
                     </div>
                 </div>
             </Alert>
-            {asked.requiresSignature && (
-                <AcquaintanceSigningDialog
-                    documentId={document.id}
-                    roundId={asked.roundId}
-                    fileSha256={document.file.sha256}
-                    open={signing}
-                    onClose={() => setSigning(false)}
-                />
+            {asked.requiresSignature && signingShown && (
+                <Suspense fallback={null}>
+                    <AcquaintanceSigningDialog
+                        documentId={document.id}
+                        roundId={asked.roundId}
+                        fileSha256={document.file.sha256}
+                        open={signing}
+                        onClose={() => setSigning(false)}
+                    />
+                </Suspense>
             )}
         </>
     );
