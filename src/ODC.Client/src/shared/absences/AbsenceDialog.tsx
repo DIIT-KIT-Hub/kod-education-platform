@@ -10,7 +10,6 @@ import type { UserLookupItemDto } from "@/shared/api/schema";
 import { kyivDay } from "@/shared/i18n/format";
 import { dayAfter } from "@/shared/lib/deadlines";
 import layout from "@/shared/styles/layout.module.css";
-import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { DatePicker } from "@/shared/ui/DatePicker";
 import { Dialog, DialogActions } from "@/shared/ui/Dialog";
@@ -47,7 +46,6 @@ export function AbsenceDialog({ memberId, own, open, onClose }: AbsenceDialogPro
     const picker = useRef<HTMLDivElement>(null);
     const [term, setTerm] = useState("");
     const [substitute, setSubstitute] = useState<UserLookupItemDto | null>(null);
-    const [refused, setRefused] = useState<string | null>(null);
     const found = useQuery(substitutesQuery(memberId, term));
     const today = kyivDay(new Date());
     const latest = dayAfter(today, maxAbsenceDays);
@@ -93,11 +91,10 @@ export function AbsenceDialog({ memberId, own, open, onClose }: AbsenceDialogPro
      * @param form The form values.
      */
     async function save(form: z.infer<typeof schema>): Promise<void> {
-        setRefused(null);
         try {
             await absencesApi.record(memberId, { ...form, note: form.note || null });
         } catch (failure) {
-            setRefused(describeError(failure, t`Не вдалося записати відсутність. Спробуйте ще раз.`));
+            toast(describeError(failure, t`Не вдалося записати відсутність. Спробуйте ще раз.`), { tone: "error" });
             return;
         }
 
@@ -180,7 +177,6 @@ export function AbsenceDialog({ memberId, own, open, onClose }: AbsenceDialogPro
                 <Field label={t`Примітка`} hint={t`Необов'язково. Заступник її не побачить.`} error={errors.note?.message}>
                     {(ids) => <Textarea {...ids} {...register("note")} rows={2} maxLength={maxNoteLength} />}
                 </Field>
-                {refused && <Alert tone="danger">{refused}</Alert>}
                 <DialogActions>
                     <Button variant="secondary" disabled={isSubmitting} onClick={onClose}>
                         {t`Скасувати`}

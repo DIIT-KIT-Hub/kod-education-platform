@@ -63,7 +63,7 @@ describe("AbsencesCard", () => {
         await user.click(await within(dialog).findByRole("button", { name: /Коваленко Марія/ }));
         await user.click(within(dialog).getByRole("button", { name: "Записати" }));
 
-        expect(await within(dialog).findByText("Обраний заступник сам відсутній у ці дні.")).toBeInTheDocument();
+        expect(await screen.findByText("Обраний заступник сам відсутній у ці дні.")).toBeInTheDocument();
         expect(recorded[0]?.body).toMatchObject({ substituteId: "u-2", startsOn: `${year}-${month}-${day}`, note: null });
     });
 

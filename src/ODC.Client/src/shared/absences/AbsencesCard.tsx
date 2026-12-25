@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, UserCheck } from "lucide-react";
 import { useState } from "react";
+import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { AbsenceDto } from "@/shared/api/schema";
 import { formatDay } from "@/shared/i18n/format";
@@ -51,7 +52,8 @@ export function AbsencesCard({ memberId, own }: AbsencesCardProps) {
     // Every opening begins a fresh form.
     const [turn, setTurn] = useState(0);
 
-    if (absences.isError) {
+    // A refresh that merely failed keeps the card with its open window.
+    if (absences.isError && (!absences.data || isRefusal(absences.error))) {
         return null;
     }
 
