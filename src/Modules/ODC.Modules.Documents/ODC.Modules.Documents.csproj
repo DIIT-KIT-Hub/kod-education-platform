@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\ODC.Platform\ODC.Platform.csproj" />
+    <!-- The launch of the converter and the protocol of the processing service (Composition/Services). -->
+    <ProjectReference Include="..\..\ODC.Processing.Core\ODC.Processing.Core.csproj" />
     <ProjectReference Include="..\ODC.Modules.Documents.Contracts\ODC.Modules.Documents.Contracts.csproj" />
     <ProjectReference Include="..\ODC.Modules.Communication.Contracts\ODC.Modules.Communication.Contracts.csproj" />
     <ProjectReference Include="..\ODC.Modules.Notifications.Contracts\ODC.Modules.Notifications.Contracts.csproj" />

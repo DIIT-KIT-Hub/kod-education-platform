@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The processing service (services/processing/CLAUDE.md): it parses other people's files for the cabinet in a process
+       that has nothing worth stealing. Of the cabinet it references the leaf library alone, never the kernel, the platform
+       or a module (ModuleArchitectureTests). -->
+
+  <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\ODC.Processing.Core\ODC.Processing.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ODC.Processing.Tests" />
+  </ItemGroup>
+
+</Project>

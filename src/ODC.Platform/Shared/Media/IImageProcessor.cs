@@ -19,6 +19,6 @@ public interface IImageProcessor
     /// <param name="crop">The part of the image chosen by the user, if any.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The renditions, or <see langword="null"/> when the file is not a supported image (JPEG, PNG, WebP, AVIF, GIF).</returns>
-    /// <exception cref="ImageProcessingException">The queue is full, or the image has too many pixels or takes too long.</exception>
+    /// <exception cref="ImageProcessingException">The queue is full, the processing service does not work, or the image has too many pixels or takes too long.</exception>
     Task<ProcessedImage?> ProcessAsync(Stream source, long length, MediaPurpose purpose, ImageCrop? crop, CancellationToken cancellationToken);
 }

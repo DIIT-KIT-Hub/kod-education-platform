@@ -235,7 +235,7 @@ dotnet_diagnostic.CS1591.severity = none
 [src/**/Domain/**.cs]
 dotnet_diagnostic.S1144.severity = none
 
-[tests/**/*.cs]
+[{tests,services/processing/tests}/**/*.cs]
 # Descriptive test names use underscores.
 dotnet_diagnostic.CA1707.severity = none
 # Handlers and fixtures the container, reflection or xUnit creates, with empty members on purpose.

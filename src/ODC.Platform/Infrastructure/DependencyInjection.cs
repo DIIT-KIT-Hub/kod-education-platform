@@ -20,6 +20,7 @@ using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
+using ODC.Platform.Infrastructure.Processing;
 using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -230,12 +231,18 @@ public static class DependencyInjection
             services.AddSingleton<DatabaseSizes>();
             services.AddSingleton<IMarkdownRenderer, MarkdigRenderer>();
             services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
+            services.AddProcessing(configuration);
             services.AddSingleton<VipsImageProcessor>();
+            services.AddSingleton<RemoteImageProcessor>();
             services.AddSingleton<ImageFairness>();
 
-            // The queue's shares of one person (a person's burst waits behind itself, not in front of the others).
+            // The queue's shares of one person (a person's burst waits behind itself, not in front of the others), whether the
+            // images are encoded here or by the processing service. Only the processor used is ever created: with a service
+            // configured libvips is not loaded into this process.
             services.AddScoped<IImageProcessor>(static provider => new FairImageProcessor(
-                provider.GetRequiredService<VipsImageProcessor>(),
+                provider.GetRequiredService<IOptions<ProcessingOptions>>().Value.IsConfigured
+                    ? provider.GetRequiredService<RemoteImageProcessor>()
+                    : (IImageProcessor)provider.GetRequiredService<VipsImageProcessor>(),
                 provider.GetRequiredService<ICurrentUser>(),
                 provider.GetRequiredService<ImageFairness>()));
             services.AddSingleton<IMediaStorage, LocalMediaStorage>();

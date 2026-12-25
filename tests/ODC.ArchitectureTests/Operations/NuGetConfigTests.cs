@@ -38,7 +38,7 @@ public sealed class NuGetConfigTests
     {
         var root = ServerAssemblies.RepositoryRoot();
         var others = Directory.EnumerateDirectories(root)
-            .Where(static d => Path.GetFileName(d) is "src" or "tests" or "tools")
+            .Where(static d => Path.GetFileName(d) is "src" or "services" or "tests" or "tools")
             .SelectMany(static d => Directory.EnumerateFiles(d, "nuget.config", new EnumerationOptions { RecurseSubdirectories = true, MatchCasing = MatchCasing.CaseInsensitive }))
             .Where(static f => !f.Contains("node_modules", StringComparison.Ordinal))
             .Select(f => Path.GetRelativePath(root, f));

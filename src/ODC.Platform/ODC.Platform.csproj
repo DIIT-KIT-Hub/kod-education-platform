@@ -16,9 +16,6 @@
     <PackageReference Include="HtmlSanitizer" />
     <PackageReference Include="MailKit" />
     <PackageReference Include="Markdig" />
-    <!-- libvips: fast, low-memory image processing with an AVIF (AV1) encoder; native binaries for Windows, Linux and macOS. -->
-    <PackageReference Include="NetVips" />
-    <PackageReference Include="NetVips.Native" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
@@ -35,6 +32,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The encoding of images and the client of the processing service (Infrastructure/Media, Infrastructure/Processing). -->
+    <ProjectReference Include="..\ODC.Processing.Core\ODC.Processing.Core.csproj" />
     <ProjectReference Include="..\ODC.SharedKernel\ODC.SharedKernel.csproj" />
   </ItemGroup>
 

@@ -1,0 +1,20 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Lead" />
+    <BuildType Name="Release" />
+  </Configurations>
+  <Folder Name="/Solution Items/">
+    <File Path="Dockerfile" />
+    <File Path="CLAUDE.md" />
+  </Folder>
+  <Folder Name="/shared/">
+    <Project Path="../../src/ODC.Processing.Core/ODC.Processing.Core.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/ODC.Processing/ODC.Processing.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ODC.Processing.Tests/ODC.Processing.Tests.csproj" />
+  </Folder>
+</Solution>
