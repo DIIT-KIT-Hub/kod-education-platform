@@ -63,7 +63,7 @@ internal static class DocumentFieldsJson
     /// </summary>
     /// <typeparam name="T">The record.</typeparam>
     /// <param name="text">The JSON object.</param>
-    /// <returns>The record.</returns>
+    /// <returns>What was read, or <see langword="null"/> for the JSON null.</returns>
     private static T? ReadRecord<T>(string text)
         where T : class
         => JsonSerializer.Deserialize<T>(text, Options);

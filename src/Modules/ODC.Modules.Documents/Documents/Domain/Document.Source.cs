@@ -87,15 +87,6 @@ public sealed partial class Document
     }
 
     /// <summary>
-    /// Asks for a new file of a text written in the cabinet: something its letterhead prints changed.
-    /// </summary>
-    internal void AwaitNewFile()
-    {
-        EnsureEditable();
-        AwaitsFile |= BodyHtml is not null;
-    }
-
-    /// <summary>
     /// Whether the current file was made of a content.
     /// </summary>
     /// <param name="digest">The digest of the content.</param>
@@ -116,5 +107,14 @@ public sealed partial class Document
 
         ComposedFrom = digest;
         AwaitsFile = false;
+    }
+
+    /// <summary>
+    /// Asks for a new file of a text written in the cabinet: something its letterhead prints changed.
+    /// </summary>
+    internal void AwaitNewFile()
+    {
+        EnsureEditable();
+        AwaitsFile |= BodyHtml is not null;
     }
 }
