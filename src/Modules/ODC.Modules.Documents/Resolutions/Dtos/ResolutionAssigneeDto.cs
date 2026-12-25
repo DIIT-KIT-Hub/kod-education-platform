@@ -11,10 +11,10 @@ namespace ODC.Modules.Documents.Resolutions.Dtos;
 /// <param name="Part">What is asked of them.</param>
 /// <param name="State">Where their part stands.</param>
 /// <param name="ReportText">What they reported.</param>
-/// <param name="ReportedAt">When.</param>
+/// <param name="ReportedAt">When they reported.</param>
 /// <param name="ReportedBy">The substitute who reported in their place, if one did.</param>
 /// <param name="DecidedBy">Who accepted or returned the report.</param>
-/// <param name="DecidedAt">When.</param>
+/// <param name="DecidedAt">When it was decided.</param>
 /// <param name="ReturnReason">Why it was returned.</param>
 /// <param name="Answers">The documents the report names, those the reader sees.</param>
 /// <param name="CanReport">Whether the reader reports about this part now.</param>

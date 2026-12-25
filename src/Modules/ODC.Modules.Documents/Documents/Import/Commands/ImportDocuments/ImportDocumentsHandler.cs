@@ -12,7 +12,6 @@ using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
-using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
@@ -199,7 +198,7 @@ internal sealed class ImportDocumentsHandler(
         line = line with
         {
             Format = draft.Container.Format,
-            Contents = draft.Described,
+            Contents = draft.Describe(),
             Signatures = [.. draft.Container.Signatures.Select(static s => ImportedSignatureDto.Of(s))],
         };
         if (!digests.Add(draft.Sha256))

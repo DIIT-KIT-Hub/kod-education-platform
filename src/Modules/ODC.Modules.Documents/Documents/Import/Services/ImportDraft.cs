@@ -19,7 +19,8 @@ internal sealed record ImportDraft(FileUpload Upload, string Sha256, InspectedCo
     public long Size => Upload.Length + Contents.Where(static c => !c.IsContainer).Sum(static c => (long)c.File.Content.Length);
 
     /// <summary>
-    /// Gets the documents for an answer.
+    /// Describes the documents for an answer.
     /// </summary>
-    public IReadOnlyList<ImportedContentDto> Described => [.. Contents.Select(static c => new ImportedContentDto(c.File.Name, c.File.Content.Length, c.IsKnown))];
+    /// <returns>The documents.</returns>
+    public IReadOnlyList<ImportedContentDto> Describe() => [.. Contents.Select(static c => new ImportedContentDto(c.File.Name, c.File.Content.Length, c.IsKnown))];
 }

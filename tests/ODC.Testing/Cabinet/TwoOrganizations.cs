@@ -263,7 +263,7 @@ internal sealed class TwoOrganizations : IDisposable
     {
         var permissions = Task.Run(() => new PermissionResolver(Db, new Catalog(Master)).GetEffectivePermissionsAsync(user.Id, CancellationToken.None)).GetAwaiter().GetResult();
         var services = new ServiceCollection()
-            .AddLogging()
+            .AddLogging(FileLogProvider.AddTo)
             .AddApplication();
 
         // The infrastructure of production (AddInfrastructure) is replaced by the shared in-memory database and fakes.

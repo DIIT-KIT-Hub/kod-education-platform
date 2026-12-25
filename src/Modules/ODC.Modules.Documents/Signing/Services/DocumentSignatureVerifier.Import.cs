@@ -312,7 +312,7 @@ internal sealed partial class DocumentSignatureVerifier
     /// The certificate as the cabinet keeps it for a signature of an outsider: the taxpayer number only by its last digits.
     /// </summary>
     /// <param name="certificate">The certificate.</param>
-    /// <returns>The certificate.</returns>
+    /// <returns>What is kept of it.</returns>
     private static SignerCertificate Mask(X509Certificate2 certificate)
     {
         var described = Describe(certificate);
@@ -331,7 +331,7 @@ internal sealed partial class DocumentSignatureVerifier
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="longest">The most characters.</param>
-    /// <returns>The text.</returns>
+    /// <returns>The text as it is kept.</returns>
     private static string? Cut(string? text, int longest)
     {
         if (text is null)
@@ -387,7 +387,7 @@ internal sealed partial class DocumentSignatureVerifier
     /// <param name="reason">The reason.</param>
     /// <param name="proven">The time a verified time-stamp proves, if any.</param>
     /// <param name="level">The level found, if it was read.</param>
-    /// <returns>The signature.</returns>
+    /// <returns>The findings about it.</returns>
     private static ImportedSignatureFindings Judged(Found found, ImportVerdict verdict, ImportReason reason, DateTimeOffset? proven = null, string? level = null)
     {
         var claimed = found.SigningTime is null ? ImportTimeSource.None : ImportTimeSource.SignatureAttribute;

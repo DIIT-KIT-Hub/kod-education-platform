@@ -76,7 +76,7 @@ internal sealed class ResolutionRegister(OrganizationDbContext db, ICurrentUser 
     /// <param name="resolutions">The resolutions.</param>
     /// <param name="state">The state.</param>
     /// <param name="today">Today, in Kyiv time.</param>
-    /// <returns>The resolutions.</returns>
+    /// <returns>Those in the state.</returns>
     private static IQueryable<Resolution> InState(IQueryable<Resolution> resolutions, ResolutionListState? state, DateOnly today)
     {
         var soon = today.AddDays(SoonDays);
@@ -119,7 +119,7 @@ internal sealed class ResolutionRegister(OrganizationDbContext db, ICurrentUser 
     /// <param name="me">The user.</param>
     /// <param name="state">The state of their part.</param>
     /// <param name="today">Today, in Kyiv time.</param>
-    /// <returns>The resolutions.</returns>
+    /// <returns>Those of the user.</returns>
     private IQueryable<Resolution> AssignedIn(IQueryable<Resolution> resolutions, Guid me, ResolutionListState? state, DateOnly today)
     {
         var parts = ResolutionParts.Of(db, me, today);

@@ -146,6 +146,17 @@ internal sealed class AcquaintanceStatements(IDataProtectionProvider dataProtect
     }
 
     /// <summary>
+    /// Puts a text a person typed on one line, so that it cannot add lines of its own to the statement.
+    /// </summary>
+    /// <param name="value">The text.</param>
+    /// <returns>The text on one line.</returns>
+    private static string OneLine(string value)
+    {
+        var characters = value.Select(static c => char.IsControl(c) || c is '\u2028' or '\u2029' ? ' ' : c).ToArray();
+        return new string(characters);
+    }
+
+    /// <summary>
     /// Writes the text of a statement. It is always Ukrainian, like every evidence of the cabinet.
     /// </summary>
     /// <param name="entry">The person's place in the round.</param>
@@ -174,16 +185,5 @@ internal sealed class AcquaintanceStatements(IDataProtectionProvider dataProtect
         return text.ToString();
 
         void Line(FormattableString line) => text.Append(line.ToString(CultureInfo.InvariantCulture)).Append('\n');
-    }
-
-    /// <summary>
-    /// Puts a text a person typed on one line, so that it cannot add lines of its own to the statement.
-    /// </summary>
-    /// <param name="value">The text.</param>
-    /// <returns>The text on one line.</returns>
-    private static string OneLine(string value)
-    {
-        var characters = value.Select(static c => char.IsControl(c) || c is '\u2028' or '\u2029' ? ' ' : c).ToArray();
-        return new string(characters);
     }
 }

@@ -281,6 +281,7 @@ internal sealed class DocumentRegister(
     /// last whatever the direction, the newest first.
     /// </summary>
     /// <param name="documents">The documents.</param>
+    /// <param name="rounds">The rounds of acquaintance that wait for the user.</param>
     /// <param name="descending">Whether the latest deadline comes first.</param>
     /// <returns>The sorted query.</returns>
     private IOrderedQueryable<Document> ByDeadline(IQueryable<Document> documents, IQueryable<AcquaintanceRound> rounds, bool descending)
