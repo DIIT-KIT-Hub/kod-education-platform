@@ -4,11 +4,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Fingerprint, UserCheck } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { z } from "zod";
 import { ApiError, describeError } from "@/shared/api/problem";
 import { canSignInWith } from "@/shared/lib/emailAddress";
 import { passkeyRefusal, supportsPasskeys, usePasskey as askForPasskey } from "@/shared/lib/passkeys";
+import layout from "@/shared/styles/layout.module.css";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { Field } from "@/shared/ui/Field";
@@ -160,6 +161,9 @@ export function LoginPage() {
             </div>
 
             <p className={styles.note}>{t`Забули пароль? Попросіть адміністратора скинути його.`}</p>
+            <p className={styles.note}>
+                <Link className={layout.link} to="/about-emails">{t`Як упізнати справжній лист кабінету`}</Link>
+            </p>
         </>
     );
 }

@@ -144,11 +144,28 @@ export interface VerifyResult {
  * and CA certificates come from the server's trust list, and the library talks to the providers only through the
  * same-origin relay.
  */
-const config = {
-    scripts: ["/lib/eusign/euscpt.js", "/lib/eusign/euscpm.js", "/lib/eusign/euscp.ex.js"],
+const libraryScripts = ["/lib/eusign/euscpt.js", "/lib/eusign/euscpm.js", "/lib/eusign/euscp.ex.js"];
+
+/**
+ * Where the library gets what the server gives it. A person without an account signs through addresses of their own visit.
+ */
+export interface SigningSources {
+    /** The relay to the providers. */
+    readonly proxy: string;
+    /** The list of the providers. */
+    readonly providers: string;
+    /** The certificates of the trust list. */
+    readonly certificates: string;
+    /** The antiforgery token the relay asks for, as it is when the library starts. */
+    readonly antiforgery: () => string;
+}
+
+/** The addresses of everybody who is signed in. */
+const memberSources: SigningSources = {
     proxy: "/api/v1/eusign/proxy",
-    casUrl: trustListUrls.providers,
-    certificatesUrl: trustListUrls.certificates,
+    providers: trustListUrls.providers,
+    certificates: trustListUrls.certificates,
+    antiforgery: antiforgeryTokenNow,
 };
 
 /**
@@ -246,6 +263,12 @@ export class SigningClient {
     private ready: Promise<{ providers: string[] }> | null = null;
 
     /**
+     * Creates a client; the worker starts with {@link init}.
+     * @param sources Where the library gets what the server gives it.
+     */
+    constructor(private readonly sources: SigningSources = memberSources) {}
+
+    /**
      * Starts the worker and loads the library (about 3 MB compressed, once per worker).
      * @returns The names of the qualified trust service providers.
      */
@@ -269,12 +292,12 @@ export class SigningClient {
             };
             const absolute = (path: string) => new URL(path, window.location.origin).href;
             this.ready = this.call<{ providers: string[] }>("init", {
-                scripts: config.scripts.map(absolute),
-                proxy: absolute(config.proxy),
-                casUrl: absolute(config.casUrl),
-                certificatesUrl: absolute(config.certificatesUrl),
+                scripts: libraryScripts.map(absolute),
+                proxy: absolute(this.sources.proxy),
+                casUrl: absolute(this.sources.providers),
+                certificatesUrl: absolute(this.sources.certificates),
                 language: i18n.locale === "en" ? "en" : "uk",
-                antiforgery: antiforgeryTokenNow(),
+                antiforgery: this.sources.antiforgery(),
             });
             // A failed start leaves no half-ready worker behind: the next attempt begins with a fresh one.
             const worker = this.worker;
