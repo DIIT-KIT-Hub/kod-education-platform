@@ -11,6 +11,7 @@
 # state/secrets       a folder per reader (shared, web, worker, db, logs, fluent-bit), a file per value, called like the setting
 # state/rabbitmq      definitions.json with salted hashes of the passwords
 # state/valkey        users.acl with hashes of the passwords
+# state/companions    the keys of compose.companions.yaml, only with ODC_COMPANIONS
 #
 # OpenSearch's accounts have no hashes here: its init.sh has OpenSearch's own tool make them.
 #
@@ -161,6 +162,28 @@ else
     mv "$work/site.key" tls/site.key
     mv "$work/site.crt" tls/site.crt
     echo "Made: the certificate of https://$host. Let the browser trust ca/site-ca.crt of the state folder."
+fi
+
+# ---- The servers of compose.companions.yaml, for tests alone: only when that file asks for them.
+if [ -n "${ODC_COMPANIONS:-}" ]; then
+    leaf s3 0:0 s3 serverAuth DNS:s3
+    leaf keycloak 1000:0 keycloak serverAuth DNS:keycloak
+    leaf directory 0:0 directory serverAuth DNS:directory
+    if [ ! -e companions ]; then
+        mkdir "$work/companions" "$work/companions/s3" "$work/companions/cabinet"
+        openssl rand -hex 10 | tr -d '\n' > "$work/companions/s3/access_key"
+        password "$work/companions/s3/secret_key"
+        # The same keys for the cabinet, whose account is another one.
+        cp "$work/companions/s3/access_key" "$work/companions/cabinet/Storage__S3__AccessKey"
+        cp "$work/companions/s3/secret_key" "$work/companions/cabinet/Storage__S3__SecretKey"
+        password "$work/companions/keycloak_password"
+        give 0:0 "$work"/companions/s3/*
+        give "$cabinet" "$work"/companions/cabinet/*
+        give 1000:0 "$work/companions/keycloak_password"
+        find "$work/companions" -type d -exec chmod 0755 {} +
+        mv "$work/companions" companions
+        echo "Made: the keys of the companions."
+    fi
 fi
 
 # ---- The passwords, with everything that repeats them or their hashes: made together or not at all.

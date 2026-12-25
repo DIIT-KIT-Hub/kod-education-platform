@@ -1,0 +1,193 @@
+# Servers to try the cabinet against, for a machine of tests and NEVER for people's data: an S3 store, an identity provider
+# (OpenID Connect) and a directory. No other file names this one. Last in COMPOSE_FILE:
+#
+#   COMPOSE_FILE=compose.yaml:compose.companions.yaml       COMPOSE_PROFILES=companion-oidc,companion-directory
+#
+# then docker compose run --rm setup (it adds their certificates and keys) before docker compose up. Each stands in a network
+# of its own with the containers that call it. The S3 store comes with the file: the private files of the cabinet go there
+# from the first start, so take a new stack, or copy them first ("storage copy", docs/DEPLOYMENT.md).
+#
+# versitygw (Apache-2.0) is the store: one small program over a folder. MinIO is AGPL and publishes no images any more.
+# Images were chosen from their documentation and never run: "# verify:" everywhere.
+name: odc-stack
+
+x-companion: &companion
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "2" }
+  restart: "no"
+
+x-cabinet-s3: &cabinet-s3
+  Storage__Provider: S3
+  Storage__S3__ServiceUrl: https://s3:7070
+  Storage__S3__Bucket: odc-files
+  Storage__S3__ForcePathStyle: "true"
+  # The authority of the stack beside those of the system, whose folder of certificates stays. # verify: .NET reads both.
+  SSL_CERT_FILE: /etc/odc/ca.crt
+
+services:
+  setup:
+    environment:
+      ODC_COMPANIONS: "yes"
+
+  s3:
+    <<: *companion
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    # Root without any capability: the owner of its volume and of nothing else.
+    user: "0:0"
+    read_only: true
+    # A folder of the root is a bucket. The keys come from files, so that no variable of the container's definition holds them.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        mkdir -p /data/odc-files
+        ROOT_ACCESS_KEY="$$(cat /run/secrets/s3_access_key)"
+        ROOT_SECRET_KEY="$$(cat /run/secrets/s3_secret_key)"
+        export ROOT_ACCESS_KEY ROOT_SECRET_KEY
+        exec versitygw --port :7070 --cert /etc/odc/tls.crt --key /etc/odc/tls.key posix /data
+    secrets:
+      - s3_access_key
+      - s3_secret_key
+      - source: s3_key
+        target: /etc/odc/tls.key
+    configs:
+      - source: s3_certificate
+        target: /etc/odc/tls.crt
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "7070"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    volumes:
+      - s3-data:/data
+    networks: [companion-s3]
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 128
+
+  migrate:
+    depends_on: &s3-first
+      s3: { condition: service_healthy }
+    network_mode: !reset null
+    networks: [companion-s3]
+    environment: *cabinet-s3
+    secrets: &cabinet-s3-keys
+      - Storage__S3__AccessKey
+      - Storage__S3__SecretKey
+    configs: &cabinet-authority
+      - source: stack_ca
+        target: /etc/odc/ca.crt
+
+  web:
+    depends_on: *s3-first
+    environment: *cabinet-s3
+    secrets: *cabinet-s3-keys
+    networks:
+      companion-s3:
+      companion-oidc:
+      companion-directory:
+
+  worker:
+    depends_on: *s3-first
+    environment: *cabinet-s3
+    secrets: *cabinet-s3-keys
+    networks: [companion-s3]
+
+  # https://keycloak:8443, for the browser too: "127.0.0.1 keycloak" in the hosts file of this machine, and ca/ca.crt trusted
+  # by the browser of the test alone.
+  #
+  # The cabinet asks identity providers only at public addresses (PublicAddresses) and refuses this container at a private
+  # one. That guard is not to be weakened for a test. Either use a provider with a public address, or give this network, on
+  # a machine of tests alone, a range the guard takes for public (ODC_OIDC_NETWORK): inside this machine it then hides the
+  # real owner of that range.
+  keycloak:
+    <<: *companion
+    profiles: [companion-oidc]
+    image: keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+    user: "1000:0"
+    # It builds itself at the first start, so its root cannot be read-only.
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_password)"
+        export KC_BOOTSTRAP_ADMIN_PASSWORD
+        exec /opt/keycloak/bin/kc.sh start
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      # A file inside the container: gone with it.
+      KC_DB: dev-file
+      KC_HOSTNAME: https://keycloak:8443
+      KC_HTTPS_CERTIFICATE_FILE: /etc/odc/tls.crt
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /etc/odc/tls.key
+    secrets:
+      - keycloak_password
+      - source: keycloak_key
+        target: /etc/odc/tls.key
+    configs:
+      - source: keycloak_certificate
+        target: /etc/odc/tls.crt
+    ports:
+      - "127.0.0.1:8443:8443"
+    networks: [companion-oidc]
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 512
+
+  # ldaps://directory:6360. The passwords of its administrators are made at the first start and stand in its log:
+  # docker compose logs directory. The cabinet has no sign-in through a directory in this version of the repository; the
+  # network is ready for it.
+  directory:
+    <<: *companion
+    profiles: [companion-directory]
+    image: osixia/openldap:2.6.15@sha256:b804ae8b3f3e50be7315916e929ad7b21897a2f7eb3a482096967f509c61d264
+    environment:
+      OPENLDAP_BOOTSTRAP_SUFFIX: dc=example,dc=org
+      OPENLDAP_BOOTSTRAP_ORGANIZATION: Example
+      OPENLDAP_BOOTSTRAP_TLS: "true"
+    secrets:
+      # verify: the account the image reads its key by.
+      - source: directory_key
+        target: /container/services/openldap/assets/certs/tls.key
+    configs:
+      - source: directory_certificate
+        target: /container/services/openldap/assets/certs/tls.crt
+      - source: stack_ca
+        target: /container/services/openldap/assets/certs/ca.crt
+    networks: [companion-directory]
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 128
+
+networks:
+  companion-s3: { internal: true }
+  companion-directory: { internal: true }
+  # Not internal: the browser of this machine opens the pages of the provider.
+  companion-oidc:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam:
+      config:
+        - subnet: ${ODC_OIDC_NETWORK:-172.30.98}.0/24
+
+volumes:
+  s3-data:
+
+secrets:
+  s3_access_key: { file: "${ODC_STATE:-./state}/companions/s3/access_key" }
+  s3_secret_key: { file: "${ODC_STATE:-./state}/companions/s3/secret_key" }
+  s3_key: { file: "${ODC_STATE:-./state}/tls/s3.key" }
+  Storage__S3__AccessKey: { file: "${ODC_STATE:-./state}/companions/cabinet/Storage__S3__AccessKey" }
+  Storage__S3__SecretKey: { file: "${ODC_STATE:-./state}/companions/cabinet/Storage__S3__SecretKey" }
+  keycloak_password: { file: "${ODC_STATE:-./state}/companions/keycloak_password" }
+  keycloak_key: { file: "${ODC_STATE:-./state}/tls/keycloak.key" }
+  directory_key: { file: "${ODC_STATE:-./state}/tls/directory.key" }
+
+configs:
+  s3_certificate: { file: "${ODC_STATE:-./state}/tls/s3.crt" }
+  keycloak_certificate: { file: "${ODC_STATE:-./state}/tls/keycloak.crt" }
+  directory_certificate: { file: "${ODC_STATE:-./state}/tls/directory.crt" }
