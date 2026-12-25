@@ -109,7 +109,15 @@ export function AppShell() {
 
     return (
         <>
-            <a className={styles.skip} href="#main">
+            <a
+                className={styles.skip}
+                href="#main"
+                onClick={(event) => {
+                    // Followed as a link, it would add a history entry without a state: a list would lose its filters.
+                    event.preventDefault();
+                    main.current?.focus();
+                }}
+            >
                 {t`Перейти до змісту`}
             </a>
 
