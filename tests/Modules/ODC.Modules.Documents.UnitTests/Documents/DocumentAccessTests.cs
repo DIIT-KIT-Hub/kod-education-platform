@@ -248,7 +248,7 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         await world.Db.SaveChangesAsync(token);
         var author = World.As(World.AuthorA);
 
-        var signers = (await author.SendAsync(new GetDocumentForEditQuery(id))).Ok().Stages.SelectMany(static s => s.Participants).Select(static p => p.Person).ToList();
+        var signers = (await author.SendAsync(new GetDocumentForEditQuery(id))).Ok().Stages.SelectMany(static s => s.Participants).Select(static p => p.Person!).ToList();
         var guest = signers.Single(s => s.Id == World.SignerA.Id);
         Assert.Equal((string.Empty, world.B.Name), (guest.Email, guest.Position));
         Assert.Equal(World.SignerA2.Email, signers.Single(s => s.Id == World.SignerA2.Id).Email);

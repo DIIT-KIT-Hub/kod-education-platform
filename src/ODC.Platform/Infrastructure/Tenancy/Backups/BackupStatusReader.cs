@@ -55,9 +55,11 @@ public sealed class BackupStatusReader(MasterDbContext master, IOptions<BackupOp
     /// <returns>The runs by the organization; the platform's under the empty identifier.</returns>
     private static async Task<Dictionary<Guid, BackupRun>> ReadNewestAsync(IQueryable<BackupRun> runs, CancellationToken cancellationToken)
     {
+        // A run nothing of its target follows. Not a group's first row: the platform's runs have no organization, and the
+        // join of such a group compares the keys as SQL does, where nothing equals an absent one.
         var newest = await runs.AsNoTracking()
-            .GroupBy(static r => r.OrganizationId)
-            .Select(static g => g.OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.Id).First())
+            .Where(r => !runs.Any(o => o.OrganizationId == r.OrganizationId
+                && (o.StartedAt > r.StartedAt || (o.StartedAt == r.StartedAt && o.Id.CompareTo(r.Id) > 0))))
             .ToListAsync(cancellationToken);
         return newest.ToDictionary(static r => r.OrganizationId ?? Guid.Empty);
     }

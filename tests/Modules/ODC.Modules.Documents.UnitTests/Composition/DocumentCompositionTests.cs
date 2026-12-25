@@ -212,6 +212,6 @@ public sealed class DocumentCompositionTests(PostgresDatabase database) : Docume
     /// Reads a document as the database holds it.
     /// </summary>
     /// <param name="id">The document.</param>
-    /// <returns>The document.</returns>
+    /// <returns>The document as it is stored.</returns>
     private Task<Document> FindAsync(Guid id) => World.Db.Set<Document>().AsNoTracking().SingleAsync(d => d.Id == id, Token);
 }

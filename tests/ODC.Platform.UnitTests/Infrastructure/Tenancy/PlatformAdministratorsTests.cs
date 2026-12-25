@@ -18,7 +18,6 @@ using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Media;
-using ODC.Platform.UnitTests.Support;
 using ODC.SharedKernel.Access;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Tenancy;

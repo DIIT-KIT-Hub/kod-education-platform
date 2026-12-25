@@ -269,9 +269,9 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         await RefusedAsync("unit", "POST", "/api/v1/organization-units", Refusal.Invalid(NoSuchParent), () => director.PostAsync("/api/v1/organization-units", new UnitFormDto($"X{Guid.NewGuid():N}"[..8], "Чужа гілка", null, fund.UnitTypeId, fund.UnitId, 0, true)));
 
         // An executor of the fund replaced, or made the new one.
-        await RefusedAsync("reassignment", "POST", "/api/v1/document-reassignments", Refusal.NotFound, () => director.PostAsync("/api/v1/document-reassignments", new ReassignDocumentsRequestDto(fund.EmployeeId, deputy.Context!.User!.Id)));
-        await RefusedAsync("reassignment to", "POST", "/api/v1/document-reassignments", Refusal.NotFound, () => director.PostAsync("/api/v1/document-reassignments", new ReassignDocumentsRequestDto(deputy.Context!.User!.Id, fund.EmployeeId)));
-        await RefusedAsync("reassignment preview", "GET", "/api/v1/document-reassignments/preview", Refusal.NotFound, () => director.GetAsync($"/api/v1/document-reassignments/preview?FromId={fund.EmployeeId}&ToId={deputy.Context!.User!.Id}"));
+        await RefusedAsync("reassignment", "POST", "/api/v1/document-reassignments", Refusal.NotFound, () => director.PostAsync("/api/v1/document-reassignments", new ReassignDocumentsRequestDto(fund.EmployeeId, deputy.Context.User.Id)));
+        await RefusedAsync("reassignment to", "POST", "/api/v1/document-reassignments", Refusal.NotFound, () => director.PostAsync("/api/v1/document-reassignments", new ReassignDocumentsRequestDto(deputy.Context.User.Id, fund.EmployeeId)));
+        await RefusedAsync("reassignment preview", "GET", "/api/v1/document-reassignments/preview", Refusal.NotFound, () => director.GetAsync($"/api/v1/document-reassignments/preview?FromId={fund.EmployeeId}&ToId={deputy.Context.User.Id}"));
 
         Assert.True(refused.Count == 0, "Accepted an identifier of the fund or leaked:" + Environment.NewLine + string.Join(Environment.NewLine, refused));
 

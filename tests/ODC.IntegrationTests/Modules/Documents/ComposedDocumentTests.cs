@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Platform.Endpoints;
 using ODC.SharedKernel.Dtos;
 
 namespace ODC.IntegrationTests.Modules.Documents;

@@ -43,13 +43,14 @@ public static class TestFiles
     {
         const string Word = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml";
         using var buffer = new MemoryStream();
+        (string Name, string Xml)[] parts =
+        [
+            ("[Content_Types].xml", $"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Override PartName=\"/word/document.xml\" ContentType=\"{Word}\"/></Types>"),
+            ("word/document.xml", $"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>"),
+        ];
         using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
-            foreach (var (name, xml) in ((string, string)[])
-                [
-                    ("[Content_Types].xml", $"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Override PartName=\"/word/document.xml\" ContentType=\"{Word}\"/></Types>"),
-                    ("word/document.xml", $"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>"),
-                ])
+            foreach (var (name, xml) in parts)
             {
                 using var writer = new StreamWriter(archive.CreateEntry(name).Open());
                 writer.Write(xml);

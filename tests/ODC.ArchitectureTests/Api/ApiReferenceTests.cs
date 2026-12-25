@@ -40,6 +40,10 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         ("Documents", "Документи"),
         ("DocumentTypes", "Види документів"),
         ("SavedRoutes", "Збережені маршрути"),
+        ("DocumentTemplates", "Шаблони документів"),
+        ("SignerGroups", "Групи підписантів"),
+        ("Absences", "Відсутності та заміщення"),
+        ("DocumentReassignments", "Передавання документів"),
         ("Counterparties", "Контрагенти"),
         ("Signing", "Підпис"),
         ("News", "Новини"),
@@ -61,6 +65,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         ("AuditEntries", "Журнал аудиту"),
         ("ApiKeys", "Ключі доступу до API"),
         ("Webhooks", "Вебхуки"),
+        ("Mcp", "Сервер MCP"),
     ];
 
     /// <summary>

@@ -15,7 +15,6 @@ using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
-using ODC.Platform.UnitTests.Support;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Tenancy;
 

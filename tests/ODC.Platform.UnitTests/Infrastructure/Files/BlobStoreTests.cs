@@ -179,7 +179,7 @@ public sealed class BlobStoreTests : IDisposable
     public async Task Everything_under_a_prefix_is_deleted_and_nothing_beside_it()
     {
         _storage.PageSize = 2;
-        var store = Open(StorageProvider.S3);
+        var store = OpenObjects(64);
         foreach (var name in new[] { "orgs/a/1", "orgs/a/2", "orgs/a/3", "orgs/ab/1", "platform/1" })
         {
             await WriteAsync(store, name, [1]);

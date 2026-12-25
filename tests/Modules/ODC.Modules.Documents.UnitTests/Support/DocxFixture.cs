@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Xml.Linq;
@@ -55,7 +56,7 @@ internal static class DocxFixture
         {
             if (xml is not null)
             {
-                _ = types.Append($"<Override PartName=\"/word/{kind}1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.{kind}+xml\"/>");
+                _ = types.Append(CultureInfo.InvariantCulture, $"<Override PartName=\"/word/{kind}1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.{kind}+xml\"/>");
                 parts.Add(($"word/{kind}1.xml", Xml($"<w:{tag} xmlns:w=\"{Namespace}\">{xml}</w:{tag}>")));
             }
         }
