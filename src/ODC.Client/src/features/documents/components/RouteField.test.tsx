@@ -116,6 +116,26 @@ describe("RouteField", () => {
         expect(screen.getByRole("textbox", { name: "Строк етапу 2, днів" })).toHaveValue("");
     });
 
+    it("addresses a step to a group or a position", async () => {
+        const calls = mockApi("get", "/api/v1/route-addressees", [
+            { kind: "Group", sourceId: "g-1", roleId: null, name: "Бухгалтерія" },
+            { kind: "Position", sourceId: "unit-1", roleId: "role-1", name: "Головний бухгалтер, Фінансовий відділ" },
+        ]);
+        const { user } = renderField([]);
+        await user.click(screen.getByRole("radio", { name: "Посаду або групу" }));
+        await user.type(screen.getByRole("searchbox"), "бух");
+        await user.click(await screen.findByRole("button", { name: /^Бухгалтерія/ }));
+
+        expect(calls[0]?.query.get("term")).toBe("бух");
+        expect(screen.getByText("Група: діє будь-хто з неї")).toBeInTheDocument();
+        expect(screen.getByRole("list", { name: "Етапи маршруту" })).toHaveTextContent("Бухгалтерія");
+
+        // What is on the route already is not offered again.
+        await user.type(screen.getByRole("searchbox"), "бух");
+        expect(await screen.findByRole("button", { name: /^Головний бухгалтер/ })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /^Бухгалтерія/ })).not.toBeInTheDocument();
+    });
+
     it("offers no search once the route is full", () => {
         renderField([Array.from({ length: 50 }, (_, index) => ({ person: person(`x${index}`, `Особа ${index}`), role: "Sign" as const }))]);
 

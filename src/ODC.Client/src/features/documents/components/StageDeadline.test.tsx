@@ -24,6 +24,9 @@ function makeParticipant(overrides: Partial<Schemas["DocumentParticipantDto"]> =
         comment: null,
         photoId: null,
         waitingSince: "2027-01-08T09:00:00Z",
+        actedBy: null,
+        addressId: null,
+        addressName: null,
         ...overrides,
     };
 }
@@ -53,13 +56,14 @@ function makeDocument(current: Partial<Schemas["DocumentStageDto"]> = {}, canMov
         submittedAt: "2027-01-08T09:00:00Z",
         completedAt: null,
         stages: [
-            { number: 1, isCurrent: true, participants: [makeParticipant()], daysLimit: 4, dueAt, ...current },
+            { number: 1, isCurrent: true, participants: [makeParticipant()], daysLimit: 4, dueAt, addressees: [], ...current },
             {
                 number: 2,
                 isCurrent: false,
                 participants: [makeParticipant({ userId: "user-3", fullName: "Бондар Олег", waitingSince: null })],
                 daysLimit: 5,
                 dueAt: null,
+                addressees: [],
             },
         ],
         signatures: [],
@@ -79,6 +83,7 @@ function makeDocument(current: Partial<Schemas["DocumentStageDto"]> = {}, canMov
         combinedSignatureId: null,
         annulledSignatures: [],
         refusals: [],
+        actingFor: null,
     };
 }
 

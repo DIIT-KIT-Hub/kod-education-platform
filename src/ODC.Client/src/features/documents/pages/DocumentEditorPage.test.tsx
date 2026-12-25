@@ -45,8 +45,8 @@ const rejected: Schemas["DocumentEditModelDto"] = {
     unit,
     signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
     stages: inTurn(
-        { person: person("u-1", "Ірина Коваль"), role: "Sign" as const },
-        { person: person("u-2", "Петро Шевчук"), role: "Sign" as const },
+        { person: person("u-1", "Ірина Коваль"), role: "Sign" as const, addressee: null },
+        { person: person("u-2", "Петро Шевчук"), role: "Sign" as const, addressee: null },
     ),
     file: { fileName: "nakaz.pdf", contentType: "application/pdf", size: 2048, sha256: "aa", isPdf: true },
     signedBy: ["u-1"],

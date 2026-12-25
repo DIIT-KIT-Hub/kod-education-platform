@@ -34,6 +34,7 @@ function makeEvidence(overrides: Partial<Schemas["SignatureEvidenceDto"]> = {}):
         signedFileSha256: "cd".repeat(32),
         annulmentReason: null,
         annulledAt: null,
+        actedFor: null,
         ...overrides,
     };
 }

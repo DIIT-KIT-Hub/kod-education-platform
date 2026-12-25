@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Copy, FilePlus, Pencil, Plus, Route, Search, Trash2, UserRound, X } from "lucide-react";
+import { Building2, Copy, FilePlus, Pencil, Plus, Route, Search, Trash2, UserRound, Users, X } from "lucide-react";
 import { describeError } from "@/shared/api/problem";
 import type { SavedRouteDto } from "@/shared/api/schema";
 import { pageOf } from "@/shared/lib/pagedList";
@@ -91,7 +91,16 @@ export function SavedRoutesPage() {
                 title={t`Збережені маршрути`}
                 subtitle={t`Люди, яких Ви додаєте до документів разом. Оберіть маршрут — і документ одразу матиме всі його етапи.`}
                 breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t`Збережені маршрути` }]}
-                actions={!none && create}
+                actions={
+                    <>
+                        {canManage && (
+                            <ButtonLink to="/documents/groups" variant="secondary" icon={Users}>
+                                {t`Групи`}
+                            </ButtonLink>
+                        )}
+                        {!none && create}
+                    </>
+                }
             />
 
             {routes.isPending && <SkeletonList rows={3} framed />}

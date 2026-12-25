@@ -15,6 +15,7 @@ import { ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
 import { SearchInput } from "@/shared/ui/SearchInput";
+import { ActedFor } from "@/features/documents/components/ActedFor";
 import { VerificationProtocolLink } from "@/features/documents/components/DocumentPaperLinks";
 import styles from "./DocumentSignatures.module.css";
 
@@ -80,10 +81,11 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
             key: "signer",
             title: t`Підписант`,
             primary: true,
-            render: ({ signature: { certificate } }) => (
+            render: ({ signature: { certificate, userName, actedFor } }) => (
                 <span className={styles.cell}>
                     <span className={styles.name}>{certificate.subjectFullName}</span>
                     {certificate.subjectTaxId && <span className={styles.detail}>{certificate.subjectTaxId}</span>}
+                    {actedFor && <ActedFor actor={userName} absent={actedFor} />}
                 </span>
             ),
         },
@@ -204,7 +206,12 @@ export function AnnulledSignatures({ document }: { readonly document: DocumentDe
             key: "signer",
             title: t`Підписант`,
             primary: true,
-            render: ({ certificate }) => <span className={styles.name}>{certificate.subjectFullName}</span>,
+            render: ({ certificate, userName, actedFor }) => (
+                <span className={styles.cell}>
+                    <span className={styles.name}>{certificate.subjectFullName}</span>
+                    {actedFor && <ActedFor actor={userName} absent={actedFor} />}
+                </span>
+            ),
         },
         { key: "signed", title: t`Підписано`, nowrap: true, render: (signature) => formatDateTime(signature.signedAt) },
         {
@@ -280,7 +287,12 @@ export function DocumentRefusals({ document }: { readonly document: DocumentDeta
             key: "person",
             title: t`Підписант`,
             primary: true,
-            render: ({ fullName }) => <span className={styles.name}>{fullName}</span>,
+            render: ({ fullName, actedFor }) => (
+                <span className={styles.cell}>
+                    <span className={styles.name}>{fullName}</span>
+                    {actedFor && <ActedFor actor={fullName} absent={actedFor} />}
+                </span>
+            ),
         },
         { key: "refused", title: t`Дата відмови`, nowrap: true, render: ({ refusedAt }) => formatDateTime(refusedAt) },
         { key: "reason", title: t`Причина відмови`, render: ({ reason }) => reason },

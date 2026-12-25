@@ -115,6 +115,7 @@ function makeSignature(overrides: Partial<Schemas["DocumentSignatureItemDto"]> =
         check: "Server",
         fileName: "order.pdf.p7s",
         size: 4096,
+        actedFor: null,
         ...overrides,
     };
 }
@@ -151,6 +152,9 @@ function makeSigner(overrides: Partial<Schemas["DocumentParticipantDto"]> = {}):
         comment: null,
         photoId: null,
         waitingSince: null,
+        actedBy: null,
+        addressId: null,
+        addressName: null,
         ...overrides,
     };
 }
@@ -162,7 +166,7 @@ function makeSigner(overrides: Partial<Schemas["DocumentParticipantDto"]> = {}):
  * @returns The stages.
  */
 function makeStages(current: number, ...stages: Schemas["DocumentParticipantDto"][][]): Schemas["DocumentStageDto"][] {
-    return stages.map((participants, index) => ({ number: index + 1, isCurrent: index + 1 === current, participants, daysLimit: null, dueAt: null }));
+    return stages.map((participants, index) => ({ number: index + 1, isCurrent: index + 1 === current, participants, daysLimit: null, dueAt: null, addressees: [] }));
 }
 
 /**
@@ -203,6 +207,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         combinedSignatureId: null,
         annulledSignatures: [],
         refusals: [],
+        actingFor: null,
         ...overrides,
     };
 }
@@ -518,6 +523,7 @@ describe("DocumentPage", () => {
                         signedFileName: "order-v1.pdf",
                         reason: "FileReplaced",
                         annulledAt: "2026-11-04T10:00:00Z",
+                        actedFor: null,
                     },
                 ],
             }),
@@ -547,6 +553,7 @@ describe("DocumentPage", () => {
                         signedFileName: "order-v1.pdf",
                         reason: "FileReplaced",
                         annulledAt: "2026-11-04T10:00:00Z",
+                        actedFor: null,
                     },
                 ],
             }),
@@ -562,6 +569,61 @@ describe("DocumentPage", () => {
         );
     });
 
+    it("tells a substitute whose place they take", async () => {
+        mockDocument(
+            makeDocument({
+                status: "InSigning",
+                actions: { ...noActions, canSign: true },
+                actingFor: { person: makeUserRef({ id: "user-9", fullName: "Бондар Олег Петрович" }), role: "Sign" },
+            }),
+        );
+        renderDocument();
+
+        await loaded();
+        expect(screen.getByText("Ви заміщуєте: Бондар Олег Петрович")).toBeInTheDocument();
+    });
+
+    it("shows a step of a group before anybody is found for it and who acted on it", async () => {
+        const group = { id: "step-1", kind: "Group", name: "Бухгалтерія", role: "Approve", isUnfilled: false } as const;
+        const [done, waiting] = makeStages(
+            2,
+            [
+                makeSigner({ role: "Approve", status: "Approved", addressId: "step-1", addressName: "Бухгалтерія" }),
+                makeSigner({
+                    userId: "user-3",
+                    fullName: "Бондар Олег Петрович",
+                    role: "Approve",
+                    status: "Superseded",
+                    actedBy: "Коваленко Марія Андріївна",
+                    addressId: "step-1",
+                    addressName: "Бухгалтерія",
+                }),
+            ],
+            [],
+        );
+        mockDocument(
+            makeDocument({
+                status: "InSigning",
+                stages: [
+                    { ...(done as Schemas["DocumentStageDto"]), addressees: [group] },
+                    {
+                        ...(waiting as Schemas["DocumentStageDto"]),
+                        addressees: [{ ...group, id: "step-2", kind: "Position", name: "Директор, Фонд", isUnfilled: true }],
+                    },
+                ],
+            }),
+        );
+        renderDocument();
+
+        await loaded();
+        expect(screen.getByText("Група «Бухгалтерія»: будь-хто")).toBeInTheDocument();
+        expect(screen.getByText(/Виконано іншим учасником: Коваленко Марія Андріївна/)).toBeInTheDocument();
+        expect(screen.getByText("Посада «Директор, Фонд»: будь-хто")).toBeInTheDocument();
+        expect(screen.getByText(/Посаду зараз ніхто не обіймає/)).toBeInTheDocument();
+        // Two steps, not three people.
+        expect(screen.getByText(/виконано 1 з 2/)).toBeInTheDocument();
+    });
+
     it("keeps the refusals of people the author took off the route", async () => {
         mockDocument(
             makeDocument({
@@ -573,6 +635,7 @@ describe("DocumentPage", () => {
                         fullName: "Бондар Олег Петрович",
                         reason: "Невірні дати",
                         refusedAt: "2026-11-04T10:00:00Z",
+                        actedFor: null,
                     },
                 ],
             }),

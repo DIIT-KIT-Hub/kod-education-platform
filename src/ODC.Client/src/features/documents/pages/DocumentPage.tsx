@@ -49,6 +49,7 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { documentKeys, documentQuery, documentsApi, refreshDocuments } from "@/features/documents/api/documentsApi";
+import { ActingForNotice } from "@/features/documents/components/ActingForNotice";
 import { AnnulledSignatures, DocumentRefusals, DocumentSignatures } from "@/features/documents/components/DocumentSignatures";
 import { DecisionDialog } from "@/features/documents/components/DecisionDialog";
 import { SignatureSheetLink } from "@/features/documents/components/DocumentPaperLinks";
@@ -403,6 +404,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
 
             <div className={styles.card}>
                 <div className={[layout.stackLg, layout.stagger].join(" ")}>
+                    {document.actingFor && <ActingForNotice actingFor={document.actingFor} />}
                     {actions.canSign && (
                         <Alert tone="inverse" icon={Signature} title={t`Документ очікує Вашого підпису`}>
                             {t`Перевірте файл і натисніть «Підписати». Ключ і пароль використовуються лише у Вашому браузері.`}
@@ -425,7 +427,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         <Alert tone="danger" icon={Ban} title={t`Документ відхилено`}>
                             {refusal && (
                                 <p className={styles.refusal}>
-                                    {refusal.comment ? `${refusal.fullName}: ${refusal.comment}` : refusal.fullName}
+                                    {[refusal.actedBy ?? refusal.fullName, refusal.comment].filter(Boolean).join(": ")}
                                 </p>
                             )}
                             {actions.canEdit && (

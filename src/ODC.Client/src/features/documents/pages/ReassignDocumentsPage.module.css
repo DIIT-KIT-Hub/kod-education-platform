@@ -1,0 +1,6 @@
+/* Who is replaced and by whom: side by side while both fit. */
+.pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: var(--ds-space-4);
+}

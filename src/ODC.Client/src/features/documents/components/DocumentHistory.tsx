@@ -18,6 +18,7 @@ import {
     Signature,
     ThumbsUp,
     Undo2,
+    UserCog,
     type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -32,6 +33,7 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { Timeline, TimelineItem } from "@/shared/ui/Timeline";
 import { documentHistoryQuery } from "@/features/documents/api/documentCardApi";
+import { ActedFor } from "./ActedFor";
 import styles from "./DocumentCard.module.css";
 
 /** How many events a long history shows before it is unfolded. */
@@ -54,6 +56,7 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     Approved: { title: msg({ message: "Погоджено", context: "document-history" }), icon: ThumbsUp },
     Acknowledged: { title: msg({ message: "Ознайомлено", context: "document-history" }), icon: Eye },
     DeadlineMoved: { title: msg({ message: "Строк змінено", context: "document-history" }), icon: CalendarClock },
+    Reassigned: { title: msg({ message: "Учасника замінено", context: "document-history" }), icon: UserCog },
 };
 
 /**
@@ -116,6 +119,7 @@ function HistoryItem({ event }: { readonly event: DocumentHistoryEventDto }) {
     const annulled = event.signaturesCount;
     const reason = event.reason ? t(annulmentReasonNames[event.reason]) : event.note;
     const day = event.dueAt ? formatDay(event.dueAt) : null;
+    const { actor, onBehalfOf, replacedBy } = event;
 
     return (
         <TimelineItem state={event.type === "Refused" ? "failed" : "done"} marker={<Icon icon={icon} size="sm" />}>
@@ -123,7 +127,9 @@ function HistoryItem({ event }: { readonly event: DocumentHistoryEventDto }) {
                 <span className={layout.strong}>{annulled ? `${t(title)}: ${annulled}` : t(title)}</span>
                 {day && <span className={layout.textSm}>{t`Новий строк: до ${day}`}</span>}
                 {reason && <span className={layout.textSm}>{t`Причина: ${reason}`}</span>}
-                {event.actor && <PersonName name={event.actor.fullName} photoId={event.actor.photoId} meta={event.position} />}
+                {onBehalfOf && replacedBy && <span className={layout.textSm}>{t`Замість ${onBehalfOf}: ${replacedBy}`}</span>}
+                {actor && <PersonName name={actor.fullName} photoId={actor.photoId} meta={event.position} />}
+                {actor && onBehalfOf && !replacedBy && <ActedFor actor={actor.fullName} absent={onBehalfOf} />}
                 <Moment value={event.moment} />
             </div>
         </TimelineItem>

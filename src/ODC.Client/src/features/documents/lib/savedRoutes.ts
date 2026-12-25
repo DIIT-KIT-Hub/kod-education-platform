@@ -1,7 +1,7 @@
 import type { SavedRouteDto, SavedRouteParticipantDto, SignatureProfileDto } from "@/shared/api/schema";
 import { matchesWords } from "@/shared/lib/pagedList";
 import { asLevel, effectivePackaging, routeFormats } from "@/shared/signing/formats";
-import { sameStages, type RouteStages } from "./route";
+import { addresseeMember, sameStages, type RouteMember, type RouteStages } from "./route";
 
 /** The longest name of a saved route (matches SavedRoute.NameMaxLength). */
 export const maxRouteNameLength = 100;
@@ -26,6 +26,17 @@ export function peopleOf(route: SavedRouteDto): SavedRouteParticipantDto[] {
 }
 
 /**
+ * A place of a saved route as the form of a document keeps it.
+ * @param participant The person, the position or the group.
+ * @returns The member of the route.
+ */
+function memberOf({ id, fullName, email, position, photoId, role, sourceKind, roleId }: SavedRouteParticipantDto): RouteMember {
+    return sourceKind === "Person"
+        ? { person: { id, fullName: fullName ?? "", email: email ?? "", position, photoId }, role }
+        : addresseeMember({ kind: sourceKind, sourceId: id, roleId, name: fullName ?? "" }, role);
+}
+
+/**
  * The stages of a saved route with the people who may take part now, as the form of a document keeps them; a stage nobody
  * is left in goes.
  * @param route The saved route.
@@ -36,11 +47,7 @@ export function stagesOf(route: SavedRouteDto): RouteStages {
         .map((stage) =>
             stage.participants
                 .filter((participant) => participant.canTakePart)
-                .map(({ id, fullName, email, position, photoId, role }) => ({
-                    person: { id, fullName: fullName ?? "", email: email ?? "", position, photoId },
-                    role,
-                    daysLimit: stage.daysLimit ?? undefined,
-                })),
+                .map((participant) => ({ ...memberOf(participant), daysLimit: stage.daysLimit ?? undefined })),
         )
         .filter((stage) => stage.length > 0);
 }

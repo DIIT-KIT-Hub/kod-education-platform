@@ -94,6 +94,7 @@ function Sheet({ document, code }: { readonly document: DocumentDetailsDto; read
                                     <PaperFacts
                                         facts={[
                                             [t`Посада`, signer?.position],
+                                            [t`Діє за (заміщення)`, signature.actedFor],
                                             [t`Роль`, t(participantRoleNames[signer?.role ?? "Sign"])],
                                             [t`Час підписання`, formatDateTime(signature.signedAt)],
                                             [t`Сертифікат видав`, signature.certificate.issuerName],
@@ -153,12 +154,13 @@ function Sheet({ document, code }: { readonly document: DocumentDetailsDto; read
  */
 function Decision({ participant }: { readonly participant: DocumentParticipantDto }) {
     const { t } = useLingui();
-    const { status } = participant;
+    const { actedBy, status } = participant;
     return (
-        <PaperBlock title={participant.fullName}>
+        <PaperBlock title={actedBy ?? participant.fullName}>
             <PaperFacts
                 facts={[
-                    [t`Посада`, participant.position],
+                    [t`Діє за (заміщення)`, actedBy && participant.fullName],
+                    [t`Посада`, actedBy ? null : participant.position],
                     [t`Рішення`, status === "Pending" ? null : t(participantDecisionNames[status])],
                     [t`Час рішення`, participant.decidedAt && formatDateTime(participant.decidedAt)],
                 ]}

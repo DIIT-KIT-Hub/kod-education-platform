@@ -1,0 +1,21 @@
+.addressees {
+    display: grid;
+    gap: var(--ds-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.addressee {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    min-width: 0;
+}
+
+.text {
+    display: grid;
+    min-width: 0;
+    font-size: var(--ds-fs-sm);
+    overflow-wrap: anywhere;
+}
