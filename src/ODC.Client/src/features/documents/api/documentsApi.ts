@@ -226,8 +226,12 @@ export interface DocumentForm {
     readonly signature: SignatureProfileDto;
     /** Sends the document to signing right away. */
     readonly submit: boolean;
-    /** The file (required for a new document; a changed one keeps its file without it). */
+    /** The file (a new document needs it, a template or a text; a changed one keeps what it has without any of them). */
     readonly file: File | null;
+    /** The template the cabinet makes the file from, if any. */
+    readonly templateId: string | null;
+    /** The text the cabinet makes the file of, if any. */
+    readonly bodyHtml: string | null;
 }
 
 /**
@@ -249,6 +253,8 @@ function documentFields(form: DocumentForm) {
         signaturePackaging: form.signature.packaging,
         signatureLevel: form.signature.level,
         submit: form.submit,
+        templateId: form.templateId,
+        bodyHtml: form.bodyHtml,
     };
 }
 
@@ -257,11 +263,7 @@ function documentFields(form: DocumentForm) {
  */
 export const documentsApi = {
     create: async (form: DocumentForm): Promise<string> => {
-        if (!form.file) {
-            throw new Error("A new document needs its file.");
-        }
-
-        const body = { ...documentFields(form), file: form.file };
+        const body = { ...documentFields(form), file: form.file ?? undefined };
         const created = await unwrap(api.POST("/api/v1/documents", { body, bodySerializer: toFormData }));
         return created.id;
     },
@@ -273,6 +275,8 @@ export const documentsApi = {
                 bodySerializer: toFormData,
             }),
         ),
+    /** Makes the file of a draft from its template or text as they are saved. */
+    compose: (id: string) => unwrap(api.POST("/api/v1/documents/{id}/composition", { params: { path: { id } } })),
     setStatus: (id: string, status: "InSigning" | "Draft" | "Archived") =>
         unwrap(api.PUT("/api/v1/documents/{id}/status", { params: { path: { id } }, body: { status } })),
     restore: (id: string) => unwrap(api.POST("/api/v1/documents/{id}/restore", { params: { path: { id } } })),

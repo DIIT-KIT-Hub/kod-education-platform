@@ -51,6 +51,9 @@ const rejected: Schemas["DocumentEditModelDto"] = {
     ),
     file: { fileName: "nakaz.pdf", contentType: "application/pdf", size: 2048, sha256: "aa", isPdf: true },
     signedBy: ["u-1"],
+    templateId: null,
+    bodyHtml: null,
+    awaitsFile: false,
 };
 
 /** The levels of CAdES, highest first. */
@@ -140,6 +143,7 @@ async function openSignature(page: ReturnType<typeof renderPage>): Promise<void>
 beforeEach(() => {
     mockApi("get", "/api/v1/document-types", makeTypeOptions());
     mockApi("get", "/api/v1/documents/{id}/annexes", []);
+    mockApi("get", "/api/v1/document-templates", []);
 });
 
 describe("DocumentEditorPage", () => {
