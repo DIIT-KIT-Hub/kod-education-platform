@@ -32,6 +32,23 @@ describe("AuthHeader", () => {
         expect(document.title).toBe("Вхід до кабінету · КОД");
     });
 
+    it("takes the focus when the step has no field that took it", () => {
+        renderWithI18n(<AuthHeader title="Збережіть резервні коди" />);
+
+        expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    });
+
+    it("leaves the focus to the field of the step", () => {
+        renderWithI18n(
+            <>
+                <AuthHeader title="Код з автентифікатора" />
+                <input aria-label="Код" autoFocus />
+            </>,
+        );
+
+        expect(screen.getByRole("textbox", { name: "Код" })).toHaveFocus();
+    });
+
     it("prefers the page title for the document and shows the explanation", () => {
         renderWithI18n(<AuthHeader title="Код з автентифікатора" pageTitle="Підтвердження входу" text="Введіть код." />);
 
