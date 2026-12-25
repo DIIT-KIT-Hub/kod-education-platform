@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Backups;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;

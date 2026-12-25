@@ -61,7 +61,7 @@ internal sealed class CounterpartyDesk(OrganizationDbContext db, ICurrentUser cu
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = SearchPattern.Containing(search.Trim());
-            counterparties = counterparties.Where(c => EF.Functions.ILike(c.SearchText, pattern));
+            counterparties = counterparties.Where(c => EF.Functions.ILike(c.SearchText, pattern, SearchPattern.Escape));
         }
 
         if (kind is { } wanted)

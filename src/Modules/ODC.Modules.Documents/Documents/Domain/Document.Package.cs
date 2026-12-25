@@ -6,10 +6,10 @@ using ODC.SharedKernel.Localization;
 
 namespace ODC.Modules.Documents.Documents.Domain;
 
-/// <summary>
+/// <content>
 /// The place of a document in a package: a main document with its annexes, which share one route and move along it
 /// together (<see cref="DocumentPackage"/>).
-/// </summary>
+/// </content>
 public sealed partial class Document
 {
     /// <summary>

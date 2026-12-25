@@ -20,7 +20,7 @@ internal sealed class GetCounterpartyEndpoint : IEndpoint
     /// <param name="id">The counterparty.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The counterparty.</returns>
+    /// <returns>The counterparty with its contacts.</returns>
     private static async Task<Results<Ok<CounterpartyDetailsDto>, ProblemHttpResult>> HandleAsync(
         Guid id,
         IRequestHandler<GetCounterpartyQuery, Result<CounterpartyDetailsDto>> handler,

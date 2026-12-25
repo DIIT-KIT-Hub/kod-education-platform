@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Dtos;

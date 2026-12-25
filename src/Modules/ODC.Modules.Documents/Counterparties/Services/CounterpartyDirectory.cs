@@ -36,9 +36,9 @@ internal sealed class CounterpartyDirectory(OrganizationDbContext db)
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = SearchPattern.Containing(search.Trim());
-            contacts = contacts.Where(p => EF.Functions.ILike(p.Contact.FullName, pattern)
-                || EF.Functions.ILike(p.Contact.Email!, pattern)
-                || EF.Functions.ILike(p.Counterparty.SearchText, pattern));
+            contacts = contacts.Where(p => EF.Functions.ILike(p.Contact.FullName, pattern, SearchPattern.Escape)
+                || EF.Functions.ILike(p.Contact.Email!, pattern, SearchPattern.Escape)
+                || EF.Functions.ILike(p.Counterparty.SearchText, pattern, SearchPattern.Escape));
         }
 
         return await contacts

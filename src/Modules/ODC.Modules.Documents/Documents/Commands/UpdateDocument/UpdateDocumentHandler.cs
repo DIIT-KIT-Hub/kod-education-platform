@@ -9,6 +9,7 @@ using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Files;
@@ -31,7 +32,6 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="submissions">How often documents may be sent.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="scan">Looks for malware in a new file.</param>
-/// <param name="audit">The audit logger.</param>
 /// <param name="packages">Records the change on every document.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class UpdateDocumentHandler(
@@ -44,7 +44,6 @@ internal sealed class UpdateDocumentHandler(
     SubmissionLimits submissions,
     IFileStorage fileStorage,
     UploadScan scan,
-    IAuditLogger audit,
     DocumentPackages packages,
     TimeProvider timeProvider) : IRequestHandler<UpdateDocumentCommand, Result>
 {
