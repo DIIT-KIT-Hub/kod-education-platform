@@ -132,7 +132,7 @@ export function SeveralDecisionsDialog({ open, role, items, onDone, onClose }: S
                     <>
                         {!running && <Button variant="secondary" onClick={onClose}>{t`Скасувати`}</Button>}
                         <Button icon={icon} busy={running} onClick={() => void decide()}>
-                            {approving ? t`Погодити` : t`Ознайомлений(а)`}
+                            {approving ? t`Погодити` : t`Підтвердити ознайомлення`}
                         </Button>
                     </>
                 )

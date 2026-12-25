@@ -1041,7 +1041,7 @@ describe("DocumentPage", () => {
             "Відмовити",
             "Погодити",
             "Відхилити",
-            "Ознайомлений(а)",
+            "Підтвердити ознайомлення",
             "Надіслати на підпис",
             "Відкликати",
             "Перемістити в архів",
@@ -1084,7 +1084,7 @@ describe("DocumentPage", () => {
             "Відмовити",
             "Погодити",
             "Відхилити",
-            "Ознайомлений(а)",
+            "Підтвердити ознайомлення",
             "Надіслати на підпис",
             "Відкликати",
             "Перемістити в архів",
@@ -1176,8 +1176,8 @@ describe("DocumentPage", () => {
             const { user } = renderDocument();
 
             await loaded();
-            await user.click(screen.getByRole("button", { name: "Ознайомлений(а)" }));
-            await user.click((await dialog("Підтвердити ознайомлення?")).getByRole("button", { name: "Ознайомлений(а)" }));
+            await user.click(screen.getByRole("button", { name: "Підтвердити ознайомлення" }));
+            await user.click((await dialog("Підтвердити ознайомлення?")).getByRole("button", { name: "Підтвердити ознайомлення" }));
 
             expect(await screen.findByText("Ознайомлення підтверджено")).toBeInTheDocument();
             expect(calls.map((call) => call.body)).toEqual([{ submittedAt: sent }]);

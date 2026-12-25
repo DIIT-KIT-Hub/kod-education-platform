@@ -119,8 +119,8 @@ function MyAcquaintance({ document, asked }: MyAcquaintanceProps) {
     async function acknowledge(): Promise<void> {
         const agreed = await confirm({
             title: t`Підтвердити ознайомлення?`,
-            text: t`У листі ознайомлення з'явиться Ваше ім'я та час. Скасувати підтвердження не можна.`,
-            confirmText: t`Ознайомлений(а)`,
+            text: t`У листі ознайомлення з'являться Ваше ім'я та час. Скасувати підтвердження не можна.`,
+            confirmText: t`Підтвердити ознайомлення`,
         });
         if (!agreed) {
             return;

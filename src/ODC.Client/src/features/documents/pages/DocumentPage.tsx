@@ -283,7 +283,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
             text: hasAnnexes
                 ? t`Автор побачить, що Ви ознайомилися з документом і всіма його додатками. Скасувати підтвердження не можна.`
                 : t`Автор побачить, що Ви ознайомилися з документом. Скасувати підтвердження не можна.`,
-            confirmText: t`Ознайомлений(а)`,
+            confirmText: t`Підтвердити ознайомлення`,
         });
         if (agreed) {
             await run("acknowledge", () =>
@@ -417,7 +417,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 disabled={running !== null}
                                 onClick={() => void acknowledge()}
                             >
-                                {t`Ознайомлений(а)`}
+                                {t`Підтвердити ознайомлення`}
                             </Button>
                         )}
                         {/* The next step leads: a draft is sent, a refused document is corrected first (the same file again is the second choice). */}
@@ -547,7 +547,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
 
                     {actions.canAcknowledge && (
                         <Alert tone="inverse" icon={BookOpenCheck} title={t`Ознайомтеся з документом`}>
-                            {t`Прочитайте файл і натисніть «Ознайомлений(а)». Підпис і ключ для цього не потрібні.`}
+                            {t`Прочитайте файл і натисніть «Підтвердити ознайомлення». Підпис і ключ для цього не потрібні.`}
                         </Alert>
                     )}
 
