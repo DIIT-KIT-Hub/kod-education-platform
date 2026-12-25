@@ -56,9 +56,9 @@ export function Content() {
             </p>
             <p>
                 Токен починається з <Code>odc_scim_</Code>. На картці користувача видно, яке з'єднання його створило:{" "}
-                <Ref to="admin-users" />.
+                <Ref to="admin-users-edit" />.
             </p>
-            <Related topics={["integrations-keys", "admin-users"]} />
+            <Related topics={["integrations-keys", "admin-users-create"]} />
         </>
     );
 }

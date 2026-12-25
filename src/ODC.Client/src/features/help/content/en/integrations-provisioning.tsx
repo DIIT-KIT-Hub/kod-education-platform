@@ -56,9 +56,9 @@ export function Content() {
                 connection, revoke it: the accounts it created stay.
             </p>
             <p>
-                A token begins with <Code>odc_scim_</Code>. The card of a user shows which connection created them: <Ref to="admin-users" />.
+                A token begins with <Code>odc_scim_</Code>. The card of a user shows which connection created them: <Ref to="admin-users-edit" />.
             </p>
-            <Related topics={["integrations-keys", "admin-users"]} />
+            <Related topics={["integrations-keys", "admin-users-create"]} />
         </>
     );
 }
