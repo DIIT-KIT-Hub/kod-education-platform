@@ -1331,5 +1331,25 @@
     {
         "uk": "{documents, plural, one {# документ} few {# документи} many {# документів} other {# документа}}",
         "en": "{documents, plural, one {# document} other {# documents}}"
+    },
+    {
+        "uk": "Номенклатура та справи",
+        "en": "The nomenclature and cases",
+        "context": "help"
+    },
+    {
+        "uk": "Як вести перелік справ, розкладати до них документи й передавати справи до архіву.",
+        "en": "How to keep the list of cases, sort documents into them and transfer cases to the archive.",
+        "context": "help"
+    },
+    {
+        "uk": "Знищення документів за актом",
+        "en": "Destroying documents under an act",
+        "context": "help"
+    },
+    {
+        "uk": "Як скласти, погодити й виконати акт, коли строк зберігання минув.",
+        "en": "How to draw up, approve and execute an act once the retention period is over.",
+        "context": "help"
     }
 ]

@@ -351,6 +351,18 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.create", "documents.manage"],
             },
             {
+                id: "documents-cases",
+                title: msg({ message: "Номенклатура та справи", context: "help" }),
+                summary: msg({ message: "Як вести перелік справ, розкладати до них документи й передавати справи до архіву.", context: "help" }),
+                permissions: ["documents.casefiles"],
+            },
+            {
+                id: "documents-destruction",
+                title: msg({ message: "Знищення документів за актом", context: "help" }),
+                summary: msg({ message: "Як скласти, погодити й виконати акт, коли строк зберігання минув.", context: "help" }),
+                permissions: ["documents.casefiles", "documents.destroy"],
+            },
+            {
                 id: "documents-reassignment",
                 title: msg({ message: "Заміна учасника в документах", context: "help" }),
                 summary: msg({ message: "Як передати іншій людині всі документи, що чекають на того, хто пішов.", context: "help" }),
