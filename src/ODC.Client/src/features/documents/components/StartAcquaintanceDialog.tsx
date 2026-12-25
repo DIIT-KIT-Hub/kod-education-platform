@@ -99,7 +99,7 @@ export function StartAcquaintanceDialog({ documentId, open, onClose }: StartAcqu
             description={t`Вибрані працівники побачать цей документ із додатками й підтвердять, що прочитали його.`}
             actions={
                 <>
-                    <Button variant="ghost" disabled={saving} onClick={close}>
+                    <Button variant="secondary" disabled={saving} onClick={close}>
                         {t`Скасувати`}
                     </Button>
                     <Button icon={BookOpenCheck} busy={saving} disabled={!ready} onClick={() => void start()}>
