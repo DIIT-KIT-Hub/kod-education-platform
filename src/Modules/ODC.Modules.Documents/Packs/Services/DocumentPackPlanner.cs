@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
@@ -11,7 +12,6 @@ using ODC.Modules.Documents.SavedRoutes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Access;
-using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -41,7 +41,7 @@ internal sealed class DocumentPackPlanner(
     /// <summary>
     /// Gets the Kyiv day of the clock.
     /// </summary>
-    public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), KyivTime.Zone).DateTime);
+    public DateOnly Today => DeadlineRules.DayOf(timeProvider.GetUtcNow());
 
     /// <summary>
     /// The error of a pack the cabinet does not offer.
