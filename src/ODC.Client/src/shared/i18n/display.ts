@@ -134,6 +134,7 @@ export const participantDecisionNames: Record<Exclude<SignerStatus, "Pending">, 
     Approved: msg`Погоджено`,
     Acknowledged: msg`Ознайомлено`,
     Informed: msg`Копію надіслано`,
+    Superseded: msg`Виконано іншим учасником`,
 };
 
 /**
@@ -322,6 +323,12 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "documents.verification-code-created": msg({ message: "Код перевірки документа створено", context: "audit" }),
     "documents.verification-code-revoked": msg({ message: "Код перевірки документа відкликано", context: "audit" }),
     "documents.deadline-moved": msg({ message: "Строк документа змінено", context: "audit" }),
+    "documents.reassigned": msg({ message: "Учасника маршруту замінено", context: "audit" }),
+    "documents.absence-recorded": msg({ message: "Відсутність і заступника записано", context: "audit" }),
+    "documents.absence-ended": msg({ message: "Відсутність завершено", context: "audit" }),
+    "documents.signer-group-created": msg({ message: "Групу підписантів створено", context: "audit" }),
+    "documents.signer-group-updated": msg({ message: "Групу підписантів змінено", context: "audit" }),
+    "documents.signer-group-deleted": msg({ message: "Групу підписантів видалено", context: "audit" }),
     "news.changed": msg({ message: "Новину збережено", context: "audit" }),
     "news.deleted": msg({ message: "Новину видалено", context: "audit" }),
     "news.comment-deleted": msg({ message: "Коментар видалено", context: "audit" }),
