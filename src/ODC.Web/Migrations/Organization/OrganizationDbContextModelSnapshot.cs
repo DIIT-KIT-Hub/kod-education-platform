@@ -18,7 +18,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225071246_SubstitutionSearchTemplatesAndInternationalProfile";
+    public override string LastMigrationId => "20261225124627_RecordsSealsContractsAndAppeals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -387,6 +387,1386 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("chat_hidden_messages");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("AcknowledgedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("acknowledged_at");
+
+                b.Property<DateTimeOffset>("AddedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("added_at");
+
+                b.Property<int>("Batch")
+                    .HasColumnType("integer")
+                    .HasColumnName("batch");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<string>("FileSha256")
+                    .HasMaxLength(64)
+                    .HasColumnType("character(64)")
+                    .HasColumnName("file_sha256")
+                    .IsFixedLength();
+
+                b.Property<Guid>("MemberId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("member_id");
+
+                b.Property<string>("Position")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("position");
+
+                b.Property<Guid>("RoundId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("round_id");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("state");
+
+                b.Property<Guid?>("UnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("unit_id");
+
+                b.Property<string>("UnitName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("unit_name");
+
+                b.HasKey("Id")
+                    .HasName("pk_acquaintance_entries");
+
+                b.HasIndex("DocumentId")
+                    .HasDatabaseName("ix_acquaintance_entries_document_id");
+
+                b.HasIndex("MemberId", "DocumentId")
+                    .HasDatabaseName("ix_acquaintance_entries_member_id_document_id");
+
+                b.HasIndex("RoundId", "MemberId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_acquaintance_entries_round_id_member_id");
+
+                b.HasIndex("RoundId", "State", "MemberId")
+                    .HasDatabaseName("ix_acquaintance_entries_round_id_state_member_id");
+
+                b.ToTable("acquaintance_entries", t =>
+                    {
+                        t.HasCheckConstraint("ck_acquaintance_entries_acknowledged", "(state = 'Acknowledged') = (acknowledged_at IS NOT NULL) AND (acknowledged_at IS NULL) = (file_sha256 IS NULL)");
+
+                        t.HasCheckConstraint("ck_acquaintance_entries_state", "\"state\" IN ('Pending', 'Acknowledged')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceNotice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.Property<Guid>("RoundId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("round_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_acquaintance_notices");
+
+                b.HasIndex("RoundId", "Day")
+                    .IsUnique()
+                    .HasDatabaseName("ix_acquaintance_notices_round_id_day");
+
+                b.ToTable("acquaintance_notices", t =>
+                    {
+                        t.HasCheckConstraint("ck_acquaintance_notices_kind", "\"kind\" IN ('Ahead', 'DueDay', 'Overdue', 'Requested')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceRound", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Batches")
+                    .HasColumnType("integer")
+                    .HasColumnName("batches");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
+                b.Property<Guid?>("ClosedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("closed_by_id");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<DateTimeOffset?>("DueAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("due_at");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("note");
+
+                b.Property<bool>("RequiresSignature")
+                    .HasColumnType("boolean")
+                    .HasColumnName("requires_signature");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.Property<Guid>("StartedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("started_by_id");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("state");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_acquaintance_rounds");
+
+                b.HasIndex("ClosedById")
+                    .HasDatabaseName("ix_acquaintance_rounds_closed_by_id");
+
+                b.HasIndex("DueAt")
+                    .HasDatabaseName("ix_acquaintance_rounds_due_at")
+                    .HasFilter("state = 'Open' AND completed_at IS NULL");
+
+                b.HasIndex("StartedById")
+                    .HasDatabaseName("ix_acquaintance_rounds_started_by_id");
+
+                b.HasIndex("DocumentId", "StartedAt")
+                    .HasDatabaseName("ix_acquaintance_rounds_document_id_started_at");
+
+                b.ToTable("acquaintance_rounds", t =>
+                    {
+                        t.HasCheckConstraint("ck_acquaintance_rounds_closed", "(state = 'Closed') = (closed_at IS NOT NULL) AND (closed_at IS NULL) = (closed_by_id IS NULL)");
+
+                        t.HasCheckConstraint("ck_acquaintance_rounds_state", "\"state\" IN ('Open', 'Closed')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceSignature", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("CertificateIssuer")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("certificate_issuer");
+
+                b.Property<string>("CertificateSerialNumber")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("certificate_serial_number");
+
+                b.Property<Guid>("EntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("entry_id");
+
+                b.Property<byte[]>("Signature")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("signature");
+
+                b.Property<DateTimeOffset>("SignedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("signed_at");
+
+                b.Property<byte[]>("Statement")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("statement");
+
+                b.HasKey("Id")
+                    .HasName("pk_acquaintance_signatures");
+
+                b.HasIndex("EntryId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_acquaintance_signatures_entry_id");
+
+                b.ToTable("acquaintance_signatures");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceSource", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(400)
+                    .HasColumnType("character varying(400)")
+                    .HasColumnName("name");
+
+                b.Property<Guid?>("RoleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("role_id");
+
+                b.Property<Guid>("RoundId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("round_id");
+
+                b.Property<Guid>("TargetId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("target_id");
+
+                b.Property<bool>("WithSubUnits")
+                    .HasColumnType("boolean")
+                    .HasColumnName("with_sub_units");
+
+                b.HasKey("Id")
+                    .HasName("pk_acquaintance_sources");
+
+                b.HasIndex("RoundId")
+                    .HasDatabaseName("ix_acquaintance_sources_round_id");
+
+                b.ToTable("acquaintance_sources", t =>
+                    {
+                        t.HasCheckConstraint("ck_acquaintance_sources_kind", "\"kind\" IN ('Unit', 'Position', 'Group', 'Person')");
+
+                        t.HasCheckConstraint("ck_acquaintance_sources_role", "(kind = 'Position') = (role_id IS NOT NULL)");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Appeals.Domain.Appeal", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid?>("AnswerDocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("answer_document_id");
+
+                b.Property<DateOnly?>("AnsweredOn")
+                    .HasColumnType("date")
+                    .HasColumnName("answered_on");
+
+                b.Property<string>("ApplicantAddress")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("applicant_address");
+
+                b.Property<string>("ApplicantEmail")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("applicant_email");
+
+                b.Property<string>("ApplicantKey")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("applicant_key");
+
+                b.Property<string>("ApplicantName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("applicant_name");
+
+                b.Property<string>("ApplicantPhone")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("applicant_phone");
+
+                b.Property<Guid?>("AssignedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("assigned_by_id");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset>("DueAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("due_at");
+
+                b.Property<DateOnly>("DueOn")
+                    .HasColumnType("date")
+                    .HasColumnName("due_on");
+
+                b.Property<DateTimeOffset?>("ErasedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("erased_at");
+
+                b.Property<Guid?>("ExecutorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("executor_id");
+
+                b.Property<string>("ForwardedBy")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("forwarded_by");
+
+                b.Property<string>("ForwardedNumber")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("forwarded_number");
+
+                b.Property<DateTimeOffset?>("FulfilledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("fulfilled_at");
+
+                b.Property<string>("Index")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("registration_index");
+
+                b.Property<DateOnly?>("InformedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("informed_on");
+
+                b.Property<bool>("IsAnonymous")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_anonymous");
+
+                b.Property<bool>("IsCollective")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_collective");
+
+                b.Property<bool>("IsControlled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_controlled");
+
+                b.Property<bool>("IsRepeated")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_repeated");
+
+                b.Property<bool>("IsSimple")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_simple");
+
+                b.Property<bool>("IsUrgent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_urgent");
+
+                b.Property<Guid>("JournalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Outcome")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("outcome");
+
+                b.Property<DateTimeOffset?>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("received_at");
+
+                b.Property<DateOnly>("ReceivedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("received_on");
+
+                b.Property<DateOnly?>("RedirectedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("redirected_on");
+
+                b.Property<string>("RedirectedTo")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("redirected_to");
+
+                b.Property<DateTimeOffset>("RegisteredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("registered_at");
+
+                b.Property<Guid>("RegisteredById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("registered_by_id");
+
+                b.Property<DateOnly>("RegisteredOn")
+                    .HasColumnType("date")
+                    .HasColumnName("registered_on");
+
+                b.Property<Guid>("RegistrationUnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("registration_unit_id");
+
+                b.Property<Guid>("ResponsibleUnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("responsible_unit_id");
+
+                b.Property<int>("Revision")
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
+                b.Property<string>("SocialCategory")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("social_category");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("state");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("subject");
+
+                b.Property<string>("Summary")
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)")
+                    .HasColumnName("summary");
+
+                b.Property<Guid?>("TopicId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("topic_id");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<string>("Way")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("way");
+
+                b.HasKey("Id")
+                    .HasName("pk_appeals");
+
+                b.HasIndex("AnswerDocumentId")
+                    .HasDatabaseName("ix_appeals_answer_document_id");
+
+                b.HasIndex("AssignedById")
+                    .HasDatabaseName("ix_appeals_assigned_by_id");
+
+                b.HasIndex("ClosedAt")
+                    .HasDatabaseName("ix_appeals_closed_at")
+                    .HasFilter("erased_at IS NULL AND closed_at IS NOT NULL");
+
+                b.HasIndex("Index")
+                    .IsUnique()
+                    .HasDatabaseName("ix_appeals_registration_index");
+
+                b.HasIndex("JournalId")
+                    .HasDatabaseName("ix_appeals_journal_id");
+
+                b.HasIndex("RegisteredById")
+                    .HasDatabaseName("ix_appeals_registered_by_id");
+
+                b.HasIndex("RegisteredOn")
+                    .HasDatabaseName("ix_appeals_registered_on");
+
+                b.HasIndex("TopicId")
+                    .HasDatabaseName("ix_appeals_topic_id");
+
+                b.HasIndex("ApplicantKey", "RegisteredOn")
+                    .HasDatabaseName("ix_appeals_applicant_key_registered_on");
+
+                b.HasIndex("ExecutorId", "State")
+                    .HasDatabaseName("ix_appeals_executor_id_state");
+
+                b.HasIndex("RegistrationUnitId", "RegisteredOn")
+                    .HasDatabaseName("ix_appeals_registration_unit_id_registered_on");
+
+                b.HasIndex("ResponsibleUnitId", "RegisteredOn")
+                    .HasDatabaseName("ix_appeals_responsible_unit_id_registered_on");
+
+                b.HasIndex("State", "DueAt")
+                    .HasDatabaseName("ix_appeals_state_due_at");
+
+                var index = b.HasIndex(new[] { "ApplicantName" }, "ix_appeals_applicant_name_trgm")
+                    .HasDatabaseName("ix_appeals_applicant_name_trgm");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "gin_trgm_ops" });
+
+                var index0 = b.HasIndex(new[] { "Index" }, "ix_appeals_registration_index_trgm")
+                    .HasDatabaseName("ix_appeals_registration_index_trgm");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index0, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index0, new[] { "gin_trgm_ops" });
+
+                var index1 = b.HasIndex(new[] { "Subject" }, "ix_appeals_subject_trgm")
+                    .HasDatabaseName("ix_appeals_subject_trgm");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index1, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index1, new[] { "gin_trgm_ops" });
+
+                b.ToTable("appeals", t =>
+                    {
+                        t.HasCheckConstraint("ck_appeals_applicant", "is_anonymous OR erased_at IS NOT NULL OR applicant_name IS NOT NULL");
+
+                        t.HasCheckConstraint("ck_appeals_closed", "(state IN ('Redirected', 'NotConsidered', 'Closed')) = (closed_at IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_appeals_erased", "erased_at IS NULL OR (closed_at IS NOT NULL AND applicant_name IS NULL AND applicant_key IS NULL AND applicant_address IS NULL AND applicant_phone IS NULL AND applicant_email IS NULL AND social_category IS NULL AND summary IS NULL)");
+
+                        t.HasCheckConstraint("ck_appeals_kind", "\"kind\" IN ('Proposal', 'Statement', 'Complaint', 'InformationRequest')");
+
+                        t.HasCheckConstraint("ck_appeals_outcome", "\"outcome\" IN ('Satisfied', 'Explained', 'Refused', 'Redirected', 'Other')");
+
+                        t.HasCheckConstraint("ck_appeals_state", "\"state\" IN ('Registered', 'InWork', 'Extended', 'Redirected', 'Answered', 'NotConsidered', 'Closed')");
+
+                        t.HasCheckConstraint("ck_appeals_way", "\"way\" IN ('InPerson', 'Post', 'Email', 'Phone', 'Electronic', 'Forwarded')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Appeals.Domain.AppealAction", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid?>("ActorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_id");
+
+                b.Property<Guid>("AppealId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("appeal_id");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("at");
+
+                b.Property<DateOnly?>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("note");
+
+                b.HasKey("Id")
+                    .HasName("pk_appeal_actions");
+
+                b.HasIndex("ActorId")
+                    .HasDatabaseName("ix_appeal_actions_actor_id");
+
+                b.HasIndex("AppealId", "At")
+                    .HasDatabaseName("ix_appeal_actions_appeal_id_at");
+
+                b.ToTable("appeal_actions", t =>
+                    {
+                        t.HasCheckConstraint("ck_appeal_actions_kind", "\"kind\" IN ('Registered', 'Assigned', 'Extended', 'Redirected', 'AnswerLinked', 'AnswerUnlinked', 'Answered', 'Closed', 'Reopened', 'FileLinked', 'FileUnlinked', 'Erased')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Appeals.Domain.AppealFile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AppealId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("appeal_id");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<DateTimeOffset>("LinkedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("linked_at");
+
+                b.Property<Guid>("LinkedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("linked_by_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_appeal_files");
+
+                b.HasIndex("DocumentId")
+                    .HasDatabaseName("ix_appeal_files_document_id");
+
+                b.HasIndex("LinkedById")
+                    .HasDatabaseName("ix_appeal_files_linked_by_id");
+
+                b.HasIndex("AppealId", "DocumentId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_appeal_files_appeal_id_document_id");
+
+                b.ToTable("appeal_files");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Appeals.Domain.AppealNotice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AppealId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("appeal_id");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<DateOnly>("DueOn")
+                    .HasColumnType("date")
+                    .HasColumnName("due_on");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.HasKey("Id")
+                    .HasName("pk_appeal_notices");
+
+                b.HasIndex("AppealId", "DueOn", "Day")
+                    .IsUnique()
+                    .HasDatabaseName("ix_appeal_notices_appeal_id_due_on_day");
+
+                b.ToTable("appeal_notices", t =>
+                    {
+                        t.HasCheckConstraint("ck_appeal_notices_kind", "\"kind\" IN ('Ahead', 'DueDay', 'Overdue')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Appeals.Domain.AppealTopic", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("citext")
+                    .HasColumnName("name");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("sort_order");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_appeal_topics");
+
+                b.HasIndex("Name")
+                    .IsUnique()
+                    .HasDatabaseName("ix_appeal_topics_name");
+
+                b.ToTable("appeal_topics", t =>
+                    {
+                        t.HasCheckConstraint("ck_appeal_topics_name", "btrim(name::text) <> ''");
+
+                        t.HasCheckConstraint("ck_appeal_topics_name_length", "char_length(\"name\") <= 150");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Appeals.Domain.NonWorkingDay", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)")
+                    .HasColumnName("name");
+
+                b.HasKey("Id")
+                    .HasName("pk_non_working_days");
+
+                b.HasIndex("Day")
+                    .IsUnique()
+                    .HasDatabaseName("ix_non_working_days_day");
+
+                b.ToTable("non_working_days");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.CaseFile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
+                b.Property<Guid?>("ClosedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("closed_by_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("DestroyedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("destroyed_at");
+
+                b.Property<Guid?>("DestructionActId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("destruction_act_id");
+
+                b.Property<int>("DocumentCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("document_count");
+
+                b.Property<DateTimeOffset?>("HeldAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("held_at");
+
+                b.Property<string>("Index")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("citext")
+                    .HasColumnName("index");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("notes");
+
+                b.Property<Guid>("OrganizationUnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_unit_id");
+
+                b.Property<DateOnly?>("RetainUntil")
+                    .HasColumnType("date")
+                    .HasColumnName("retain_until");
+
+                b.Property<string>("RetentionKind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("retention_kind");
+
+                b.Property<int?>("RetentionYears")
+                    .HasColumnType("integer")
+                    .HasColumnName("retention_years");
+
+                b.Property<string>("ScheduleReference")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("schedule_reference");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("state");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("title");
+
+                b.Property<DateTimeOffset?>("TransferredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("transferred_at");
+
+                b.Property<Guid?>("TransferredById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("transferred_by_id");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<int>("Year")
+                    .HasColumnType("integer")
+                    .HasColumnName("year");
+
+                b.HasKey("Id")
+                    .HasName("pk_case_files");
+
+                b.HasIndex("ClosedById")
+                    .HasDatabaseName("ix_case_files_closed_by_id");
+
+                b.HasIndex("DestructionActId")
+                    .HasDatabaseName("ix_case_files_destruction_act_id");
+
+                b.HasIndex("OrganizationUnitId")
+                    .HasDatabaseName("ix_case_files_organization_unit_id");
+
+                b.HasIndex("TransferredById")
+                    .HasDatabaseName("ix_case_files_transferred_by_id");
+
+                b.HasIndex("State", "RetainUntil")
+                    .HasDatabaseName("ix_case_files_state_retain_until");
+
+                b.HasIndex("Year", "Index")
+                    .IsUnique()
+                    .HasDatabaseName("ix_case_files_year_index");
+
+                b.ToTable("case_files", t =>
+                    {
+                        t.HasCheckConstraint("ck_case_files_act", "state NOT IN ('Destroying', 'Destroyed') OR destruction_act_id IS NOT NULL");
+
+                        t.HasCheckConstraint("ck_case_files_closed", "(state = 'Open') = (closed_at IS NULL)");
+
+                        t.HasCheckConstraint("ck_case_files_document_count", "document_count >= 0");
+
+                        t.HasCheckConstraint("ck_case_files_index_length", "char_length(\"index\") <= 32");
+
+                        t.HasCheckConstraint("ck_case_files_permanent", "retention_kind <> 'Permanent' OR (retain_until IS NULL AND destruction_act_id IS NULL AND state NOT IN ('Destroying', 'Destroyed'))");
+
+                        t.HasCheckConstraint("ck_case_files_retention", "(retention_kind = 'Years') = (retention_years IS NOT NULL) AND retention_years BETWEEN 1 AND 75");
+
+                        t.HasCheckConstraint("ck_case_files_retention_kind", "\"retention_kind\" IN ('Years', 'Permanent', 'UntilNoLongerNeeded')");
+
+                        t.HasCheckConstraint("ck_case_files_state", "\"state\" IN ('Open', 'Closed', 'Transferred', 'Destroying', 'Destroyed')");
+
+                        t.HasCheckConstraint("ck_case_files_year", "year BETWEEN 1990 AND 2100");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.DestroyedDocument", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ActId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("act_id");
+
+                b.Property<Guid>("CaseFileId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("case_file_id");
+
+                b.Property<DateTimeOffset>("DestroyedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("destroyed_at");
+
+                b.Property<string>("FileSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character(64)")
+                    .HasColumnName("file_sha256")
+                    .IsFixedLength();
+
+                b.Property<bool>("IsBuiltInType")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_built_in_type");
+
+                b.Property<Guid>("OrganizationUnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_unit_id")
+                    .HasComment("organization_units.id, no foreign key: the record outlives the unit");
+
+                b.Property<Guid?>("PackageId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("package_id")
+                    .HasComment("the main document or its record, no foreign key");
+
+                b.Property<DateTimeOffset>("RegisteredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("registered_at");
+
+                b.Property<string>("RegistrationNumber")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("registration_number");
+
+                b.Property<int>("SignatureCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("signature_count");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("title");
+
+                b.Property<string>("TypeName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("type_name");
+
+                b.HasKey("Id")
+                    .HasName("pk_destroyed_documents");
+
+                b.HasIndex("ActId")
+                    .HasDatabaseName("ix_destroyed_documents_act_id");
+
+                b.HasIndex("CaseFileId")
+                    .HasDatabaseName("ix_destroyed_documents_case_file_id");
+
+                b.HasIndex("RegistrationNumber")
+                    .IsUnique()
+                    .HasDatabaseName("ix_destroyed_documents_registration_number");
+
+                b.ToTable("destroyed_documents");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.DestroyedDocumentLink", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("DestroyedDocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("destroyed_document_id");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<bool>("IsIncoming")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_incoming");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.HasKey("Id")
+                    .HasName("pk_destroyed_document_links");
+
+                b.HasIndex("DestroyedDocumentId")
+                    .HasDatabaseName("ix_destroyed_document_links_destroyed_document_id");
+
+                b.HasIndex("DocumentId")
+                    .HasDatabaseName("ix_destroyed_document_links_document_id");
+
+                b.ToTable("destroyed_document_links", t =>
+                    {
+                        t.HasCheckConstraint("ck_destroyed_document_links_kind", "\"kind\" IN ('Related', 'Replaces', 'AnnexTo', 'AnswerTo', 'SupplementTo', 'ActTo', 'Annuls')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.DestroyedFile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ActId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("act_id");
+
+                b.Property<Guid>("CaseFileId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("case_file_id");
+
+                b.Property<string>("StorageKey")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("storage_key");
+
+                b.HasKey("Id")
+                    .HasName("pk_destroyed_files");
+
+                b.HasIndex("StorageKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_destroyed_files_storage_key");
+
+                b.HasIndex("ActId", "CaseFileId")
+                    .HasDatabaseName("ix_destroyed_files_act_id_case_file_id");
+
+                b.ToTable("destroyed_files");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.DestructionAct", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("ApprovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("approved_at");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<Guid?>("EndedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ended_by_id");
+
+                b.Property<DateTimeOffset?>("ExecutedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("executed_at");
+
+                b.Property<Guid?>("ExecutedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("executed_by_id");
+
+                b.Property<DateTimeOffset?>("ExecutionStartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("execution_started_at");
+
+                b.Property<DateTimeOffset?>("ExpertApprovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expert_approved_at");
+
+                b.Property<Guid?>("ExpertId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("expert_id");
+
+                b.Property<DateTimeOffset?>("HeadApprovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("head_approved_at");
+
+                b.Property<Guid?>("HeadId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("head_id");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("note");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer")
+                    .HasColumnName("number");
+
+                b.Property<DateTimeOffset>("PreparedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("prepared_at");
+
+                b.Property<Guid>("PreparedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("prepared_by_id");
+
+                b.Property<string>("RefusalReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("refusal_reason");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("state");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<int>("Year")
+                    .HasColumnType("integer")
+                    .HasColumnName("year");
+
+                b.HasKey("Id")
+                    .HasName("pk_destruction_acts");
+
+                b.HasIndex("EndedById")
+                    .HasDatabaseName("ix_destruction_acts_ended_by_id");
+
+                b.HasIndex("ExecutedById")
+                    .HasDatabaseName("ix_destruction_acts_executed_by_id");
+
+                b.HasIndex("ExpertId")
+                    .HasDatabaseName("ix_destruction_acts_expert_id");
+
+                b.HasIndex("HeadId")
+                    .HasDatabaseName("ix_destruction_acts_head_id");
+
+                b.HasIndex("PreparedById")
+                    .HasDatabaseName("ix_destruction_acts_prepared_by_id");
+
+                b.HasIndex("State")
+                    .HasDatabaseName("ix_destruction_acts_state");
+
+                b.HasIndex("Year", "Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_destruction_acts_year_number");
+
+                b.ToTable("destruction_acts", t =>
+                    {
+                        t.HasCheckConstraint("ck_destruction_acts_approved", "state NOT IN ('Approved', 'Executing', 'Executed') OR (expert_id IS NOT NULL AND head_id IS NOT NULL AND approved_at IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_destruction_acts_number", "number >= 1");
+
+                        t.HasCheckConstraint("ck_destruction_acts_people", "expert_id <> prepared_by_id AND head_id <> prepared_by_id AND expert_id <> head_id");
+
+                        t.HasCheckConstraint("ck_destruction_acts_state", "\"state\" IN ('Pending', 'Approved', 'Refused', 'Cancelled', 'Executing', 'Executed')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.DestructionActCase", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ActId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("act_id");
+
+                b.Property<Guid>("CaseFileId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("case_file_id");
+
+                b.Property<DateTimeOffset?>("DestroyedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("destroyed_at");
+
+                b.Property<int>("DocumentCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("document_count");
+
+                b.Property<string>("Index")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("index");
+
+                b.Property<Guid>("OrganizationUnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_unit_id");
+
+                b.Property<DateOnly>("RetainUntil")
+                    .HasColumnType("date")
+                    .HasColumnName("retain_until");
+
+                b.Property<string>("RetentionKind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("retention_kind");
+
+                b.Property<int?>("RetentionYears")
+                    .HasColumnType("integer")
+                    .HasColumnName("retention_years");
+
+                b.Property<string>("ScheduleReference")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("schedule_reference");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("title");
+
+                b.Property<int>("Year")
+                    .HasColumnType("integer")
+                    .HasColumnName("year");
+
+                b.HasKey("Id")
+                    .HasName("pk_destruction_act_cases");
+
+                b.HasIndex("CaseFileId")
+                    .HasDatabaseName("ix_destruction_act_cases_case_file_id");
+
+                b.HasIndex("ActId", "CaseFileId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_destruction_act_cases_act_id_case_file_id");
+
+                b.ToTable("destruction_act_cases", t =>
+                    {
+                        t.HasCheckConstraint("ck_destruction_act_cases_retention_kind", "\"retention_kind\" IN ('Years', 'Permanent', 'UntilNoLongerNeeded')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.DocumentIntegrityCheck", b =>
+            {
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<DateTimeOffset?>("AcknowledgedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("acknowledged_at");
+
+                b.Property<Guid?>("AcknowledgedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("acknowledged_by_id");
+
+                b.Property<DateTimeOffset>("CheckedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("checked_at");
+
+                b.Property<DateTimeOffset?>("FailedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("failed_at");
+
+                b.Property<string>("Failure")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("failure");
+
+                b.Property<DateTimeOffset?>("VerifiableUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verifiable_until");
+
+                b.HasKey("DocumentId")
+                    .HasName("pk_document_integrity_checks");
+
+                b.HasIndex("AcknowledgedById")
+                    .HasDatabaseName("ix_document_integrity_checks_acknowledged_by_id");
+
+                b.HasIndex("CheckedAt")
+                    .HasDatabaseName("ix_document_integrity_checks_checked_at");
+
+                b.HasIndex("FailedAt")
+                    .HasDatabaseName("ix_document_integrity_checks_failed_at")
+                    .HasFilter("failure IS NOT NULL");
+
+                b.HasIndex("VerifiableUntil")
+                    .HasDatabaseName("ix_document_integrity_checks_verifiable_until");
+
+                b.ToTable("document_integrity_checks", t =>
+                    {
+                        t.HasCheckConstraint("ck_document_integrity_checks_failure", "\"failure\" IN ('FileMissing', 'FileChanged', 'SignatureMissing', 'SignatureChanged')");
+
+                        t.HasCheckConstraint("ck_document_integrity_checks_failure_pair", "(failure IS NULL) = (failed_at IS NULL)");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.LegalHold", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid?>("CaseFileId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("case_file_id");
+
+                b.Property<Guid?>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<DateTimeOffset?>("LiftedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("lifted_at");
+
+                b.Property<Guid?>("LiftedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("lifted_by_id");
+
+                b.Property<DateTimeOffset>("PlacedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("placed_at");
+
+                b.Property<Guid>("PlacedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("placed_by_id");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("reason");
+
+                b.HasKey("Id")
+                    .HasName("pk_legal_holds");
+
+                b.HasIndex("CaseFileId")
+                    .HasDatabaseName("ix_legal_holds_case_file_id");
+
+                b.HasIndex("DocumentId")
+                    .HasDatabaseName("ix_legal_holds_document_id");
+
+                b.HasIndex("PlacedById")
+                    .HasDatabaseName("ix_legal_holds_placed_by_id");
+
+                b.ToTable("legal_holds", t =>
+                    {
+                        t.HasCheckConstraint("ck_legal_holds_lifted", "(lifted_at IS NULL) = (lifted_by_id IS NULL)");
+
+                        t.HasCheckConstraint("ck_legal_holds_target", "(case_file_id IS NULL) <> (document_id IS NULL)");
+                    });
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.Counterparty", b =>
             {
                 b.Property<Guid>("Id")
@@ -636,6 +2016,14 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_built_in");
 
+                b.Property<bool>("IsContract")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_contract");
+
+                b.Property<Guid?>("JournalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_id");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(100)
@@ -647,6 +2035,14 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)")
                     .HasColumnName("number_template");
+
+                b.Property<string>("NumberedAt")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("OnCreation")
+                    .HasColumnName("numbered_at");
 
                 b.Property<int>("SortOrder")
                     .HasColumnType("integer")
@@ -668,6 +2064,9 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("DefaultRouteId")
                     .HasDatabaseName("ix_document_types_default_route_id");
 
+                b.HasIndex("JournalId")
+                    .HasDatabaseName("ix_document_types_journal_id");
+
                 b.HasIndex("Name")
                     .IsUnique()
                     .HasDatabaseName("ix_document_types_name");
@@ -685,6 +2084,8 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_document_types_name_length", "char_length(\"name\") <= 100");
 
                         t.HasCheckConstraint("ck_document_types_number_template", "position('{n}' in number_template) > 0");
+
+                        t.HasCheckConstraint("ck_document_types_numbered_at", "\"numbered_at\" IN ('OnCreation', 'OnRegistration')");
                     });
 
                 b.HasData(
@@ -696,8 +2097,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         HasOwnNumbers = false,
                         IsActive = true,
                         IsBuiltIn = true,
+                        IsContract = false,
                         Name = "Наказ",
                         NumberTemplate = "{yyyy}/{n}",
+                        NumberedAt = "OnCreation",
                         SortOrder = 10
                     },
                     new
@@ -708,8 +2111,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         HasOwnNumbers = false,
                         IsActive = true,
                         IsBuiltIn = true,
+                        IsContract = false,
                         Name = "Розпорядження",
                         NumberTemplate = "{yyyy}/{n}",
+                        NumberedAt = "OnCreation",
                         SortOrder = 20
                     },
                     new
@@ -720,8 +2125,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         HasOwnNumbers = false,
                         IsActive = true,
                         IsBuiltIn = true,
+                        IsContract = false,
                         Name = "Службова записка",
                         NumberTemplate = "{yyyy}/{n}",
+                        NumberedAt = "OnCreation",
                         SortOrder = 30
                     },
                     new
@@ -732,8 +2139,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         HasOwnNumbers = false,
                         IsActive = true,
                         IsBuiltIn = true,
+                        IsContract = false,
                         Name = "Заява",
                         NumberTemplate = "{yyyy}/{n}",
+                        NumberedAt = "OnCreation",
                         SortOrder = 40
                     },
                     new
@@ -744,8 +2153,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         HasOwnNumbers = false,
                         IsActive = true,
                         IsBuiltIn = true,
+                        IsContract = false,
                         Name = "Звіт",
                         NumberTemplate = "{yyyy}/{n}",
+                        NumberedAt = "OnCreation",
                         SortOrder = 50
                     },
                     new
@@ -756,8 +2167,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         HasOwnNumbers = false,
                         IsActive = true,
                         IsBuiltIn = true,
+                        IsContract = false,
                         Name = "Протокол",
                         NumberTemplate = "{yyyy}/{n}",
+                        NumberedAt = "OnCreation",
                         SortOrder = 60
                     },
                     new
@@ -768,8 +2181,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         HasOwnNumbers = false,
                         IsActive = true,
                         IsBuiltIn = true,
+                        IsContract = true,
                         Name = "Договір",
                         NumberTemplate = "{yyyy}/{n}",
+                        NumberedAt = "OnCreation",
                         SortOrder = 70
                     },
                     new
@@ -780,8 +2195,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         HasOwnNumbers = false,
                         IsActive = true,
                         IsBuiltIn = true,
+                        IsContract = false,
                         Name = "Довідка",
                         NumberTemplate = "{yyyy}/{n}",
+                        NumberedAt = "OnCreation",
                         SortOrder = 80
                     },
                     new
@@ -792,8 +2209,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         HasOwnNumbers = false,
                         IsActive = true,
                         IsBuiltIn = true,
+                        IsContract = false,
                         Name = "Положення / інструкція",
                         NumberTemplate = "{yyyy}/{n}",
+                        NumberedAt = "OnCreation",
                         SortOrder = 90
                     },
                     new
@@ -804,8 +2223,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         HasOwnNumbers = false,
                         IsActive = true,
                         IsBuiltIn = true,
+                        IsContract = false,
                         Name = "Лист",
                         NumberTemplate = "{yyyy}/{n}",
+                        NumberedAt = "OnCreation",
                         SortOrder = 100
                     },
                     new
@@ -816,8 +2237,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         HasOwnNumbers = false,
                         IsActive = true,
                         IsBuiltIn = true,
+                        IsContract = false,
                         Name = "Акт",
                         NumberTemplate = "{yyyy}/{n}",
+                        NumberedAt = "OnCreation",
                         SortOrder = 110
                     },
                     new
@@ -828,8 +2251,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         HasOwnNumbers = false,
                         IsActive = true,
                         IsBuiltIn = true,
+                        IsContract = false,
                         Name = "Інший документ",
                         NumberTemplate = "{yyyy}/{n}",
+                        NumberedAt = "OnCreation",
                         SortOrder = 990
                     });
             });
@@ -911,6 +2336,252 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("document_comments", t =>
                     {
                         t.HasCheckConstraint("ck_document_comments_body", "(body = '') = (deleted_at IS NOT NULL)");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Contracts.Domain.ContractNotice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ContractId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("contract_id");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<int>("Days")
+                    .HasColumnType("integer")
+                    .HasColumnName("days");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.HasKey("Id")
+                    .HasName("pk_contract_notices");
+
+                b.HasIndex("ContractId", "Kind", "Day", "Days")
+                    .IsUnique()
+                    .HasDatabaseName("ix_contract_notices_contract_id_kind_day_days");
+
+                b.ToTable("contract_notices", t =>
+                    {
+                        t.HasCheckConstraint("ck_contract_notices_kind", "\"kind\" IN ('Expiring', 'NoticeDeadline', 'Expired')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Contracts.Domain.ContractTermChange", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("After")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("after");
+
+                b.Property<Guid?>("BasisId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("basis_id");
+
+                b.Property<string>("Before")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("before");
+
+                b.Property<DateTimeOffset>("ChangedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("changed_at");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<string>("Field")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("field");
+
+                b.Property<Guid?>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_contract_term_changes");
+
+                b.HasIndex("BasisId")
+                    .HasDatabaseName("ix_contract_term_changes_basis_id")
+                    .HasFilter("basis_id IS NOT NULL");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_contract_term_changes_user_id");
+
+                b.HasIndex("DocumentId", "ChangedAt")
+                    .HasDatabaseName("ix_contract_term_changes_document_id_changed_at");
+
+                b.ToTable("contract_term_changes", t =>
+                    {
+                        t.HasCheckConstraint("ck_contract_term_changes_field", "\"field\" IN ('Number', 'SignedOn', 'Subject', 'Amount', 'Currency', 'Vat', 'StartsOn', 'EndsOn', 'Prolongation', 'ProlongationMonths', 'NoticeDays', 'Responsible', 'Unit', 'Notes')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Contracts.Domain.ContractTerms", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal?>("Amount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("amount");
+
+                b.Property<DateTimeOffset>("ChangedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("changed_at");
+
+                b.Property<string>("CloseReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("close_reason");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
+                b.Property<Guid?>("ClosedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("closed_by_id");
+
+                b.Property<DateOnly?>("ClosedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("closed_on");
+
+                b.Property<string>("Closure")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("closure");
+
+                b.Property<string>("Currency")
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)")
+                    .HasColumnName("currency");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<DateOnly?>("EndsOn")
+                    .HasColumnType("date")
+                    .HasColumnName("ends_on");
+
+                b.Property<bool>("IncludesVat")
+                    .HasColumnType("boolean")
+                    .HasColumnName("includes_vat");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("notes");
+
+                b.Property<int?>("NoticeDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("notice_days");
+
+                b.Property<DateOnly?>("NoticeOn")
+                    .HasColumnType("date")
+                    .HasColumnName("notice_on");
+
+                b.Property<string>("Number")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("number");
+
+                b.Property<string>("Prolongation")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("prolongation");
+
+                b.Property<int?>("ProlongationMonths")
+                    .HasColumnType("integer")
+                    .HasColumnName("prolongation_months");
+
+                b.Property<Guid?>("ResponsibleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("responsible_id");
+
+                b.Property<DateOnly?>("SignedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("signed_on");
+
+                b.Property<DateOnly?>("StartsOn")
+                    .HasColumnType("date")
+                    .HasColumnName("starts_on");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("subject");
+
+                b.Property<Guid?>("UnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("unit_id");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_contract_terms");
+
+                b.HasIndex("ClosedById")
+                    .HasDatabaseName("ix_contract_terms_closed_by_id");
+
+                b.HasIndex("DocumentId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_contract_terms_document_id");
+
+                b.HasIndex("EndsOn")
+                    .HasDatabaseName("ix_contract_terms_ends_on_open")
+                    .HasFilter("closure IS NULL");
+
+                b.HasIndex("NoticeOn")
+                    .HasDatabaseName("ix_contract_terms_notice_on_open")
+                    .HasFilter("closure IS NULL AND notice_on IS NOT NULL");
+
+                b.HasIndex("ResponsibleId")
+                    .HasDatabaseName("ix_contract_terms_responsible_id");
+
+                b.HasIndex("UnitId")
+                    .HasDatabaseName("ix_contract_terms_unit_id");
+
+                b.ToTable("contract_terms", t =>
+                    {
+                        t.HasCheckConstraint("ck_contract_terms_amount", "amount >= 0 AND (amount IS NULL) = (currency IS NULL)");
+
+                        t.HasCheckConstraint("ck_contract_terms_closed", "(closure IS NULL) = (closed_on IS NULL) AND (closure IS NULL) = (closed_at IS NULL)");
+
+                        t.HasCheckConstraint("ck_contract_terms_closure", "\"closure\" IN ('Terminated', 'Completed')");
+
+                        t.HasCheckConstraint("ck_contract_terms_currency_code", "currency ~ '^[A-Z]{3}$'");
+
+                        t.HasCheckConstraint("ck_contract_terms_days", "ends_on >= starts_on");
+
+                        t.HasCheckConstraint("ck_contract_terms_prolongation", "\"prolongation\" IN ('None', 'Automatic')");
+
+                        t.HasCheckConstraint("ck_contract_terms_prolonged", "prolongation <> 'Automatic' OR (ends_on IS NOT NULL AND prolongation_months >= 1 AND notice_days >= 1 AND notice_on IS NOT NULL)");
                     });
             });
 
@@ -1032,10 +2703,37 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("format");
 
+                b.Property<string>("InvitedName")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("invited_name");
+
+                b.Property<Guid?>("InvitedSignerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("invited_signer_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("Signature")
+                    .HasColumnName("kind");
+
                 b.Property<string>("Level")
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)")
                     .HasColumnName("level");
+
+                b.Property<string>("OrganizationCode")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("organization_code");
+
+                b.Property<string>("OrganizationName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("organization_name");
 
                 b.Property<string>("Packaging")
                     .IsRequired()
@@ -1053,7 +2751,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("signed_at");
 
-                b.Property<Guid>("UserId")
+                b.Property<Guid?>("UserId")
                     .HasColumnType("uuid")
                     .HasColumnName("user_id");
 
@@ -1175,6 +2873,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("DocumentId")
                     .HasDatabaseName("ix_annulled_signatures_document_id");
 
+                b.HasIndex("SignedAt")
+                    .HasDatabaseName("ix_annulled_signatures_seal_uses")
+                    .HasFilter("kind = 'Seal'");
+
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_annulled_signatures_user_id");
 
@@ -1184,9 +2886,15 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_annulled_signatures_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
 
+                        t.HasCheckConstraint("ck_annulled_signatures_kind", "\"kind\" IN ('Signature', 'Seal')");
+
                         t.HasCheckConstraint("ck_annulled_signatures_packaging", "\"packaging\" IN ('Detached', 'Enveloped')");
 
                         t.HasCheckConstraint("ck_annulled_signatures_reason", "\"reason\" IN ('FileReplaced', 'RouteChanged', 'FormatChanged')");
+
+                        t.HasCheckConstraint("ck_annulled_signatures_seal", "(kind = 'Seal' AND organization_code ~ '^[0-9]{8}$' AND organization_name IS NOT NULL) OR (kind = 'Signature' AND organization_code IS NULL AND organization_name IS NULL)");
+
+                        t.HasCheckConstraint("ck_annulled_signatures_signer", "(user_id IS NULL) <> (invited_signer_id IS NULL) AND (invited_signer_id IS NULL) = (invited_name IS NULL)");
                     });
             });
 
@@ -1201,6 +2909,23 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasDefaultValue(0)
                     .HasColumnName("annex_count");
+
+                b.Property<DateTimeOffset?>("AnnulledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("annulled_at");
+
+                b.Property<Guid?>("AnnulmentActId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("annulment_act_id");
+
+                b.Property<string>("AnnulmentGrounds")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("annulment_grounds");
+
+                b.Property<Guid?>("AnnulsDocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("annuls_document_id");
 
                 b.Property<string>("ArchivedFrom")
                     .HasMaxLength(32)
@@ -1222,6 +2947,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(204800)")
                     .HasColumnName("body_html");
 
+                b.Property<Guid?>("CaseFileId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("case_file_id");
+
                 b.Property<DateTimeOffset?>("CompletedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("completed_at");
@@ -1231,6 +2960,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character(64)")
                     .HasColumnName("composed_from")
                     .IsFixedLength();
+
+                b.Property<string>("ConditionalStages")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("conditional_stages");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -1250,9 +2984,33 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("jsonb")
                     .HasColumnName("fields");
 
+                b.Property<DateTimeOffset?>("FiledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("filed_at");
+
+                b.Property<Guid?>("FiledById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("filed_by_id");
+
+                b.Property<string>("Flow")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("Internal")
+                    .HasColumnName("flow");
+
                 b.Property<Guid>("OrganizationUnitId")
                     .HasColumnType("uuid")
                     .HasColumnName("organization_unit_id");
+
+                b.Property<string>("Origin")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("Created")
+                    .HasColumnName("origin");
 
                 b.Property<Guid?>("PackageId")
                     .HasColumnType("uuid")
@@ -1262,8 +3020,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("package_order");
 
+                b.Property<DateOnly?>("RegisteredOn")
+                    .HasColumnType("date")
+                    .HasColumnName("registered_on");
+
                 b.Property<string>("RegistrationNumber")
-                    .IsRequired()
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)")
                     .HasColumnName("registration_number");
@@ -1379,11 +3140,21 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_documents");
 
+                b.HasIndex("AnnulmentActId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_documents_annulment_act_id");
+
+                b.HasIndex("AnnulsDocumentId")
+                    .HasDatabaseName("ix_documents_annuls_document_id");
+
                 b.HasIndex("CompletedAt")
                     .HasDatabaseName("ix_documents_completed_at");
 
                 b.HasIndex("CreatedAt")
                     .HasDatabaseName("ix_documents_created_at");
+
+                b.HasIndex("FiledById")
+                    .HasDatabaseName("ix_documents_filed_by_id");
 
                 b.HasIndex("RegistrationNumber")
                     .IsUnique()
@@ -1394,6 +3165,9 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("AuthorId", "CreatedAt")
                     .HasDatabaseName("ix_documents_author_id_created_at");
+
+                b.HasIndex("CaseFileId", "FiledAt")
+                    .HasDatabaseName("ix_documents_case_file_id_filed_at");
 
                 b.HasIndex("DocumentTypeId", "CreatedAt")
                     .HasDatabaseName("ix_documents_document_type_id_created_at");
@@ -1421,11 +3195,27 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("documents", t =>
                     {
-                        t.HasCheckConstraint("ck_documents_archived_from", "\"archived_from\" IN ('Draft', 'InSigning', 'Signed', 'Rejected', 'Archived', 'Approved')");
+                        t.HasCheckConstraint("ck_documents_annulled", "(status = 'Annulled' OR (status = 'Archived' AND archived_from IS NOT DISTINCT FROM 'Annulled')) = (annulled_at IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_documents_annulment_act", "(annuls_document_id IS NULL OR annulment_grounds IS NOT NULL) AND (annulment_grounds IS NULL OR (annulment_act_id IS NULL AND annulled_at IS NULL AND package_id IS NULL AND annex_count = 0))");
+
+                        t.HasCheckConstraint("ck_documents_archived_from", "\"archived_from\" IN ('Draft', 'InSigning', 'Signed', 'Rejected', 'Archived', 'Approved', 'Annulled')");
+
+                        t.HasCheckConstraint("ck_documents_case_file", "(case_file_id IS NULL) = (filed_at IS NULL) AND (case_file_id IS NULL) = (filed_by_id IS NULL)");
+
+                        t.HasCheckConstraint("ck_documents_conditional_stages", "jsonb_typeof(conditional_stages) = 'array'");
 
                         t.HasCheckConstraint("ck_documents_fields", "jsonb_typeof(fields) = 'array'");
 
+                        t.HasCheckConstraint("ck_documents_flow", "\"flow\" IN ('Internal', 'Incoming', 'Outgoing')");
+
+                        t.HasCheckConstraint("ck_documents_imported", "origin <> 'Imported' OR (status IN ('Signed', 'Archived') AND submitted_at IS NULL)");
+
+                        t.HasCheckConstraint("ck_documents_origin", "\"origin\" IN ('Created', 'Imported')");
+
                         t.HasCheckConstraint("ck_documents_package", "(package_id IS NULL) = (package_order IS NULL) AND package_id <> id AND package_order >= 1 AND annex_count BETWEEN 0 AND 20 AND (package_id IS NULL OR annex_count = 0)");
+
+                        t.HasCheckConstraint("ck_documents_registered_on", "registered_on IS NULL OR registration_number IS NOT NULL");
 
                         t.HasCheckConstraint("ck_documents_signature_format", "\"signature_format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
 
@@ -1433,7 +3223,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_documents_source", "(template_id IS NULL OR body_html IS NULL) AND (NOT awaits_file OR template_id IS NOT NULL OR body_html IS NOT NULL)");
 
-                        t.HasCheckConstraint("ck_documents_status", "\"status\" IN ('Draft', 'InSigning', 'Signed', 'Rejected', 'Archived', 'Approved')");
+                        t.HasCheckConstraint("ck_documents_status", "\"status\" IN ('Draft', 'InSigning', 'Signed', 'Rejected', 'Archived', 'Approved', 'Annulled')");
                     });
             });
 
@@ -1451,6 +3241,15 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("document_id");
 
+                b.Property<string>("InvitedName")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("invited_name");
+
+                b.Property<Guid?>("InvitedSignerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("invited_signer_id");
+
                 b.Property<string>("Reason")
                     .IsRequired()
                     .HasMaxLength(1000)
@@ -1461,7 +3260,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("refused_at");
 
-                b.Property<Guid>("UserId")
+                b.Property<Guid?>("UserId")
                     .HasColumnType("uuid")
                     .HasColumnName("user_id");
 
@@ -1477,7 +3276,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_document_refusals_user_id");
 
-                b.ToTable("document_refusals");
+                b.ToTable("document_refusals", t =>
+                    {
+                        t.HasCheckConstraint("ck_document_refusals_signer", "(user_id IS NULL) <> (invited_signer_id IS NULL) AND (invited_signer_id IS NULL) = (invited_name IS NULL)");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.DocumentRouteAddress", b =>
@@ -1555,7 +3357,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_document_route_addresses_kind", "\"kind\" IN ('Person', 'Position', 'Group')");
 
-                        t.HasCheckConstraint("ck_document_route_addresses_role", "\"role\" IN ('Sign', 'Approve', 'Acknowledge', 'Inform')");
+                        t.HasCheckConstraint("ck_document_route_addresses_role", "\"role\" IN ('Sign', 'Approve', 'Acknowledge', 'Inform', 'Seal')");
 
                         t.HasCheckConstraint("ck_document_route_addresses_source", "(kind = 'Position' AND role_id IS NOT NULL) OR (kind = 'Group' AND role_id IS NULL)");
 
@@ -1597,16 +3399,43 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("format");
 
+                b.Property<string>("InvitedName")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("invited_name");
+
+                b.Property<Guid?>("InvitedSignerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("invited_signer_id");
+
                 b.Property<string>("KeyMedia")
                     .IsRequired()
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)")
                     .HasColumnName("key_media");
 
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("Signature")
+                    .HasColumnName("kind");
+
                 b.Property<string>("Level")
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)")
                     .HasColumnName("level");
+
+                b.Property<string>("OrganizationCode")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("organization_code");
+
+                b.Property<string>("OrganizationName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("organization_name");
 
                 b.Property<string>("Packaging")
                     .IsRequired()
@@ -1625,7 +3454,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("signed_file_sha256")
                     .IsFixedLength();
 
-                b.Property<Guid>("UserId")
+                b.Property<Guid?>("UserId")
                     .HasColumnType("uuid")
                     .HasColumnName("user_id");
 
@@ -1713,6 +3542,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("DocumentId")
                     .HasDatabaseName("ix_document_signatures_document_id");
 
+                b.HasIndex("SignedAt")
+                    .HasDatabaseName("ix_document_signatures_seal_uses")
+                    .HasFilter("kind = 'Seal'");
+
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_document_signatures_user_id");
 
@@ -1724,7 +3557,13 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_document_signatures_key_media", "\"key_media\" IN ('File', 'Cloud')");
 
+                        t.HasCheckConstraint("ck_document_signatures_kind", "\"kind\" IN ('Signature', 'Seal')");
+
                         t.HasCheckConstraint("ck_document_signatures_packaging", "\"packaging\" IN ('Detached', 'Enveloped')");
+
+                        t.HasCheckConstraint("ck_document_signatures_seal", "(kind = 'Seal' AND organization_code ~ '^[0-9]{8}$' AND organization_name IS NOT NULL) OR (kind = 'Signature' AND organization_code IS NULL AND organization_name IS NULL)");
+
+                        t.HasCheckConstraint("ck_document_signatures_signer", "(user_id IS NULL) <> (invited_signer_id IS NULL) AND (invited_signer_id IS NULL) = (invited_name IS NULL)");
                     });
             });
 
@@ -1816,7 +3655,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_document_signers_days_limit", "days_limit BETWEEN 1 AND 365");
 
-                        t.HasCheckConstraint("ck_document_signers_role", "\"role\" IN ('Sign', 'Approve', 'Acknowledge', 'Inform')");
+                        t.HasCheckConstraint("ck_document_signers_role", "\"role\" IN ('Sign', 'Approve', 'Acknowledge', 'Inform', 'Seal')");
 
                         t.HasCheckConstraint("ck_document_signers_stage", "stage >= 1");
 
@@ -1858,11 +3697,109 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.InvitedSigner", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Comment")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("comment");
+
+                b.Property<int?>("DaysLimit")
+                    .HasColumnType("integer")
+                    .HasColumnName("days_limit");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("decided_at");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<DateTimeOffset?>("DueAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("due_at");
+
+                b.Property<string>("Edrpou")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("edrpou");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("email");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("name");
+
+                b.Property<int>("Order")
+                    .HasColumnType("integer")
+                    .HasColumnName("order");
+
+                b.Property<int>("Stage")
+                    .HasColumnType("integer")
+                    .HasColumnName("stage");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("status");
+
+                b.Property<string>("TaxNumber")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("tax_number");
+
+                b.Property<DateTimeOffset?>("WaitingSince")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("waiting_since");
+
+                b.HasKey("Id")
+                    .HasName("pk_document_invited_signers");
+
+                b.HasIndex("DueAt")
+                    .HasDatabaseName("ix_document_invited_signers_due_at_pending")
+                    .HasFilter("status = 'Pending' AND due_at IS NOT NULL");
+
+                b.HasIndex("DocumentId", "Order")
+                    .HasDatabaseName("ix_document_invited_signers_document_id_order");
+
+                b.ToTable("document_invited_signers", t =>
+                    {
+                        t.HasCheckConstraint("ck_document_invited_signers_days_limit", "days_limit BETWEEN 1 AND 365");
+
+                        t.HasCheckConstraint("ck_document_invited_signers_edrpou", "edrpou ~ '^[0-9]{8}$'");
+
+                        t.HasCheckConstraint("ck_document_invited_signers_identity", "tax_number IS NOT NULL OR edrpou IS NOT NULL");
+
+                        t.HasCheckConstraint("ck_document_invited_signers_stage", "stage >= 1");
+
+                        t.HasCheckConstraint("ck_document_invited_signers_status", "\"status\" IN ('Pending', 'Signed', 'Rejected', 'Approved', 'Acknowledged', 'Informed', 'Superseded')");
+
+                        t.HasCheckConstraint("ck_document_invited_signers_tax_number", "tax_number ~ '^[0-9]{10}$'");
+                    });
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.SentVersion", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("id");
+
+                b.Property<string>("ConditionalStages")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("conditional_stages");
 
                 b.Property<string>("Description")
                     .HasMaxLength(4000)
@@ -1965,11 +3902,78 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("document_sent_versions", t =>
                     {
+                        t.HasCheckConstraint("ck_document_sent_versions_conditional_stages", "jsonb_typeof(conditional_stages) = 'array'");
+
                         t.HasCheckConstraint("ck_document_sent_versions_fields", "jsonb_typeof(fields) = 'array'");
 
                         t.HasCheckConstraint("ck_document_sent_versions_signature_format", "\"signature_format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
 
                         t.HasCheckConstraint("ck_document_sent_versions_signature_packaging", "\"signature_packaging\" IN ('Detached', 'Enveloped')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.SentVersionInvited", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Comment")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("comment");
+
+                b.Property<int?>("DaysLimit")
+                    .HasColumnType("integer")
+                    .HasColumnName("days_limit");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("decided_at");
+
+                b.Property<Guid>("InvitedSignerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("invited_signer_id")
+                    .HasComment("A step of the document's route (no foreign key: the author may take the person off it meanwhile).");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("name");
+
+                b.Property<int>("Order")
+                    .HasColumnType("integer")
+                    .HasColumnName("order");
+
+                b.Property<Guid>("SentVersionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("sent_version_id");
+
+                b.Property<int>("Stage")
+                    .HasColumnType("integer")
+                    .HasColumnName("stage");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("status");
+
+                b.HasKey("Id")
+                    .HasName("pk_document_sent_version_invited");
+
+                b.HasIndex("SentVersionId", "Order")
+                    .IsUnique()
+                    .HasDatabaseName("ix_document_sent_version_invited_sent_version_id_order");
+
+                b.ToTable("document_sent_version_invited", t =>
+                    {
+                        t.HasCheckConstraint("ck_document_sent_version_invited_days_limit", "days_limit BETWEEN 1 AND 365");
+
+                        t.HasCheckConstraint("ck_document_sent_version_invited_stage", "stage >= 1");
+
+                        t.HasCheckConstraint("ck_document_sent_version_invited_status", "\"status\" IN ('Pending', 'Signed', 'Rejected', 'Approved', 'Acknowledged', 'Informed', 'Superseded')");
                     });
             });
 
@@ -2046,7 +4050,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_document_sent_version_signers_days_limit", "days_limit BETWEEN 1 AND 365");
 
-                        t.HasCheckConstraint("ck_document_sent_version_signers_role", "\"role\" IN ('Sign', 'Approve', 'Acknowledge', 'Inform')");
+                        t.HasCheckConstraint("ck_document_sent_version_signers_role", "\"role\" IN ('Sign', 'Approve', 'Acknowledge', 'Inform', 'Seal')");
 
                         t.HasCheckConstraint("ck_document_sent_version_signers_stage", "stage >= 1");
 
@@ -2080,6 +4084,398 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("document_sent_version_tags", t =>
                     {
                         t.HasCheckConstraint("ck_document_sent_version_tags_tag_length", "char_length(\"tag\") <= 40");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.External.Domain.ExternalInvitation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("CertificateIssuer")
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("certificate_issuer");
+
+                b.Property<string>("CertificateSerialNumber")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("certificate_serial_number");
+
+                b.Property<string>("CodeHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("code_hash");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<int>("FailedProofs")
+                    .HasColumnType("integer")
+                    .HasColumnName("failed_proofs");
+
+                b.Property<DateTimeOffset?>("IdentifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("identified_at");
+
+                b.Property<Guid>("InvitedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("invited_by_id")
+                    .HasComment("The document's author (no foreign key: the document has one).");
+
+                b.Property<Guid>("InvitedSignerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("invited_signer_id")
+                    .HasComment("A step of the document's route (no foreign key: the invitation outlives the step).");
+
+                b.Property<DateTimeOffset?>("LetterAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("letter_at");
+
+                b.Property<DateOnly>("LetterDay")
+                    .HasColumnType("date")
+                    .HasColumnName("letter_day");
+
+                b.Property<int>("LettersOfDay")
+                    .HasColumnType("integer")
+                    .HasColumnName("letters_of_day");
+
+                b.Property<DateTimeOffset?>("OpenedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("opened_at");
+
+                b.Property<string>("PendingCode")
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("pending_code");
+
+                b.Property<DateTimeOffset>("SentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sent_at");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("state");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_external_invitations");
+
+                b.HasIndex("DocumentId")
+                    .HasDatabaseName("ix_external_invitations_document_id");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_external_invitations_expires_at_live")
+                    .HasFilter("state IN ('Pending', 'Identified')");
+
+                b.HasIndex("LetterDay")
+                    .HasDatabaseName("ix_external_invitations_letter_day");
+
+                b.HasIndex("InvitedSignerId", "SentAt")
+                    .IsUnique()
+                    .HasDatabaseName("ix_external_invitations_invited_signer_id_sent_at");
+
+                b.HasIndex(new[] { "CodeHash" }, "ix_external_invitations_code_hash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_external_invitations_code_hash");
+
+                b.ToTable("external_invitations", t =>
+                    {
+                        t.HasCheckConstraint("ck_external_invitations_ended_at", "(state IN ('Pending', 'Identified')) = (ended_at IS NULL)");
+
+                        t.HasCheckConstraint("ck_external_invitations_failed_proofs", "failed_proofs >= 0");
+
+                        t.HasCheckConstraint("ck_external_invitations_letters_of_day", "letters_of_day >= 1");
+
+                        t.HasCheckConstraint("ck_external_invitations_state", "\"state\" IN ('Pending', 'Identified', 'Signed', 'Refused', 'Revoked', 'Expired')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.External.Domain.ExternalProof", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("CertificateIssuer")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("certificate_issuer");
+
+                b.Property<string>("CertificateSerialNumber")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("certificate_serial_number");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id")
+                    .HasComment("A document (no foreign key: the evidence outlives it).");
+
+                b.Property<Guid>("InvitationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("invitation_id")
+                    .HasComment("An invitation (no foreign key: the evidence outlives it).");
+
+                b.Property<DateTimeOffset>("ProvenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("proven_at");
+
+                b.Property<byte[]>("Signature")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("signature");
+
+                b.Property<byte[]>("Statement")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("statement");
+
+                b.Property<byte[]>("StatementHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("statement_hash");
+
+                b.HasKey("Id")
+                    .HasName("pk_external_proofs");
+
+                b.HasIndex("InvitationId")
+                    .HasDatabaseName("ix_external_proofs_invitation_id");
+
+                b.HasIndex(new[] { "StatementHash" }, "ix_external_proofs_statement_hash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_external_proofs_statement_hash");
+
+                b.ToTable("external_proofs");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Import.Domain.DocumentImport", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CheckedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("checked_at");
+
+                b.Property<string>("ContainerSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character(64)")
+                    .HasColumnName("container_sha256")
+                    .IsFixedLength();
+
+                b.Property<DateOnly?>("DocumentDate")
+                    .HasColumnType("date")
+                    .HasColumnName("document_date");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<string>("Format")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("format");
+
+                b.Property<DateTimeOffset>("ImportedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("imported_at");
+
+                b.Property<Guid>("ImportedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("imported_by_id");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Container", "ODC.Modules.Documents.Documents.Import.Domain.DocumentImport.Container#StoredFile", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("ContentType")
+                            .IsRequired()
+                            .HasMaxLength(128)
+                            .HasColumnType("character varying(128)")
+                            .HasColumnName("file_content_type");
+
+                        b1.Property<string>("FileName")
+                            .IsRequired()
+                            .HasMaxLength(255)
+                            .HasColumnType("character varying(255)")
+                            .HasColumnName("file_name");
+
+                        b1.Property<string>("Sha256")
+                            .IsRequired()
+                            .HasMaxLength(64)
+                            .HasColumnType("character(64)")
+                            .HasColumnName("file_sha256")
+                            .IsFixedLength();
+
+                        b1.Property<long>("Size")
+                            .HasColumnType("bigint")
+                            .HasColumnName("file_size");
+
+                        b1.Property<string>("StorageKey")
+                            .IsRequired()
+                            .HasMaxLength(512)
+                            .HasColumnType("character varying(512)")
+                            .HasColumnName("file_storage_key");
+                    });
+
+                b.HasKey("Id")
+                    .HasName("pk_document_imports");
+
+                b.HasIndex("ContainerSha256")
+                    .IsUnique()
+                    .HasDatabaseName("ix_document_imports_container_sha256");
+
+                b.HasIndex("DocumentId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_document_imports_document_id");
+
+                b.HasIndex("ImportedById")
+                    .HasDatabaseName("ix_document_imports_imported_by_id");
+
+                b.ToTable("document_imports", t =>
+                    {
+                        t.HasCheckConstraint("ck_document_imports_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Import.Domain.ImportedSignature", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ImportId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("import_id");
+
+                b.Property<bool>("IsSeal")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_seal");
+
+                b.Property<string>("Level")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("level");
+
+                b.Property<int>("Order")
+                    .HasColumnType("integer")
+                    .HasColumnName("order");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("reason");
+
+                b.Property<DateTimeOffset?>("SignedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("signed_at");
+
+                b.Property<string>("TimeSource")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("time_source");
+
+                b.Property<string>("Verdict")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("verdict");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Certificate", "ODC.Modules.Documents.Documents.Import.Domain.ImportedSignature.Certificate#SignerCertificate", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("IssuerName")
+                            .IsRequired()
+                            .HasMaxLength(256)
+                            .HasColumnType("character varying(256)")
+                            .HasColumnName("cert_issuer");
+
+                        b1.Property<string>("SerialNumber")
+                            .IsRequired()
+                            .HasMaxLength(128)
+                            .HasColumnType("character varying(128)")
+                            .HasColumnName("cert_serial");
+
+                        b1.Property<string>("SubjectFullName")
+                            .IsRequired()
+                            .HasMaxLength(256)
+                            .HasColumnType("character varying(256)")
+                            .HasColumnName("cert_subject");
+
+                        b1.Property<string>("SubjectOrganization")
+                            .HasMaxLength(256)
+                            .HasColumnType("character varying(256)")
+                            .HasColumnName("cert_organization");
+
+                        b1.Property<string>("SubjectTaxId")
+                            .HasMaxLength(32)
+                            .HasColumnType("character varying(32)")
+                            .HasColumnName("cert_tax_id");
+
+                        b1.Property<DateTimeOffset?>("ValidFrom")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("cert_valid_from");
+
+                        b1.Property<DateTimeOffset?>("ValidTo")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("cert_valid_to");
+                    });
+
+                b.HasKey("Id")
+                    .HasName("pk_document_imported_signatures");
+
+                b.HasIndex("ImportId", "Order")
+                    .IsUnique()
+                    .HasDatabaseName("ix_document_imported_signatures_import_id_order");
+
+                b.ToTable("document_imported_signatures", t =>
+                    {
+                        t.HasCheckConstraint("ck_document_imported_signatures_order", "\"order\" BETWEEN 1 AND 100");
+
+                        t.HasCheckConstraint("ck_document_imported_signatures_reason", "\"reason\" IN ('None', 'NotInForce', 'UnknownIssuer', 'Revoked', 'StatusUnknown', 'NotConfirmed', 'NotQualified', 'NotForSigning', 'ChangedLater', 'DoesNotMatch')");
+
+                        t.HasCheckConstraint("ck_document_imported_signatures_tax_id", "cert_tax_id LIKE '******%' AND length(cert_tax_id) <= 10");
+
+                        t.HasCheckConstraint("ck_document_imported_signatures_time_source", "\"time_source\" IN ('None', 'TimeStamp', 'SignatureAttribute')");
+
+                        t.HasCheckConstraint("ck_document_imported_signatures_verdict", "\"verdict\" IN ('Valid', 'ValidNoTimeProof', 'Indeterminate', 'Invalid')");
                     });
             });
 
@@ -2119,7 +4515,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("document_links", t =>
                     {
-                        t.HasCheckConstraint("ck_document_links_kind", "\"kind\" IN ('Related', 'Replaces', 'AnnexTo', 'AnswerTo')");
+                        t.HasCheckConstraint("ck_document_links_kind", "\"kind\" IN ('Related', 'Replaces', 'AnnexTo', 'AnswerTo', 'SupplementTo', 'ActTo', 'Annuls')");
 
                         t.HasCheckConstraint("ck_document_links_self", "from_id <> to_id");
                     });
@@ -2305,15 +4701,709 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("Npgsql:StorageParameter:fillfactor", 85);
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Packs.Domain.InstalledDocumentPack", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("InstalledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("installed_at");
+
+                b.Property<Guid>("InstalledById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("installed_by_id");
+
+                b.Property<string>("PackId")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("pack_id");
+
+                b.Property<int>("PackVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("pack_version");
+
+                b.Property<Guid?>("RouteId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("route_id")
+                    .HasComment("saved_routes.id, not a foreign key: the route may be deleted later");
+
+                b.Property<string>("Types")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("types");
+
+                b.HasKey("Id")
+                    .HasName("pk_installed_document_packs");
+
+                b.HasIndex("InstalledById")
+                    .HasDatabaseName("ix_installed_document_packs_installed_by_id");
+
+                b.HasIndex("PackId", "InstalledAt")
+                    .HasDatabaseName("ix_installed_document_packs_pack_id_installed_at");
+
+                b.ToTable("installed_document_packs", t =>
+                    {
+                        t.HasCheckConstraint("ck_installed_document_packs_types", "jsonb_typeof(types) = 'array'");
+
+                        t.HasCheckConstraint("ck_installed_document_packs_version", "pack_version > 0");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Registration.Domain.DocumentRegistration", b =>
+            {
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id")
+                    .HasComment("documents.id; no foreign key: the line of the journal outlives a document destroyed by an act (destroyed_documents.id then).");
+
+                b.Property<int?>("AnnexCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("annex_count");
+
+                b.Property<DateOnly?>("CorrespondentDate")
+                    .HasColumnType("date")
+                    .HasColumnName("correspondent_date");
+
+                b.Property<Guid?>("CorrespondentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("correspondent_id");
+
+                b.Property<string>("CorrespondentKey")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("correspondent_key");
+
+                b.Property<string>("CorrespondentName")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("correspondent_name");
+
+                b.Property<string>("CorrespondentNumber")
+                    .HasMaxLength(100)
+                    .HasColumnType("citext")
+                    .HasColumnName("correspondent_number");
+
+                b.Property<string>("Flow")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("flow");
+
+                b.Property<string>("Index")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("registration_index");
+
+                b.Property<Guid>("JournalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_id");
+
+                b.Property<long>("Number")
+                    .HasColumnType("bigint")
+                    .HasColumnName("number");
+
+                b.Property<DateTimeOffset>("RegisteredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("registered_at");
+
+                b.Property<Guid?>("RegisteredById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("registered_by_id");
+
+                b.Property<DateOnly>("RegisteredOn")
+                    .HasColumnType("date")
+                    .HasColumnName("registered_on");
+
+                b.Property<int?>("SheetCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("sheet_count");
+
+                b.Property<string>("Summary")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("summary");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<string>("Way")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("way");
+
+                b.Property<int>("Year")
+                    .HasColumnType("integer")
+                    .HasColumnName("year");
+
+                b.HasKey("DocumentId")
+                    .HasName("pk_document_registrations");
+
+                b.HasIndex("RegisteredById")
+                    .HasDatabaseName("ix_document_registrations_registered_by_id");
+
+                b.HasIndex("JournalId", "RegisteredOn")
+                    .HasDatabaseName("ix_document_registrations_journal_id_registered_on");
+
+                b.HasIndex("JournalId", "Year", "Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_document_registrations_number");
+
+                b.HasIndex(new[] { "CorrespondentId", "CorrespondentNumber", "CorrespondentDate" }, "ix_document_registrations_correspondent_document")
+                    .IsUnique()
+                    .HasDatabaseName("ix_document_registrations_correspondent_document")
+                    .HasFilter("flow = 'Incoming' AND correspondent_id IS NOT NULL AND correspondent_number IS NOT NULL AND correspondent_date IS NOT NULL");
+
+                b.HasIndex(new[] { "CorrespondentKey", "CorrespondentNumber", "CorrespondentDate" }, "ix_document_registrations_named_document")
+                    .IsUnique()
+                    .HasDatabaseName("ix_document_registrations_named_document")
+                    .HasFilter("flow = 'Incoming' AND correspondent_id IS NULL AND correspondent_number IS NOT NULL AND correspondent_date IS NOT NULL");
+
+                b.ToTable("document_registrations", t =>
+                    {
+                        t.HasCheckConstraint("ck_document_registrations_correspondent", "flow <> 'Incoming' OR (correspondent_name IS NOT NULL AND correspondent_key IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_document_registrations_correspondent_number_length", "char_length(\"correspondent_number\") <= 100");
+
+                        t.HasCheckConstraint("ck_document_registrations_counts", "sheet_count >= 0 AND annex_count >= 0");
+
+                        t.HasCheckConstraint("ck_document_registrations_flow", "\"flow\" IN ('Internal', 'Incoming', 'Outgoing')");
+
+                        t.HasCheckConstraint("ck_document_registrations_number", "number >= 1");
+
+                        t.HasCheckConstraint("ck_document_registrations_way", "\"way\" IN ('Email', 'Post', 'Courier', 'InPerson', 'ElectronicSystem', 'Other')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Registration.Domain.RegistrationJournal", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("citext")
+                    .HasColumnName("code");
+
+                b.Property<string>("Flow")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("flow");
+
+                b.Property<string>("IndexTemplate")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("index_template");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<bool>("IsBuiltIn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_built_in");
+
+                b.Property<bool>("IsForAppeals")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("is_for_appeals");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("citext")
+                    .HasColumnName("name");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("sort_order");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_registration_journals");
+
+                b.HasIndex("Code", "IsForAppeals")
+                    .IsUnique()
+                    .HasDatabaseName("ix_registration_journals_code");
+
+                b.HasIndex("Name", "IsForAppeals")
+                    .IsUnique()
+                    .HasDatabaseName("ix_registration_journals_name");
+
+                b.ToTable("registration_journals", t =>
+                    {
+                        t.HasCheckConstraint("ck_registration_journals_code", "code ~ '^[A-Za-z0-9_-]+$'");
+
+                        t.HasCheckConstraint("ck_registration_journals_code_length", "char_length(\"code\") <= 16");
+
+                        t.HasCheckConstraint("ck_registration_journals_flow", "\"flow\" IN ('Internal', 'Incoming', 'Outgoing')");
+
+                        t.HasCheckConstraint("ck_registration_journals_index_template", "position('{n}' in index_template) > 0");
+
+                        t.HasCheckConstraint("ck_registration_journals_name", "btrim(name::text) <> ''");
+
+                        t.HasCheckConstraint("ck_registration_journals_name_length", "char_length(\"name\") <= 150");
+                    });
+
+                b.HasData(
+                    new
+                    {
+                        Id = new Guid("d0c70001-0000-7000-8000-000000000001"),
+                        Code = "IN",
+                        Flow = "Incoming",
+                        IndexTemplate = "ВХ-{yyyy}/{n}",
+                        IsActive = true,
+                        IsBuiltIn = true,
+                        IsForAppeals = false,
+                        Name = "Вхідні документи",
+                        SortOrder = 10
+                    },
+                    new
+                    {
+                        Id = new Guid("d0c70001-0000-7000-8000-000000000002"),
+                        Code = "OUT",
+                        Flow = "Outgoing",
+                        IndexTemplate = "ВИХ-{yyyy}/{n}",
+                        IsActive = true,
+                        IsBuiltIn = true,
+                        IsForAppeals = false,
+                        Name = "Вихідні документи",
+                        SortOrder = 20
+                    },
+                    new
+                    {
+                        Id = new Guid("d0c70001-0000-7000-8000-000000000003"),
+                        Code = "INT",
+                        Flow = "Internal",
+                        IndexTemplate = "ВН-{yyyy}/{n}",
+                        IsActive = true,
+                        IsBuiltIn = true,
+                        IsForAppeals = false,
+                        Name = "Внутрішні документи",
+                        SortOrder = 30
+                    },
+                    new
+                    {
+                        Id = new Guid("d0c70001-0000-7000-8000-000000000004"),
+                        Code = "AP-PRO",
+                        Flow = "Incoming",
+                        IndexTemplate = "ПР-{yyyy}/{n}",
+                        IsActive = true,
+                        IsBuiltIn = true,
+                        IsForAppeals = true,
+                        Name = "Пропозиції громадян",
+                        SortOrder = 110
+                    },
+                    new
+                    {
+                        Id = new Guid("d0c70001-0000-7000-8000-000000000005"),
+                        Code = "AP-STM",
+                        Flow = "Incoming",
+                        IndexTemplate = "ЗА-{yyyy}/{n}",
+                        IsActive = true,
+                        IsBuiltIn = true,
+                        IsForAppeals = true,
+                        Name = "Заяви громадян",
+                        SortOrder = 120
+                    },
+                    new
+                    {
+                        Id = new Guid("d0c70001-0000-7000-8000-000000000006"),
+                        Code = "AP-CMP",
+                        Flow = "Incoming",
+                        IndexTemplate = "СК-{yyyy}/{n}",
+                        IsActive = true,
+                        IsBuiltIn = true,
+                        IsForAppeals = true,
+                        Name = "Скарги громадян",
+                        SortOrder = 130
+                    },
+                    new
+                    {
+                        Id = new Guid("d0c70001-0000-7000-8000-000000000007"),
+                        Code = "AP-INF",
+                        Flow = "Incoming",
+                        IndexTemplate = "ЗІ-{yyyy}/{n}",
+                        IsActive = true,
+                        IsBuiltIn = true,
+                        IsForAppeals = true,
+                        Name = "Запити на публічну інформацію",
+                        SortOrder = 140
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Registration.Domain.RegistrationJournalCounter", b =>
+            {
+                b.Property<Guid>("JournalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_id");
+
+                b.Property<int>("Year")
+                    .HasColumnType("integer")
+                    .HasColumnName("year");
+
+                b.Property<long>("LastNumber")
+                    .HasColumnType("bigint")
+                    .HasColumnName("last_number");
+
+                b.HasKey("JournalId", "Year")
+                    .HasName("pk_registration_journal_counters");
+
+                b.ToTable("registration_journal_counters", t =>
+                    {
+                        t.HasCheckConstraint("ck_registration_journal_counters_last_number", "last_number >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Registration.Domain.RegistrationJournalUnit", b =>
+            {
+                b.Property<Guid>("JournalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_id");
+
+                b.Property<Guid>("UnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("unit_id");
+
+                b.HasKey("JournalId", "UnitId")
+                    .HasName("pk_registration_journal_units");
+
+                b.HasIndex("UnitId")
+                    .HasDatabaseName("ix_registration_journal_units_unit_id");
+
+                b.ToTable("registration_journal_units");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.Resolution", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AuthorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("author_id");
+
+                b.Property<string>("CancelReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("cancel_reason");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
+                b.Property<Guid?>("ClosedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("closed_by_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int>("Depth")
+                    .HasColumnType("integer")
+                    .HasColumnName("depth");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<DateOnly?>("DueOn")
+                    .HasColumnType("date")
+                    .HasColumnName("due_on");
+
+                b.Property<DateOnly?>("ExecutedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("executed_on");
+
+                b.Property<bool>("IsControlled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_controlled");
+
+                b.Property<Guid?>("ParentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("parent_id");
+
+                b.Property<int>("Revision")
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("state");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("text");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_resolutions");
+
+                b.HasIndex("DocumentId")
+                    .HasDatabaseName("ix_resolutions_document_id");
+
+                b.HasIndex("ParentId")
+                    .HasDatabaseName("ix_resolutions_parent_id");
+
+                b.HasIndex("State", "DueOn")
+                    .HasDatabaseName("ix_resolutions_state_due_on");
+
+                b.HasIndex("AuthorId", "State", "DueOn")
+                    .HasDatabaseName("ix_resolutions_author_id_state_due_on");
+
+                b.ToTable("resolutions", t =>
+                    {
+                        t.HasCheckConstraint("ck_resolutions_closed", "(state = 'Active') = (closed_at IS NULL)");
+
+                        t.HasCheckConstraint("ck_resolutions_depth", "depth BETWEEN 1 AND 5 AND (depth = 1) = (parent_id IS NULL)");
+
+                        t.HasCheckConstraint("ck_resolutions_state", "\"state\" IN ('Active', 'Done', 'Cancelled')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionAnswer", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AssigneeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("assignee_id");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_resolution_answers");
+
+                b.HasIndex("DocumentId")
+                    .HasDatabaseName("ix_resolution_answers_document_id");
+
+                b.HasIndex("AssigneeId", "DocumentId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_resolution_answers_assignee_id_document_id");
+
+                b.ToTable("resolution_answers");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionAssignee", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("AssignedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("assigned_at");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("decided_at");
+
+                b.Property<Guid?>("DecidedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("decided_by_id");
+
+                b.Property<DateOnly?>("DueOn")
+                    .HasColumnType("date")
+                    .HasColumnName("due_on");
+
+                b.Property<string>("Part")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("part");
+
+                b.Property<string>("ReportText")
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)")
+                    .HasColumnName("report_text");
+
+                b.Property<DateTimeOffset?>("ReportedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("reported_at");
+
+                b.Property<Guid?>("ReportedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("reported_by_id");
+
+                b.Property<Guid>("ResolutionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("resolution_id");
+
+                b.Property<string>("ReturnReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("return_reason");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("state");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_resolution_assignees");
+
+                b.HasIndex("DecidedById")
+                    .HasDatabaseName("ix_resolution_assignees_decided_by_id");
+
+                b.HasIndex("ReportedById")
+                    .HasDatabaseName("ix_resolution_assignees_reported_by_id")
+                    .HasFilter("reported_by_id IS NOT NULL");
+
+                b.HasIndex("ResolutionId", "UserId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_resolution_assignees_resolution_id_user_id");
+
+                b.HasIndex("UserId", "State", "DueOn")
+                    .HasDatabaseName("ix_resolution_assignees_user_id_state_due_on");
+
+                b.ToTable("resolution_assignees", t =>
+                    {
+                        t.HasCheckConstraint("ck_resolution_assignees_part", "\"part\" IN ('Responsible', 'CoExecutor', 'ForInformation')");
+
+                        t.HasCheckConstraint("ck_resolution_assignees_state", "\"state\" IN ('Pending', 'Reported', 'Accepted', 'Returned')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionDueChange", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("ChangedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("changed_at");
+
+                b.Property<DateOnly>("DueOn")
+                    .HasColumnType("date")
+                    .HasColumnName("due_on");
+
+                b.Property<DateOnly?>("PreviousDueOn")
+                    .HasColumnType("date")
+                    .HasColumnName("previous_due_on");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
+
+                b.Property<Guid>("ResolutionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("resolution_id");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_resolution_due_changes");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_resolution_due_changes_user_id");
+
+                b.HasIndex("ResolutionId", "ChangedAt")
+                    .HasDatabaseName("ix_resolution_due_changes_resolution_id_changed_at");
+
+                b.ToTable("resolution_due_changes");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionNotice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AssigneeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("assignee_id");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<DateOnly>("DueOn")
+                    .HasColumnType("date")
+                    .HasColumnName("due_on");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.HasKey("Id")
+                    .HasName("pk_resolution_notices");
+
+                b.HasIndex("AssigneeId", "DueOn", "Day")
+                    .IsUnique()
+                    .HasDatabaseName("ix_resolution_notices_assignee_id_due_on_day");
+
+                b.ToTable("resolution_notices", t =>
+                    {
+                        t.HasCheckConstraint("ck_resolution_notices_kind", "\"kind\" IN ('Ahead', 'DueDay', 'Overdue')");
+                    });
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<string>("ConditionalStages")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("conditional_stages");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<Guid?>("ForTypeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("for_type_id")
+                    .HasComment("The type of documents the route is written for; no foreign key: document_types.default_route_id points here already.");
 
                 b.Property<bool>("IsShared")
                     .HasColumnType("boolean")
@@ -2375,6 +5465,8 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("saved_routes", t =>
                     {
+                        t.HasCheckConstraint("ck_saved_routes_conditional_stages", "jsonb_typeof(conditional_stages) = 'array'");
+
                         t.HasCheckConstraint("ck_saved_routes_name_length", "char_length(\"name\") <= 100");
 
                         t.HasCheckConstraint("ck_saved_routes_signature_format", "\"signature_format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
@@ -2452,7 +5544,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_saved_route_signers_days_limit", "days_limit BETWEEN 1 AND 365");
 
-                        t.HasCheckConstraint("ck_saved_route_signers_role", "\"role\" IN ('Sign', 'Approve', 'Acknowledge', 'Inform')");
+                        t.HasCheckConstraint("ck_saved_route_signers_role", "\"role\" IN ('Sign', 'Approve', 'Acknowledge', 'Inform', 'Seal')");
 
                         t.HasCheckConstraint("ck_saved_route_signers_source", "(source_kind = 'Person' AND source_id IS NULL AND role_id IS NULL) OR (source_kind = 'Position' AND source_id IS NOT NULL AND role_id IS NOT NULL) OR (source_kind = 'Group' AND source_id IS NOT NULL AND role_id IS NULL)");
 
@@ -3278,7 +6370,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_notifications_count", "count >= 1");
 
-                        t.HasCheckConstraint("ck_notifications_kind", "\"kind\" IN ('NewsReply', 'DocumentToSign', 'DocumentSigned', 'DocumentRejected', 'ChatMessage', 'TicketCreated', 'TicketReply', 'TicketStatusChanged', 'TicketAssigned', 'DocumentToApprove', 'DocumentToAcknowledge', 'DocumentForInformation', 'DocumentApproved', 'DocumentComment', 'DocumentDeadlineSoon', 'DocumentOverdue', 'DocumentOverdueForAuthor', 'DocumentDeadlineMoved', 'DocumentTaskDone', 'DocumentStepUnfilled')");
+                        t.HasCheckConstraint("ck_notifications_kind", "\"kind\" IN ('NewsReply', 'DocumentToSign', 'DocumentSigned', 'DocumentRejected', 'ChatMessage', 'TicketCreated', 'TicketReply', 'TicketStatusChanged', 'TicketAssigned', 'DocumentToApprove', 'DocumentToAcknowledge', 'DocumentForInformation', 'DocumentApproved', 'DocumentComment', 'DocumentDeadlineSoon', 'DocumentOverdue', 'DocumentOverdueForAuthor', 'DocumentDeadlineMoved', 'DocumentTaskDone', 'DocumentStepUnfilled', 'DocumentToAcquaint', 'AcquaintanceOverdue', 'ResolutionAssigned', 'ResolutionReported', 'ResolutionReturned', 'ResolutionDone', 'ResolutionDueSoon', 'ResolutionOverdue', 'ResolutionOverdueForAuthor', 'ResolutionDueMoved', 'DocumentToSeal', 'ContractExpiring', 'ContractNoticeDeadline', 'ContractExpired', 'AppealAssigned', 'AppealDueSoon', 'AppealOverdue', 'DocumentAnnulled')");
                     });
 
                 b
@@ -3711,6 +6803,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<string>("Edrpou")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("edrpou");
+
                 b.Property<bool>("IsActive")
                     .HasColumnType("boolean")
                     .HasColumnName("is_active");
@@ -3765,6 +6862,8 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("organization_units", t =>
                     {
                         t.HasCheckConstraint("ck_organization_units_code_length", "char_length(\"code\") <= 32");
+
+                        t.HasCheckConstraint("ck_organization_units_edrpou", "edrpou ~ '^[0-9]{8}$'");
 
                         t.HasCheckConstraint("ck_organization_units_name_length", "char_length(\"name\") <= 256");
                     });
@@ -3988,6 +7087,371 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_chat_hidden_messages_chat_messages_message_id_chat_id");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceEntry", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_acquaintance_entries_document_document_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Member")
+                    .WithMany()
+                    .HasForeignKey("MemberId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_acquaintance_entries_members_member_id");
+
+                b.HasOne("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceRound", null)
+                    .WithMany()
+                    .HasForeignKey("RoundId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_acquaintance_entries_acquaintance_rounds_round_id");
+
+                b.Navigation("Member");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceNotice", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceRound", null)
+                    .WithMany()
+                    .HasForeignKey("RoundId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_acquaintance_notices_acquaintance_rounds_round_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceRound", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("ClosedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_acquaintance_rounds_members_closed_by_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_acquaintance_rounds_document_document_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("StartedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_acquaintance_rounds_members_started_by_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceSignature", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceEntry", null)
+                    .WithOne("Signature")
+                    .HasForeignKey("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceSignature", "EntryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_acquaintance_signatures_acquaintance_entries_entry_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceSource", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceRound", null)
+                    .WithMany("Sources")
+                    .HasForeignKey("RoundId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_acquaintance_sources_acquaintance_rounds_round_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Appeals.Domain.Appeal", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("AnswerDocumentId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_appeals_document_answer_document_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("AssignedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_appeals_members_assigned_by_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("ExecutorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_appeals_members_executor_id");
+
+                b.HasOne("ODC.Modules.Documents.Registration.Domain.RegistrationJournal", null)
+                    .WithMany()
+                    .HasForeignKey("JournalId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_appeals_registration_journal_journal_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("RegisteredById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_appeals_members_registered_by_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", null)
+                    .WithMany()
+                    .HasForeignKey("RegistrationUnitId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_appeals_organization_units_registration_unit_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", null)
+                    .WithMany()
+                    .HasForeignKey("ResponsibleUnitId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_appeals_organization_units_responsible_unit_id");
+
+                b.HasOne("ODC.Modules.Documents.Appeals.Domain.AppealTopic", null)
+                    .WithMany()
+                    .HasForeignKey("TopicId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_appeals_appeal_topic_topic_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Appeals.Domain.AppealAction", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("ActorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_appeal_actions_members_actor_id");
+
+                b.HasOne("ODC.Modules.Documents.Appeals.Domain.Appeal", null)
+                    .WithMany("Actions")
+                    .HasForeignKey("AppealId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_appeal_actions_appeals_appeal_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Appeals.Domain.AppealFile", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Appeals.Domain.Appeal", null)
+                    .WithMany("Files")
+                    .HasForeignKey("AppealId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_appeal_files_appeals_appeal_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_appeal_files_document_document_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("LinkedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_appeal_files_members_linked_by_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Appeals.Domain.AppealNotice", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Appeals.Domain.Appeal", null)
+                    .WithMany()
+                    .HasForeignKey("AppealId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_appeal_notices_appeals_appeal_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.CaseFile", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "ClosedBy")
+                    .WithMany()
+                    .HasForeignKey("ClosedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_case_files_members_closed_by_id");
+
+                b.HasOne("ODC.Modules.Documents.CaseFiles.Domain.DestructionAct", null)
+                    .WithMany()
+                    .HasForeignKey("DestructionActId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_case_files_destruction_act_destruction_act_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", "OrganizationUnit")
+                    .WithMany()
+                    .HasForeignKey("OrganizationUnitId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_case_files_organization_units_organization_unit_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "TransferredBy")
+                    .WithMany()
+                    .HasForeignKey("TransferredById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_case_files_members_transferred_by_id");
+
+                b.Navigation("ClosedBy");
+
+                b.Navigation("OrganizationUnit");
+
+                b.Navigation("TransferredBy");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.DestroyedDocument", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.CaseFiles.Domain.DestructionAct", null)
+                    .WithMany()
+                    .HasForeignKey("ActId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_destroyed_documents_destruction_acts_act_id");
+
+                b.HasOne("ODC.Modules.Documents.CaseFiles.Domain.CaseFile", null)
+                    .WithMany()
+                    .HasForeignKey("CaseFileId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_destroyed_documents_case_files_case_file_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.DestroyedDocumentLink", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.CaseFiles.Domain.DestroyedDocument", null)
+                    .WithMany()
+                    .HasForeignKey("DestroyedDocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_destroyed_document_links_destroyed_documents_destroyed_docu");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_destroyed_document_links_document_document_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.DestroyedFile", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.CaseFiles.Domain.DestructionAct", null)
+                    .WithMany()
+                    .HasForeignKey("ActId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_destroyed_files_destruction_acts_act_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.DestructionAct", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "EndedBy")
+                    .WithMany()
+                    .HasForeignKey("EndedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_destruction_acts_members_ended_by_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "ExecutedBy")
+                    .WithMany()
+                    .HasForeignKey("ExecutedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_destruction_acts_members_executed_by_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Expert")
+                    .WithMany()
+                    .HasForeignKey("ExpertId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_destruction_acts_members_expert_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Head")
+                    .WithMany()
+                    .HasForeignKey("HeadId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_destruction_acts_members_head_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "PreparedBy")
+                    .WithMany()
+                    .HasForeignKey("PreparedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_destruction_acts_members_prepared_by_id");
+
+                b.Navigation("EndedBy");
+
+                b.Navigation("ExecutedBy");
+
+                b.Navigation("Expert");
+
+                b.Navigation("Head");
+
+                b.Navigation("PreparedBy");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.DestructionActCase", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.CaseFiles.Domain.DestructionAct", null)
+                    .WithMany("Cases")
+                    .HasForeignKey("ActId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_destruction_act_cases_destruction_acts_act_id");
+
+                b.HasOne("ODC.Modules.Documents.CaseFiles.Domain.CaseFile", null)
+                    .WithMany()
+                    .HasForeignKey("CaseFileId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_destruction_act_cases_case_files_case_file_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.DocumentIntegrityCheck", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "AcknowledgedBy")
+                    .WithMany()
+                    .HasForeignKey("AcknowledgedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_document_integrity_checks_members_acknowledged_by_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithOne()
+                    .HasForeignKey("ODC.Modules.Documents.CaseFiles.Domain.DocumentIntegrityCheck", "DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_integrity_checks_document_document_id");
+
+                b.Navigation("AcknowledgedBy");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.LegalHold", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.CaseFiles.Domain.CaseFile", null)
+                    .WithMany()
+                    .HasForeignKey("CaseFileId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_legal_holds_case_files_case_file_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_legal_holds_document_document_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "PlacedBy")
+                    .WithMany()
+                    .HasForeignKey("PlacedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_legal_holds_members_placed_by_id");
+
+                b.Navigation("PlacedBy");
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.CounterpartyContact", b =>
             {
                 b.HasOne("ODC.Modules.Documents.Counterparties.Domain.Counterparty", null)
@@ -4043,6 +7507,12 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("DefaultRouteId")
                     .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_document_types_saved_route_default_route_id");
+
+                b.HasOne("ODC.Modules.Documents.Registration.Domain.RegistrationJournal", null)
+                    .WithMany()
+                    .HasForeignKey("JournalId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_document_types_registration_journal_journal_id");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.DocumentTypes.Domain.DocumentTypeCounter", b =>
@@ -4072,6 +7542,76 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_document_comments_document_document_id");
 
                 b.Navigation("Author");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Contracts.Domain.ContractNotice", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Documents.Contracts.Domain.ContractTerms", null)
+                    .WithMany()
+                    .HasForeignKey("ContractId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_contract_notices_contract_terms_contract_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Contracts.Domain.ContractTermChange", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("BasisId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_contract_term_changes_document_basis_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_contract_term_changes_document_document_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_contract_term_changes_members_user_id");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Contracts.Domain.ContractTerms", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "ClosedBy")
+                    .WithMany()
+                    .HasForeignKey("ClosedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_contract_terms_members_closed_by_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", "Document")
+                    .WithOne()
+                    .HasForeignKey("ODC.Modules.Documents.Documents.Contracts.Domain.ContractTerms", "DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_contract_terms_document_document_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Responsible")
+                    .WithMany()
+                    .HasForeignKey("ResponsibleId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_contract_terms_members_responsible_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", "Unit")
+                    .WithMany()
+                    .HasForeignKey("UnitId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_contract_terms_organization_units_unit_id");
+
+                b.Navigation("ClosedBy");
+
+                b.Navigation("Document");
+
+                b.Navigation("Responsible");
+
+                b.Navigation("Unit");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Deadlines.Domain.DocumentDeadlineChange", b =>
@@ -4122,7 +7662,6 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_annulled_signatures_members_user_id");
 
                 b.Navigation("ActedForUser");
@@ -4132,6 +7671,18 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.Document", b =>
             {
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("AnnulmentActId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_documents_documents_annulment_act_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("AnnulsDocumentId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_documents_documents_annuls_document_id");
+
                 b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Author")
                     .WithMany()
                     .HasForeignKey("AuthorId")
@@ -4139,12 +7690,24 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_documents_members_author_id");
 
+                b.HasOne("ODC.Modules.Documents.CaseFiles.Domain.CaseFile", null)
+                    .WithMany()
+                    .HasForeignKey("CaseFileId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_documents_case_files_case_file_id");
+
                 b.HasOne("ODC.Modules.Documents.DocumentTypes.Domain.DocumentType", "DocumentType")
                     .WithMany()
                     .HasForeignKey("DocumentTypeId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_documents_document_type_document_type_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("FiledById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_documents_members_filed_by_id");
 
                 b.HasOne("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", "OrganizationUnit")
                     .WithMany()
@@ -4191,7 +7754,6 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_document_refusals_members_user_id");
 
                 b.Navigation("ActedForUser");
@@ -4228,7 +7790,6 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_document_signatures_members_user_id");
 
                 b.Navigation("ActedForUser");
@@ -4273,6 +7834,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_document_tags_documents_document_id");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.InvitedSigner", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany("InvitedSigners")
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_invited_signers_documents_document_id");
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.SentVersion", b =>
             {
                 b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
@@ -4299,6 +7870,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("DocumentType");
 
                 b.Navigation("OrganizationUnit");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.SentVersionInvited", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.SentVersion", null)
+                    .WithMany("InvitedSigners")
+                    .HasForeignKey("SentVersionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_sent_version_invited_document_sent_versions_sent_v");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.SentVersionSigner", b =>
@@ -4336,6 +7917,45 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_document_sent_version_tags_document_sent_versions_sent_vers");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.External.Domain.ExternalInvitation", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_external_invitations_document_document_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Import.Domain.DocumentImport", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_imports_document_document_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "ImportedBy")
+                    .WithMany()
+                    .HasForeignKey("ImportedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_imports_members_imported_by_id");
+
+                b.Navigation("ImportedBy");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Import.Domain.ImportedSignature", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Documents.Import.Domain.DocumentImport", null)
+                    .WithMany("Signatures")
+                    .HasForeignKey("ImportId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_imported_signatures_document_imports_import_id");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Links.Domain.DocumentLink", b =>
@@ -4403,6 +8023,173 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_document_views_members_member_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Packs.Domain.InstalledDocumentPack", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("InstalledById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_installed_document_packs_members_installed_by_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Registration.Domain.DocumentRegistration", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Counterparties.Domain.Counterparty", null)
+                    .WithMany()
+                    .HasForeignKey("CorrespondentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_document_registrations_counterparties_correspondent_id");
+
+                b.HasOne("ODC.Modules.Documents.Registration.Domain.RegistrationJournal", null)
+                    .WithMany()
+                    .HasForeignKey("JournalId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_registrations_registration_journals_journal_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("RegisteredById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_document_registrations_members_registered_by_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Registration.Domain.RegistrationJournalCounter", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Registration.Domain.RegistrationJournal", null)
+                    .WithMany()
+                    .HasForeignKey("JournalId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_registration_journal_counters_registration_journals_journal");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Registration.Domain.RegistrationJournalUnit", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Registration.Domain.RegistrationJournal", null)
+                    .WithMany("Units")
+                    .HasForeignKey("JournalId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_registration_journal_units_registration_journals_journal_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", null)
+                    .WithMany()
+                    .HasForeignKey("UnitId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_registration_journal_units_organization_units_unit_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.Resolution", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Author")
+                    .WithMany()
+                    .HasForeignKey("AuthorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_resolutions_members_author_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_resolutions_documents_document_id");
+
+                b.HasOne("ODC.Modules.Documents.Resolutions.Domain.Resolution", null)
+                    .WithMany()
+                    .HasForeignKey("ParentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_resolutions_resolutions_parent_id");
+
+                b.Navigation("Author");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionAnswer", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Resolutions.Domain.ResolutionAssignee", null)
+                    .WithMany("Answers")
+                    .HasForeignKey("AssigneeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_resolution_answers_resolution_assignees_assignee_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_resolution_answers_documents_document_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionAssignee", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "DecidedBy")
+                    .WithMany()
+                    .HasForeignKey("DecidedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_resolution_assignees_members_decided_by_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "ReportedBy")
+                    .WithMany()
+                    .HasForeignKey("ReportedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_resolution_assignees_members_reported_by_id");
+
+                b.HasOne("ODC.Modules.Documents.Resolutions.Domain.Resolution", "Resolution")
+                    .WithMany("Assignees")
+                    .HasForeignKey("ResolutionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_resolution_assignees_resolutions_resolution_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_resolution_assignees_members_user_id");
+
+                b.Navigation("DecidedBy");
+
+                b.Navigation("ReportedBy");
+
+                b.Navigation("Resolution");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionDueChange", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Resolutions.Domain.Resolution", null)
+                    .WithMany()
+                    .HasForeignKey("ResolutionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_resolution_due_changes_resolutions_resolution_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_resolution_due_changes_members_user_id");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionNotice", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Resolutions.Domain.ResolutionAssignee", null)
+                    .WithMany()
+                    .HasForeignKey("AssigneeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_resolution_notices_resolution_assignees_assignee_id");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", b =>
@@ -4608,6 +8395,28 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Attachments");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceEntry", b =>
+            {
+                b.Navigation("Signature");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Acquaintance.Domain.AcquaintanceRound", b =>
+            {
+                b.Navigation("Sources");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Appeals.Domain.Appeal", b =>
+            {
+                b.Navigation("Actions");
+
+                b.Navigation("Files");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.CaseFiles.Domain.DestructionAct", b =>
+            {
+                b.Navigation("Cases");
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.Counterparty", b =>
             {
                 b.Navigation("Contacts");
@@ -4620,6 +8429,8 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("AnnulledSignatures");
 
                 b.Navigation("Counterparties");
+
+                b.Navigation("InvitedSigners");
 
                 b.Navigation("Refusals");
 
@@ -4636,9 +8447,31 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
             {
                 b.Navigation("Counterparties");
 
+                b.Navigation("InvitedSigners");
+
                 b.Navigation("Signers");
 
                 b.Navigation("Tags");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Import.Domain.DocumentImport", b =>
+            {
+                b.Navigation("Signatures");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Registration.Domain.RegistrationJournal", b =>
+            {
+                b.Navigation("Units");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.Resolution", b =>
+            {
+                b.Navigation("Assignees");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Resolutions.Domain.ResolutionAssignee", b =>
+            {
+                b.Navigation("Answers");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", b =>
