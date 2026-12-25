@@ -1,12 +1,17 @@
+using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Processing;
+
 namespace ODC.Modules.Documents.Composition.Services;
 
 /// <summary>
 /// At the start deletes what a stopped server left of its conversions and asks the converter for its version. One that does
-/// not answer is a warning: everything but documents from templates works without it.
+/// not answer is a warning: everything but documents from templates works without it. With a processing service configured the
+/// program on this server is not used, so nobody asks it; the readiness watches the service.
 /// </summary>
 /// <param name="converter">The converter.</param>
+/// <param name="processing">Whether a processing service makes the PDFs instead.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class ConversionCheckService(LibreOfficeConverter converter, ILogger<ConversionCheckService> logger) : BackgroundService
+internal sealed partial class ConversionCheckService(LibreOfficeConverter converter, IOptions<ProcessingOptions> processing, ILogger<ConversionCheckService> logger) : BackgroundService
 {
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -21,7 +26,7 @@ internal sealed partial class ConversionCheckService(LibreOfficeConverter conver
             LogNotCleaned(logger, exception);
         }
 
-        if (converter.IsConfigured && !await converter.ProbeAsync(stoppingToken))
+        if (!processing.Value.IsConfigured && converter.IsConfigured && !await converter.ProbeAsync(stoppingToken))
         {
             LogNoAnswer(logger);
         }

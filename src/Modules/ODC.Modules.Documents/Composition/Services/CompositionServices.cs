@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Composition.Options;
+using ODC.Platform.Infrastructure.Processing;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Composition.Services;
@@ -19,7 +20,10 @@ internal static class CompositionServices
         services.AddOptions<ConversionOptions>().BindConfiguration(ConversionOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton(static provider => new ConversionLane(provider.GetRequiredService<IOptions<ConversionOptions>>()));
         services.AddSingleton<LibreOfficeConverter>();
-        services.AddSingleton<IDocumentConverter>(static provider => provider.GetRequiredService<LibreOfficeConverter>());
+        services.AddSingleton<RemoteDocumentConverter>();
+        services.AddSingleton<IDocumentConverter>(static provider => provider.GetRequiredService<IOptions<ProcessingOptions>>().Value.IsConfigured
+            ? provider.GetRequiredService<RemoteDocumentConverter>()
+            : provider.GetRequiredService<LibreOfficeConverter>());
         services.AddHostedService<ConversionCheckService>();
         services.AddScoped<CompositionFactsReader>();
         services.AddScoped<DocumentComposer>();
