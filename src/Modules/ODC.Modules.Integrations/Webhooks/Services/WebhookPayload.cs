@@ -39,6 +39,26 @@ internal static class WebhookPayload
         });
 
     /// <summary>
+    /// The body of an event of a round of acquaintance: numbers, never who the people are.
+    /// </summary>
+    /// <param name="id">The delivery.</param>
+    /// <param name="type">The public name of the event.</param>
+    /// <param name="occurredAt">When it happened.</param>
+    /// <param name="organization">The organization.</param>
+    /// <param name="round">The round.</param>
+    /// <returns>The JSON.</returns>
+    public static string OfAcquaintance(Guid id, string type, DateTimeOffset occurredAt, Organization organization, AcquaintanceFactsDto round)
+        => Write(id, type, occurredAt, organization, new
+        {
+            documentId = round.DocumentId,
+            number = round.RegistrationNumber,
+            roundId = round.RoundId,
+            startedById = round.StartedById,
+            recipients = round.Recipients,
+            completedAt = round.CompletedAt?.ToUniversalTime(),
+        });
+
+    /// <summary>
     /// The body of a test.
     /// </summary>
     /// <param name="id">The delivery.</param>

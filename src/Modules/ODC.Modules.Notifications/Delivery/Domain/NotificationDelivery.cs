@@ -16,7 +16,7 @@ public sealed class NotificationDelivery : Entity
     /// </summary>
     /// <param name="notificationId">The <see cref="Notification"/>.</param>
     /// <param name="channel">The channel.</param>
-    /// <param name="createdAt">When the notification was saved.</param>
+    /// <param name="createdAt">When the notification was saved, or later when its delivery is put off.</param>
     public NotificationDelivery(Guid notificationId, NotificationChannel channel, DateTimeOffset createdAt)
     {
         NotificationId = notificationId;
@@ -41,7 +41,7 @@ public sealed class NotificationDelivery : Entity
     public DeliveryState State { get; private set; }
 
     /// <summary>
-    /// Gets when the notification was saved: the delay counts from here.
+    /// Gets when the notification was saved, or later when its delivery is put off: the delay counts from here.
     /// </summary>
     public DateTimeOffset CreatedAt { get; private set; }
 

@@ -39,4 +39,10 @@ public sealed record NotificationDraft(NotificationKind Kind, Guid? ActorId, Gui
     /// recipients' other organizations).
     /// </summary>
     public Guid? OriginId { get; init; }
+
+    /// <summary>
+    /// Gets how much later than usual the notification goes outside the cabinet: many people told of one thing are told in
+    /// turns, so their e-mails do not take the queue from everybody else's.
+    /// </summary>
+    public TimeSpan DeliverAfter { get; init; }
 }

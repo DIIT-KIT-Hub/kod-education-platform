@@ -34,6 +34,8 @@ internal static class NotificationCategories
         [NotificationKind.DocumentDeadlineMoved] = NotificationCategory.DocumentsAction,
         [NotificationKind.DocumentTaskDone] = NotificationCategory.DocumentsProgress,
         [NotificationKind.DocumentStepUnfilled] = NotificationCategory.DocumentsAction,
+        [NotificationKind.DocumentToAcquaint] = NotificationCategory.DocumentsAction,
+        [NotificationKind.AcquaintanceOverdue] = NotificationCategory.DocumentsAction,
     };
 
     /// <summary>

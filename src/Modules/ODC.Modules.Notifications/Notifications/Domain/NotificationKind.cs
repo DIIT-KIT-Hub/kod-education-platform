@@ -66,4 +66,10 @@ public enum NotificationKind
     /// <summary>A step of a document is addressed to a position or a group nobody can act for (for the author and those who
     /// manage the document).</summary>
     DocumentStepUnfilled = 19,
+
+    /// <summary>A completed document was brought to the user's notice: a round of acquaintance waits for them.</summary>
+    DocumentToAcquaint = 20,
+
+    /// <summary>The user has not acknowledged a document of a round of acquaintance in time.</summary>
+    AcquaintanceOverdue = 21,
 }
