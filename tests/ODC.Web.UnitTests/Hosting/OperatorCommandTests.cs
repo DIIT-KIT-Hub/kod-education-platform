@@ -15,6 +15,15 @@ namespace ODC.Web.UnitTests.Hosting;
 public sealed class OperatorCommandTests
 {
     [Fact]
+    public void The_copy_of_the_files_takes_its_options()
+    {
+        var (command, settings) = OperatorCommands.Parse(["storage", "copy", "--to", "s3", "--verify", "--Logs:File=false"]);
+
+        Assert.Equal(["storage", "copy", "--to", "s3", "--verify"], command!);
+        Assert.Equal(["--Logs:File=false"], settings);
+    }
+
+    [Fact]
     public void Without_a_known_command_every_argument_goes_to_the_host()
     {
         var (nothing, empty) = OperatorCommands.Parse([]);
