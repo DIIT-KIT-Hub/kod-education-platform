@@ -82,7 +82,7 @@ internal sealed partial class ScanIndexer(
             return true;
         }
 
-        RecognitionAnswer answer;
+        RecognitionAnswer? answer;
         try
         {
             answer = await ReadAsync(scan, cancellationToken);
@@ -92,6 +92,13 @@ internal sealed partial class ScanIndexer(
             // This process stops: the scan is as it was before.
             await GiveBackAsync(scan, time.GetUtcNow(), CancellationToken.None);
             throw;
+        }
+
+        if (answer is null)
+        {
+            // The document was deleted or has another file: its former row is taken by nobody and goes with the next indexing.
+            await GiveBackAsync(scan, time.GetUtcNow(), cancellationToken);
+            return true;
         }
 
         switch (answer.Verdict)
@@ -194,12 +201,12 @@ internal sealed partial class ScanIndexer(
     }
 
     /// <summary>
-    /// Sends a scan. A storage that does not give it is no answer either.
+    /// Sends a scan. A storage that does not give it is no answer either, unless the document names the file no more.
     /// </summary>
     /// <param name="scan">The scan.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The answer.</returns>
-    private async Task<RecognitionAnswer> ReadAsync(PendingScan scan, CancellationToken cancellationToken)
+    /// <returns>The answer, or <see langword="null"/> when there is nothing to read any more.</returns>
+    private async Task<RecognitionAnswer?> ReadAsync(PendingScan scan, CancellationToken cancellationToken)
     {
         Stream content;
         try
@@ -208,6 +215,11 @@ internal sealed partial class ScanIndexer(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            if (exception is FileNotFoundException && !await SearchedFiles.IsNamedAsync(db, scan.DocumentId, scan.StorageKey, cancellationToken))
+            {
+                return null;
+            }
+
             LogUnavailable(scan.DocumentId, exception);
             return new RecognitionAnswer(RecognitionVerdict.Unavailable);
         }

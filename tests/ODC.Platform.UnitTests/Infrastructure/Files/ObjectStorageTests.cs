@@ -310,7 +310,7 @@ public sealed class ObjectStorageTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task The_whole_files_of_a_category_are_listed_by_their_age_and_nothing_else(bool inObjects)
+    public async Task The_whole_files_of_a_category_are_listed_in_order_after_any_of_them_and_nothing_else(bool inObjects)
     {
         // Every page of the bucket holds one object, so the listing has to go on.
         _storage.PageSize = 1;
@@ -330,11 +330,15 @@ public sealed class ObjectStorageTests : IDisposable
             await store.WriteAsync(name, replace: false, static (target, token) => target.WriteAsync(new byte[1], token).AsTask(), Token);
         }
 
-        var later = TimeProvider.System.GetUtcNow().AddDays(1);
-        Assert.Equal(stored.Order(StringComparer.Ordinal), (await files.ListWrittenBeforeAsync("signed", later, Token).ToListAsync(Token)).Order(StringComparer.Ordinal));
-        Assert.Empty(await files.ListWrittenBeforeAsync("signed", DateTimeOffset.UnixEpoch, Token).ToListAsync(Token));
-        Assert.Empty(await files.ListWrittenBeforeAsync("templates", later, Token).ToListAsync(Token));
-        Assert.Throws<ArgumentException>(() => files.ListWrittenBeforeAsync("../signed", later, Token));
+        stored.Sort(StringComparer.Ordinal);
+        var listed = await files.ListAsync("signed", null, Token).ToListAsync(Token);
+        Assert.Equal(stored, listed.Select(static file => file.StorageKey));
+        Assert.All(listed, static file => Assert.True(file.WrittenAt > DateTimeOffset.UnixEpoch));
+        Assert.Equal(stored[1..], (await files.ListAsync("signed", stored[0], Token).ToListAsync(Token)).Select(static file => file.StorageKey));
+        Assert.Empty(await files.ListAsync("signed", stored[^1], Token).ToListAsync(Token));
+        Assert.Empty(await files.ListAsync("templates", null, Token).ToListAsync(Token));
+        Assert.Throws<ArgumentException>(() => files.ListAsync("../signed", null, Token));
+        Assert.Throws<ArgumentException>(() => files.ListAsync("signed", "signed/../documents", Token));
     }
 
     [Fact]

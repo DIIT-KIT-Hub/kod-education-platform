@@ -20,6 +20,9 @@ internal static class TextFailureCodes
     /// <summary>The storage did not give the file; it is tried again.</summary>
     public const string Storage = "storage";
 
+    /// <summary>The document names the file no more, so there is nothing to read; never stored.</summary>
+    public const string Gone = "gone";
+
     /// <summary>The words of a scan could not be recognized, and it is not tried again.</summary>
     public const string Unrecognized = "unrecognized";
 

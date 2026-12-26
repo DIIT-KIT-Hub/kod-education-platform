@@ -12,4 +12,6 @@ namespace ODC.Modules.Identity.Auth.Dtos;
 /// the one this very request set by enrolling the authenticator). <paramref name="User"/> may be read again while the
 /// second factor is checked, so its own stamp tells nothing: the sign-in goes on only while both are the same (review
 /// R1-Z01, <see cref="Services.SignInFlow.StandsAsync"/>).</param>
-internal sealed record PendingSecondFactor(User User, PendingSignInToken Token, string Stamp);
+/// <param name="Provider">The identifier of the organization's provider or directory that took the place of the password
+/// (<see cref="Sso.Domain.IdentityProvider.LoginProvider"/>), or <see langword="null"/> after the cabinet's own password.</param>
+internal sealed record PendingSecondFactor(User User, PendingSignInToken Token, string Stamp, string? Provider = null);

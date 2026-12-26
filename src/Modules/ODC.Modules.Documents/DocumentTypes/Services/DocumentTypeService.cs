@@ -5,6 +5,7 @@ using ODC.Modules.Documents.DocumentTypes.Persistence;
 using ODC.Modules.Documents.Letterheads.Persistence;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Modules.Documents.Registration.Persistence;
+using ODC.Modules.Documents.SavedRoutes.Domain;
 using ODC.Modules.Documents.SavedRoutes.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
@@ -37,6 +38,11 @@ internal sealed class DocumentTypeService(OrganizationDbContext db, IAuditLogger
     public const string InUseErrorCode = "document_type_in_use";
 
     /// <summary>
+    /// The error code of a deletion of a type a base route of the organization names.
+    /// </summary>
+    public const string InRouteErrorCode = "document_type_in_route";
+
+    /// <summary>
     /// The error of a type that does not exist in this organization's database.
     /// </summary>
     /// <returns>The error.</returns>
@@ -47,6 +53,31 @@ internal sealed class DocumentTypeService(OrganizationDbContext db, IAuditLogger
     /// </summary>
     /// <returns>The error.</returns>
     public static Error InUse() => Error.Conflict(Texts.T("Цей вид мають документи організації, тому його не можна видалити. Зробіть його неактивним, щоб автори його не обирали."), InUseErrorCode);
+
+    /// <summary>
+    /// The error of a deletion of a type base routes of the organization name.
+    /// </summary>
+    /// <param name="routes">How many.</param>
+    /// <returns>The error.</returns>
+    public static Error InRoute(int routes)
+        => Error.Conflict(Texts.T("Цей вид зазначено в базових маршрутах організації (кількість: {0}), тому його не можна видалити. Змініть ці маршрути або зробіть вид неактивним.", routes), InRouteErrorCode);
+
+    /// <summary>
+    /// Counts the base routes that name a type: those written for its documents, and those with a condition that asks for it. A
+    /// personal route names none (<see cref="SavedRoute.WriteFor"/>), so the count tells nothing of anybody's own routes.
+    /// </summary>
+    /// <param name="id">The type.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many.</returns>
+    public async Task<int> CountRoutesNamingAsync(Guid id, CancellationToken cancellationToken)
+    {
+        // The conditions are kept as JSON, and there are at most SavedRoute.MaxShared base routes.
+        var routes = await db.SavedRoutes.AsNoTracking()
+            .Where(static r => r.IsShared)
+            .Select(static r => new { r.ForTypeId, r.ConditionalStages })
+            .ToListAsync(cancellationToken);
+        return routes.Count(r => r.ForTypeId == id || r.ConditionalStages.SelectMany(static s => s.Conditions).SelectMany(StageConditions.TypesOf).Contains(id));
+    }
 
     /// <summary>
     /// Finds the type an author chose for a document: an active one, or the one the document has already.

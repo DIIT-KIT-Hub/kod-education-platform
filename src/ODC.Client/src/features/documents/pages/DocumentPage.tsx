@@ -272,6 +272,22 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     }
 
     /**
+     * Sends the document as the card shows it. When it or an annex has changed meanwhile, the server refuses, and the card shows
+     * it as it is now.
+     */
+    async function submitAsShown(): Promise<void> {
+        try {
+            await documentsApi.submit(document.id, document.revision, document.annexRevisions);
+        } catch (failure) {
+            if (failure instanceof ApiError && failure.status === 409) {
+                void refreshDocuments(queryClient);
+            }
+
+            throw failure;
+        }
+    }
+
+    /**
      * Sends the document along its route. One with conditional stages is sent after a question that names their rules: the card
      * does not hold everything they ask of, so the server decides which of them stay.
      */
@@ -293,7 +309,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
         if (agreed) {
             await change(
                 "submit",
-                () => documentsApi.setStatus(document.id, "InSigning"),
+                submitAsShown,
                 isSigned ? t`Документ надіслано на підпис` : t`Документ надіслано за маршрутом`,
             );
         }

@@ -56,6 +56,11 @@ internal sealed class FakeClamd : IAsyncDisposable
     public byte[] Pong { get; set; } = "PONG\0"u8.ToArray();
 
     /// <summary>
+    /// Gets or sets the answer about the version, or null for silence.
+    /// </summary>
+    public byte[]? Version { get; set; } = "ClamAV 1.4.1/27500/Thu Dec 24 09:26:38 2026\0"u8.ToArray();
+
+    /// <summary>
     /// Gets or sets after how many bytes of a file the daemon answers its size limit and hangs up.
     /// </summary>
     public int StreamLimit { get; set; } = int.MaxValue;
@@ -136,6 +141,7 @@ internal sealed class FakeClamd : IAsyncDisposable
             var answer = command switch
             {
                 "zPING" => Pong,
+                "zVERSION" => Version,
                 "zINSTREAM" => await ReadFileAsync(stream),
                 _ => "UNKNOWN COMMAND\0"u8.ToArray(),
             };

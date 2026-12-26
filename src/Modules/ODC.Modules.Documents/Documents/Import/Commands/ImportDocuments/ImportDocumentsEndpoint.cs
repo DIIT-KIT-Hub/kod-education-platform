@@ -17,6 +17,12 @@ namespace ODC.Modules.Documents.Documents.Import.Commands.ImportDocuments;
 /// </summary>
 internal sealed class ImportDocumentsEndpoint : IEndpoint
 {
+    /// <summary>
+    /// The most values of a form. The largest one the contract allows (every document with all its fields, tags and
+    /// counterparties) holds more than the framework's 1024.
+    /// </summary>
+    private const int MaxFormValues = 4096;
+
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
     {
@@ -24,7 +30,7 @@ internal sealed class ImportDocumentsEndpoint : IEndpoint
         group.MapPost(string.Empty, HandleAsync)
             .RequireRateLimiting(ImportRateLimitPolicies.DocumentImports)
             .LimitRequestSize(limit)
-            .WithFormOptions(multipartBodyLengthLimit: limit);
+            .WithFormOptions(valueCountLimit: MaxFormValues, multipartBodyLengthLimit: limit);
     }
 
     /// <summary>

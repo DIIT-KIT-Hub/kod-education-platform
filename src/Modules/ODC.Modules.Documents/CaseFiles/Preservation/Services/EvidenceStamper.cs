@@ -63,7 +63,7 @@ internal sealed partial class EvidenceStamper(
                 }
             }
 
-            return (await CountOverdueAsync(cancellationToken), await integrity.CountOpenAsync(cancellationToken));
+            return (await EvidenceSchedule.CountOverdueAsync(db, options.Value, time.GetUtcNow(), cancellationToken), await integrity.CountOpenAsync(cancellationToken));
         }
         finally
         {
@@ -96,20 +96,6 @@ internal sealed partial class EvidenceStamper(
     /// <param name="exception">The failure.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The storage did not give a file, so the stamping of cases is put off")]
     private static partial void LogStorageUnavailable(ILogger logger, Exception exception);
-
-    /// <summary>
-    /// Counts the records whose renewal is late.
-    /// </summary>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The number.</returns>
-    private Task<int> CountOverdueAsync(CancellationToken cancellationToken)
-    {
-        var before = time.GetUtcNow().AddDays(-options.Value.OverdueAfterDays);
-        var evidence = db.CaseEvidence;
-        return db.CaseFiles.CountAsync(
-            c => (c.State == CaseFileState.Closed || c.State == CaseFileState.Transferred) && evidence.Any(e => e.CaseFileId == c.Id && e.RenewAt < before),
-            cancellationToken);
-    }
 
     /// <summary>
     /// Stamps the cases whose turn has come.

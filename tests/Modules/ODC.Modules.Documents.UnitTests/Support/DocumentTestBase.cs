@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Commands.AddSignature;
+using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
@@ -150,4 +151,19 @@ public abstract class DocumentTestBase : IDisposable
     /// <returns>The revision.</returns>
     internal Task<int> RevisionAsync(Guid documentId)
         => World.Db.Documents.IgnoreAutoIncludes().Where(d => d.Id == documentId).Select(static d => d.Revision).SingleAsync(TestContext.Current.CancellationToken);
+
+    /// <summary>
+    /// Builds the command that sends a saved document along its route as it is now, its annexes included.
+    /// </summary>
+    /// <param name="documentId">The document.</param>
+    /// <returns>The command, naming the revisions of the document and its annexes.</returns>
+    internal async Task<ChangeDocumentStatusCommand> SendingAsync(Guid documentId)
+    {
+        var annexes = await World.Db.Documents.IgnoreAutoIncludes()
+            .Where(d => d.PackageId == documentId)
+            .OrderBy(static d => d.PackageOrder)
+            .Select(static d => new { d.Id, d.Revision })
+            .ToListAsync(TestContext.Current.CancellationToken);
+        return new(documentId, DocumentStatus.InSigning, await RevisionAsync(documentId), annexes.ConvertAll(static a => new AnnexRevision(a.Id, a.Revision)));
+    }
 }

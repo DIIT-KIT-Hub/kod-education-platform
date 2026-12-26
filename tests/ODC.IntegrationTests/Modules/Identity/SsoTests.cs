@@ -92,6 +92,11 @@ public sealed class SsoTests(OdcApplication app)
         Assert.Contains(trail.Items, e => e.Action == "auth.sso-linked" && e.UserId == id);
         Assert.Contains(trail.Items, e => e.Action == "auth.account-activated" && e.UserId == id);
 
+        // Both completed sign-ins name the provider they began at.
+        var signedIn = trail.Items.Where(e => e.Action == "auth.sign-in" && e.UserId == id).Select(static e => e.Details).ToList();
+        Assert.Equal(2, signedIn.Count);
+        Assert.All(signedIn, static details => Assert.Matches("^Вхід через «.+» \\(OpenID Connect\\) \\+ (новий )?автентифікатор$", details));
+
         // The owner sees the link and detaches it; so does the administrator on the card.
         var link = Assert.Single(await elsewhere.GetAsync<List<SignInLinkDto>>(Links));
         Assert.Equal(provider.ToString(), link.Provider);

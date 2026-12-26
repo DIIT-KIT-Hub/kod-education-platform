@@ -156,7 +156,7 @@ describe("a document made from a template", () => {
 
         await user.click(await screen.findByRole("button", { name: "Надіслати на підпис" }));
         expect(await navigatedTo()).toBe("/documents/doc-1");
-        expect(sent[0]?.body).toEqual({ status: "InSigning" });
+        expect(sent[0]?.body).toEqual({ status: "InSigning", revision: 1, annexRevisions: [] });
         expect(updated).toHaveLength(1);
     });
 

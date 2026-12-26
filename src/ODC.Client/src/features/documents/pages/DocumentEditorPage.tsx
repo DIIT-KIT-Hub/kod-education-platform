@@ -22,6 +22,7 @@ import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type {
+    AnnexRevisionDto,
     ContractTermsRequestDto,
     CounterpartyRefDto,
     DocumentEditModelDto,
@@ -76,12 +77,13 @@ import {
     authorUnitsQuery,
     documentEditQuery,
     documentsApi,
+    firstRevision,
     refreshDocuments,
     refreshSavedRoutes,
     savedRoutesApi,
     savedRoutesQuery,
 } from "@/features/documents/api/documentsApi";
-import { annexesApi } from "@/features/documents/api/annexesApi";
+import { annexesApi, annexesQuery } from "@/features/documents/api/annexesApi";
 import { documentTemplatesQuery } from "@/features/documents/api/documentTemplatesApi";
 import { documentLinksApi, documentTypesQuery } from "@/features/documents/api/documentTypesApi";
 import { AnnexesEditor } from "@/features/documents/components/AnnexesEditor";
@@ -157,12 +159,16 @@ function composedState(state: unknown): ComposedState | null {
  * @param documentId The document.
  * @param annexes The annexes the form holds.
  * @param onAdded Told after each annex that was added.
+ * @returns The annexes with their revisions, in their order.
  */
-async function addAnnexes(documentId: string, annexes: readonly StagedAnnex[], onAdded?: () => void): Promise<void> {
+async function addAnnexes(documentId: string, annexes: readonly StagedAnnex[], onAdded?: () => void): Promise<AnnexRevisionDto[]> {
+    const added: AnnexRevisionDto[] = [];
     for (const annex of annexes) {
-        await annexesApi.add(documentId, annex.title.trim(), annex.file);
+        added.push({ id: await annexesApi.add(documentId, annex.title.trim(), annex.file), revision: firstRevision });
         onAdded?.();
     }
+
+    return added;
 }
 
 /**
@@ -766,8 +772,18 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
      * @param form The document's new content.
      */
     async function update(documentId: string, form: Parameters<typeof documentsApi.create>[0]): Promise<void> {
-        await documentsApi.update(documentId, revision.current, form);
+        await documentsApi.update(documentId, revision.current, form, form.submit ? await shownAnnexes(documentId) : []);
         revision.current += 1;
+    }
+
+    /**
+     * The annexes of the document as the form shows them, which go with it when it is sent.
+     * @param documentId The document.
+     * @returns The annexes with their revisions, in their order.
+     */
+    async function shownAnnexes(documentId: string): Promise<AnnexRevisionDto[]> {
+        const annexes = await queryClient.ensureQueryData(annexesQuery(documentId));
+        return annexes.map((annex) => ({ id: annex.id, revision: annex.revision ?? 0 }));
     }
 
     /**
@@ -816,7 +832,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             await contractsApi.setTerms(documentId, terms);
             termsSaved = true;
             if (form.submit) {
-                await documentsApi.setStatus(documentId, "InSigning");
+                await documentsApi.submit(documentId, revision.current, await shownAnnexes(documentId));
             }
         } catch (failure) {
             const reason = describeError(failure, t`Спробуйте ще раз.`);
@@ -886,12 +902,12 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                 termsSaved = true;
             }
 
-            await addAnnexes(documentId, staged, () => {
+            const annexes = await addAnnexes(documentId, staged, () => {
                 added += 1;
             });
 
             if (form.submit) {
-                await documentsApi.setStatus(documentId, "InSigning");
+                await documentsApi.submit(documentId, firstRevision, annexes);
             }
 
             await refreshDocuments(queryClient);
@@ -933,7 +949,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                 setContractForm(null);
             }
 
-            await documentsApi.setStatus(existing.id, "InSigning");
+            await documentsApi.submit(existing.id, revision.current, await shownAnnexes(existing.id));
             saved.current = true;
             await refreshDocuments(queryClient);
             toast(signed ? t`Документ надіслано на підпис` : t`Документ надіслано за маршрутом`);

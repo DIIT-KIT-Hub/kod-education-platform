@@ -3,6 +3,7 @@ using ODC.Modules.Documents.Acquaintance.Services;
 using ODC.Modules.Documents.Appeals.Services;
 using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Options;
+using ODC.Modules.Documents.Documents.External.Services;
 using ODC.Modules.Documents.Resolutions.Services;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -11,7 +12,7 @@ namespace ODC.Modules.Documents.Documents.Deadlines.Services;
 
 /// <summary>
 /// Every <see cref="DeadlineOptions.Period"/> reminds of the deadlines of every ready organization
-/// (<see cref="DeadlineReminders"/>) and of its resolutions (<see cref="ResolutionReminders"/>)
+/// (<see cref="DeadlineReminders"/>, of the people without an account <see cref="ExternalReminders"/>), of its resolutions (<see cref="ResolutionReminders"/>)
 /// and citizens' appeals (<see cref="AppealReminders"/>), each in a scope of its own: one that is behind or fails is logged and left for the
 /// next round.
 /// </summary>
@@ -44,6 +45,16 @@ internal sealed partial class DeadlineReminderService(
             if (done)
             {
                 total += reminded;
+            }
+
+            // The letters to the people without an account count against limits of their own.
+            var (invitedDone, invited) = await scopes.TryRunAsync(
+                organization,
+                services => services.GetRequiredService<ExternalReminders>().RunAsync(cancellationToken),
+                cancellationToken);
+            if (invitedDone)
+            {
+                total += invited;
             }
 
             // The rounds of acquaintance have a unit of work of their own: neither spoils the other.

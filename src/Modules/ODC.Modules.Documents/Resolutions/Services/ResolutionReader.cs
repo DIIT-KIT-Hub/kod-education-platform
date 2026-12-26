@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Deadlines.Services;
-using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Resolutions.Domain;
 using ODC.Modules.Documents.Resolutions.Dtos;
@@ -156,7 +155,7 @@ internal sealed class ResolutionReader(OrganizationDbContext db, PositionDirecto
         }
 
         var withheld = await visibility.GetWithheldAsync(cancellationToken);
-        var visible = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(d => ids.Contains(d.Id)), cancellationToken);
+        var visible = await visibility.FindAmongAsync(ids, cancellationToken);
         return await visible
             .Select(d => new ResolutionAnswerDto(d.Id, d.RegistrationNumber, withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title))
             .ToDictionaryAsync(static d => d.DocumentId, cancellationToken);

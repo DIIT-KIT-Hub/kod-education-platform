@@ -54,6 +54,11 @@ internal sealed class FakeObjectStorage : HttpMessageHandler
     public int PageSize { get; set; } = 1000;
 
     /// <summary>
+    /// Gets or sets a value indicating whether a list always begins with the first name, whatever it is asked to begin after.
+    /// </summary>
+    public bool IgnoresStartAfter { get; set; }
+
+    /// <summary>
     /// Gets or sets which requests are refused (403, which the client does not repeat).
     /// </summary>
     public Func<HttpRequestMessage, bool> Refuse { get; set; } = static _ => false;
@@ -245,7 +250,7 @@ internal sealed class FakeObjectStorage : HttpMessageHandler
     /// <returns>The answer.</returns>
     private HttpResponseMessage List(System.Collections.Specialized.NameValueCollection query)
     {
-        var after = query["continuation-token"] ?? string.Empty;
+        var after = query["continuation-token"] ?? (IgnoresStartAfter ? null : query["start-after"]) ?? string.Empty;
         var size = Math.Min(PageSize, int.Parse(query["max-keys"] ?? "1000", CultureInfo.InvariantCulture));
         var names = Objects.Keys
             .Where(name => name.StartsWith(query["prefix"] ?? string.Empty, StringComparison.Ordinal) && string.CompareOrdinal(name, after) > 0)

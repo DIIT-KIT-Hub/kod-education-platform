@@ -1,8 +1,10 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Media;
+using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Media;
 
 namespace ODC.Platform.Infrastructure.Media;
@@ -12,12 +14,14 @@ namespace ODC.Platform.Infrastructure.Media;
 /// <list type="bullet">
 /// <item>images nobody uses: news images not attached to an article (uploaded into an editor that was never saved, or
 /// left by a deleted article) and replaced or abandoned profile photos;</item>
-/// <item>image files without a row (the row's save failed after the files were written);</item>
+/// <item>image files without a row (the row's save failed after the files were written), a part of the storage each round
+/// (<see cref="OrphanSweep"/>);</item>
 /// <item>temporary files of interrupted writes (<c>*.tmp</c>) anywhere in the private storage.</item>
 /// </list>
 /// </summary>
 /// <param name="scopeFactory">Creates scopes for the database context.</param>
 /// <param name="storage">The image storage.</param>
+/// <param name="sweep">Walks through the stored images.</param>
 /// <param name="options">The storage settings.</param>
 /// <param name="environment">The host environment.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -25,13 +29,19 @@ namespace ODC.Platform.Infrastructure.Media;
 internal sealed partial class MediaCleanupService(
     IServiceScopeFactory scopeFactory,
     IMediaStorage storage,
+    OrphanSweep sweep,
     IOptions<StorageOptions> options,
     IHostEnvironment environment,
     TimeProvider timeProvider,
     ILogger<MediaCleanupService> logger) : BackgroundService
 {
     /// <summary>
-    /// The most images (or orphan files) handled in one run.
+    /// What the images are called where the sweeps are counted and remembered.
+    /// </summary>
+    internal const string Kind = "media";
+
+    /// <summary>
+    /// The most unused images deleted in one run.
     /// </summary>
     private const int Batch = 500;
 
@@ -46,28 +56,21 @@ internal sealed partial class MediaCleanupService(
     private static readonly TimeSpan Grace = TimeSpan.FromDays(1);
 
     /// <summary>
-    /// Deletes the files of images that have no row, written before a time.
+    /// The stored images as the walk through the storage sees them, each named by its identifier.
     /// </summary>
     /// <param name="db">The master database.</param>
     /// <param name="storage">The image storage.</param>
-    /// <param name="before">Only files written before this time.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>How many images' files were deleted.</returns>
-    internal static async Task<int> DeleteOrphansAsync(MasterDbContext db, IMediaStorage storage, DateTimeOffset before, CancellationToken cancellationToken)
-    {
-        var deleted = 0;
-        await foreach (var chunk in storage.ListWrittenBeforeAsync(before, cancellationToken).Take(Batch * 10).Chunk(Batch).WithCancellation(cancellationToken))
+    /// <returns>The images.</returns>
+    internal static SweptFiles ImagesOf(MasterDbContext db, IMediaStorage storage) => new(
+        Kind,
+        (after, token) => storage.ListAsync(after is null ? null : IdOf(after), token).Select(static image => new ListedFile(KeyOf(image.Id), image.WrittenAt)),
+        async (keys, token) =>
         {
-            var known = await db.MediaFiles.Where(m => chunk.Contains(m.Id)).Select(static m => m.Id).ToListAsync(cancellationToken);
-            foreach (var id in chunk.Except(known))
-            {
-                await storage.DeleteAsync(id, cancellationToken);
-                deleted++;
-            }
-        }
-
-        return deleted;
-    }
+            var ids = keys.Select(IdOf).ToList();
+            var known = await db.MediaFiles.Where(m => ids.Contains(m.Id)).Select(static m => m.Id).ToListAsync(token);
+            return known.Select(KeyOf).ToHashSet(StringComparer.Ordinal);
+        },
+        (key, token) => storage.DeleteAsync(IdOf(key), token));
 
     /// <summary>
     /// Deletes temporary files of interrupted writes.
@@ -133,12 +136,13 @@ internal sealed partial class MediaCleanupService(
                     LogCleaned(logger, unused.Count);
                 }
 
-                var orphans = await DeleteOrphansAsync(db, storage, before, stoppingToken);
                 var temporary = SweepTemporaryFiles(StorageOptions.RootOf(options.Value, environment), before);
-                if (orphans + temporary > 0)
+                if (temporary > 0)
                 {
-                    LogSwept(logger, orphans, temporary);
+                    LogSwept(logger, temporary);
                 }
+
+                await sweep.RunAsync(db, ImagesOf(db, storage), "platform", stoppingToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -149,6 +153,20 @@ internal sealed partial class MediaCleanupService(
     }
 
     /// <summary>
+    /// The name of an image in the walk.
+    /// </summary>
+    /// <param name="id">The image identifier.</param>
+    /// <returns>The name.</returns>
+    private static string KeyOf(Guid id) => id.ToString("N", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The image a name of the walk means.
+    /// </summary>
+    /// <param name="key">The name.</param>
+    /// <returns>The image identifier.</returns>
+    private static Guid IdOf(string key) => Guid.ParseExact(key, "N");
+
+    /// <summary>
     /// Logs the number of deleted images.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -157,13 +175,12 @@ internal sealed partial class MediaCleanupService(
     private static partial void LogCleaned(ILogger logger, int count);
 
     /// <summary>
-    /// Logs the files left by failed or interrupted work.
+    /// Logs the temporary files left by interrupted writes.
     /// </summary>
     /// <param name="logger">The logger.</param>
-    /// <param name="orphans">The images whose files had no row.</param>
-    /// <param name="temporary">The temporary files.</param>
-    [LoggerMessage(Level = LogLevel.Information, Message = "Deleted the files of {Orphans} images without a row and {Temporary} temporary files")]
-    private static partial void LogSwept(ILogger logger, int orphans, int temporary);
+    /// <param name="temporary">How many were deleted.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "Deleted {Temporary} temporary files of interrupted writes")]
+    private static partial void LogSwept(ILogger logger, int temporary);
 
     /// <summary>
     /// Logs a cleanup failure.

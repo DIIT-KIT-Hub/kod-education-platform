@@ -34,7 +34,7 @@ internal sealed class ChangeDocumentStatusHandler(
         ArgumentNullException.ThrowIfNull(request);
         return request.Status switch
         {
-            DocumentStatus.InSigning => await SubmitAsync(request.Id, cancellationToken),
+            DocumentStatus.InSigning => await SubmitAsync(request, cancellationToken),
             DocumentStatus.Draft => await WithdrawAsync(request.Id, cancellationToken),
             DocumentStatus.Archived => await desk.UpdateAsManagerAsync(request.Id, static package => package.Archive(), AuditActions.DocumentArchived, cancellationToken),
             _ => Result.Failure(Error.Validation(Texts.T("Документ не можна перевести в цей статус."))),
@@ -42,17 +42,23 @@ internal sealed class ChangeDocumentStatusHandler(
     }
 
     /// <summary>
-    /// Sends a document along its route and tells the participants whose stage opened.
+    /// Sends a document along its route and tells the participants whose stage opened. What goes to them is what the author was
+    /// shown: a document or an annex changed since, in another window or by a program, is not sent.
     /// </summary>
-    /// <param name="id">The document.</param>
+    /// <param name="request">The document with the revisions the author was shown.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    private async Task<Result> SubmitAsync(Guid id, CancellationToken cancellationToken)
+    private async Task<Result> SubmitAsync(ChangeDocumentStatusCommand request, CancellationToken cancellationToken)
     {
+        if (request.Revision is not { } revision)
+        {
+            return Error.Validation(Texts.T("Вкажіть версію документа, який надсилаєте."));
+        }
+
         List<(Document Document, string PreviousFile)> sent = [];
         RouteDecision? decision = null;
         var result = await desk.UpdateAsAuthorAsync(
-            id,
+            request.Id,
             package =>
             {
                 sent = [.. package.Documents.Where(static d => d.SentVersion is not null).Select(static d => (d, d.SentVersion!.File.StorageKey))];
@@ -67,6 +73,11 @@ internal sealed class ChangeDocumentStatusHandler(
             AuditActions.DocumentSubmitted,
             async package =>
             {
+                if (!package.IsAt(revision, request.AnnexRevisions ?? []))
+                {
+                    return Error.Concurrency();
+                }
+
                 var decided = await conditions.DecideAsync(package.Main, cancellationToken);
                 if (!decided.IsSuccess)
                 {

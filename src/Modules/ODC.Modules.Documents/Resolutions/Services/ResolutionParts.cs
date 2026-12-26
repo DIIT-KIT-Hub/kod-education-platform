@@ -24,10 +24,15 @@ internal static class ResolutionParts
     public static IQueryable<ResolutionAssignee> Of(OrganizationDbContext db, Guid userId, DateOnly day)
     {
         ArgumentNullException.ThrowIfNull(db);
-        var awaited = AwaitedFrom(db, userId, day).Select(static a => a.Id);
+        var absent = ActiveAbsences.On(db, day).Where(a => a.SubstituteId == userId).Select(static a => a.MemberId);
+
+        // A union of sets, each found by its index; one condition with "or" read the parts of everybody.
+        var mine = db.ResolutionAssignees.Where(a => a.UserId == userId).Select(static a => a.Id)
+            .Union(db.ResolutionAssignees.Where(a => a.ReportedById == userId).Select(static a => a.Id))
+            .Union(Awaited(db).Where(a => absent.Contains(a.UserId)).Select(static a => a.Id));
         return db.ResolutionAssignees.AsNoTracking()
             .Where(static a => a.Resolution!.State != ResolutionState.Cancelled && a.Resolution.State != ResolutionState.Draft)
-            .Where(a => a.UserId == userId || a.ReportedById == userId || awaited.Contains(a.Id));
+            .Where(a => mine.Contains(a.Id));
     }
 
     /// <summary>

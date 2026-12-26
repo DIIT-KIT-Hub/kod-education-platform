@@ -506,7 +506,12 @@ internal sealed class TwoOrganizations : IDisposable
         public void Delete(Guid id) => Stored.Remove(id);
 
         /// <inheritdoc />
-        public IEnumerable<Guid> ListWrittenBefore(DateTimeOffset before) => [.. Stored];
+        public IAsyncEnumerable<ListedImage> ListAsync(Guid? after, CancellationToken cancellationToken)
+        {
+            // A copy: the caller deletes while it reads.
+            ListedImage[] listed = [.. Stored.Order().Where(id => after is not { } seen || id > seen).Select(static id => new ListedImage(id, DateTimeOffset.UnixEpoch))];
+            return listed.ToAsyncEnumerable();
+        }
     }
 
     /// <summary>
@@ -541,8 +546,18 @@ internal sealed class TwoOrganizations : IDisposable
         }
 
         /// <inheritdoc />
-        public IAsyncEnumerable<string> ListWrittenBeforeAsync(string category, DateTimeOffset before, CancellationToken cancellationToken)
-            => Stored.Keys.Where(key => key.StartsWith(category + "/", StringComparison.Ordinal)).ToAsyncEnumerable();
+        public IAsyncEnumerable<ListedFile> ListAsync(string category, string? after, CancellationToken cancellationToken)
+        {
+            // A copy: the caller deletes while it reads.
+            ListedFile[] listed =
+            [
+                .. Stored.Keys
+                    .Where(key => key.StartsWith(category + "/", StringComparison.Ordinal) && string.CompareOrdinal(key, after) > 0)
+                    .Order(StringComparer.Ordinal)
+                    .Select(static key => new ListedFile(key, DateTimeOffset.UnixEpoch)),
+            ];
+            return listed.ToAsyncEnumerable();
+        }
     }
 
     /// <summary>

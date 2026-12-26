@@ -28,4 +28,11 @@ public interface IFileScanner
     /// <param name="cancellationToken">The cancellation token of the caller (it throws).</param>
     /// <returns>Whether it answers; <see langword="true"/> when none is configured.</returns>
     Task<bool> IsAvailableAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Asks the scanner for its version and the age of its signatures.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token of the caller (it throws).</param>
+    /// <returns>What it says, or <see langword="null"/> when it does not answer or none is configured.</returns>
+    Task<ScannerVersion?> FindVersionAsync(CancellationToken cancellationToken);
 }

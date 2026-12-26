@@ -10,7 +10,8 @@ namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// Removes the stored files of the signing tool that no row names: of a save that did not end in a kept file and of a kept file
-/// deleted. The files of a row that stands are never removed, whatever became of the request that wrote it (review R3-C04).
+/// deleted. The files of a row that stands are never removed, whatever became of the request that wrote it (review R3-C04);
+/// what is left on purpose is found a day later by the platform's sweep (<c>StoredFileOrphanService</c>).
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="quota">The reservations of the saves.</param>
@@ -19,7 +20,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 internal sealed partial class SignedFileCleanup(OrganizationDbContext db, SignedFileQuota quota, IFileStorage storage, ILogger<SignedFileCleanup> logger)
 {
     /// <summary>
-    /// The storage folder of the signing tool's files, and of nothing else (<see cref="SignedFileOrphans"/> relies on it).
+    /// The storage folder of the signing tool's files, and of nothing else.
     /// </summary>
     internal const string Category = "signed";
 
@@ -68,25 +69,21 @@ internal sealed partial class SignedFileCleanup(OrganizationDbContext db, Signed
     /// decided about the row stands.
     /// </summary>
     /// <param name="keys">The files.</param>
-    /// <returns>How many were removed.</returns>
-    public async Task<int> DeleteAsync(IReadOnlyCollection<string> keys)
+    /// <returns>A task.</returns>
+    public async Task DeleteAsync(IReadOnlyCollection<string> keys)
     {
         ArgumentNullException.ThrowIfNull(keys);
-        var removed = 0;
         foreach (var key in keys)
         {
             try
             {
                 await storage.DeleteAsync(key, CancellationToken.None);
-                removed++;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 LogNotDeleted(logger, exception, key);
             }
         }
-
-        return removed;
     }
 
     /// <summary>

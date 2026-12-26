@@ -107,7 +107,7 @@ public sealed class DocumentIntegrityTests(PostgresDatabase database) : CaseFile
         // The answer is enough for a minute.
         Assert.True((await Member(Keeper).SendAsync(new AcknowledgeIntegrityFailureCommand(id))).IsSuccess);
         Assert.Equal(HealthStatus.Degraded, await StatusAsync(services, alerts));
-        Pass(IntegrityAlerts.ReadingInterval);
+        Pass(OrganizationAlerts.ReadingInterval);
         Assert.Equal(HealthStatus.Healthy, await StatusAsync(services, alerts));
     }
 
@@ -121,7 +121,7 @@ public sealed class DocumentIntegrityTests(PostgresDatabase database) : CaseFile
         Assert.Equal(HealthStatus.Healthy, await StatusAsync(services, alerts));
 
         alerts.Set(World.World.A.Id, 1);
-        Pass(IntegrityAlerts.ReadingInterval);
+        Pass(OrganizationAlerts.ReadingInterval);
         Assert.Equal(HealthStatus.Degraded, await StatusAsync(services, alerts));
     }
 

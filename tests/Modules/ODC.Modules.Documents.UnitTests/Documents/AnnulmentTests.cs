@@ -170,7 +170,7 @@ public sealed class AnnulmentTests(PostgresDatabase database) : DocumentCardTest
         var refused = await CardAsync(World.AuthorA, act);
         Assert.Equal(DocumentStatus.Rejected, refused.Status);
         Assert.Equal((false, false, false), (refused.Actions.CanEdit, refused.Actions.CanSubmit, refused.Actions.CanDelete));
-        Assert.False((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(act, DocumentStatus.InSigning))).IsSuccess);
+        Assert.False((await Member(World.AuthorA).SendAsync(await SendingAsync(act))).IsSuccess);
         Assert.False((await Member(World.AuthorA).SendAsync(new DeleteDocumentCommand(act))).IsSuccess);
         Assert.Equal([AuditActions.DocumentAnnulmentStarted, AuditActions.DocumentAnnulmentDeclined], AnnulmentTrail());
 
@@ -287,7 +287,7 @@ public sealed class AnnulmentTests(PostgresDatabase database) : DocumentCardTest
         Assert.False((await SignAsync(World.SignerA, id)).IsSuccess);
 
         Assert.Equal(DocumentCommentDesk.ClosedErrorCode, (await Member(World.AuthorA).SendAsync(new AddDocumentCommentCommand(id, "Запитання"))).Error?.Code);
-        Assert.False((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning))).IsSuccess);
+        Assert.False((await Member(World.AuthorA).SendAsync(await SendingAsync(id))).IsSuccess);
         Assert.False((await Member(World.AuthorA).SendAsync(new DeleteDocumentCommand(id))).IsSuccess);
         Assert.False((await Member(World.SignerA).SendAsync(new RejectDocumentCommand(id, "Пізно"))).IsSuccess);
         Assert.Equal(ErrorType.Conflict, (await StartAsync(World.AuthorA, id)).Failure());

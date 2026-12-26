@@ -109,7 +109,7 @@ internal sealed class DocumentService(
             return false;
         }
 
-        var visible = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(d => d.Id == id), cancellationToken);
+        var visible = await visibility.FindAmongAsync([id], cancellationToken);
         return await visible.AnyAsync(cancellationToken);
     }
 

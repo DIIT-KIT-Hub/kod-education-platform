@@ -67,6 +67,11 @@ internal sealed class ClamAvScanner(IOptions<AntivirusOptions> options, TimeProv
     private static readonly byte[] PingCommand = "zPING\0"u8.ToArray();
 
     /// <summary>
+    /// The command that asks for the version of the daemon and of its signatures.
+    /// </summary>
+    private static readonly byte[] VersionCommand = "zVERSION\0"u8.ToArray();
+
+    /// <summary>
     /// The chunk that ends the content.
     /// </summary>
     private static readonly byte[] EndOfContent = new byte[PrefixLength];
@@ -119,6 +124,10 @@ internal sealed class ClamAvScanner(IOptions<AntivirusOptions> options, TimeProv
     /// <inheritdoc />
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken)
         => BoundedAsync(PingTimeout, PingAsync, static _ => false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<ScannerVersion?> FindVersionAsync(CancellationToken cancellationToken)
+        => BoundedAsync(PingTimeout, AskVersionAsync, static _ => null, cancellationToken);
 
     /// <summary>
     /// The answer about a file above the limit.
@@ -330,6 +339,20 @@ internal sealed class ClamAvScanner(IOptions<AntivirusOptions> options, TimeProv
         }
 
         return Interpret(await ReadReplyAsync(connection, cancellationToken), complete);
+    }
+
+    /// <summary>
+    /// Asks the daemon for its version.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The version, or <see langword="null"/> when the answer was cut off.</returns>
+    private async Task<ScannerVersion?> AskVersionAsync(CancellationToken cancellationToken)
+    {
+        using var client = await ConnectAsync(cancellationToken);
+        await using var connection = client.GetStream();
+        return await TryWriteAsync(connection, VersionCommand, cancellationToken) && await ReadReplyAsync(connection, cancellationToken) is { } reply
+            ? ScannerVersion.Parse(Printable(reply))
+            : null;
     }
 
     /// <summary>

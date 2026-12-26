@@ -112,4 +112,85 @@ internal sealed class FolderBlobStore(string root) : IBlobStore
             }
         }
     }
+
+    /// <inheritdoc />
+    public async IAsyncEnumerable<BlobInfo> ListInOrderAsync(string prefix, string? after, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await Task.CompletedTask;
+        foreach (var file in InOrder(new DirectoryInfo(prefix.Length == 0 ? root : PathOf(prefix)), prefix, after))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return file;
+        }
+    }
+
+    /// <summary>
+    /// Goes through a folder in the order of the whole names. Only one folder of each level is in memory at a time.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="prefix">What the names in it begin with (empty, or ending with a slash).</param>
+    /// <param name="after">Only names after this one.</param>
+    /// <returns>The files.</returns>
+    private static IEnumerable<BlobInfo> InOrder(DirectoryInfo folder, string prefix, string? after)
+    {
+        foreach (var (name, entry) in EntriesOf(folder, prefix, after))
+        {
+            if (entry is DirectoryInfo inner)
+            {
+                foreach (var file in InOrder(inner, name, after))
+                {
+                    yield return file;
+                }
+            }
+            else if (Describe(name, (FileInfo)entry) is { } described)
+            {
+                yield return described;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Describes a file of a list read a while ago: on Linux its size is asked only now.
+    /// </summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="file">The file.</param>
+    /// <returns>The description, or <see langword="null"/> when the file was deleted meanwhile.</returns>
+    private static BlobInfo? Describe(string name, FileInfo file)
+    {
+        try
+        {
+            return new BlobInfo(name, file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero));
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads the entries of a folder that may hold names after another one. A folder counts with the slash its files' names
+    /// have there, or it would stand elsewhere among the files than its content does.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="prefix">What the names in it begin with.</param>
+    /// <param name="after">The other name (null: every entry).</param>
+    /// <returns>The entries in order; none when the folder is missing.</returns>
+    private static List<(string Name, FileSystemInfo Entry)> EntriesOf(DirectoryInfo folder, string prefix, string? after)
+    {
+        try
+        {
+            var entries = folder.EnumerateFileSystemInfos()
+                .Select(entry => (Name: prefix + entry.Name + (entry is DirectoryInfo ? "/" : string.Empty), Entry: entry))
+                .Where(entry => after is null
+                    || string.CompareOrdinal(entry.Name, after) > 0
+                    || (entry.Entry is DirectoryInfo && after.StartsWith(entry.Name, StringComparison.Ordinal)))
+                .ToList();
+            entries.Sort(static (first, second) => string.CompareOrdinal(first.Name, second.Name));
+            return entries;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return [];
+        }
+    }
 }

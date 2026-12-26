@@ -96,6 +96,8 @@ internal sealed class ComposeDocumentHandler(
         {
             var result = await DomainErrors.RunGuardedAsync(async () =>
             {
+                // Another file is another document to send: a card that showed the former one no longer sends it.
+                document.Revise();
                 var now = timeProvider.GetUtcNow();
                 var removed = document.ReplaceFile(new StoredFile(name, upload.ContentType, blob.Size, blob.Sha256, blob.StorageKey), me, now);
                 document.Annul(removed, previousFile, AnnulmentReason.FileReplaced, now);

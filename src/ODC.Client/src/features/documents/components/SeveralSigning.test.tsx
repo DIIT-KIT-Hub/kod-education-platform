@@ -92,6 +92,7 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
         skippedStages: [],
         revision: null,
         annulmentParties: [],
+        annexRevisions: [],
         signatures: [],
         actions: {
             canEdit: false,

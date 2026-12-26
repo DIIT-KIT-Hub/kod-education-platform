@@ -2,7 +2,6 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Events;
-using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.DeclineApproval;
 using ODC.Modules.Documents.Documents.Contracts.Commands.NoteDisagreements;
 using ODC.Modules.Documents.Documents.Contracts.Commands.TerminateContract;
@@ -166,7 +165,7 @@ public sealed class ContractDisagreementsTests(PostgresDatabase database) : Cont
     {
         var contract = await ContractAsync();
         var protocol = await ProtocolAsync(contract, DocumentLinkKind.DisagreementsTo);
-        Assert.True((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(protocol, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(await SendingAsync(protocol))).IsSuccess);
         var sent = (await GetAsync(World.SignerA, protocol)).SubmittedAt!.Value;
         Assert.True((await Member(World.SignerA).SendAsync(new DeclineApprovalCommand(protocol, sent, "Не погоджуємося"))).IsSuccess);
         Assert.Equal(ContractDisagreementState.Raised, (await CardAsync(World.AuthorA, contract)).Disagreements.State);
@@ -192,7 +191,7 @@ public sealed class ContractDisagreementsTests(PostgresDatabase database) : Cont
         await AssertHiddenAsync(World.SignerS, contract);
         await AssertHiddenAsync(World.SignerA, contract);
 
-        Assert.True((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(protocol, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(await SendingAsync(protocol))).IsSuccess);
         await AssertHiddenAsync(World.SignerS, contract);
         Assert.Equal(protocol, Assert.Single((await CardAsync(World.SignerA, contract)).Disagreements.Protocols).Id);
         Assert.Equal([contract], await FindAsync(World.SignerA, ContractDisagreementState.Raised));
@@ -249,7 +248,7 @@ public sealed class ContractDisagreementsTests(PostgresDatabase database) : Cont
     public async Task The_author_writes_the_note_while_the_contract_is_on_its_route()
     {
         var contract = await CardedDraftAsync();
-        Assert.True((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(contract, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(await SendingAsync(contract))).IsSuccess);
 
         Assert.True((await NoteAsync(World.AuthorA, contract, "Пункт 4.2")).IsSuccess);
 

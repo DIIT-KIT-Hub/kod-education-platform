@@ -12,7 +12,8 @@ internal static class ScanningServices
     extension(IServiceCollection services)
     {
         /// <summary>
-        /// Adds the scanner the settings name (none while the host is empty) and the reminder of the start.
+        /// Adds the scanner the settings name (none while the host is empty), the watch over the age of its
+        /// signatures and the reminder of the start.
         /// </summary>
         /// <param name="configuration">The application configuration.</param>
         /// <returns>The service collection.</returns>
@@ -24,6 +25,8 @@ internal static class ScanningServices
                 var options = provider.GetRequiredService<IOptions<AntivirusOptions>>();
                 return options.Value.IsConfigured ? new ClamAvScanner(options, provider.GetRequiredService<TimeProvider>()) : new NoScanner();
             });
+            services.AddSingleton<SignatureAge>();
+            services.AddBackgroundWork<SignatureAgeService>(WorkPlace.Web);
             services.AddBackgroundWork<UnscannedUploadsNotice>(WorkPlace.Web);
             return services;
         }

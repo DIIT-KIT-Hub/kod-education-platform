@@ -1,6 +1,7 @@
 using System.Globalization;
 using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Import.Dtos;
 using ODC.Modules.Documents.Documents.Import.Services;
 using ODC.Modules.Documents.Documents.Services;
@@ -169,8 +170,12 @@ internal sealed class ImportDocumentsHandler(
 
         return await DomainErrors.RunGuardedAsync(() =>
         {
+            // A trial tells what the files hold, often before anybody filled in the form: what is given is checked, and what the
+            // type requires is asked for once the document is created, as of every other one.
+            IReadOnlyList<DocumentFieldDefinition> asked = request.Commit ? type.Value.Fields : [.. type.Value.Fields.Select(static f => f with { IsRequired = false })];
+            var fields = DocumentFields.Read(asked, DocumentFieldInputDto.Read(item.Fields));
             var tags = DocumentTag.Read(item.Tags);
-            Result<ImportDetails> read = new ImportDetails(me, request.OrganizationUnitId, unitCode, type.Value, item.Title, item.DocumentDate, tags, item.CounterpartyIds);
+            Result<ImportDetails> read = new ImportDetails(me, request.OrganizationUnitId, unitCode, type.Value, item.Title, item.DocumentDate, fields, tags, item.CounterpartyIds);
             return Task.FromResult(read);
         });
     }

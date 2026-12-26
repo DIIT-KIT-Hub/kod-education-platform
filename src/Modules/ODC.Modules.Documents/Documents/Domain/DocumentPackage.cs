@@ -107,6 +107,16 @@ public sealed class DocumentPackage
     public bool WasSentAt(DateTimeOffset moment) => _documents.TrueForAll(d => d.SubmittedAt == moment);
 
     /// <summary>
+    /// Whether the package is still what a person was shown: the main document and every annex at these revisions, the same
+    /// annexes in the same order.
+    /// </summary>
+    /// <param name="revision">The revision of the main document.</param>
+    /// <param name="annexes">The annexes with their revisions, in the order they were shown.</param>
+    /// <returns>Whether nothing changed since.</returns>
+    public bool IsAt(int revision, IEnumerable<AnnexRevision> annexes)
+        => Main.Revision == revision && Annexes.Select(static a => new AnnexRevision(a.Id, a.Revision)).SequenceEqual(annexes);
+
+    /// <summary>
     /// Sends every document along the route.
     /// </summary>
     /// <param name="moment">The current moment.</param>

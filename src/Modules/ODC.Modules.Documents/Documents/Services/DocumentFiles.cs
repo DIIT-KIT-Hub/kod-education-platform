@@ -26,6 +26,11 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
     public const string Category = "documents";
 
     /// <summary>
+    /// The folder of the signature files in the private storage.
+    /// </summary>
+    public const string SignatureCategory = "signatures";
+
+    /// <summary>
     /// Gets how the document files are added up: the current one of every document, the one its signers were sent while it is
     /// being corrected and the versions its annulled signatures keep, each once. Signature files are not counted: nobody
     /// chooses how many signatures a document gets, and a signer is never refused for want of space.

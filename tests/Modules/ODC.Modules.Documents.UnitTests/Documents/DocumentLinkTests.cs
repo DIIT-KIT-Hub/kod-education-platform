@@ -1,5 +1,3 @@
-using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
-using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Links.Commands.AddDocumentLink;
 using ODC.Modules.Documents.Documents.Links.Commands.RemoveDocumentLink;
 using ODC.Modules.Documents.Documents.Links.Domain;
@@ -43,7 +41,7 @@ public sealed class DocumentLinkTests(PostgresDatabase database) : DocumentCardT
         var hidden = await RegisterAsync(submit: true, World.SignerA2);
         var draft = await RegisterAsync(submit: false, World.SignerA);
         (await LinkAsync(draft, hidden)).Ok();
-        Assert.True((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(draft, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(await SendingAsync(draft))).IsSuccess);
 
         Assert.Empty((await LinksAsync(World.SignerA, draft)).Items);
         Assert.Empty((await LinksAsync(World.SignerA2, hidden)).Items);
@@ -110,7 +108,7 @@ public sealed class DocumentLinkTests(PostgresDatabase database) : DocumentCardT
         (await LinkAsync(draft, hidden)).Ok();
 
         Assert.Empty((await Guest(World.SignerB).SendAsync(new ListDocumentLinksQuery(theirs))).Ok().Items);
-        Assert.True((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(draft, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(await SendingAsync(draft))).IsSuccess);
         var read = (await Guest(World.SignerB).SendAsync(new ListDocumentLinksQuery(draft))).Ok();
         Assert.Equal(theirs, Assert.Single(read.Items).DocumentId);
         Assert.False(read.CanEdit);

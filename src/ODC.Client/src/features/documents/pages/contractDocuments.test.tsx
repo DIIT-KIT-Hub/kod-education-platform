@@ -108,7 +108,7 @@ describe("the terms of a contract in the editor", () => {
             order.push("terms");
             return new Response(null, { status: 204 });
         });
-        mockApi("put", "/api/v1/documents/{id}/status", () => {
+        const sent = mockApi("put", "/api/v1/documents/{id}/status", () => {
             order.push("sent");
             return new Response(null, { status: 204 });
         });
@@ -121,6 +121,8 @@ describe("the terms of a contract in the editor", () => {
 
         expect(await navigatedTo()).toBe("/documents/doc-1");
         expect(order).toEqual(["document", "terms", "sent"]);
+        // The save made the next revision, and that one is sent.
+        expect(sent[0]?.body).toEqual({ status: "InSigning", revision: 2, annexRevisions: [] });
         expect((updated[0]?.body as FormData).get("submit")).toBe("false");
         expect(terms[0]?.body).toMatchObject({ number: "16/П", shownChangedAt: "2026-02-01T10:00:00Z" });
     });

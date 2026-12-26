@@ -52,7 +52,8 @@ internal static class ActiveAbsences
     /// <summary>
     /// The steps a person may see as a substitute: those that wait now for somebody they stand in for today, and those
     /// they decided, for as long as the participant themselves sees the document. A document with annexes is one task: its
-    /// other documents open with it, those the participant sees.
+    /// other documents open with it, those the participant sees. Every part begins with what is the substitute's own, so
+    /// nothing is worked out for the steps of everybody.
     /// </summary>
     /// <param name="db">The organization's database.</param>
     /// <param name="userId">The substitute.</param>
@@ -65,19 +66,31 @@ internal static class ActiveAbsences
         var steps = db.DocumentSigners.AsNoTracking();
         var absent = On(db, day).Where(a => a.SubstituteId == userId).Select(static a => a.MemberId);
         var awaited = AwaitedSteps(db).Where(s => absent.Contains(s.UserId)).Select(static s => s.Id);
+
+        // Where the substitute left a trace: only the steps of these documents are asked whether they decided them.
+        var touched = steps.Where(s => s.ActedById == userId).Select(static s => s.DocumentId)
+            .Union(db.DocumentSignatures.Where(x => x.UserId == userId && x.ActedForUserId != null).Select(static x => x.DocumentId))
+            .Union(db.AnnulledSignatures.Where(x => x.UserId == userId && x.ActedForUserId != null).Select(static x => x.DocumentId))
+            .Union(db.Set<DocumentRefusal>().Where(x => x.UserId == userId && x.ActedForUserId != null).Select(static x => x.DocumentId));
         var decided = DocumentVisibility.SentRoutes(db)
+            .Where(s => touched.Contains(s.DocumentId))
             .Where(s => (s.ActedById == userId && s.Status != SignerStatus.Superseded)
                 || documents.Any(d => d.Id == s.DocumentId
                     && (d.Signatures.Any(x => x.UserId == userId && x.ActedForUserId == s.UserId)
                         || d.AnnulledSignatures.Any(x => x.UserId == userId && x.ActedForUserId == s.UserId && x.AnnulledAt >= s.AdmittedAt)
                         || d.Refusals.Any(x => x.UserId == userId && x.ActedForUserId == s.UserId && x.RefusedAt >= s.AdmittedAt))))
             .Select(static s => s.Id);
+        var acting = awaited.Union(decided);
+
+        // The rest of the package: its main document and its annexes, found by their keys from the few documents above.
         var packages = steps
-            .Where(s => awaited.Contains(s.Id) || decided.Contains(s.Id))
+            .Where(s => acting.Contains(s.Id))
             .Join(documents.Where(static d => d.PackageId != null || d.AnnexCount > 0), static s => s.DocumentId, static d => d.Id, static (s, d) => new { s.UserId, MainId = d.PackageId ?? d.Id });
-        var together = DocumentVisibility.SentRoutes(db)
-            .Where(s => documents.Any(d => d.Id == s.DocumentId && packages.Any(p => p.UserId == s.UserId && p.MainId == (d.PackageId ?? d.Id))))
-            .Select(static s => s.Id);
-        return steps.Where(s => awaited.Contains(s.Id) || decided.Contains(s.Id) || together.Contains(s.Id));
+        var mains = packages.Join(documents.Where(static d => d.PackageId == null), static p => p.MainId, static d => d.Id, static (p, d) => new { p.UserId, DocumentId = d.Id });
+        var annexes = packages.Join(documents, static p => (Guid?)p.MainId, static d => d.PackageId, static (p, d) => new { p.UserId, DocumentId = d.Id });
+        var together = mains.Union(annexes)
+            .Join(DocumentVisibility.SentRoutes(db), static p => new { p.DocumentId, p.UserId }, static s => new { s.DocumentId, s.UserId }, static (p, s) => s.Id);
+        var opened = acting.Union(together);
+        return steps.Where(s => opened.Contains(s.Id));
     }
 }

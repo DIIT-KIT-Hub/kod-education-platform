@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Composition.Commands.ComposeDocument;
 using ODC.Modules.Documents.Composition.Services;
-using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
@@ -152,11 +151,25 @@ public sealed class DocumentCompositionTests(PostgresDatabase database) : Docume
     }
 
     [Fact]
+    public async Task A_card_that_showed_the_former_file_does_not_send_the_new_one()
+    {
+        var id = await FromAsync(Text);
+        var shown = await SendingAsync(id);
+        (await ComposeAsync(id)).Ok();
+        Assert.Equal("concurrency", (await Member(World.AuthorA).SendAsync(shown)).Error?.Code);
+
+        // The same content keeps the file, so nothing is new to its author.
+        shown = await SendingAsync(id);
+        (await ComposeAsync(id)).Ok();
+        Assert.True((await Member(World.AuthorA).SendAsync(shown)).IsSuccess);
+    }
+
+    [Fact]
     public async Task A_sent_document_is_frozen()
     {
         var id = await FromAsync(Text);
         (await ComposeAsync(id)).Ok();
-        Assert.True((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(await SendingAsync(id))).IsSuccess);
 
         Assert.False((await ComposeAsync(id)).IsSuccess);
         Assert.Equal(DocumentStatus.InSigning, (await FindAsync(id)).Status);

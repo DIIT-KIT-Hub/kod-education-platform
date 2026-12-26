@@ -48,7 +48,7 @@ internal sealed partial class TextExtraction(PdfLimits limits, int maxTextBytes,
     /// Reads the text of a file.
     /// </summary>
     /// <param name="fileName">Its name: the extension tells the type (the upload checked that the content agrees).</param>
-    /// <param name="open">Opens the file.</param>
+    /// <param name="open">Opens the file; a <see cref="TextExtractionException"/> it throws is the answer.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The text, or why there is none.</returns>
     public async Task<ExtractedText> ExtractAsync(string fileName, Func<CancellationToken, Task<Stream>> open, CancellationToken cancellationToken)
@@ -73,6 +73,10 @@ internal sealed partial class TextExtraction(PdfLimits limits, int maxTextBytes,
                 using var buffer = new MemoryStream();
                 await stream.CopyToAsync(buffer, cancellationToken);
                 content = buffer.ToArray();
+            }
+            catch (TextExtractionException exception)
+            {
+                return ExtractedText.Failed(exception.Code);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

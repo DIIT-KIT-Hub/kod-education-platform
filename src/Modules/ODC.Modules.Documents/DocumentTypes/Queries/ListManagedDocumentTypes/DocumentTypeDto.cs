@@ -19,7 +19,8 @@ namespace ODC.Modules.Documents.DocumentTypes.Queries.ListManagedDocumentTypes;
 /// <param name="DefaultRouteId">The base route offered for a new document, if any.</param>
 /// <param name="Fields">The own fields in their order.</param>
 /// <param name="DocumentsCount">How many documents have it.</param>
-/// <param name="CanDelete">Whether it may be deleted now.</param>
+/// <param name="CanDelete">Whether no document and no template keeps it from being deleted (the base routes that name it are told by the
+/// refusal itself).</param>
 /// <param name="NumberedAt">When its documents get their numbers.</param>
 /// <param name="JournalId">The journal its documents are registered in, if any.</param>
 /// <param name="IsContract">Whether its documents are contracts.</param>

@@ -30,9 +30,11 @@ Rules of this project:
   request with neither `[RequirePermission]` nor `[NoPermission]`, those of the tests of this project too.
 - When the platform needs something a module knows, it defines a port and the module answers it: `IModuleSeed`
   (Communication: the demo news), `IPlatformFileReferences` (Communication: the files of the requests),
+  `IStoredFileReferences` (Documents, Communication: which stored files their rows name, for `OrphanSweep`; a singleton given
+  the database),
   `IParticipationEvidence` (what a guest still takes part in), `IAccountTraces` (Notifications: what it keeps of an account
   that is erased), `IMemberTraces` (Documents: what an organization's database keeps of an erased person beside the platform's
-  tables, in the notes of absences), `ICredentialCopies` (Integrations: the API keys a restored master brings back, which must end). A port nobody in the platform calls is no port: it belongs to the
+  tables, in the notes of absences), `ICredentialCopies` (Integrations: the API keys a restored master brings back, which must end), `IPersonalDuties` (Documents: the citizens' appeals a person carries out, for the menu). A port nobody in the platform calls is no port: it belongs to the
   module that uses it. The host answers `ILiveMessages` (`Shared/Realtime`: a change pushed to the open pages over its SignalR
   hub; the chats and the notifications send through it) and `ILiveSignIns` (the connections of an ended sign-in closed;
   called by `SignInStandings`).

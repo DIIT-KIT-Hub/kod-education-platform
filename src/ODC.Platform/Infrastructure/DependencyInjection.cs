@@ -175,7 +175,8 @@ public static class DependencyInjection
                     provider.GetRequiredService<OutboxInterceptor>(),
                     provider.GetRequiredService<MemberSync>(),
                     provider.GetRequiredService<EmailWakeInterceptor>(),
-                    provider.GetRequiredService<DatabaseCommandCounter>()));
+                    provider.GetRequiredService<DatabaseCommandCounter>())
+                .UseFailureLog(provider.GetRequiredService<ILoggerFactory>()));
 
             // The database of the request's organization: none chosen, none opened (NoOrganizationException → 409). The EF
             // Core tools have no request; migrations never connect.
@@ -189,7 +190,9 @@ public static class DependencyInjection
                     provider.GetRequiredService<PendingAuditInterceptor>(),
                     provider.GetRequiredService<AuditChainInterceptor>(),
                     provider.GetRequiredService<OutboxInterceptor>(),
-                    provider.GetRequiredService<DatabaseCommandCounter>()));
+                    provider.GetRequiredService<DatabaseCommandCounter>())
+                .UseFailureLog(provider.GetRequiredService<ILoggerFactory>())
+                .WithoutScalarCollectionWarning());
             services.AddScoped<IDomainEventSource>(static provider => provider.GetRequiredService<MasterDbContext>());
             services.AddScoped<IDomainEventSource>(static provider => new OrganizationEvents(provider));
 
@@ -225,6 +228,8 @@ public static class DependencyInjection
             services.AddSingleton<BlobStores>();
             services.AddSingleton<StorageCopy>();
             services.AddScoped<IFileStorage, LocalFileStorage>();
+            services.AddSingleton<OrphanSweep>();
+            services.AddBackgroundWork<StoredFileOrphanService>(WorkPlace.Worker);
             services.AddFileScanning(configuration);
             services.AddSingleton<StorageUsage>();
             services.AddSingleton<IStorageSpace, StorageSpace>();

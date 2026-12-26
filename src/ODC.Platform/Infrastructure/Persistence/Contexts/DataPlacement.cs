@@ -61,7 +61,8 @@ public static class DataPlacement
         typeof(MemberRepair),
         typeof(OutboxMessage),
         typeof(InboxMessage),
-        typeof(StorageReservation));
+        typeof(StorageReservation),
+        typeof(StorageSweepCursor));
 
     /// <summary>
     /// Gets the platform's entities of every organization's database.
@@ -77,7 +78,8 @@ public static class DataPlacement
         typeof(QuarantinedAuditLink),
         typeof(OutboxMessage),
         typeof(InboxMessage),
-        typeof(StorageReservation));
+        typeof(StorageReservation),
+        typeof(StorageSweepCursor));
 
     /// <summary>
     /// Gets the platform's entities of the master database whose rows the requests only read and add: the audit trail with its

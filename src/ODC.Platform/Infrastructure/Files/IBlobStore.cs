@@ -58,4 +58,15 @@ internal interface IBlobStore
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The files, in no promised order.</returns>
     IAsyncEnumerable<BlobInfo> ListAsync(string prefix, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Lists the files whose names begin with a prefix in the ordinal order of their names, temporary ones too, so a walk
+    /// through a storage of any size may stop anywhere and go on later from the last name it saw.
+    /// </summary>
+    /// <param name="prefix">The prefix: empty, or ending with a slash.</param>
+    /// <param name="after">Only names after this one (null: from the first).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The files.</returns>
+    /// <exception cref="IOException">When the store does not list in that order: files would be passed over without a word.</exception>
+    IAsyncEnumerable<BlobInfo> ListInOrderAsync(string prefix, string? after, CancellationToken cancellationToken);
 }

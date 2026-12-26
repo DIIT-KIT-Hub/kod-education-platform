@@ -1,0 +1,174 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Files;
+
+namespace ODC.Platform.Infrastructure.Files;
+
+/// <summary>
+/// At the start and every six hours deletes the private files no row names (<see cref="OrphanSweep"/>): of every category the
+/// modules keep (<see cref="IStoredFileReferences"/>), the platform's by the master database and each ready organization's by
+/// its own. They are nobody's: a log line and a metric tell of them, never the audit trail. A category or an organization
+/// that fails is logged and left for the next round, and one whose restore is unfinished is left alone: its database and its
+/// files may not belong together yet.
+/// </summary>
+/// <param name="references">Which files the modules' rows name.</param>
+/// <param name="sweep">Walks through the files.</param>
+/// <param name="registry">The registry of organizations.</param>
+/// <param name="scopes">Runs work in an organization.</param>
+/// <param name="scopeFactory">Creates scopes for the platform's files.</param>
+/// <param name="stores">Where the files are.</param>
+/// <param name="timeProvider">The clock.</param>
+/// <param name="logger">The logger.</param>
+internal sealed partial class StoredFileOrphanService(
+    IEnumerable<IStoredFileReferences> references,
+    OrphanSweep sweep,
+    OrganizationRegistry registry,
+    OrganizationScopes scopes,
+    IServiceScopeFactory scopeFactory,
+    BlobStores stores,
+    TimeProvider timeProvider,
+    ILogger<StoredFileOrphanService> logger) : BackgroundService
+{
+    /// <summary>
+    /// The sweep period.
+    /// </summary>
+    private static readonly TimeSpan Period = TimeSpan.FromHours(6);
+
+    /// <summary>
+    /// The files of a category in a unit of work.
+    /// </summary>
+    /// <param name="named">Which files the module's rows name.</param>
+    /// <param name="category">The category.</param>
+    /// <param name="db">The database of the rows.</param>
+    /// <param name="storage">The storage of the unit of work.</param>
+    /// <returns>The files.</returns>
+    internal static SweptFiles FilesOf(IStoredFileReferences named, string category, DbContext db, IFileStorage storage) => new(
+        category,
+        (after, token) => storage.ListAsync(category, after, token),
+        (keys, token) => named.FindAsync(db, keys, token),
+        storage.DeleteAsync)
+    {
+        Prepare = (now, token) => named.PrepareAsync(category, db, now, token),
+    };
+
+    /// <summary>
+    /// Sweeps the platform's files and those of every ready organization once.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many files were deleted.</returns>
+    internal async Task<int> SweepAsync(CancellationToken cancellationToken)
+    {
+        var kept = references.SelectMany(static r => r.Categories.Select(category => (References: r, Category: category))).ToList();
+        var deleted = 0;
+        foreach (var (named, category) in kept.Where(static k => LocalFileStorage.PlatformCategories.Contains(k.Category)))
+        {
+            deleted += await SweepPlatformAsync(named, category, cancellationToken);
+        }
+
+        foreach (var organization in await registry.GetAllAsync(cancellationToken))
+        {
+            foreach (var (named, category) in kept.Where(static k => !LocalFileStorage.PlatformCategories.Contains(k.Category)))
+            {
+                var (_, count) = await scopes.TryRunAsync(organization, services => SweepAsync(services, organization, named, category, cancellationToken), cancellationToken);
+                deleted += count;
+            }
+        }
+
+        return deleted;
+    }
+
+    /// <inheritdoc />
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(Period, timeProvider);
+        do
+        {
+            try
+            {
+                await SweepAsync(stoppingToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                LogFailed(logger, exception);
+            }
+        }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    /// <summary>
+    /// Logs a failed sweep.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The exception.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The sweep of the stored files without a row failed; the next one tries again")]
+    private static partial void LogFailed(ILogger logger, Exception exception);
+
+    /// <summary>
+    /// Logs a category of the platform's files that failed.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The exception.</param>
+    /// <param name="category">The category.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The sweep of the platform's files of the category {Category} failed; the next one tries again")]
+    private static partial void LogPlatformFailed(ILogger logger, Exception exception, string category);
+
+    /// <summary>
+    /// Whether a restore of an owner's files is unfinished: its marker stands beside them, in either store.
+    /// </summary>
+    /// <param name="owner">What the names of the owner's files begin with, without the slash.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The result.</returns>
+    private async Task<bool> IsRestoringAsync(string owner, CancellationToken cancellationToken)
+        => await stores.Current.FindAsync(owner + OrganizationBackups.RestoringSuffix, cancellationToken) is not null;
+
+    /// <summary>
+    /// Sweeps a category of an organization's files.
+    /// </summary>
+    /// <param name="services">The services of a scope with the organization entered.</param>
+    /// <param name="organization">The organization.</param>
+    /// <param name="named">Which files the module's rows name.</param>
+    /// <param name="category">The category.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many files were deleted.</returns>
+    private async Task<int> SweepAsync(IServiceProvider services, Organization organization, IStoredFileReferences named, string category, CancellationToken cancellationToken)
+    {
+        if (await IsRestoringAsync(BlobNames.RootOf(organization.Id), cancellationToken))
+        {
+            return 0;
+        }
+
+        var db = services.GetRequiredService<OrganizationDbContext>();
+        return await sweep.RunAsync(db, FilesOf(named, category, db, services.GetRequiredService<IFileStorage>()), organization.Code, cancellationToken);
+    }
+
+    /// <summary>
+    /// Sweeps a category of the platform's files; a failure leaves it for the next round.
+    /// </summary>
+    /// <param name="named">Which files the module's rows name.</param>
+    /// <param name="category">The category.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many files were deleted.</returns>
+    private async Task<int> SweepPlatformAsync(IStoredFileReferences named, string category, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (await IsRestoringAsync(BlobNames.Platform.TrimEnd('/'), cancellationToken))
+            {
+                return 0;
+            }
+
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            return await sweep.RunAsync(db, FilesOf(named, category, db, scope.ServiceProvider.GetRequiredService<IFileStorage>()), "platform", cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            LogPlatformFailed(logger, exception, category);
+            return 0;
+        }
+    }
+}

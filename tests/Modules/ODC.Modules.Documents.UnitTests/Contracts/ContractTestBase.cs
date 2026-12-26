@@ -1,5 +1,4 @@
 using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
-using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Contracts.Commands.SetContractTerms;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
@@ -53,7 +52,7 @@ public abstract class ContractTestBase : DocumentCardTestBase
     /// <returns>A task.</returns>
     private protected async Task CompleteAsync(Guid id)
     {
-        Assert.True((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(await SendingAsync(id))).IsSuccess);
         var sent = (await GetAsync(World.SignerA, id)).SubmittedAt!.Value;
         var approved = await Member(World.SignerA).SendAsync(new ApproveDocumentCommand(id, sent, null));
         Assert.True(approved.IsSuccess, approved.Error?.Message);

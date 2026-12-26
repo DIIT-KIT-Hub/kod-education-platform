@@ -209,7 +209,7 @@ public sealed class OdcMetrics
     /// <summary>
     /// Records stored files no row named that a cleanup deleted.
     /// </summary>
-    /// <param name="kind">The storage category, one of the cabinet's own (<c>signed</c>).</param>
+    /// <param name="kind">The storage category, one of the cabinet's own (<c>documents</c>, <c>chats</c>), or <c>media</c>.</param>
     /// <param name="count">How many.</param>
     public void RecordOrphans(string kind, int count)
     {

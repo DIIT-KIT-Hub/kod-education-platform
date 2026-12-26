@@ -34,7 +34,8 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   address — R2-Y01 —, a statement confirming once, the statement judged at its receipt whatever time the signer's clock
   wrote, a stale save of the account failing instead of clearing the confirmation, the signed statements read and
   downloaded by a platform administrator only, audited — R2-W03, R2-V03);
-- access (`FormerMemberAccessTests`: a person who left sees, signs and changes only what they were admitted to after
+- access (`DocumentVisibilityTests`: every ground at once, what each person sees written out by hand, and the union in the
+  SQL — a new ground adds its person and documents there; `FormerMemberAccessTests`: a person who left sees, signs and changes only what they were admitted to after
   leaving, is let in again only by being put on a route again — not by a draft saved with them on it — and is told only
   of the documents they see; `DocumentAccessTests` and `DraftAndNestedAccessTests`: a draft opens to its signers only when
   it is sent, a permission counts where a position grants it — OBJ-09, TEN-07; `CorrectedDocumentAccessTests`: a signer
@@ -177,6 +178,8 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   files, one before the commit keeping nothing, a file the disk refuses to delete stopping neither the deletion nor the
   other files — review R3-C04; `SignedFileLimitsTests`: every limit from `MaxFilesMegabytes`, the
   endpoint's request size and rate limit, the per-person partition; `SignedFileNameTests`);
+- the sweep of stored files no row names (`StoredFileOrphanTests`: the platform's mechanism on this module's rows — the grace, the
+  lock, the limits of a round, the cursor, a storage in trouble, every key column asked in one snapshot);
 - the gate of the IIT library (`IitGateTests`: document signatures before the tool);
 - the signing findings of the audit of 2026-12-22: the level read from the signature, forged authorities carried in one
   (`TestAuthority.Impostor`: the same name and key identifier, another key), signed attributes, container names and weak

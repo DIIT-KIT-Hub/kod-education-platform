@@ -89,8 +89,9 @@ internal sealed class UpdateDocumentHandler(
             return Error.Forbidden(Texts.T("Змінювати документ може лише його автор."));
         }
 
-        // A form opened before somebody saved the document in another window would write the former text and route back.
-        if (document.Revision != command.Revision)
+        // A form opened before somebody saved the document in another window would write the former text and route back; the
+        // annexes go with a document that is sent, so they are what the author was shown too.
+        if (document.Revision != command.Revision || (command.Submit && !package.IsAt(command.Revision, command.AnnexRevisions ?? [])))
         {
             return Error.Concurrency();
         }

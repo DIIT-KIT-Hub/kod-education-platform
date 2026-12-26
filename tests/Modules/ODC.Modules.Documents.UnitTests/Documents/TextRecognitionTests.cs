@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Search.Commands.RebuildSearchIndex;
 using ODC.Modules.Documents.Documents.Search.Domain;
@@ -31,6 +32,11 @@ public sealed class TextRecognitionTests(PostgresDatabase database) : DocumentTe
     /// The service.
     /// </summary>
     private readonly Recognizer _recognizer = new();
+
+    /// <summary>
+    /// The storage the scans are opened from (the world's by default).
+    /// </summary>
+    private IFileStorage? _files;
 
     /// <summary>
     /// Gets the cancellation token of the test.
@@ -125,6 +131,33 @@ public sealed class TextRecognitionTests(PostgresDatabase database) : DocumentTe
         Assert.Equal([TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(20)], pauses.Take(3));
         Assert.Equal(TimeSpan.FromHours(12), pauses[^1]);
         Assert.Equal(TextFailureCodes.Unrecognized, (await TextOfAsync(id)).FailureCode);
+    }
+
+    [Fact]
+    public async Task A_scan_replaced_before_its_file_was_opened_costs_nothing_and_the_others_go_on()
+    {
+        var id = await AddAsync("scan.png");
+        _ = await SearchIndex.RunAsync(World);
+        _files = new MeanwhileStorage(World.Files)
+        {
+            BeforeOpening = async () =>
+            {
+                // The document names another file by the time the storage is asked for the former one.
+                _files = null;
+                await using var db = World.OpenContext();
+                var key = await db.Documents.Where(d => d.Id == id).Select(static d => d.File.StorageKey).SingleAsync(Token);
+                World.Files.Stored["documents/newer"] = World.Files.Stored[key];
+                _ = World.Files.Stored.Remove(key);
+                _ = await db.Database.ExecuteSqlAsync($"UPDATE documents SET file_storage_key = 'documents/newer' WHERE id = {id}", Token);
+            },
+        };
+
+        _recognizer.Answer = static () => new RecognitionAnswer(RecognitionVerdict.Recognized, "слова");
+        Assert.True(await RecognizeAsync());
+        Assert.Equal((0, 0), (_recognizer.Asked, (await TextOfAsync(id)).RecognitionAttempts));
+
+        Assert.True(await RecognizeAsync());
+        Assert.Equal("слова", (await TextOfAsync(id)).Text);
     }
 
     [Fact]
@@ -256,7 +289,7 @@ public sealed class TextRecognitionTests(PostgresDatabase database) : DocumentTe
     private ScanIndexer Indexer(OrganizationDbContext db, int filesPerDay, OdcMetrics metrics)
         => new(
             db,
-            World.Files,
+            _files ?? World.Files,
             _recognizer,
             Options.Create(new RecognitionOptions { Enabled = true, FilesPerDay = filesPerDay }),
             metrics,

@@ -43,7 +43,7 @@ internal sealed partial class CaseEvidenceService(
             var (isDone, open) = await scopes.TryRunAsync(organization, services => services.GetRequiredService<EvidenceStamper>().RunAsync(cancellationToken), cancellationToken);
             if (isDone)
             {
-                alerts.Set(organization.Id, open.Overdue);
+                alerts.SetChecked(organization.Id, open.Overdue);
                 integrity.Set(organization.Id, open.Damaged);
             }
         }

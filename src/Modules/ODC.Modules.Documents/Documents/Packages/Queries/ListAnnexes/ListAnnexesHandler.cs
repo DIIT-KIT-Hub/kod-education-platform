@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Dtos;
-using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Seals.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
@@ -41,7 +40,7 @@ internal sealed class ListAnnexesHandler(OrganizationDbContext db, ICurrentUser 
             return DocumentService.NotFound();
         }
 
-        var visible = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(d => d.PackageId == request.DocumentId), cancellationToken);
+        var visible = await visibility.FindAnnexesAsync(request.DocumentId, cancellationToken);
         var annexes = await ModelRules.InSnapshotAsync(
             db,
             ct => visible

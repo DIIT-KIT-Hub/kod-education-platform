@@ -111,6 +111,36 @@ public sealed class BlobStoreTests : IDisposable
         Assert.Equal(10, (await NamesAsync(store, "orgs/a/")).Count);
     }
 
+    [Theory]
+    [InlineData(StorageProvider.Folder, false)]
+    [InlineData(StorageProvider.S3, false)]
+    [InlineData(StorageProvider.S3, true)]
+    public async Task Files_are_listed_in_the_order_of_their_names_after_any_name(StorageProvider provider, bool ignoresStart)
+    {
+        _storage.PageSize = 2;
+        _storage.IgnoresStartAfter = ignoresStart;
+        var store = Open(provider);
+
+        // A folder stands where its content does: "a.x" before "a/…" before "a0".
+        string[] names = ["orgs/a.x", "orgs/a/1/9", "orgs/a/10", "orgs/a/2/1", "orgs/a0", "orgs/b/1"];
+        foreach (var name in Enumerable.Reverse(names))
+        {
+            await WriteAsync(store, name, [1]);
+        }
+
+        await WriteAsync(store, "platform/1", [1]);
+
+        for (var i = 0; i <= names.Length; i++)
+        {
+            var rest = store.ListInOrderAsync("orgs/", i == 0 ? null : names[i - 1], Token).Select(static file => file.Name);
+            Assert.Equal(names[i..], await rest.ToListAsync(Token));
+        }
+
+        // A name that is gone by now is a place to go on from too.
+        Assert.Equal(names[3..], await store.ListInOrderAsync("orgs/", "orgs/a/10x", Token).Select(static file => file.Name).ToListAsync(Token));
+        Assert.Empty(await store.ListInOrderAsync("missing/", null, Token).ToListAsync(Token));
+    }
+
     [Fact]
     public async Task A_part_does_not_bring_the_whole_file()
     {

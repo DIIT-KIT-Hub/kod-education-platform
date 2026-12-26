@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Packages.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 
 namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
@@ -17,6 +18,14 @@ public sealed class UpdateDocumentFormDto
     [Display(Name = "Версія документа")]
     [Required]
     public int? Revision { get; set; }
+
+    /// <summary>
+    /// Gets or sets the annexes the author was shown, in their order, with their revisions: needed only when the document is sent
+    /// by this change, since they go with it.
+    /// </summary>
+    [Display(Name = "Версії додатків")]
+    [MaxLength(Document.MaxAnnexes)]
+    public List<AnnexRevisionInputDto> AnnexRevisions { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the title.

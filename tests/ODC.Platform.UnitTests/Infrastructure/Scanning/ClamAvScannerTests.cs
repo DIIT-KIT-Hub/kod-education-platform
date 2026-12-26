@@ -41,6 +41,22 @@ public sealed class ClamAvScannerTests
     }
 
     [Fact]
+    public async Task The_version_tells_when_the_signatures_were_built_and_silence_tells_nothing()
+    {
+        await using var clamd = new FakeClamd();
+        using var scanner = Scanner(clamd.Port);
+
+        Assert.Equal(new DateTimeOffset(2026, 12, 24, 9, 26, 38, TimeSpan.Zero), (await scanner.FindVersionAsync(Token))?.SignaturesBuiltAt);
+
+        clamd.Version = "COMMAND\r\nUNAVAILABLE\0"u8.ToArray();
+        Assert.Equal(new ScannerVersion("COMMAND??UNAVAILABLE", null), await scanner.FindVersionAsync(Token));
+        clamd.Version = "cut off"u8.ToArray();
+        Assert.Null(await scanner.FindVersionAsync(Token));
+        clamd.Version = null;
+        Assert.Null(await scanner.FindVersionAsync(Token));
+    }
+
+    [Fact]
     public async Task Malware_is_named()
     {
         await using var clamd = new FakeClamd

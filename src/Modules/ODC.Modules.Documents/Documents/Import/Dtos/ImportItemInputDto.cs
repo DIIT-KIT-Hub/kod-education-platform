@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 
 namespace ODC.Modules.Documents.Documents.Import.Dtos;
 
@@ -41,6 +43,13 @@ public sealed class ImportItemInputDto
     /// </summary>
     [Display(Name = "Дата документа")]
     public DateOnly? DocumentDate { get; set; }
+
+    /// <summary>
+    /// Gets or sets the values of the type's own fields (a field left out has no value).
+    /// </summary>
+    [Display(Name = "Власні поля")]
+    [MaxLength(DocumentFields.MaxFields)]
+    public List<DocumentFieldInputDto> Fields { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the tags.

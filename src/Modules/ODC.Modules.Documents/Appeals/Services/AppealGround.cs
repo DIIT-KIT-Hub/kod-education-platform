@@ -22,9 +22,13 @@ internal static class AppealGround
     {
         ArgumentNullException.ThrowIfNull(db);
         var absent = ActiveAbsences.On(db, today).Where(a => a.SubstituteId == userId).Select(static a => a.MemberId);
-        var appeals = db.Appeals.Where(a => a.ErasedAt == null
-            && a.ExecutorId != null
-            && (a.ExecutorId == userId || (a.ClosedAt == null && a.State != AppealState.Answered && absent.Contains(a.ExecutorId.Value))));
-        return db.AppealFiles.Where(f => appeals.Any(a => a.Id == f.AppealId));
+        var kept = db.Appeals.Where(static a => a.ErasedAt == null);
+
+        // A union of sets, each found by the index of the executors; one condition with "or" read every appeal.
+        var opened = kept.Where(a => a.ExecutorId == userId).Select(static a => a.Id)
+            .Union(kept
+                .Where(a => a.ClosedAt == null && a.State != AppealState.Answered && a.ExecutorId != null && absent.Contains(a.ExecutorId.Value))
+                .Select(static a => a.Id));
+        return db.AppealFiles.Where(f => opened.Contains(f.AppealId));
     }
 }

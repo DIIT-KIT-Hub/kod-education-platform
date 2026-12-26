@@ -30,6 +30,7 @@ internal static class ExternalServices
         services.AddScoped<AuthoredInvitations>();
         services.AddScoped<ExternalDesk>();
         services.AddScoped<ExternalUpkeep>();
+        services.AddScoped<ExternalReminders>();
         services.AddSingleton<ExternalSessions>();
         services.AddSingleton<ExternalChallenges>();
         services.AddBackgroundWork<ExternalUpkeepService>(WorkPlace.Worker);

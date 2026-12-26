@@ -1,9 +1,9 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
-using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Commands.AddAnnex;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
@@ -100,7 +100,7 @@ public sealed class DocumentTextSearchTests(PostgresDatabase database) : Documen
         Assert.Equal("Виправлено квітень \uE000спільне\uE001.", Assert.Single(await ListAsync(World.AuthorA, new ListDocumentsQuery { Search = "спільне", Content = true })).Snippet?.Text);
 
         // Sent again, the former version is nobody's: its text goes away.
-        Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await World.As(World.AuthorA).SendAsync(await SendingAsync(id))).IsSuccess);
         Assert.Empty(await FindAsync("березень", World.SignerA));
         Assert.Equal([id], await FindAsync("квітень", World.SignerA));
         Assert.Equal(0, await SearchIndex.RunAsync(World));
@@ -196,6 +196,56 @@ public sealed class DocumentTextSearchTests(PostgresDatabase database) : Documen
     }
 
     [Fact]
+    public async Task A_document_deleted_while_its_file_is_read_leaves_neither_a_text_nor_a_failed_command()
+    {
+        var id = await AddAsync("Чернетка.");
+        var failures = new FailedCommands();
+        var log = new RecordingLogger<TextExtraction>();
+        var storage = new MeanwhileStorage(World.Files) { AfterOpening = () => DeleteAsync(id) };
+
+        Assert.Equal(1, await SearchIndex.RunAsync(World, storage: storage, log: log, interceptors: failures));
+
+        Assert.Empty(await TextsAsync());
+        Assert.Empty(failures.Messages);
+        Assert.Empty(log.Messages);
+        Assert.Equal(0, await SearchIndex.RunAsync(World));
+    }
+
+    [Fact]
+    public async Task A_file_that_went_with_its_document_or_was_replaced_is_passed_over_without_a_warning()
+    {
+        var id = await AddAsync("Перша редакція.");
+        var log = new RecordingLogger<TextExtraction>();
+
+        var replaced = new MeanwhileStorage(World.Files) { BeforeOpening = () => CorrectAsync(id, "Друга версія.") };
+        Assert.Equal(1, await SearchIndex.RunAsync(World, storage: replaced, log: log));
+        Assert.Empty(await TextsAsync());
+
+        // Nothing waits for a pause: the very next round reads the file the document has.
+        Assert.Equal(1, await SearchIndex.RunAsync(World));
+        Assert.Equal([id], await FindAsync("версія"));
+
+        var draft = await AddAsync("Чернетка.");
+        var deleted = new MeanwhileStorage(World.Files) { BeforeOpening = () => DeleteAsync(draft) };
+        Assert.Equal(1, await SearchIndex.RunAsync(World, storage: deleted, log: log));
+        Assert.Empty(log.Messages);
+        Assert.Equal(id, Assert.Single(await TextsAsync()).DocumentId);
+        Assert.Equal(0, await SearchIndex.RunAsync(World));
+    }
+
+    [Fact]
+    public async Task A_file_its_document_still_names_is_a_lost_one_and_stays_a_warning()
+    {
+        _ = await AddAsync("Загублено.");
+        var log = new RecordingLogger<TextExtraction>();
+
+        Assert.Equal(1, await SearchIndex.RunAsync(World, storage: new DocumentWorld.HashingFileStorage(), log: log));
+
+        Assert.Single(log.Messages);
+        Assert.Equal(1, Assert.Single(await TextsAsync()).Attempts);
+    }
+
+    [Fact]
     public async Task A_text_with_too_many_words_for_the_index_is_cut_until_it_fits()
     {
         var words = string.Join(' ', Enumerable.Range(0, 130_000).Select(static n => $"w{n:x5}"));
@@ -284,6 +334,14 @@ public sealed class DocumentTextSearchTests(PostgresDatabase database) : Documen
     }
 
     /// <summary>
+    /// Deletes a draft as its author.
+    /// </summary>
+    /// <param name="id">The document.</param>
+    /// <returns>A task.</returns>
+    private async Task DeleteAsync(Guid id)
+        => Assert.True((await World.As(World.AuthorA).SendAsync(new DeleteDocumentCommand(id))).IsSuccess);
+
+    /// <summary>
     /// Finds documents by their texts.
     /// </summary>
     /// <param name="search">The words.</param>
@@ -308,5 +366,23 @@ public sealed class DocumentTextSearchTests(PostgresDatabase database) : Documen
     {
         await using var db = World.OpenContext();
         return await db.DocumentTexts.AsNoTracking().ToListAsync(Token);
+    }
+
+    /// <summary>
+    /// Keeps what the database answered to the commands that failed.
+    /// </summary>
+    private sealed class FailedCommands : DbCommandInterceptor
+    {
+        /// <summary>
+        /// Gets the messages.
+        /// </summary>
+        public List<string> Messages { get; } = [];
+
+        /// <inheritdoc />
+        public override Task CommandFailedAsync(DbCommand command, CommandErrorEventData eventData, CancellationToken cancellationToken = default)
+        {
+            Messages.Add(eventData.Exception.Message);
+            return Task.CompletedTask;
+        }
     }
 }

@@ -76,7 +76,7 @@ internal sealed class JournalBook(OrganizationDbContext db, DocumentVisibility v
         ArgumentNullException.ThrowIfNull(lines);
         var ids = lines.Select(static r => r.DocumentId).ToList();
         var withheld = await visibility.GetWithheldAsync(cancellationToken);
-        var visible = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(d => ids.Contains(d.Id)), cancellationToken);
+        var visible = await visibility.FindAmongAsync(ids, cancellationToken);
         var documents = await visible
             .Select(d => new { d.Id, Title = withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title, d.Status })
             .ToDictionaryAsync(static d => d.Id, cancellationToken);

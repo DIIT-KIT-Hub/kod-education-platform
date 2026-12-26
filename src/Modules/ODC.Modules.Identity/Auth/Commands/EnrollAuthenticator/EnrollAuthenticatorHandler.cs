@@ -189,7 +189,7 @@ internal sealed class EnrollAuthenticatorHandler(
             return SignInFlow.NoPendingSignIn();
         }
 
-        await flow.RecordSignInAsync(user, "Пароль + новий автентифікатор");
+        await flow.RecordSignInAsync(pending, "новий автентифікатор");
         return new RecoveryCodesResponseDto([.. codes]);
     }
 }

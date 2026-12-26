@@ -127,7 +127,7 @@ public sealed class RouteDecisionTests(PostgresDatabase database) : DocumentTest
         var author = World.As(World.AuthorA);
         Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft))).IsSuccess);
         World.Clock.Now += TimeSpan.FromMinutes(1);
-        Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await author.SendAsync(await SendingAsync(id))).IsSuccess);
 
         var refused = (await World.As(World.SignerA).SendAsync(new ApproveDocumentCommand(id, shown, null))).Error;
 

@@ -236,6 +236,27 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
     }
 
     [Fact]
+    public async Task What_the_author_was_not_shown_is_not_sent()
+    {
+        var id = await CreateAsync(submit: false);
+        var author = World.As(World.AuthorA);
+        var shown = await SendingAsync(id);
+        Assert.True((await author.SendAsync(await DocumentChange.OfAsync(id, World, BuiltInDocumentTypes.Order))).IsSuccess);
+
+        var stale = await author.SendAsync(shown);
+        Assert.Equal((ErrorType.Conflict, "concurrency"), (stale.Failure(), stale.Error?.Code));
+        Assert.Equal(ErrorType.Validation, (await author.SendAsync(shown with { Revision = null })).Failure());
+        Assert.Equal(DocumentStatus.Draft, (await GetAsync(World.AuthorA, id)).Status);
+
+        // The same holds for a document that came back: withdrawn, changed in another window and sent again.
+        var card = await GetAsync(World.AuthorA, id);
+        Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning, card.Revision))).IsSuccess);
+        Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft))).IsSuccess);
+        Assert.True((await author.SendAsync(await DocumentChange.OfAsync(id, World, BuiltInDocumentTypes.Order))).IsSuccess);
+        Assert.Equal("concurrency", (await author.SendAsync(shown with { Revision = card.Revision })).Error?.Code);
+    }
+
+    [Fact]
     public async Task The_card_tells_the_revision_only_to_the_author_while_they_may_change_the_document()
     {
         var draft = await CreateAsync(submit: false);
@@ -270,7 +291,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         Assert.Equal(ErrorType.Forbidden, (await World.As(World.RegistrarA).SendAsync(new GetDocumentForEditQuery(id))).Failure());
         Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new GetDocumentForEditQuery(id))).Failure());
 
-        await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning));
+        await World.As(World.AuthorA).SendAsync(await SendingAsync(id));
         Assert.Equal(ErrorType.Conflict, (await World.As(World.AuthorA).SendAsync(new GetDocumentForEditQuery(id))).Failure());
     }
 
@@ -280,13 +301,13 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var id = await CreateAsync(submit: false);
         var author = World.As(World.AuthorA);
 
-        Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await author.SendAsync(await SendingAsync(id))).IsSuccess);
         Assert.True((await GetAsync(World.AuthorA, id)).Actions.CanWithdraw);
         Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft))).IsSuccess);
         Assert.Equal(DocumentStatus.Draft, (await GetAsync(World.AuthorA, id)).Status);
         Assert.Contains(AuditActions.DocumentWithdrawn, World.Audit.Actions());
 
-        await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning));
+        await author.SendAsync(await SendingAsync(id));
         (await SignAsync(World.SignerA, id)).Ok();
         Assert.False((await GetAsync(World.AuthorA, id)).Actions.CanWithdraw);
         Assert.Equal(ErrorType.Validation, (await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft))).Failure());
@@ -325,8 +346,8 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
     {
         var id = await CreateAsync(submit: false);
 
-        Assert.Equal(ErrorType.Forbidden, (await World.As(World.RegistrarA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(Guid.NewGuid(), DocumentStatus.InSigning))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await World.As(World.RegistrarA).SendAsync(await SendingAsync(id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(Guid.NewGuid(), DocumentStatus.InSigning, 1))).Failure());
         Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Signed))).Failure());
         Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Rejected))).Failure());
     }

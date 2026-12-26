@@ -1769,6 +1769,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file?: components["schemas"]["IFormFile"];
+                    } & components["schemas"]["PhotoCropFormDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/activation": {
         parameters: {
             query?: never;
@@ -3035,47 +3076,6 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/profile/photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "multipart/form-data": {
-                        file?: components["schemas"]["IFormFile"];
-                    } & components["schemas"]["PhotoCropFormDto"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": string;
-                    };
                 };
             };
         };
@@ -16363,6 +16363,35 @@ export interface components {
             /** @description Every annex, in the new order. */
             annexIds: string[];
         };
+        /** @description The revision of an annex, which the sending of its document names. */
+        AnnexRevisionDto: {
+            /**
+             * Format: uuid
+             * @description The annex.
+             */
+            id: string;
+            /**
+             * Format: int32
+             * @description Its revision.
+             */
+            revision: number;
+        };
+        /**
+         * @description The revision of an annex the author was shown: a form names its fields `AnnexRevisions[0].Id`,
+         *     `AnnexRevisions[0].Revision`.
+         */
+        AnnexRevisionInputDto: {
+            /**
+             * Format: uuid
+             * @description Gets or sets the annex.
+             */
+            id: string;
+            /**
+             * Format: int32
+             * @description Gets or sets its revision.
+             */
+            revision: null | number;
+        };
         /** @description The document an act of annulment is about, as the card of the act names it. */
         AnnulledByActDto: {
             /**
@@ -17139,6 +17168,8 @@ export interface components {
              * @description Only those this person carries out.
              */
             executorId?: null | string;
+            /** @description Only those the user carries out, themselves or today for an absent colleague. */
+            isMine?: null | boolean;
             /**
              * Format: date
              * @description Only registered on this Kyiv day or later.
@@ -17343,6 +17374,12 @@ export interface components {
              *                 take part as a guest and, for a platform administrator, every other one. Empty when signed out.
              */
             organizations: components["schemas"]["OrganizationSummaryDto"][];
+            /**
+             * @description The work the user has in the organization of this request that none of their permissions tells of:
+             *                 `appeals` (citizens' appeals they carry out, or stand in for the executor of). The menu leads there; what they may
+             *                 read is decided by the addresses themselves. Empty when an answer could not be had.
+             */
+            duties: string[];
         };
         /** @description The code e-mailed before a new authenticator is connected after a reset. */
         AuthenticatorCodeConfirmationDto: {
@@ -19672,6 +19709,11 @@ export interface components {
              *                 when nobody signed or approved it, so nobody can agree.
              */
             annulmentParties: components["schemas"]["AnnulmentPartyDto"][];
+            /**
+             * @description The annexes in their order with their revisions, which the sending of the document names with its own:
+             *                 told like Revision, else none.
+             */
+            annexRevisions: components["schemas"]["AnnexRevisionDto"][];
         };
         /** @description The current data of a document opened in the editor. */
         DocumentEditModelDto: {
@@ -20444,6 +20486,16 @@ export interface components {
          */
         DocumentStatusRequestDto: {
             status: null | components["schemas"]["DocumentStatus"];
+            /**
+             * Format: int32
+             * @description The revision of the document as its card tells it: a sending needs it, the other changes do not.
+             */
+            revision?: null | number;
+            /**
+             * @description The annexes with their revisions, in the order the card tells them: a sending of a document with
+             *                 annexes needs them.
+             */
+            annexRevisions?: null | components["schemas"]["AnnexRevisionInputDto"][];
         };
         /** @description A template as whoever keeps the types sees it. */
         DocumentTemplateDto: {
@@ -20537,7 +20589,10 @@ export interface components {
              * @description How many documents have it.
              */
             documentsCount: number;
-            /** @description Whether it may be deleted now. */
+            /**
+             * @description Whether no document and no template keeps it from being deleted (the base routes that name it are told by the
+             *                 refusal itself).
+             */
             canDelete: boolean;
             /** @description When its documents get their numbers. */
             numberedAt: components["schemas"]["DocumentNumbering"];
@@ -21115,6 +21170,8 @@ export interface components {
              * @description Gets or sets the day the document itself bears.
              */
             documentDate?: null | string;
+            /** @description Gets or sets the values of the type's own fields (a field left out has no value). */
+            fields?: components["schemas"]["DocumentFieldInputDto"][];
             /** @description Gets or sets the tags. */
             tags?: string[];
             /** @description Gets or sets the counterparties. */
@@ -26049,6 +26106,11 @@ export interface components {
              * @description Gets or sets the revision of the document the change was made from.
              */
             revision: null | number;
+            /**
+             * @description Gets or sets the annexes the author was shown, in their order, with their revisions: needed only when the document is sent
+             *     by this change, since they go with it.
+             */
+            annexRevisions?: components["schemas"]["AnnexRevisionInputDto"][];
             /** @description Gets or sets the title. */
             title: string;
             /** @description Gets or sets the description. */
@@ -26705,6 +26767,8 @@ export type ActivityRequestDto = components['schemas']['ActivityRequestDto'];
 export type AddAnnexFormDto = components['schemas']['AddAnnexFormDto'];
 export type AnnexDto = components['schemas']['AnnexDto'];
 export type AnnexOrderRequestDto = components['schemas']['AnnexOrderRequestDto'];
+export type AnnexRevisionDto = components['schemas']['AnnexRevisionDto'];
+export type AnnexRevisionInputDto = components['schemas']['AnnexRevisionInputDto'];
 export type AnnulledByActDto = components['schemas']['AnnulledByActDto'];
 export type AnnulledSignatureItemDto = components['schemas']['AnnulledSignatureItemDto'];
 export type AnnulmentPartyDto = components['schemas']['AnnulmentPartyDto'];

@@ -643,6 +643,6 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
         public void Delete(Guid id) => Deleted.Add(id);
 
         /// <inheritdoc />
-        public IEnumerable<Guid> ListWrittenBefore(DateTimeOffset before) => [];
+        public IAsyncEnumerable<ListedImage> ListAsync(Guid? after, CancellationToken cancellationToken) => AsyncEnumerable.Empty<ListedImage>();
     }
 }

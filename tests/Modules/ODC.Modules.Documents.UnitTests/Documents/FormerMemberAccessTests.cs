@@ -140,7 +140,7 @@ public sealed class FormerMemberAccessTests(PostgresDatabase database) : Documen
         World.Clock.Now += TimeSpan.FromMinutes(1);
         Assert.True((await Save(draft, [World.SignerA, World.SignerA2], submit: false)).IsSuccess);
         Assert.Equal(ErrorType.NotFound, (await guest.SendAsync(new GetDocumentQuery(draft))).Failure());
-        Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(draft, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await World.As(World.AuthorA).SendAsync(await SendingAsync(draft))).IsSuccess);
         Assert.Equal(ErrorType.NotFound, (await guest.SendAsync(new GetDocumentQuery(draft))).Failure());
         Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(draft, DocumentStatus.Draft))).IsSuccess);
 

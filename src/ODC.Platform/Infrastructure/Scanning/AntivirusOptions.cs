@@ -49,6 +49,13 @@ public sealed class AntivirusOptions
     public UnscannedUploads WhenUnavailable { get; set; } = UnscannedUploads.Refuse;
 
     /// <summary>
+    /// Gets or sets how many days old the signatures of the scanner may be before the readiness is degraded and a warning
+    /// logged; 0 turns the check off. It refuses no upload.
+    /// </summary>
+    [Range(0, 365)]
+    public int MaxSignatureAgeDays { get; set; } = 7;
+
+    /// <summary>
     /// Gets a value indicating whether a scanner is configured.
     /// </summary>
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Host);

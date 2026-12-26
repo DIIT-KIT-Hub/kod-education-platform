@@ -603,12 +603,18 @@ internal sealed class DocumentWorld : IDisposable
         }
 
         /// <inheritdoc />
-        public IAsyncEnumerable<string> ListWrittenBeforeAsync(string category, DateTimeOffset before, CancellationToken cancellationToken)
+        public IAsyncEnumerable<ListedFile> ListAsync(string category, string? after, CancellationToken cancellationToken)
         {
             lock (Stored)
             {
-                string[] keys = [.. In(category).Where(key => _written.GetValueOrDefault(key) < before)];
-                return keys.ToAsyncEnumerable();
+                ListedFile[] files =
+                [
+                    .. In(category)
+                        .Where(key => string.CompareOrdinal(key, after) > 0)
+                        .Order(StringComparer.Ordinal)
+                        .Select(key => new ListedFile(key, _written.GetValueOrDefault(key))),
+                ];
+                return files.ToAsyncEnumerable();
             }
         }
 

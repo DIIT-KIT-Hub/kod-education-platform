@@ -288,7 +288,7 @@ public sealed class ExternalSigningTests(PostgresDatabase database) : DocumentCa
         Assert.Equal(ExternalInvitationState.Revoked, (await InvitationAsync()).State);
         Pass(TimeSpan.FromMinutes(1));
 
-        Assert.True((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(await SendingAsync(id))).IsSuccess);
         await SettleAsync(id);
 
         Assert.Null(await FindAsync(former));

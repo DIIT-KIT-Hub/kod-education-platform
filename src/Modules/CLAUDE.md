@@ -54,8 +54,9 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
 - **Background work declares its place** in `AddServices`: `AddBackgroundWork<T>(WorkPlace.Worker)`, or `Web` / `Every`
   when it keeps something of this very process (root `CLAUDE.md`, "Processes and services"; `BackgroundWorkTests`). A
   health check of such work is registered only where it runs (`services.FindProcessRole().RunsBackgroundWork`:
-  `CaseFileServices`, `PreservationServices`), one of what the requests use only where they are answered
-  (`DocumentsModule`).
+  `CaseFileServices`), one of what the requests use only where they are answered (`DocumentsModule`). One that reads its
+  answer from the databases may stand in every process, so a stopped worker does not hide it (`PreservationServices`:
+  `OrganizationAlertsHealthCheck`).
 - **A reaction may run in another process than the request that raised its event**, and later. It takes what it needs
   from the event and the database: no singleton the request filled, no file under a temporary folder, no `HttpContext`.
   A cache or a queue of a module that another process must notice publishes a signal after the commit (`ISignals`:
@@ -87,7 +88,7 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   | `Letterheads` | what a text of the editor is printed on, by its type |
   | `Registration` | journals and indexes without gaps |
   | `Documents/Annulment` | an act the parties sign ends a completed document: `AnnulmentOutcome` on every path that ends a route |
-  | `Appeals` | citizens' appeals: legal deadlines, `AppealReader`, the applicant erased |
+  | `Appeals` | citizens' appeals: legal deadlines, `AppealReader`, `AppealDuties` for the menu, the applicant erased |
   | `Resolutions`, `Acquaintance` | tasks after a document; who has read it |
   | `CaseFiles` | cases, retention, holds, destruction by three people, the check of the kept files |
   | `CaseFiles/Preservation` | evidence records of closed cases (RFC 4998): `EvidenceFiles` says what they cover |

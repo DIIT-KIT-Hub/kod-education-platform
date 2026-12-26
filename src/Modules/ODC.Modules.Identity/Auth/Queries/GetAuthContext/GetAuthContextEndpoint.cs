@@ -6,6 +6,7 @@ using ODC.Modules.Identity.Profile.Queries.GetColors;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Security;
@@ -32,6 +33,7 @@ internal sealed class GetAuthContextEndpoint : IEndpoint
     /// <param name="antiforgery">Issues antiforgery tokens.</param>
     /// <param name="organization">The organization of the request.</param>
     /// <param name="workplaces">The organizations of people.</param>
+    /// <param name="scopes">Asks the modules in the organization of the request.</param>
     /// <param name="colors">Reads the colours the user chose.</param>
     /// <param name="context">The request.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -40,6 +42,7 @@ internal sealed class GetAuthContextEndpoint : IEndpoint
         IAntiforgery antiforgery,
         OrganizationContext organization,
         Workplaces workplaces,
+        OrganizationScopes scopes,
         IRequestHandler<GetColorsQuery, Result<InterfaceColorsDto>> colors,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -72,7 +75,42 @@ internal sealed class GetAuthContextEndpoint : IEndpoint
             antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty,
             user,
             current,
-            organizations));
+            organizations,
+            user is null ? [] : await GetDutiesAsync(organization, scopes, cancellationToken)));
+    }
+
+    /// <summary>
+    /// Asks the modules what work the user has where they work. An organization whose database does not answer names none:
+    /// the cabinet starts without it.
+    /// </summary>
+    /// <param name="organization">The organization of the request.</param>
+    /// <param name="scopes">Runs the questions in a scope of their own.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The codes of the work.</returns>
+    private static async Task<IReadOnlyList<string>> GetDutiesAsync(OrganizationContext organization, OrganizationScopes scopes, CancellationToken cancellationToken)
+    {
+        if (organization.Current is not { } current || organization.Access != OrganizationAccess.Member)
+        {
+            return [];
+        }
+
+        var (_, duties) = await scopes.TryRunAsync(
+            current,
+            async services =>
+            {
+                List<string> codes = [];
+                foreach (var duty in services.GetServices<IPersonalDuties>())
+                {
+                    if (await duty.HasAnyAsync(cancellationToken))
+                    {
+                        codes.Add(duty.Code);
+                    }
+                }
+
+                return codes;
+            },
+            cancellationToken);
+        return duties ?? [];
     }
 
     /// <summary>

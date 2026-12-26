@@ -150,7 +150,7 @@ AWS CloudTrail чи ledger SQL Server):
 `odc.email.sent`, `odc.email.dead`, `odc.webhook.deliveries` (спроби доставити вебхук за результатом: delivered, retried,
 dead), `odc.audit.entries` (за журналом: organization, platform), `odc.files.scanned` (перевірені на шкідливий код файли за
 результатом: clean, infected, unavailable), `odc.files.recognized` (скани за результатом: recognized, empty, refused, busy,
-unavailable), `odc.files.orphans` (прибрані покинуті файли за `odc.file.kind`), `odc.log.failures`. З брокером ще `odc.broker.published` (вказівники й сигнали за
+unavailable), `odc.files.orphans` (прибрані файли, яких не називає жоден рядок, за `odc.file.kind`: тека сховища або `media`), `odc.log.failures`. З брокером ще `odc.broker.published` (вказівники й сигнали за
 `odc.broker.message` і результатом: published, dropped, failed), `odc.broker.consumed` (вказівники, взяті воркером: delivered,
 nothing, unavailable, put_off, failed, unreadable) і `odc.broker.signals` (отримані сигнали за назвою). Рядки логу про вебхук називають лише
 хост його адреси, а про відхилені ключі API — їхню кількість раз на хвилину, без самих ключів. Запис аудиту дії, яку
@@ -169,14 +169,19 @@ nothing, unavailable, put_off, failed, unreadable) і `odc.broker.signals` (от
 | `broker` | задано `Broker:Host` | процес не з'єднаний із RabbitMQ або за останню хвилину не зміг передати вказівник; події доставляє обхід воркера |
 | `live-backplane` | задано `Realtime:Redis:ConnectionString` | немає з'єднання: живі повідомлення не доходять, а нове живе з'єднання отримує 503 `realtime_unavailable` |
 | `processing` | задано `Processing:Url` | служба не відповідає: зображення й PDF із .docx отримують 503, скани чекають розпізнавання |
-| `antivirus` | роль із запитами | налаштований clamd не відповідає: завантаження відхиляються (`WhenUnavailable=Refuse`) |
+| `antivirus` | роль із запитами | налаштований clamd не відповідає: завантаження відхиляються (`WhenUnavailable=Refuse`); або його сигнатури старші за `MaxSignatureAgeDays` чи їхній вік невідомий: завантаження тривають |
 | `signing`, `jwt-key` | роль із запитами | підпис і ключ токенів |
-| `documents-integrity`, `documents-evidence` | роль із фоновою роботою | пошкоджені файли документів (стан береться й із бази, тож переживає перезапуск); прострочене поновлення доказів |
+| `documents-integrity` | роль із фоновою роботою | пошкоджені файли документів (стан береться й із бази, тож переживає перезапуск) |
+| `documents-evidence` | кожен процес | прострочене поновлення доказів: процес, який справ не позначає, раз на хвилину питає бази організацій |
 
 Готовність у кожного процесу своя: опитуйте і веб, і воркера. Веб не знає, що воркер зупинився. Втрачені події
 (`odc.outbox.lost`) добу тримають Degraded лише того процесу, який їх утратив.
 
-**Відомий шум, який не є збоєм**: попередження EF про `DocumentText.Content` за кожного запуску; один рядок «Failed to determine
+**Помилки бази** пише сам кабінет, а не Entity Framework: команда чи збереження, що не вдалися, — рядок Error (`CommandFailureLog`,
+`SaveFailureLog`). Гонку, яку вирішив унікальний індекс (дві однакові назви водночас), видно рядком Information з назвою індексу; якщо код її не
+очікував, відповідь — 409 `duplicate`, і цей код є в рядку запиту.
+
+**Відомий шум, який не є збоєм**: один рядок «Failed to determine
 the https port for redirect»; `Degraded`, поки завантажений список довіри чекає схвалення (так задумано: `trust-list approve`);
 попередження про повільні команди на слабкій машині.
 

@@ -18,7 +18,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226090352_DocumentRevisionsAndRecognizedTexts";
+    public override string LastMigrationId => "20261226150823_StorageSweepsAndExternalDeadlineNotices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -4259,6 +4259,43 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.External.Domain.ExternalDeadlineNotice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<DateTimeOffset>("DueAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("due_at");
+
+                b.Property<Guid>("InvitedSignerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("invited_signer_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.HasKey("Id")
+                    .HasName("pk_external_deadline_notices");
+
+                b.HasIndex("InvitedSignerId", "Day")
+                    .IsUnique()
+                    .HasDatabaseName("ix_external_deadline_notices_invited_signer_id_day");
+
+                b.ToTable("external_deadline_notices", t =>
+                    {
+                        t.HasCheckConstraint("ck_external_deadline_notices_kind", "\"kind\" IN ('Ahead', 'DueDay', 'Overdue')");
+                    });
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.Documents.External.Domain.ExternalInvitation", b =>
             {
                 b.Property<Guid>("Id")
@@ -6970,6 +7007,29 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Files.StorageSweepCursor", b =>
+            {
+                b.Property<string>("Kind")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("LastKey")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("last_key");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Kind")
+                    .HasName("pk_storage_sweeps");
+
+                b.ToTable("storage_sweeps");
+            });
+
         modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.InboxMessage", b =>
             {
                 b.Property<Guid>("MessageId")
@@ -8371,6 +8431,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_document_sent_version_tags_document_sent_versions_sent_vers");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.External.Domain.ExternalDeadlineNotice", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.InvitedSigner", null)
+                    .WithMany()
+                    .HasForeignKey("InvitedSignerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_external_deadline_notices_invited_signer_invited_signer_id");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Documents.External.Domain.ExternalInvitation", b =>

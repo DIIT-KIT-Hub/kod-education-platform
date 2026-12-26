@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226090035_MemberRepairQueueAndSettingsRevision";
+    public override string LastMigrationId => "20261226150815_StorageSweeps";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1823,6 +1823,29 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b
                     .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
                     .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Files.StorageSweepCursor", b =>
+            {
+                b.Property<string>("Kind")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("LastKey")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("last_key");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Kind")
+                    .HasName("pk_storage_sweeps");
+
+                b.ToTable("storage_sweeps");
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Guards.SignInGuard", b =>

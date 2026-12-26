@@ -30,12 +30,13 @@ public interface IMediaStorage
     void Delete(Guid id);
 
     /// <summary>
-    /// Lists the images whose files were written before a time (the cleanup compares them with the rows and deletes
-    /// the files of images that have none: a save that failed after the files were written).
+    /// Lists the images that have a file, be it one rendition alone, in an order that stays the same (the cleanup compares
+    /// them with the rows and deletes the files of images that have none: a save that failed after the files were written).
     /// </summary>
-    /// <param name="before">The time.</param>
-    /// <returns>The image identifiers.</returns>
-    IEnumerable<Guid> ListWrittenBefore(DateTimeOffset before);
+    /// <param name="after">Only images after this one in that order (null: from the first).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The images, each once.</returns>
+    IAsyncEnumerable<ListedImage> ListAsync(Guid? after, CancellationToken cancellationToken);
 
     /// <summary>
     /// Deletes both renditions without blocking a thread (a storage over the network).
@@ -48,13 +49,4 @@ public interface IMediaStorage
         Delete(id);
         return Task.CompletedTask;
     }
-
-    /// <summary>
-    /// Lists the images whose files were written before a time without blocking a thread (<see cref="ListWrittenBefore"/>).
-    /// </summary>
-    /// <param name="before">The time.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The image identifiers.</returns>
-    IAsyncEnumerable<Guid> ListWrittenBeforeAsync(DateTimeOffset before, CancellationToken cancellationToken)
-        => ListWrittenBefore(before).ToAsyncEnumerable();
 }

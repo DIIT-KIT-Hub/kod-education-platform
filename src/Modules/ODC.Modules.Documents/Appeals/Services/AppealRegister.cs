@@ -37,7 +37,7 @@ internal sealed class AppealRegister(OrganizationDbContext db, Catalog catalog, 
             AppealListView.Controlled => appeals.Where(static a => a.ClosedAt == null && a.IsControlled),
             _ => appeals,
         };
-        appeals = Narrow(appeals, filter);
+        appeals = Narrow(filter.IsMine == true ? reader.CarriedOut(appeals) : appeals, filter);
         if (filter.UnitId is { } unit)
         {
             var hierarchy = await UnitHierarchy.LoadAsync(db, catalog, cancellationToken);

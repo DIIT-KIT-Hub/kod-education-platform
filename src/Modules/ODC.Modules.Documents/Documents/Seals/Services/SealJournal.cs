@@ -165,7 +165,7 @@ internal sealed class SealJournal(OrganizationDbContext db, ICurrentUser current
             return [];
         }
 
-        var visible = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(d => ids.Contains(d.Id)), cancellationToken);
+        var visible = await visibility.FindAmongAsync(ids, cancellationToken);
         var withheld = await visibility.GetWithheldAsync(cancellationToken);
         return await visible
             .Select(d => new { d.Id, Title = withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title })

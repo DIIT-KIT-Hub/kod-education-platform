@@ -88,4 +88,17 @@ internal sealed record AppealReader(Guid UserId, IReadOnlySet<Guid>? Managed, IR
             || a.ExecutorId == me
             || (a.ClosedAt == null && a.State != AppealState.Answered && a.ExecutorId != null && absent.Contains(a.ExecutorId.Value)));
     }
+
+    /// <summary>
+    /// Narrows a query to the appeals the user carries out (<see cref="CarriesOut"/> in the database).
+    /// </summary>
+    /// <param name="appeals">The appeals.</param>
+    /// <returns>The narrowed query.</returns>
+    public IQueryable<Appeal> CarriedOut(IQueryable<Appeal> appeals)
+    {
+        List<Guid> absent = [.. Absent];
+        var me = UserId;
+        return appeals.Where(a => a.ExecutorId == me
+            || (a.ClosedAt == null && a.State != AppealState.Answered && a.ExecutorId != null && absent.Contains(a.ExecutorId.Value)));
+    }
 }

@@ -126,6 +126,44 @@ public sealed class DocumentPackageTests(PostgresDatabase database) : DocumentCa
     }
 
     [Fact]
+    public async Task A_package_is_sent_only_with_the_annexes_its_author_was_shown()
+    {
+        var main = await RegisterAsync(submit: false);
+        var first = (await AddAsync(main)).Ok();
+        var second = (await AddAsync(main)).Ok();
+        async Task<ChangeDocumentStatusCommand> ShownAsync()
+        {
+            var card = await ReadAsync(World.AuthorA, main);
+            return new(main, DocumentStatus.InSigning, card.Revision, [.. card.AnnexRevisions.Select(static a => new AnnexRevision(a.Id, a.Revision))]);
+        }
+
+        var shown = await ShownAsync();
+        Assert.Equal([new AnnexRevision(first, 1), new AnnexRevision(second, 1)], shown.AnnexRevisions!);
+        Assert.Empty((await ReadAsync(World.RegistrarA, main)).AnnexRevisions);
+        Assert.Equal("concurrency", (await Author().SendAsync(shown with { AnnexRevisions = null })).Error?.Code);
+
+        // An annex changed, moved, removed or added since: each time another package than the one shown.
+        Assert.True((await Author().SendAsync(new UpdateAnnexCommand(main, second, 1, "Графік", null, BuiltInDocumentTypes.Memo, []))).IsSuccess);
+        Assert.Equal("concurrency", (await Author().SendAsync(shown)).Error?.Code);
+        shown = await ShownAsync();
+        Assert.True((await Author().SendAsync(new ReorderAnnexesCommand(main, [second, first]))).IsSuccess);
+        Assert.Equal("concurrency", (await Author().SendAsync(shown)).Error?.Code);
+        shown = await ShownAsync();
+        Assert.True((await Author().SendAsync(new RemoveAnnexCommand(main, first))).IsSuccess);
+        Assert.Equal("concurrency", (await Author().SendAsync(shown)).Error?.Code);
+
+        // A save that also sends asks the same, a save alone does not.
+        var save = await DocumentChange.OfAsync(main, World, BuiltInDocumentTypes.Order);
+        Assert.Equal("concurrency", (await Author().SendAsync(save with { Submit = true, AnnexRevisions = shown.AnnexRevisions })).Error?.Code);
+        Assert.True((await Author().SendAsync(save)).IsSuccess);
+        Assert.Equal([DocumentStatus.Draft, DocumentStatus.Draft], await StatesAsync(main, second));
+
+        shown = await ShownAsync();
+        Assert.True((await Author().SendAsync(save with { Revision = shown.Revision!.Value, Submit = true, AnnexRevisions = shown.AnnexRevisions })).IsSuccess);
+        Assert.Equal([DocumentStatus.InSigning, DocumentStatus.InSigning], await StatesAsync(main, second));
+    }
+
+    [Fact]
     public async Task Only_the_author_changes_the_annexes_and_only_before_the_document_is_sent()
     {
         var draft = await RegisterAsync(submit: false);
@@ -140,7 +178,7 @@ public sealed class DocumentPackageTests(PostgresDatabase database) : DocumentCa
         // One level: an annex has no annexes, and no life of its own.
         Assert.Equal(DocumentPackages.InPackageCode, (await AddAsync(annex)).Error?.Code);
         Assert.Equal(DocumentPackages.InPackageCode, (await Author().SendAsync(new GetDocumentForEditQuery(annex))).Error?.Code);
-        Assert.Equal(DocumentPackages.InPackageCode, (await Author().SendAsync(new ChangeDocumentStatusCommand(annex, DocumentStatus.InSigning))).Error?.Code);
+        Assert.Equal(DocumentPackages.InPackageCode, (await Author().SendAsync(await SendingAsync(annex))).Error?.Code);
         Assert.Equal(DocumentPackages.InPackageCode, (await Author().SendAsync(new DeleteDocumentCommand(annex))).Error?.Code);
     }
 
@@ -333,7 +371,7 @@ public sealed class DocumentPackageTests(PostgresDatabase database) : DocumentCa
     /// <param name="id">The document.</param>
     /// <param name="status">The state asked for.</param>
     /// <returns>The result.</returns>
-    private Task<Result> MoveAsync(Guid id, DocumentStatus status) => Author().SendAsync(new ChangeDocumentStatusCommand(id, status));
+    private async Task<Result> MoveAsync(Guid id, DocumentStatus status) => await Author().SendAsync(await SendingAsync(id) with { Status = status });
 
     /// <summary>
     /// Reads a card.

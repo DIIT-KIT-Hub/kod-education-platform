@@ -69,6 +69,7 @@ function makeDocument(current: Partial<Schemas["DocumentStageDto"]> = {}, canMov
         skippedStages: [],
         revision: null,
         annulmentParties: [],
+        annexRevisions: [],
         stages: [
             {
                 number: 1,

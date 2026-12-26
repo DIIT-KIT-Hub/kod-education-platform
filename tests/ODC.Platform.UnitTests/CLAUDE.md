@@ -49,8 +49,10 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   processor, reviews R5-Y07, R7-Y06);
 - file and image storage on a temporary folder (a folder per organization, the encrypted format bound to the storage
   key and naming its key, `ODC1` refused, `ODC2` read, another organization's key, ranges, a cut file), the room for files
-  (`StorageQuotaTests`: parallel uploads never pass a quota; `StorageSpaceTests`: the reserve of the disk — RATE-01);
-- the malware scan (`UploadScanTests`, `ClamAvScannerTests`) and the scheduled
+  (`StorageQuotaTests`: parallel uploads never pass a quota; `StorageSpaceTests`: the reserve of the disk — RATE-01),
+  the sweep of images without a row over successive rounds (`MediaSweepTests`; the other categories: `StoredFileOrphanTests` of
+  Documents);
+- the malware scan (`UploadScanTests`, `ClamAvScannerTests`, `SignatureAgeTests`) and the scheduled
   backups (`BackupScheduleTests`, `BackupServiceTests`);
 - the private files in an object storage (`BlobStoreTests`: what the folder and `S3BlobStore` both promise, on
   `FakeObjectStorage`, a storage in memory under the SDK's real client; `ObjectStorageTests`: encryption, a changed key, a backup
@@ -135,7 +137,7 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   impossible link set aside by the operator's acceptance: audit DB-08);
 - what the cabinet asks of PostgreSQL (`PostgresServerTests`: the releases with the known fixes, the versions of the
   tools and their TLS settings: audit DB-03, DB-07; `DatabaseExecutionStrategyTests`: what is tried again, never a
-  timeout) and which databases and roles the end of a test run may drop
+  timeout; `FailureLoggingTests`: which failures of the database are errors of the log) and which databases and roles the end of a test run may drop
   (`TestRunTests`);
 - the request log (`RequestLoggingTests`: the scope, no text of a request, the level of each outcome) and the lines anybody
   can cause (`LogThrottleTests`: RATE-06);

@@ -689,12 +689,12 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         var author = World.As(World.AuthorA);
         for (var i = 0; i < new DocumentRateLimitOptions().DocumentSubmissions; i++)
         {
-            Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning))).IsSuccess);
+            Assert.True((await author.SendAsync(await SendingAsync(id))).IsSuccess);
             Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft))).IsSuccess);
         }
 
         var told = World.NotificationEvents.Received.Count;
-        var refused = await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning));
+        var refused = await author.SendAsync(await SendingAsync(id));
         Assert.Equal((ErrorType.TooManyRequests, "too_many_requests"), (refused.Failure(), refused.Error?.Code));
         Assert.Equal(DocumentStatus.Draft, (await GetAsync(World.AuthorA, id)).Status);
         Assert.Equal(told, World.NotificationEvents.Received.Count);
@@ -703,7 +703,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         var update = new UpdateDocumentCommand(id, await RevisionAsync(id), "Наказ про відпустки", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, true, null);
         Assert.Equal(ErrorType.TooManyRequests, (await author.SendAsync(update)).Failure());
         Assert.True((await author.SendAsync(update with { Submit = false })).IsSuccess);
-        Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(await CreateAsync(submit: false), DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await author.SendAsync(await SendingAsync(await CreateAsync(submit: false)))).IsSuccess);
     }
 
     [Fact]

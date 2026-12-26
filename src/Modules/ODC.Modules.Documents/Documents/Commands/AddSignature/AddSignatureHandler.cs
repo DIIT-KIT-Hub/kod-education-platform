@@ -202,7 +202,7 @@ internal sealed class AddSignatureHandler(
 
         var (certificate, signedAt, check, level, seal) = verified.Value;
         await using var content = new MemoryStream(signed, writable: false);
-        var blob = await fileStorage.SaveAsync(content, "signatures", DocumentFileRules.MaxSignatureSize, cancellationToken);
+        var blob = await fileStorage.SaveAsync(content, DocumentFiles.SignatureCategory, DocumentFileRules.MaxSignatureSize, cancellationToken);
         var contentType = DocumentService.GetSignatureContentType(command.Format);
 
         var saved = false;

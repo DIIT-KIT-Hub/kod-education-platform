@@ -314,7 +314,7 @@ One process that does everything is the default and stays supported; everything 
   (RS0030). The rule for a new one:
   - `Worker`: the work belongs to the cabinet and the databases hold all it needs. The usual answer.
   - `Web`: it keeps something the requests need in this process's memory, or watches what only they use
-    (`ConversionCheckService`, `LiveSignInCheckService`, `SigningLibraryCheckService`,
+    (`ConversionCheckService`, `LiveSignInCheckService`, `SignatureAgeService`, `SigningLibraryCheckService`,
     `TrustListRefreshService`, `UnscannedUploadsNotice`).
   - `Auth`: it watches what only the process that issues the tokens has (`JwtKeyMonitor`).
   - `Every`: it finishes what this very process remembers (`DeferredOrganizationsService`, and `BrokerService`, which is
@@ -480,7 +480,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `ResolutionPartsOf` (the sent version of a document a resolution in force names them on), `KeptContracts` (a completed contract
   the person is responsible for, with its annexes), `AppealFilesOf` (the received documents of a citizen's appeal, for its executor
   until the applicant is erased, and for a substitute while it is open). A list, a search or an export starts from the documents this class
-  gives; a new ground belongs here and nowhere else.
+  gives; a new ground belongs here and nowhere else. **The rule is a union of sets of identifiers** (`GroundsOf`), each found by
+  an index that begins with what is the person's own, never one condition with "or", which made PostgreSQL read the whole table.
+  A list takes `FilterVisibleAsync`; a few known documents `FindAmongAsync`, the annexes of one `FindAnnexesAsync`: the same
+  grounds, each asked only about them (`DocumentVisibilityTests`).
 - **A permission counts where a position grants it** (audit finding TEN-07): nested organizations share a database and a
   request's permissions are the union over its positions, so what reaches beyond one's own objects asks
   `IAccessScope.GetAdministrationScopeAsync(permission)` (organizations) or `GetUnitScopeAsync(permission)` (units),
@@ -511,7 +514,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   without a position there who work or take part elsewhere (`UserDirectory.GetPeopleOfThisOrganizationAsync`).
 - **Work across organizations** (`IAcrossOrganizations`, `Workplaces`): a person's organizations are their memberships
   (the default one first), participations and, for the switcher of a platform administrator, every other one
-  (`OrganizationAccess.Member` / `Guest` / `Platform`; the auth context returns `organization` and `organizations`).
+  (`OrganizationAccess.Member` / `Guest` / `Platform`; the auth context returns `organization` and `organizations`, and
+  in `duties` the work the modules have for a member there that no permission tells of: `IPersonalDuties`, one cheap read each).
   `ReadEachAsync` / `ReadInAsync` / `RunInEachAsync` run a read or change in each of a person's organizations (not every
   organization of a platform administrator): notifications (list, unread count, mark all read, delete read, items seen),
   the home page (documents waiting for the signature, counts) and the chat list carry `OrganizationId`/`OrganizationCode`
@@ -781,6 +785,15 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   before they are stored, within `Storage:Quotas:*` per person and per organization (409 `storage_quota`; a holder of
   `administration.all` is never refused). Below `Storage:AttachmentReserveMegabytes` of free space `AttachmentStore`
   answers 503 `storage_low`, while documents and signatures still use the reserve.
+- **Files nobody names** (`Infrastructure/Files`): one mechanism sweeps the whole storage. `StoredFileOrphanService` (the worker, at
+  the start and every 6 h) walks every category of the private files, the platform's by the master and each ready
+  organization's by its own database, and `MediaCleanupService` the images; `OrphanSweep` deletes what is a day old and
+  no row names, one process at a time (an advisory lock per kind), counted in `odc.files.orphans`. A round looks at 20 000
+  files of a kind at most and deletes 1 000; the next one goes on after the key in `storage_sweeps` (both databases; a row only
+  while a walk is unfinished), in the ordinal order of `IBlobStore.ListInOrderAsync`. **A module answers for its categories
+  through `IStoredFileReferences`: a new column with a storage key is asked there, or its files go a day after they were
+  stored** (`StoredFileCategoryTests` lists the columns and the categories). A row is saved by the request that stored its
+  file, never a day later. An organization whose restore is unfinished (`.restoring`) is left alone.
 - **Limits of what one person writes** (audit RATE-05): the rate limit policies of messages, comments, reactions and
   requests are the Communication module's (`CommunicationModule`, `RateLimits:*`). The chats' limits are groups created
   (`ChatGroups`, `ChatGroupsPerDay`), changes (`ChatChanges`) and reactions (`ChatReactions`); an edit counts like a new
@@ -839,7 +852,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
     identity providers with their domains (`identity_providers`, `identity_provider_domains`), the runs of backups
     (`backup_runs`), the browsers and chats of the notifications (`push_subscriptions`, `telegram_links`, `telegram_link_codes`,
     `telegram_bots`, `notification_messages`), the SCIM connections with the accounts they keep (`scim_connections`,
-    `provisioned_accounts`), the queue of the members' copies (`member_repairs`), the bookkeeping of notification e-mails (`notification_settings`, `notification_preferences`, `notification_digests`,
+    `provisioned_accounts`), the queue of the members' copies (`member_repairs`), how far the sweeps of stored files have come
+    (`storage_sweeps`, in every organization's database too), the bookkeeping of notification e-mails (`notification_settings`, `notification_preferences`, `notification_digests`,
     `notification_emails`).
   - **Organization** (`OrganizationDbContext`): the structure, **members** with their positions and individual
     permissions, documents with their comments and views (`document_comments`, `document_views`), tags and links
@@ -851,7 +865,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
     (`webhook_subscriptions`, `webhook_deliveries`), the organization's audit trail, the document number sequence; and the tables of the features under
     "Security invariants": annexes are rows of `documents`; absences, groups and addressed steps (`member_absences`,
     `signer_groups`, `document_route_addresses`), invited signers (`document_invited_signers`, `external_invitations`,
-    `external_proofs`), counterparties, contract terms, texts for the search (`document_texts`), templates, installed packs,
+    `external_proofs`, `external_deadline_notices`), counterparties, contract terms, texts for the search (`document_texts`), templates, installed packs,
     journals and registrations, imports, resolutions with their signed statements and changes of control
     (`resolution_signatures`, `resolution_control_changes`), acquaintance rounds, citizens' appeals with their topics and the
     non-working days, cases with holds, acts, what they destroyed and the evidence records (`case_evidence`,
@@ -1319,7 +1333,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `SameSite=Lax` cookie**. The account is the one linked with the `sub` (`user_logins`), else the one with the token's address when
   `email_verified`, the domain is the provider's and the owner proved the address here; none is ever created. Refused: a
   blocked account, a holder of `administration.all` in any organization (nobody is let in while one does not answer). The first
-  sign-in of an account that awaits activation activates it. The callback only redirects (`?sso=sso_failed`, `sso_no_account`,
+  sign-in of an account that awaits activation activates it. The entry `auth.sign-in` names the provider or the directory the
+  sign-in began at. The callback only redirects (`?sso=sso_failed`, `sso_no_account`,
   `sso_unavailable`). Requests go through `PublicAddresses` (443, 8443). Detaching (the person's own, or `users.security` on
   the card; step-up) is no block: the next sign-in links again. The secret is masked; audited as `auth.sso-*`. The redirect
   URI is `Email:SiteUrl` + `/api/v1/auth/sso/callback`. `SsoTokens` and its rules: `docs/JWT-CONFORMANCE.md`.
@@ -1523,7 +1538,7 @@ when it was never activated, else the notice of the reset with its button; its w
   and chat photos to everyone, a news image to its uploader until an article uses it, then to whoever may read that
   article (`INewsImageAccess`: a published one everyone, a draft whoever writes the news — asked again on every showing, `no-cache`). `NewsService.SyncImagesAsync` attaches only the author's own unattached images.
   `MediaLibrary.SaveChangesAsync` deletes files of removed images only after the database save. `MediaCleanupService`
-  removes unattached images after a day, image files without a row and stale `*.tmp` files of interrupted writes
+  removes unattached images after a day, image files without a row ("Files nobody names") and stale `*.tmp` files of interrupted writes
   (both storages write through a temporary name).
 - **Uploads and input**: the first bytes of every document, chat and request file must match its extension
   (`FileSignatures`, 400 `file_content_mismatch`); an XLSX import is checked before anything opens it
@@ -1544,6 +1559,8 @@ when it was never activated, else the notice of the reset with its button; its w
   `stream: OK` is clean. 400 `file_infected`; 503 `scanner_unavailable` when it could not be scanned (`WhenUnavailable=Refuse`, the default;
   `Accept` stores and audits it). The person never sees the malware's name, the audit entry never holds the file's
   (`storage.malware-refused`, `storage.upload-not-scanned`); the metric is `odc.files.scanned`. A new upload path calls it too.
+  `SignatureAgeService` asks clamd for its `VERSION` (at the start, hourly, every 5 min while something is wrong): signatures older than
+  `MaxSignatureAgeDays` (7; 0 turns it off), or of an unknown age, degrade the readiness and are logged once a day; they refuse no upload.
 - **Profile photo is mandatory**: claim `odc:photo` (claims factory) → `AccountSetupMiddleware` (API 403) and the client
   guard `requireReadyUser` (→ `/account/photo`). The photo goes to `PUT /api/v1/profile/photo` (multipart, crop fractions
   from `PhotoPicker`), which re-issues the JWT cookies (`RefreshSignInAsync`). User DTOs carry `PhotoId`.
@@ -1866,8 +1883,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `signing.signed-file-expired`); a kept file and its stored files stand or fall together (`SignedFileCleanup`, review
   R3-C04): the save is not cancelled with its request, and after a failed one the reservation, removed in the save's own
   transaction, tells whether it was committed; while the database does not answer the files stay; what no row names a day
-  later `SignedFileOrphanService` deletes (the worker, every 6 h, at most 1 000 files of an organization a round, the metric
-  `odc.files.orphans`; only the signing tool's files, the other categories have no such sweep); audit
+  later the platform's sweep deletes ("Files nobody names"); audit
   `signing.files-signed` / `signing.signed-file-deleted` (their details give
   the number of files and the format, never a file name); only the owner lists,
   downloads and deletes them).
@@ -2237,7 +2253,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   may write them again**, since the organization changes the rest of them): they are deactivated, never deleted, and their
   names are translated on display (`DocumentTypeNames`). At most 100 per database (400 `document_type_limit`); a code is set
   once; code and name are unique whatever the case (409 `document_type_taken`); one a document or a sent version has is not
-  deleted (409 `document_type_in_use`); an inactive one stays on its documents and is not chosen anew. The default route is
+  deleted (409 `document_type_in_use`), nor one a shared route is written for or names in a condition (409
+  `document_type_in_route`, with the number of the routes; the deletion locks the type's row, and the save of a route takes a key
+  share of it, so neither misses the other); an inactive one stays on its documents and is not chosen anew. The default route is
   a base route the browser offers: the server never applies it.
   - **Own fields** (`DocumentFields`, the one validator): at most 20 of a type — text (500), multiline text (4000), number,
     date, choice (50 options), flag —, each with a key that never changes. A document keeps every value with the label and
@@ -2268,7 +2286,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   the author. `DeadlineReminderService` (`Documents:Deadlines:*`) reminds in every ready organization ahead, on the last day,
   then daily up to a limit, never on the day the document reached the person or its deadline moved: a mark per participant,
   deadline and day (`document_deadline_notices`, unique) is written in the save that raises `DocumentDeadlineDue`, so several
-  servers and a crash neither repeat nor lose one. The author is reminded only of the overdue. The overview
+  servers and a crash neither repeat nor lose one. An invited person without an account is reminded by e-mail (below, "Signing
+  without an account"). The author is reminded only of the overdue. The overview
   (`GET /documents/overview`, 30, 90 or 365 days) needs `documents.manage` and counts the units where a position grants it.
 - **Decisions without a signature** (`RouteDecisions`: `POST /api/v1/documents/{id}/approval`, `/approval-refusal`,
   `/acknowledgement`; `documents.view`): nothing binds them to the bytes of the file, so the request carries `submittedAt`,
@@ -2298,7 +2317,12 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   addresses of `ExternalSurface` (`ExternalSurfaceTests`). The document opens after a signed statement whose certificate carries
   the numbers the author named (5 wrong keys lock it for an hour, 20 end it), and the same certificate signs. Codes
   `invitation_unavailable`, `external_identification_required`, `external_challenge_invalid`, `external_key_mismatch`, `external_signing_off`,
-  `external_invitation_limit`; audited as `documents.external-*`.
+  `external_invitation_limit`; audited as `documents.external-*`. **Reminders of a deadline** (`ExternalReminders`, the same service and
+  settings as the participants'): one letter a day at most (`external_deadline_notices`, unique for the person and the day, written
+  with `ExternalSignerDeadlineDue`), none on the day of a letter with a code, counted among the day's letters of the invitation, the
+  author and the organization. `ExternalInvitations.RemindAsync` asks everything again before it queues the letter, which holds
+  **neither the code nor a link** (only the hash of the code is kept) and leads to the invitation the person already has; never make a
+  new code for a reminder, it would end the former one.
 - **The organization's seal** (`Documents/Seals`, role `Seal`, permission `documents.seal`): one per stage, three per route, through the
   addresses of a signature; the server decides by the role awaited. The certificate must be a seal's (`QualifiedStatements.IsSeal`)
   with the ЄДРПОУ of the organization of the document's unit (`organization_units.edrpou`; a root's code asks for the step-up):
@@ -2311,7 +2335,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - **Imported documents** (`Documents/Import`, `documents.import`; `DocumentOrigin.Imported`): checked by the verifier's own readers with
   verdicts of their own (`ImportVerdict`), stored `Signed` without a route, never sent, signed, changed or deleted, only archived;
   the received file stays byte for byte and enters a database once (409 `document_already_imported`). **Never show such a signature
-  as one the cabinet accepted.** Limits: `Documents:Import:*` (500 files a day, 120 MB a request), 20 files, 100 signatures each.
+  as one the cabinet accepted.** The type's own fields and the counterparties are checked as at a creation; a trial asks for no
+  required field yet. Limits: `Documents:Import:*` (500 files a day, 120 MB a request), 20 files, 100 signatures each.
 - **Conditional stages** (`StageConditions`, `RouteConditions`; `conditional_stages`, jsonb): a stage of a shared route has at most
   3 conditions, all of which must hold: `$unit` (it or any above it), `$type`, `$amount` (a contract's, in UAH) or a number, choice or
   flag of the route's own type. **Judged once, by the server, at every sending**; the step tables hold only the resolved route, the
@@ -2333,7 +2358,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   public information with legal deadlines, all in `AppealDeadlines` (a month from registration, 15 days, 45 at most; 5 working
   days, 48 hours, 20 working days at most), which the organization checks against the law in force. A deadline only reminds.
   `AppealReader` decides who reads what: `appeals.view` shows the applicant only of appeals its unit answers, the executor and an absent
-  one's substitute read theirs whole, a guest and an API key nothing; **names travel only in bodies, and no notification names the
+  one's substitute read theirs whole, a guest and an API key nothing; `isMine` narrows the register to what one carries out, and
+  `AppealDuties` tells the menu of it (`duties` of the auth context) where no permission does; **names travel only in bodies, and no notification names the
   applicant**. The answer is a document of the organization (`AnswersOfAppeals` settles the appeal once it is signed); scans enter as
   incoming documents (20 at most). Four journals of their own (`IsForAppeals`, hidden from every other query of the
   journals by a query filter). A change carries `revision` (409 `concurrency`). The applicant is
@@ -2393,6 +2419,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   to the reader never matches; the query starts from the documents they see, and a guest does not search. Extracted by
   `DocumentIndexingService` (1 MB a file, configuration `simple`: words found by their beginning), in the database unencrypted,
   never logged or audited, nor are the words searched. Snippets are plain text with U+E000 and U+E001 around the hits.
+  A row is written only while the document names the file, and a file that went with its document or was replaced is passed over;
+  one the document still names is a lost file: a warning, tried again 10 times (`SearchedFiles`).
   - **Scans** (`Documents:Search:Recognition:*`, off by default, needs `Processing:Url`): the text of a JPG or PNG and of a PDF
     without text or with next to none (`Scans`) is recognized by Tesseract in the processing service, never in this process
     (`RemoteTextRecognizer`). `DocumentIndexer` marks the scans whether or not it is on, so turning it on reads those of
@@ -2414,7 +2442,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
     ДСТУ stamps are left out (the IIT library names no end of the authority's certificate). A damaged file is never stamped anew, but does
     not put off a due renewal. **Never write `case_evidence.record` or `inventory` by other code**: every later stamp covers their very
     bytes. A new kind of file kept for a document goes into `EvidenceFiles` as well as `DestroyedFiles.KeysOf`. A destruction deletes the
-    record. 409 `evidence_missing`; `casefiles.evidence-*`; health check `documents-evidence` (a renewal overdue). `docs/SIGNING.md`.
+    record. 409 `evidence_missing`; `casefiles.evidence-*`; health check `documents-evidence` (a renewal overdue; every process asks the databases). `docs/SIGNING.md`.
 - **Permissions of the above**: new cabinets give them to the predefined roles (`SystemRoles`), `documents.seal`,
   `integrations.use` and `integrations.manage` to the system administrator alone. The seeding adds nothing to the roles of a
   cabinet that exists (but every permission to the system administrator's, at each start): the master's migration
@@ -2450,8 +2478,13 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - **A change of a document names its revision** (`Document.Revision`): `PUT /documents/{id}` and that of an annex carry the
   `revision` the form was opened with, and another one is 409 `concurrency` with nothing changed, so a form left open in a
   second window never writes the former text back. `Document.Revise` counts it once per save (a replaced participant
-  too); the card and the annexes tell it only to the author while they may change the document. A new change of what the
-  form holds calls it.
+  too, and a file made anew by the composition); the card and the annexes tell it only to the author while they may change the
+  document. A new change of what the form holds calls it. **Sending a saved document names what is sent**: `PUT
+  /documents/{id}/status` to `InSigning` carries the `revision` and, of a document with annexes, `annexRevisions` (every annex
+  in its order with its revision, as the card's `annexRevisions` lists them), and a `PUT /documents/{id}` that also sends carries
+  `annexRevisions` beside its `revision`: a missing revision is 400 `validation`, another state 409 `concurrency` with nothing sent
+  (`DocumentPackage.IsAt`). A document created and sent by one request compares nothing. The terms of a contract have a
+  comparison of their own (`shownChangedAt`).
 - **What stands around a document** (`Documents/Register`, `History`, `Views`, `Comments`): a read of it asks
   `DocumentAccess.FindAsync`, which answers the document and since when the person may read about it: the author and whoever
   sees it by a unit or an organization everything, a participant or a guest only from their `AdmittedAt`. `DocumentRegister`
@@ -2617,7 +2650,8 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
   connection or a deadlock, never a timeout (of a command, the pool or a lock), which would multiply the load of a server
   that cannot keep up —; what still fails for a passing reason answers 503 `database_busy` with `Retry-After`
   (`ApiExceptionHandler.IsDatabaseBusy`), logged as an error. A `catch (DbUpdateException)` names what it expects
-  (`DatabaseErrors.IsRace`, `IsUniqueViolation`, `IsForeignKeyViolation`): a bare one hides a real failure. A retention
+  (`DatabaseErrors.IsRace`, `IsUniqueViolation`, `IsForeignKeyViolation`): a bare one hides a real failure. What failed is logged by the cabinet, not by EF
+  (`UseFailureLog`): a unique index that decided a race by its name at Information, every other failure as an error. A retention
   deletes with `ExecuteDeleteInBatchesAsync` (`BatchedDeletes`), in the order of the index that finds the rows. Nothing waits
   for another server inside a transaction (`IdentityService.ChangePasswordAsync` asks about breaches before it). The pools
   are named by their work — `odc`, `odc-org`, `odc-log`, `odc-lock` (`DatabaseOptions.NameOf`) —, which is Npgsql's tag of

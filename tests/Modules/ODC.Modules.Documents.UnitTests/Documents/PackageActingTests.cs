@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Commands.AddSignature;
 using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
-using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Commands.AddAnnex;
@@ -118,7 +117,7 @@ public sealed class PackageActingTests(PostgresDatabase database) : DocumentCard
     {
         var main = (await Member(World.AuthorA).SendAsync(Create([], submit: false) with { Stages = stages })).Ok();
         var annex = (await Member(World.AuthorA).SendAsync(new AddAnnexCommand(main, Upload("annex.pdf", $"%PDF-1.4 {Guid.NewGuid()}")))).Ok();
-        Assert.True((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(main, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(await SendingAsync(main))).IsSuccess);
         return (main, annex);
     }
 

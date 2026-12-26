@@ -245,6 +245,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         skippedStages: [],
         revision: null,
         annulmentParties: [],
+        annexRevisions: [],
         signatures: [],
         actions: noActions,
         combinedSignatureId: null,
@@ -789,6 +790,7 @@ describe("DocumentPage", () => {
         mockDocument(
             makeDocument({
                 stages: [{ ...(first as Schemas["DocumentStageDto"]), conditions: [makeCondition()] }],
+                revision: 2,
                 actions: { ...noActions, canSubmit: true },
             }),
         );
@@ -801,7 +803,7 @@ describe("DocumentPage", () => {
         expect(sent).toHaveLength(0);
         await user.click(question.getByRole("button", { name: "Надіслати" }));
 
-        await waitFor(() => expect(sent[0]?.body).toEqual({ status: "InSigning" }));
+        await waitFor(() => expect(sent[0]?.body).toEqual({ status: "InSigning", revision: 2, annexRevisions: [] }));
     });
 
     it("keeps the refusals of people the author took off the route", async () => {
@@ -1229,11 +1231,18 @@ describe("DocumentPage", () => {
     });
 
     describe("status changes", () => {
+        const revisions = { revision: 4, annexRevisions: [{ id: "a", revision: 2 }] };
+
         it.each([
-            ["Надіслати на підпис", "InSigning", "Документ надіслано на підпис", "canSubmit"],
-            ["Перемістити в архів", "Archived", "Документ в архіві. Знайти й повернути його можна на вкладці «Архів».", "canArchive"],
-        ] as const)("«%s» sets the state %s at once, without a question", async (button, status, done, action) => {
-            const loads = mockDocument(makeDocument({ actions: { ...noActions, [action]: true } }));
+            ["Надіслати на підпис", { status: "InSigning", ...revisions }, "Документ надіслано на підпис", "canSubmit"],
+            [
+                "Перемістити в архів",
+                { status: "Archived" },
+                "Документ в архіві. Знайти й повернути його можна на вкладці «Архів».",
+                "canArchive",
+            ],
+        ] as const)("«%s» sets the state at once, without a question; only a sending names what was shown", async (button, body, done, action) => {
+            const loads = mockDocument(makeDocument({ ...revisions, actions: { ...noActions, [action]: true } }));
             const calls = mockApi("put", "/api/v1/documents/{id}/status", 204);
             const { user } = renderDocument();
 
@@ -1243,7 +1252,7 @@ describe("DocumentPage", () => {
             expect(await screen.findByText(done)).toBeInTheDocument();
             expect(calls).toHaveLength(1);
             expect(calls[0]?.path).toBe("/api/v1/documents/doc-1/status");
-            expect(calls[0]?.body).toEqual({ status });
+            expect(calls[0]?.body).toEqual(body);
             expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
             // The card reloads after the change.
             await waitFor(() => expect(loads).toHaveLength(2));
@@ -1342,6 +1351,24 @@ describe("DocumentPage", () => {
 
             await waitFor(() => expect(screen.queryByRole("heading", { name: "Відкликати документ?" })).not.toBeInTheDocument());
             expect(calls).toHaveLength(0);
+        });
+
+        it("reads the card again when the document changed meanwhile, and sends only what is shown now", async () => {
+            const versions = [3, 4].map((revision) => makeDocument({ revision, actions: { ...noActions, canSubmit: true } }));
+            let reads = 0;
+            const loads = mockApi("get", "/api/v1/documents/{id}", () => Response.json(versions[reads++] ?? versions[1]));
+            const answers = [problem(409, "concurrency", "Дані щойно змінив інший користувач."), new Response(null, { status: 204 })];
+            const calls = mockApi("put", "/api/v1/documents/{id}/status", () => answers.shift() as Response);
+            const { user } = renderDocument();
+
+            await loaded();
+            await user.click(screen.getByRole("button", { name: "Надіслати на підпис" }));
+            expect(await screen.findByText("Дані щойно змінив інший користувач.")).toBeInTheDocument();
+            await waitFor(() => expect(loads).toHaveLength(2));
+            await user.click(screen.getByRole("button", { name: "Надіслати на підпис" }));
+
+            expect(await screen.findByText("Документ надіслано на підпис")).toBeInTheDocument();
+            expect(calls.map((call) => (call.body as Schemas["DocumentStatusRequestDto"]).revision)).toEqual([3, 4]);
         });
 
         it("reports the server's refusal", async () => {

@@ -64,7 +64,7 @@ internal sealed class ChatService(
     /// <summary>
     /// The storage folder of chat files.
     /// </summary>
-    private const string StorageCategory = "chats";
+    internal const string StorageCategory = "chats";
 
     /// <summary>
     /// Gets the current user when they may use chats.

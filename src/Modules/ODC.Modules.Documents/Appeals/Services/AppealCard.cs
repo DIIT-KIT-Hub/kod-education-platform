@@ -121,7 +121,7 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
     private async Task<Dictionary<Guid, AppealDocumentDto>> GetDocumentsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken)
     {
         var wanted = ids.Distinct().ToList();
-        var titles = await (await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(d => wanted.Contains(d.Id)), cancellationToken))
+        var titles = await (await visibility.FindAmongAsync(wanted, cancellationToken))
             .Select(static d => new { d.Id, Title = d.SentVersion != null ? d.SentVersion.Title : d.Title })
             .ToDictionaryAsync(static d => d.Id, static d => d.Title, cancellationToken);
         var documents = await db.Documents.AsNoTracking()

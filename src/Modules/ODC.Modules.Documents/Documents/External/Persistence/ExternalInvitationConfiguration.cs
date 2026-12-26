@@ -6,9 +6,9 @@ using ODC.Modules.Documents.Documents.External.Domain;
 namespace ODC.Modules.Documents.Documents.External.Persistence;
 
 /// <summary>
-/// Maps the invitations of people without an account and the evidence of who came.
+/// Maps the invitations of people without an account, the evidence of who came and the marks of the reminders.
 /// </summary>
-internal sealed class ExternalInvitationConfiguration : IEntityTypeConfiguration<ExternalInvitation>, IEntityTypeConfiguration<ExternalProof>
+internal sealed class ExternalInvitationConfiguration : IEntityTypeConfiguration<ExternalInvitation>, IEntityTypeConfiguration<ExternalProof>, IEntityTypeConfiguration<ExternalDeadlineNotice>
 {
     /// <summary>
     /// The unique index of the hashes of the codes.
@@ -48,5 +48,15 @@ internal sealed class ExternalInvitationConfiguration : IEntityTypeConfiguration
         builder.Property(static p => p.DocumentId).HasComment("A document (no foreign key: the evidence outlives it).");
         builder.HasIndex(static p => p.InvitationId);
         builder.HasIndex(static p => p.StatementHash, ExternalProof.StatementHashIndex).IsUnique().HasDatabaseName(ExternalProof.StatementHashIndex);
+    }
+
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<ExternalDeadlineNotice> builder)
+    {
+        builder.ToTable("external_deadline_notices");
+
+        // The claim of a reminder: the second server of a race is refused by it.
+        builder.HasIndex(static n => new { n.InvitedSignerId, n.Day }).IsUnique();
+        builder.HasOne<InvitedSigner>().WithMany().HasForeignKey(static n => n.InvitedSignerId).OnDelete(DeleteBehavior.Cascade);
     }
 }

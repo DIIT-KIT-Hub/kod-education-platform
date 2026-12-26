@@ -21,6 +21,9 @@ internal sealed class ScriptedFileScanner : IFileScanner
     /// <summary>Gets or sets a value indicating whether the scanner answers a ping.</summary>
     public bool Answers { get; set; } = true;
 
+    /// <summary>Gets or sets what the scanner says of its version (null: no answer).</summary>
+    public ScannerVersion? Version { get; set; }
+
     /// <summary>Gets the scanned files: the kind and the content.</summary>
     public List<(string Kind, byte[] Content)> Scanned { get; } = [];
 
@@ -49,4 +52,7 @@ internal sealed class ScriptedFileScanner : IFileScanner
 
     /// <inheritdoc />
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => Task.FromResult(Answers);
+
+    /// <inheritdoc />
+    public Task<ScannerVersion?> FindVersionAsync(CancellationToken cancellationToken) => Task.FromResult(Version);
 }

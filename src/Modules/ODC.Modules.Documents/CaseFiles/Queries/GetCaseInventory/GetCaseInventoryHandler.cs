@@ -53,7 +53,7 @@ internal sealed class GetCaseInventoryHandler(OrganizationDbContext db, CaseFile
             .ToListAsync(cancellationToken);
 
         var ids = shown.ConvertAll(static l => l.Id);
-        var visible = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(d => ids.Contains(d.Id)), cancellationToken);
+        var visible = await visibility.FindAmongAsync(ids, cancellationToken);
         var titles = await visible.Select(static d => new { d.Id, d.Title }).ToDictionaryAsync(static d => d.Id, static d => d.Title, cancellationToken);
         var acts = db.DestructionActs;
         var destroyed = await db.DestroyedDocuments.AsNoTracking()

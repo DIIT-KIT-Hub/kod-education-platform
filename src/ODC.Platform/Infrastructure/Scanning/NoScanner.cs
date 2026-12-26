@@ -15,4 +15,7 @@ internal sealed class NoScanner : IFileScanner
 
     /// <inheritdoc />
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => Task.FromResult(true);
+
+    /// <inheritdoc />
+    public Task<ScannerVersion?> FindVersionAsync(CancellationToken cancellationToken) => Task.FromResult<ScannerVersion?>(null);
 }

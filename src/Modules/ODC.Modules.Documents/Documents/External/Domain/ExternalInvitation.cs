@@ -218,6 +218,16 @@ public sealed class ExternalInvitation : Entity
     }
 
     /// <summary>
+    /// Counts a letter that reminds of the deadline among those of the day. The code and what was proved with it stay.
+    /// </summary>
+    /// <param name="today">The day in Kyiv.</param>
+    internal void CountReminder(DateOnly today)
+    {
+        LettersOfDay = LetterDay == today ? LettersOfDay + 1 : 1;
+        LetterDay = today;
+    }
+
+    /// <summary>
     /// Records that the person showed the key the author named.
     /// </summary>
     /// <param name="issuer">The issuer of the certificate.</param>

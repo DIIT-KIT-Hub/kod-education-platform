@@ -52,7 +52,7 @@ internal sealed class CompleteSignInWithRecoveryCodeHandler(SignInManager<User> 
             switch (outcome)
             {
                 case SecondFactorOutcome.Right:
-                    var signedIn = await flow.CompleteAsync(pending, rememberMe: false, "Пароль + резервний код");
+                    var signedIn = await flow.CompleteAsync(pending, rememberMe: false, "резервний код");
                     completed = signedIn.IsSuccess;
                     return signedIn;
                 case SecondFactorOutcome.Ended:

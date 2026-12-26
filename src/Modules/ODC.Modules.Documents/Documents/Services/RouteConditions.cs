@@ -33,7 +33,8 @@ internal sealed class RouteConditions(OrganizationDbContext db, Catalog catalog)
     private const string Hryvnia = "UAH";
 
     /// <summary>
-    /// Checks the conditions of a base route and gives them the names of what they ask of.
+    /// Checks the conditions of a base route and gives them the names of what they ask of. The types it names stay until the end of the
+    /// caller's transaction: a deletion of one waits, and then finds the route.
     /// </summary>
     /// <param name="stages">The stages as they were sent.</param>
     /// <param name="route">The route.</param>
@@ -52,6 +53,12 @@ internal sealed class RouteConditions(OrganizationDbContext db, Catalog catalog)
         }
 
         var types = db.DocumentTypes;
+        var named = conditions.SelectMany(StageConditions.TypesOf).Concat(typeId is { } written ? [written] : []).Distinct().ToArray();
+        if (named.Length > 0)
+        {
+            _ = await db.Database.ExecuteSqlAsync($"SELECT 1 FROM document_types WHERE id = ANY({named}) ORDER BY id FOR KEY SHARE", cancellationToken);
+        }
+
         var type = typeId is null ? null : await types.AsNoTracking().FirstOrDefaultAsync(t => t.Id == typeId, cancellationToken);
         if (typeId is not null && type is null)
         {

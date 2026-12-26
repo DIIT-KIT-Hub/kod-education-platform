@@ -322,6 +322,7 @@ Off until the operator switches it on, after the mail domain was checked.
 | Another person's key | refused and counted: five lock the proof for an hour, twenty end the invitation; both audited. A colleague's key passes when only an ЄДРПОУ code is named: the dialog tells the author | `ExternalSigningTests` |
 | The visit reaches something else | `ExternalSurface`, no permission claims, one organization | `ExternalSurfaceTests` |
 | The cabinet mails strangers, or somebody forges its letters | limits per person and organization, three letters a day per invitation; SPF, DKIM and DMARC checked by `email domain` before the feature may be on; `/about-emails` | `ExternalSettingsTests` |
+| A reminder of a deadline leaks the code, or floods a mailbox | it holds neither the code nor a link and names no more than the invitation did; one a day at most, among the letters of the invitation, the author and the organization; everything is asked again before it is queued | `ExternalReminderTests` |
 
 **Residual**: whoever holds the code alone learns the organization, can lock the proof for an hour or end the invitation; whoever
 reads the mailbox also learns the sender and the number; a restored backup may bring an ended invitation back, which still
@@ -561,7 +562,7 @@ client's real address behind the proxy (every client of the test had one address
   their key). The owner's settings (`CONTRIBUTING.md`, "Repository settings": the environments, protected tags) are not
   visible to CI.
 - **The malware scan is off until the operator configures clamd** (`Storage:Antivirus:Host`). Even then these pass: files with a
-  password, malware without a signature, files stored earlier, and, with `WhenUnavailable=Accept`, a file nobody scanned
+  password, malware without a signature (signatures older than `MaxSignatureAgeDays` only degrade the readiness), files stored earlier, and, with `WhenUnavailable=Accept`, a file nobody scanned
   (audited). clamd parses hostile files with native code: run it under an account of its own, without access to the cabinet's
   files or databases. The workplaces need an antivirus of their own.
 - **A destroyed document stays in every backup made before** and in old versions of an S3 bucket until those are deleted;

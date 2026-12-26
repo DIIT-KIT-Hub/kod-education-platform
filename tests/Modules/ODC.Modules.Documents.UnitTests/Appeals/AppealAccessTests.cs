@@ -12,8 +12,10 @@ using ODC.Modules.Documents.Appeals.Queries.SearchAppeals;
 using ODC.Modules.Documents.Appeals.Services;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Substitution.Domain;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Results;
 
@@ -82,16 +84,51 @@ public sealed class AppealAccessTests(PostgresDatabase database) : AppealTestBas
         var id = await TakeAsync(Manager, Received(World.World.A, World.ReaderA));
         Assert.Equal(ErrorType.NotFound, (await Member(World.SignerA).SendAsync(new GetAppealQuery(id))).Failure());
 
-        await using (var db = World.OpenContext())
-        {
-            db.Set<MemberAbsence>().Add(new MemberAbsence(World.ReaderA.Id, World.SignerA.Id, Today, Today.AddDays(5), null, World.ReaderA.Id, World.Clock.Now));
-            await db.SaveChangesAsync(Token);
-        }
+        await StandInAsync(World.ReaderA, World.SignerA);
 
         Assert.True((await CardAsync(World.SignerA, id)).Rights.CanAnswer);
         Assert.Single(await ListAsync(World.SignerA, new AppealSearchRequestDto()));
         Assert.True((await CloseAsync(Manager, id, Today)).IsSuccess);
         Assert.Equal(ErrorType.NotFound, (await Member(World.SignerA).SendAsync(new GetAppealQuery(id))).Failure());
+    }
+
+    [Fact]
+    public async Task The_register_is_narrowed_to_an_executor_and_never_opened_by_it()
+    {
+        var mine = await TakeAsync(Manager, Received(World.World.A, World.ReaderA));
+        var absent = await TakeAsync(Manager, Received(World.World.A, World.SignerA));
+        var other = await TakeAsync(Manager, Received(World.World.A));
+        var filter = new AppealSearchRequestDto(AppealListView.All);
+
+        // Of all a manager reads, one person's; of what the person themselves reads, nothing more by any filter.
+        Assert.Equal([mine], (await ListAsync(Manager, filter with { ExecutorId = World.ReaderA.Id })).Select(static a => a.Id));
+        Assert.Empty(await ListAsync(Manager, filter with { IsMine = true }));
+        Assert.Equal([mine], (await ListAsync(World.ReaderA, filter with { IsMine = true })).Select(static a => a.Id));
+        Assert.Empty(await ListAsync(World.ReaderA, filter with { ExecutorId = World.SignerA.Id }));
+
+        await StandInAsync(World.SignerA, World.ReaderA);
+        var both = (await ListAsync(World.ReaderA, filter)).Select(static a => a.Id).ToHashSet();
+        Assert.True(both.SetEquals([mine, absent]));
+        Assert.True(both.SetEquals((await ListAsync(World.ReaderA, filter with { IsMine = true })).Select(static a => a.Id)));
+        Assert.DoesNotContain(other, both);
+    }
+
+    [Fact]
+    public async Task The_menu_is_told_of_the_appeals_of_an_executor_and_of_their_substitute()
+    {
+        var id = await TakeAsync(Manager, Received(World.World.A, World.ReaderA));
+
+        Assert.True(await HasDutyAsync(Member(World.ReaderA)));
+        Assert.False(await HasDutyAsync(Member(Manager)));
+        Assert.False(await HasDutyAsync(Member(World.SignerA)));
+        Assert.False(await HasDutyAsync(Guest(World.ReaderA)));
+
+        await StandInAsync(World.ReaderA, World.SignerA);
+        Assert.True(await HasDutyAsync(Member(World.SignerA)));
+
+        Assert.True((await CloseAsync(Manager, id, Today)).IsSuccess);
+        Assert.False(await HasDutyAsync(Member(World.ReaderA)));
+        Assert.False(await HasDutyAsync(Member(World.SignerA)));
     }
 
     [Fact]
@@ -166,6 +203,16 @@ public sealed class AppealAccessTests(PostgresDatabase database) : AppealTestBas
         var names = await db.Appeals.AsNoTracking().ToDictionaryAsync(static a => a.Id, static a => a.ApplicantName, Token);
         Assert.Null(names[closed]);
         Assert.Equal(Applicant, names[open]);
+    }
+
+    private static async Task<bool> HasDutyAsync(DocumentWorld.Session person)
+        => await person.Get<IEnumerable<IPersonalDuties>>().Single(static d => d.Code == AppealDuties.DutyCode).HasAnyAsync(Token);
+
+    private async Task StandInAsync(User absent, User substitute)
+    {
+        await using var db = World.OpenContext();
+        db.Set<MemberAbsence>().Add(new MemberAbsence(absent.Id, substitute.Id, Today, Today.AddDays(5), null, absent.Id, World.Clock.Now));
+        await db.SaveChangesAsync(Token);
     }
 
     private async Task<Result> EraseAsync(Guid id) => await Member(Manager).SendAsync(new EraseAppealApplicantCommand(id, await AppealRevisionAsync(id)));

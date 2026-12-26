@@ -60,7 +60,7 @@ internal sealed class ListIntegrityChecksHandler(OrganizationDbContext db, CaseF
         var total = await rows.CountAsync(cancellationToken);
         var page = await rows.Skip((request.CurrentPage - 1) * request.CurrentPageSize).Take(request.CurrentPageSize).ToListAsync(cancellationToken);
         var ids = page.ConvertAll(static r => r.Id);
-        var visible = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(d => ids.Contains(d.Id)), cancellationToken);
+        var visible = await visibility.FindAmongAsync(ids, cancellationToken);
         var titles = await visible.Select(static d => new { d.Id, d.Title }).ToDictionaryAsync(static d => d.Id, static d => d.Title, cancellationToken);
         var items = page.ConvertAll(r => new IntegrityItemDto(
             r.Id,

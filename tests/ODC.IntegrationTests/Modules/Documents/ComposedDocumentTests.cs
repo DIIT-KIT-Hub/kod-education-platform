@@ -37,12 +37,17 @@ public sealed class ComposedDocumentTests(OdcApplication app)
             ]);
         var id = (await ApiClient.ReadAsync<CreatedIdDto>(saved)).Id;
 
-        using var early = await engineer.PutAsync($"/api/v1/documents/{id}/status", new DocumentStatusRequestDto(DocumentStatus.InSigning));
+        // The sending names the revision the card tells; the file made meanwhile is a newer one.
+        var draft = await engineer.GetAsync<DocumentDetailsDto>($"/api/v1/documents/{id}");
+        using var early = await engineer.PutAsync($"/api/v1/documents/{id}/status", new DocumentStatusRequestDto(DocumentStatus.InSigning, draft.Revision));
         Assert.Equal(HttpStatusCode.BadRequest, early.StatusCode);
 
         var file = await engineer.PostAsync<DocumentFileInfoDto>($"/api/v1/documents/{id}/composition", new { });
         Assert.True(file.IsPdf);
-        await ApiClient.ExpectAsync(await engineer.PutAsync($"/api/v1/documents/{id}/status", new DocumentStatusRequestDto(DocumentStatus.InSigning)), HttpStatusCode.NoContent);
+        await ApiClient.ExpectAsync(await engineer.PutAsync($"/api/v1/documents/{id}/status", new DocumentStatusRequestDto(DocumentStatus.InSigning)), HttpStatusCode.BadRequest);
+        await ApiClient.ExpectAsync(await engineer.PutAsync($"/api/v1/documents/{id}/status", new DocumentStatusRequestDto(DocumentStatus.InSigning, draft.Revision)), HttpStatusCode.Conflict);
+        draft = await engineer.GetAsync<DocumentDetailsDto>($"/api/v1/documents/{id}");
+        await ApiClient.ExpectAsync(await engineer.PutAsync($"/api/v1/documents/{id}/status", new DocumentStatusRequestDto(DocumentStatus.InSigning, draft.Revision)), HttpStatusCode.NoContent);
 
         Assert.Equal(file.Sha256, (await director.GetAsync<DocumentDetailsDto>($"/api/v1/documents/{id}")).File.Sha256);
     }

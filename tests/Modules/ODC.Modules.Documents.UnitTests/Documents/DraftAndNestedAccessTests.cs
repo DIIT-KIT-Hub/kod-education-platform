@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
@@ -185,7 +184,7 @@ public sealed class DraftAndNestedAccessTests(PostgresDatabase database) : Docum
     /// <param name="status">The status.</param>
     /// <returns>A task.</returns>
     private async Task SetStatusAsync(Guid id, DocumentStatus status)
-        => Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, status))).IsSuccess);
+        => Assert.True((await World.As(World.AuthorA).SendAsync(await SendingAsync(id) with { Status = status })).IsSuccess);
 
     /// <summary>
     /// Saves a document as its author with another route.

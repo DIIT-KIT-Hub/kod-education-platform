@@ -40,6 +40,7 @@
   "Номер за цим шаблоном буде довшим за {0} символів. Скоротіть шаблон.": "Numbers made from this template would be longer than {0} characters. Shorten the template.",
   "Інший вид документа вже має такий шаблон номера, тому номери збігалися б. Додайте до шаблону позначку {0} або власний префікс.": "Another document type already has this number template, so their numbers would coincide. Add the placeholder {0} or a prefix of its own to the template.",
   "Вид документа не знайдено.": "Document type not found.",
+  "Цей вид зазначено в базових маршрутах організації (кількість: {0}), тому його не можна видалити. Змініть ці маршрути або зробіть вид неактивним.": "Base routes of the organization name this type (number: {0}), so it cannot be deleted. Change those routes or make the type inactive.",
   "Цей вид мають документи організації, тому його не можна видалити. Зробіть його неактивним, щоб автори його не обирали.": "The organization has documents of this type, so it cannot be deleted. Make it inactive so that authors cannot choose it.",
   "Оберіть вид документа зі списку.": "Choose a document type from the list.",
   "В організації вже {0} видів документів. Видаліть непотрібні, щоб додати новий.": "The organization already has {0} document types. Delete the ones you do not need to add a new one.",

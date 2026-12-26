@@ -46,6 +46,7 @@ export function makeAuthContext(
         user,
         organization: user ? organization : null,
         organizations: user ? [organization] : [],
+        duties: [],
     };
 }
 

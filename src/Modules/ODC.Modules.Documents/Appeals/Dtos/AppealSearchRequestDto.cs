@@ -12,6 +12,7 @@ namespace ODC.Modules.Documents.Appeals.Dtos;
 /// <param name="TopicId">Only with this topic.</param>
 /// <param name="UnitId">Only those this unit, or one under it, answers.</param>
 /// <param name="ExecutorId">Only those this person carries out.</param>
+/// <param name="IsMine">Only those the user carries out, themselves or today for an absent colleague.</param>
 /// <param name="RegisteredFrom">Only registered on this Kyiv day or later.</param>
 /// <param name="RegisteredTo">Only registered on this Kyiv day or earlier.</param>
 /// <param name="Search">A part of the index, of the subject or, for a manager, of the applicant's name.</param>
@@ -24,6 +25,7 @@ public sealed record AppealSearchRequestDto(
     Guid? TopicId = null,
     Guid? UnitId = null,
     Guid? ExecutorId = null,
+    bool? IsMine = null,
     DateOnly? RegisteredFrom = null,
     DateOnly? RegisteredTo = null,
     [Display(Name = "Пошук")][MaxLength(200)] string? Search = null,

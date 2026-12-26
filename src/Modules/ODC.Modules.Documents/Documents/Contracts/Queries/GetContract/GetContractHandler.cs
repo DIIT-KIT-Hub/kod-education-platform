@@ -172,7 +172,7 @@ internal sealed class GetContractHandler(
         }
 
         var bases = changes.Select(static c => c.BasisId).OfType<Guid>().Distinct().ToList();
-        var visible = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(d => bases.Contains(d.Id)), cancellationToken);
+        var visible = await visibility.FindAmongAsync(bases, cancellationToken);
         var agreements = await visible.Select(static d => new ContractSupplementDto(d.Id, d.RegistrationNumber, d.Title)).ToDictionaryAsync(static d => d.Id, cancellationToken);
 
         return

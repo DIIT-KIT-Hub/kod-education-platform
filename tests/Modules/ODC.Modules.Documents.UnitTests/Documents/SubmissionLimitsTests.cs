@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Options;
-using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Options;
@@ -32,7 +31,7 @@ public sealed class SubmissionLimitsTests(PostgresDatabase database) : DocumentT
         var created = await author.SendAsync(Create([World.SignerS], submit: true));
         Assert.Equal((ErrorType.TooManyRequests, "too_many_requests"), (created.Failure(), created.Error?.Code));
         Assert.InRange(created.Error!.RetryAfter!.Value, TimeSpan.FromTicks(1), TimeSpan.FromHours(1));
-        Assert.Equal(ErrorType.TooManyRequests, (await author.SendAsync(new ChangeDocumentStatusCommand(draft, DocumentStatus.InSigning))).Failure());
+        Assert.Equal(ErrorType.TooManyRequests, (await author.SendAsync(await SendingAsync(draft))).Failure());
         var update = new UpdateDocumentCommand(draft, await RevisionAsync(draft), "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerS.Id), Cades, true, null);
         Assert.Equal(ErrorType.TooManyRequests, (await author.SendAsync(update)).Failure());
 
@@ -56,7 +55,7 @@ public sealed class SubmissionLimitsTests(PostgresDatabase database) : DocumentT
         Assert.Equal(ErrorType.TooManyRequests, (await author.SendAsync(Create([World.SignerA2], submit: true))).Failure());
         Assert.Equal(ErrorType.TooManyRequests, (await author.SendAsync(Create([World.SignerS, World.SignerA2], submit: true))).Failure());
         var draft = await CreateAsync(submit: false, signers: [World.SignerA2]);
-        Assert.Equal(ErrorType.TooManyRequests, (await author.SendAsync(new ChangeDocumentStatusCommand(draft, DocumentStatus.InSigning))).Failure());
+        Assert.Equal(ErrorType.TooManyRequests, (await author.SendAsync(await SendingAsync(draft))).Failure());
 
         Assert.True((await author.SendAsync(Create([World.SignerA], submit: true))).IsSuccess);
         Assert.True((await World.As(World.SignerA).SendAsync(Create([World.SignerA2], submit: true))).IsSuccess);

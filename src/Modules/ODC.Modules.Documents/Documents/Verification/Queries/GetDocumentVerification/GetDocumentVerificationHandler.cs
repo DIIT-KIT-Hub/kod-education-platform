@@ -181,7 +181,7 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
             return [];
         }
 
-        var visible = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(d => d.PackageId == main.Id), cancellationToken);
+        var visible = await visibility.FindAnnexesAsync(main.Id, cancellationToken);
         var withheld = await visibility.GetWithheldAsync(cancellationToken);
         var rows = await visible
             .OrderBy(static d => d.PackageOrder)

@@ -57,7 +57,7 @@ internal sealed partial class DocumentIndexer(
     /// Works through one batch.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>How many files were read; <see langword="null"/> when another server works on this organization.</returns>
+    /// <returns>How many files were dealt with; <see langword="null"/> when another server works on this organization.</returns>
     public async Task<int?> RunAsync(CancellationToken cancellationToken)
     {
         await db.Database.OpenConnectionAsync(cancellationToken);
@@ -75,8 +75,11 @@ internal sealed partial class DocumentIndexer(
                 foreach (var file in pending)
                 {
                     var started = time.GetTimestamp();
-                    var text = await extraction.ExtractAsync(file.FileName, ct => storage.OpenReadAsync(file.StorageKey, ct), cancellationToken);
-                    await SaveAsync(file, text, cancellationToken);
+                    var text = await extraction.ExtractAsync(file.FileName, ct => OpenAsync(file, ct), cancellationToken);
+                    if (text.FailureCode != TextFailureCodes.Gone)
+                    {
+                        await SaveAsync(file, text, cancellationToken);
+                    }
 
                     // As long a rest as the work took: a mass import is indexed at half the pace instead of slowing everybody.
                     var pause = TimeSpan.FromTicks(Math.Min(time.GetElapsedTime(started).Ticks, options.Value.LongestPause.Ticks));
@@ -106,6 +109,40 @@ internal sealed partial class DocumentIndexer(
     /// <param name="documentId">The document.</param>
     [LoggerMessage(Level = LogLevel.Debug, Message = "The text of document {DocumentId} is too long for the index; a shorter part is kept")]
     private static partial void LogShortened(ILogger logger, Guid documentId);
+
+    /// <summary>
+    /// Logs a file that went away before its turn came.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="documentId">The document.</param>
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Document {DocumentId} was deleted or given another file before the former one was read")]
+    private static partial void LogGone(ILogger logger, Guid documentId);
+
+    /// <summary>
+    /// Opens a file. One that is gone because its document was deleted or has another file by now is passed over: nothing is
+    /// kept of it, and the next round finds the file the document has.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Its content, open for reading.</returns>
+    /// <exception cref="TextExtractionException">When the document names the file no more.</exception>
+    private async Task<Stream> OpenAsync(PendingText file, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await storage.OpenReadAsync(file.StorageKey, cancellationToken);
+        }
+        catch (FileNotFoundException exception)
+        {
+            if (await SearchedFiles.IsNamedAsync(db, file.DocumentId, file.StorageKey, cancellationToken))
+            {
+                throw;
+            }
+
+            LogGone(logger, file.DocumentId);
+            throw new TextExtractionException("The document names the file no more.", exception) { Code = TextFailureCodes.Gone };
+        }
+    }
 
     /// <summary>
     /// Deletes the texts of files that are neither the file of their document nor the one last sent.
@@ -169,7 +206,8 @@ internal sealed partial class DocumentIndexer(
     }
 
     /// <summary>
-    /// Keeps what was read. A document deleted meanwhile is passed over.
+    /// Keeps what was read. A document deleted or given another file meanwhile is passed over: the statement writes the row
+    /// only for a file the document still names, and holds the document against a deletion until the row is there.
     /// </summary>
     /// <param name="file">The file.</param>
     /// <param name="extracted">What was read.</param>
@@ -182,10 +220,6 @@ internal sealed partial class DocumentIndexer(
             try
             {
                 _ = await (extracted.FailureCode == TextFailureCodes.Storage ? PutOffAsync(file, cancellationToken) : WriteAsync(file, extracted, cancellationToken));
-                return;
-            }
-            catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ForeignKeyViolation)
-            {
                 return;
             }
             catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ProgramLimitExceeded && extracted.Text is { Length: > 1 })
@@ -206,7 +240,7 @@ internal sealed partial class DocumentIndexer(
     /// <param name="file">The file.</param>
     /// <param name="extracted">What was read.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The number of rows.</returns>
+    /// <returns>The number of rows; none when the document names the file no more.</returns>
     private Task<int> WriteAsync(PendingText file, ExtractedText extracted, CancellationToken cancellationToken)
     {
         var state = extracted.State.ToString();
@@ -217,7 +251,11 @@ internal sealed partial class DocumentIndexer(
         return db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO document_texts AS kept (document_id, file_sha256, state, failure_code, text, is_truncated, extracted_at, extractor_version, attempts, next_attempt_at, source, recognize_at, recognition_attempts)
-            VALUES ({file.DocumentId}, {file.Sha256}, {state}, {extracted.FailureCode}, {extracted.Text}, {extracted.IsTruncated}, {now}, {DocumentText.CurrentVersion}, 0, NULL, {source}, {recognizeAt}, 0)
+            SELECT d.id, {file.Sha256}, {state}, {extracted.FailureCode}::text, {extracted.Text}::text, {extracted.IsTruncated}, {now}, {DocumentText.CurrentVersion}, 0, NULL, {source}, {recognizeAt}::timestamptz, 0
+            FROM documents AS d
+            WHERE d.id = {file.DocumentId}
+                AND (d.file_sha256 = {file.Sha256} OR EXISTS (SELECT 1 FROM document_sent_versions AS v WHERE v.document_id = d.id AND v.file_sha256 = {file.Sha256}))
+            FOR KEY SHARE OF d
             ON CONFLICT (document_id, file_sha256) DO UPDATE
             SET state = CASE WHEN kept.source = {recognized} AND EXCLUDED.recognize_at IS NOT NULL THEN kept.state ELSE EXCLUDED.state END,
                 failure_code = CASE WHEN kept.source = {recognized} AND EXCLUDED.recognize_at IS NOT NULL THEN kept.failure_code ELSE EXCLUDED.failure_code END,
@@ -235,7 +273,7 @@ internal sealed partial class DocumentIndexer(
     /// </summary>
     /// <param name="file">The file.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The number of rows.</returns>
+    /// <returns>The number of rows; none when the document names the file no more.</returns>
     private Task<int> PutOffAsync(PendingText file, CancellationToken cancellationToken)
     {
         var state = nameof(DocumentTextState.Failed);
@@ -245,7 +283,11 @@ internal sealed partial class DocumentIndexer(
         return db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO document_texts (document_id, file_sha256, state, failure_code, text, is_truncated, extracted_at, extractor_version, attempts, next_attempt_at)
-            VALUES ({file.DocumentId}, {file.Sha256}, {state}, {TextFailureCodes.Storage}, NULL, FALSE, {now}, {DocumentText.CurrentVersion}, {attempts}, {next})
+            SELECT d.id, {file.Sha256}, {state}, {TextFailureCodes.Storage}, NULL, FALSE, {now}, {DocumentText.CurrentVersion}, {attempts}, {next}::timestamptz
+            FROM documents AS d
+            WHERE d.id = {file.DocumentId}
+                AND (d.file_sha256 = {file.Sha256} OR EXISTS (SELECT 1 FROM document_sent_versions AS v WHERE v.document_id = d.id AND v.file_sha256 = {file.Sha256}))
+            FOR KEY SHARE OF d
             ON CONFLICT (document_id, file_sha256) DO UPDATE
             SET extractor_version = EXCLUDED.extractor_version, attempts = EXCLUDED.attempts, next_attempt_at = EXCLUDED.next_attempt_at
             """,

@@ -192,7 +192,8 @@ internal sealed class GetDocumentHandler(
             await annulment.FindOriginalAsync(document, cancellationToken),
             await DescribeSkippedAsync(conditional, cancellationToken),
             actions.CanEdit ? document.Revision : null,
-            actions.CanAnnul ? AnnulmentCard.DescribeParties(document, positions) : []);
+            actions.CanAnnul ? AnnulmentCard.DescribeParties(document, positions) : [],
+            actions.CanEdit ? AnnexRevisionDto.Of(package) : []);
     }
 
     /// <summary>

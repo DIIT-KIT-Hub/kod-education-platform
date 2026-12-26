@@ -1,4 +1,3 @@
-using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Commands.DeclineApproval;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
@@ -9,7 +8,9 @@ using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Commands.CreateDocumentType;
+using ODC.Modules.Documents.DocumentTypes.Commands.DeleteDocumentType;
 using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Modules.Documents.SavedRoutes.Commands.CreateSavedRoute;
 using ODC.Modules.Documents.SavedRoutes.Commands.UpdateSavedRoute;
 using ODC.Modules.Documents.SavedRoutes.Queries.ListSavedRoutes;
@@ -175,6 +176,24 @@ public sealed class ConditionalStageTests(PostgresDatabase database) : DocumentC
     }
 
     [Fact]
+    public async Task A_type_a_base_route_names_is_not_deleted_until_the_route_lets_it_go()
+    {
+        var type = await TypeAsync();
+        var written = await SaveRouteAsync(type);
+        await RefusedDeletionAsync(type);
+
+        // Written for any document now, but one stage asks for the type itself.
+        var asks = new StageCondition(StageConditions.TypeField, StageConditionOperator.In, [BuiltInDocumentTypes.Order.ToString(), type.ToString()], string.Empty, []);
+        Assert.True((await Member(World.RegistrarA).SendAsync(new UpdateSavedRouteCommand(written, "Рахунки", true, Cades, [Route()[0] with { Conditions = [asks] }, Route()[1]]))).IsSuccess);
+        await RefusedDeletionAsync(type);
+
+        // Taken back to a personal route it names no type.
+        Assert.True((await Member(World.RegistrarA).SendAsync(new UpdateSavedRouteCommand(written, "Рахунки", false, Cades, [Route()[1]], type))).IsSuccess);
+        Assert.True((await Member(World.RegistrarA).SendAsync(new DeleteDocumentTypeCommand(type))).IsSuccess);
+        Assert.Equal(ErrorType.Validation, (await SaveAsync(type, isShared: true, Large)).Failure());
+    }
+
+    [Fact]
     public async Task A_contract_whose_amount_is_not_known_yet_goes_along_the_whole_route()
     {
         var condition = new StageCondition(StageConditions.AmountField, StageConditionOperator.GreaterThan, ["100000"], string.Empty, []);
@@ -212,6 +231,19 @@ public sealed class ConditionalStageTests(PostgresDatabase database) : DocumentC
             new("note", "Примітка", DocumentFieldKind.Text, false, 50, []),
         ];
         return (await Member(World.RegistrarA).SendAsync(new CreateDocumentTypeCommand("bill", "Рахунок", new(null, 200, true, null, false, null, fields)))).Ok();
+    }
+
+    /// <summary>
+    /// Tries to delete a type one base route names.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>A task.</returns>
+    private async Task RefusedDeletionAsync(Guid type)
+    {
+        var refused = await Member(World.RegistrarA).SendAsync(new DeleteDocumentTypeCommand(type));
+        Assert.Equal(DocumentTypeService.InRouteErrorCode, refused.Error?.Code);
+        Assert.Contains("(кількість: 1)", refused.Error?.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Рахунки", refused.Error?.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -257,7 +289,7 @@ public sealed class ConditionalStageTests(PostgresDatabase database) : DocumentC
     /// </summary>
     /// <param name="id">The document.</param>
     /// <returns>The answer.</returns>
-    private Task<Result> SendAsync(Guid id) => Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning));
+    private async Task<Result> SendAsync(Guid id) => await Member(World.AuthorA).SendAsync(await SendingAsync(id));
 
     /// <summary>
     /// Reads the card as the author.

@@ -17,10 +17,10 @@ namespace ODC.ArchitectureTests.Layers;
 public sealed class DataPlacementTests
 {
     /// <summary>
-    /// The entities placed in both databases: the audit trail with its chain, the outbox, and the space uploads reserve (each
-    /// database reserves for the files its own rows name).
+    /// The entities placed in both databases: the audit trail with its chain, the outbox, the space uploads reserve (each
+    /// database reserves for the files its own rows name) and how far the sweeps of those files have come.
     /// </summary>
-    private static readonly HashSet<Type> InBoth = [typeof(AuditEntry), typeof(AuditLink), typeof(AuditCheckpoint), typeof(QuarantinedAuditLink), typeof(OutboxMessage), typeof(InboxMessage), typeof(StorageReservation)];
+    private static readonly HashSet<Type> InBoth = [typeof(AuditEntry), typeof(AuditLink), typeof(AuditCheckpoint), typeof(QuarantinedAuditLink), typeof(OutboxMessage), typeof(InboxMessage), typeof(StorageReservation), typeof(StorageSweepCursor)];
 
     [Fact]
     public void Every_entity_configuration_is_placed_in_a_database()

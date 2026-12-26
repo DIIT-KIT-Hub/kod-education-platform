@@ -359,8 +359,7 @@ internal sealed class SignedDocumentImporter(
         var title = string.IsNullOrWhiteSpace(details.Title) ? TitleOf(stored[0].FileName) : details.Title;
         var main = new Document(number, title, null, details.Type.Id, details.AuthorId, details.UnitId, stored[0]);
 
-        // The own fields of the type stay empty, the required ones too: nobody fills in a form for years of old papers.
-        main.FillIn([], details.Tags);
+        main.FillIn(details.Fields, details.Tags);
         main.SetCounterparties(details.Counterparties);
         List<Document> documents = [main];
         for (var order = 1; order < stored.Count; order++)

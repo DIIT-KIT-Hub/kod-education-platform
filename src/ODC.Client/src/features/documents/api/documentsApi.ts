@@ -4,6 +4,7 @@ import { dashboardQuery } from "@/shared/api/dashboard";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
 import type {
+    AnnexRevisionDto,
     DocumentFieldInputDto,
     DocumentOrigin,
     DocumentScope,
@@ -306,6 +307,9 @@ function documentFields(form: DocumentForm) {
     };
 }
 
+/** The revision of a document or an annex nobody has changed since it was created (matches Document.Revision). */
+export const firstRevision = 1;
+
 /**
  * The changes of documents.
  */
@@ -315,18 +319,29 @@ export const documentsApi = {
         const created = await unwrap(api.POST("/api/v1/documents", { body, bodySerializer: toFormData }));
         return created.id;
     },
-    /** Changes a document from the revision the form was opened with: the server refuses an earlier one than it has now. */
-    update: (id: string, revision: number, form: DocumentForm) =>
+    /**
+     * Changes a document from the revision the form was opened with: the server refuses an earlier one than it has now. One that is
+     * sent at once goes with its annexes, so it names those the form shows too.
+     */
+    update: (id: string, revision: number, form: DocumentForm, annexes: readonly AnnexRevisionDto[] = []) =>
         unwrap(
             api.PUT("/api/v1/documents/{id}", {
                 params: { path: { id } },
-                body: { revision, ...documentFields(form), file: form.file ?? undefined },
+                body: { revision, annexRevisions: [...annexes], ...documentFields(form), file: form.file ?? undefined },
                 bodySerializer: toFormData,
             }),
         ),
     /** Makes the file of a draft from its template or text as they are saved. */
     compose: (id: string) => unwrap(api.POST("/api/v1/documents/{id}/composition", { params: { path: { id } } })),
-    setStatus: (id: string, status: "InSigning" | "Draft" | "Archived") =>
+    /** Sends a saved document along its route as the person was shown it: the server refuses when it or an annex has changed since. */
+    submit: (id: string, revision: number | null, annexes: readonly AnnexRevisionDto[]) =>
+        unwrap(
+            api.PUT("/api/v1/documents/{id}/status", {
+                params: { path: { id } },
+                body: { status: "InSigning", revision, annexRevisions: [...annexes] },
+            }),
+        ),
+    setStatus: (id: string, status: "Draft" | "Archived") =>
         unwrap(api.PUT("/api/v1/documents/{id}/status", { params: { path: { id } }, body: { status } })),
     restore: (id: string) => unwrap(api.POST("/api/v1/documents/{id}/restore", { params: { path: { id } } })),
     remove: (id: string) => unwrap(api.DELETE("/api/v1/documents/{id}", { params: { path: { id } } })),

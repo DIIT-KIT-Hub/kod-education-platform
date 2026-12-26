@@ -232,11 +232,11 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
 
   | Where | Checks |
   | --- | --- |
-  | every process | `databases`, `backups`, `log`; with their settings `live-backplane` (`BackplaneHealthCheck`), `broker` (`BrokerHealthCheck`: not connected, or a pointer refused within the last minute), `processing` (`ProcessingHealthCheck`) |
+  | every process | `databases`, `backups`, `log`, `documents-evidence` (asks the organizations' databases once a minute where no round of the process counted: `OrganizationAlertsHealthCheck`); with their settings `live-backplane` (`BackplaneHealthCheck`), `broker` (`BrokerHealthCheck`: not connected, or a pointer refused within the last minute), `processing` (`ProcessingHealthCheck`) |
   | where the cabinet is served | `storage`, `antivirus` (`AntivirusHealthCheck`), `signing` |
   | where the tokens are issued | `jwt-key` |
   | a web process beside an authentication server | `auth-server` (`AuthServerHealthCheck`) |
-  | where the background work runs | `storage`, `documents-integrity`, `documents-evidence` |
+  | where the background work runs | `storage`, `documents-integrity` |
 
   They degrade the readiness while the cabinet goes on working; only a master database that does not answer makes it
   Unhealthy (503). A check that cannot ask answers Degraded, it does not throw: an exception is logged as an error at

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
     answerQuestion,
     inTurn,
+    makeAnnex,
     makeField,
     makeRoute,
     makeRouteMember,
@@ -1011,7 +1012,8 @@ describe("saved routes in the editor", () => {
 
         it("creates a draft, adds the annexes and only then sends the document", async () => {
             const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
-            const added = mockApi("post", "/api/v1/documents/{id}/annexes", { id: "a-1" });
+            let count = 0;
+            const added = mockApi("post", "/api/v1/documents/{id}/annexes", () => Response.json({ id: `a-${(count += 1)}` }));
             const sent = mockApi("put", "/api/v1/documents/{id}/status", 204);
             await sendWithAnnexes();
 
@@ -1019,7 +1021,28 @@ describe("saved routes in the editor", () => {
             expect(await navigatedTo()).toBe("/documents/doc-9");
             expect((created[0]?.body as FormData).get("submit")).toBe("false");
             expect(added.map(({ body }) => (body as FormData).get("title"))).toEqual(["Кошторис", "Графік"]);
-            expect(sent[0]?.body).toEqual({ status: "InSigning" });
+            expect(sent[0]?.body).toEqual({
+                status: "InSigning",
+                revision: 1,
+                annexRevisions: [
+                    { id: "a-1", revision: 1 },
+                    { id: "a-2", revision: 1 },
+                ],
+            });
+        });
+
+        it("names the annexes the form shows only when the change sends the document", async () => {
+            mockApi("get", "/api/v1/documents/{id}/annexes", [makeAnnex("a", { status: "Rejected", revision: 5 })]);
+            const updated = mockApi("put", "/api/v1/documents/{id}", 204);
+            const { user } = renderExisting(rejected);
+
+            await screen.findByText("Наказ a");
+            await user.click(screen.getByRole("button", { name: "Зберегти й надіслати на підпис" }));
+
+            await waitFor(() => expect(updated).toHaveLength(1));
+            const form = updated[0]?.body as FormData;
+            expect([form.get("submit"), form.get("revision")]).toEqual(["true", "3"]);
+            expect([form.get("annexRevisions[0].id"), form.get("annexRevisions[0].revision")]).toEqual(["a", "5"]);
         });
 
         it("keeps the draft and opens it when an annex is refused", async () => {

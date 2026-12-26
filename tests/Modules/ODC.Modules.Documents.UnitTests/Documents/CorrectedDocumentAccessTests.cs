@@ -1,4 +1,3 @@
-using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
@@ -333,5 +332,5 @@ public sealed class CorrectedDocumentAccessTests(PostgresDatabase database) : Do
     /// <param name="status">The state.</param>
     /// <returns>A task.</returns>
     private async Task SetStatusAsync(Guid id, DocumentStatus status)
-        => Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, status))).IsSuccess);
+        => Assert.True((await World.As(World.AuthorA).SendAsync(await SendingAsync(id) with { Status = status })).IsSuccess);
 }

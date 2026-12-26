@@ -9,8 +9,10 @@ using ODC.Modules.Identity.Auth.Sso.Dtos;
 using ODC.Modules.Identity.Auth.Sso.Queries.ListSignInProviders;
 using ODC.Modules.Identity.Auth.Sso.Queries.ListSsoProviders;
 using ODC.Modules.Identity.Profile.Queries.ListSignInLinks;
+using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Shared.Domain.Access;
+using ODC.SharedKernel.Paging;
 
 namespace ODC.IntegrationTests.Modules.Identity;
 
@@ -53,6 +55,10 @@ public sealed class DirectorySignInTests(OdcApplication app)
         using var person = await app.Accounts.SignInAsync(email, Password);
         Assert.Equal(email, person.Context?.User?.Email);
         Assert.True(Assert.Single(await person.GetAsync<List<SignInLinkDto>>("/api/v1/profile/sign-in-links")).IsDirectory);
+
+        var trail = await admin.GetAsync<PagedResult<AuditEntryDto>>("/api/v1/audit-entries?trail=platform&Action=auth.&PageSize=100");
+        var signedIn = Assert.Single(trail.Items, e => e.Action == "auth.sign-in" && e.UserId == person.Context?.User?.Id);
+        Assert.Matches("^Вхід через «.+» \\(каталог LDAP\\) \\+ новий автентифікатор$", signedIn.Details);
 
         using var change = await person.PostAsync("/api/v1/auth/password", new ChangePasswordRequestDto(Password, "Another-Strong-Pass-77"));
         Assert.Equal("directory_password", await ApiClient.ProblemCodeAsync(change));

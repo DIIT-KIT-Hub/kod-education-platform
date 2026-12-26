@@ -152,15 +152,20 @@ internal sealed partial class LocalFileStorage : IFileStorage
         => _stores.Current.DeleteAsync(Resolve(storageKey).Name, cancellationToken);
 
     /// <inheritdoc />
-    public IAsyncEnumerable<string> ListWrittenBeforeAsync(string category, DateTimeOffset before, CancellationToken cancellationToken)
+    public IAsyncEnumerable<ListedFile> ListAsync(string category, string? after, CancellationToken cancellationToken)
     {
         if (!CategoryPattern().IsMatch(category))
         {
             throw new ArgumentException("Invalid storage category.", nameof(category));
         }
 
+        if (after is not null && !KeyPattern().IsMatch(after))
+        {
+            throw new ArgumentException("Invalid storage key.", nameof(after));
+        }
+
         var owner = BlobNames.PrefixOf(PlatformCategories.Contains(category) ? null : _organization.Require().Id);
-        return ListAsync(_stores.Current, owner, category, before, cancellationToken);
+        return ListAsync(_stores.Current, owner, category, after, cancellationToken);
     }
 
     /// <summary>
@@ -184,17 +189,17 @@ internal sealed partial class LocalFileStorage : IFileStorage
     /// <param name="store">Where the files are.</param>
     /// <param name="owner">What the names of the owner's files begin with.</param>
     /// <param name="category">The category.</param>
-    /// <param name="before">Only files last written before this time.</param>
+    /// <param name="after">Only files after this key.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The storage keys.</returns>
-    private static async IAsyncEnumerable<string> ListAsync(IBlobStore store, string owner, string category, DateTimeOffset before, [EnumeratorCancellation] CancellationToken cancellationToken)
+    /// <returns>The files.</returns>
+    private static async IAsyncEnumerable<ListedFile> ListAsync(IBlobStore store, string owner, string category, string? after, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        await foreach (var file in store.ListAsync($"{owner}{category}/", cancellationToken))
+        await foreach (var file in store.ListInOrderAsync($"{owner}{category}/", after is null ? null : owner + after, cancellationToken))
         {
             var key = file.Name[owner.Length..];
-            if (file.ModifiedAt < before && KeyPattern().IsMatch(key))
+            if (KeyPattern().IsMatch(key))
             {
-                yield return key;
+                yield return new ListedFile(key, file.ModifiedAt);
             }
         }
     }

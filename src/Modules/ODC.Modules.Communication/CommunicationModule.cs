@@ -71,6 +71,8 @@ public sealed class CommunicationModule : IModule
         services.AddScoped<DiscussionAccess>();
         services.AddScoped<DiscussionReader>();
         services.AddScoped<IPlatformFileReferences, TicketFileReferences>();
+        services.AddSingleton<IStoredFileReferences, ChatFileReferences>();
+        services.AddSingleton<IStoredFileReferences, TicketStoredFiles>();
         services.AddScoped<IParticipationEvidence, ChatParticipation>();
         services.AddScoped<IModuleSeed, NewsSeed>();
         services.AddScoped<ChatService>();

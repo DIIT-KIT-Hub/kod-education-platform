@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.SignIn;
@@ -26,7 +27,7 @@ namespace ODC.Modules.Identity.Auth.Services;
 /// the second factor against the account's lockout (<see cref="CheckAsync"/>), its completion, the stable error codes the
 /// client relies on and the record of a completed sign-in.
 /// </summary>
-/// <param name="db">The master database (the passkey signing in).</param>
+/// <param name="db">The master database (the passkey signing in, the provider a sign-in began at).</param>
 /// <param name="signInManager">The sign-in manager.</param>
 /// <param name="userManager">The user manager.</param>
 /// <param name="userStore">The user store (saves an enrolled authenticator key).</param>
@@ -174,7 +175,9 @@ internal sealed class SignInFlow(
         {
             case TwoFactorHold.Held:
                 TwoFactorRedemptions.Require(context);
-                return new PendingSecondFactor(user, token, stamp);
+
+                // Identity keeps in the token which external login the first step was; the cabinet's own password leaves none.
+                return new PendingSecondFactor(user, token, stamp, pending.Principal!.FindFirstValue(ClaimTypes.AuthenticationMethod));
             case TwoFactorHold.Busy:
                 return Busy();
             default:
@@ -290,9 +293,9 @@ internal sealed class SignInFlow(
     /// </summary>
     /// <param name="pending">The held sign-in.</param>
     /// <param name="rememberMe">Whether the session outlives the browser.</param>
-    /// <param name="method">How the user signed in (audit details).</param>
+    /// <param name="factor">What the second factor was (audit details).</param>
     /// <returns>The result.</returns>
-    public async Task<Result> CompleteAsync(PendingSecondFactor pending, bool rememberMe, string method)
+    public async Task<Result> CompleteAsync(PendingSecondFactor pending, bool rememberMe, string factor)
     {
         ArgumentNullException.ThrowIfNull(pending);
         if (!await StandsAsync(pending) || !await EndPendingAsync() || !await IssueAsync(pending, rememberMe))
@@ -300,7 +303,7 @@ internal sealed class SignInFlow(
             return NoPendingSignIn();
         }
 
-        await RecordSignInAsync(pending.User, method);
+        await RecordSignInAsync(pending, factor);
         return Result.Success();
     }
 
@@ -466,6 +469,19 @@ internal sealed class SignInFlow(
         => NewAuthenticator.SetAsync(userStore, user, key, step, cancellationToken);
 
     /// <summary>
+    /// Records a completed sign-in of two steps (<see cref="RecordSignInAsync(User, string)"/>), naming the provider or the
+    /// directory it began at: whoever reads the trail tells a password of the cabinet from one it never saw.
+    /// </summary>
+    /// <param name="pending">The sign-in, its session issued.</param>
+    /// <param name="factor">What the second factor was (audit details).</param>
+    /// <returns>A task that completes when recorded.</returns>
+    public async Task RecordSignInAsync(PendingSecondFactor pending, string factor)
+    {
+        ArgumentNullException.ThrowIfNull(pending);
+        await RecordSignInAsync(pending.User, $"{await DescribeFirstStepAsync(pending.Provider)} + {factor}");
+    }
+
+    /// <summary>
     /// Records a completed sign-in: the moment, the wrong second-factor codes forgotten (review I1: they would otherwise
     /// add up across sign-ins into a lockout) and this browser remembered as a known device of the account (review L2). A
     /// parallel attempt of a second factor (another pending sign-in of the account, a guesser who knows the password)
@@ -500,6 +516,30 @@ internal sealed class SignInFlow(
             CancellationToken.None);
         devices.Remember(user.Id);
         await audit.WriteAsync(AuditActions.SignIn, user.Id, user.FullName, method, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Describes for the audit trail what the sign-in began with.
+    /// </summary>
+    /// <param name="loginProvider">The provider's name in the links of the accounts, or <see langword="null"/>.</param>
+    /// <returns>The cabinet's password, or the provider and its kind; one deleted meanwhile by its identifier.</returns>
+    private async Task<string> DescribeFirstStepAsync(string? loginProvider)
+    {
+        if (loginProvider is null)
+        {
+            return "Пароль";
+        }
+
+        // Not the request's token: the session is issued.
+        var provider = Guid.TryParse(loginProvider, out var id)
+            ? await db.Set<IdentityProvider>().AsNoTracking().Where(p => p.Id == id).Select(static p => new { p.Name, p.Kind }).FirstOrDefaultAsync(CancellationToken.None)
+            : null;
+        if (provider is null)
+        {
+            return $"Вхід через видаленого провайдера {loginProvider}";
+        }
+
+        return $"Вхід через «{provider.Name}» ({(provider.Kind == IdentityProviderKind.Directory ? "каталог LDAP" : "OpenID Connect")})";
     }
 
     /// <summary>

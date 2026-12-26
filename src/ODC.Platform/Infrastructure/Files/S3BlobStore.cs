@@ -221,26 +221,30 @@ internal sealed class S3BlobStore : IBlobStore, IDisposable
             cancellationToken);
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<BlobInfo> ListAsync(string prefix, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public IAsyncEnumerable<BlobInfo> ListAsync(string prefix, CancellationToken cancellationToken)
+        => ListPagesAsync(prefix, null, cancellationToken);
+
+    /// <inheritdoc />
+    public async IAsyncEnumerable<BlobInfo> ListInOrderAsync(string prefix, string? after, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        string? next = null;
-        do
+        // The protocol promises the order of the names in UTF-8, which for the cabinet's names is the ordinal one.
+        var last = after;
+        await foreach (var item in ListPagesAsync(prefix, after, cancellationToken))
         {
-            var request = new ListObjectsV2Request { BucketName = _bucket, Prefix = _prefix + prefix, ContinuationToken = next };
-            var page = await RunAsync("list the files", token => _client.ListObjectsV2Async(request, token), cancellationToken);
-            foreach (var item in page.S3Objects ?? [])
+            // A storage that does not know where to begin lists from the start: what was seen before is passed over.
+            if (after is not null && string.CompareOrdinal(item.Name, after) <= 0)
             {
-                yield return new BlobInfo(item.Key[_prefix.Length..], item.Size ?? 0, MomentOf(item.LastModified));
+                continue;
             }
 
-            next = page.IsTruncated == true ? page.NextContinuationToken : null;
-            if (page.IsTruncated == true && string.IsNullOrEmpty(next))
+            if (last is not null && string.CompareOrdinal(item.Name, last) <= 0)
             {
-                // A list cut short must not pass for a whole one: a backup or a restore would lose the rest.
-                throw new StorageUnavailableException("The object storage did not list every file.");
+                throw new StorageUnavailableException("The object storage does not list the files in the order of their names.");
             }
+
+            last = item.Name;
+            yield return item;
         }
-        while (next is not null);
     }
 
     /// <summary>
@@ -434,6 +438,41 @@ internal sealed class S3BlobStore : IBlobStore, IDisposable
     /// <returns>The moment; without one, now — nothing counts as old then.</returns>
     private static DateTimeOffset MomentOf(DateTime? modified)
         => modified is { } moment ? new DateTimeOffset(moment.ToUniversalTime()) : TimeProvider.System.GetUtcNow();
+
+    /// <summary>
+    /// Lists the files page by page.
+    /// </summary>
+    /// <param name="prefix">What their names begin with.</param>
+    /// <param name="after">The name the list is to begin after (null: from the first).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The files, in the order of the storage.</returns>
+    /// <exception cref="StorageUnavailableException">When the storage leaves a list unfinished.</exception>
+    private async IAsyncEnumerable<BlobInfo> ListPagesAsync(string prefix, string? after, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        string? next = null;
+        do
+        {
+            var request = new ListObjectsV2Request { BucketName = _bucket, Prefix = _prefix + prefix, ContinuationToken = next };
+            if (after is not null)
+            {
+                request.StartAfter = _prefix + after;
+            }
+
+            var page = await RunAsync("list the files", token => _client.ListObjectsV2Async(request, token), cancellationToken);
+            foreach (var item in page.S3Objects ?? [])
+            {
+                yield return new BlobInfo(item.Key[_prefix.Length..], item.Size ?? 0, MomentOf(item.LastModified));
+            }
+
+            next = page.IsTruncated == true ? page.NextContinuationToken : null;
+            if (page.IsTruncated == true && string.IsNullOrEmpty(next))
+            {
+                // A list cut short must not pass for a whole one: a backup or a restore would lose the rest.
+                throw new StorageUnavailableException("The object storage did not list every file.");
+            }
+        }
+        while (next is not null);
+    }
 
     /// <summary>
     /// Uploads a file of a known size from its start.

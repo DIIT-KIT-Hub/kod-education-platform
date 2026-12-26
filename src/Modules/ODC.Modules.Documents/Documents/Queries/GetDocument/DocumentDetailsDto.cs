@@ -52,6 +52,8 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="Revision">The revision of the document, which its change names: told only to its author while they may change it.</param>
 /// <param name="AnnulmentParties">Who would be asked to agree to the annulment of the document: told only to whoever may begin one. None
 /// when nobody signed or approved it, so nobody can agree.</param>
+/// <param name="AnnexRevisions">The annexes in their order with their revisions, which the sending of the document names with its own:
+/// told like <paramref name="Revision"/>, else none.</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
     string? RegistrationNumber,
@@ -86,4 +88,5 @@ public sealed record DocumentDetailsDto(
     AnnulledByActDto? Annuls,
     IReadOnlyList<SkippedStageDto> SkippedStages,
     int? Revision,
-    IReadOnlyList<AnnulmentPartyDto> AnnulmentParties);
+    IReadOnlyList<AnnulmentPartyDto> AnnulmentParties,
+    IReadOnlyList<AnnexRevisionDto> AnnexRevisions);

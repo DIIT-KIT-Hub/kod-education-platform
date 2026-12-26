@@ -32,12 +32,12 @@ public interface IFileStorage
     Task DeleteAsync(string storageKey, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Lists the whole files of a category (of the organization of the unit of work, or of the platform) last written before
-    /// a time, in no promised order: a cleanup compares them with the rows that name them.
+    /// Lists the whole files of a category (of the organization of the unit of work, or of the platform) in the ordinal order
+    /// of their keys: a cleanup compares them with the rows that name them, a part at a time.
     /// </summary>
     /// <param name="category">The logical folder.</param>
-    /// <param name="before">The time.</param>
+    /// <param name="after">Only files after this key (null: from the first).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The storage keys.</returns>
-    IAsyncEnumerable<string> ListWrittenBeforeAsync(string category, DateTimeOffset before, CancellationToken cancellationToken);
+    /// <returns>The files.</returns>
+    IAsyncEnumerable<ListedFile> ListAsync(string category, string? after, CancellationToken cancellationToken);
 }

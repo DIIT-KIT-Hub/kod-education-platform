@@ -47,8 +47,8 @@ public sealed class WorkerHostTests
         await using var auth = Pipeline(ProcessRole.Auth);
         await using var worker = Pipeline(ProcessRole.Worker);
 
-        Assert.Equal(["antivirus", "auth-server", "backups", "databases", "signing", "storage"], Checks(web));
-        Assert.Equal(["backups", "databases", "jwt-key"], Checks(auth));
+        Assert.Equal(["antivirus", "auth-server", "backups", "databases", "documents-evidence", "signing", "storage"], Checks(web));
+        Assert.Equal(["backups", "databases", "documents-evidence", "jwt-key"], Checks(auth));
         Assert.Equal(["backups", "databases", "documents-evidence", "documents-integrity", "storage"], Checks(worker));
 
         // A process that does everything has no authentication server to ask.

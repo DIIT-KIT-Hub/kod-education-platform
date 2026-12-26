@@ -39,6 +39,7 @@ export function makeCompletedDocument(changes: Partial<Schemas["DocumentDetailsD
         skippedStages: [],
         revision: null,
         annulmentParties: [],
+        annexRevisions: [],
         signatures: [],
         actions: {
             canEdit: false,

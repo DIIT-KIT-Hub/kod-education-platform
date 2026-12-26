@@ -20,6 +20,11 @@ internal sealed class LocalMediaStorage : IMediaStorage
     private const string Prefix = BlobNames.Platform + "media/";
 
     /// <summary>
+    /// The end of the name of a thumbnail.
+    /// </summary>
+    private const string ThumbnailSuffix = ".thumb";
+
+    /// <summary>
     /// Where the files are.
     /// </summary>
     private readonly BlobStores _stores;
@@ -85,18 +90,23 @@ internal sealed class LocalMediaStorage : IMediaStorage
     }
 
     /// <inheritdoc />
-    public IEnumerable<Guid> ListWrittenBefore(DateTimeOffset before) => ListWrittenBeforeAsync(before, CancellationToken.None).ToBlockingEnumerable();
-
-    /// <inheritdoc />
-    public async IAsyncEnumerable<Guid> ListWrittenBeforeAsync(DateTimeOffset before, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<ListedImage> ListAsync(Guid? after, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        // The main rendition is named by the identifier alone (the thumbnail ends with ".thumb", a temporary file with ".tmp").
-        await foreach (var file in _stores.Current.ListAsync(Prefix, cancellationToken))
+        // The main rendition is named by the identifier alone and the thumbnail stands right after it, so an image is told
+        // once, also one of which only the thumbnail is left. A temporary file is none.
+        var last = after;
+        await foreach (var file in _stores.Current.ListInOrderAsync(Prefix, after is { } seen ? NameOf(seen, thumbnail: true) : null, cancellationToken))
         {
             var name = file.Name[(file.Name.LastIndexOf('/') + 1)..];
-            if (name.Length == 32 && Guid.TryParseExact(name, "N", out var id) && file.ModifiedAt < before)
+            if (name.EndsWith(ThumbnailSuffix, StringComparison.Ordinal))
             {
-                yield return id;
+                name = name[..^ThumbnailSuffix.Length];
+            }
+
+            if (Guid.TryParseExact(name, "N", out var id) && id != last)
+            {
+                last = id;
+                yield return new ListedImage(id, file.ModifiedAt);
             }
         }
     }
@@ -109,7 +119,7 @@ internal sealed class LocalMediaStorage : IMediaStorage
     /// <param name="thumbnail">Whether the thumbnail is meant.</param>
     /// <returns>The binding.</returns>
     private static string BindingOf(Guid id, bool thumbnail)
-        => string.Create(CultureInfo.InvariantCulture, $"media/{id:N}{(thumbnail ? ".thumb" : string.Empty)}");
+        => string.Create(CultureInfo.InvariantCulture, $"media/{id:N}{(thumbnail ? ThumbnailSuffix : string.Empty)}");
 
     /// <summary>
     /// Returns the name of a rendition's file.
@@ -120,7 +130,7 @@ internal sealed class LocalMediaStorage : IMediaStorage
     private static string NameOf(Guid id, bool thumbnail)
     {
         var name = id.ToString("N", CultureInfo.InvariantCulture);
-        return $"{Prefix}{name[^2..]}/{(thumbnail ? $"{name}.thumb" : name)}";
+        return $"{Prefix}{name[^2..]}/{(thumbnail ? name + ThumbnailSuffix : name)}";
     }
 
     /// <summary>

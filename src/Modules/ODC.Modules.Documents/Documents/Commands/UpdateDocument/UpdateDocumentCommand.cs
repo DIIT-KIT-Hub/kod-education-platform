@@ -26,6 +26,8 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// <param name="Tags">The tags.</param>
 /// <param name="CounterpartyIds">The counterparties the document names.</param>
 /// <param name="Source">The template or the text the cabinet makes the file of, instead of an uploaded file.</param>
+/// <param name="AnnexRevisions">The annexes the author was shown, in their order, with their revisions: read only when the document is
+/// sent with this change.</param>
 [RequirePermission(Permissions.Documents.Create)]
 public sealed record UpdateDocumentCommand(
     Guid Id,
@@ -41,4 +43,5 @@ public sealed record UpdateDocumentCommand(
     IReadOnlyList<DocumentFieldInput>? Fields = null,
     IReadOnlyList<string>? Tags = null,
     IReadOnlyList<Guid>? CounterpartyIds = null,
-    DocumentSource? Source = null) : ICommand<Result>;
+    DocumentSource? Source = null,
+    IReadOnlyList<AnnexRevision>? AnnexRevisions = null) : ICommand<Result>;

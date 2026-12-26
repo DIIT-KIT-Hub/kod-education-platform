@@ -1,6 +1,7 @@
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
@@ -17,6 +18,7 @@ using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Verification.Commands.CreateVerificationCode;
 using ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerification;
 using ODC.Modules.Documents.Documents.Verification.Services;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -31,6 +33,11 @@ namespace ODC.Modules.Documents.UnitTests.Documents;
 /// </summary>
 public sealed class DocumentImportTests : DocumentTestBase, IClassFixture<PostgresDatabase>, IAsyncDisposable
 {
+    /// <summary>
+    /// The code of a counterparty (the right check digit).
+    /// </summary>
+    private const string Edrpou = "14360570";
+
     /// <summary>
     /// The trusted test authority.
     /// </summary>
@@ -177,6 +184,50 @@ public sealed class DocumentImportTests : DocumentTestBase, IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task An_imported_document_keeps_the_fields_of_its_type_and_its_counterparties()
+    {
+        var type = await TypeAsync();
+        var counterparty = new Counterparty(CounterpartyKind.LegalEntity, "ТОВ «Приклад»", Edrpou);
+        await using (var db = World.OpenContext())
+        {
+            db.Add(counterparty);
+            await db.SaveChangesAsync(Token);
+        }
+
+        var item = new ImportItemInputDto
+        {
+            File = 0,
+            TypeId = type,
+            Fields = [new() { Key = "sum", Value = "1500.5" }, new() { Key = "note", Value = " Архів " }],
+            CounterpartyIds = [counterparty.Id],
+        };
+        var line = Assert.Single((await ImportAsync(item, commit: true)).Ok().Files);
+
+        Assert.Null(line.ErrorCode);
+        await using var read = World.OpenContext();
+        var document = await read.Documents.AsNoTracking().SingleAsync(d => d.Id == line.DocumentId, Token);
+        Assert.Equal([("sum", "Сума", "1500.5"), ("note", "Примітка", "Архів")], document.Fields.Select(static f => (f.Key, f.Label, f.Value)));
+        Assert.Equal(counterparty.Id, Assert.Single(await read.Set<DocumentCounterparty>().AsNoTracking().Where(c => c.DocumentId == document.Id).ToListAsync(Token)).CounterpartyId);
+    }
+
+    [Fact]
+    public async Task What_a_type_does_not_allow_is_refused_before_anything_is_stored()
+    {
+        var type = await TypeAsync();
+        ImportItemInputDto Item(params DocumentFieldInputDto[] fields) => new() { File = 0, TypeId = type, Fields = [.. fields] };
+
+        // A trial reads the files before the form is filled in, but never takes a wrong value.
+        Assert.Equal(1, (await ImportAsync(Item(), commit: false)).Ok().Accepted);
+        Assert.Equal(ErrorType.Validation, (await ImportAsync(Item(new DocumentFieldInputDto { Key = "sum", Value = "багато" }), commit: false)).Failure());
+
+        Assert.Equal(ErrorType.Validation, (await ImportAsync(Item(), commit: true)).Failure());
+        Assert.Equal(ErrorType.Validation, (await ImportAsync(Item(new() { Key = "sum", Value = "1" }, new() { Key = "other", Value = "1" }), commit: true)).Failure());
+        Assert.Equal(ErrorType.Validation, (await ImportAsync(new ImportItemInputDto { File = 0, CounterpartyIds = [Guid.NewGuid()] }, commit: true)).Failure());
+        Assert.False(await World.Db.Documents.AnyAsync(Token));
+        Assert.Empty(World.Files.Stored);
+    }
+
+    [Fact]
     public async Task One_file_belongs_to_one_document_only()
     {
         List<ImportItemInputDto> items = [new() { File = 0 }, new() { File = 0 }];
@@ -304,6 +355,37 @@ public sealed class DocumentImportTests : DocumentTestBase, IClassFixture<Postgr
     {
         var uploads = Array.ConvertAll(files, static f => new FileUpload(new MemoryStream(f.Content), f.Name, "application/octet-stream", f.Content.Length));
         return await World.As(user).SendAsync(new ImportDocumentsCommand(commit, World.World.A.Id, null, [], uploads));
+    }
+
+    /// <summary>
+    /// Sends one signed PDF with what the form says of it.
+    /// </summary>
+    /// <param name="item">What the document is registered with.</param>
+    /// <param name="commit">Whether it is created.</param>
+    /// <returns>The report.</returns>
+    private async Task<Result<ImportReportDto>> ImportAsync(ImportItemInputDto item, bool commit)
+    {
+        var content = SignedPdf();
+        var upload = new FileUpload(new MemoryStream(content), "contract.pdf", "application/pdf", content.Length);
+        return await World.As(World.RegistrarA).SendAsync(new ImportDocumentsCommand(commit, World.World.A.Id, null, [item], [upload]));
+    }
+
+    /// <summary>
+    /// Adds a type with a required sum and a note.
+    /// </summary>
+    /// <returns>The type.</returns>
+    private async Task<Guid> TypeAsync()
+    {
+        var type = new DocumentType("bill", "Рахунок");
+        type.Define(
+        [
+            new DocumentFieldDefinition("sum", "Сума", DocumentFieldKind.Number, true, null, []),
+            new DocumentFieldDefinition("note", "Примітка", DocumentFieldKind.Text, false, 50, []),
+        ]);
+        await using var db = World.OpenContext();
+        db.Add(type);
+        await db.SaveChangesAsync(Token);
+        return type.Id;
     }
 
     /// <summary>

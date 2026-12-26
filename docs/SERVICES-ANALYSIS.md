@@ -79,7 +79,7 @@ PostgreSQL, підготовка організацій під `MasterLocks.Star
 | 17 | `NotificationDeliveryService` | `notification_deliveries`; пошта в `email_outbox`, push, Telegram | організацій + головна | push-служби, Telegram | `SKIP LOCKED`, оренда 5 хв, запис на повідомлення | Р |
 | 18 | `NotificationDigestService` | `notification_digests`, `email_outbox`; читає всі організації людини | головна + організацій | — | заявка `ON CONFLICT` | Р |
 | 19 | `TelegramPollingService` | `telegram_bots`, `telegram_links` | головна | Telegram | оренда 90 с у `telegram_bots` | Р |
-| 20 | `DeadlineReminderService` (Documents) | нагадування строків, а також ознайомлень, резолюцій, договорів і звернень | організацій | — | унікальні позначки | Р |
+| 20 | `DeadlineReminderService` (Documents) | нагадування строків, зокрема запрошеним без облікового запису, а також ознайомлень, резолюцій, договорів і звернень | організацій | — | унікальні позначки | Р |
 | 21 | `RouteUpkeepService` | заміщення відсутніх, адресовані кроки | організацій | — | версія рядка документа | Р |
 | 22 | `ExternalUpkeepService` | запрошення зовнішніх підписувачів, листи | організацій + `email_outbox` | — | версія рядка | Р |
 | 23 | `DocumentIndexingService` | файли документів → `document_texts` | організацій | — | замок на організацію | Р |
@@ -181,6 +181,7 @@ PostgreSQL, підготовка організацій під `MasterLocks.Star
 | Documents | `documents.signing-progressed` | організації | **шість**: Notifications (`DocumentNotifications`, `DocumentDeadlineNotifications`, `DocumentTaskNotifications`), Integrations (`DocumentWebhooks`), сам модуль (`AnswersOfAppeals`, `InvitationsOfSentDocuments`) |
 | Documents | `registered`, `annulled`, `acquaintance-completed` | організації | Integrations (`DocumentWebhooks`, `AcquaintanceWebhooks`); `annulled` — ще й Notifications |
 | Documents | `comment-posted`, `deadline-due`, `deadline-moved`, `step-unfilled`, `task-taken`, `acquaintance-requested`, `acquaintance-reminder-due`, `acquaintance-closed`, `appeal-progressed`, `appeal-due`, `contract-reminder-due`, `contract-terms-changed`, `resolution-progressed`, `resolution-due` | організації | Notifications |
+| Documents | `external-deadline-due` | організації | сам модуль: `RemindersOfInvitedSigners` (лист у чергу) |
 | Communication і Documents (контракт належить Notifications) | `notifications.item-deleted`, `content-deleted`, `item-withheld` | організації (новини — головної) | Notifications (`DeletedItems`, `DeletedContent`) |
 | Платформа | `organizations.guests-admitted` (**єдина з `First = true`**) | організації | платформа: `GuestAdmission` пише `Participation` у **головну** |
 | Платформа, People | `people.left-organization` | організації | Communication (`ChatOffboarding`), Documents (`SignedFileOffboarding`) |
@@ -231,8 +232,8 @@ PostgreSQL, підготовка організацій під `MasterLocks.Star
 
 Порти, які визначає платформа: `ILiveMessages` і `ILiveSignIns` (відповідає хост), `IActivationRequests` (Identity;
 викликається **всередині транзакції того, хто кличе** — `IdentityService`, `UpdateUserHandler`, `UpdateProfileHandler`),
-`IParticipationEvidence`, `IPlatformFileReferences`, `IAccountTraces`, `IMemberTraces`, `ICredentialCopies`, `IModuleSeed`
-(старт і команди оператора).
+`IParticipationEvidence`, `IPlatformFileReferences`, `IAccountTraces`, `IMemberTraces`, `ICredentialCopies`, `IPersonalDuties`
+(Documents; питає `GET /api/v1/auth/context`), `IModuleSeed` (старт і команди оператора).
 
 ### 1.6. Таблиці, ролі PostgreSQL і секрети
 
@@ -1225,7 +1226,7 @@ ADR 0009 і оновити розділ 9 `docs/ARCHITECTURE.md`. *Ризик:* 
 | Шаблон .docx розбирається до перевірки антивірусом | `CreateDocumentTemplateHandler`, `UpdateDocumentTemplateHandler`: `InspectAsync` перед `UploadScan.RefuseAsync` | правило — перевірка до обробки | **виправлено**: обидва обробники спершу перевіряють файл антивірусом, потім розбирають |
 | Оголошення відсутності без замка й версії рядка | `M.Documents/Substitution/Services/RouteUpkeep` (`MemberAbsence`) | два процеси одночасно можуть двічі породити `DocumentSigningProgressed` — стосується вже й кількох серверів | **виправлено**: рядок відсутності замикається й перечитується під замком, тож другий процес нікого не сповіщає вдруге |
 | `MemberRepairs` лише в пам'яті | `PI/Tenancy/Members/MemberRepairs.cs` | втрачена копія профілю лагодиться аж наступним стартом | **виправлено**: черга — таблиця `member_repairs` майстер-бази, рядок пишеться разом зі зміною облікового запису, а воркер щохвилини бере те, що лишилося |
-| Перевірка цілісності справ читає лише пам'ять | `IntegrityHealthCheck` → `IntegrityAlerts`, хоча `DocumentIntegrity.CountOpenAsync` уміє рахувати з бази | після перезапуску готовність «здорова», доки служба не перечитає | **виправлено**: готовність питає бази організацій, які процес ще не перевірив. `EvidenceAlerts` (поновлення доказів) досі лише в пам'яті: після перезапуску готовність «здорова» до першого обходу |
+| Перевірка цілісності справ читає лише пам'ять | `IntegrityHealthCheck` → `IntegrityAlerts`, хоча `DocumentIntegrity.CountOpenAsync` уміє рахувати з бази | після перезапуску готовність «здорова», доки служба не перечитає | **виправлено**: готовність питає бази організацій, які процес ще не перевірив. Так само `EvidenceAlerts` (поновлення доказів): перевірка `documents-evidence` є в кожному процесі, тож про прострочене поновлення каже й веб, коли воркер зупинився |
 | Подія, породжена після останнього збереження, може загубитися | `OutboxDelivery.WriteAsync`: окреме збереження; його збій лише журналюється | рідкісний шлях, але без повтору | **виправлено**: запис повторюється до 10 с, а втрату показують критичний рядок логу, метрика `odc.outbox.lost` і готовність |
 | `SignInThrottle` і `RenewalLimiter` не діляться на кількість серверів | `M.Identity/Auth/Services/SignInThrottle.cs`, `RefreshTokenStore` | N серверів дають N разів більше безкоштовних невдач (жорстку межу тримає `sign_in_guards`) | **виправлено**: кожен сервер застосовує свою частку |
 | Після відновлення роботи організації позначка «не вдалося» в інших процесах лишається | `OrganizationSchema` | решта процесів відповідає 503 до перезапуску | **виправлено**: кожен процес сам перевіряє таку організацію знову, з паузами від 1 до 15 хв |
@@ -1233,4 +1234,4 @@ ADR 0009 і оновити розділ 9 `docs/ARCHITECTURE.md`. *Ризик:* 
 | Зразок nginx пише в журнал код друкованої копії | `deploy/nginx/odc.conf` (`$uri`); маскування описане, але не ввімкнене | стає важливим, щойно журнал nginx кудись відправляють | **виправлено**: `$odc_logged_uri` маскує код без огляду на регістр |
 | Dependabot не стежить за образами; `deploy/` без власника | `.github/dependabot.yml`, `.github/CODEOWNERS` | дайджести оновлюються лише вручну | **виправлено**: стежить за образами `Dockerfile` і compose; `deploy/` і `services/processing/` мають власника |
 | Контракт без зовнішнього споживача | `ListUnitOptionsQuery` (People) | можна зробити внутрішнім | **виправлено**: запит перенесено в сам модуль |
-| Файли, осиротілі після збою між комітом і видаленням | `SignedFileRetentionService` | чи знайде їх наступний обхід — не з'ясовано | **виправлено** для файлів інструмента підпису (`SignedFileOrphanService`); для документів і підписів, шаблонів, вкладень чатів і запитів відкрито |
+| Файли, осиротілі після збою між комітом і видаленням | `SignedFileRetentionService` | чи знайде їх наступний обхід — не з'ясовано | **виправлено** для всіх тек сховища (`StoredFileOrphanService`) і зображень (`MediaCleanupService`) |

@@ -58,6 +58,19 @@ public static class StageConditions
     }
 
     /// <summary>
+    /// The types of documents a condition asks for by themselves.
+    /// </summary>
+    /// <param name="condition">The condition.</param>
+    /// <returns>The types; none for a condition on anything else.</returns>
+    public static IEnumerable<Guid> TypesOf(StageCondition condition)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        return condition.Field == TypeField
+            ? condition.Values.Select(static v => Guid.TryParse(v, out var id) ? id : Guid.Empty).Where(static id => id != Guid.Empty)
+            : [];
+    }
+
+    /// <summary>
     /// Checks a condition against what its field holds and brings its values to their written form.
     /// </summary>
     /// <param name="condition">The condition.</param>

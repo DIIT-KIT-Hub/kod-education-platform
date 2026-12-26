@@ -5,14 +5,22 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.CaseFiles.Preservation.Commands.VerifyCaseEvidence;
 using ODC.Modules.Documents.CaseFiles.Preservation.Domain;
 using ODC.Modules.Documents.CaseFiles.Preservation.Dtos;
+using ODC.Modules.Documents.CaseFiles.Preservation.Options;
 using ODC.Modules.Documents.CaseFiles.Preservation.Persistence;
 using ODC.Modules.Documents.CaseFiles.Preservation.Queries.GetCaseEvidence;
 using ODC.Modules.Documents.CaseFiles.Preservation.Services;
 using ODC.Modules.Documents.CaseFiles.Queries.DownloadCaseArchive;
+using ODC.Modules.Documents.CaseFiles.Services;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Results;
 
@@ -257,6 +265,29 @@ public sealed class CaseEvidenceTests : CaseFileTestBase, IClassFixture<Postgres
     }
 
     [Fact]
+    public async Task A_process_that_stamps_nothing_tells_of_a_late_renewal_too()
+    {
+        var (id, _) = await ClosedAsync();
+        _ = await StampAsync();
+        World.Clock.Now = (await StateAsync(id)).RenewAt!.Value.AddDays(World.Preservation.OverdueAfterDays + 1);
+        await using var services = new ServiceCollection()
+            .AddScoped<OrganizationContext>()
+            .AddScoped(_ => World.OpenContext())
+            .BuildServiceProvider();
+        var alerts = new EvidenceAlerts();
+
+        Assert.Equal(HealthStatus.Healthy, await StatusAsync(services, new EvidenceAlerts(), isEnabled: false));
+        Assert.Equal(HealthStatus.Degraded, await StatusAsync(services, alerts));
+
+        // Renewed by the worker since: the answer of the databases is enough for a minute.
+        _server.Service = TimeStamps.Service(_authority, World.Clock.Now);
+        Assert.Equal(0, (await StampAsync()).Overdue);
+        Assert.Equal(HealthStatus.Degraded, await StatusAsync(services, alerts));
+        Pass(OrganizationAlerts.ReadingInterval);
+        Assert.Equal(HealthStatus.Healthy, await StatusAsync(services, alerts));
+    }
+
+    [Fact]
     public async Task The_archive_package_holds_the_record_and_the_list_it_covers()
     {
         var (id, _) = await ClosedAsync();
@@ -333,6 +364,25 @@ public sealed class CaseEvidenceTests : CaseFileTestBase, IClassFixture<Postgres
         using var content = new MemoryStream();
         source.CopyTo(content);
         return content.ToArray();
+    }
+
+    /// <summary>
+    /// Asks the readiness as the probe does: the check is made anew each time, the alerts are the process's.
+    /// </summary>
+    /// <param name="services">The services of the process.</param>
+    /// <param name="alerts">Its alerts.</param>
+    /// <param name="isEnabled">Whether the cases are stamped.</param>
+    /// <returns>The status.</returns>
+    private async Task<HealthStatus> StatusAsync(ServiceProvider services, EvidenceAlerts alerts, bool isEnabled = true)
+    {
+        var check = new EvidenceHealthCheck(
+            alerts,
+            Member(Keeper).Get<OrganizationRegistry>(),
+            new OrganizationScopes(services.GetRequiredService<IServiceScopeFactory>(), new OrganizationSchema(), NullLogger<OrganizationScopes>.Instance),
+            Options.Create(new PreservationOptions { Enabled = isEnabled, OverdueAfterDays = World.Preservation.OverdueAfterDays }),
+            World.Clock,
+            NullLogger<EvidenceHealthCheck>.Instance);
+        return (await check.CheckHealthAsync(new HealthCheckContext(), Token)).Status;
     }
 
     /// <summary>

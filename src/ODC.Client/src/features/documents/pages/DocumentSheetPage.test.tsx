@@ -72,6 +72,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         skippedStages: [],
         revision: null,
         annulmentParties: [],
+        annexRevisions: [],
         stages: [
             {
                 number: 1,

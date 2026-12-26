@@ -31,7 +31,8 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// former member only since they left (<see cref="DocumentSigner.AdmittedAt"/> after <c>Member.LeftAt</c>): never what
 /// they authored or signed while they worked there (review R2-T01). Whoever sees a document only as a participant of its route sees what
 /// they were sent: while the author corrects one that came back, its <see cref="SentVersion"/>
-/// (<see cref="FindShownVersionAsync"/>, <see cref="GetWithheldAsync"/>; review R2-C02).
+/// (<see cref="FindShownVersionAsync"/>, <see cref="GetWithheldAsync"/>; review R2-C02). Every ground is a set of
+/// identifiers of its own, and what the user sees is their union (<see cref="GroundsOf"/>).
 /// </summary>
 /// <param name="currentUser">The current user.</param>
 /// <param name="accessScope">The units and organizations of the user's positions.</param>
@@ -95,58 +96,43 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
     }
 
     /// <summary>
-    /// Restricts a document query to the documents visible to the current user.
+    /// Restricts a document query to the documents visible to the current user. Meant for a query that may reach the whole
+    /// table: a few known documents are asked for by <see cref="FindAmongAsync"/>.
     /// </summary>
     /// <param name="query">The query.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The restricted query.</returns>
-    public async Task<IQueryable<Document>> FilterVisibleAsync(IQueryable<Document> query, CancellationToken cancellationToken)
+    public Task<IQueryable<Document>> FilterVisibleAsync(IQueryable<Document> query, CancellationToken cancellationToken)
+        => RestrictAsync(query, static ground => ground, cancellationToken);
+
+    /// <summary>
+    /// Those of a few known documents the current user sees, by the very rule of <see cref="FilterVisibleAsync"/>: every
+    /// ground is asked only about them, so a check of one document gathers none of the others.
+    /// </summary>
+    /// <param name="ids">The documents.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The query of the visible ones.</returns>
+    public Task<IQueryable<Document>> FindAmongAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken)
     {
-        if (currentUser.Id is not { } userId)
-        {
-            return query.Where(static _ => false);
-        }
+        ArgumentNullException.ThrowIfNull(ids);
+        var among = ids.ToList();
+        return RestrictAsync(
+            db.Documents.AsNoTracking().Where(d => among.Contains(d.Id)),
+            ground => ground.Where(id => among.Contains(id)),
+            cancellationToken);
+    }
 
-        if (IsGuest)
-        {
-            return await FilterAdmittedAsync(query, userId, cancellationToken);
-        }
-
-        var scope = await GetUnitScopeAsync(cancellationToken);
-        if (scope is null)
-        {
-            return query;
-        }
-
-        var sent = SentRoutes(db).Where(s => s.UserId == userId).Select(static s => s.DocumentId);
-        var stoodIn = SubstituteSteps(userId).Select(static s => s.DocumentId);
-
-        // A round of acquaintance opens its document to the people it asks, with the annexes read together with it.
-        var acquainted = AcquaintedEntries(userId).Select(static e => e.DocumentId);
-
-        // A resolution stands on the main document and opens its annexes with it, those that were sent.
-        var resolved = ResolutionPartsOf(userId).Select(static a => a.Resolution!.DocumentId);
-
-        // Whoever is responsible for a completed contract opens it with its annexes: they are reminded of its end.
-        var kept = KeptContracts(userId).Select(static t => t.DocumentId);
-
-        // A citizen's appeal opens its received documents, with their annexes, to its executor.
-        var appealed = AppealFilesOf(userId).Select(static f => f.DocumentId);
-        if (scope.Count > 0)
-        {
-            var units = scope.ToList();
-            return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id) || units.Contains(d.OrganizationUnitId)
-                || acquainted.Contains(d.Id) || (d.PackageId != null && acquainted.Contains(d.PackageId.Value))
-                || (d.SubmittedAt != null && resolved.Contains(d.PackageId ?? d.Id))
-                || kept.Contains(d.Id) || (d.PackageId != null && kept.Contains(d.PackageId.Value))
-                || appealed.Contains(d.PackageId ?? d.Id));
-        }
-
-        return query.Where(d => d.AuthorId == userId || sent.Contains(d.Id) || stoodIn.Contains(d.Id)
-            || acquainted.Contains(d.Id) || (d.PackageId != null && acquainted.Contains(d.PackageId.Value))
-            || (d.SubmittedAt != null && resolved.Contains(d.PackageId ?? d.Id))
-            || kept.Contains(d.Id) || (d.PackageId != null && kept.Contains(d.PackageId.Value))
-            || appealed.Contains(d.PackageId ?? d.Id));
+    /// <summary>
+    /// The annexes of a document the current user sees, asked like <see cref="FindAmongAsync"/>.
+    /// </summary>
+    /// <param name="mainId">The main document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The query of the visible ones.</returns>
+    public Task<IQueryable<Document>> FindAnnexesAsync(Guid mainId, CancellationToken cancellationToken)
+    {
+        var annexes = db.Documents.AsNoTracking().Where(d => d.PackageId == mainId);
+        var among = annexes.Select(static d => d.Id);
+        return RestrictAsync(annexes, ground => ground.Where(id => among.Contains(id)), cancellationToken);
     }
 
     /// <summary>
@@ -293,14 +279,134 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
     }
 
     /// <summary>
+    /// The main documents that something opens together with their annexes. The two are separate sets, since a condition on
+    /// "the main document, or the document itself" is one no index answers.
+    /// </summary>
+    /// <param name="documents">The documents that may be opened.</param>
+    /// <param name="opened">The main documents opened; an annex named here opens nothing by itself.</param>
+    /// <returns>The identifiers.</returns>
+    private static IQueryable<Guid>[] MainWithAnnexes(IQueryable<Document> documents, IQueryable<Guid> opened) =>
+    [
+        documents.Where(d => d.PackageId == null && opened.Contains(d.Id)).Select(static d => d.Id),
+        AnnexesOf(documents, opened),
+    ];
+
+    /// <summary>
+    /// The annexes of the documents something opens.
+    /// </summary>
+    /// <param name="documents">The documents that may be opened.</param>
+    /// <param name="opened">The documents opened.</param>
+    /// <returns>The identifiers.</returns>
+    private static IQueryable<Guid> AnnexesOf(IQueryable<Document> documents, IQueryable<Guid> opened)
+        => documents.Where(d => d.PackageId != null && opened.Contains(d.PackageId.Value)).Select(static d => d.Id);
+
+    /// <summary>
+    /// Restricts a query to the visible documents: those in the union of the grounds. Each ground is a set of identifiers
+    /// found by an index of its own, and the documents are then taken by their key; the same grounds as one condition with
+    /// "or" made PostgreSQL read the whole table for every page, count and check.
+    /// </summary>
+    /// <param name="query">The query.</param>
+    /// <param name="narrow">Narrows a ground to the documents the query is about (it must keep every one of them).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The restricted query.</returns>
+    private async Task<IQueryable<Document>> RestrictAsync(IQueryable<Document> query, Func<IQueryable<Guid>, IQueryable<Guid>> narrow, CancellationToken cancellationToken)
+    {
+        if (currentUser.Id is not { } userId)
+        {
+            return query.Where(static _ => false);
+        }
+
+        if (IsGuest)
+        {
+            var admitted = narrow(await FindAdmittedAsync(userId, cancellationToken));
+            return query.Where(d => admitted.Contains(d.Id));
+        }
+
+        var scope = await GetUnitScopeAsync(cancellationToken);
+        if (scope is null)
+        {
+            return query;
+        }
+
+        var visible = GroundsOf(userId, scope).Select(narrow).Aggregate(static (all, ground) => all.Union(ground));
+        return query.Where(d => visible.Contains(d.Id));
+    }
+
+    /// <summary>
+    /// Every ground on which someone who works here sees a document, a set of identifiers each. A new ground is added here,
+    /// begins with what is the person's own (so an index finds it) and never with the documents.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <param name="scope">The units whose documents they see (<see cref="GetUnitScopeAsync"/>).</param>
+    /// <returns>The grounds.</returns>
+    private List<IQueryable<Guid>> GroundsOf(Guid userId, IReadOnlySet<Guid> scope)
+    {
+        var documents = db.Documents.AsNoTracking();
+        List<IQueryable<Guid>> grounds =
+        [
+            documents.Where(d => d.AuthorId == userId).Select(static d => d.Id),
+            SentRoutes(db).Where(s => s.UserId == userId).Select(static s => s.DocumentId),
+            SubstituteSteps(userId).Select(static s => s.DocumentId),
+            .. AcquaintedGround(userId),
+            .. ResolvedGround(userId),
+            .. KeptGround(userId),
+            .. AppealedGround(userId),
+        ];
+        if (scope.Count > 0)
+        {
+            var units = scope.ToList();
+            grounds.Add(documents.Where(d => units.Contains(d.OrganizationUnitId)).Select(static d => d.Id));
+        }
+
+        return grounds;
+    }
+
+    /// <summary>
+    /// A round of acquaintance opens its document to the people it asks, with the annexes read together with it.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <returns>The identifiers.</returns>
+    private IQueryable<Guid>[] AcquaintedGround(Guid userId)
+    {
+        var acquainted = AcquaintedEntries(userId).Select(static e => e.DocumentId);
+        return [acquainted, AnnexesOf(db.Documents.AsNoTracking(), acquainted)];
+    }
+
+    /// <summary>
+    /// A resolution stands on the main document and opens its annexes with it, those that were sent.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <returns>The identifiers.</returns>
+    private IQueryable<Guid>[] ResolvedGround(Guid userId)
+        => MainWithAnnexes(db.Documents.AsNoTracking().Where(static d => d.SubmittedAt != null), ResolutionPartsOf(userId).Select(static a => a.Resolution!.DocumentId));
+
+    /// <summary>
+    /// Whoever is responsible for a completed contract opens it with its annexes: they are reminded of its end.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <returns>The identifiers.</returns>
+    private IQueryable<Guid>[] KeptGround(Guid userId)
+    {
+        var kept = KeptContracts(userId).Select(static t => t.DocumentId);
+        return [kept, AnnexesOf(db.Documents.AsNoTracking(), kept)];
+    }
+
+    /// <summary>
+    /// A citizen's appeal opens its received documents, with their annexes, to its executor.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <returns>The identifiers.</returns>
+    private IQueryable<Guid>[] AppealedGround(Guid userId)
+        => MainWithAnnexes(db.Documents.AsNoTracking(), AppealFilesOf(userId).Select(static f => f.DocumentId));
+
+    /// <summary>
     /// The documents a guest was admitted to: those sent to them for signing by a member who put them on the route after they left the
     /// organization when they once worked there.
     /// </summary>
-    /// <param name="query">The query.</param>
     /// <param name="userId">The guest.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The restricted query.</returns>
-    private async Task<IQueryable<Document>> FilterAdmittedAsync(IQueryable<Document> query, Guid userId, CancellationToken cancellationToken)
+    /// <returns>The identifiers.</returns>
+    private async Task<IQueryable<Guid>> FindAdmittedAsync(Guid userId, CancellationToken cancellationToken)
     {
         var left = await db.Members.AsNoTracking().Where(m => m.Id == userId).Select(static m => m.LeftAt).FirstOrDefaultAsync(cancellationToken);
         var routes = SentRoutes(db).Where(s => s.UserId == userId);
@@ -309,7 +415,6 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
             routes = routes.Where(s => s.AdmittedAt > since);
         }
 
-        var sent = routes.Select(static s => s.DocumentId);
-        return query.Where(d => sent.Contains(d.Id));
+        return routes.Select(static s => s.DocumentId);
     }
 }

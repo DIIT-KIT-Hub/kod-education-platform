@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.Contracts.Events;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.External.Domain;
 using ODC.Modules.Documents.Documents.External.Dtos;
@@ -258,6 +259,45 @@ internal sealed class ExternalInvitations(
         // The letter first: a save lost after it sends the same code once more, never a code nobody got.
         await emails.SendAsync(letters, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Queues the letter that reminds an invited person of the deadline, unless they are not waited for any more, the deadline is another
+    /// one or its day is over. The code is known to nobody but the person, so the letter leads to the one they have.
+    /// </summary>
+    /// <param name="due">What to remind of.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task RemindAsync(ExternalSignerDeadlineDue due, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(due);
+        var now = timeProvider.GetUtcNow();
+        if (!options.Value.Enabled || !emails.IsEnabled || DayOf(now) != due.Day)
+        {
+            return;
+        }
+
+        var invitation = await db.Set<ExternalInvitation>().AsNoTracking().FirstOrDefaultAsync(i => i.Id == due.InvitationId, cancellationToken);
+
+        // A letter with a new code went, or is about to go, since the reminder was decided on.
+        if (invitation is not { IsLive: true, PendingCode: null, LetterAt: { } letterAt } || invitation.ExpiresAt <= now || DayOf(letterAt) == due.Day)
+        {
+            return;
+        }
+
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().Include(static d => d.InvitedSigners).FirstOrDefaultAsync(d => d.Id == due.DocumentId, cancellationToken);
+        if (document is null
+            || document.SubmittedAt != invitation.SentAt
+            || !IsAwaited(document, invitation.InvitedSignerId)
+            || document.FindInvited(invitation.InvitedSignerId) is not { } signer
+            || signer.DueAt != due.DueAt)
+        {
+            return;
+        }
+
+        var author = await db.Members.AsNoTracking().FirstOrDefaultAsync(m => m.Id == document.AuthorId, cancellationToken);
+        var letter = ExternalLetters.Reminder(signer, organization.Require().Name, author?.FullName ?? string.Empty, document.RegistrationNumber, (due.DueAt, due.DueAt < now), invitation.ExpiresAt, emailOptions.Value.SiteUrl);
+        await emails.SendAsync([letter], cancellationToken);
     }
 
     /// <summary>

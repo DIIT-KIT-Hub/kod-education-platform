@@ -137,7 +137,7 @@ internal sealed class AddExternalSignatureHandler(
         }
 
         await using var content = new MemoryStream(signed, writable: false);
-        var blob = await fileStorage.SaveAsync(content, "signatures", DocumentFileRules.MaxSignatureSize, cancellationToken);
+        var blob = await fileStorage.SaveAsync(content, DocumentFiles.SignatureCategory, DocumentFileRules.MaxSignatureSize, cancellationToken);
         var saved = false;
         try
         {
