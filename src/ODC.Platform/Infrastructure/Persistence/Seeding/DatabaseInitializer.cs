@@ -90,54 +90,6 @@ public sealed partial class DatabaseInitializer(
     ];
 
     /// <summary>
-    /// Demo units: code, name, short name, type code, parent code (<see langword="null"/> — the first organization, empty — top level).
-    /// </summary>
-    private static readonly (string Code, string Name, string? Short, string Type, string? Parent)[] DemoUnits =
-    [
-        ("MGMT", "Дирекція", null, "DIRECTORATE", null),
-        ("OFFICE", "Канцелярія", null, "SERVICE", null),
-        ("HR", "Відділ кадрів", "ВК", "DIVISION", null),
-        ("FIN", "Фінансовий департамент", "ФД", "DEPARTMENT", null),
-        ("ACC", "Бухгалтерія", null, "DIVISION", "FIN"),
-        ("PLAN", "Відділ фінансового планування", null, "DIVISION", "FIN"),
-        ("IT", "Департамент інформаційних технологій", "ДІТ", "DEPARTMENT", null),
-        ("DEV", "Відділ розробки", null, "DIVISION", "IT"),
-        ("DEV-WEB", "Сектор вебзастосунків", null, "SECTOR", "DEV"),
-        ("SUPPORT", "Служба підтримки", null, "SERVICE", "IT"),
-        ("LEGAL", "Юридичний відділ", "ЮВ", "DIVISION", null),
-        ("COMM", "Відділ комунікацій", null, "DIVISION", null),
-        ("LVIV", "Львівська філія", null, "BRANCH", null),
-        ("SALES", "Відділ продажу", null, "DIVISION", "LVIV"),
-        ("FUND", "Благодійний фонд «Відкриті серця»", "БФ «ВС»", "ORGANIZATION", string.Empty),
-        ("FUND-BOARD", "Правління", null, "DIRECTORATE", "FUND"),
-        ("FUND-PROJ", "Відділ проєктів", null, "DIVISION", "FUND"),
-    ];
-
-    /// <summary>
-    /// Demo staff: e-mail, last name, first name, patronymic, unit code (<see langword="null"/> — the first organization), role code, title
-    /// and a made-up taxpayer number with a valid check digit (nobody signs without one; the director's is the one the
-    /// test certificates of the integration tests carry). Whoever signs a demo document with a real key enters their own
-    /// number in that account's card.
-    /// </summary>
-    private static readonly (string Email, string Last, string First, string Middle, string? Unit, string Role, string Title, string TaxNumber)[] DemoStaff =
-    [
-        ("director@odc.local", "Шевченко", "Олександр", "Іванович", null, SystemRoles.Head, "Генеральний директор", "1234567899"),
-        ("deputy@odc.local", "Мельник", "Наталія", "Петрівна", "MGMT", SystemRoles.DeputyHead, "Заступник генерального директора", "3000011113"),
-        ("head.it@odc.local", "Бондаренко", "Андрій", "Сергійович", "IT", SystemRoles.HeadOfUnit, "Директор департаменту ІТ", "3000022229"),
-        ("head.fin@odc.local", "Ткаченко", "Ірина", "Володимирівна", "FIN", SystemRoles.HeadOfUnit, "Фінансовий директор", "3000033334"),
-        ("head.dev@odc.local", "Кравченко", "Дмитро", "Олегович", "DEV", SystemRoles.HeadOfUnit, "Начальник відділу розробки", "3000044440"),
-        ("engineer@odc.local", "Коваленко", "Марія", "Андріївна", "DEV-WEB", SystemRoles.Employee, "Провідний інженер-програміст", "3000055555"),
-        ("clerk@odc.local", "Шевчук", "Тетяна", "Іванівна", "OFFICE", SystemRoles.RecordsClerk, "Діловод", "3000066660"),
-        ("hr@odc.local", "Поліщук", "Оксана", "Василівна", "HR", SystemRoles.HrSpecialist, "Інспектор з кадрів", "3000077776"),
-        ("press@odc.local", "Лисенко", "Юлія", "Олександрівна", "COMM", SystemRoles.Employee, "Менеджер з комунікацій", "3000088881"),
-        ("lviv@odc.local", "Гнатюк", "Роман", "Степанович", "LVIV", SystemRoles.HeadOfUnit, "Директор філії", "3000099997"),
-        ("external@odc.local", "Гончаренко", "Максим", "Ігорович", null, SystemRoles.External, "Представник контрагента", "3000111100"),
-        ("fund@odc.local", "Олійник", "Світлана", "Миколаївна", "FUND", SystemRoles.Head, "Голова правління", "3000122216"),
-        ("hr.fund@odc.local", "Савчук", "Ольга", "Петрівна", "FUND-BOARD", SystemRoles.HrSpecialist, "Менеджер з персоналу", "3000133321"),
-        ("projects.fund@odc.local", "Руденко", "Віктор", "Андрійович", "FUND-PROJ", SystemRoles.Employee, "Координатор проєктів", "3000144437"),
-    ];
-
-    /// <summary>
     /// Why a PostgreSQL server of this version cannot serve the cabinet (review R5-N10): nothing tests the cabinet on an
     /// older one, and below 16 even the grants of roles it relies on — <c>CREATEROLE</c> without a superuser, the options of
     /// a membership (<c>SET</c>, <c>INHERIT</c>, <c>ADMIN</c>) — follow other rules.
@@ -252,9 +204,11 @@ public sealed partial class DatabaseInitializer(
         {
             await TryInitializeAsync("demo", async () =>
             {
-                var fund = await SeedDemoOrganizationAsync(types, cancellationToken);
-                var units = await SeedDemoUnitsAsync(root, fund, types, cancellationToken);
-                await SeedDemoStaffAsync(root, units, roles, cancellationToken);
+                var volume = options.Value.DemoVolume;
+                var demoUnits = DemoPopulation.UnitsOf(volume);
+                var organizations = await SeedDemoOrganizationsAsync(demoUnits, types, cancellationToken);
+                var units = await SeedDemoUnitsAsync(root, organizations, demoUnits, types, cancellationToken);
+                await SeedDemoStaffAsync(root, units, roles, DemoPopulation.StaffOf(volume), cancellationToken);
             });
             foreach (var seed in seeds)
             {
@@ -1347,50 +1301,81 @@ public sealed partial class DatabaseInitializer(
     }
 
     /// <summary>
-    /// Creates the second demo organization (the charity fund) with its database.
+    /// Creates the demo organizations beside the first one (the charity fund; with the full volume a company too), each
+    /// with its database.
     /// </summary>
+    /// <param name="demoUnits">The demo units: an organization is one whose parent is empty.</param>
     /// <param name="types">The unit types by code.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The fund, or null when its unit type was removed.</returns>
-    private async Task<Organization?> SeedDemoOrganizationAsync(Dictionary<string, UnitType> types, CancellationToken cancellationToken)
+    /// <returns>The organizations by code; one whose unit type was removed is left out.</returns>
+    private async Task<Dictionary<string, Organization>> SeedDemoOrganizationsAsync(IReadOnlyList<(string Code, string Name, string? Short, string Type, string? Parent)> demoUnits, Dictionary<string, UnitType> types, CancellationToken cancellationToken)
     {
-        var (code, name, shortName, typeCode, _) = DemoUnits.First(static u => u.Parent is { Length: 0 });
-        if (await registry.FindByCodeAsync(code, cancellationToken) is { } existing)
+        var organizations = new Dictionary<string, Organization>(StringComparer.OrdinalIgnoreCase);
+        var order = 0;
+        foreach (var (code, name, shortName, typeCode, parent) in demoUnits)
         {
-            return existing;
+            if (parent is not { Length: 0 })
+            {
+                continue;
+            }
+
+            order++;
+            if (await registry.FindByCodeAsync(code, cancellationToken) is { } existing)
+            {
+                organizations[code] = existing;
+            }
+            else if (types.TryGetValue(typeCode, out var type))
+            {
+                organizations[code] = await CreateOrganizationAsync(code, name, shortName, type.Id, order, cancellationToken);
+            }
         }
 
-        return types.TryGetValue(typeCode, out var type) ? await CreateOrganizationAsync(code, name, shortName, type.Id, 1, cancellationToken) : null;
+        return organizations;
     }
 
     /// <summary>
-    /// Creates the demo structures: the units of the first organization and of the fund, each in its database.
+    /// Creates the demo structures: the units of the first organization and of the other demo organizations, each in
+    /// its database.
     /// </summary>
     /// <param name="root">The first organization.</param>
-    /// <param name="fund">The fund, if it exists.</param>
+    /// <param name="organizations">The other demo organizations by code.</param>
+    /// <param name="demoUnits">The demo units, parents first.</param>
     /// <param name="types">The unit types by code.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The units by code with their organizations.</returns>
-    private async Task<Dictionary<string, (Organization Organization, Guid UnitId)>> SeedDemoUnitsAsync(Organization root, Organization? fund, Dictionary<string, UnitType> types, CancellationToken cancellationToken)
+    private async Task<Dictionary<string, (Organization Organization, Guid UnitId)>> SeedDemoUnitsAsync(Organization root, Dictionary<string, Organization> organizations, IReadOnlyList<(string Code, string Name, string? Short, string Type, string? Parent)> demoUnits, Dictionary<string, UnitType> types, CancellationToken cancellationToken)
     {
         var placed = new Dictionary<string, (Organization Organization, Guid UnitId)>(StringComparer.OrdinalIgnoreCase);
-        if (fund is not null)
+        foreach (var (code, organization) in organizations)
         {
-            placed[fund.Code] = (fund, fund.Id);
+            placed[code] = (organization, organization.Id);
         }
 
-        foreach (var organization in fund is null ? [root] : new[] { root, fund })
+        // A unit belongs to the organization its parent does; one without a parent to the first organization. The
+        // parents come first, so one pass finds them all; a unit of an organization that was not created has no owner.
+        var owners = new Dictionary<string, Organization>(organizations, StringComparer.OrdinalIgnoreCase);
+        foreach (var (code, _, _, _, parent) in demoUnits)
+        {
+            if (parent is null)
+            {
+                owners[code] = root;
+            }
+            else if (parent.Length > 0 && owners.TryGetValue(parent, out var owner))
+            {
+                owners[code] = owner;
+            }
+        }
+
+        foreach (var organization in (Organization[])[root, .. organizations.Values])
         {
             await scopes.RunAsync(organization, async services =>
             {
                 var target = services.GetRequiredService<OrganizationDbContext>();
                 var units = await target.OrganizationUnits.ToDictionaryAsync(static u => u.Code, StringComparer.OrdinalIgnoreCase, cancellationToken);
                 var order = 0;
-                foreach (var (code, name, shortName, typeCode, parent) in DemoUnits)
+                foreach (var (code, name, shortName, typeCode, parent) in demoUnits)
                 {
-                    // A unit belongs to the fund when its parent does; the fund itself is an organization of its own.
-                    var inFund = parent is { Length: > 0 } && fund is not null && placed.TryGetValue(parent, out var owner) && owner.Organization.Id == fund.Id;
-                    if (parent is { Length: 0 } || inFund != (organization.Id == fund?.Id))
+                    if (parent is { Length: 0 } || !owners.TryGetValue(code, out var owner) || owner.Id != organization.Id)
                     {
                         continue;
                     }
@@ -1422,14 +1407,15 @@ public sealed partial class DatabaseInitializer(
 
     /// <summary>
     /// Creates demo staff accounts with a known password (they still enroll an authenticator at the first sign-in), each
-    /// with positions in their organization.
+    /// with positions in their organizations. One marked so gets no password and awaits activation, or is blocked.
     /// </summary>
     /// <param name="root">The first organization.</param>
     /// <param name="units">The units by code with their organizations.</param>
     /// <param name="roles">The roles by code.</param>
+    /// <param name="staff">The demo people.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when the accounts exist.</returns>
-    private async Task SeedDemoStaffAsync(Organization root, Dictionary<string, (Organization Organization, Guid UnitId)> units, Dictionary<string, Role> roles, CancellationToken cancellationToken)
+    private async Task SeedDemoStaffAsync(Organization root, Dictionary<string, (Organization Organization, Guid UnitId)> units, Dictionary<string, Role> roles, IReadOnlyList<DemoPerson> staff, CancellationToken cancellationToken)
     {
         var password = options.Value.DemoPassword;
         if (string.IsNullOrWhiteSpace(password))
@@ -1438,31 +1424,57 @@ public sealed partial class DatabaseInitializer(
         }
 
         var created = 0;
-        foreach (var (email, last, first, middle, unitCode, role, title, taxNumber) in DemoStaff)
+        foreach (var person in staff)
         {
-            (Organization Organization, Guid UnitId) place = unitCode is null ? (root, root.Id) : units.GetValueOrDefault(unitCode);
-            if (place.Organization is null || await userManager.FindByEmailAsync(email) is not null)
+            (Organization Organization, Guid UnitId) place = person.Unit is null ? (root, root.Id) : units.GetValueOrDefault(person.Unit);
+            if (place.Organization is null || await userManager.FindByEmailAsync(person.Email) is not null)
             {
                 continue;
             }
 
             // A demo account gets its password from the settings instead of the activation, which is what proves an
-            // address: its made-up address counts as proven, so it can confirm its taxpayer number (review R2-Y01).
-            var user = new User(email, last, first, middle) { EmailConfirmed = true };
-            user.SetTaxNumber(taxNumber);
-            if (!(await userManager.CreateAsync(user, password)).Succeeded)
+            // address: its made-up address counts as proven, so it can confirm its taxpayer number (review R2-Y01). One
+            // that awaits activation has neither, like an account an administrator has just created.
+            var user = new User(person.Email, person.Last, person.First, person.Middle) { EmailConfirmed = !person.AwaitsActivation };
+            user.SetTaxNumber(person.TaxNumber);
+            if (person.IsBlocked)
+            {
+                user.SetActive(false);
+            }
+
+            var result = person.AwaitsActivation ? await userManager.CreateAsync(user) : await userManager.CreateAsync(user, password);
+            if (!result.Succeeded)
             {
                 continue;
             }
 
-            List<(Guid, Guid, string?, bool)> positions = [(place.UnitId, roles[role].Id, title, true)];
-            if (email == "head.dev@odc.local" && units.TryGetValue("DEV-WEB", out var sector) && sector.Organization.Id == place.Organization.Id)
+            // The main position first; another one in the same organization is a second position there (it shows how
+            // one person can work in several units), one in another organization makes the person work in both.
+            var positions = new Dictionary<Guid, (Organization Organization, List<(Guid UnitId, Guid RoleId, string? Title, bool IsPrimary)> Positions)>
             {
-                // A second, part-time position shows how one person can work in several units.
-                positions.Add((sector.UnitId, roles[SystemRoles.Employee].Id, "Архітектор програмного забезпечення", false));
+                [place.Organization.Id] = (place.Organization, [(place.UnitId, roles[person.Role].Id, person.Title, true)]),
+            };
+            foreach (var (unitCode, role, title) in person.Also)
+            {
+                if (!units.TryGetValue(unitCode, out var other))
+                {
+                    continue;
+                }
+
+                if (!positions.TryGetValue(other.Organization.Id, out var there))
+                {
+                    there = (other.Organization, []);
+                    positions[other.Organization.Id] = there;
+                }
+
+                there.Positions.Add((other.UnitId, roles[role].Id, title, there.Positions.Count == 0));
             }
 
-            await AddPositionAsync(place.Organization, user, positions, cancellationToken);
+            foreach (var (organization, held) in positions.Values)
+            {
+                await AddPositionAsync(organization, user, held, cancellationToken);
+            }
+
             created++;
         }
 

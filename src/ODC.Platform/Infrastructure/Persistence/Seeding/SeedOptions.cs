@@ -37,6 +37,12 @@ public sealed class SeedOptions
     public bool DemoData { get; set; }
 
     /// <summary>
+    /// Gets or sets how much demo data is created with <see cref="DemoData"/>: the basic set the tests rely on, or the
+    /// full one — more organizations, units and people — for looking at the cabinet with full lists.
+    /// </summary>
+    public DemoVolume DemoVolume { get; set; }
+
+    /// <summary>
     /// Gets or sets the password of demo accounts (development and demos only: they are created already activated, and still
     /// enroll an authenticator at the first sign-in). Demo accounts are not created when it is empty.
     /// </summary>

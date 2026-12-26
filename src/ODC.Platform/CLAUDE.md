@@ -90,7 +90,7 @@ Rules of this project:
   the master as its owner, then prepares the master's application role (`PrepareMasterRoleAsync`; the operator's commands run it too, under the start's lock `MasterLocks.Start`, only adding what is missing: `RepairMasterRoleAsync`, reviews R4-X03, R5-Z05) before anything
   else opens `MasterDbContext`, which connects as that role (`MasterDatabase`), and migrates every organization
   (the migrator: roles, privileges, an interrupted creation or deletion, the members' copies), writes the addresses accounts kept before the cabinet's rule of addresses in its form (`StoredAddresses`, review R1-Z04), creates the platform's
-  own data (roles, unit types, the first organization and administrator, with `Seed:DemoData` the demo people) and runs
+  own data (roles, unit types, the first organization and administrator, with `Seed:DemoData` the demo people of `DemoPopulation` — `Seed:DemoVolume`: `Basic`, which the tests rely on, or `Full`, three organizations and over a hundred people, whose documents and the rest `tools/DemoData` then makes through the API —) and runs
   every `IModuleSeed` in the modules' order (`SeedDemoAsync`, with the demo data only), each step on its own: a failure is
   logged and the next start tries again.
 - The migrations live in the host (`ModelRules.MigrationsAssembly = "ODC.Web"`): every place that builds context

@@ -46,7 +46,7 @@ public sealed class TestAuthority : IDisposable
     /// <param name="surname">The surname.</param>
     /// <param name="givenNames">The given names.</param>
     /// <param name="taxNumber">The taxpayer number (РНОКПП) of the person: the server accepts a signature only when it is
-    /// the number of the signer's account (the demo accounts' numbers are in <c>DatabaseInitializer.DemoStaff</c>).</param>
+    /// the number of the signer's account (the demo accounts' numbers are in <c>DemoPopulation.BasicStaff</c>).</param>
     /// <returns>The name.</returns>
     public static X500DistinguishedName Person(string surname, string givenNames, string taxNumber)
     {
