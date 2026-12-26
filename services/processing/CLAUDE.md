@@ -1,7 +1,8 @@
 # CLAUDE.md — services/processing (the processing service)
 
 A process of its own that parses other people's files for the cabinet: images become AVIF (libvips), .docx files PDFs
-(LibreOffice). A bug in either library then meets a process without a database, keys of the cabinet or a way out. It has
+(LibreOffice), and the text of scans is recognized (Poppler and Tesseract). A bug in any of them then meets a process
+without a database, keys of the cabinet or a way out. It has
 its own solution (`ODC.Processing.slnx`) and the versions, analyzers and conventions of the repository's root. The
 cabinet uses it only with `Processing:Url` (`src/ODC.Platform/Infrastructure/Processing`); how it is deployed:
 `docs/STACK.md`.
@@ -22,17 +23,18 @@ docker build -f services/processing/Dockerfile -t odc-processing:trial .
   an allowed common name (`ClientGate`, asked in the handshake and again by `RequestGate`). `/health/live` is no exception.
   No setting or variable opens another listener. Without its certificates it does not start (exit 2).
 - **A body is read only by whoever holds a turn**, after its length was checked (`Refusals.HasLength`). Another kind of work
-  (texts, say) is a route and limits in the leaf library, an endpoint with a lane of its own here, a method over
+  is a route and limits in the leaf library, an endpoint with a lane of its own here (as `Recognition/`), a method over
   `ProcessingClient` in the cabinet — and a check of the answer there.
 - **The cabinet trusts nothing this service answers**: never move a check of a result here in place of the cabinet's.
 - The log holds who asked, the address, the length, the status and the time: never a file's name or content. A header
   reaches it only when it has the exact form of a trace.
-- Files of a conversion lie in a folder of its run under `Conversion:WorkFolder`, deleted after it; the start empties the
-  service's folder there.
+- Files of a conversion or a recognition lie in a folder of its run under `Conversion:WorkFolder` or
+  `Recognition:WorkFolder`, deleted after it; the start empties the service's folder there.
 - **No network, no secret but its TLS key**: it calls nobody, and its container has an internal network alone. A setting
   that names another server or holds a password does not belong here.
 - Tests (`tests/ODC.Processing.Tests`) run the real service on a free port with certificates made in memory, and compare it
-  with the library on `tests/fixtures/processing` (written by `generate.mjs` there). A script stands in for LibreOffice.
+  with the library on `tests/fixtures/processing` (written by `generate.mjs` there). Scripts stand in for LibreOffice,
+  Tesseract and Poppler; one test of the recognition runs the real programs (CI installs them, elsewhere it is skipped).
 
 ## Protocol (`src/ODC.Processing.Core/Protocol`)
 
@@ -40,6 +42,7 @@ docker build -f services/processing/Dockerfile -t odc-processing:trial .
 | --- | --- | --- |
 | `POST /v1/images`, the file as the body | `ODC-Image-Kind: avatar\|news\|chat`; optionally `ODC-Image-Area: left,top,width,height`, fractions | 200 `application/vnd.odc.renditions` (`RenditionFrame`): `ODCR`, then version (1), width, height, length of the main file and of the thumbnail (32 bits each, big-endian), then both files |
 | `POST /v1/conversions/docx-to-pdf`, the file as the body | — | 200 `application/pdf` |
+| `POST /v1/recognitions`, a PDF or an image as the body | — | 200 `application/vnd.odc.text` (`RecognitionFrame`): `ODCT`, then version, pages, whether the text was cut (32 bits each, big-endian), then the text in UTF-8, a form feed between the pages |
 | `GET /health/live` | — | 200 |
 
 Every request may carry `ODC-Trace-Id` (32 lower-case hexadecimal digits); anything else there is ignored. An answer
@@ -47,10 +50,11 @@ without a result names the reason in `ODC-Outcome` (`ProcessingOutcomes`):
 
 | Status | `ODC-Outcome` | What the cabinet makes of it |
 | --- | --- | --- |
+| 422 | any, of a recognition | the scan is left alone (`unrecognized`) |
 | 422 | `not-an-image` | an image that cannot be read |
 | 422 | `too-complex` (pixels or time) | 400 `image_too_complex` |
 | 422 | `failed` | 503 `conversion_failed` |
-| 503 with `Retry-After` | `busy` | 503 `image_busy` or `conversion_busy` |
+| 503 with `Retry-After` | `busy` | 503 `image_busy` or `conversion_busy`; a scan waits 5 minutes |
 | 400 (headers), 403 (a stranger), 411 (no length), 413 (too long), anything else, no answer | — | 503 `processing_unavailable` |
 
 A change of the protocol is deployed on both sides together: there is one version and no negotiation.
@@ -65,6 +69,11 @@ A change of the protocol is deployed on both sides together: there is one versio
 | time | 20 s an image, 40 s a conversion; 30 s and 15 s of waiting for a turn | `ImageEncoder`, `Conversion:TimeoutSeconds`, `DocumentConverter` |
 | at once | 2 images and 1 profile photo, 16 waiting in each lane; 1 conversion, 2 waiting | `WorkLane`, the settings below |
 | connections | 64, 32 requests each; headers of 8 KB; 10 s for the handshake and for the headers | `ProcessingApplication` |
+
+A recognition: a file of 25 MB, 1 MB of text, one scan at a time with `Recognition:Waiting` more (15 s for a turn),
+`Recognition:TimeoutSeconds` for the scan and 45 s for one run of a program, `Recognition:MaxPages` pages, a page drawn with
+its long side at 3508 pixels. `pdfinfo` counts the pages, `pdftoppm` draws them one by one in grey, Tesseract reads each; an
+image goes through libvips first. Each program runs with a bare environment, on one thread, held by `prlimit`.
 
 `ConverterProcess` gives LibreOffice only what begins like an archive, names the one format to read it as
 (`--infilter`), a bare environment, a profile and a folder of the run, and ends it with its children when its time is
@@ -84,11 +93,16 @@ minutes).
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `Tls:CertificatePath`, `Tls:KeyPath`, `Tls:ClientAuthorityPath` | empty | PEM files, all needed |
-| `Tls:AllowedClients` | `odc-web`, `odc-worker` (`appsettings.json`) | common names; a setting replaces them by position, so the stack names `odc-web` twice to allow it alone |
+| `Tls:AllowedClients` | `odc-web`, `odc-worker` (`appsettings.json`) | common names; a setting replaces them by position (naming one twice allows it alone). The stack names both: the web process sends images and .docx files, the worker scans |
 | `Images:Concurrent`, `ConcurrentProfilePhotos`, `Waiting` | 2, 1, 16 | the two lanes |
 | `Conversion:Command` | empty (the image: `/usr/bin/soffice`) | without it conversions fail and images work |
 | `Conversion:WorkFolder` | `work` (the image: `/work`) | the service makes `odc-processing` in it and empties that at every start |
 | `Conversion:TimeoutSeconds`, `Waiting` | 40 (5–600), 2 | |
+| `Recognition:Command`, `RasterizerCommand`, `PageCountCommand` | empty (the image: Tesseract, `pdftoppm`, `pdfinfo`) | all three needed; without them a recognition answers 503 and the rest works |
+| `Recognition:LimiterCommand`, `DataFolder` | empty (the image: `prlimit`, the folder of the trained data) | |
+| `Recognition:Languages` | `ukr+eng` | as Tesseract names them |
+| `Recognition:WorkFolder` | `work` (the image: `/work`) | as the conversion's |
+| `Recognition:TimeoutSeconds`, `MaxPages`, `Waiting`, `MemoryMegabytes` | 120 (10–600), 50 (1–500), 2 (0–64), 768 (128–8192) | the cabinet's own time for a scan (180) must be longer |
 | `Logs:FilePath`, `RetainedFiles`, `MaxFileMegabytes` | empty (the image: `/var/log/odc/processing-.log`), 14, 50 | CLEF with `Service=processing`; the console always |
 
 A setting it refuses ends the start with exit code 2.
@@ -100,6 +114,6 @@ A setting it refuses ends the start with exit code 2.
 every request needs a client's certificate, and the container holds none. `ProcessingImageTests` and `StackSamplesTests`
 of the cabinet hold both to it.
 
-**What remains**: LibreOffice runs under the service's own account, so a document that takes it over can read the TLS
+**What remains**: LibreOffice, Poppler and Tesseract run under the service's own account, so a document that takes it over can read the TLS
 key and the other files under way, and answer in the service's name until the certificate is replaced. It reaches no
 data of the cabinet, which checks every answer.

@@ -35,7 +35,8 @@ openapi-typescript). Update both aliases together; drop the TS 6 alias once type
 **`@babel/core` stays on 7.x** although 8 is out (the one exception to "always the newest"): `babel-plugin-react-compiler`
 1.0.0 is written for the syntax tree of Babel 7, and under Babel 8 it gives up, without a word, on every component whose
 props pattern holds a default value (`{ type = "button" }`: 81 components, `Button`, `Icon`, `DataGrid` and the document
-card among them, were not compiled until 2026-12-26). Move to 8 only with a compiler that supports it, and count the
+card among them, were not compiled until 2026-12-26). Dependabot ignores its major updates for that reason
+(`.github/dependabot.yml`: lift it with the move). Move to 8 only with a compiler that supports it, and count the
 compiler's own `CompileError` events before and after (its `logger` option; `docs/UI-REVIEW.md` has the numbers).
 
 **What the React Compiler does not compile** it skips silently, the whole component or hook: `try … finally`, a `try`
@@ -553,10 +554,18 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   `emptyAction` is the way on from an empty list («Скинути фільтри», the first item). `Pagination` shows nothing while
   everything fits on the smallest page.
 - Words: «підписант», «кабінет» (not «система»), «електронна пошта», «застосунок-автентифікатор», «Довірчий список»,
-  «надіслати на підпис», «Статус»; of a signature: «формат» (CAdES, PAdES, ASiC-E), «рівень» (CAdES-T, B-LT), «розміщення» (detached,
+  «надіслати на підпис», «Статус» (never «Стан»); of a signature: «формат» (CAdES, PAdES, ASiC-E), «рівень» (CAdES-T, B-LT), «розміщення» (detached,
   enveloped), «тип» only for «кваліфікований» / «удосконалений», a certificate is «кваліфікований» or «некваліфікований», the CA is
-  «надавач», never «ЦСК»; «Підтримка» is the section, «звернення» what a person sends there; «Ви» is capitalised, the apostrophe is straight. English: "email", "taxpayer ID",
+  «надавач», «ЦСК» only inside the proper names of two providers; «Ви» is capitalised, the apostrophe is straight. English: "email", "taxpayer ID",
   "Could not …". A button names its action, an event of the audit log what happened («Роль змінено»).
+- Words that are easily mixed up: «сеанс» ("session") is a sign-in that stands on a device, «вхід» ("sign-in") only the act of signing in,
+  never «сесія». «Звернення громадян» ("citizens' appeals") is the section of the organization, «звернення до підтримки» ("support
+  request") what a person sends to «Підтримка»: a notification, an e-mail or a search result that stands alone says which. «Доручення»
+  ("assignment"), never «резолюція» (one sentence of the manual explains it). An appeal has a «тема» ("topic", a list the organization
+  keeps; never «тематика») and a «короткий зміст» ("subject"). «Підписант» in the interface, «підписувач» only on the sheet of
+  signatures and in the verification protocol.
+- English of the records: «контроль» "tracking", «ознайомлення» "acknowledgement" (a round: "acknowledgement round"), «відхилено»
+  "Declined", «номенклатура справ» "file plan", «справа» "file" (what lies in it is then "documents" or "content", never "files").
 - **What is chosen is light, what acts is ink**: the current entry of a menu takes `--ds-color-surface-3`, the current tab the sheet
   `--ds-color-selected`, a chosen card (`Segmented`) an ink frame and a check mark, a chosen option of a `Select` its check mark. The
   ink fill is for the primary button and for what waits for the person, so it is the one dark place of a page; only controls the
@@ -570,7 +579,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   repeat the title. The home page has the same `PageHeader` as every other (the greeting is its title, `documentTitle` its tab).
   Figures (`StatCard`) are compact: the number first, a quiet icon in the corner, «0» muted; `inverse` marks only what waits for
   the person. Tabs carry no icons unless they are two or three. A state that is usual (`Активний`, `Працює`) is an outline badge,
-  the filled one is for what stands out. Counters of zero are not drawn on cards.
+  and so is a finished one («Підписано», «Погоджено»: `success`); the filled one is for what waits or warns. Counters of zero are not drawn on cards.
 - A hovered choice that is not chosen (`Segmented`) only takes a tint: a frame there reads as «chosen».
 - **A person is addressed in the vocative** (`addressName` in `shared/i18n/vocative.ts`: «Добрий день, Олександре!»): a name whose
   form is not in its list is left out («Добрий день!»), never guessed nor put in the nominative.
@@ -689,7 +698,8 @@ rule that keeps features apart):
 - happy-dom quirks met so far: a `user.click` into a Tiptap editor may leave an empty paragraph before the typed one;
   pointer moves fire a stray `mouseleave` (a hover-closed picker needs `fireEvent.click`); multipart parsing drops
   empty fields and reads non-ASCII file names as Latin-1 (use ASCII names when asserting `FormData`); `user-event`
-  installs its own `navigator.clipboard` on setup, so stub the clipboard after `renderPage`. Lingui components need
+  installs its own `navigator.clipboard` on setup, so stub the clipboard after `renderPage`; `Selection.modify` is missing
+  (ProseMirror calls it when a click lands in an editor that is not empty: `setup.ts` stands in). Lingui components need
   `renderPage` (or an `I18nProvider`), not a bare `render`. Nothing is laid out: `scrollTop` ignores writes (define
   `scrollHeight`/`clientHeight`/`scrollTop` as plain properties when a test needs them), `scrollIntoView` is a spy away,
   `IntersectionObserver` is missing (`vi.stubGlobal` a class that keeps the callback), and ProseMirror cannot place a

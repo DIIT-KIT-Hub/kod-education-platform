@@ -10,12 +10,12 @@
 
 <!-- api-table:start -->
 
-## Вхід і сесія
+## Вхід і сеанс
 
 | Адреса | Методи |
 | --- | --- |
 | `/auth/context` | `GET` (без входу) |
-| `/auth/language` | `PUT` (без входу) |
+| `/auth/language` | `POST` (без входу), `PUT` |
 | `/auth/login` | `POST` (без входу) |
 | `/auth/login/authenticator` | `GET` (без входу), `POST` (без входу) |
 | `/auth/login/authenticator/email-code` | `POST` (без входу) |
@@ -232,7 +232,7 @@
 | `/documents/{id}/acquaintance/signature` | `POST` |
 | `/documents/{id}/acquaintance/statement` | `POST` |
 
-## Резолюції та доручення
+## Доручення
 
 | Адреса | Методи |
 | --- | --- |

@@ -51,7 +51,8 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
   own entity, the saves of both databases on one entry);
 - how exceptions of the API become problem details (`ApiExceptionHandlerTests`); what anybody can send to make the server
   fail, on a real Kestrel (`AnonymousFailureTests`: PIPE-02, no error in the log; every security header on a 500 and a 404:
-  PIPE-07); `odc-command` as isolated as `odc.service` (`DeploymentSamplesTests`: OPS-N1);
+  PIPE-07); `odc-command` as isolated as `odc.service`, and the worker's unit (`DeploymentSamplesTests`: OPS-N1); where the telemetry may
+  go (`TelemetrySettingsTests`);
 - the health of the log's sinks (`LogSinkHealthTests`: the PostgreSQL sink's account of its retention, in any culture,
   keeps the readiness healthy and counts nothing; a failure degrades it for 15 minutes, counts in `odc.log.failures` and
   goes to the error stream; anything but that very account — another sentence, several lines — is a failure);

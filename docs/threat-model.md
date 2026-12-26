@@ -17,7 +17,7 @@ Worker; the server verifies every signature it stores.
 
 The same program runs as one process or in two roles (`Hosting:Role`): `Web` answers the requests, `Worker` does the background
 work. Around it may stand, each only when it is configured, RabbitMQ, a processing service that opens strangers' images and
-.docx files (`services/processing`, a program of its own), Valkey, ClamAV and OpenSearch
+.docx files and recognizes the text of scans (`services/processing`, a program of its own), Valkey, ClamAV and OpenSearch
 ([ADR 0009](adr/0009-services-around-the-monolith.md)). `deploy/stack` runs them all in Docker on one machine
 ([STACK.md](STACK.md)); what this document says of networks and containers is of that stack.
 
@@ -30,13 +30,13 @@ work. Around it may stand, each only when it is configured, RabbitMQ, a processi
 | Around a document: comments, who opened or downloaded it, its history, exports of the register | they tell of people's work and of what was said before a decision; an export leaves the cabinet as a file |
 | Verification codes of printed copies (`document_verification_codes`) | whoever holds one learns, without a sign-in, the document's number, state and signers' names; kept as a SHA-256 and encrypted with Data Protection |
 | Invitations to sign without an account (`external_invitations`, `external_proofs`) | the e-mailed code is a bearer secret (kept as a SHA-256; encrypted only until the letter is queued); the proof holds the statement, the signature and the certificate of a person outside the cabinet, with their name, address and numbers |
-| The texts of documents extracted for the search (`document_texts`) | up to 1 MB of every file, unencrypted in the organization's database, while the files themselves are encrypted at rest |
+| The texts of documents extracted for the search (`document_texts`) | up to 1 MB of every file, the recognized text of scans included, unencrypted in the organization's database, while the files themselves are encrypted at rest |
 | Counterparties and their contacts; the terms of contracts | business contacts, personal data (taxpayer numbers, masked in the audit trail and for everybody without `counterparties.manage`) and amounts |
 | Citizens' appeals (`appeals` and the documents linked to them) | names, addresses, contacts, social categories and complaints of people outside the cabinet; masked in the audit trail, erased by hand or after the retention period |
 | Cases, acts of destruction, legal holds, records of destroyed documents | what may be destroyed, by whose decision, and the proof of what was |
 | Secrets of identity providers, the bot's token, the VAPID key, the S3 access key, the passwords of Redis or Valkey | the first signs the cabinet in to a provider; the bot's writes to the connected chats; the VAPID key's loss ends every browser's subscription; the S3 key deletes or withholds the files, as ciphertext |
 | The broker's accounts `odc_web` and `odc_worker` | they send and take pointers to outbox messages and wake-up signals: no data, but the order in which work is done |
-| The private authority of the stack and the keys it signed | the web process's client key opens the processing service; the authority's key would make any service or client of the stack |
+| The private authority of the stack and the keys it signed | the client key of the web process or of the worker opens the processing service; the authority's key would make any service or client of the stack |
 | The logs in OpenSearch and the passwords of `odc_reader` and `odc_ingest` | who did what, when and from which address (`UserId`, `ClientIp`, user agents): personal data, though without the contents of documents |
 | Accounts: password hashes, authenticator keys, recovery codes, passkeys (public keys only), refresh token families | taking over an account |
 | Personal API keys (`api_keys`; the secret itself is only with its owner's program) | whoever holds one reads and changes documents in its owner's name, without a second factor, until it ends |
@@ -60,7 +60,7 @@ work. Around it may stand, each only when it is configured, RabbitMQ, a processi
 
 ## Actors
 
-- **Anonymous visitor** — reaches only the sign-in, the activation, the choice of the language, the client's page and files, the
+- **Anonymous visitor** — reaches only the sign-in, the activation, the choice of the language (`POST /api/v1/auth/language`, which only sets a cookie), the client's page and files, the
   health words, the address of the browsers' CSP reports (`/csp-reports`), the unsubscribe link of an e-mail
   (`/api/v1/notifications/unsubscribe`, with its token) and the verification of a printed copy (`/verify`,
   `GET /api/v1/verification/{code}`, with its code), the names of the enabled identity providers with the start and the
@@ -129,7 +129,7 @@ work. Around it may stand, each only when it is configured, RabbitMQ, a processi
 The stack puts a boundary between every two of its parts, a network per pair; a container stands only in the networks it needs:
 
 ```
- internet ─443─▶ proxy ──edge──▶ web ──proc (TLS, client certificate)──▶ processing     files of strangers, no secrets
+ internet ─443─▶ proxy ──edge──▶ web ──proc (TLS, client certificate)──▶ processing ◀── worker (scans)     files of strangers, no secrets
                                   │ ───scan (no TLS)──▶ clamd                           files of strangers, no secrets
                                   │ ───bus (TLS, an account each)──▶ RabbitMQ ◀── worker     pointers and signals, no data
                                   │ ───live (TLS, an account each)──▶ Valkey ◀─── worker     live messages, nothing stored
@@ -137,9 +137,9 @@ The stack puts a boundary between every two of its parts, a network per pair; a 
  log files of web, worker, processing ──read-only──▶ Fluent Bit ──logs (TLS)──▶ OpenSearch ◀── Dashboards (127.0.0.1)
 ```
 
-**The secrets are split between the two processes**: the token-signing key and the client key of the processing service are the web
-process's alone, the password of the mail server and the bot's token the worker's alone; each has its own account of the broker
-and of Valkey. Both hold the accounts of the databases and the Data Protection keys. **The split therefore does not
+**The secrets are split between the two processes**: the token-signing key is the web process's alone, the password of the mail
+server and the bot's token the worker's alone; each has its own client key of the processing service and its own account of the
+broker and of Valkey. Both hold the accounts of the databases and the Data Protection keys. **The split therefore does not
 protect the data from a takeover of either process**: it takes away the forging of access tokens with the cabinet's key from
 one and the mail account from the other, and keeps the worker out of reach of requests. What does shrink a takeover
 is the processing service, which holds nothing.
@@ -388,8 +388,9 @@ stays the only place where an event is kept.
 | An uploaded file carries malware for whoever downloads it | with `Storage:Antivirus` every upload is scanned by clamd before it is stored, and one that is not scanned is refused by default; the allow-list, the content signatures and the downloads stay | `UploadScanTests`, `DocumentMalwareTests`, `AttachmentMalwareTests`, `ImportMalwareTests`, `PhotoMalwareTests` |
 | A stranger answers for clamd or reads the files on the way | the protocol protects nothing: loopback or a closed network only (the operator's); in the stack a network of the web process and clamd alone, without a way out | `StackSamplesTests` |
 | A broken or hostile scanner holds the uploads or fills the memory | one deadline per scan, a bounded lane, chunks of 64 KB, an answer of at most 1 KB, its text cut and cleaned before the log | `ClamAvScannerTests` |
+| A hostile scan takes over Tesseract or Poppler | the recognition is off by default and runs in the processing service alone, never in the cabinet: each program with a bare environment, one thread and limits of memory and time, one scan at a time. **Residual**: a takeover may return any text for a scan, which then misleads only the search | `RecognitionEndpointTests` |
 | A hostile image or .docx takes over the program that opens it | with `Processing:Url` neither libvips nor LibreOffice opens a stranger's file in the cabinet's process: the processing service does. It holds only its own TLS key, no database account, key ring or file of the cabinet, and reaches nothing beyond its network. Its takeover shows the images and templates that pass through it while it is held and lets it return a wrong picture or PDF; it opens nothing else. Without `Processing:Url` both are opened in the cabinet's process or its child, and the isolation of LibreOffice is the operator's wrapper (docs/DEPLOYMENT.md) | `StackSamplesTests`, `ModuleArchitectureTests` |
-| Somebody else than the web process asks the processing service, or answers for it | mutual TLS (1.2 or 1.3) under one pinned authority: the client's name must be on the list (in the stack `odc-web` alone), checked in the handshake and again for every request; the cabinet checks the server's name and authority | `ClientCertificateTests`, `ProcessingConnectionTests` |
+| Somebody else than the cabinet's processes asks the processing service, or answers for it | mutual TLS (1.2 or 1.3) under one pinned authority: the client's name must be on the list (in the stack `odc-web` and `odc-worker`), checked in the handshake and again for every request; the cabinet checks the server's name and authority | `ClientCertificateTests`, `ProcessingConnectionTests` |
 | The processing service returns something else than was asked | the cabinet trusts no answer: an image must be an AVIF of exactly the expected structure and size (`RenditionCheck`, without a decoder), a PDF must pass the strict reader (`ConvertedPdf`). **Residual**: the coded picture inside the AVIF is not decoded by the cabinet, only by the browser, and a wrong but well-formed picture or text is not noticed | `RenditionTests` |
 | A file that never ends holds the processing service | limits of size, pixels, time (20 s an image, 40 s a conversion) and of work at once; the refusal is 503 `processing_unavailable` with `Retry-After`, and documents and signatures go on | `ImagesEndpointTests`, `DocxToPdfEndpointTests` |
 | A hostile template asks another site, or reads files (LibreOffice) | templates only from `documents.types`; a folder and a profile per conversion, a deadline, few at once; in the stack no way out of the network | — |
@@ -431,9 +432,10 @@ stays the only place where an event is kept.
 The whole stack on one machine, probed from outside and from inside every container's network:
 
 - **Networks.** The database has no network; the processing service, clamd, RabbitMQ and Valkey reach nothing outside their own
-  port and have no route to the internet; the worker reaches neither the processing service, clamd nor the proxy; RabbitMQ
+  port and have no route to the internet; the worker reaches neither the processing service, clamd nor the proxy (since then it
+  reaches the processing service, for the scans, with a certificate of its own); RabbitMQ
   answers on 5671 alone; of the site only 443 is published.
-- **The processing service.** Refused: no client certificate, the worker's, the server's own, a self-made one, one of a foreign
+- **The processing service.** Refused: no client certificate, the worker's (admitted since), the server's own, a self-made one, one of a foreign
   authority with the right name, and TLS 1.1. An SVG, a header that promises 900 megapixels, and text, HTML or an .odt renamed to
   .docx were refused; a document with an outside link was converted without a request leaving; a huge one was stopped after some
   40 s and the service went on.

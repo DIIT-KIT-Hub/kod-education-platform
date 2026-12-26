@@ -111,6 +111,7 @@ since nobody signs without it).
   - `ContainerSamplesTests` (`deploy/container`, `deploy/nginx`): pinned versions, the database and the proxy of CI,
     only the lines a trial changes, the proxy's own 429, no code or parameter in its log, nothing of the trial in
     production;
+  - `DeploymentSamplesTests`: the units of systemd, the worker's `odc-worker.service` too;
   - `LogStackSamplesTests`: Fluent Bit reads only the cabinet's files, no other container can write as the cabinet,
     nothing is lost silently, the masks and the mapping, the rights of OpenSearch's accounts, no default password, the
     retention;
@@ -118,7 +119,7 @@ since nobody signs without it).
 - `WorkerHostTests` (there too) starts the host as a worker: the health alone, no signing key, each role's checks.
 - The processing service is tested in `services/processing/tests/ODC.Processing.Tests`
   (`services/processing/CLAUDE.md`), its client in `ODC.Platform.UnitTests/Infrastructure/Processing`; both read
-  `tests/fixtures/processing`.
+  `tests/fixtures/processing`. Its tests of the recognition run the real Tesseract and Poppler, which CI installs.
 
 ## Helpers
 

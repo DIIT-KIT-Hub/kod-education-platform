@@ -73,7 +73,7 @@
 
 **Спостережуваність** (docs/OBSERVABILITY.md). Кожен запит має ідентифікатор трасування W3C (32 шістнадцяткові цифри): він стоїть у кожному рядку логу (файл, консоль, таблиця `logs` — стовпці `trace_id`, `span_id` з індексом), у кожному записі журналу аудиту, який запит залишив (`audit_entries.trace_id`; пошук журналу аудиту знаходить за ним усі події запиту), і як `traceId` у кожній відповіді з помилкою (клієнт показує його як «Код запиту для підтримки»). Отже, за кодом, який людина назвала підтримці, знайдіть її запит: `SELECT * FROM logs WHERE trace_id = '<код>' ORDER BY timestamp;`.
 - `Logs:FileFormat`: `Text` (типово, рядки для читання) або `Json` (компактний JSON, CLEF — подія з усіма властивостями на рядок) для збирача логів (Vector, Fluent Bit, Promtail, Filebeat).
-- **OpenTelemetry**: задайте стандартні змінні середовища — `OTEL_EXPORTER_OTLP_ENDPOINT` (наприклад, `http://otel-collector:4317`; без неї нічого не надсилається), за потреби `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` (тоді порт 4318), `OTEL_EXPORTER_OTLP_HEADERS` (ключ колектора; це секрет — лише в середовищі), `OTEL_SERVICE_NAME` (типово `odc`), `OTEL_RESOURCE_ATTRIBUTES`. Тоді в колектор ідуть трасування (запити API, кожна команда й запит конвеєра, доставки outbox, запити до PostgreSQL і вихідні HTTP-виклики), метрики (ASP.NET Core, Kestrel, середовище .NET, HttpClient, Npgsql, EF Core, Identity і власні `odc.*`: тривалість команд і запитів, доставки outbox, надіслані й «мертві» листи, записи аудиту, збої запису логу) і логи від рівня `Logs:CollectorMinimumLevel` (типово Information). Ставте колектор (OpenTelemetry Collector, Grafana Alloy) поруч із сервером, а не в інтернеті.
+- **OpenTelemetry**: задайте стандартні змінні середовища — `OTEL_EXPORTER_OTLP_ENDPOINT` (наприклад, `http://127.0.0.1:4317` на цій машині або `https://otel.example.gov.ua:4317` на іншій: без TLS старт поза Development зупиняється; без адреси нічого не надсилається), за потреби `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` (тоді порт 4318), `OTEL_EXPORTER_OTLP_HEADERS` (ключ колектора; це секрет — лише в середовищі), `OTEL_SERVICE_NAME` (типово `odc`), `OTEL_RESOURCE_ATTRIBUTES`. Тоді в колектор ідуть трасування (запити API, кожна команда й запит конвеєра, доставки outbox, запити до PostgreSQL і вихідні HTTP-виклики), метрики (ASP.NET Core, Kestrel, середовище .NET, HttpClient, Npgsql, EF Core, Identity і власні `odc.*`: тривалість команд і запитів, доставки outbox, надіслані й «мертві» листи, записи аудиту, збої запису логу) і логи від рівня `Logs:CollectorMinimumLevel` (типово Information). Ставте колектор (OpenTelemetry Collector, Grafana Alloy) поруч із сервером, а не в інтернеті.
 - `Telemetry:TraceSamplingRatio` (0–1, типово 1) — частка нових трасувань, які записуються; `Telemetry:TrustIncomingTraceContext` (типово `false`): заголовок `traceparent` вхідного запиту продовжує трасування лише тоді, коли його ставить ваш шлюз, а не браузер; назовні (надавачам підпису, видавцеві списку довіри) кабінет контекст трасування не передає ніколи. Текст SQL з паролями ролей (`CREATE/ALTER ROLE … PASSWORD`) у трасування не потрапляє.
 - Якщо лог не вдається записати (база логу недоступна, диск заповнено, колектор відмовляє), повідомлення йде в потік помилок (журнал systemd), метрику `odc.log.failures`, а `/health/ready` чверть години відповідає `Degraded`.
 
@@ -122,13 +122,14 @@ curl -fsS -H 'Host: odc.example.gov.ua' http://127.0.0.1:5000/health/ready   # H
 | `/opt/odc/releases/v…`, посилання `/opt/odc/current` | `root:root` 755 / 644 | версії кабінету; служба їх не змінює |
 | `/etc/odc` | `root:odc` 750 | налаштування й ключі |
 | `/etc/odc/credentials` | `root:root` 700, файли 600 | секрети, зашифровані ключем цієї машини, файл на кожен (`Розділ__Ключ`); розшифровує systemd |
+| `/etc/odc/credentials-worker` | `root:root` 700, файли 600 | лише з фоновим процесом: його власні секрети Redis і брокера («Кілька процесів») |
 | `/etc/odc/appsettings.Production.json` | `root:odc` 640 | решта налаштувань, без секретів |
 | `/etc/odc/dataprotection.pfx` | `root:odc` 640 | сертифікат Data Protection |
 | `/etc/odc/jwt-signing-key.pem` | `odc:odc` 600 | ключ токенів; з ширшими правами старт зупиняється |
 | `/var/lib/odc`, `/var/log/odc` | `odc:odc` 700 | файли, список довіри, сховище ІІТ; логи (створює systemd) |
 | `/var/backups/odc` | `odc:odc` 700 | копії й архіви журналу; найкраще окремий том |
 
-**systemd**: зразок служби — [`deploy/odc.service`](../deploy/odc.service) (він є і в архіві випуску), CI перевіряє його ізоляцію (`systemd-analyze security --offline`). Служба пише лише у `/var/lib/odc`, `/var/log/odc`, `/var/backups/odc` і власну `/tmp`; тому `appsettings.Production.json` мусить винести з теки програми все, що типово лежить в `App_Data` (приклад вище: `Storage:PrivateRoot`, `Organizations:BackupRoot`, `Logs:FilePath`, `Signing:TrustList:CacheFolder`, `Signing:Iit:StorePath`, `Authentication:Jwt:SigningKeyPath`).
+**systemd**: зразок служби — [`deploy/odc.service`](../deploy/odc.service) (він є і в архіві випуску), CI перевіряє його ізоляцію (`systemd-analyze security --offline`). Для окремого фонового процесу є [`deploy/odc-worker.service`](../deploy/odc-worker.service) («Кілька процесів»). Служба пише лише у `/var/lib/odc`, `/var/log/odc`, `/var/backups/odc` і власну `/tmp`; тому `appsettings.Production.json` мусить винести з теки програми все, що типово лежить в `App_Data` (приклад вище: `Storage:PrivateRoot`, `Organizations:BackupRoot`, `Logs:FilePath`, `Signing:TrustList:CacheFolder`, `Signing:Iit:StorePath`, `Authentication:Jwt:SigningKeyPath`).
 
 ```bash
 sudo install -o root -g root -m 644 /opt/odc/current/deploy/odc.service /etc/systemd/system/odc.service
@@ -512,14 +513,15 @@ $parameters.Provider = $provider
 Кабінет — один застосунок, і **одного процесу досить**: з типовими налаштуваннями він робить усе, а брокер, Redis і окремі служби
 йому не потрібні. Такий запуск підтримується й далі. Той самий застосунок можна запустити як вебпроцеси й фоновий: їх розрізняє лише
 `Hosting:Role`. Навіщо це — [ADR 0009](adr/0009-services-around-the-monolith.md). Готовий поділ на одній машині з усіма службами
-довкола — стек Docker Compose `deploy/stack` ([STACK.md](STACK.md)); зразка unit systemd для фонового процесу немає.
+довкола — стек Docker Compose `deploy/stack` ([STACK.md](STACK.md)); для systemd — `deploy/odc-worker.service` («Фоновий процес під systemd» нижче).
 
 | | `Web` | `Worker` |
 | --- | --- | --- |
 | Відповідає на запити | API, живе з'єднання, вхід, сторінки клієнта | лише `/health/live` і `/health/ready` |
 | Фонова робота | лише своя: ключ токенів, список довіри, файли бібліотеки підпису, закриття живих з'єднань завершених входів | решта: черга подій, пошта, push, Telegram, вебхуки, нагадування, копії за розкладом, створення й видалення організацій, ланцюжки журналу, пошук у текстах, справи, прибирання |
 | Готовність: спільне | бази, файли, копії, Redis, брокер, лог | те саме |
-| Готовність: своє | антивірус, ключ токенів, підписання, служба обробки файлів | цілість файлів справ, записи доказів |
+| Готовність: своє | антивірус, ключ токенів, підписання | цілість файлів справ, записи доказів |
+| `Processing:*` | зображення й PDF із шаблонів | розпізнавання тексту сканів, якщо його ввімкнено |
 | `Authentication:Jwt:SigningKeyPath` чи `HardwareKey` | потрібен | не давайте: він токенів не випускає |
 
 **Спільне для всіх процесів:**
@@ -532,7 +534,8 @@ $parameters.Provider = $provider
 Із `Processes` виводяться ліміти з'єднань ролей PostgreSQL, розрахунок `max_connections` і вимога Redis; `Servers` ділить ліміти частоти.
 **Старт зупиняється з кодом 2**, коли `Processes` менше за `Servers`, коли роль `Web` чи `Worker`, а числа рівні, і коли процесів
 більше одного без `Realtime:Redis:ConnectionString`. Команди оператора перевіряють ті самі налаштування: запускайте їх з тими самими
-числами й рядком Redis; роль для них не важлива, фонової роботи вони не починають.
+числами й рядком Redis; роль для них не важлива, фонової роботи вони не починають. З `Servers` понад 1 їм, як і старту, потрібен
+`Authentication:Jwt:SigningKeyPath` або `HardwareKey`: без нього команда, зокрема `migrate`, завершується з кодом 2.
 
 **Порт фонового процесу** (наприклад, `ASPNETCORE_URLS=http://127.0.0.1:8081`) не відкривайте назовні. `AllowedHosts` діє й для нього:
 перевірка стану має надсилати дозволений заголовок `Host`. Стежте за готовністю **обох** процесів: мертві події й розірвані ланцюжки
@@ -553,9 +556,24 @@ $parameters.Provider = $provider
 **Коли фоновий процес стоїть**, запити працюють, а листи й решта фонової роботи чекають у базах. На випробуванні
 2026-12-26 обліковий запис, створений за цей час, отримав запрошення через 58 с після повернення процесу.
 
+### Фоновий процес під systemd
+
+Зразок — [`deploy/odc-worker.service`](../deploy/odc-worker.service): фоновий процес поруч з `odc.service` на тій самій машині. CI перевіряє
+його `systemd-analyze`; на справжньому сервері його ще не запускали.
+
+1. `odc.service` стає вебпроцесом: у доповненні (`systemctl edit odc`) задайте `Hosting__Role=Web`, з брокером — ще й
+   `Outbox__Delivery=Broker`, і додайте рядки `LoadCredentialEncrypted` для `Realtime__Redis__ConnectionString` та `Broker__Password`.
+2. Спільне для обох процесів і `odc-command` запишіть в `appsettings.Production.json`: `Organizations:Servers=1`,
+   `Organizations:Processes=2`, `Organizations:BackupRootShared=true`, `Realtime:Redis:ChannelPrefix`, а з брокером — `Broker:Host`,
+   `Broker:CertificateAuthorityPath` і `Broker:UserName` вебпроцесу.
+3. Власні секрети фонового процесу (рядок Redis, пароль `odc_worker`) покладіть у `/etc/odc/credentials-worker`. Не кладіть їх в
+   `/etc/odc/credentials`: звідти все отримує `odc-command`.
+4. Фоновий процес відповідає про стан на `127.0.0.1:8081` і пише власний лог `odc-worker-*.log`.
+5. Оновлення: `systemctl stop odc odc-worker`, `odc-command migrate`, `systemctl start odc odc-worker`.
+
 ### Перезапуск після збою
 
-- **systemd** (`deploy/odc.service`): `Restart=always`, крім коду 2 — відмови від налаштувань.
+- **systemd** (`deploy/odc.service`, `deploy/odc-worker.service`): `Restart=always`, крім коду 2 — відмови від налаштувань.
 - **Docker** (`deploy/container`, `deploy/stack`): `restart: unless-stopped`. Служби повертаються після збою, перезапуску Docker чи
   машини; зупинена вами лишається зупиненою. Код 2 Docker не вирізняє: процес пробує знову з паузами, що ростуть до хвилини, доки
   налаштування не виправлять. Причину називає лог.
@@ -571,12 +589,15 @@ $parameters.Provider = $provider
 
 1. Поставте Redis або Valkey із паролем і TLS; доступ — лише процесам кабінету: хто може підписатися, той читає живі повідомлення.
 2. Рядок StackExchange.Redis (`redis.example.gov.ua:6380,ssl=true,password=…`) покладіть у секрети кожного процесу як
-   `Realtime__Redis__ConnectionString`; `Realtime:Redis:ChannelPrefix` — однаковий у всіх.
+   `Realtime__Redis__ConnectionString`; `Realtime:Redis:ChannelPrefix` — однаковий у всіх. Якщо сертифікат Redis видав власний центр,
+   назвіть його файл у `Realtime:Redis:CertificateAuthorityPath`: тоді приймається лише сертифікат цього центру.
 3. Балансувальник має надсилати запити живого з'єднання одного браузера на один сервер (sticky sessions), якщо
-   дозволено не лише WebSocket: Redis цього не замінює.
+   дозволено не лише WebSocket: Redis цього не замінює, а long polling без цього отримує 400. Рецепт для nginx (за cookie відомого
+   пристрою, а без неї за адресою) закоментовано в `deploy/nginx/odc.conf`.
 
 Redis нічого не зберігає: ні копій, ні постійного сховища не потрібно. Коли він недоступний, кабінет працює далі,
-`/health/ready` показує `Degraded` (`live-backplane`), а зміни видно після перечитування сторінки; з'єднання відновлюється само. Коли
+`/health/ready` показує `Degraded` (`live-backplane`), нове живе з'єднання отримує 503 `realtime_unavailable`, а зміни видно після
+перечитування сторінки; з'єднання відновлюється само. Коли
 процесів більше одного (`Organizations:Processes`, без нього — `Servers`), а рядка Redis немає, старт зупиняється.
 
 На кожному сервері окремо лишаються ліміт живих з'єднань людини й сигнали «друкує»; завершений вхід
@@ -820,17 +841,20 @@ MaxScanSize 400M
 
 Зображення кодує libvips, а `.docx` розбирає LibreOffice: великі програми, що читають чужі файли. Типово кабінет запускає їх у себе. З
 `Processing:Url` обидві працюють в окремій службі `services/processing`, яка не має ні бази, ні ключів кабінету, ні виходу в мережу.
+Лише вона вміє й **розпізнавати текст сканів** для пошуку (Tesseract і Poppler, українською та англійською); вмикає це
+`Documents:Search:Recognition:Enabled` фонового процесу, типово вимкнено.
 Перевірка розміру, типу й шкідливого коду лишається в кабінеті, як і перевірка відповіді служби: готовому PDF чи зображенню він не
 довіряє.
 
 1. Зберіть образ із кореня репозиторію: `docker build -f services/processing/Dockerfile -t odc-processing:<версія> .` (лише linux/amd64;
-   у ньому вже є LibreOffice Writer і шрифти DejaVu, Liberation, Carlito, Caladea).
+   у ньому вже є LibreOffice Writer, шрифти DejaVu, Liberation, Carlito, Caladea, Tesseract і Poppler).
 2. Випустіть **одним власним центром** два сертифікати: сервера — на ім'я служби, і клієнта — зі спільним іменем (CN) `odc-web` і
-   призначенням «клієнт» (extended key usage). Проміжних центрів немає: центр підписує сертифікати сам.
+   призначенням «клієнт» (extended key usage). Фоновому процесові, який розпізнає скани, випустіть окремий — `odc-worker`.
+   Проміжних центрів немає: центр підписує сертифікати сам.
 3. Запустіть контейнер без опублікованих портів, у внутрішній мережі з вебпроцесом: UID 1654, файлова система лише для читання,
    `init: true`, у пам'яті — `/work` (власник 1654) і `/tmp`. Зразок з усіма обмеженнями — служба `processing` у
    `deploy/stack/compose.yaml`.
-4. Задайте `Processing:*` процесам, що відповідають на запити. Фоновому служба не потрібна.
+4. Задайте `Processing:*` процесам, що відповідають на запити. Фоновому служба потрібна лише для розпізнавання сканів.
 
 **Хто може звернутися.** Служба слухає лише порт 8443: TLS 1.2 або 1.3 з обов'язковим сертифікатом клієнта і HTTP/2. Пускає вона того,
 чий сертифікат чинний, виданий центром `Tls:ClientAuthorityPath` для клієнтів і має ім'я з `Tls:AllowedClients`. Відкликання не
@@ -846,6 +870,10 @@ MaxScanSize 400M
 | `Conversion:Command` | порожньо; в образі `/usr/bin/soffice` | без нього PDF не робляться, зображення — так |
 | `Conversion:WorkFolder` | `work`; в образі `/work` | робоча тека; теку `odc-processing` у ній служба спорожнює на кожному старті |
 | `Conversion:TimeoutSeconds`, `Conversion:Waiting` | 40 (5–600), 2 (0–64) | строк одного перетворення; вони йдуть по одному |
+| `Recognition:Command`, `Recognition:RasterizerCommand`, `Recognition:PageCountCommand` | порожньо; в образі — Tesseract, `pdftoppm`, `pdfinfo` | потрібні всі три; без них скани не розпізнаються, решта працює |
+| `Recognition:Languages` | `ukr+eng` | мови Tesseract |
+| `Recognition:TimeoutSeconds`, `Recognition:MaxPages` | 120 (10–600), 50 (1–500) | строк одного скана (менший за строк кабінету, 180) і скільки сторінок читати |
+| `Recognition:Waiting`, `Recognition:MemoryMegabytes` | 2 (0–64), 768 (128–8192) | скільки сканів чекають (розпізнається один) і пам'ять програми |
 | `Logs:FilePath` | порожньо; в образі `/var/log/odc/processing-.log` | файл CLEF; консоль — завжди |
 | `Logs:RetainedFiles`, `Logs:MaxFileMegabytes` | 14 (1–1000), 50 (1–1024) | скільки файлів і якого розміру |
 
@@ -859,13 +887,14 @@ MaxScanSize 400M
 | 422 `not-an-image` | зображення не вдалося прочитати |
 | 422 `too-complex` | 400 `image_too_complex` |
 | 422 `failed` | документ не перетворено (`conversion_failed`) |
+| 422 для скана | нічого: документ лишається без тексту для пошуку |
 | 503 `busy` | 503 `image_busy` або `conversion_busy` |
 | немає відповіді, інший статус або результат, якого кабінет не прийняв | 503 `processing_unavailable` з `Retry-After: 30` |
 
 Перетворюється лише справжній `.docx`: текст, HTML чи `.odt`, перейменовані на `.docx`, служба відхиляє (422), а не-архів — ще до запуску
 LibreOffice.
 
-**Коли служба стоїть**, зображення не приймаються, а PDF із шаблонів не робляться; документи працюють. На випробуванні завантаження фото
+**Коли служба стоїть**, зображення не приймаються, а PDF із шаблонів не робляться; документи працюють, скани чекають. На випробуванні завантаження фото
 відповіло 503 приблизно за 5 с, а після повернення служби все запрацювало само. `/health/ready` вебпроцесу показує `Degraded`
 (`processing`).
 

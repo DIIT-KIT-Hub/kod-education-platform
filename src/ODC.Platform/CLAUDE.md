@@ -66,9 +66,10 @@ Rules of this project:
   `SignalNames`, and its work keeps a round of its own.
 - **What lives in the memory of one process** and must not be relied on in another: `OrganizationRegistry`,
   `AccessCache` and `SignInStandings` (caches, dropped elsewhere by a signal, else by their time), `OrganizationSchema`
-  (the marks `Failed` and `Deferred`), `MemberRepairs`, `OutboxSchedule`, `EmailQueue` and the other queues that only
-  wake a service, `SignInThrottle`, `RenewalLimiter`, the rate limits and every lane, the live connections. What another
-  process must know is a row in a database; a signal only says that it is there.
+  (the marks `Failed` and `Deferred`; each process looks again at its own), `OutboxStatus` (the events it lost),
+  `OutboxSchedule`, `EmailQueue` and the other queues that only wake a service, `SignInThrottle`, `RenewalLimiter`, the rate
+  limits (each server its share: `RateLimitShare`) and every lane, the live connections. What another process must know is a
+  row in a database (the queue of the members' copies is one: `member_repairs`); a signal only says that it is there.
 - **The client of the processing service** (`Infrastructure/Processing`):
   `ProcessingClient.SendAsync(route, content, length, maxAnswer, headers, …)` over `ProcessingHandler` (mutual TLS, the
   pinned authority, the server's name checked, no proxy, redirect or cookies; made anew every ten minutes, so replaced

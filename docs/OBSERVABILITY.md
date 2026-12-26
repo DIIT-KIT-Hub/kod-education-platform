@@ -102,7 +102,7 @@ SELECT timestamp, level, message, exception FROM logs WHERE trace_id = '4bf92f35
 `odc-logs-infra-*`; пробні коди копій (і в іншому регістрі) та адресу пошти в шляху знайдено нуль разів; `odc_reader` не може
 писати й видаляти, `odc_ingest` — читати й видаляти, без пароля не пускає. Dashboards (лише на 127.0.0.1:5601, кореневий розділ лише
 для читання, не від root, близько 360 МБ) впускає `odc_reader` з його паролем і показує йому журнали; з хибним паролем — 401.
-Перевіряли через його API, а не очима в браузері.
+Перевіряли через його API, а згодом і в справжньому браузері (Edge під керуванням Playwright): вхід і події кабінету в Discover.
 
 ## Захист журналу аудиту від підробки
 
@@ -139,14 +139,18 @@ AWS CloudTrail чи ledger SQL Server):
   (`false`; вмикайте лише за шлюзом, який сам ставить `traceparent`).
 - Куди надсилати — стандартні змінні OpenTelemetry: `OTEL_EXPORTER_OTLP_ENDPOINT` (без неї нічого не надсилається, але
   ідентифікатори трасування є все одно), `OTEL_EXPORTER_OTLP_PROTOCOL` (`grpc` типово, `http/protobuf`),
-  `OTEL_EXPORTER_OTLP_HEADERS` (секрет: лише в середовищі), `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`.
+  `OTEL_EXPORTER_OTLP_HEADERS` (секрет: лише в середовищі), `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`. Адреса окремого
+  сигналу — `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `…_METRICS_ENDPOINT`, `…_LOGS_ENDPOINT` — важить більше за спільну. Поза
+  Development колектор на іншій машині приймається лише за `https`, інакше старт завершується з кодом 2.
   Подробиці розгортання — `docs/DEPLOYMENT.md`, «Спостережуваність».
 
 Власні метрики (meter `ODC`, `OdcMetrics`): `odc.request.duration` (с; команди й запити конвеєра за типом, видом,
 результатом і кодом помилки), `odc.outbox.deliveries` (доставки за подією й результатом: processed, retried, dead),
+`odc.outbox.lost` (події збереженої зміни, які не вдалося записати, за назвою події),
 `odc.email.sent`, `odc.email.dead`, `odc.webhook.deliveries` (спроби доставити вебхук за результатом: delivered, retried,
 dead), `odc.audit.entries` (за журналом: organization, platform), `odc.files.scanned` (перевірені на шкідливий код файли за
-результатом: clean, infected, unavailable), `odc.log.failures`. З брокером ще `odc.broker.published` (вказівники й сигнали за
+результатом: clean, infected, unavailable), `odc.files.recognized` (скани за результатом: recognized, empty, refused, busy,
+unavailable), `odc.files.orphans` (прибрані покинуті файли за `odc.file.kind`), `odc.log.failures`. З брокером ще `odc.broker.published` (вказівники й сигнали за
 `odc.broker.message` і результатом: published, dropped, failed), `odc.broker.consumed` (вказівники, взяті воркером: delivered,
 nothing, unavailable, put_off, failed, unreadable) і `odc.broker.signals` (отримані сигнали за назвою). Рядки логу про вебхук називають лише
 хост його адреси, а про відхилені ключі API — їхню кількість раз на хвилину, без самих ключів. Запис аудиту дії, яку
@@ -163,19 +167,20 @@ nothing, unavailable, put_off, failed, unreadable) і `odc.broker.signals` (от
 | Перевірка | Коли є | Про що каже |
 | --- | --- | --- |
 | `broker` | задано `Broker:Host` | процес не з'єднаний із RabbitMQ або за останню хвилину не зміг передати вказівник; події доставляє обхід воркера |
-| `live-backplane` | задано `Realtime:Redis:ConnectionString` | немає з'єднання: живі повідомлення не доходять до людей інших процесів |
-| `processing` | задано `Processing:Url` | служба не відповідає: зображення й PDF із .docx отримують 503 |
+| `live-backplane` | задано `Realtime:Redis:ConnectionString` | немає з'єднання: живі повідомлення не доходять, а нове живе з'єднання отримує 503 `realtime_unavailable` |
+| `processing` | задано `Processing:Url` | служба не відповідає: зображення й PDF із .docx отримують 503, скани чекають розпізнавання |
 | `antivirus` | роль із запитами | налаштований clamd не відповідає: завантаження відхиляються (`WhenUnavailable=Refuse`) |
 | `signing`, `jwt-key` | роль із запитами | підпис і ключ токенів |
 | `documents-integrity`, `documents-evidence` | роль із фоновою роботою | пошкоджені файли документів (стан береться й із бази, тож переживає перезапуск); прострочене поновлення доказів |
 
-Готовність у кожного процесу своя: опитуйте і веб, і воркера. Веб не знає, що воркер зупинився.
+Готовність у кожного процесу своя: опитуйте і веб, і воркера. Веб не знає, що воркер зупинився. Втрачені події
+(`odc.outbox.lost`) добу тримають Degraded лише того процесу, який їх утратив.
 
 **Відомий шум, який не є збоєм**: попередження EF про `DocumentText.Content` за кожного запуску; один рядок «Failed to determine
 the https port for redirect»; `Degraded`, поки завантажений список довіри чекає схвалення (так задумано: `trust-list approve`);
 попередження про повільні команди на слабкій машині.
 
-Тривоги варто будувати на `odc.outbox.deliveries{odc.outcome="dead"}`, `odc.email.dead`, `odc.log.failures`, частці
+Тривоги варто будувати на `odc.outbox.deliveries{odc.outcome="dead"}`, `odc.outbox.lost`, `odc.email.dead`, `odc.log.failures`, частці
 відповідей 5xx (`http.server.request.duration`) і p95 `odc.request.duration`. Готовий перелік сигналів безпеки з порогами
 й діями — [INCIDENT-RESPONSE.md](INCIDENT-RESPONSE.md).
 

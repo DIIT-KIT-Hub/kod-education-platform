@@ -61,7 +61,8 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   A cache or a queue of a module that another process must notice publishes a signal after the commit (`ISignals`:
   `WebhookSchedule`, `DocumentIndexQueue`, `DestructionSignal`), and its service still looks by itself in its own round.
 - **Strangers' bytes are not parsed by a new native library here**: such work goes to the processing service
-  (`services/processing`), like `RemoteDocumentConverter` beside `LibreOfficeConverter` (`IDocumentConverter`).
+  (`services/processing`), like `RemoteDocumentConverter` beside `LibreOfficeConverter` (`IDocumentConverter`), or
+  `RemoteTextRecognizer` (`ITextRecognizer`), which has no counterpart in this process.
 - **A constant stands beside the only code that uses it** and goes up only when several at that level do: a limit of one use
   case in its slice (`ListChatsHandler.MaxChats`), of a feature in its `Domain` or `Services`
   (`Attachments/Services/AttachmentRules`, `DocumentFileRules`, `DeadlineRules`, `NumberTemplates`, `Oids`), the length of a column on its entity
@@ -109,7 +110,7 @@ Holds what other modules may use, and nothing else:
   `ContentCountDto`, `NewsListItemDto`, …), the enums several modules share (`TicketStatus`,
   `DocumentSigningStage`, `ContentKind`);
 - `IDocumentReader`: the module's own queries run as the current person, answered in records made for a program (MCP);
-- requests other modules send (`ListUnitOptionsQuery`, `ListNewsQuery`, `GetChatMemberIdsQuery`; their handlers are
+- requests other modules send (`ListNewsQuery`, `GetChatMemberIdsQuery`; their handlers are
   in the module);
 - the events the module raises: integration events (`IIntegrationEvent` + `[IntegrationEvent("module.event")]`: they go
   through the outbox; a change of shape is a new name) and the in-process `ItemSeen` of Notifications (its `ItemDeleted`, `ContentDeleted` and `ItemWithheld`, raised by the module that deletes or withholds something, go

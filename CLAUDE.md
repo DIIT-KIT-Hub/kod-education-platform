@@ -92,13 +92,16 @@ the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-24, and 
 migrations added since: the master's `AuditCheckpointsByKind`, `NotificationDeliveryAndApiKeys`,
 `SignInProvidersChannelsAndBackups`, `NewPermissionsOfPredefinedRoles` (data only: the permissions of the document flow
 for the predefined roles of a cabinet that exists, below) and `DirectoryProvidersAndProvisioning` (a provider's `kind`, those
-that exist becoming `OpenIdConnect`, and the tables of SCIM), the organizations' `SentVersionsAndCheckpointsByKind`,
+that exist becoming `OpenIdConnect`, and the tables of SCIM) and `MemberRepairQueueAndSettingsRevision` (the table
+`member_repairs` and `notification_settings.revision`), the organizations' `SentVersionsAndCheckpointsByKind`,
 `CounterpartiesAnnexesAndChannels`, `SubstitutionSearchTemplatesAndInternationalProfile`, `RecordsSealsContractsAndAppeals`,
 `RouteStagesDocumentCardAndWebhooks`, which turns every route into stages in SQL before it drops `signing_mode` — a
 sequential one a stage per person, a parallel one a single stage, everybody a signer —,
 `DocumentTypesDeadlinesAndVerification`, which gives every document and sent version the built-in type whose code is its
-former `kind` before it drops that column; the way back restores the kinds, an organization's own type becoming `Other` —, and
-`EvidenceLetterheadsResolutionsAndDisagreements`, which writes no built-in type again);
+former `kind` before it drops that column; the way back restores the kinds, an organization's own type becoming `Other` —,
+`EvidenceLetterheadsResolutionsAndDisagreements`, which writes no built-in type again, and
+`DocumentRevisionsAndRecognizedTexts` (`documents.revision`, and the columns of the recognition in `document_texts`, whose
+`source` is stored by its name));
 the start migrates the master (as its owner; the requests run as its application role `<master>_app`, created by the start) and every
 organization's database. A database created
 before the squash of 2026-12-24 cannot be migrated: drop the master and every `<master>_org*` database and the roles
@@ -150,12 +153,13 @@ coverage runs with `.github/coverage/coverage.settings.xml`, dynamic instrumenta
 assemblies the tests read, review R7-B02), with a RabbitMQ service beside the database for `RealBrokerTests` (the very
 image of `deploy/stack/compose.yaml`, pinned by digest, which `workflows.test.mjs` holds equal; a user and a virtual
 host of the tests alone, named in `ODC_TEST_BROKER`), builds `services/processing/ODC.Processing.slnx` and runs its
-tests (without coverage; both lines are gates of `workflow-rules.mjs`), and lists
+tests (without coverage; both lines are gates of `workflow-rules.mjs`; the job installs Tesseract with the Ukrainian and
+English data, Poppler's tools and the Liberation fonts for them), and lists
 vulnerable NuGet packages (of the cabinet's solution and of the processing service's) — the integration tests,
 the coverage gate and the package list run after failed unit tests too,
 on their builds' outcome, the second build after a first one that failed, and every check of the client job after one
 that failed (`!cancelled()`, review R7-X04) —; the deployment job reads `deploy/` with the pinned nginx (`nginx -t`)
-and `systemd-analyze security` (audit OPS-04, OPS-05); the client job runs
+and `systemd-analyze security` of both units, `odc.service` and `odc-worker.service` (audit OPS-04, OPS-05); the client job runs
 typecheck, lint, tests, the production build and `pnpm audit --prod`; the e2e job runs Playwright (`pnpm e2e`) on
 the built client and a Release server with the demo data; the migrations job (pull requests, pushes, by hand) first runs
 the self-tests of the CI gates (`node --test` of `.github/{migrations,codeql,dotnet,coverage,tests,release}/*.test.mjs`; `workflows.test.mjs` holds the workflows to their
@@ -223,8 +227,8 @@ src/ODC.Platform        Messaging (our own mediator: IRequestHandler<,> injected
                         Identity + JWT, e-mail outbox, file/media storage (libvips → AVIF), sanitizer, audit, the
                         transactional outbox, the broker's and the processing service's clients). Knows no module.
 src/ODC.Processing.Core  The leaf library the cabinet and the processing service share: encoding (libvips), the launch
-                        of the converter, lanes, protocol, limits, the pinned authority. References nothing of the
-                        cabinet.
+                        of the converter and of other programs, lanes, protocol, limits, the pinned authority.
+                        References nothing of the cabinet.
 src/Modules/ODC.Modules.<Module>   Organizations, People (structure, users, roles, audit log), Identity (sign-in,
                         activation, profile), Documents (documents, signatures, signing relay, trust list, home page,
                         packages, registration, resolutions, acquaintance, cases, contracts, counterparties, templates),
@@ -237,7 +241,8 @@ src/Modules/ODC.Modules.<Module>.Contracts   What other modules may use, by kind
 src/ODC.Web             The host: Program, Hosting (DI, pipeline), Logging, Spa, Realtime (SignalR hub),
                         Composition (ApplicationModules), the migrations of both databases.
 src/ODC.Client          React SPA at / (see "React client").
-services/processing     The processing service: images and .docx files in a process of its own (its own solution).
+services/processing     The processing service: images, .docx files and the text of scans in a process of its own (its
+                        own solution).
 deploy/container        The cabinet in one container for a trial (its image is the stack's too); deploy/stack: the
                         Compose stack of web, worker, processing, PostgreSQL, RabbitMQ, Valkey, nginx, scanner and logs.
 tests/Modules/ODC.Modules.<Module>.UnitTests   A module's domain rules and slices through the real pipeline (PostgreSQL).
@@ -263,7 +268,11 @@ tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a
   makes every scope the handler opens in other organizations the system's too, never the request's person (review
   R4-Q05) —, the bookkeeping in a context
   of its own saved per message, so a handler that fails or clears its change tracker spoils nothing else; a
-  cancellation is no failed attempt), and `OutboxDispatcher` delivers what is left after a minute, with growing pauses,
+  cancellation is no failed attempt; events raised only after the request's last save are written in a scope of their own,
+  tried again after 200 ms, 1 s and 3 s within 10 s: what still cannot be written fails a reaction, whose message is
+  delivered again, but never a request, whose change is made — it is lost, told by a critical line, `odc.outbox.lost` and a
+  readiness degraded for a day in that process: `OutboxStatus.RecordLost`; raise an event before the save, which writes
+  both at once), and `OutboxDispatcher` delivers what is left after a minute, with growing pauses,
   dead after 10 failures (the health check turns degraded): every 5 s it visits only the databases `OutboxSchedule`
   expects a due message in (a save that wrote messages, a failed delivery's next attempt, the next message a visit
   saw), and once a minute it sweeps the master and every ready organization with one indexed read each (an advisory
@@ -306,8 +315,8 @@ One process that does everything is the default and stays supported; everything 
   - `Web`: it keeps something the requests need in this process's memory, or watches what only they use
     (`ConversionCheckService`, `JwtKeyMonitor`, `LiveSignInCheckService`, `SigningLibraryCheckService`,
     `TrustListRefreshService`, `UnscannedUploadsNotice`).
-  - `Every`: it finishes what this very process remembers (`DeferredOrganizationsService`, `MemberRepairService`,
-    `BrokerService`, which is registered only with `Broker:Host`).
+  - `Every`: it finishes what this very process remembers (`DeferredOrganizationsService`, and `BrokerService`, which is
+    registered only with `Broker:Host`).
 
   `BackgroundWorkTests` lists those outside the worker: a new line there is a decision. A worker may run twice for a
   moment (a deployment), so its work still takes its advisory lock or claims its rows.
@@ -337,18 +346,27 @@ One process that does everything is the default and stays supported; everything 
     process, later, a second time and without the request, so what it needs is in the event or in the database.
 - **The processing service** (`services/processing`, its own guide there; `Processing:*`): with `Processing:Url` set
   images are encoded and .docx files converted there, over HTTP/2 with mutual TLS on port 8443: `POST /v1/images`,
-  `POST /v1/conversions/docx-to-pdf`, `GET /health/live`. Its callers are `RemoteImageProcessor` (`IImageProcessor`) and
-  `RemoteDocumentConverter` (`IDocumentConverter`), through `ProcessingClient`. One that does not answer, or answers
+  `POST /v1/conversions/docx-to-pdf`, `POST /v1/recognitions` (the text of a scan, asked by the worker: "Search in the
+  texts"), `GET /health/live`. Its callers are `RemoteImageProcessor` (`IImageProcessor`), `RemoteDocumentConverter`
+  (`IDocumentConverter`) and `RemoteTextRecognizer` (`ITextRecognizer`), through `ProcessingClient`. One that does not answer, or answers
   what the cabinet does not accept, is 503 `processing_unavailable` and never a fall back to this process; the readiness
   is degraded. **A new consumer of strangers' bytes goes there, not into the cabinet's process**: a parser with a bug
   then meets no database, no key and no way out. Size, type, signature, quota and the malware scan stay in the cabinet
   before anything is sent, and its answer is checked here (`RenditionCheck`, `ConvertedPdf`).
 - **The backplane** (Valkey or Redis, `Realtime:Redis:*`; "Real time" below) carries the live messages: what the worker
-  sends to a person reaches the browsers connected to a web process.
+  sends to a person reaches the browsers connected to a web process. While it is not connected, `/api/v1/live/negotiate`
+  answers 503 `realtime_unavailable` with `Retry-After` (`LiveBackplaneMiddleware`) and the pages try again.
+  `Realtime:Redis:CertificateAuthorityPath` names the authority of its certificate (`RedisBackplane.TrustOnly`): then only
+  a certificate that authority issued is accepted, whatever the system's store holds; it needs `ssl=true` and an existing
+  file, else the start is refused. Never the library's `SERedis_IssuerCertPath`: it refused Valkey as soon as the same
+  authority stood in the system's store too.
+- **Two units of systemd** run the roles on one server: `deploy/odc.service` with `Hosting__Role=Web` in a drop-in and
+  `deploy/odc-worker.service`, whose first lines name the steps.
 - **The stack** (`deploy/stack/compose.yaml`, held by `StackSamplesTests`): the web process takes requests only on its
   address in the proxy's network and on the loopback, the worker's health only on the loopback, so a container taken
-  over in another network cannot send requests past the proxy and its limits. A secret is a file mounted where it is
-  read, never a variable.
+  over in another network cannot send requests past the proxy and its limits. The processing service admits `odc-web` and
+  `odc-worker`. A secret is a file mounted where it is read, never a variable. `stack-egress.sh` writes the firewall rules
+  of the containers' ways out.
 
 ### Databases (master + organizations)
 
@@ -729,7 +747,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `SchemaVersion`; a database that records a migration this version does not have (a newer version ran:
   `KnownMigrations.EnsureAsync`, before the master's migration too) is not migrated — the master stops the start, an
   organization fails like any other (`docs/DEPLOYMENT.md`: going back needs the backups); one failure is logged, `OrganizationSchema.Failed` marks it and that organization answers 503
-  `organization_unavailable` while the others work. `/health/live` and `/health/ready` (`DatabaseHealthCheck`:
+  `organization_unavailable` while the others work; every process looks again at what it marked, under the lifecycle lock
+  (`DeferredOrganizationsService.RecheckFailedAsync`: pauses from a minute to 15, ended early by the signal
+  `registry.changed`), so one repaired by another process serves here without a restart. `/health/live` and `/health/ready` (`DatabaseHealthCheck`:
   the master database, degraded while an active organization is unavailable, the outbox holds dead messages or an
   e-mail died within the last day — `EmailAdministration.CountRecentlyDeadAsync`, `AlertWindow`; reviews R4-W02,
   R4-Y05; `StorageHealthCheck`: degraded while the disk has less than the attachments' reserve) answer anonymously with
@@ -797,7 +817,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
     identity providers with their domains (`identity_providers`, `identity_provider_domains`), the runs of backups
     (`backup_runs`), the browsers and chats of the notifications (`push_subscriptions`, `telegram_links`, `telegram_link_codes`,
     `telegram_bots`, `notification_messages`), the SCIM connections with the accounts they keep (`scim_connections`,
-    `provisioned_accounts`), the bookkeeping of notification e-mails (`notification_settings`, `notification_preferences`, `notification_digests`,
+    `provisioned_accounts`), the queue of the members' copies (`member_repairs`), the bookkeeping of notification e-mails (`notification_settings`, `notification_preferences`, `notification_digests`,
     `notification_emails`).
   - **Organization** (`OrganizationDbContext`): the structure, **members** with their positions and individual
     permissions, documents with their comments and views (`document_comments`, `document_views`), tags and links
@@ -819,10 +839,14 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   organization's queries never join the master database. `MemberSync` (an interceptor of the master context) copies
   every added or changed `User` into the databases of the account's organizations (`MemberCopies`) after the save —
   after the commit inside a transaction, nothing on a rollback — but only a real profile change at once: a change of
-  nothing but the last sign-in goes to `MemberRepairs` and is written within a minute (`MemberRepairService`), so a
+  nothing but the last sign-in is written by the queue, within a minute or so, so a
   sign-in never waits for an organization's database (`ProtectedUserStore.UpdateAsync` remembers the profile before the
-  Identity store marks every property changed). A copy an organization refuses (down, behind) waits in `MemberRepairs`
-  too; the seeding repairs every copy at start. Never edit a member's profile on the organization's side.
+  Identity store marks every property changed). **The queue is a table of the master** (`member_repairs`, `MemberRepairs`):
+  the transaction that changes an account writes its row (`MemberQueueInterceptor`), so a crash between the two databases
+  loses nothing; the copies written after that commit remove it, and what is left — a sign-in, a request cut off, a copy an
+  organization refused (down, behind) — the worker's `MemberRepairService` writes every minute (rows claimed for 15 min,
+  pauses from a minute to 15, never given up). A row asked for again meanwhile has a new `revision` and stays. The seeding
+  repairs every copy at start too. Never edit a member's profile on the organization's side.
 - Positions (`StaffPosition`, table `staff_positions`) and individual permissions (`UserPermissionOverride`, table
   `permission_overrides`) belong to the member: `Member.SetPositions` / `SetPermissionOverrides`. They refer to roles
   and unit types by identifier only.
@@ -1029,7 +1053,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   11.0.1 (`RuntimeVersion.Minimum`, the security bulletin's fix; `Runtime:MinimumVersion` may only raise it); in
   Development a warning (a host of the integration tests in Production skips on such a machine and fails on the build
   server). `docs/DEPLOYMENT.md` is the operator's checklist (`appsettings.Production.json`), `deploy/` holds the
-  samples it names (`odc.service`, `odc-command` for the operator's commands, `nginx/odc.conf`; CI checks them), and
+  samples it names (`odc.service`, `odc-worker.service`, `odc-command` for the operator's commands, `nginx/odc.conf` — with a
+  recipe that keeps a browser on one of several web processes —; CI checks them), and
   `docs/INCIDENT-RESPONSE.md` the alerts and the steps of an incident (`IncidentResponseTests`: every event it names
   exists in `AuditActions`).
 - `AccountSetupMiddleware`: until a profile photo is uploaded, the API answers 403 (except `/api/v1/auth` and
@@ -1088,7 +1113,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   Protection purpose per cookie, the pending second factor's too): a value that does not decrypt is no cookie, and a test
   that reads one goes through `TokenCookies.Unprotect`; the largest cookie stays under 4096 bytes (`TokenCookiesTests`: a new
   claim or many new permissions meet it). A request without an endpoint reads no cookie. **One sign-in renews at most 30
-  times a minute** per server (`RenewalLimiter`, review PIPE-03; the parallel requests answered with the current token 300),
+  times a minute** (`RenewalLimiter`, review PIPE-03; the parallel requests answered with the current token 300; each
+  server enforces its share by `Organizations:Servers`: `RateLimitShare`),
   counted only after the token's HMAC proved right: beyond it `HandleRequestAsync` answers 429 `too_many_requests` with
   `Retry-After` before the pipeline goes on, nothing rotates and nothing ends, while a reuse still revokes. The 401 of a
   browser whose sign-in ended (a token was presented, the sign-in no longer stands) and the sign-out send
@@ -1117,8 +1143,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   family end no later than the one presented. An older generation is a reuse with or without a proof. Every renewal goes
   through `SignInRenewal`, every token cookie through `SignInCookies` (the access cookie goes `CookieMargin` before its
   token). An EC key must lie on P-256 (`DeviceKey.IsOnP256`: CNG throws
-  `PlatformNotSupportedException` otherwise), and after 5 refused proofs of one sign-in in a minute per server
-  (`RenewalLimiter.MaxRefusedProofs`) the renewal answers 429 before it reads or audits another. Tests use `SoftwareDevice`.
+  `PlatformNotSupportedException` otherwise), and after 5 refused proofs of one sign-in in a minute (each server its share:
+  `RenewalLimiter.MaxRefusedProofs`) the renewal answers 429 before it reads or audits another. Tests use `SoftwareDevice`.
   **The list of one's sign-ins** (review JWT-N1, OWASP ASVS 5.0 §7.5.2; `ListSessions`, `EndSession` of the profile):
   `GET /api/v1/profile/sessions` lists the person's families that stand, never a key or a token;
   `DELETE …/{id}` (`[RequiresStepUp]`) ends another one (404 for anybody else's, 400 `current_session` for this one),
@@ -1174,7 +1200,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
     unknown until a sign-in completes on it again and issues a new nonce — a stolen cookie buys at most ten guesses,
     once (review R1-Q02);
   - any other browser is reserved by the source (`SignInThrottle`, singleton, memory of one server): typed address +
-    client (`ClientAddress.Keys`: IPv6 by its /64, and by its /56 and /48 with three and ten times the free failures; audit RATE-09); after 5 failures it waits 30 s, doubling up to 15 min
+    client (`ClientAddress.Keys`: IPv6 by its /64, and by its /56 and /48 with three and ten times the free failures; audit RATE-09); after `FreeFailures` (5, of all
+    servers together: each allows its share, two at least — `SignInThrottle.ShareOf`; the start refuses more than
+    `AccountLockThreshold`) it waits 30 s, doubling up to 15 min
     (`Backoff.Doubling`, saturating; 429 `sign_in_delayed`, even with the right password) while the owner elsewhere
     signs in as usual; at most 100 000 sources (expired ones first, then those whose wait ends soonest); then by the
     address (`SignInGuardStore`, table `sign_in_guards` of the master, shared by every server; one atomic upsert per
@@ -1529,7 +1557,7 @@ when it was never activated, else the notice of the reset with its button; its w
   token subject) with the full `ChatMessageDto`; the members are read from the database for every change, never from
   SignalR groups. Hub JSON uses the API conventions (enums as names). With several servers `Realtime:Redis:ConnectionString`
   passes the messages between them (`BackplaneExtensions`; TLS to another machine or the start is refused, `ChannelPrefix` one
-  per cabinet; `BackplaneHealthCheck` degrades the readiness while it is not connected; without it a cabinet of several
+  per cabinet, `CertificateAuthorityPath` its own authority; `BackplaneHealthCheck` degrades the readiness while it is not connected; without it a cabinet of several
   processes does not start: `RealtimeSettings`). The limits of connections and typing stay per server, and the end of a
   sign-in never goes through Redis (the broker's signal `sign-in.ended` tells it, if there is a broker).
 - **Chats** (`ODC.Modules.Communication/Chats` slices + `ChatService`, client `features/chats`): one-to-one (`Chat.DirectKey`, unique per pair) and group chats (owner
@@ -1665,7 +1693,8 @@ when it was never activated, else the notice of the reset with its button; its w
 - **Notifications by e-mail** (`Notifications/Delivery`): every kind belongs to a category (`NotificationCategories`; its
   numbers are part of the unsubscribe links and never change), and a person chooses per category `Immediately`, `Digest`
   or `Off` (`GET`/`PUT /api/v1/notifications/settings`, page `/profile/notifications`; audited as
-  `notifications.settings-changed`). Without a choice: what asks something of the person in a document and the requests at
+  `notifications.settings-changed`; the `PUT` names the `revision` the `GET` answered, and another choice saved meanwhile is
+  409 `concurrency`; the one-click unsubscribing names none). Without a choice: what asks something of the person in a document and the requests at
   once, the progress of documents in the digest (9:00 Kyiv time), the chats and the news never. `TicketCreated` is not
   carried: `TicketMail` writes that e-mail. `DeliveryPlanner` adds the planned e-mail (`notification_deliveries`) in the
   save of the notification; `NotificationDeliveryService` sends it after `Notifications:Email:Delay` (2 min), and
@@ -1776,8 +1805,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   via `StoredText.Display` (never in edit models — a translated name must not be saved back).
 - Database data (audit details, user-entered names, seed data) is not translated.
 - Culture: `LanguageCultureProvider` (claim `odc:lang` from the profile, then cookie `__Host-Http-odc.lang`, else uk-UA);
-  `UseRequestLocalization` runs **after** authentication. Language switch, only in the profile (like the theme, kept per browser): `PUT /api/v1/auth/language` (saves the
-  profile, sets the cookie, re-issues the tokens).
+  `UseRequestLocalization` runs **after** authentication. Language switch, for a signed-in person in the profile (like the
+  theme, kept per browser): `PUT /api/v1/auth/language` (saves the profile, sets the cookie, re-issues the tokens; 401
+  without a sign-in). The public pages (sign-in, activation, unsubscribing, `/sign`, `/verify`, `/about-emails`) have a switch
+  too (`shared/session/LanguageSwitch.tsx`): for a visitor `POST /api/v1/auth/language`, anonymous, which only sets the cookie —
+  it reads no account and writes no row —; a signed-in person there changes their profile's language.
 - **React client**: Lingui with Ukrainian source texts — ``t`Зберегти` `` / `<Trans>` from `@lingui/react/macro`,
   ``msg`…` `` for module-level descriptors (shown with `t(descriptor)`), `msg({ message, context })` for the same word
   with different meanings (the context matches the server's `In("context", …)`). Catalogs:
@@ -1809,7 +1841,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   people who left are deleted after `RetentionDaysAfterDeparture` (`SignedFileRetention`, audit
   `signing.signed-file-expired`); a kept file and its stored files stand or fall together (`SignedFileCleanup`, review
   R3-C04): the save is not cancelled with its request, and after a failed one the reservation, removed in the save's own
-  transaction, tells whether it was committed; while the database does not answer the files stay; audit
+  transaction, tells whether it was committed; while the database does not answer the files stay; what no row names a day
+  later `SignedFileOrphanService` deletes (the worker, every 6 h, at most 1 000 files of an organization a round, the metric
+  `odc.files.orphans`; only the signing tool's files, the other categories have no such sweep); audit
   `signing.files-signed` / `signing.signed-file-deleted` (their details give
   the number of files and the format, never a file name); only the owner lists,
   downloads and deletes them).
@@ -2333,8 +2367,15 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
     or official. 409 `letterhead_taken`, `letterhead_in_use`, 400 `letterhead_limit`.
 - **Search in the texts** (`Documents/Search`, `document_texts`): a text belongs to a file (document and SHA-256), so a version not shown
   to the reader never matches; the query starts from the documents they see, and a guest does not search. Extracted by
-  `DocumentIndexingService` (1 MB a file, no OCR, configuration `simple`: words found by their beginning), in the database unencrypted,
+  `DocumentIndexingService` (1 MB a file, configuration `simple`: words found by their beginning), in the database unencrypted,
   never logged or audited, nor are the words searched. Snippets are plain text with U+E000 and U+E001 around the hits.
+  - **Scans** (`Documents:Search:Recognition:*`, off by default, needs `Processing:Url`): the text of a JPG or PNG and of a PDF
+    without text or with next to none (`Scans`) is recognized by Tesseract in the processing service, never in this process
+    (`RemoteTextRecognizer`). `DocumentIndexer` marks the scans whether or not it is on, so turning it on reads those of
+    before; `ScanIndexingService` (the worker) reads one of each organization in turn, at most `FilesPerDay` (200) of one in
+    24 hours. A service that is down or busy costs a scan nothing; one without an answer is tried 10 times, one refused is
+    left alone (`unrecognized`). Such a text is `DocumentTextSource.Recognized` and its snippet `isRecognized`: it may hold
+    mistakes, so nothing but the search uses it. A greater `DocumentText.CurrentVersion` reads every file again.
 - **Cases and destruction** (`CaseFiles`; `documents.casefiles`, `documents.destroy`): completed documents are filed into cases with a
   retention period. A closed case whose period is over is destroyed only by an act of **three different people** (who draws it up,
   the expert, the head), with the step-up at the approvals and the execution. **A legal hold wins** at every step (409 `legal_hold`). `DocumentDestruction`
@@ -2382,10 +2423,16 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   404 `verification_not_found`; an active organization that is not ready answers 503, since a 404 would call a genuine copy a
   forgery. During a correction it shows the file and type last sent. The code is a secret of the paper: a new place that
   writes addresses goes through `SecretPaths`.
+- **A change of a document names its revision** (`Document.Revision`): `PUT /documents/{id}` and that of an annex carry the
+  `revision` the form was opened with, and another one is 409 `concurrency` with nothing changed, so a form left open in a
+  second window never writes the former text back. `Document.Revise` counts it once per save (a replaced participant
+  too); the card and the annexes tell it only to the author while they may change the document. A new change of what the
+  form holds calls it.
 - **What stands around a document** (`Documents/Register`, `History`, `Views`, `Comments`): a read of it asks
   `DocumentAccess.FindAsync`, which answers the document and since when the person may read about it: the author and whoever
   sees it by a unit or an organization everything, a participant or a guest only from their `AdmittedAt`. `DocumentRegister`
-  alone filters and sorts the register (it honours the version sent, so a filter tells nothing of a correction); a guest
+  alone filters and sorts the register (it honours the version sent, so a filter tells nothing of a correction; `exclude`
+  leaves out up to 50 documents, as the pickers do with the one they are opened from); a guest
   filters by days alone and exports nothing. The export (`POST /api/v1/document-exports`, at most 10 000 rows, formulas
   neutralized) is audited with its filters, of a search only that there was one. The history is worked out from the document
   and its audit entries (`HistoryTimeline.Actions`, and the approvals and acknowledgements that stand on the route; a participant is told only the
@@ -2506,7 +2553,8 @@ spans). Reading the audit log is audited (`audit.viewed`, PCI DSS 10.2.1.3: in t
 organization's trail in that trail too, so its auditors see who read it — `ListAuditEntriesHandler.RecordReadAsync`; the filters,
 never the searched text; left out of an unfiltered list). **OpenTelemetry** (`src/ODC.Web/Telemetry`,
 `ODC.Platform/Infrastructure/Telemetry`): the activity source and meter `ODC` (`OdcTelemetry`, `OdcMetrics`: `odc.request.duration`,
-`odc.outbox.deliveries`, `odc.email.sent`/`dead`, `odc.audit.entries`, `odc.log.failures`; bounded tags only, never a
+`odc.outbox.deliveries`, `odc.outbox.lost`, `odc.email.sent`/`dead`, `odc.audit.entries`, `odc.files.recognized`,
+`odc.files.orphans`, `odc.log.failures`; bounded tags only, never a
 person or an organization on a metric), a span per command and query (`LoggingDecorator`) and per outbox delivery,
 continuing the trace of the change that raised the event (`OutboxMessage.TraceParent`); ASP.NET Core (the API only),
 HttpClient and Npgsql under them; a root client span (background polling, the log's sink) is never sampled
@@ -2514,7 +2562,10 @@ HttpClient and Npgsql under them; a root client span (background polling, the lo
 span keeps only the scheme, host and port (`OutgoingAddressRedactor`, review R4-C05: the breached-password check's
 address holds a part of the password's hash); incoming `traceparent` is
 ignored unless `Telemetry:TrustIncomingTraceContext` and nothing propagates out (`ClosedPropagator`). The traces exist
-without a collector; `OTEL_EXPORTER_OTLP_ENDPOINT` sends traces, metrics and (Serilog's OTLP sink) logs. A sink that
+without a collector; `OTEL_EXPORTER_OTLP_ENDPOINT` sends traces, metrics and (Serilog's OTLP sink) logs, all three under one
+resource (`TelemetryResource`: the instance is `<machine>-web` or `<machine>-worker` when the roles are apart), and a
+signal's own variable goes before it; outside Development a collector on another machine is https or the start is refused
+(`OtlpSettings`, `TelemetrySettings`). A sink that
 fails reports through `SelfLog` (`LogSinkReports`, `LogSinkHealth`: the error stream, `odc.log.failures`, `/health/ready`
 degraded for 15 minutes); only the PostgreSQL sink's account of its retention ("Deleted N log entries older than …", in
 the very form the package writes it) is no failure — it came after every batch and kept the readiness degraded for good. New spans: `OdcTelemetry.Source.StartActivity`, attributes by the semantic conventions or `odc.*`.
