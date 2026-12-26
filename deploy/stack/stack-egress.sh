@@ -7,7 +7,8 @@
 #
 # What it lets through, per network of compose.yaml (docs/STACK.md):
 #
-#   egress-web      the trust service providers, sign-in providers, the check of breached passwords: ODC_EGRESS_WEB_PORTS
+#   egress-auth     identity providers, directories over TLS, the check of breached passwords:     ODC_EGRESS_AUTH_PORTS
+#   egress-web      the trust service providers, the publisher of the trust list:                  ODC_EGRESS_WEB_PORTS
 #   egress-worker   the mail server, webhooks, push services, Telegram, time-stamps:               ODC_EGRESS_WORKER_PORTS
 #   egress-av       the mirrors of the malware definitions:                                        ODC_EGRESS_AV_PORTS
 #   egress-dashboards  nothing: the network exists only so that the port on the loopback is published
@@ -22,6 +23,7 @@
 set -eu
 
 project="${COMPOSE_PROJECT_NAME:-odc-stack}"
+auth_ports="${ODC_EGRESS_AUTH_PORTS:-443,636,8443}"
 web_ports="${ODC_EGRESS_WEB_PORTS:-80,443,8080,43221,43222}"
 worker_ports="${ODC_EGRESS_WORKER_PORTS:-80,443,465,587,8443}"
 av_ports="${ODC_EGRESS_AV_PORTS:-443}"
@@ -87,6 +89,7 @@ case "${1:-}" in
         iptables -w -N "$host_chain"
         # Answers to what came in through the published port, and to what was let out.
         iptables -w -A "$chain" -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+        allow egress-auth "$auth_ports"
         allow egress-web "$web_ports"
         allow egress-worker "$worker_ports"
         allow egress-av "$av_ports"

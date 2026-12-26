@@ -173,6 +173,21 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
     internal FakeDirectory LdapDirectory { get; } = new();
 
     /// <summary>
+    /// Gets a value indicating whether a PostgreSQL server is configured (without one the tests skip).
+    /// </summary>
+    internal bool HasServer => _connectionString is not null;
+
+    /// <summary>
+    /// Gets the temporary folder of this run (<see cref="PrepareAsync"/> creates it).
+    /// </summary>
+    internal string Folder => _folder;
+
+    /// <summary>
+    /// Gets the file of the key that signs the access tokens.
+    /// </summary>
+    internal string SigningKeyPath => Path.Combine(_folder, "jwt.pem");
+
+    /// <summary>
     /// Starts another host in Production on databases of its own: no demo data, a public https address, Data Protection
     /// keys encrypted with a certificate. Dispose it at the end of the test (it drops its databases).
     /// </summary>
@@ -273,27 +288,7 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
             return;
         }
 
-        Directory.CreateDirectory(Path.Combine(_folder, "spa"));
-        await File.WriteAllTextAsync(Path.Combine(_folder, "spa", "index.html"), "<!doctype html><title>ODC</title>", TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(Path.Combine(_folder, "spa", "manifest.webmanifest"), "{}", TestContext.Current.CancellationToken);
-        Directory.CreateDirectory(Path.Combine(_folder, "spa", "assets", "pdf", "1.0.0"));
-        await File.WriteAllBytesAsync(Path.Combine(_folder, "spa", "assets", "pdf", "1.0.0", "Adobe-Japan1-UCS2.bcmap"), [1, 2, 3], TestContext.Current.CancellationToken);
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        await File.WriteAllTextAsync(Path.Combine(_folder, "jwt.pem"), key.ExportPkcs8PrivateKeyPem(), TestContext.Current.CancellationToken);
-        if (!OperatingSystem.IsWindows())
-        {
-            // The start refuses a private key other accounts may read (JwtKeyFile).
-            File.SetUnixFileMode(Path.Combine(_folder, "jwt.pem"), UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        }
-
-        await File.WriteAllTextAsync(Path.Combine(_folder, "test-ca.pem"), Authority.Root.ExportCertificatePem(), TestContext.Current.CancellationToken);
-        if (_environment == Environments.Production)
-        {
-            using var rsa = RSA.Create(3072);
-            var request = new CertificateRequest("CN=ODC Data Protection (tests)", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-            using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
-            await File.WriteAllBytesAsync(Path.Combine(_folder, "data-protection.pfx"), certificate.Export(X509ContentType.Pfx, _certificatePassword), TestContext.Current.CancellationToken);
-        }
+        await PrepareAsync();
 
         // Starting the server runs the migrations and the seeding, as the real start does.
         _ = Server;
@@ -371,6 +366,37 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         }
     }
 
+    /// <summary>
+    /// Writes the files a host of this run reads — the keys, the certificates and an empty client — and starts nothing.
+    /// <see cref="SplitCabinet"/> starts hosts of its own on them (<c>WithWebHostBuilder</c>): they share the database, the
+    /// clock and the fakes of this application, and its disposal removes them all.
+    /// </summary>
+    /// <returns>A task.</returns>
+    internal async Task PrepareAsync()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "spa"));
+        await File.WriteAllTextAsync(Path.Combine(_folder, "spa", "index.html"), "<!doctype html><title>ODC</title>", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(_folder, "spa", "manifest.webmanifest"), "{}", TestContext.Current.CancellationToken);
+        Directory.CreateDirectory(Path.Combine(_folder, "spa", "assets", "pdf", "1.0.0"));
+        await File.WriteAllBytesAsync(Path.Combine(_folder, "spa", "assets", "pdf", "1.0.0", "Adobe-Japan1-UCS2.bcmap"), [1, 2, 3], TestContext.Current.CancellationToken);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        await File.WriteAllTextAsync(SigningKeyPath, key.ExportPkcs8PrivateKeyPem(), TestContext.Current.CancellationToken);
+        if (!OperatingSystem.IsWindows())
+        {
+            // The start refuses a private key other accounts may read (JwtKeyFile).
+            File.SetUnixFileMode(SigningKeyPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(_folder, "test-ca.pem"), Authority.Root.ExportCertificatePem(), TestContext.Current.CancellationToken);
+        if (_environment == Environments.Production)
+        {
+            using var rsa = RSA.Create(3072);
+            var request = new CertificateRequest("CN=ODC Data Protection (tests)", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
+            await File.WriteAllBytesAsync(Path.Combine(_folder, "data-protection.pfx"), certificate.Export(X509ContentType.Pfx, _certificatePassword), TestContext.Current.CancellationToken);
+        }
+    }
+
     /// <inheritdoc />
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -445,7 +471,7 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         ["Email:FromAddress"] = "odc@odc.local",
         ["Email:PickupDirectory"] = Mailbox.Folder,
         ["Email:SiteUrl"] = "https://localhost",
-        ["Authentication:Jwt:SigningKeyPath"] = Path.Combine(_folder, "jwt.pem"),
+        ["Authentication:Jwt:SigningKeyPath"] = SigningKeyPath,
         ["Authentication:Passwords:CheckBreachedPasswords"] = "false",
         ["Authentication:Activation:MinimumRequestDuration"] = "00:00:00",
         ["Authentication:Ldap:AllowedHosts:0"] = FakeDirectory.Host,

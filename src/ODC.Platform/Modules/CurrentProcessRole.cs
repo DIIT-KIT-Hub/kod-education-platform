@@ -13,5 +13,11 @@ internal sealed class CurrentProcessRole(ProcessRole role) : IProcessRole
     public bool ServesRequests => role is ProcessRole.All or ProcessRole.Web;
 
     /// <inheritdoc />
+    public bool IssuesTokens => role is ProcessRole.All or ProcessRole.Auth;
+
+    /// <inheritdoc />
+    public bool AnswersRequests => ServesRequests || IssuesTokens;
+
+    /// <inheritdoc />
     public bool RunsBackgroundWork => role is ProcessRole.All or ProcessRole.Worker;
 }

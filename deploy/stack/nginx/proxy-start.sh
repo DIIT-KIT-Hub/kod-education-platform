@@ -1,7 +1,7 @@
 #!/bin/sh
 # Starts the stack's nginx with the rules of deploy/nginx/odc.conf — that very file, as the trial of deploy/container does,
-# so the stack has every limit and header of production. Changed are the name, the address of the web process, IPv6 (the
-# stack's networks have none) and the access log: one JSON line per request with the code of a printed copy masked
+# so the stack has every limit and header of production. Changed are the name, the addresses of the web process and of the
+# authentication server, IPv6 (the stack's networks have none) and the access log: one JSON line per request with the code of a printed copy masked
 # (log-format.conf). A sample these changes no longer fit stops the start instead of running with half of them.
 set -eu
 
@@ -27,16 +27,20 @@ case "$name" in
 esac
 
 cp "$format" /etc/nginx/conf.d/00-log-format.conf
-# Docker's own DNS server answers at 127.0.0.11: the address of the web process changes when its container is made again.
+# Docker's own DNS server answers at 127.0.0.11: the address of a container may change when it is made again. The
+# authentication server's upstream first: the rule after it takes every line that is left.
 sed \
     -e "s/odc\.example\.gov\.ua/$ODC_HOST/g" \
+    -e '/^upstream odc_auth {$/,/^}$/ s/^    server 127\.0\.0\.1:5000;$/    zone odc_auth_upstream 64k;\n    resolver 127.0.0.11 valid=10s ipv6=off;\n    server auth:8080 resolve;/' \
     -e 's/^    server 127\.0\.0\.1:5000;$/    zone odc_upstream 64k;\n    resolver 127.0.0.11 valid=10s ipv6=off;\n    server web:8080 resolve;/' \
     -e '/^ *listen \[::\]:/d' \
     -e "s#/var/log/nginx/odc\.access\.log odc;#/dev/stdout $name;#" \
     "$sample" > "$target"
 
 grep -q "^    server_name $ODC_HOST;\$" "$target"
-grep -q '^    server web:8080 resolve;$' "$target"
+test "$(grep -c '^    server web:8080 resolve;$' "$target")" -eq 1
+test "$(grep -c '^    server auth:8080 resolve;$' "$target")" -eq 1
+grep -q '{ proxy_pass http://odc_auth; }$' "$target"
 grep -q "^    access_log /dev/stdout $name;\$" "$target"
 if grep -q -e '^ *server 127\.0\.0\.1:5000;' -e 'odc\.access\.log' "$target"; then
     echo "deploy/nginx/odc.conf changed: proxy-start.sh must follow it." >&2

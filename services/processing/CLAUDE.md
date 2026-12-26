@@ -20,7 +20,7 @@ docker build -f services/processing/Dockerfile -t odc-processing:trial .
   The leaf library holds the encoding, the launch of the converter, the lanes, the protocol and the pinned authority: a
   change of a limit or a header is made there once, for both sides.
 - **One way in** (`Hosting/ProcessingApplication`): port 8443, HTTP/2, a client certificate of the configured authority with
-  an allowed common name (`ClientGate`, asked in the handshake and again by `RequestGate`). `/health/live` is no exception.
+  an allowed common name (`ClientGate` of `ODC.Processing.Core`, which the cabinet's authentication server uses too, asked in the handshake and again by `RequestGate`). `/health/live` is no exception.
   No setting or variable opens another listener. Without its certificates it does not start (exit 2).
 - **A body is read only by whoever holds a turn**, after its length was checked (`Refusals.HasLength`). Another kind of work
   is a route and limits in the leaf library, an endpoint with a lane of its own here (as `Recognition/`), a method over

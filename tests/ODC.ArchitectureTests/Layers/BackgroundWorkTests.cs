@@ -7,7 +7,7 @@ namespace ODC.ArchitectureTests.Layers;
 /// <summary>
 /// Every background service of the server has one place (<see cref="BackgroundWork"/>), and the processes of a split cabinet
 /// (<c>Hosting:Role</c>) do together exactly what one process does alone: nothing is left out and nothing of the worker's
-/// runs in the web process too. What may be registered at all is the compiler's work (<c>src/BannedSymbols.txt</c>).
+/// runs in a process that answers requests. What may be registered at all is the compiler's work (<c>src/BannedSymbols.txt</c>).
 /// </summary>
 public sealed class BackgroundWorkTests
 {
@@ -18,7 +18,7 @@ public sealed class BackgroundWorkTests
     {
         ["ConversionCheckService"] = WorkPlace.Web,
         ["DeferredOrganizationsService"] = WorkPlace.Every,
-        ["JwtKeyMonitor"] = WorkPlace.Web,
+        ["JwtKeyMonitor"] = WorkPlace.Auth,
         ["LiveSignInCheckService"] = WorkPlace.Web,
         ["SigningLibraryCheckService"] = WorkPlace.Web,
         ["TrustListRefreshService"] = WorkPlace.Web,
@@ -28,6 +28,7 @@ public sealed class BackgroundWorkTests
     [Theory]
     [InlineData(ProcessRole.All)]
     [InlineData(ProcessRole.Web)]
+    [InlineData(ProcessRole.Auth)]
     [InlineData(ProcessRole.Worker)]
     public async Task Every_background_service_has_one_place_and_runs_where_it_says(ProcessRole role)
     {
@@ -45,10 +46,12 @@ public sealed class BackgroundWorkTests
     {
         await using var all = Pipeline(ProcessRole.All);
         await using var web = Pipeline(ProcessRole.Web);
+        await using var auth = Pipeline(ProcessRole.Auth);
         await using var worker = Pipeline(ProcessRole.Worker);
         var table = Placements(all);
 
         Assert.Equal(table, Placements(web));
+        Assert.Equal(table, Placements(auth));
         Assert.Equal(table, Placements(worker));
         Assert.Equal(
             OutsideTheWorker.OrderBy(static p => p.Key, StringComparer.Ordinal),
@@ -56,16 +59,19 @@ public sealed class BackgroundWorkTests
     }
 
     [Fact]
-    public async Task A_web_process_and_a_worker_do_together_what_one_process_does()
+    public async Task The_processes_of_a_split_cabinet_do_together_what_one_process_does()
     {
         await using var all = Pipeline(ProcessRole.All);
         await using var web = Pipeline(ProcessRole.Web);
+        await using var auth = Pipeline(ProcessRole.Auth);
         await using var worker = Pipeline(ProcessRole.Worker);
         var every = Placements(all).Where(static p => p.Place == WorkPlace.Every).Select(static p => p.Service.Name).Order(StringComparer.Ordinal);
 
         Assert.Equal(Placements(all).Select(static p => p.Service.Name).Order(StringComparer.Ordinal), Running(all));
-        Assert.Equal(Running(all), Running(web).Union(Running(worker), StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        Assert.Equal(Running(all), Running(web).Union(Running(auth), StringComparer.Ordinal).Union(Running(worker), StringComparer.Ordinal).Order(StringComparer.Ordinal));
         Assert.Equal(every, Running(web).Intersect(Running(worker), StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        Assert.Equal(every, Running(web).Intersect(Running(auth), StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        Assert.Equal(every, Running(auth).Intersect(Running(worker), StringComparer.Ordinal).Order(StringComparer.Ordinal));
     }
 
     /// <summary>

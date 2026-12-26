@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Security;
-using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Options;
 using ODC.Processing.Core.Security;
 using StackExchange.Redis;
@@ -97,16 +96,7 @@ internal sealed class RedisBackplane(IOptions<RealtimeOptions> options) : IBackp
     /// <param name="authority">The authority.</param>
     /// <returns>The check.</returns>
     internal static RemoteCertificateValidationCallback TrustOnly(PinnedAuthority authority)
-        => (_, certificate, _, errors) =>
-        {
-            if (certificate is null || (errors & ~SslPolicyErrors.RemoteCertificateChainErrors) != SslPolicyErrors.None)
-            {
-                return false;
-            }
-
-            using var presented = X509CertificateLoader.LoadCertificate(certificate.GetRawCertData());
-            return authority.HasIssued(presented, PinnedAuthority.ServerUsage);
-        };
+        => authority.ServerCheck();
 
     /// <summary>
     /// Reads the settings of the connection.

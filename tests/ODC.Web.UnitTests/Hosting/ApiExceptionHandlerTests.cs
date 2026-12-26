@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using ODC.Platform.Infrastructure.Identity.BackChannel;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.SharedKernel.Domain;
@@ -29,6 +30,7 @@ public sealed class ApiExceptionHandlerTests
     [InlineData("syntax", 500, "internal_error")]
     [InlineData("cancelled", 500, "internal_error")]
     [InlineData("other", 500, "internal_error")]
+    [InlineData("sign-in-unavailable", 503, "sign_in_unavailable")]
     public async Task Exceptions_of_the_api_become_problem_details_without_internals(string kind, int status, string code)
     {
         Exception exception = kind switch
@@ -37,6 +39,7 @@ public sealed class ApiExceptionHandlerTests
             "bad-request" => new BadHttpRequestException("too large", StatusCodes.Status413PayloadTooLarge),
             "forbidden" => new UnauthorizedAccessException("needs roles.manage"),
             "sign-in-ended" => new SignInEndedException("secret account"),
+            "sign-in-unavailable" => new SignInUnavailableException("secret token"),
             "concurrency" => new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException("row secret changed"),
             "duplicate" => new Microsoft.EntityFrameworkCore.DbUpdateException("save failed", new Npgsql.PostgresException("duplicate key secret", "ERROR", "ERROR", Npgsql.PostgresErrorCodes.UniqueViolation)),
             "command-timeout" => new Npgsql.NpgsqlException("reading from secret", new TimeoutException()),

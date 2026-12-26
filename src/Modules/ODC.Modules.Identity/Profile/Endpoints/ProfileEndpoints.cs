@@ -17,7 +17,7 @@ namespace ODC.Modules.Identity.Profile.Endpoints;
 internal static class ProfileEndpoints
 {
     /// <summary>
-    /// Maps <c>/api/v1/profile</c>: every address of the group with what they share.
+    /// Maps <c>/api/v1/profile</c>: every address of the group but the photo with what they share.
     /// </summary>
     /// <param name="endpoints">The secure addresses of the modules.</param>
     public static void MapProfile(this IEndpointRouteBuilder endpoints)
@@ -26,10 +26,18 @@ internal static class ProfileEndpoints
             .MapEndpoint<GetProfileEndpoint>()
             .MapEndpoint<UpdateProfileEndpoint>()
             .MapEndpoint<UpdateProfileTaxNumberEndpoint>()
-            .MapEndpoint<SetProfilePhotoEndpoint>()
             .MapEndpoint<UpdateColorsEndpoint>()
             .MapEndpoint<SendEmailConfirmationEndpoint>()
             .MapEndpoint<ConfirmEmailEndpoint>()
             .MapEndpoint<RegenerateRecoveryCodesEndpoint>()
             .MapEndpoint<SignOutEverywhereEndpoint>();
+
+    /// <summary>
+    /// Maps <c>/api/v1/profile/photo</c>, which the process that serves the cabinet answers and not the authentication server.
+    /// </summary>
+    /// <param name="endpoints">The secure addresses of the modules.</param>
+    public static void MapProfilePhoto(this IEndpointRouteBuilder endpoints)
+        => endpoints.MapGroup($"{ApiRoutes.Root}/profile")
+            .WithTags("Profile")
+            .MapEndpoint<SetProfilePhotoEndpoint>();
 }

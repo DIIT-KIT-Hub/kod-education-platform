@@ -17,7 +17,7 @@ internal static class ServiceNames
     private const string RoleSetting = "Hosting:Role";
 
     /// <summary>
-    /// The name of this process: <c>web</c>, <c>worker</c> or <c>all</c>. A role the start is about to refuse counts as
+    /// The name of this process: <c>web</c>, <c>worker</c>, <c>auth</c> or <c>all</c>. A role the start is about to refuse counts as
     /// <c>all</c>, so that the refusal can still be logged.
     /// </summary>
     /// <param name="configuration">The configuration.</param>
@@ -29,6 +29,11 @@ internal static class ServiceNames
         if (string.Equals(role, "Web", StringComparison.OrdinalIgnoreCase))
         {
             return "web";
+        }
+
+        if (string.Equals(role, "Auth", StringComparison.OrdinalIgnoreCase))
+        {
+            return "auth";
         }
 
         return string.Equals(role, "Worker", StringComparison.OrdinalIgnoreCase) ? "worker" : All;

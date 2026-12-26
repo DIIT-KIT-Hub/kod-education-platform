@@ -337,7 +337,7 @@ jobs:
             nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce nginx -t
       # The exposure systemd counts, times ten (0 is best; 40 is the end of "OK"): a directive that is taken away shows.
       - name: systemd judges the service's isolation
-        run: systemd-analyze security --offline=true --threshold=40 --no-pager deploy/odc.service deploy/odc-worker.service
+        run: systemd-analyze security --offline=true --threshold=40 --no-pager deploy/odc.service deploy/odc-auth.service deploy/odc-worker.service
       - run: shellcheck deploy/odc-command
 
   # MigrationListTests cannot tell a deliberate squash from a local ODC_UPDATE_MIGRATION_LIST=rewrite (review R5-N02) and

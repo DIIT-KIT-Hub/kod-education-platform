@@ -1,0 +1,118 @@
+# The authentication server of the cabinet: /etc/systemd/system/odc-auth.service, beside odc.service and odc-worker.service
+# on the same machine (docs/DEPLOYMENT.md, «Сервер автентифікації»). It signs people in, issues the tokens and answers the
+# addresses /api/v1/auth, /api/v1/profile (but the photo) and /api/v1/sign-in-providers. It alone has the key that signs
+# access tokens. One process that does everything needs no such unit.
+# CI checks it with "systemd-analyze security --offline" (.github/workflows/ci.yml). systemd 250 or newer.
+#
+# A cabinet of several processes always has three units: a web process signs no tokens, so without this one nobody signs in.
+# The steps, together with those at the head of odc-worker.service:
+#   1. odc.service becomes the web process by the drop-in deploy/odc.service.d/web.conf.
+#   2. appsettings.Production.json, which every unit and odc-command read: Organizations:Servers=1, AuthServers=1 and Processes=3;
+#      without Authentication:Jwt:SigningKeyPath and SigningKeyPassword, since the web process refuses to start with them.
+#   3. The key stays in /etc/odc/jwt-signing-key.pem (odc, 0600), so everybody stays signed in; its public half goes to
+#      /etc/odc/jwt-public-key.pem (root, 0644): openssl pkey -in jwt-signing-key.pem -pubout -out jwt-public-key.pem
+#   4. The certificates of the two for each other lie in /etc/odc/auth-link (the guide makes them).
+#   5. The secrets of this unit alone lie in /etc/odc/credentials-auth (root, 0700), made like the others.
+#   6. nginx: "server 127.0.0.1:5001;" in the upstream odc_auth of deploy/nginx/odc.conf.
+# Every unit runs as the account odc: here the key is kept from the web process by InaccessiblePaths alone, which is weaker
+# than containers of their own (deploy/stack).
+# An update stops all three: systemctl stop odc odc-auth odc-worker, odc-command migrate, systemctl start odc-auth odc odc-worker.
+[Unit]
+Description=ODC (Organizational Documents Cabinet), the authentication server
+Documentation=https://github.com/DIIT-KIT-Hub/kod-education-platform/blob/develop/docs/DEPLOYMENT.md
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+Type=exec
+User=odc
+Group=odc
+# /opt/odc/current is a link to the folder of the running version (root owns both; the service only reads them).
+WorkingDirectory=/opt/odc/current
+# The proxy alone asks there. AllowedHosts holds here too:
+#   curl --header 'Host: <the site>' http://127.0.0.1:5001/health/ready
+ExecStart=/usr/bin/dotnet /opt/odc/current/ODC.Web.dll --urls http://127.0.0.1:5001
+Environment=Hosting__Role=Auth
+# The names of the site and "localhost", by which the web process calls the port below (name yours).
+Environment="AllowedHosts=odc.example.gov.ua;localhost"
+Environment=Authentication__Jwt__SigningKeyPath=/etc/odc/jwt-signing-key.pem
+# Renewals of tokens for the web process: HTTP/2 with certificates on both sides, only the client odc-web.
+Environment=Authentication__Server__Listen=127.0.0.1:8444
+Environment=Authentication__Server__CertificatePath=/etc/odc/auth-link/auth.crt
+Environment=Authentication__Server__CertificateKeyPath=/etc/odc/auth-link/auth.key
+Environment=Authentication__Server__CertificateAuthorityPath=/etc/odc/auth-link/ca.crt
+Environment=Authentication__Server__AllowedClients__0=odc-web
+# Without a broker this process delivers its events itself. With one add Environment=Outbox__Delivery=Broker in a drop-in, as
+# for the web process: the account odc_auth writes pointers and cannot read them.
+Environment=Broker__UserName=odc_auth
+# A log of its own: two processes do not write one file.
+Environment=Logs__FilePath=/var/log/odc/odc-auth-.log
+Environment=ASPNETCORE_ENVIRONMENT=Production
+# The IIT library's modules load each other from this folder (as in CI).
+Environment=LD_LIBRARY_PATH=/opt/odc/current/iit
+# No debugger or profiler attaches to the process that holds the keys.
+Environment=DOTNET_EnableDiagnostics=0
+# The secrets (odc.service tells how they are made): a line per secret, and a file for every line, or the service does not
+# start. No password of the mail server: this process queues e-mail, the worker sends it.
+LoadCredentialEncrypted=ConnectionStrings__Database:/etc/odc/credentials/ConnectionStrings__Database
+LoadCredentialEncrypted=ConnectionStrings__Administration:/etc/odc/credentials/ConnectionStrings__Administration
+LoadCredentialEncrypted=DataProtection__CertificatePassword:/etc/odc/credentials/DataProtection__CertificatePassword
+LoadCredentialEncrypted=Realtime__Redis__ConnectionString:/etc/odc/credentials-auth/Realtime__Redis__ConnectionString
+# Its own account of the broker. Without a broker remove it. A signing key with a password needs a line more, of the file
+# /etc/odc/credentials-auth/Authentication__Jwt__SigningKeyPassword.
+LoadCredentialEncrypted=Broker__Password:/etc/odc/credentials-auth/Broker__Password
+
+# Exit 2: the start refused the settings, the runtime or the owner of a folder. Repeating it changes nothing: correct
+# what journalctl -u odc-auth names, then systemctl start odc-auth.
+Restart=always
+RestartSec=5
+RestartPreventExitStatus=2
+TimeoutStopSec=60
+
+# What it may write: /var/lib/odc and /var/log/odc (systemd creates them, 0700, the account's), the backups (created by
+# the administrator, best a volume of their own) and a /tmp nobody else sees (uploads under way).
+StateDirectory=odc
+StateDirectoryMode=0700
+LogsDirectory=odc
+LogsDirectoryMode=0700
+ReadWritePaths=/var/backups/odc
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+# What the process may ask of the kernel.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RemoveIPC=true
+KeyringMode=private
+LockPersonality=true
+# AF_NETLINK: the runtime and glibc read the machine's network addresses through it.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# MemoryDenyWriteExecute stays off: the JIT compiler of .NET writes the code it runs.
+
+# So a runaway request ends this process, which starts again, and never the machine. It reads no uploads; the hashing of
+# passwords takes a processor, not memory. Fit it to yours, together with the limit of odc.service.
+MemoryHigh=768M
+MemoryMax=1G
+TasksMax=1024
+LimitNOFILE=65536
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

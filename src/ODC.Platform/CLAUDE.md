@@ -44,7 +44,7 @@ Rules of this project:
   counterparties both use it.
 - **Where files lie**: `IBlobStore` (`FolderBlobStore`, `S3BlobStore`, chosen by `Storage:Provider`) under `LocalFileStorage` and the
   media storage; the encryption is above it. Nobody else opens a file of the storage, and `StorageCopy` moves them all.
-- **The place of the background work** (`Modules/`): `AddBackgroundWork<T>(WorkPlace.Worker | Web | Every)` is the only
+- **The place of the background work** (`Modules/`): `AddBackgroundWork<T>(WorkPlace.Worker | Web | Auth | Every)` is the only
   way to register a hosted service (`AddHostedService` is banned: `src/BannedSymbols.txt`). Every process registers the
   whole table and runs its part (`IProcessRole`). A service that is a singleton of its own already runs as that very
   instance.
@@ -64,6 +64,14 @@ Rules of this project:
   handler returns at once, never publishes the same signal and believes nothing: the signal may be lost, repeated or
   forged, so it only makes the work look at the database earlier. The sending process is not told. A new name goes into
   `SignalNames`, and its work keeps a round of its own.
+- **Renewing a sign-in** (`Infrastructure/Identity/BackChannel`): `SignInRenewal` asks `ISignInRenewals` —
+  `LocalSignInRenewals` where the process issues tokens, `RemoteSignInRenewals` in a web process, which sends the
+  refresh token, the browser's address and agent to the authentication server (`AuthServerClient`: mutual TLS, the
+  pinned authority, no proxy or redirect) and never throws for a server that is down: `SignInUnavailableException`
+  becomes 503 `sign_in_unavailable`. The messages (`RenewalRequest`, `RenewalResponse`, `BackChannelJson`: strict,
+  every value required) print no token. `JwtTokenService.CanIssue` tells whether this process has the private key;
+  `JwtVerificationKeys` holds the public halves of a process that has none. A new call between the two processes is a
+  route of `BackChannelRoutes` with a contract here, never a second way around the proxy.
 - **What lives in the memory of one process** and must not be relied on in another: `OrganizationRegistry`,
   `AccessCache` and `SignInStandings` (caches, dropped elsewhere by a signal, else by their time), `OrganizationSchema`
   (the marks `Failed` and `Deferred`; each process looks again at its own), `OutboxStatus` (the events it lost),

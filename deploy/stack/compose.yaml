@@ -1,5 +1,5 @@
-# The cabinet split into a web process, a worker and the processing service, with everything they need (docs/STACK.md;
-# the design: docs/SERVICES-ANALYSIS.md, section 6). The limits are those of a server of 16 GB, the reference;
+# The cabinet split into an authentication server, a web process, a worker and the processing service, with everything they
+# need (docs/STACK.md; the design: docs/SERVICES-ANALYSIS.md, section 6, and docs/adr/0010-authentication-server.md). The limits are those of a server of 16 GB, the reference;
 # compose.small.yaml fits a machine of 8 GB. One process that does everything stays supported: deploy/container.
 #
 #   cp env.example .env                          (ODC_HOST, ODC_ADMIN_EMAIL and the files and profiles to take)
@@ -7,13 +7,13 @@
 #   docker compose run --rm setup
 #   docker compose up --detach --wait
 #
-# Profiles: none — proxy, web, worker, migrate, processing, db, rabbitmq, valkey; "scan" with compose.scan.yaml — clamd,
+# Profiles: none — proxy, auth, web, worker, migrate, processing, db, rabbitmq, valkey; "scan" with compose.scan.yaml — clamd,
 # freshclam; "logs" with compose.logs.yaml — opensearch, opensearch-init, fluent-bit; "dashboards" beside "logs". The
 # operator's commands: docker compose run --rm migrate COMMAND.
 #
 # Secrets are files of state/ (stack-setup.sh), mounted only where they are read, never a variable. The stack ran on
-# 2026-12-26 (docs/STACK.md tells what was tried); "# verify:" marks the little that was written from documentation and
-# has not run yet.
+# 2026-12-26 (docs/STACK.md tells what was tried), before the authentication server was a container of its own;
+# "# verify:" marks what has not run yet.
 name: odc-stack
 
 x-hardening: &hardening
@@ -44,10 +44,11 @@ x-odc-environment: &odc-environment
   Seed__AdminEmail: ${ODC_ADMIN_EMAIL:?name the first administrator in .env}
   Seed__DemoData: "false"
   DataProtection__CertificatePath: /etc/odc/dataprotection.pfx
-  # One process answers requests; two open the databases.
+  # One process serves the cabinet's API and one signs people in; with the worker three open the databases.
   Organizations__Servers: "1"
-  Organizations__Processes: "2"
-  # Both processes and the operator's commands have the one volume of the backups and the audit archives.
+  Organizations__AuthServers: "1"
+  Organizations__Processes: "3"
+  # Every process and the operator's commands have the one volume of the backups and the audit archives.
   Organizations__BackupRootShared: "true"
   Realtime__Redis__ChannelPrefix: odc
   # The files Fluent Bit reads, a volume per process; the table of the master is off.
@@ -55,8 +56,8 @@ x-odc-environment: &odc-environment
   Logs__FilePath: /var/log/odc/odc-.log
   Logs__DatabaseTable: ""
 
-# What the two running processes are told alike: where the broker and the backplane are, and whether e-mail exists (the web
-# process queues it, the worker sends it; only the worker has the account of the mail server).
+# What the three running processes are told alike: where the broker and the backplane are, and whether e-mail exists (the
+# others queue it, the worker sends it; only the worker has the account of the mail server).
 x-odc-services: &odc-services
   Broker__Host: rabbitmq
   Broker__Port: "5671"
@@ -127,7 +128,8 @@ services:
     command:
       - postgres
       - --listen_addresses=
-      - --max_connections=300
+      # Three processes, a command and a start: up to eight organizations (docs/STACK.md, «Розміри»).
+      - --max_connections=400
       - --shared_buffers=640MB
       - --effective_cache_size=1536MB
     environment:
@@ -161,7 +163,7 @@ services:
     stop_grace_period: 60s
     restart: unless-stopped
 
-  # The databases' migrations and the first administrator, before either process starts; and the operator's commands:
+  # The databases' migrations and the first administrator, before any process starts; and the operator's commands:
   # docker compose run --rm migrate backup --all
   migrate:
     <<: [*hardening, *odc-image]
@@ -178,7 +180,7 @@ services:
       # Outside /run/secrets, where it would be read as a setting.
       - source: dataprotection_certificate
         target: /etc/odc/dataprotection.pfx
-      # Never connected to: two processes without a backplane are refused, by a command too, and the number of processes
+      # Never connected to: several processes without a backplane are refused, by a command too, and the number of processes
       # decides the connection limits this container sets.
       - source: worker_backplane
         target: Realtime__Redis__ConnectionString
@@ -196,22 +198,96 @@ services:
     stop_grace_period: 60s
     restart: "no"
 
-  # Serves every request. It holds the key that signs access tokens and no account of a mail server.
-  web:
+  # Signs people in and issues the tokens: the addresses /api/v1/auth, /api/v1/profile (but the photo) and
+  # /api/v1/sign-in-providers (deploy/nginx/odc.conf). The only holder of the key that signs access tokens; it opens no
+  # stranger's file. The web process asks it over mutual TLS to renew a token, and nobody else can reach that port.
+  # verify: this container has not run yet.
+  auth:
     <<: [*hardening, *odc-image, *odc-process]
     depends_on: &odc-dependencies
       migrate: { condition: service_completed_successfully }
       db: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       valkey: { condition: service_healthy }
+    environment:
+      <<: [*odc-environment, *odc-services]
+      Hosting__Role: Auth
+      # The web process asks for "auth": the names the site answers to hold for that port too.
+      AllowedHosts: ${ODC_HOST:?name the site in .env};auth
+      # Hands a pointer to the saved messages to the worker, which delivers them.
+      Outbox__Delivery: Broker
+      Broker__UserName: odc_auth
+      Authentication__Jwt__SigningKeyPath: /etc/odc/jwt-signing-key.pem
+      # Renewals for the web process, in the network of the two alone: only the certificate odc-web is answered.
+      Authentication__Server__Listen: ${ODC_AUTH_NETWORK:-172.30.96}.30:8444
+      Authentication__Server__CertificatePath: /etc/odc/auth-server.crt
+      Authentication__Server__CertificateKeyPath: /etc/odc/auth-server.key
+      Authentication__Server__CertificateAuthorityPath: /etc/odc/ca.crt
+      Authentication__Server__AllowedClients__0: odc-web
+      ReverseProxy__KnownProxies__0: ${ODC_EDGE_NETWORK:-172.30.97}.10
+      # Requests are taken only on the network of the proxy and on the loopback (the health check), as in the web process.
+      ASPNETCORE_HTTP_PORTS: ""
+      ASPNETCORE_URLS: http://127.0.0.1:8080;http://${ODC_EDGE_NETWORK:-172.30.97}.30:8080
+    secrets:
+      - ConnectionStrings__Database
+      - ConnectionStrings__Administration
+      - DataProtection__CertificatePassword
+      - source: dataprotection_certificate
+        target: /etc/odc/dataprotection.pfx
+      - source: auth_broker_password
+        target: Broker__Password
+      - source: auth_backplane
+        target: Realtime__Redis__ConnectionString
+      - source: jwt_signing_key
+        target: /etc/odc/jwt-signing-key.pem
+      - source: auth_server_key
+        target: /etc/odc/auth-server.key
+    configs:
+      - source: stack_ca
+        target: /etc/odc/ca.crt
+      - source: auth_server_certificate
+        target: /etc/odc/auth-server.crt
+    # It takes no files.
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    # The files and the backups like the others: whichever process starts first finishes a restore that was cut off, by the
+    # markers that lie there.
+    volumes:
+      - *odc-data
+      - *odc-backups
+      - *db-socket
+      - logs-auth:/var/log/odc
+    networks:
+      edge:
+        ipv4_address: ${ODC_EDGE_NETWORK:-172.30.97}.30
+      bus:
+      live:
+      auth-link:
+        ipv4_address: ${ODC_AUTH_NETWORK:-172.30.96}.30
+      # The way out: identity providers, directories, the check of breached passwords (as egress-web below).
+      egress-auth: { gw_priority: 1 }
+    mem_limit: 1g
+    cpus: 2
+
+  # Serves every other request. It verifies access tokens with the public half of the key and cannot sign one; it has no
+  # account of a mail server either.
+  web:
+    <<: [*hardening, *odc-image, *odc-process]
+    depends_on:
+      <<: *odc-dependencies
       processing: { condition: service_healthy }
+      auth: { condition: service_healthy }
     environment:
       <<: [*odc-environment, *odc-services]
       Hosting__Role: Web
       # Hands a pointer to the saved messages to the worker, which delivers them.
       Outbox__Delivery: Broker
       Broker__UserName: odc_web
-      Authentication__Jwt__SigningKeyPath: /etc/odc/jwt-signing-key.pem
+      Authentication__Jwt__VerificationKeyPaths__0: /etc/odc/jwt-public-key.pem
+      # Who renews the tokens. The certificate is the one the processing service knows this process by.
+      Authentication__Server__Url: https://auth:8444
+      Authentication__Server__CertificatePath: /etc/odc/processing-client.crt
+      Authentication__Server__CertificateKeyPath: /etc/odc/processing-client.key
+      Authentication__Server__CertificateAuthorityPath: /etc/odc/ca.crt
       Processing__Url: https://processing:8443
       Processing__ClientCertificatePath: /etc/odc/processing-client.crt
       Processing__ClientCertificateKeyPath: /etc/odc/processing-client.key
@@ -234,8 +310,6 @@ services:
         target: Broker__Password
       - source: web_backplane
         target: Realtime__Redis__ConnectionString
-      - source: jwt_signing_key
-        target: /etc/odc/jwt-signing-key.pem
       - source: web_client_key
         target: /etc/odc/processing-client.key
     configs:
@@ -243,6 +317,8 @@ services:
         target: /etc/odc/ca.crt
       - source: web_client_certificate
         target: /etc/odc/processing-client.crt
+      - source: jwt_public_key
+        target: /etc/odc/jwt-public-key.pem
     # Uploads wait here. It counts towards the memory limit.
     tmpfs: ["/tmp:mode=1777,size=768m"]
     volumes:
@@ -257,7 +333,8 @@ services:
       live:
       proc:
       scan:
-      # The way out: trust service providers, sign-in providers, the check of breached passwords. "edge" has none, so the
+      auth-link:
+      # The way out: trust service providers and the publisher of the trust list. "edge" has none, so the
       # default route must lead here: gw_priority needs Docker Engine 28 and Compose 2.33 (tried: the web process reaches the
       # internet, and nothing but the proxy reaches it).
       egress-web: { gw_priority: 1 }
@@ -268,7 +345,9 @@ services:
   # serves nothing but /health on 8081.
   worker:
     <<: [*hardening, *odc-image, *odc-process]
-    depends_on: *odc-dependencies
+    depends_on:
+      <<: *odc-dependencies
+      processing: { condition: service_healthy }
     environment:
       <<: [*odc-environment, *odc-services]
       Hosting__Role: Worker
@@ -586,7 +665,7 @@ services:
     pids_limit: 128
     restart: "no"
 
-  # Reads the files of the three processes and takes the other containers' logs (compose.logs.yaml). The image has no shell,
+  # Reads the files of the four processes and takes the other containers' logs (compose.logs.yaml). The image has no shell,
   # so there is no health check: its health is asked over the network "logs", http://fluent-bit:2020/api/v1/health.
   fluent-bit:
     <<: *hardening
@@ -606,6 +685,7 @@ services:
     tmpfs: ["/tmp:mode=1777,size=16m"]
     volumes:
       - ./fluent-bit:/fluent-bit/etc/odc:ro
+      - logs-auth:/var/log/odc/auth:ro
       - logs-web:/var/log/odc/web:ro
       - logs-worker:/var/log/odc/worker:ro
       - logs-processing:/var/log/odc/processing:ro
@@ -661,6 +741,7 @@ services:
     image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     command: ["/bin/sh", "/etc/odc/proxy-start.sh"]
     depends_on:
+      auth: { condition: service_healthy }
       web: { condition: service_healthy }
     environment:
       ODC_HOST: ${ODC_HOST:?name the site in .env}
@@ -713,6 +794,16 @@ networks:
   proc: { internal: true }
   scan: { internal: true }
   logs: { internal: true }
+  # The web process and the authentication server alone. The server listens on its one address here, so that is fixed; the
+  # web process gets its own from the upper half.
+  auth-link:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${ODC_AUTH_NETWORK:-172.30.96}.0/24
+          gateway: ${ODC_AUTH_NETWORK:-172.30.96}.1
+          ip_range: ${ODC_AUTH_NETWORK:-172.30.96}.128/25
+  egress-auth:
   egress-web:
   egress-worker:
   egress-av:
@@ -726,6 +817,7 @@ volumes:
   db-socket:
   odc-data:
   odc-backups:
+  logs-auth:
   logs-web:
   logs-worker:
   logs-processing:
@@ -745,7 +837,10 @@ secrets:
   dataprotection_certificate: { file: "${ODC_STATE:-./state}/secrets/shared/dataprotection.pfx" }
   web_broker_password: { file: "${ODC_STATE:-./state}/secrets/web/Broker__Password" }
   web_backplane: { file: "${ODC_STATE:-./state}/secrets/web/Realtime__Redis__ConnectionString" }
-  jwt_signing_key: { file: "${ODC_STATE:-./state}/secrets/web/jwt-signing-key.pem" }
+  auth_broker_password: { file: "${ODC_STATE:-./state}/secrets/auth/Broker__Password" }
+  auth_backplane: { file: "${ODC_STATE:-./state}/secrets/auth/Realtime__Redis__ConnectionString" }
+  auth_server_key: { file: "${ODC_STATE:-./state}/tls/auth.key" }
+  jwt_signing_key: { file: "${ODC_STATE:-./state}/secrets/auth/jwt-signing-key.pem" }
   web_client_key: { file: "${ODC_STATE:-./state}/tls/web.key" }
   worker_client_key: { file: "${ODC_STATE:-./state}/tls/worker.key" }
   worker_broker_password: { file: "${ODC_STATE:-./state}/secrets/worker/Broker__Password" }
@@ -770,6 +865,9 @@ secrets:
 # Nothing here is secret: certificates, settings and scripts.
 configs:
   stack_ca: { file: "${ODC_STATE:-./state}/ca/ca.crt" }
+  auth_server_certificate: { file: "${ODC_STATE:-./state}/tls/auth.crt" }
+  # The public half of jwt_signing_key.
+  jwt_public_key: { file: "${ODC_STATE:-./state}/tls/jwt-public-key.pem" }
   web_client_certificate: { file: "${ODC_STATE:-./state}/tls/web.crt" }
   worker_client_certificate: { file: "${ODC_STATE:-./state}/tls/worker.crt" }
   processing_certificate: { file: "${ODC_STATE:-./state}/tls/processing.crt" }

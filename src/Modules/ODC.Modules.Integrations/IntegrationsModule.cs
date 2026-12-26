@@ -83,13 +83,15 @@ public sealed class IntegrationsModule : IModule
     }
 
     /// <summary>
-    /// Adds the API keys: the scheme the host hands the requests with a key to, the limits and the end of the keys.
+    /// Adds the API keys: the scheme the host hands the requests with a key to, the limits and the end of the keys. The
+    /// authentication server knows the scheme too, though no key opens an address of its own: a request with one is refused
+    /// there like anywhere else.
     /// </summary>
     /// <param name="services">The services.</param>
     private static void AddApiKeys(IServiceCollection services)
     {
         services.AddOptions<ApiKeyOptions>().BindConfiguration(ApiKeyOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
-        if (services.FindProcessRole().ServesRequests)
+        if (services.FindProcessRole().AnswersRequests)
         {
             services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyDefaults.AuthenticationScheme, static _ => { });
         }
@@ -109,7 +111,7 @@ public sealed class IntegrationsModule : IModule
     private static void AddScim(IServiceCollection services)
     {
         services.AddOptions<ScimOptions>().BindConfiguration(ScimOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
-        if (services.FindProcessRole().ServesRequests)
+        if (services.FindProcessRole().AnswersRequests)
         {
             services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ScimAuthenticationHandler>(ScimDefaults.AuthenticationScheme, static _ => { });
         }

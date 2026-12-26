@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ODC.Platform.Modules;
 
 namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 
@@ -57,14 +58,22 @@ public sealed class OrganizationOptions
     /// <summary>
     /// Gets or sets how many servers answer the requests of the cabinet (behind a load balancer): each enforces its share of
     /// the limits over time (<c>RateLimitShare</c>). A worker answers none and is not counted here but in
-    /// <see cref="Processes"/>.
+    /// <see cref="Processes"/>; the authentication servers are counted in <see cref="AuthServers"/>.
     /// </summary>
     [Range(1, 64)]
     public int Servers { get; set; } = 1;
 
     /// <summary>
-    /// Gets or sets how many processes of the cabinet open the databases at once: every server and every worker
-    /// (<c>Hosting:Role</c>). Without it as many as there are <see cref="Servers"/>, each doing everything. The connection
+    /// Gets or sets how many authentication servers (<c>Hosting:Role=Auth</c>) sign people in and issue the tokens. Empty
+    /// while every server does it itself (<c>Hosting:Role=All</c>). Like <see cref="Servers"/>, every process is given the
+    /// same number.
+    /// </summary>
+    [Range(1, 64)]
+    public int? AuthServers { get; set; }
+
+    /// <summary>
+    /// Gets or sets how many processes of the cabinet open the databases at once: every server, every
+    /// authentication server and every worker (<c>Hosting:Role</c>). Without it as many as there are <see cref="Servers"/>, each doing everything. The connection
     /// limits of the PostgreSQL roles follow it, so every process is given the same number.
     /// </summary>
     [Range(1, 128)]
@@ -112,6 +121,25 @@ public sealed class OrganizationOptions
     /// </summary>
     /// <returns>The number.</returns>
     public int ProcessCount() => Processes ?? Servers;
+
+    /// <summary>
+    /// Gets how many processes sign people in and issue the tokens: the <see cref="AuthServers"/>, else every one of the
+    /// <see cref="Servers"/>.
+    /// </summary>
+    /// <returns>The number.</returns>
+    public int Issuers() => AuthServers ?? Servers;
+
+    /// <summary>
+    /// Gets how many processes answer the same requests as one of a role, itself included: what a limit over time is
+    /// divided by.
+    /// </summary>
+    /// <param name="role">The role of the process.</param>
+    /// <returns>The number.</returns>
+    public int Peers(IProcessRole role)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        return role.Role == ProcessRole.Auth ? Issuers() : Servers;
+    }
 
     /// <summary>
     /// Gets a value indicating whether the backup folder may hold archives the other processes cannot see: several of them

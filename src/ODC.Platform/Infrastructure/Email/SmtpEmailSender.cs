@@ -676,8 +676,10 @@ internal sealed partial class SmtpEmailSender(
         }
 
         using var client = new SmtpClient();
+        using var trust = new SmtpTrust();
         try
         {
+            trust.Pin(client, settings.CertificateAuthorityPath);
             var security = settings.Security switch
             {
                 EmailSecurity.SslOnConnect => SecureSocketOptions.SslOnConnect,

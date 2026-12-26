@@ -1,3 +1,4 @@
+using System.Net.Security;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
@@ -83,6 +84,24 @@ public sealed class PinnedAuthority : IDisposable
         using var chain = new X509Chain { ChainPolicy = PolicyFor(usage) };
         return chain.Build(certificate);
     }
+
+    /// <summary>
+    /// The check of a server's certificate by this authority alone: the name must match, and the chain must end in this
+    /// authority. What the system's store holds decides nothing, so an authority added to it (or missing from it)
+    /// changes no answer.
+    /// </summary>
+    /// <returns>The check.</returns>
+    public RemoteCertificateValidationCallback ServerCheck()
+        => (_, certificate, _, errors) =>
+        {
+            if (certificate is null || (errors & ~SslPolicyErrors.RemoteCertificateChainErrors) != SslPolicyErrors.None)
+            {
+                return false;
+            }
+
+            using var presented = X509CertificateLoader.LoadCertificate(certificate.GetRawCertData());
+            return HasIssued(presented, ServerUsage);
+        };
 
     /// <inheritdoc />
     public void Dispose()

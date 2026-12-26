@@ -324,10 +324,11 @@ public sealed class JwtTokenTests : IDisposable
     /// <returns>The service.</returns>
     private static JwtTokenService NewService(JwtSigningKey key, TimeProvider clock)
         => new(
-            key,
+            new JwtVerificationKeys(key),
             Options.Create(new JwtOptions()),
             Options.Create(new IdentityOptions { ClaimsIdentity = { UserIdClaimType = AppClaimTypes.Subject, UserNameClaimType = AppClaimTypes.Name } }),
-            clock);
+            clock,
+            key);
 
     /// <summary>
     /// Creates a sign-in that happened at a moment.

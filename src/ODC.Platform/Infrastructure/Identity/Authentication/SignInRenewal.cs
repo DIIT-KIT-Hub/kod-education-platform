@@ -1,42 +1,42 @@
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.BackChannel;
+using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
-using ODC.Platform.Shared.Auditing;
-using ODC.Platform.Shared.Domain.Audit;
-using ODC.Platform.Shared.Domain.Users;
-using ODC.Platform.Shared.Email;
+using ODC.Platform.Infrastructure.Telemetry;
 
 namespace ODC.Platform.Infrastructure.Identity.Authentication;
 
 /// <summary>
-/// Renews a sign-in: rotates its refresh token, reads the person again — a blocked account or a new security stamp ends the
-/// sign-in — and issues a fresh access token. Both ways of renewing go through it, so they keep the same rules: a request
-/// whose access token is over (<see cref="JwtAuthenticationHandler"/>), and the address where a browser proves the key of its
-/// device.
+/// Renews the sign-in of a browser: has its refresh token rotated (<see cref="ISignInRenewals"/>: here or at the authentication
+/// server), checks what came back and gives the response its cookies. Both ways of renewing go through it, so they keep the
+/// same rules: a request whose access token is over (<see cref="JwtAuthenticationHandler"/>), and the address where a browser
+/// proves the key of its device.
 /// </summary>
+/// <remarks>
+/// The new access token is read like any other, whoever issued it, and its sign-in is looked up in the database once more: no
+/// process takes another one's word for who the person is or that the sign-in still stands.
+/// </remarks>
+/// <param name="renewals">Rotates the refresh token and issues the access token.</param>
 /// <param name="refreshTokens">The refresh token store.</param>
 /// <param name="cookies">The token cookies of the request.</param>
 /// <param name="tokens">The access token service.</param>
-/// <param name="userManager">The user manager.</param>
-/// <param name="claimsFactory">Builds the user's claims.</param>
 /// <param name="saves">Told which sign-in the request has.</param>
-/// <param name="audit">The audit logger.</param>
-/// <param name="outbox">The e-mail queue (the owner is told of a copied refresh token).</param>
-/// <param name="emailOptions">The e-mail settings.</param>
-/// <param name="timeProvider">The clock.</param>
-public sealed class SignInRenewal(
+/// <param name="throttle">Keeps a key this process lacks from filling the log.</param>
+/// <param name="logger">The logger.</param>
+public sealed partial class SignInRenewal(
+    ISignInRenewals renewals,
     RefreshTokenStore refreshTokens,
     SignInCookies cookies,
     JwtTokenService tokens,
-    UserManager<User> userManager,
-    IUserClaimsPrincipalFactory<User> claimsFactory,
     AccountSaves saves,
-    IAuditLogger audit,
-    IEmailOutbox outbox,
-    IOptions<EmailOptions> emailOptions,
-    TimeProvider timeProvider)
+    LogThrottle throttle,
+    ILogger<SignInRenewal> logger)
 {
+    /// <summary>
+    /// The kind of the log lines of new tokens this process does not accept.
+    /// </summary>
+    private const string UnacceptedTokens = "renewed-token-unaccepted";
+
     /// <summary>
     /// Renews the sign-in of a refresh token and gives the response its cookies. One that is over loses them; one that is put
     /// off or needs a proof keeps those the browser has.
@@ -45,28 +45,18 @@ public sealed class SignInRenewal(
     /// <param name="refreshToken">The refresh token from the cookie.</param>
     /// <param name="provenGeneration">What a proof of the device's key answers for (<see cref="RefreshTokenStore.RefreshAsync"/>).</param>
     /// <returns>What became of it.</returns>
+    /// <exception cref="SignInUnavailableException">Nobody can tell now: the browser keeps its cookies.</exception>
+    /// <exception cref="SigningKeyUnavailableException">The signing key made no signature.</exception>
     public async Task<RenewedSignIn> RenewAsync(HttpContext context, string refreshToken, int? provenGeneration)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var refreshed = await refreshTokens.RefreshAsync(
-            refreshToken,
-            provenGeneration,
-            context.Connection.RemoteIpAddress?.ToString(),
-            context.Request.Headers.UserAgent.ToString(),
-            context.RequestAborted);
+        var client = new SignInClient(context.Connection.RemoteIpAddress?.ToString(), context.Request.Headers.UserAgent.ToString());
+        var outcome = await renewals.RenewAsync(refreshToken, provenGeneration, client, context.RequestAborted);
+        var refreshed = outcome.Result;
         if (refreshed.Status is RefreshStatus.Limited or RefreshStatus.ProofRequired)
         {
             // The sign-in stands and the browser keeps its cookies.
             return new RenewedSignIn(refreshed);
-        }
-
-        if (refreshed.Status == RefreshStatus.Reused)
-        {
-            await ReportAsync(refreshed, AuditActions.SessionRevoked, "Повторно використано старий refresh-токен: вхід завершено");
-        }
-        else if (refreshed.FromElsewhere)
-        {
-            await ReportAsync(refreshed, AuditActions.SessionAnomaly, "Щойно замінений refresh-токен надійшов з іншого браузера або мережі; вхід не завершено");
         }
 
         if (refreshed.Status != RefreshStatus.Refreshed)
@@ -75,68 +65,65 @@ public sealed class SignInRenewal(
             return new RenewedSignIn(refreshed);
         }
 
-        // The user is read afresh: a blocked account or a new security stamp ends the sign-in here.
+        // The refresh token is rotated already: whatever fails from here on, the new one goes to the browser with the answer, or
+        // the one it has would end the sign-in as a reuse. What is decided below takes its place.
+        cookies.Keep(context, refreshed);
+        if (outcome.KeyUnavailable)
+        {
+            throw new SigningKeyUnavailableException();
+        }
+
         var signIn = refreshed.SignIn!;
-        var user = await userManager.FindByIdAsync(refreshed.UserId!.Value.ToString());
-        var stamp = refreshed.SecurityStamp;
-        if (user is { IsActive: true } && user.SecurityStamp != stamp)
-        {
-            // A change of the same browser (a new password) may have bound the family to its new stamp while the token was
-            // rotated (review R1-A03): then the sign-in stands. The family of one an administrator ended is bound to the old
-            // stamp still.
-            stamp = await refreshTokens.FindCurrentStampAsync(signIn.Id, user.Id, context.RequestAborted);
-        }
+        var userId = refreshed.UserId!.Value;
+        var issued = await ReadAsync(outcome.AccessToken, signIn.Id, userId);
 
-        if (user is null || !user.IsActive || stamp is null)
+        // Asked anew: a sign-in that was ended while its token was made is over here too.
+        var standing = await refreshTokens.FindStandingAsync(signIn.Id, userId, fresh: true, context.RequestAborted);
+        if (standing is null)
         {
-            await refreshTokens.RevokeAsync(signIn.Id);
             cookies.Delete(context);
             return new RenewedSignIn(refreshed with { Status = RefreshStatus.Invalid });
         }
 
-        saves.Authenticated(user.Id, signIn.Id);
-        var principal = await claimsFactory.CreateAsync(user);
-        IssuedAccessToken issued;
-        try
-        {
-            issued = tokens.IssueAccessToken(principal.Claims, signIn, refreshed.ExpiresAt, timeProvider.GetUtcNow());
-        }
-        catch (SigningKeyUnavailableException)
-        {
-            // The refresh token is rotated already: the new one goes to the browser with the 503, or the one it has would
-            // end the sign-in as a reuse once the key signs again.
-            cookies.Keep(context, refreshed);
-            throw;
-        }
-        catch (SignInEndedException)
-        {
-            // Its last second, or its end came while the account was read: it is over, like one that ended a second ago
-            // (review R1-C03: the request was answered 500).
-            await refreshTokens.RevokeAsync(signIn.Id);
-            cookies.Delete(context);
-            return new RenewedSignIn(refreshed with { Status = RefreshStatus.Invalid });
-        }
-
+        saves.Authenticated(userId, signIn.Id);
         cookies.Set(context, refreshed, issued);
-        return new RenewedSignIn(refreshed, user, stamp, issued);
+        return new RenewedSignIn(refreshed, standing, issued);
     }
 
     /// <summary>
-    /// Audits a rotated refresh token that came back and, when it looks copied (<see cref="RefreshResult.FromElsewhere"/>),
-    /// tells the owner by e-mail, in one save. It runs to its end even when whoever presented the token hangs up.
+    /// Reads the new access token as every request will read it.
     /// </summary>
-    /// <param name="refreshed">The result of the refresh.</param>
-    /// <param name="action">The audit action.</param>
-    /// <param name="details">The audit details.</param>
-    /// <returns>A task that completes when both are saved.</returns>
-    private async Task ReportAsync(RefreshResult refreshed, string action, string details)
+    /// <param name="token">The token.</param>
+    /// <param name="signInId">The sign-in it must belong to.</param>
+    /// <param name="userId">The account it must name.</param>
+    /// <returns>The token with its identity.</returns>
+    /// <exception cref="SignInUnavailableException">This process does not accept it: most likely it lacks the public half of the
+    /// key that signed it.</exception>
+    private async Task<IssuedAccessToken> ReadAsync(string? token, Guid signInId, Guid userId)
     {
-        var user = await userManager.FindByIdAsync(refreshed.UserId!.Value.ToString());
-        if (refreshed.FromElsewhere && user is { IsActive: true, Email: not null })
+        var validated = await tokens.ValidateAccessTokenAsync(token ?? string.Empty);
+        if (validated.IsValid
+            && JwtTokenService.ReadSignIn(validated.ClaimsIdentity)?.Id == signInId
+            && Guid.TryParse(validated.ClaimsIdentity.FindFirst(AppClaimTypes.Subject)?.Value, out var subject)
+            && subject == userId)
         {
-            outbox.Enqueue(AccountEmails.SignInCopied(user, refreshed.Status == RefreshStatus.Reused, emailOptions.Value.SiteUrl));
+            return new IssuedAccessToken(token!, new DateTimeOffset(validated.SecurityToken.ValidTo, TimeSpan.Zero), validated.ClaimsIdentity);
         }
 
-        await audit.WriteAsync(action, refreshed.UserId, user?.FullName, details, CancellationToken.None);
+        if (throttle.Count(UnacceptedTokens) is { } count)
+        {
+            var failure = validated.Exception?.GetType().Name ?? "another sign-in";
+            LogUnaccepted(failure, count);
+        }
+
+        throw new SignInUnavailableException("The new access token is not accepted by this process.");
     }
+
+    /// <summary>
+    /// Logs new tokens this process does not accept: nobody's sign-in is renewed until it does.
+    /// </summary>
+    /// <param name="failure">The kind of the newest failure.</param>
+    /// <param name="count">Such tokens since the last line.</param>
+    [LoggerMessage(Level = LogLevel.Critical, Message = "A newly issued access token is not accepted here ({Failure}): check that Authentication:Jwt:VerificationKeyPaths holds the public half of the authentication server's signing key and that the clocks agree; {Count} such tokens since the last line")]
+    private partial void LogUnaccepted(string failure, int count);
 }

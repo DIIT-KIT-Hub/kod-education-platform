@@ -87,9 +87,14 @@ public sealed class JwtTokenService
     };
 
     /// <summary>
-    /// The signing key.
+    /// The keys whose tokens are accepted.
     /// </summary>
-    private readonly JwtSigningKey _key;
+    private readonly JwtVerificationKeys _keys;
+
+    /// <summary>
+    /// The signing key, or <see langword="null"/> in a process that only checks tokens.
+    /// </summary>
+    private readonly JwtSigningKey? _signingKey;
 
     /// <summary>
     /// The token options.
@@ -114,23 +119,31 @@ public sealed class JwtTokenService
     /// <summary>
     /// Initializes a new instance of the <see cref="JwtTokenService"/> class.
     /// </summary>
-    /// <param name="key">The signing key.</param>
+    /// <param name="keys">The keys whose tokens are accepted.</param>
     /// <param name="options">The token options.</param>
     /// <param name="identityOptions">The Identity options (claim types).</param>
     /// <param name="timeProvider">The clock lifetimes are checked against: the one tokens are issued with.</param>
-    public JwtTokenService(JwtSigningKey key, IOptions<JwtOptions> options, IOptions<IdentityOptions> identityOptions, TimeProvider timeProvider)
+    /// <param name="signingKey">The signing key; a process beside an authentication server (<c>Hosting:Role=Web</c>) has none and
+    /// issues nothing.</param>
+    public JwtTokenService(JwtVerificationKeys keys, IOptions<JwtOptions> options, IOptions<IdentityOptions> identityOptions, TimeProvider timeProvider, JwtSigningKey? signingKey = null)
     {
-        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(keys);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(identityOptions);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        _key = key;
+        _keys = keys;
+        _signingKey = signingKey;
         _options = options.Value;
         _securityStampClaimType = identityOptions.Value.ClaimsIdentity.SecurityStampClaimType;
         _accessRules = Rules(JwtDefaults.AccessTokenType, _options.Audience, JwtDefaults.AuthenticationScheme, AppClaimTypes.Name, timeProvider);
         _twoFactorRules = Rules(JwtDefaults.TwoFactorTokenType, TwoFactorAudience, IdentityConstants.TwoFactorUserIdScheme, ClaimTypes.Name, timeProvider);
     }
+
+    /// <summary>
+    /// Gets a value indicating whether this process issues tokens: it holds the signing key.
+    /// </summary>
+    public bool CanIssue => _signingKey is not null;
 
     /// <summary>
     /// Gets the audience of second-factor tokens.
@@ -465,7 +478,7 @@ public sealed class JwtTokenService
 
         // The key is the one the token's kid names, exactly (RFC 7515 §4.1.4): given the keys alone, the library also looks
         // one up by other values of the header (the thumbprint of a certificate, x5t), and a token with another kid passed.
-        IssuerSigningKeyResolver = (_, _, kid, _) => _key.VerificationKeys.Where(key => string.Equals(key.KeyId, kid, StringComparison.Ordinal)),
+        IssuerSigningKeyResolver = (_, _, kid, _) => _keys.Keys.Where(key => string.Equals(key.KeyId, kid, StringComparison.Ordinal)),
         AlgorithmValidator = static (algorithm, key, _, _) => IsAlgorithmOfKey(algorithm, key),
         TypeValidator = TypeOf(type),
         ValidateIssuer = true,
@@ -493,6 +506,11 @@ public sealed class JwtTokenService
     /// <returns>The compact token.</returns>
     private string Create(string type, string audience, IReadOnlyCollection<Claim> claims, DateTimeOffset issuedAt, DateTimeOffset expires)
     {
+        if (_signingKey is not { } key)
+        {
+            throw new InvalidOperationException("This process issues no tokens (Hosting:Role): the authentication server holds the signing key.");
+        }
+
         var registered = new Dictionary<string, object> { [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("N") };
         if (type == JwtDefaults.AccessTokenType)
         {
@@ -516,7 +534,7 @@ public sealed class JwtTokenService
             Expires = expires.UtcDateTime,
             Subject = new ClaimsIdentity(claims.Where(static c => c.Type != AppClaimTypes.AuthenticationMethod)),
             Claims = registered,
-            SigningCredentials = _key.SigningCredentials,
+            SigningCredentials = key.SigningCredentials,
         };
         try
         {

@@ -10,6 +10,7 @@ using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Audit;
+using static ODC.IntegrationTests.Clients.DeviceSessions;
 
 namespace ODC.IntegrationTests.Modules.Identity;
 
@@ -296,59 +297,6 @@ public sealed class DeviceBindingTests(OdcApplication app)
     /// <returns>The result.</returns>
     private static async Task<bool> IsShownBoundAsync(ApiClient client)
         => Assert.Single(await client.GetAsync<List<ActiveSessionDto>>("/api/v1/profile/sessions"), static s => s.IsCurrent).IsDeviceBound;
-
-    /// <summary>
-    /// Sends the proof of a new key, as the browser does after a sign-in that offered the binding.
-    /// </summary>
-    /// <param name="client">The browser.</param>
-    /// <param name="proof">The proof, or <see langword="null"/> for none.</param>
-    /// <returns>The answer.</returns>
-    private static async Task<HttpResponseMessage> RegisterAsync(ApiClient client, string? proof)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, DeviceHeaders.RegistrationPath);
-        if (proof is not null)
-        {
-            request.Headers.Add(DeviceHeaders.Response, $"\"{proof}\"");
-        }
-
-        return await client.Http.SendAsync(request, TestContext.Current.CancellationToken);
-    }
-
-    /// <summary>
-    /// Renews a sign-in, as the browser does when the access cookie is over.
-    /// </summary>
-    /// <param name="client">The browser.</param>
-    /// <param name="id">The session it names, or <see langword="null"/> for none.</param>
-    /// <param name="proof">The proof, or <see langword="null"/> for none.</param>
-    /// <returns>The answer.</returns>
-    private static async Task<HttpResponseMessage> RenewAsync(ApiClient client, Guid? id, string? proof)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, DeviceHeaders.RefreshPath);
-        if (id is { } session)
-        {
-            request.Headers.Add(DeviceHeaders.SessionId, $"\"{session:D}\"");
-        }
-
-        if (proof is not null)
-        {
-            request.Headers.Add(DeviceHeaders.Response, $"\"{proof}\"");
-        }
-
-        return await client.Http.SendAsync(request, TestContext.Current.CancellationToken);
-    }
-
-    /// <summary>
-    /// Reads the challenge an answer brings for the next renewal.
-    /// </summary>
-    /// <param name="response">The answer.</param>
-    /// <param name="id">The session it must be for.</param>
-    /// <returns>The challenge.</returns>
-    private static string ChallengeOf(HttpResponseMessage response, Guid id)
-    {
-        var parts = Assert.Single(response.Headers.GetValues(DeviceHeaders.Challenge)).Split(';');
-        Assert.Equal($"id=\"{id:D}\"", parts[1]);
-        return parts[0].Trim('"');
-    }
 
     /// <summary>
     /// Binds a sign-in to a device and checks the session instructions.

@@ -44,17 +44,22 @@ public sealed class WorkerHostTests
     {
         await using var all = Pipeline(ProcessRole.All);
         await using var web = Pipeline(ProcessRole.Web);
+        await using var auth = Pipeline(ProcessRole.Auth);
         await using var worker = Pipeline(ProcessRole.Worker);
 
-        Assert.Equal(["antivirus", "backups", "databases", "jwt-key", "signing", "storage"], Checks(web));
+        Assert.Equal(["antivirus", "auth-server", "backups", "databases", "signing", "storage"], Checks(web));
+        Assert.Equal(["backups", "databases", "jwt-key"], Checks(auth));
         Assert.Equal(["backups", "databases", "documents-evidence", "documents-integrity", "storage"], Checks(worker));
-        Assert.Equal(Checks(web).Union(Checks(worker), StringComparer.Ordinal).Order(StringComparer.Ordinal), Checks(all));
+
+        // A process that does everything has no authentication server to ask.
+        Assert.Equal(Checks(web).Union(Checks(auth), StringComparer.Ordinal).Union(Checks(worker), StringComparer.Ordinal).Except(["auth-server"], StringComparer.Ordinal).Order(StringComparer.Ordinal), Checks(all));
     }
 
     [Theory]
     [InlineData(ProcessRole.Web)]
+    [InlineData(ProcessRole.Auth)]
     [InlineData(ProcessRole.Worker)]
-    public async Task Both_sides_of_a_split_cabinet_use_the_backplane(ProcessRole role)
+    public async Task Every_process_of_a_split_cabinet_uses_the_backplane(ProcessRole role)
     {
         await using var pipeline = Pipeline(role, "localhost:6379");
 

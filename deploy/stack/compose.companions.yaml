@@ -8,7 +8,9 @@
 # from the first start, so take a new stack, or copy them first ("storage copy", docs/DEPLOYMENT.md).
 #
 # versitygw (Apache-2.0) is the store: one small program over a folder. MinIO is AGPL and publishes no images any more.
-# Images were chosen from their documentation and never run: "# verify:" everywhere.
+# The S3 store ran beside the cabinet (docs/STACK.md); the identity provider and the directory never did: "# verify:"
+# everywhere in them. Both are asked by the authentication server alone, so it stands in their networks and the web process
+# does not.
 name: odc-stack
 
 x-companion: &companion
@@ -86,15 +88,25 @@ services:
         source: stack_ca
         target: /etc/odc/trust/stack-ca.crt
 
-  web:
+  auth:
     depends_on: *s3-first
-    environment: *cabinet-s3
+    environment:
+      <<: *cabinet-s3
+      # The one directory the cabinet may connect to; its settings are the page /admin/sign-in-providers.
+      Authentication__Ldap__AllowedHosts__0: directory.odc.test
     secrets: *cabinet-s3-keys
     configs: [*trusted-authority]
     networks:
       companion-s3:
       companion-oidc:
       companion-directory:
+
+  web:
+    depends_on: *s3-first
+    environment: *cabinet-s3
+    secrets: *cabinet-s3-keys
+    configs: [*trusted-authority]
+    networks: [companion-s3]
 
   worker:
     depends_on: *s3-first
@@ -144,9 +156,10 @@ services:
     cpus: 2
     pids_limit: 512
 
-  # ldaps://directory:6360. The passwords of its administrators are made at the first start and stand in its log:
-  # docker compose logs directory. The cabinet has no sign-in through a directory in this version of the repository; the
-  # network is ready for it.
+  # ldaps://directory.odc.test:6360 (the cabinet takes only a name with a dot). The passwords of its administrators are made at
+  # the first start and stand in its log: docker compose logs directory. The authentication server signs people in with their password of the directory (LDAP;
+  # docs/DEPLOYMENT.md, «Вхід із паролем каталогу»): add the provider on /admin/sign-in-providers.
+  # verify: that sign-in against this server.
   directory:
     <<: *companion
     profiles: [companion-directory]
@@ -164,7 +177,9 @@ services:
         target: /container/services/openldap/assets/certs/tls.crt
       - source: stack_ca
         target: /container/services/openldap/assets/certs/ca.crt
-    networks: [companion-directory]
+    networks:
+      companion-directory:
+        aliases: [directory.odc.test]
     mem_limit: 256m
     cpus: 1
     pids_limit: 128

@@ -42,7 +42,7 @@ namespace ODC.Modules.Identity.Auth.Services;
 /// </para>
 /// </remarks>
 /// <param name="options">The limits.</param>
-/// <param name="organizations">How many servers share them.</param>
+/// <param name="organizations">How many servers sign people in and share them.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class SignInThrottle(IOptions<SignInThrottleOptions> options, IOptions<OrganizationOptions> organizations, TimeProvider timeProvider)
 {
@@ -119,7 +119,7 @@ internal sealed class SignInThrottle(IOptions<SignInThrottleOptions> options, IO
                     wait = counter.Until - now;
                 }
 
-                counted.Add((key, ShareOf(limits.FreeFailures, factor, organizations.Value.Servers), (known ? counter.Failures : 0) + 1));
+                counted.Add((key, ShareOf(limits.FreeFailures, factor, organizations.Value.Issuers()), (known ? counter.Failures : 0) + 1));
             }
 
             // One network that waits refuses the attempt, and then none of them counts it.
@@ -186,7 +186,7 @@ internal sealed class SignInThrottle(IOptions<SignInThrottleOptions> options, IO
     /// </summary>
     /// <param name="freeFailures">The free failures of the cabinet.</param>
     /// <param name="factor">How many times as many the network has (<see cref="ClientAddress.Keys"/>).</param>
-    /// <param name="servers">The servers of the cabinet.</param>
+    /// <param name="servers">The servers that sign people in.</param>
     /// <returns>The free failures, at least 1.</returns>
     internal static int ShareOf(int freeFailures, int factor, int servers)
         => Math.Max(RateLimitShare.Of(freeFailures * factor, servers), Math.Min(LeastFree, freeFailures));

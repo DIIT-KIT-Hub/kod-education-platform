@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.BackChannel;
 using ODC.Platform.Infrastructure.Identity.DeviceBinding;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
@@ -36,6 +37,10 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 /// browser has renewed it with the key once: from then on the refresh cookie alone renews nothing (<see cref="SignInRenewal"/>
 /// at the address that takes the proof). Such a request is a stranger's, and the sign-in goes on: its browser never sends
 /// one, except when it says itself that it could not renew, which is answered 503.</item>
+/// <item>Beside an authentication server (<c>Hosting:Role=Web</c>) this process holds no signing key: that server renews the
+/// sign-in (<see cref="ISignInRenewals"/>). While it gives no answer nobody is signed out: a request that needs a renewal is
+/// answered 503 <c>sign_in_unavailable</c> and its browser keeps the cookies. A change that would issue the tokens again takes
+/// the access cookie back instead, so the next request has them renewed.</item>
 /// <item>A request that matched no endpoint reads no cookie and renews nothing.</item>
 /// <item>The cookies are written as the response starts, whatever answers the request — an exception's answer too, whose
 /// handler clears the headers written before it: the browser would keep a refresh token that was rotated already and the
@@ -117,6 +122,11 @@ public sealed partial class JwtAuthenticationHandler(
     private static readonly TimeSpan SkippedPause = TimeSpan.FromSeconds(5);
 
     /// <summary>
+    /// When to try again while the authentication server gives no answer.
+    /// </summary>
+    private static readonly TimeSpan UnavailablePause = TimeSpan.FromSeconds(2);
+
+    /// <summary>
     /// The security stamp the request was authenticated under, when the database was asked (a changing request, a renewed
     /// sign-in); a read authenticated by its access token alone continues nothing.
     /// </summary>
@@ -139,6 +149,11 @@ public sealed partial class JwtAuthenticationHandler(
     private bool _renewalSkipped;
 
     /// <summary>
+    /// Whether the sign-in had to be renewed and the authentication server gave no answer.
+    /// </summary>
+    private bool _unavailable;
+
+    /// <summary>
     /// Gets a value indicating whether the response can still carry new cookies (not after the response started, and not
     /// on a WebSocket upgrade, whose 101 response browsers may not take cookies from). A refresh token is rotated only
     /// when the answer can carry its successor; an answer the network loses is what the reuse interval is for
@@ -147,7 +162,8 @@ public sealed partial class JwtAuthenticationHandler(
     private bool CanIssueCookies => !Response.HasStarted && !Context.WebSockets.IsWebSocketRequest;
 
     /// <summary>
-    /// Answers a request whose sign-in renews its tokens too often, or whose browser could not renew it, before the pipeline
+    /// Answers a request whose sign-in renews its tokens too often, or whose browser could not renew it, or whose
+    /// authentication server gave no answer, before the pipeline
     /// goes on: served as a stranger's it would tell the client that the person is signed out. The authentication middleware asks this first; the result of
     /// the authentication is kept for the rest of the request.
     /// </summary>
@@ -155,6 +171,16 @@ public sealed partial class JwtAuthenticationHandler(
     public async Task<bool> HandleRequestAsync()
     {
         await HandleAuthenticateOnceAsync();
+        if (_unavailable)
+        {
+            RetryAfter.Write(Response, UnavailablePause);
+            await TypedResults.Problem(
+                detail: Texts.T("Сервер входу зараз не відповідає. Спробуйте ще раз за кілька секунд: входити знову не потрібно."),
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                extensions: new Dictionary<string, object?> { ["code"] = "sign_in_unavailable" }).ExecuteAsync(Context);
+            return true;
+        }
+
         if (_renewalSkipped)
         {
             RetryAfter.Write(Response, SkippedPause);
@@ -207,6 +233,7 @@ public sealed partial class JwtAuthenticationHandler(
 
         var accessToken = cookies.Read(Context, JwtDefaults.AccessTokenCookie);
         var refreshToken = cookies.Read(Context, JwtDefaults.RefreshTokenCookie);
+        TokenValidationResult? late = null;
         if (!string.IsNullOrEmpty(accessToken))
         {
             var validated = await tokens.ValidateAccessTokenAsync(accessToken);
@@ -218,30 +245,12 @@ public sealed partial class JwtAuthenticationHandler(
                 var expires = new DateTimeOffset(validated.SecurityToken.ValidTo, TimeSpan.Zero);
                 var renew = expires <= TimeProvider.GetUtcNow() && !string.IsNullOrEmpty(refreshToken) && CanIssueCookies;
 
-                // The sign-in itself must stand: an access token lives for minutes after a sign-out elsewhere, a new
-                // password or a block. A changing request asks the database; a read may use an answer a few seconds old,
-                // so the requests of one page cost one query.
                 if (!renew)
                 {
-                    var changes = !HttpMethods.IsGet(Request.Method) && !HttpMethods.IsHead(Request.Method) && !HttpMethods.IsOptions(Request.Method);
-                    var standing = Guid.TryParse(validated.ClaimsIdentity.FindFirst(AppClaimTypes.Subject)?.Value, out var userId)
-                        ? await refreshTokens.FindStandingAsync(signIn.Id, userId, fresh: changes, Context.RequestAborted)
-                        : null;
-                    if (standing is null)
-                    {
-                        _signInEnded = true;
-                        return AuthenticateResult.NoResult();
-                    }
-
-                    if (changes)
-                    {
-                        _authenticatedStamp = standing.SecurityStamp;
-                        saves.Authenticated(userId, signIn.Id);
-                    }
-
-                    Name(validated.ClaimsIdentity, standing.FullName, standing.ShortName, standing.Email);
-                    return Success(validated.ClaimsIdentity, signIn, expires);
+                    return await AcceptAsync(validated, signIn, expires);
                 }
+
+                late = validated;
             }
             else if (validated.Exception is not null and not SecurityTokenExpiredException && throttle.Count(RejectedTokens) is { } rejected)
             {
@@ -255,7 +264,7 @@ public sealed partial class JwtAuthenticationHandler(
             return AuthenticateResult.NoResult();
         }
 
-        return await RefreshAsync(refreshToken);
+        return await RefreshAsync(refreshToken, late);
     }
 
     /// <inheritdoc />
@@ -263,6 +272,19 @@ public sealed partial class JwtAuthenticationHandler(
     {
         ArgumentNullException.ThrowIfNull(user);
         properties ??= new AuthenticationProperties();
+        if (!tokens.CanIssue)
+        {
+            if (!properties.Items.ContainsKey(ContinuationItem))
+            {
+                throw new InvalidOperationException("Nobody signs in at this process (Hosting:Role): the authentication server does it.");
+            }
+
+            // The change is made; the token that does not know of it goes, and the next request has a new one issued. The
+            // sign-in is bound to no other security stamp here: a change that sets one binds it itself (AccountSaves), and
+            // the renewal asks whether it stands.
+            cookies.DropAccess(Context);
+            return;
+        }
 
         var claimTypes = identityOptions.Value.ClaimsIdentity;
         if (!Guid.TryParse(user.FindFirstValue(claimTypes.UserIdClaimType), out var userId)
@@ -433,13 +455,54 @@ public sealed partial class JwtAuthenticationHandler(
     private static partial void LogUnproven(ILogger logger, Guid familyId, int count);
 
     /// <summary>
+    /// Lets a request in by its access token while the sign-in itself stands: a token lives for minutes after a sign-out
+    /// elsewhere, a new password or a block. A changing request asks the database; a read may use an answer a few seconds old,
+    /// so the requests of one page cost one query.
+    /// </summary>
+    /// <param name="validated">The validated token.</param>
+    /// <param name="signIn">Its sign-in.</param>
+    /// <param name="expires">Its expiry.</param>
+    /// <returns>The authentication result.</returns>
+    private async Task<AuthenticateResult> AcceptAsync(TokenValidationResult validated, SignInContext signIn, DateTimeOffset expires)
+    {
+        var changes = !HttpMethods.IsGet(Request.Method) && !HttpMethods.IsHead(Request.Method) && !HttpMethods.IsOptions(Request.Method);
+        var standing = Guid.TryParse(validated.ClaimsIdentity.FindFirst(AppClaimTypes.Subject)?.Value, out var userId)
+            ? await refreshTokens.FindStandingAsync(signIn.Id, userId, fresh: changes, Context.RequestAborted)
+            : null;
+        if (standing is null)
+        {
+            _signInEnded = true;
+            return AuthenticateResult.NoResult();
+        }
+
+        if (changes)
+        {
+            _authenticatedStamp = standing.SecurityStamp;
+            saves.Authenticated(userId, signIn.Id);
+        }
+
+        Name(validated.ClaimsIdentity, standing.FullName, standing.ShortName, standing.Email);
+        return Success(validated.ClaimsIdentity, signIn, expires);
+    }
+
+    /// <summary>
     /// Rotates the refresh token and issues a new access token.
     /// </summary>
     /// <param name="refreshToken">The refresh token from the cookie.</param>
+    /// <param name="late">The request's access token when it is over but still within the clock skew.</param>
     /// <returns>The authentication result.</returns>
-    private async Task<AuthenticateResult> RefreshAsync(string refreshToken)
+    private async Task<AuthenticateResult> RefreshAsync(string refreshToken, TokenValidationResult? late)
     {
-        var renewed = await renewal.RenewAsync(Context, refreshToken, provenGeneration: null);
+        RenewedSignIn renewed;
+        try
+        {
+            renewed = await renewal.RenewAsync(Context, refreshToken, provenGeneration: null);
+        }
+        catch (SignInUnavailableException)
+        {
+            return await WithoutRenewalAsync(late);
+        }
+
         if (renewed.Outcome.Status == RefreshStatus.Limited)
         {
             // The sign-in stands and the browser keeps its cookies.
@@ -452,15 +515,33 @@ public sealed partial class JwtAuthenticationHandler(
             return WithoutProof(renewed.Outcome.SignIn!.Id);
         }
 
-        if (renewed is not { User: { } user, Access: { } issued })
+        if (renewed is not { Standing: { } standing, Access: { } issued })
         {
             _signInEnded = true;
             return AuthenticateResult.Fail("The sign-in is no longer valid.");
         }
 
-        _authenticatedStamp = renewed.SecurityStamp;
-        Name(issued.Identity, user.FullName, user.ShortName, user.Email);
+        _authenticatedStamp = standing.SecurityStamp;
+        Name(issued.Identity, standing.FullName, standing.ShortName, standing.Email);
         return Success(issued.Identity, renewed.Outcome.SignIn!, issued.ExpiresAt);
+    }
+
+    /// <summary>
+    /// Decides about a request whose sign-in nobody could renew now. Nothing is known against the sign-in, so nobody is signed
+    /// out: a token within the clock skew still lets its person in, an address open to everybody is served as to a stranger,
+    /// and any other request is asked to come again.
+    /// </summary>
+    /// <param name="late">The request's access token when it is within the clock skew.</param>
+    /// <returns>The authentication result.</returns>
+    private async Task<AuthenticateResult> WithoutRenewalAsync(TokenValidationResult? late)
+    {
+        if (late is not null && JwtTokenService.ReadSignIn(late.ClaimsIdentity) is { } signIn)
+        {
+            return await AcceptAsync(late, signIn, new DateTimeOffset(late.SecurityToken.ValidTo, TimeSpan.Zero));
+        }
+
+        _unavailable = Context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is null;
+        return AuthenticateResult.NoResult();
     }
 
     /// <summary>

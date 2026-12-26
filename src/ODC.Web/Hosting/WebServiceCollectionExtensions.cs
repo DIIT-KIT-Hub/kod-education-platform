@@ -22,6 +22,7 @@ using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Localization;
 using ODC.Platform.Shared.Realtime;
 using ODC.SharedKernel.Localization;
+using ODC.Web.BackChannel;
 using ODC.Web.Limits;
 using ODC.Web.Realtime;
 using ODC.Web.Spa;
@@ -43,7 +44,9 @@ internal static class WebServiceCollectionExtensions
     extension(IServiceCollection services)
     {
         /// <summary>
-        /// Adds the presentation layer services.
+        /// Adds the presentation layer services of a process that answers requests. The authentication server has the same ones,
+        /// since a request passes the same security there; what it answers differs (<c>UseHostPipeline</c>), and what the
+        /// readiness checks (<c>AddReadiness</c>).
         /// </summary>
         /// <param name="configuration">The configuration.</param>
         /// <returns>The service collection.</returns>
@@ -68,17 +71,7 @@ internal static class WebServiceCollectionExtensions
                 }
             });
 
-            // /health/live (the process answers) and /health/ready (the master database, organizations unavailable, the
-            // room for files, a signing key in hardware; a module adds its own checks, tagged HealthCheckTags.Ready).
-            services.AddSingleton<ReadinessReport>();
-            services.AddSingleton<JwtKeyHealthCheck>();
-            services.AddHealthChecks()
-                .AddCheck<DatabaseHealthCheck>("databases", tags: [HealthCheckTags.Ready])
-                .AddCheck<StorageHealthCheck>("storage", tags: [HealthCheckTags.Ready])
-                .AddCheck<AntivirusHealthCheck>("antivirus", tags: [HealthCheckTags.Ready])
-                .AddCheck<JwtKeyHealthCheck>("jwt-key", tags: [HealthCheckTags.Ready])
-                .AddCheck<BackupHealthCheck>("backups", tags: [HealthCheckTags.Ready]);
-
+            services.AddReadiness();
             services.AddExceptionHandler<ApiExceptionHandler>();
             services.AddOpenApi(static options =>
             {
@@ -145,6 +138,37 @@ internal static class WebServiceCollectionExtensions
             });
 
             return services;
+        }
+
+        /// <summary>
+        /// Adds what <c>/health/ready</c> checks (<c>/health/live</c> only tells that the process answers): the master database
+        /// with the organizations unavailable, the backups, and by the role the room for files with the scanner of the uploads,
+        /// the key that signs the tokens or, where another process signs them, that process. A module adds its own checks,
+        /// tagged <see cref="HealthCheckTags.Ready"/>.
+        /// </summary>
+        private void AddReadiness()
+        {
+            var role = services.FindProcessRole();
+            services.AddSingleton<ReadinessReport>();
+            var checks = services.AddHealthChecks()
+                .AddCheck<DatabaseHealthCheck>("databases", tags: [HealthCheckTags.Ready])
+                .AddCheck<BackupHealthCheck>("backups", tags: [HealthCheckTags.Ready]);
+            if (role.ServesRequests)
+            {
+                checks
+                    .AddCheck<StorageHealthCheck>("storage", tags: [HealthCheckTags.Ready])
+                    .AddCheck<AntivirusHealthCheck>("antivirus", tags: [HealthCheckTags.Ready]);
+            }
+
+            if (role.IssuesTokens)
+            {
+                services.AddSingleton<JwtKeyHealthCheck>();
+                checks.AddCheck<JwtKeyHealthCheck>("jwt-key", tags: [HealthCheckTags.Ready]);
+            }
+            else
+            {
+                checks.AddCheck<AuthServerHealthCheck>("auth-server", tags: [HealthCheckTags.Ready]);
+            }
         }
 
         /// <summary>
@@ -226,7 +250,7 @@ internal static class WebServiceCollectionExtensions
         {
             services.AddOptions<RateLimitOptions>()
                 .Bind(configuration.GetSection(RateLimitOptions.SectionName))
-                .PostConfigure<IOptions<OrganizationOptions>>(static (limits, organizations) => limits.ShareAmong(organizations.Value.Servers))
+                .PostConfigure<IOptions<OrganizationOptions>, IProcessRole>(static (limits, organizations, role) => limits.ShareAmong(organizations.Value.Peers(role)))
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
             services.AddSingleton<AddressRateLimiter>();

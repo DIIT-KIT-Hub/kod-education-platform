@@ -2,6 +2,7 @@ using System.Globalization;
 using ODC.Platform.Infrastructure;
 using ODC.Platform.Modules;
 using ODC.SharedKernel.Localization;
+using ODC.Web.BackChannel;
 using ODC.Web.Composition;
 using ODC.Web.Hosting;
 using ODC.Web.Logging;
@@ -46,7 +47,13 @@ try
         .AddApplication()
         .AddInfrastructure(builder.Configuration, builder.Environment)
         .AddHostServices(builder.Configuration)
-        .AddSettingsValidation();
+        .AddSettingsValidation(isCommand: command is not null);
+
+    // The listener of the web processes' questions (an authentication server only; a command listens to nothing).
+    if (command is null)
+    {
+        builder.AddBackChannelListener();
+    }
 
     var app = builder.Build();
 

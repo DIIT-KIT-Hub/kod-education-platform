@@ -111,7 +111,9 @@ public sealed class AccountEmailTests
         {
             Assert.Contains("Обліковий запис зараз заблоковано, увійти не можна.", mail.Text, StringComparison.Ordinal);
             Assert.DoesNotContain("cabinet.example.com", mail.Text, StringComparison.Ordinal);
-            Assert.DoesNotContain("href=", mail.Html, StringComparison.Ordinal);
+
+            // The only link left is the one every e-mail of the cabinet ends with: what these e-mails are.
+            Assert.DoesNotContain("href=", mail.Html.Replace($"href=\"{EmailLayout.AboutPlaceholder}\"", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
             Assert.DoesNotContain("активацію", mail.Text, StringComparison.Ordinal);
             Assert.DoesNotContain("підключіть", mail.Text, StringComparison.Ordinal);
         }

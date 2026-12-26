@@ -8,8 +8,8 @@ using ODC.Web.Realtime;
 namespace ODC.Web.Hosting;
 
 /// <summary>
-/// Registers what the host of a process needs by its role (<c>Hosting:Role</c>): the whole presentation layer, or the little
-/// a worker has of it.
+/// Registers what the host of a process needs by its role (<c>Hosting:Role</c>): the presentation layer of a
+/// process that answers requests — the cabinet's or the sign-in's —, or the little a worker has of it.
 /// </summary>
 internal static class WorkerServiceCollectionExtensions
 {
@@ -22,7 +22,7 @@ internal static class WorkerServiceCollectionExtensions
         /// <param name="configuration">The configuration.</param>
         /// <returns>The service collection.</returns>
         public IServiceCollection AddHostServices(IConfiguration configuration)
-            => services.FindProcessRole().ServesRequests ? services.AddWebServices(configuration) : services.AddWorkerServices(configuration);
+            => services.FindProcessRole().AnswersRequests ? services.AddWebServices(configuration) : services.AddWorkerServices(configuration);
 
         /// <summary>
         /// Adds the host's services of a process that answers nothing but its health: the readiness of what the background

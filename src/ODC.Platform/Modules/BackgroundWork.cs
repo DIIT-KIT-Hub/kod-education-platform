@@ -42,6 +42,7 @@ public static class BackgroundWork
     {
         WorkPlace.Worker => role.RunsBackgroundWork,
         WorkPlace.Web => role.ServesRequests,
+        WorkPlace.Auth => role.IssuesTokens,
         WorkPlace.Every => true,
         _ => throw new ArgumentOutOfRangeException(nameof(place), place, "Not a place of background work."),
     };

@@ -1,7 +1,7 @@
 # The service of the cabinet: /etc/systemd/system/odc.service (docs/DEPLOYMENT.md, "systemd"; audit OPS-04).
 # CI checks it with "systemd-analyze security --offline" (.github/workflows/ci.yml). systemd 250 or newer.
-# It is the one process that does everything. With a worker beside it (odc-worker.service, whose head tells every step) it needs
-# Hosting__Role=Web, and appsettings.Production.json Organizations:Processes=2 (Organizations__Processes) for both.
+# It is the one process that does everything. With odc-auth.service and odc-worker.service beside it (their heads tell every
+# step) it becomes the web process by the drop-in odc.service.d/web.conf; copy that file only then.
 [Unit]
 Description=ODC (Organizational Documents Cabinet)
 Documentation=https://github.com/DIIT-KIT-Hub/kod-education-platform/blob/develop/docs/DEPLOYMENT.md

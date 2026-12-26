@@ -1,15 +1,15 @@
 using System.Security.Cryptography.X509Certificates;
-using ODC.Processing.Core.Security;
 
-namespace ODC.Processing.Hosting;
+namespace ODC.Processing.Core.Security;
 
 /// <summary>
-/// Decides who may speak with the service: a client whose certificate the configured authority issued for clients, in force
-/// now, with one of the allowed common names. The authorities of the system count for nothing.
+/// Decides who may speak with a server of the cabinet's own processes (the processing service, the authentication server): a
+/// client whose certificate the configured authority issued for clients, in force now, with one of the allowed common names.
+/// The authorities of the system count for nothing.
 /// </summary>
 /// <param name="authority">The authority (disposed of with the gate).</param>
 /// <param name="allowed">The common names, compared exactly.</param>
-internal sealed class ClientGate(PinnedAuthority authority, IEnumerable<string> allowed) : IDisposable
+public sealed class ClientGate(PinnedAuthority authority, IEnumerable<string> allowed) : IDisposable
 {
     /// <summary>
     /// The allowed names.

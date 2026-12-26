@@ -26,15 +26,18 @@ public static class ApiEndpoints
     extension(IEndpointRouteBuilder app)
     {
         /// <summary>
-        /// Maps the addresses of the modules. They are secure by default: a signed-in person only (an anonymous address opts
+        /// Maps the addresses of the modules this process answers: those of the cabinet, those of the authentication server,
+        /// or both. They are secure by default: a signed-in person only (an anonymous address opts
         /// out with <c>AllowAnonymous</c>), the antiforgery token for every state-changing request, no value holding U+0000
         /// (<see cref="NulCharacters"/>) or breaking the annotations of its contract (<see cref="RequestContracts"/>), and a
         /// body that cannot be read is refused with a code (<see cref="RequestBodies"/>).
         /// </summary>
         /// <param name="modules">The modules.</param>
-        public void MapModules(IReadOnlyList<IModule> modules)
+        /// <param name="role">What this process does.</param>
+        public void MapModules(IReadOnlyList<IModule> modules, IProcessRole role)
         {
             ArgumentNullException.ThrowIfNull(modules);
+            ArgumentNullException.ThrowIfNull(role);
 
             var secure = app.MapGroup(string.Empty)
                 .RequireAuthorization()
@@ -45,7 +48,20 @@ public static class ApiEndpoints
 
             foreach (var module in modules)
             {
-                module.MapEndpoints(secure);
+                if (role.ServesRequests)
+                {
+                    module.MapEndpoints(secure);
+                }
+
+                if (role.IssuesTokens)
+                {
+                    module.MapAuthEndpoints(secure);
+                }
+            }
+
+            if (role is { ServesRequests: true, IssuesTokens: false })
+            {
+                app.MapMisroutedAddresses();
             }
         }
     }

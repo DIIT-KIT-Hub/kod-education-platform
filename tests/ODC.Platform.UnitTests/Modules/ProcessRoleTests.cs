@@ -15,6 +15,7 @@ public sealed class ProcessRoleTests
     [InlineData("All", ProcessRole.All)]
     [InlineData("web", ProcessRole.Web)]
     [InlineData(" Worker ", ProcessRole.Worker)]
+    [InlineData("auth", ProcessRole.Auth)]
     public void The_role_is_read_by_its_name(string? value, ProcessRole expected)
         => Assert.Equal(expected, ProcessRoles.Read(Configuration(value)));
 
@@ -31,16 +32,19 @@ public sealed class ProcessRoleTests
     }
 
     [Theory]
-    [InlineData(ProcessRole.All, true, true)]
-    [InlineData(ProcessRole.Web, true, false)]
-    [InlineData(ProcessRole.Worker, false, true)]
-    public void A_role_says_what_the_process_does(ProcessRole role, bool serves, bool works)
+    [InlineData(ProcessRole.All, true, true, true)]
+    [InlineData(ProcessRole.Web, true, false, false)]
+    [InlineData(ProcessRole.Auth, false, true, false)]
+    [InlineData(ProcessRole.Worker, false, false, true)]
+    public void A_role_says_what_the_process_does(ProcessRole role, bool serves, bool issues, bool works)
     {
         // The first registration stands: the host's, before the platform's default.
         var found = new ServiceCollection().AddProcessRole(role).AddProcessRole(ProcessRole.All).FindProcessRole();
 
         Assert.Equal(role, found.Role);
         Assert.Equal(serves, found.ServesRequests);
+        Assert.Equal(issues, found.IssuesTokens);
+        Assert.Equal(serves || issues, found.AnswersRequests);
         Assert.Equal(works, found.RunsBackgroundWork);
     }
 

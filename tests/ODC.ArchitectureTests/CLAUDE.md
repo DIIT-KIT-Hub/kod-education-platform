@@ -34,6 +34,9 @@ dotnet test tests/ODC.ArchitectureTests -c Lead --no-build
 - `EndpointSecurityTests` (every endpoint of `RealPipeline`: anonymous only on the list — sign-in, activation, the
   client's page, health, OpenAPI —, the signing library's public files under `/lib/eusign/` only, antiforgery on every
   state-changing method; an endpoint mapped without methods counts as `*`);
+- `EndpointPlacementTests` (a cabinet split into an authentication server and a web process: every address a module maps is
+  sent by the expressions of `deploy/nginx/odc.conf` to the process that answers it, and one process that does everything
+  answers both sets with nothing twice);
 - `ApiReferenceTests` (the REST API table of `docs/API.md` between `<!-- api-table:start -->` and `<!-- api-table:end
   -->` is generated from the endpoints of `RealPipeline`; a changed endpoint fails it — rewrite it with
   `ODC_UPDATE_DOCS=1`, below — and a new OpenAPI tag needs a Ukrainian title in `Sections`);

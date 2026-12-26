@@ -33,7 +33,7 @@ internal static class BrokerServices
             // check of the settings, which says so better than a failure here.
             if (Enum.TryParse<OutboxDeliveryMode>(configuration[OutboxOptions.DeliveryKey], ignoreCase: true, out var mode) && mode == OutboxDeliveryMode.Broker)
             {
-                services.AddScoped<IIntegrationEventOutbox>(static provider => provider.GetRequiredService<IProcessRole>().ServesRequests
+                services.AddScoped<IIntegrationEventOutbox>(static provider => provider.GetRequiredService<IProcessRole>().AnswersRequests
                     ? provider.GetRequiredService<BrokerOutbox>()
                     : provider.GetRequiredService<OutboxDelivery>());
             }

@@ -1,6 +1,6 @@
 # The stack on a machine of 8 GB, the last file of the list: smaller limits, heaps and lanes (docs/SERVICES-ANALYSIS.md,
-# section 6.3; what is lost: docs/STACK.md). The limits of everything that keeps running add up to some 7.5 GB, what
-# is expected to be used to 4.6 GB; both are estimates. WSL2 needs some 6 GB and a swap file of 4 GB in .wslconfig. A
+# section 6.3; what is lost: docs/STACK.md). The limits of everything that keeps running add up to some 8 GB, what
+# is expected to be used to 5 GB; both are estimates. WSL2 needs some 6 GB and a swap file of 4 GB in .wslconfig. A
 # container over its limit is ended by the system: if that happens, take "scan" and "logs" one after the other instead of
 # together.
 services:
@@ -8,6 +8,7 @@ services:
     command: !override
       - postgres
       - --listen_addresses=
+      # Enough for seven organizations (docs/STACK.md, «Розміри»); each open connection costs memory.
       - --max_connections=200
       - --shared_buffers=128MB
       - --effective_cache_size=256MB
@@ -16,7 +17,7 @@ services:
     mem_limit: 512m
     cpus: 2
 
-  # The same pools in all three: they decide the connection limits of the roles, and those fit 200 connections.
+  # The same pools in all four: they decide the connection limits of the roles, and those fit 200 connections.
   migrate:
     environment: &small-pools
       DOTNET_gcServer: "0"
@@ -24,6 +25,11 @@ services:
       Organizations__MaxPoolSize: "5"
     tmpfs: !override ["/tmp:mode=1777,size=128m"]
     mem_limit: 640m
+
+  auth:
+    environment: *small-pools
+    tmpfs: !override ["/tmp:mode=1777,size=32m"]
+    mem_limit: 512m
 
   web:
     environment:

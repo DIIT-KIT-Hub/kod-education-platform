@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 namespace ODC.Web.UnitTests.Hosting;
 
 /// <summary>
-/// The compose files of <c>deploy/stack</c>, the cabinet split into a web process, a worker and the processing service: what
-/// each container may reach, hold and write. They are read as text by their indentation, two spaces a level; nothing is built
+/// The compose files of <c>deploy/stack</c>, the cabinet split into an authentication server, a web process, a worker and the
+/// processing service: what each container may reach, hold and write. They are read as text by their indentation, two spaces a level; nothing is built
 /// or run here.
 /// </summary>
 public sealed partial class StackSamplesTests
@@ -52,7 +52,8 @@ public sealed partial class StackSamplesTests
         ["setup"] = [],
         ["db"] = [],
         ["migrate"] = [],
-        ["web"] = ["edge", "bus", "live", "proc", "scan", "egress-web"],
+        ["auth"] = ["edge", "bus", "live", "auth-link", "egress-auth"],
+        ["web"] = ["edge", "bus", "live", "proc", "scan", "auth-link", "egress-web"],
         ["worker"] = ["bus", "live", "proc", "egress-worker"],
         ["processing"] = ["proc"],
         ["rabbitmq"] = ["bus"],
@@ -126,7 +127,9 @@ public sealed partial class StackSamplesTests
         Assert.NotEmpty(names);
         Assert.All(
             names.Where(static line => line.Trim() != "edge:" && !line.TrimStart().StartsWith("egress-", StringComparison.Ordinal)),
-            static line => Assert.EndsWith(": { internal: true }", line, StringComparison.Ordinal));
+            line => Assert.True(
+                line.EndsWith(": { internal: true }", StringComparison.Ordinal) || Block(networks, line).Contains("    internal: true"),
+                $"{line.Trim()} has a way out."));
     }
 
     [Fact]
@@ -178,21 +181,89 @@ public sealed partial class StackSamplesTests
     }
 
     [Fact]
-    public void The_two_processes_hold_only_what_they_need()
+    public void The_three_processes_hold_only_what_they_need()
     {
         var services = Services(Main);
-        var web = string.Join('\n', services["web"].Where(static line => !IsComment(line)));
-        var worker = string.Join('\n', services["worker"].Where(static line => !IsComment(line)));
+        var auth = Settings(services["auth"]);
+        var web = Settings(services["web"]);
+        var worker = Settings(services["worker"]);
 
         Assert.DoesNotContain("smtp_password", web, StringComparison.Ordinal);
         Assert.DoesNotContain("Email__Password", web, StringComparison.Ordinal);
         Assert.DoesNotContain("telegram_token", web, StringComparison.Ordinal);
-        Assert.Contains("jwt_signing_key", web, StringComparison.Ordinal);
         Assert.Contains("smtp_password", worker, StringComparison.Ordinal);
         Assert.DoesNotContain("jwt", worker, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("worker_broker_password", worker, StringComparison.Ordinal);
         Assert.DoesNotContain("worker_", web, StringComparison.Ordinal);
         Assert.DoesNotContain("web_", worker, StringComparison.Ordinal);
+        Assert.DoesNotContain("auth_", web, StringComparison.Ordinal);
+        Assert.DoesNotContain("auth_", worker, StringComparison.Ordinal);
+
+        // It queues e-mail and opens no file of a person: neither the mail server's account nor the processing service.
+        Assert.All(["smtp_password", "telegram_token", "web_", "worker_", "Processing__"], name => Assert.DoesNotContain(name, auth, StringComparison.Ordinal));
+        Assert.Contains("auth_broker_password", auth, StringComparison.Ordinal);
+        Assert.Contains("auth_backplane", auth, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Only_the_authentication_server_holds_the_key_that_signs_access_tokens()
+    {
+        var services = Services(Main);
+
+        Assert.Equal(["auth"], services.Where(static service => Settings(service.Value).Contains("jwt_signing_key", StringComparison.Ordinal)).Select(static service => service.Key));
+        Assert.Contains("  jwt_signing_key: { file: \"${ODC_STATE:-./state}/secrets/auth/jwt-signing-key.pem\" }", Lines(Main));
+        Assert.Contains("      Authentication__Jwt__SigningKeyPath: /etc/odc/jwt-signing-key.pem", services["auth"]);
+
+        // The web process verifies the tokens with the public half, which the setup script makes of the key.
+        Assert.DoesNotContain("SigningKeyPath", Settings(services["web"]), StringComparison.Ordinal);
+        Assert.Contains("      - source: jwt_public_key", services["web"]);
+        Assert.Contains("      Authentication__Jwt__VerificationKeyPaths__0: /etc/odc/jwt-public-key.pem", services["web"]);
+        Assert.Contains("  jwt_public_key: { file: \"${ODC_STATE:-./state}/tls/jwt-public-key.pem\" }", Lines(Main));
+        Assert.Contains("openssl pkey -in secrets/auth/jwt-signing-key.pem -pubout ", Read("stack-setup.sh"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Only_the_web_process_reaches_the_back_channel_of_the_authentication_server()
+    {
+        var services = Services(Main);
+
+        Assert.Equal(
+            ["auth", "web"],
+            Networks.Where(static service => service.Value.Contains("auth-link", StringComparer.Ordinal)).Select(static service => service.Key).Order(StringComparer.Ordinal));
+        Assert.Contains("      Authentication__Server__Listen: ${ODC_AUTH_NETWORK:-172.30.96}.30:8444", services["auth"]);
+        Assert.Contains("        ipv4_address: ${ODC_AUTH_NETWORK:-172.30.96}.30", services["auth"]);
+        Assert.Equal(
+            ["      Authentication__Server__AllowedClients__0: odc-web"],
+            services["auth"].Where(static line => line.Contains("AllowedClients", StringComparison.Ordinal)));
+        Assert.Contains("      Authentication__Server__Url: https://auth:8444", services["web"]);
+        Assert.Contains("      auth: { condition: service_healthy }", services["web"]);
+
+        // The filter of host names holds on that port too, and the web process calls it "auth".
+        Assert.Contains("      AllowedHosts: ${ODC_HOST:?name the site in .env};auth", services["auth"]);
+        Assert.Contains("leaf auth \"$cabinet\" auth serverAuth DNS:auth\n", Read("stack-setup.sh"), StringComparison.Ordinal);
+        Assert.All(["auth", "web"], name => Assert.Contains("      Authentication__Server__CertificateAuthorityPath: /etc/odc/ca.crt", services[name]));
+    }
+
+    [Fact]
+    public void Every_way_out_has_a_rule_of_the_firewall()
+    {
+        var script = Read("stack-egress.sh");
+        var ways = Networks.Values.SelectMany(static names => names).Where(static name => name.StartsWith("egress-", StringComparison.Ordinal)).ToList();
+
+        Assert.Contains("egress-auth", ways);
+        Assert.All(ways, way => Assert.Contains($"allow {way} ", script, StringComparison.Ordinal));
+        Assert.Contains("auth_ports=\"${ODC_EGRESS_AUTH_PORTS:-443,636,8443}\"", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_state_made_before_the_authentication_server_is_changed_only_when_it_is_asked_for()
+    {
+        var setup = Read("stack-setup.sh");
+
+        // Without the word the script stops and names the steps; with it the key moves, so nobody is signed out.
+        Assert.Contains("if [ \"${ODC_ADD_AUTH:-}\" != yes ]; then", setup, StringComparison.Ordinal);
+        Assert.Contains("cp secrets/web/jwt-signing-key.pem \"$more/auth/jwt-signing-key.pem\"", setup, StringComparison.Ordinal);
+        Assert.Contains("rm -f secrets/web/jwt-signing-key.pem", setup, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -201,6 +272,9 @@ public sealed partial class StackSamplesTests
         var services = Services(Main);
         var shared = Block(Lines(Main), "x-odc-environment: &odc-environment");
 
+        Assert.Contains("      Hosting__Role: Auth", services["auth"]);
+        Assert.Contains("      Outbox__Delivery: Broker", services["auth"]);
+        Assert.Contains("      Broker__UserName: odc_auth", services["auth"]);
         Assert.Contains("      Hosting__Role: Web", services["web"]);
         Assert.Contains("      Outbox__Delivery: Broker", services["web"]);
         Assert.Contains("      Broker__UserName: odc_web", services["web"]);
@@ -208,24 +282,26 @@ public sealed partial class StackSamplesTests
         Assert.Contains("      Outbox__Delivery: Inline", services["worker"]);
         Assert.Contains("      Broker__UserName: odc_worker", services["worker"]);
         Assert.Contains("  Organizations__Servers: \"1\"", shared);
-        Assert.Contains("  Organizations__Processes: \"2\"", shared);
+        Assert.Contains("  Organizations__AuthServers: \"1\"", shared);
+        Assert.Contains("  Organizations__Processes: \"3\"", shared);
         Assert.Contains("  Seed__DemoData: \"false\"", shared);
 
         // The cabinet comes back after a restart of the machine: "on-failure" leaves a process that was stopped well down.
         Assert.Contains("  restart: unless-stopped", Block(Lines(Main), "x-odc-process: &odc-process"));
         Assert.Contains("  Organizations__BackupRootShared: \"true\"", shared);
-        Assert.All(["web", "worker"], name => Assert.Contains("    <<: [*hardening, *odc-image, *odc-process]", services[name]));
-        Assert.All(["web", "worker"], name => Assert.DoesNotContain(services[name], static line => line.StartsWith("    restart:", StringComparison.Ordinal)));
-        Assert.Contains("      migrate: { condition: service_completed_successfully }", services["web"]);
-        Assert.Contains("    depends_on: *odc-dependencies", services["worker"]);
+        Assert.All(["auth", "web", "worker"], name => Assert.Contains("    <<: [*hardening, *odc-image, *odc-process]", services[name]));
+        Assert.All(["auth", "web", "worker"], name => Assert.DoesNotContain(services[name], static line => line.StartsWith("    restart:", StringComparison.Ordinal)));
+        Assert.Contains("    depends_on: &odc-dependencies", services["auth"]);
+        Assert.Contains("      migrate: { condition: service_completed_successfully }", services["auth"]);
+        Assert.All(["web", "worker"], name => Assert.Contains("      <<: *odc-dependencies", services[name]));
     }
 
     [Fact]
-    public void Requests_reach_the_web_process_only_through_the_proxy()
+    public void Requests_reach_the_processes_only_through_the_proxy()
     {
         var services = Services(Main);
 
-        // The web process stands in the networks of the servers it calls. Listening on every address it took requests
+        // Both stand in the networks of the servers it calls. Listening on every address it took requests
         // from each of them, past the proxy and its limits (the test of the stack, 2026-12-26).
         Assert.Contains("      ASPNETCORE_HTTP_PORTS: \"\"", services["web"]);
         Assert.Contains("      ASPNETCORE_URLS: http://127.0.0.1:8080;http://${ODC_EDGE_NETWORK:-172.30.97}.20:8080", services["web"]);
@@ -233,13 +309,18 @@ public sealed partial class StackSamplesTests
         Assert.Contains("      ReverseProxy__KnownProxies__0: ${ODC_EDGE_NETWORK:-172.30.97}.10", services["web"]);
         Assert.Contains("        ipv4_address: ${ODC_EDGE_NETWORK:-172.30.97}.10", services["proxy"]);
 
+        Assert.Contains("      ASPNETCORE_HTTP_PORTS: \"\"", services["auth"]);
+        Assert.Contains("      ASPNETCORE_URLS: http://127.0.0.1:8080;http://${ODC_EDGE_NETWORK:-172.30.97}.30:8080", services["auth"]);
+        Assert.Contains("        ipv4_address: ${ODC_EDGE_NETWORK:-172.30.97}.30", services["auth"]);
+        Assert.Contains("      ReverseProxy__KnownProxies__0: ${ODC_EDGE_NETWORK:-172.30.97}.10", services["auth"]);
+
         // The worker answers nothing but its own health check.
         Assert.Contains("      ASPNETCORE_HTTP_PORTS: \"\"", services["worker"]);
         Assert.Contains("      ASPNETCORE_URLS: http://127.0.0.1:8081", services["worker"]);
     }
 
     [Fact]
-    public void Only_the_two_processes_of_the_cabinet_may_ask_the_processing_service()
+    public void Only_the_web_process_and_the_worker_may_ask_the_processing_service()
     {
         // The service keeps its own default at every place of the list that no setting takes. The web process sends images
         // and .docx files, the worker the scans it indexes, each with a certificate of its own.
@@ -305,6 +386,13 @@ public sealed partial class StackSamplesTests
         // As the here-document writes them: four backslashes give the two of JSON.
         var setup = Read("stack-setup.sh");
 
+        var auth = """
+                  "user": "odc_auth", "vhost": "odc",
+                  "configure": "^odc\\\\.signals\\\\..*\$",
+                  "write": "^(odc\\\\.outbox|odc\\\\.signals(\\\\..*)?)\$",
+                  "read": "^odc\\\\.signals(\\\\..*)?\$"
+            """.ReplaceLineEndings("\n");
+        Assert.Contains(auth, setup, StringComparison.Ordinal);
         var web = """
                   "user": "odc_web", "vhost": "odc",
                   "configure": "^odc\\\\.signals\\\\..*\$",
@@ -433,6 +521,13 @@ public sealed partial class StackSamplesTests
             ? [.. Block(service, head).Where(static line => Level(line) == 6 && !IsComment(line)).Select(static line => line.Trim().Split(':')[0])]
             : [];
     }
+
+    /// <summary>
+    /// What a container is told, without the comments.
+    /// </summary>
+    /// <param name="service">The container's lines.</param>
+    /// <returns>The text.</returns>
+    private static string Settings(List<string> service) => string.Join('\n', service.Where(static line => !IsComment(line)));
 
     /// <summary>
     /// How far a line is indented.

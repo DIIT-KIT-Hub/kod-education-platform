@@ -116,7 +116,11 @@ since nobody signs without it).
     nothing is lost silently, the masks and the mapping, the rights of OpenSearch's accounts, no default password, the
     retention;
   - `ProcessingImageTests`: the service's image stands on the bases of the cabinet's, runs as 1654 and opens one port.
-- `WorkerHostTests` (there too) starts the host as a worker: the health alone, no signing key, each role's checks.
+- `WorkerHostTests` (there too) starts the host as a worker: the health alone, no signing key, each role's checks;
+  `AuthHostTests` as an authentication server and as a web process beside one: who maps which addresses, who has the
+  signing key. `BackChannelListenerTests` (`ODC.Web.UnitTests/BackChannel`) open the back channel with real TLS:
+  only a certificate of the pinned authority under an allowed name is let in, and the site's port answers nothing of
+  it. The unit `odc-auth.service` and the drop-in `odc.service.d/web.conf` are held by `DeploymentSamplesTests`.
 - The processing service is tested in `services/processing/tests/ODC.Processing.Tests`
   (`services/processing/CLAUDE.md`), its client in `ODC.Platform.UnitTests/Infrastructure/Processing`; both read
   `tests/fixtures/processing`. Its tests of the recognition run the real Tesseract and Poppler, which CI installs.

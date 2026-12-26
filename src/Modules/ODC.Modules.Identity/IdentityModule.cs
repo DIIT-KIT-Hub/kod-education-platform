@@ -81,7 +81,14 @@ public sealed class IdentityModule : IModule
     }
 
     /// <inheritdoc />
-    public void MapEndpoints(IEndpointRouteBuilder endpoints)
+    /// <remarks>
+    /// The photo alone: it is the one address of the account that reads a stranger's file, so it stays with the files, the
+    /// scanner and the processing of images. Everything else of this module is the authentication server's.
+    /// </remarks>
+    public void MapEndpoints(IEndpointRouteBuilder endpoints) => endpoints.MapProfilePhoto();
+
+    /// <inheritdoc />
+    public void MapAuthEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapAccountActivation();
         endpoints.MapAuth();

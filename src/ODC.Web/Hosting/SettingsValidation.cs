@@ -42,10 +42,12 @@ public static class SettingsValidation
     /// Registers the checks.
     /// </summary>
     /// <param name="services">The services.</param>
+    /// <param name="isCommand">Whether an operator's command runs instead of the cabinet (<see cref="StartPurpose"/>).</param>
     /// <returns>The same collection.</returns>
-    public static IServiceCollection AddSettingsValidation(this IServiceCollection services)
+    public static IServiceCollection AddSettingsValidation(this IServiceCollection services, bool isCommand = false)
     {
         ArgumentNullException.ThrowIfNull(services);
+        services.AddSingleton(new StartPurpose(isCommand));
         services.AddSingleton<IValidateOptions<EmailOptions>, EmailSettings>();
         services.AddSingleton<IValidateOptions<SeedOptions>, SeedSettings>();
         services.AddSingleton<IValidateOptions<SessionLifetimeOptions>, SessionSettings>();
@@ -141,6 +143,19 @@ public static class SettingsValidation
                 return ValidateOptionsResult.Fail($"Email:SiteUrl is longer than {EmailOptions.SiteUrlMaxLength} bytes.");
             }
 
+            if (!string.IsNullOrWhiteSpace(options.CertificateAuthorityPath))
+            {
+                if (options.Security == EmailSecurity.None)
+                {
+                    return ValidateOptionsResult.Fail("Email:CertificateAuthorityPath is set while Email:Security is None: without TLS no certificate is checked.");
+                }
+
+                if (!File.Exists(options.CertificateAuthorityPath))
+                {
+                    return ValidateOptionsResult.Fail("Email:CertificateAuthorityPath names a file that does not exist.");
+                }
+            }
+
             if (environment.IsDevelopment())
             {
                 return ValidateOptionsResult.Success;
@@ -196,8 +211,9 @@ public static class SettingsValidation
     }
 
     /// <summary>
-    /// The processes of the cabinet: all of them are at least its servers, and a cabinet split by <c>Hosting:Role</c> has a
-    /// process beside its servers. The organizations' databases without roles of their own
+    /// The processes of the cabinet: all of them are at least its servers and its authentication servers. A web process signs
+    /// nobody in, so it needs an authentication server, and both leave the background work to a further process; a process that
+    /// does everything issues the tokens itself and goes with no authentication server. The organizations' databases without roles of their own
     /// (<c>Organizations:SeparateRoles=false</c>: a PostgreSQL server where the cabinet creates no roles) are created, owned, migrated and served by the master's owner, so in
     /// every environment the check refuses what would fail later: the master's application role
     /// (<c>Database:SeparateRole</c>, on by default), which the start would have to create, and an administration account
@@ -209,20 +225,16 @@ public static class SettingsValidation
     /// <param name="configuration">The configuration (the master's connection string and <c>Database:SeparateRole</c>,
     /// <c>ConnectionStrings:Administration</c>).</param>
     /// <param name="role">What this process does; everything when nobody says.</param>
-    internal sealed class OrganizationSettings(IConfiguration configuration, IProcessRole? role = null) : IValidateOptions<OrganizationOptions>
+    /// <param name="purpose">Why the host is built; to serve when nobody says.</param>
+    internal sealed class OrganizationSettings(IConfiguration configuration, IProcessRole? role = null, StartPurpose? purpose = null) : IValidateOptions<OrganizationOptions>
     {
         /// <inheritdoc />
         public ValidateOptionsResult Validate(string? name, OrganizationOptions options)
         {
             ArgumentNullException.ThrowIfNull(options);
-            if (options.ProcessCount() < options.Servers)
+            if (FindProcessProblem(options) is { } problem)
             {
-                return ValidateOptionsResult.Fail($"Organizations:Processes is {options.ProcessCount()} while Organizations:Servers is {options.Servers}: it counts every process that opens the databases, the servers and the workers together. Remove it when every server does everything.");
-            }
-
-            if (role is { Role: not ProcessRole.All } && options.ProcessCount() == options.Servers)
-            {
-                return ValidateOptionsResult.Fail($"{ProcessRoles.SettingKey} is {role.Role}, so other processes do the rest of the work: set Organizations:Processes to all of them (2 for one web process and one worker) and Organizations:Servers to the web processes alone, the same in each.");
+                return ValidateOptionsResult.Fail(problem);
             }
 
             if (options.SeparateRoles)
@@ -241,6 +253,37 @@ public static class SettingsValidation
             return string.IsNullOrWhiteSpace(configuration.GetConnectionString("Administration"))
                 ? ValidateOptionsResult.Success
                 : ValidateOptionsResult.Fail("Organizations:SeparateRoles=false runs every organization's database as the master's owner (ConnectionStrings:Database), so that account creates and owns them: remove ConnectionStrings:Administration, or turn Organizations:SeparateRoles on. A database the administration account created would be its own, and on PostgreSQL 15+ the master's owner could not migrate it (docs/DEPLOYMENT.md).");
+        }
+
+        /// <summary>
+        /// Finds what is wrong with the numbers of the processes for the role of this one.
+        /// </summary>
+        /// <param name="options">The settings.</param>
+        /// <returns>The refusal, or <see langword="null"/>.</returns>
+        private string? FindProcessProblem(OrganizationOptions options)
+        {
+            var own = role?.Role ?? ProcessRole.All;
+            if (own is ProcessRole.Web or ProcessRole.Auth && options.AuthServers is null)
+            {
+                return $"{ProcessRoles.SettingKey} is {own} while Organizations:AuthServers is not set: a web process signs nobody in and renews no token, so the cabinet needs an authentication server ({ProcessRoles.SettingKey}=Auth) beside it. Start one, set Organizations:AuthServers to their number (1) and Organizations:Processes to all the processes (3 with one web process, one authentication server and one worker), the same in each (docs/DEPLOYMENT.md).";
+            }
+
+            // An operator's command has no role of its own: it runs beside a split cabinet with the numbers of that cabinet.
+            if (own == ProcessRole.All && options.AuthServers is not null && purpose is not { IsCommand: true })
+            {
+                return $"Organizations:AuthServers is set while {ProcessRoles.SettingKey} is All: a process that does everything signs people in itself. Remove Organizations:AuthServers, or give every process its role (Web, Auth, Worker).";
+            }
+
+            var processes = options.ProcessCount();
+            var answering = options.Servers + (options.AuthServers ?? 0);
+            if (processes < answering)
+            {
+                return $"Organizations:Processes is {processes} while Organizations:Servers and Organizations:AuthServers are {answering} together: it counts every process that opens the databases, the servers, the authentication servers and the workers. Remove it when every server does everything.";
+            }
+
+            return own != ProcessRole.All && processes == answering
+                ? $"{ProcessRoles.SettingKey} is {own}, so other processes do the rest of the work: set Organizations:Processes to all of them (3 for one web process, one authentication server and one worker), Organizations:Servers to the web processes alone and Organizations:AuthServers to the authentication servers, the same in each."
+                : null;
         }
     }
 
@@ -346,12 +389,15 @@ public static class SettingsValidation
     /// token soon). Several servers need one signing key in every environment: each would generate its own, and a token of
     /// one would be renewed by every other at each request. A key file must hold a key the tokens can be signed with, and on
     /// Unix nobody but its owner may read or write the private one (JWT-N2); a key in hardware takes the file's place and must
-    /// sign once. A process that answers no requests has no key, so nothing is asked of one there.
+    /// sign once. An authentication server always has a configured key, since the web processes could not know one it generated;
+    /// a web process has the public halves alone, and a private key given to it is refused. A worker has no key, so nothing is
+    /// asked of it.
     /// </summary>
     /// <param name="environment">The host environment.</param>
-    /// <param name="organizations">The number of servers.</param>
+    /// <param name="organizations">The number of the processes that issue tokens.</param>
     /// <param name="role">What this process does; everything when nobody says.</param>
-    internal sealed class JwtSettings(IHostEnvironment environment, IOptions<OrganizationOptions> organizations, IProcessRole? role = null) : IValidateOptions<JwtOptions>
+    /// <param name="purpose">Why the host is built; to serve when nobody says.</param>
+    internal sealed class JwtSettings(IHostEnvironment environment, IOptions<OrganizationOptions> organizations, IProcessRole? role = null, StartPurpose? purpose = null) : IValidateOptions<JwtOptions>
     {
         /// <summary>
         /// The longest access token outside Development.
@@ -389,16 +435,20 @@ public static class SettingsValidation
                 failures.Add("Authentication:Jwt: Issuer and Audience must not be empty and SigningKeyLongestAge must be positive.");
             }
 
-            if (role is null or { ServesRequests: true })
+            if (role is null or { IssuesTokens: true })
             {
                 AddKeyProblems(options, failures);
+            }
+            else if (role.ServesRequests)
+            {
+                AddPublicKeyProblems(options, failures);
             }
 
             return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
         }
 
         /// <summary>
-        /// Checks the signing key.
+        /// Checks the signing key of a process that issues tokens.
         /// </summary>
         /// <param name="options">The settings of the tokens.</param>
         /// <param name="failures">Takes what is wrong.</param>
@@ -414,9 +464,41 @@ public static class SettingsValidation
                 failures.Add(hardwareProblem);
             }
 
-            if (organizations.Value.Servers > 1 && string.IsNullOrWhiteSpace(options.SigningKeyPath) && !JwtHardwareKey.IsConfigured(options))
+            if (!string.IsNullOrWhiteSpace(options.SigningKeyPath) || JwtHardwareKey.IsConfigured(options))
+            {
+                return;
+            }
+
+            if (role is { Role: ProcessRole.Auth })
+            {
+                failures.Add($"Authentication:Jwt:SigningKeyPath is not set while {ProcessRoles.SettingKey} is Auth: an authentication server signs with a configured key (a PEM file or a key in hardware), whose public half every web process gets in Authentication:Jwt:VerificationKeyPaths. They could not know a key it generated for itself (docs/DEPLOYMENT.md).");
+            }
+            else if (purpose is not { IsCommand: true } && organizations.Value.Issuers() > 1)
             {
                 failures.Add("Authentication:Jwt:SigningKeyPath is not set while Organizations:Servers is above 1: give every server the same key file or the same key in hardware (docs/DEPLOYMENT.md), or each would sign with a key of its own that the others do not accept.");
+            }
+        }
+
+        /// <summary>
+        /// Checks the keys of a web process beside an authentication server: public ones to check the tokens with, and no key
+        /// that signs.
+        /// </summary>
+        /// <param name="options">The settings of the tokens.</param>
+        /// <param name="failures">Takes what is wrong.</param>
+        private void AddPublicKeyProblems(JwtOptions options, List<string> failures)
+        {
+            if (!string.IsNullOrWhiteSpace(options.SigningKeyPath) || JwtHardwareKey.IsConfigured(options))
+            {
+                failures.Add($"Authentication:Jwt:SigningKeyPath or HardwareKey is set while {ProcessRoles.SettingKey} is Web: only the authentication server holds the key that signs the tokens. Remove it here and give this process the public half in Authentication:Jwt:VerificationKeyPaths (docs/DEPLOYMENT.md).");
+            }
+
+            if (options.VerificationKeyPaths.All(string.IsNullOrWhiteSpace))
+            {
+                failures.Add($"Authentication:Jwt:VerificationKeyPaths is empty while {ProcessRoles.SettingKey} is Web: name the PEM file with the public half of the authentication server's key, or no token would be accepted (docs/DEPLOYMENT.md).");
+            }
+            else if (JwtKeyFile.FindPublicOnlyProblem(options, environment.ContentRootPath) is { } problem)
+            {
+                failures.Add(problem);
             }
         }
     }

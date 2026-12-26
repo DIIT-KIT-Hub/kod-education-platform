@@ -14,6 +14,7 @@ public sealed partial class LogStackSamplesTests
     /// </summary>
     private static readonly string[] ReadFiles =
     [
+        "/var/log/odc/auth/*.log",
         "/var/log/odc/processing/*.log",
         "/var/log/odc/web/*.log",
         "/var/log/odc/worker/*.log",
@@ -24,7 +25,7 @@ public sealed partial class LogStackSamplesTests
     {
         var configuration = Settings("fluent-bit", "fluent-bit.yaml");
 
-        Assert.Equal(["forward", "opensearch", "opensearch", "tail", "tail", "tail"], ValuesOf(configuration, "- name").Where(static name => name is "forward" or "opensearch" or "tail" or "exec" or "systemd" or "docker" or "syslog" or "tcp" or "http").Order(StringComparer.Ordinal));
+        Assert.Equal(["forward", "opensearch", "opensearch", "tail", "tail", "tail", "tail"], ValuesOf(configuration, "- name").Where(static name => name is "forward" or "opensearch" or "tail" or "exec" or "systemd" or "docker" or "syslog" or "tcp" or "http").Order(StringComparer.Ordinal));
         Assert.Equal(ReadFiles, ValuesOf(configuration, "path").Order(StringComparer.Ordinal));
         Assert.DoesNotContain("postgres", configuration, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("nginx/", configuration, StringComparison.OrdinalIgnoreCase);
@@ -55,7 +56,7 @@ public sealed partial class LogStackSamplesTests
         Assert.Equal(["on", "on"], ValuesOf(configuration, "tls.verify_hostname"));
         Assert.Equal(["odc_ingest", "odc_ingest"], ValuesOf(configuration, "http_user"));
         Assert.Equal(["${ODC_INGEST_PASSWORD}", "${ODC_INGEST_PASSWORD}"], ValuesOf(configuration, "http_passwd"));
-        Assert.Equal(["filesystem", "filesystem", "filesystem", "filesystem"], ValuesOf(configuration, "storage.type"));
+        Assert.Equal(["filesystem", "filesystem", "filesystem", "filesystem", "filesystem"], ValuesOf(configuration, "storage.type"));
 
         // A limit of the buffer drops the oldest events: only what has no file to be read again from may have one.
         Assert.Single(ValuesOf(configuration, "storage.total_limit_size"));

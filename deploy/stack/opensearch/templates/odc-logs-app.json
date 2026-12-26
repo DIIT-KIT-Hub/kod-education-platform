@@ -4,7 +4,7 @@
     ],
     "priority": 100,
     "_meta": {
-        "description": "The processes of the cabinet: web, worker, processing"
+        "description": "The processes of the cabinet: auth, web, worker, processing"
     },
     "template": {
         "settings": {

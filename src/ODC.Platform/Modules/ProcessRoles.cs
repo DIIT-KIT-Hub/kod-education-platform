@@ -37,7 +37,7 @@ public static class ProcessRoles
             }
         }
 
-        throw new InvalidOperationException($"{SettingKey} is \"{value}\": it must be All (one process does everything), Web or Worker.");
+        throw new InvalidOperationException($"{SettingKey} is \"{value}\": it must be All (one process does everything), Web, Auth or Worker.");
     }
 
     /// <summary>

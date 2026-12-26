@@ -74,6 +74,25 @@ public static class JwtKeyFile
     }
 
     /// <summary>
+    /// Finds what keeps the verification keys of a process that only checks tokens (<c>Hosting:Role=Web</c>) from being used:
+    /// there is none, a file does not exist, other accounts may replace it, it holds a private key — such a process must not be
+    /// able to issue a token — or no key of an accepted kind.
+    /// </summary>
+    /// <param name="options">The token options.</param>
+    /// <param name="contentRoot">The folder relative paths start from.</param>
+    /// <returns>The problem for the operator, or <see langword="null"/>.</returns>
+    public static string? FindPublicOnlyProblem(JwtOptions options, string contentRoot)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(contentRoot);
+        var paths = options.VerificationKeyPaths.Where(static path => !string.IsNullOrWhiteSpace(path)).ToList();
+        var problem = paths.Count == 0
+            ? "name at least one PEM file with the public half of the authentication server's signing key: this process checks its tokens with it."
+            : paths.Select(path => DescribePublicOnly(Path.GetFullPath(path, contentRoot))).FirstOrDefault(static found => found is not null);
+        return problem is null ? null : $"Authentication:Jwt:VerificationKeyPaths: {problem}";
+    }
+
+    /// <summary>
     /// Tells whether the group or other accounts may read or write a file on Unix.
     /// </summary>
     /// <param name="path">The file (a link is followed).</param>
@@ -191,12 +210,26 @@ public static class JwtKeyFile
     }
 
     /// <summary>
-    /// Gives a key the form the token library takes.
+    /// Gives a key the form the token library takes. Every key has a factory of its own: the library's shared one keeps
+    /// what signs and checks by the key's thumbprint, for the whole process, so two objects of one key — its private and
+    /// its public half, or the keys of two hosts in one process — would be used in each other's place, also after one of
+    /// them is disposed.
     /// </summary>
     /// <param name="key">The key.</param>
     /// <returns>The key, without a <c>kid</c>.</returns>
     internal static SecurityKey AsSecurityKey(AsymmetricAlgorithm key)
-        => key is RSA rsa ? new RsaSecurityKey(rsa) : new ECDsaSecurityKey((ECDsa)key);
+    {
+        SecurityKey made = key is RSA rsa ? new RsaSecurityKey(rsa) : new ECDsaSecurityKey((ECDsa)key);
+        made.CryptoProviderFactory = new CryptoProviderFactory();
+        return made;
+    }
+
+    /// <summary>
+    /// Ends what a key's own factory keeps for it.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    internal static void Forget(SecurityKey key)
+        => (key.CryptoProviderFactory.CryptoProviderCache as IDisposable)?.Dispose();
 
     /// <summary>
     /// Reads a PEM file as an ECDSA key, else as an RSA key.
@@ -318,6 +351,33 @@ public static class JwtKeyFile
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Finds what is wrong with a file that must hold a public key alone.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The problem, or <see langword="null"/>.</returns>
+    private static string? DescribePublicOnly(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return $"the file '{path}' does not exist, or this process may not see it.";
+        }
+
+        try
+        {
+            if (File.ReadAllText(path).Contains(PrivateLabel, StringComparison.Ordinal))
+            {
+                return $"'{path}' holds a private key: a process beside an authentication server only checks tokens, so leave the public half alone there (openssl pkey -pubout; docs/DEPLOYMENT.md).";
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return $"the key '{path}' cannot be read ({exception.GetType().Name}).";
+        }
+
+        return FindExposure(path) ?? DescribeFailure(path, LoadVerificationKey);
     }
 
     /// <summary>

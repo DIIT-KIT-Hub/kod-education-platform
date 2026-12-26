@@ -98,6 +98,7 @@ public sealed class CompactEventFormatterTests
     [InlineData("All", "all")]
     [InlineData("web", "web")]
     [InlineData("Worker", "worker")]
+    [InlineData("auth", "auth")]
     [InlineData("nonsense", "all")]
     public void The_name_of_the_process_follows_its_role(string? role, string expected)
     {

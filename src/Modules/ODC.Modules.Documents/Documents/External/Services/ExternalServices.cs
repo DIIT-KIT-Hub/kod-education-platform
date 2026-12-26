@@ -33,7 +33,9 @@ internal static class ExternalServices
         services.AddSingleton<ExternalSessions>();
         services.AddSingleton<ExternalChallenges>();
         services.AddBackgroundWork<ExternalUpkeepService>(WorkPlace.Worker);
-        if (services.FindProcessRole().ServesRequests)
+
+        // Wherever requests are answered, the authentication server too: the host names this scheme for every request.
+        if (services.FindProcessRole().AnswersRequests)
         {
             services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ExternalAuthenticationHandler>(ExternalSignerDefaults.AuthenticationScheme, static _ => { });
         }

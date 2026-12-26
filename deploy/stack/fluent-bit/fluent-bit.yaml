@@ -60,6 +60,22 @@ pipeline:
     inputs:
         # The files are the buffer: while OpenSearch is down nothing more is read, and nothing is ever dropped.
         - name: tail
+          alias: auth
+          tag: app.auth
+          path: /var/log/odc/auth/*.log
+          parser: odc_clef
+          db: /var/lib/fluent-bit/auth.db
+          db.locking: true
+          db.compare_filename: true
+          read_from_head: on
+          refresh_interval: 10
+          buffer_chunk_size: 64k
+          buffer_max_size: 1M
+          skip_long_lines: on
+          storage.type: filesystem
+          storage.pause_on_chunks_overlimit: on
+
+        - name: tail
           alias: web
           tag: app.web
           path: /var/log/odc/web/*.log

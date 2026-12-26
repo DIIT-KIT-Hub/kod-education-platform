@@ -18,7 +18,9 @@ namespace ODC.IntegrationTests.Clients;
 /// last time step used, and moves the application clock to the next step instead of reusing a code (codes are single-use).
 /// </summary>
 /// <param name="app">The application.</param>
-public sealed class Accounts(OdcApplication app)
+/// <param name="createClient">Makes the browsers (<see cref="SplitCabinet"/>: theirs reach two hosts); left out, the
+/// application does.</param>
+public sealed class Accounts(OdcApplication app, Func<ApiClient>? createClient = null)
 {
     /// <summary>
     /// The password the tests give to the activated administrator.
@@ -69,7 +71,7 @@ public sealed class Accounts(OdcApplication app)
     /// <returns>A signed-in client with a photo and a fresh antiforgery token.</returns>
     public async Task<ApiClient> SignInAsync(string email, string password)
     {
-        var client = app.CreateApiClient();
+        var client = CreateClient();
         var login = await client.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
         await CompleteSecondFactorAsync(client, email, login.Next);
         await EnsurePhotoAsync(client);
@@ -96,7 +98,7 @@ public sealed class Accounts(OdcApplication app)
     /// <returns>A signed-in client.</returns>
     public async Task<ApiClient> ActivateAsync(string email, string password, bool withPhoto = true)
     {
-        var client = app.CreateApiClient();
+        var client = CreateClient();
         await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK, HttpStatusCode.NoContent);
         var code = await app.Mailbox.WaitForCodeAsync(email);
         await client.PostAsync<ActivationVerifiedResponseDto>("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));
@@ -207,6 +209,12 @@ public sealed class Accounts(OdcApplication app)
         var authenticator = _authenticators[email];
         return Totp.Compute(Totp.DecodeBase32(authenticator.Key)!, authenticator.LastStep).ToString("D6", CultureInfo.InvariantCulture);
     }
+
+    /// <summary>
+    /// Makes a browser.
+    /// </summary>
+    /// <returns>The browser, signed out.</returns>
+    private ApiClient CreateClient() => createClient is null ? app.CreateApiClient() : createClient();
 
     /// <summary>
     /// Activates the administrator (created without a password) through the e-mailed code.

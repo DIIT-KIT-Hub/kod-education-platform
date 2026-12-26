@@ -57,11 +57,39 @@ public sealed class ContainerSamplesTests
     {
         var sample = Lines(Read("deploy/nginx/odc.conf"));
 
-        Assert.Contains("    server 127.0.0.1:5000;", sample);
+        Assert.Equal(2, sample.Count(static line => line == "    server 127.0.0.1:5000;"));
+        Assert.Contains("upstream odc_auth {", sample);
         Assert.Contains("    server_name odc.example.gov.ua;", sample);
         Assert.Contains("    access_log /var/log/nginx/odc.access.log odc;", sample);
         Assert.Contains("    ssl_certificate /etc/ssl/odc/fullchain.pem;", sample);
         Assert.Contains("    ssl_certificate_key /etc/ssl/odc/privkey.pem;", sample);
+    }
+
+    [Fact]
+    public void The_proxys_sample_sends_the_photo_to_the_web_process_before_the_rest_of_the_profile_leaves_it()
+    {
+        var sample = Lines(Read("deploy/nginx/odc.conf"));
+        var photo = sample.IndexOf("    location ~* ^(/o/[^/]+)?/api/v1/profile/photo/?$ { proxy_pass http://odc; }");
+        var signIn = sample.IndexOf("    location ~* ^(/o/[^/]+)?/api/v1/(auth|profile|sign-in-providers)(/|$) { proxy_pass http://odc_auth; }");
+
+        // The first regular expression that matches wins.
+        Assert.True(photo >= 0, "The photo has no address of its own.");
+        Assert.True(signIn > photo, "The addresses of the authentication server stand after the photo's.");
+    }
+
+    [Theory]
+    [InlineData("deploy/container/proxy-start.sh", "odc")]
+    [InlineData("deploy/stack/nginx/proxy-start.sh", "auth")]
+    public void Both_proxies_name_the_authentication_servers_upstream(string script, string service)
+    {
+        // Two upstreams with a zone of the same name are no valid configuration, so each has a rule of its own.
+        var text = Read(script);
+
+        Assert.Contains("-e '/^upstream odc_auth {$/,/^}$/ s/", text, StringComparison.Ordinal);
+        Assert.Contains($"zone odc_auth_upstream 64k;\\n    resolver 127.0.0.11 valid=10s ipv6=off;\\n    server {service}:8080 resolve;/'", text, StringComparison.Ordinal);
+        Assert.True(
+            text.IndexOf("zone odc_auth_upstream", StringComparison.Ordinal) < text.IndexOf("zone odc_upstream", StringComparison.Ordinal),
+            "The general rule would take the line of odc_auth first.");
     }
 
     [Fact]

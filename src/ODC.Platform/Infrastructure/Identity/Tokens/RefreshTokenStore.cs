@@ -21,7 +21,7 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// <param name="dataProtection">Protects the family keys at rest.</param>
 /// <param name="lifetime">The sign-in lifetime.</param>
 /// <param name="jwt">The token options (reuse interval).</param>
-/// <param name="organizations">How many servers share the limits of the renewals.</param>
+/// <param name="organizations">How many servers renew sign-ins and share the limits.</param>
 /// <param name="standings">The sign-ins that stood a moment ago (reads).</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
@@ -54,7 +54,7 @@ public sealed partial class RefreshTokenStore(
     /// <summary>
     /// Bounds the renewals of one sign-in.
     /// </summary>
-    private readonly RenewalLimiter _renewals = new(timeProvider, organizations.Value.Servers);
+    private readonly RenewalLimiter _renewals = new(timeProvider, organizations.Value.Issuers());
 
     /// <summary>
     /// Starts a refresh token family for a completed sign-in, only while the account still has the security stamp the

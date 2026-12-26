@@ -95,7 +95,7 @@ internal sealed partial class BrokerService(
     /// <summary>
     /// Gets a value indicating whether this process sends pointers.
     /// </summary>
-    private bool Publishes => role.ServesRequests && outbox.Value.Delivery == OutboxDeliveryMode.Broker;
+    private bool Publishes => role.AnswersRequests && outbox.Value.Delivery == OutboxDeliveryMode.Broker;
 
     /// <summary>
     /// Gets the role as the names of the connection and of the queue say it.
@@ -104,6 +104,7 @@ internal sealed partial class BrokerService(
     {
         ProcessRole.Web => "web",
         ProcessRole.Worker => "worker",
+        ProcessRole.Auth => "auth",
         _ => "all",
     };
 

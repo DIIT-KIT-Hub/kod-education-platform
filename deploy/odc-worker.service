@@ -1,24 +1,20 @@
-# The worker of the cabinet: /etc/systemd/system/odc-worker.service, beside odc.service on the same machine (docs/DEPLOYMENT.md,
-# «Кілька процесів: сайт і фонова робота»). It does the background work — the queue of events, e-mail, webhooks, reminders, scheduled
-# backups — and answers nothing but its health. One process that does everything needs no such unit.
+# The worker of the cabinet: /etc/systemd/system/odc-worker.service, beside odc.service and odc-auth.service on the same
+# machine (docs/DEPLOYMENT.md, «Кілька процесів: сайт і фонова робота»). It does the background work — the queue of events,
+# e-mail, webhooks, reminders, scheduled backups — and answers nothing but its health. One process that does everything needs no such unit.
 # CI checks it with "systemd-analyze security --offline" (.github/workflows/ci.yml). systemd 250 or newer.
 #
 # What changes once a worker exists:
-#   1. odc.service becomes the web process. A drop-in of its own (systemctl edit odc):
-#        [Service]
-#        Environment=Hosting__Role=Web
-#        Environment=Outbox__Delivery=Broker      (only with a broker)
-#        LoadCredentialEncrypted=Realtime__Redis__ConnectionString:/etc/odc/credentials/Realtime__Redis__ConnectionString
-#        LoadCredentialEncrypted=Broker__Password:/etc/odc/credentials/Broker__Password      (only with a broker)
-#   2. What both processes and odc-command must be told alike stands in appsettings.Production.json, which all three read:
-#      Organizations:Servers=1 and Organizations:Processes=2 (Organizations__Processes as a variable of one unit would not reach
+#   1. odc.service becomes the web process by the drop-in deploy/odc.service.d/web.conf, and the authentication server a
+#      process of its own (odc-auth.service, whose head tells its steps): a web process signs no tokens.
+#   2. What every process and odc-command must be told alike stands in appsettings.Production.json, which all of them read:
+#      Organizations:Servers=1, AuthServers=1 and Processes=3 (Organizations__Processes as a variable of one unit would not reach
 #      the commands), Organizations:BackupRootShared=true, Realtime:Redis:ChannelPrefix and, with a broker, Broker:Host,
-#      Broker:CertificateAuthorityPath and Broker:UserName of the web process (odc_web). A role with equal numbers, or two
+#      Broker:CertificateAuthorityPath and Broker:UserName of the web process (odc_web). A role with other numbers, or several
 #      processes without Realtime:Redis:ConnectionString, are refused with exit 2.
 #   3. The worker's own secrets lie in /etc/odc/credentials-worker (root, 0700), made like the others (systemd-creds encrypt
 #      --name=Broker__Password …). They are not in /etc/odc/credentials, because odc-command gives a command every file there:
-#      it works for both processes as it is, with the accounts of the web process.
-# An update stops both: systemctl stop odc odc-worker, odc-command migrate, systemctl start odc odc-worker.
+#      it works for every process as it is, with the accounts of the web process.
+# An update stops all three: systemctl stop odc odc-auth odc-worker, odc-command migrate, systemctl start odc-auth odc odc-worker.
 [Unit]
 Description=ODC (Organizational Documents Cabinet), the worker
 Documentation=https://github.com/DIIT-KIT-Hub/kod-education-platform/blob/develop/docs/DEPLOYMENT.md
@@ -46,14 +42,14 @@ Environment=LD_LIBRARY_PATH=/opt/odc/current/iit
 # No debugger or profiler attaches to the process that holds the keys.
 Environment=DOTNET_EnableDiagnostics=0
 # The secrets (odc.service tells how they are made): a line per secret, and a file for every line, or the service does not
-# start. No key of the access tokens: the worker issues none, and the file of the web process is out of its sight below.
+# start. No key of the access tokens: the worker issues none, and the authentication server's file is out of its sight below.
 LoadCredentialEncrypted=ConnectionStrings__Database:/etc/odc/credentials/ConnectionStrings__Database
 LoadCredentialEncrypted=ConnectionStrings__Administration:/etc/odc/credentials/ConnectionStrings__Administration
 LoadCredentialEncrypted=DataProtection__CertificatePassword:/etc/odc/credentials/DataProtection__CertificatePassword
 # The worker sends the e-mail (and the messages of Telegram: add Notifications__Telegram__BotToken when there is a bot).
 LoadCredentialEncrypted=Email__Password:/etc/odc/credentials/Email__Password
 LoadCredentialEncrypted=Realtime__Redis__ConnectionString:/etc/odc/credentials-worker/Realtime__Redis__ConnectionString
-# The worker's own account of the broker (odc_worker reads the pointers, odc_web only writes them). Without a broker remove it.
+# The worker's own account of the broker (odc_worker reads the pointers, odc_web and odc_auth only write them). Without a broker remove it.
 LoadCredentialEncrypted=Broker__Password:/etc/odc/credentials-worker/Broker__Password
 
 # Exit 2: the start refused the settings, the runtime or the owner of a folder. Repeating it changes nothing: correct
@@ -70,8 +66,8 @@ StateDirectoryMode=0700
 LogsDirectory=odc
 LogsDirectoryMode=0700
 ReadWritePaths=/var/backups/odc
-# Authentication:Jwt:SigningKeyPath of the web process (name yours; "-": it may not exist).
-InaccessiblePaths=-/etc/odc/jwt-signing-key.pem
+# Authentication:Jwt:SigningKeyPath of the authentication server (name yours; "-": it may not exist).
+InaccessiblePaths=-/etc/odc/jwt-signing-key.pem -/etc/odc/auth-link
 UMask=0077
 ProtectSystem=strict
 ProtectHome=true

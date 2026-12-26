@@ -59,6 +59,7 @@ public sealed class TokenCookiesTests : IDisposable
         services.AddSingleton(DataProtectionProvider.Create(new DirectoryInfo(Path.Combine(_folder.Path, "data-protection"))));
         services.AddSingleton<LogThrottle>();
         services.AddSingleton<JwtSigningKey>();
+        services.AddSingleton(static p => new JwtVerificationKeys(p.GetRequiredService<JwtSigningKey>()));
         services.AddSingleton<JwtTokenService>();
         services.AddSingleton<TokenCookies>();
         _services = services.BuildServiceProvider();

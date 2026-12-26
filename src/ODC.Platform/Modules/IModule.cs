@@ -34,4 +34,15 @@ public interface IModule
     /// (<see cref="Endpoints.ApiEndpoints"/>).
     /// </param>
     void MapEndpoints(IEndpointRouteBuilder endpoints);
+
+    /// <summary>
+    /// Maps the addresses the authentication server answers (<c>Hosting:Role=Auth</c>): signing in and what a person's own
+    /// account and its tokens are changed by. A process that does everything maps these and those of
+    /// <see cref="MapEndpoints"/>, so an address stands in one of the two only. The proxy sends the same addresses to the
+    /// authentication server (<c>deploy/nginx/odc.conf</c>, <c>EndpointPlacementTests</c>).
+    /// </summary>
+    /// <param name="endpoints">The secure root of the site, as for <see cref="MapEndpoints"/>.</param>
+    void MapAuthEndpoints(IEndpointRouteBuilder endpoints)
+    {
+    }
 }

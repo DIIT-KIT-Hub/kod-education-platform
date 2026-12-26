@@ -12,9 +12,14 @@ public enum WorkPlace
     Worker,
 
     /// <summary>
-    /// In the process that answers the requests: the service keeps something those need in its memory.
+    /// In the process that serves the cabinet's API: the service keeps something its requests need in its memory.
     /// </summary>
     Web,
+
+    /// <summary>
+    /// In the process that issues the tokens: the service watches what only the sign-in uses.
+    /// </summary>
+    Auth,
 
     /// <summary>
     /// In each process: the service finishes what this very process remembers.

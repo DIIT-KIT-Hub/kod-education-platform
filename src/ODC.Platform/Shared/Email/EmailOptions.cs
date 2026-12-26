@@ -41,6 +41,14 @@ public sealed class EmailOptions
     public EmailSecurity Security { get; set; } = EmailSecurity.StartTls;
 
     /// <summary>
+    /// Gets or sets the file (PEM) of the authority that issued the mail server's certificate, for a server of the
+    /// organization whose certificate no public authority issued. With it only a certificate of that authority is
+    /// accepted, whatever the system's store holds, and no revocation is asked for (such an authority publishes none);
+    /// without it the system's authorities decide and the revocation is checked.
+    /// </summary>
+    public string? CertificateAuthorityPath { get; set; }
+
+    /// <summary>
     /// Gets or sets the SMTP account; empty when the server needs no sign-in.
     /// </summary>
     public string? UserName { get; set; }

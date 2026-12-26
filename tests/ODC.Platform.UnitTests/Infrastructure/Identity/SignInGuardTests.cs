@@ -225,6 +225,7 @@ public sealed class SignInGuardTests : IClassFixture<PostgresDatabase>, IAsyncDi
         services.AddSingleton<IHostEnvironment>(folder.Environment);
         services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
         services.AddSingleton<JwtSigningKey>();
+        services.AddSingleton(static p => new JwtVerificationKeys(p.GetRequiredService<JwtSigningKey>()));
         services.AddSingleton<JwtTokenService>();
         services.AddSingleton<LogThrottle>();
         services.AddSingleton<TokenCookies>();

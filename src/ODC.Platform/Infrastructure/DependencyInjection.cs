@@ -9,6 +9,7 @@ using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Authentication;
+using ODC.Platform.Infrastructure.Identity.BackChannel;
 using ODC.Platform.Infrastructure.Identity.DeviceBinding;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Passwords;
@@ -193,6 +194,7 @@ public static class DependencyInjection
             services.AddScoped<IDomainEventSource>(static provider => new OrganizationEvents(provider));
 
             services.AddIdentityServices();
+            services.AddAuthServerSettings(configuration);
             services.AddKeyProtection(configuration, environment);
 
             services.Configure<PasswordSecurityOptions>(configuration.GetSection(PasswordSecurityOptions.SectionName));
@@ -258,7 +260,8 @@ public static class DependencyInjection
 
         /// <summary>
         /// Adds ASP.NET Core Identity (user and role stores, sign-in manager, token providers) and the token services: the
-        /// ES256 signing key, the JWT access token service and the store of rotating refresh token families.
+        /// signing key or, beside an authentication server, the keys its tokens are checked with, the JWT access token service
+        /// and the store of rotating refresh token families.
         /// </summary>
         private void AddIdentityServices()
         {
@@ -317,19 +320,32 @@ public static class DependencyInjection
             services.AddScoped<AccountLockout>();
             services.AddScoped<AccountSaves>();
 
-            // Only a process that answers requests holds the key of the tokens: another one neither reads nor makes it, and
-            // whatever asked for it there would be a mistake. The factory keeps the classes of the sign-in resolvable.
-            if (services.FindProcessRole().ServesRequests)
+            // Only a process that issues tokens holds the key that signs them: another one neither reads nor makes it. A web
+            // process beside an authentication server checks them with the public halves, read when the first token comes.
+            var role = services.FindProcessRole();
+            if (role.IssuesTokens)
             {
                 services.AddSingleton<JwtSigningKey>();
+                services.AddSingleton(static provider => new JwtVerificationKeys(provider.GetRequiredService<JwtSigningKey>()));
             }
             else
             {
-                services.AddSingleton<JwtSigningKey>(static _ => throw new InvalidOperationException("This process answers no requests (Hosting:Role=Worker): it holds no signing key of the tokens."));
+                services.AddSingleton(static provider => new JwtVerificationKeys(provider.GetRequiredService<IOptions<JwtOptions>>(), provider.GetRequiredService<IHostEnvironment>()));
+            }
+
+            // Who rotates the refresh tokens: a web process asks the authentication server.
+            if (role.Role == ProcessRole.Web)
+            {
+                services.AddAuthServerClient();
+                services.AddScoped<ISignInRenewals, RemoteSignInRenewals>();
+            }
+            else
+            {
+                services.AddScoped<ISignInRenewals, LocalSignInRenewals>();
             }
 
             services.AddSingleton<JwtTokenService>();
-            services.AddBackgroundWork<JwtKeyMonitor>(WorkPlace.Web);
+            services.AddBackgroundWork<JwtKeyMonitor>(WorkPlace.Auth);
             services.AddSingleton<SignInStandings>();
             services.AddSingleton<RefreshTokenStore>();
             services.AddSingleton<TokenCookies>();

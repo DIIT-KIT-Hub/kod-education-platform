@@ -84,12 +84,10 @@ public sealed partial class JwtSigningKey : IDisposable
         SecurityKey = VerificationKeys[0];
         if (_hardware is not null)
         {
-            // The token library keeps what signs and checks by the key's thumbprint, which both halves share: with a factory
-            // of its own the hardware never gets a token to check, nor the public half one to sign.
+            // Each half has a factory of its own (JwtKeyFile.AsSecurityKey), so the hardware never gets a token to check,
+            // nor the public half one to sign.
             var signing = JwtKeyFile.AsSecurityKey(_hardware);
             signing.KeyId = SecurityKey.KeyId;
-            signing.CryptoProviderFactory = new CryptoProviderFactory();
-            SecurityKey.CryptoProviderFactory = new CryptoProviderFactory();
             SecurityKey = signing;
             var algorithm = AlgorithmOf(signing);
             LogHardwareKey(logger, settings.HardwareKey.Provider, algorithm, signing.KeyId);
@@ -167,6 +165,12 @@ public sealed partial class JwtSigningKey : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        JwtKeyFile.Forget(SecurityKey);
+        foreach (var key in VerificationKeys)
+        {
+            JwtKeyFile.Forget(key);
+        }
+
         _hardware?.Dispose();
         foreach (var key in _keys)
         {

@@ -83,6 +83,33 @@ public sealed class SettingsValidationTests
     }
 
     [Theory]
+    [InlineData(EmailSecurity.StartTls, true, true)]
+    [InlineData(EmailSecurity.SslOnConnect, true, true)]
+    [InlineData(EmailSecurity.None, true, false)]
+    [InlineData(EmailSecurity.StartTls, false, false)]
+    public void An_authority_of_the_mail_server_needs_tls_and_its_file(EmailSecurity security, bool exists, bool valid)
+    {
+        var folder = Directory.CreateTempSubdirectory("odc-mail-");
+        try
+        {
+            var path = Path.Combine(folder.FullName, "ca.crt");
+            if (exists)
+            {
+                File.WriteAllText(path, "authority");
+            }
+
+            var options = new EmailOptions { SiteUrl = "https://odc.example.gov.ua", Host = "localhost", Security = security, CertificateAuthorityPath = path };
+
+            Assert.Equal(valid, new SettingsValidation.EmailSettings(Host("Production")).Validate(null, options).Succeeded);
+            Assert.Equal(valid, new SettingsValidation.EmailSettings(Host("Development")).Validate(null, options).Succeeded);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
     [InlineData("Production", "Host=db.example.gov.ua;Database=odc;Username=odc", false)]
     [InlineData("Production", "Host=db.example.gov.ua;Database=odc;Username=odc;SSL Mode=Require", false)]
     [InlineData("Production", "Host=db.example.gov.ua;Database=odc;Username=odc;SSL Mode=VerifyCA", false)]
@@ -679,19 +706,25 @@ public sealed class SettingsValidationTests
     }
 
     [Theory]
-    [InlineData(ProcessRole.All, 1, null, true)]
-    [InlineData(ProcessRole.All, 3, null, true)]
-    [InlineData(ProcessRole.All, 1, 2, true)]
-    [InlineData(ProcessRole.All, 3, 2, false)]
-    [InlineData(ProcessRole.Web, 1, null, false)]
-    [InlineData(ProcessRole.Worker, 2, 2, false)]
-    [InlineData(ProcessRole.Web, 1, 2, true)]
-    [InlineData(ProcessRole.Worker, 2, 3, true)]
-    public void The_processes_of_a_cabinet_are_its_servers_and_its_workers(ProcessRole role, int servers, int? processes, bool valid)
+    [InlineData(ProcessRole.All, 1, null, null, true)]
+    [InlineData(ProcessRole.All, 3, null, null, true)]
+    [InlineData(ProcessRole.All, 1, null, 2, true)]
+    [InlineData(ProcessRole.All, 3, null, 2, false)]
+    [InlineData(ProcessRole.Web, 1, 1, null, false)]
+    [InlineData(ProcessRole.Web, 1, 1, 2, false)]
+    [InlineData(ProcessRole.Web, 1, 1, 3, true)]
+    [InlineData(ProcessRole.Web, 2, 2, 3, false)]
+    [InlineData(ProcessRole.Auth, 1, 1, 2, false)]
+    [InlineData(ProcessRole.Auth, 2, 1, 4, true)]
+    [InlineData(ProcessRole.Worker, 1, 1, 2, false)]
+    [InlineData(ProcessRole.Worker, 1, 1, 3, true)]
+    [InlineData(ProcessRole.Worker, 2, null, 2, false)]
+    [InlineData(ProcessRole.Worker, 2, null, 3, true)]
+    public void The_processes_of_a_cabinet_are_its_servers_its_authentication_servers_and_its_workers(ProcessRole role, int servers, int? authServers, int? processes, bool valid)
     {
         var validator = new SettingsValidation.OrganizationSettings(new ConfigurationBuilder().Build(), new CurrentProcessRole(role));
 
-        var result = validator.Validate(null, new OrganizationOptions { Servers = servers, Processes = processes });
+        var result = validator.Validate(null, new OrganizationOptions { Servers = servers, AuthServers = authServers, Processes = processes });
 
         Assert.Equal(valid, result.Succeeded);
         if (!valid)
@@ -701,14 +734,79 @@ public sealed class SettingsValidationTests
     }
 
     [Theory]
-    [InlineData(ProcessRole.Worker, true)]
-    [InlineData(ProcessRole.Web, false)]
-    [InlineData(ProcessRole.All, false)]
-    public void Only_a_process_that_answers_requests_needs_the_signing_key(ProcessRole role, bool valid)
+    [InlineData(ProcessRole.Web)]
+    [InlineData(ProcessRole.Auth)]
+    public void A_cabinet_split_without_an_authentication_server_does_not_start(ProcessRole role)
     {
-        var validator = new SettingsValidation.JwtSettings(Host("Production"), Options.Create(new OrganizationOptions { Servers = 2 }), new CurrentProcessRole(role));
+        var validator = new SettingsValidation.OrganizationSettings(new ConfigurationBuilder().Build(), new CurrentProcessRole(role));
+
+        var result = validator.Validate(null, new OrganizationOptions { Servers = 1, Processes = 3 });
+
+        Assert.Contains("Organizations:AuthServers", result.FailureMessage, StringComparison.Ordinal);
+        Assert.Contains("Hosting:Role=Auth", result.FailureMessage, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void A_process_that_does_everything_has_no_authentication_server_but_an_operators_command_runs_beside_one(bool isCommand, bool valid)
+    {
+        var validator = new SettingsValidation.OrganizationSettings(new ConfigurationBuilder().Build(), new CurrentProcessRole(ProcessRole.All), new StartPurpose(isCommand));
+
+        Assert.Equal(valid, validator.Validate(null, new OrganizationOptions { Servers = 2, AuthServers = 1, Processes = 4 }).Succeeded);
+
+        // Numbers that contradict each other are refused for a command too: it opens as many connections as they allow.
+        Assert.False(validator.Validate(null, new OrganizationOptions { Servers = 2, AuthServers = 1, Processes = 2 }).Succeeded);
+    }
+
+    [Theory]
+    [InlineData(ProcessRole.Worker, 1, true)]
+    [InlineData(ProcessRole.Web, 1, false)]
+    [InlineData(ProcessRole.Auth, 1, false)]
+    [InlineData(ProcessRole.All, 1, true)]
+    [InlineData(ProcessRole.All, 2, false)]
+    public void Without_a_configured_key_only_a_worker_and_a_single_server_that_does_everything_start(ProcessRole role, int servers, bool valid)
+    {
+        var validator = new SettingsValidation.JwtSettings(Host("Production"), Options.Create(new OrganizationOptions { Servers = servers }), new CurrentProcessRole(role));
 
         Assert.Equal(valid, validator.Validate(null, new JwtOptions()).Succeeded);
+    }
+
+    [Fact]
+    public void An_operators_command_needs_no_common_key_but_a_broken_one_still_stops_it()
+    {
+        // The stack's "migrate" container exited with 2 as soon as the cabinet had two servers: it has no key and needs none.
+        using var folder = new TemporaryFolder();
+        var broken = Path.Combine(folder.Path, "jwt.pem");
+        File.WriteAllText(broken, "no key");
+        var validator = new SettingsValidation.JwtSettings(Host("Production"), Options.Create(new OrganizationOptions { Servers = 2 }), new CurrentProcessRole(ProcessRole.All), new StartPurpose(IsCommand: true));
+
+        Assert.True(validator.Validate(null, new JwtOptions()).Succeeded);
+        Assert.False(validator.Validate(null, new JwtOptions { SigningKeyPath = broken }).Succeeded);
+    }
+
+    [Fact]
+    public void A_web_process_has_the_public_half_of_the_key_and_never_the_private_one()
+    {
+        using var folder = new TemporaryFolder();
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var publicHalf = Path.Combine(folder.Path, "jwt.pub.pem");
+        var privateKey = Path.Combine(folder.Path, "jwt.pem");
+        File.WriteAllText(publicHalf, key.ExportSubjectPublicKeyInfoPem());
+        File.WriteAllText(privateKey, key.ExportPkcs8PrivateKeyPem());
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(publicHalf, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            File.SetUnixFileMode(privateKey, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        var validator = new SettingsValidation.JwtSettings(Host("Production"), Options.Create(new OrganizationOptions { AuthServers = 1, Processes = 3 }), new CurrentProcessRole(ProcessRole.Web));
+
+        Assert.True(validator.Validate(null, new JwtOptions { VerificationKeyPaths = [publicHalf] }).Succeeded);
+        Assert.Contains("SigningKeyPath", validator.Validate(null, new JwtOptions { SigningKeyPath = privateKey, VerificationKeyPaths = [publicHalf] }).FailureMessage, StringComparison.Ordinal);
+        Assert.Contains("VerificationKeyPaths", validator.Validate(null, new JwtOptions { VerificationKeyPaths = [" "] }).FailureMessage, StringComparison.Ordinal);
+        Assert.False(validator.Validate(null, new JwtOptions { VerificationKeyPaths = [privateKey] }).Succeeded);
+        Assert.False(validator.Validate(null, new JwtOptions { VerificationKeyPaths = [Path.Combine(folder.Path, "missing.pem")] }).Succeeded);
     }
 
     [Fact]

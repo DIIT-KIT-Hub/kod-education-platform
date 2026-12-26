@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Modules;
 using ODC.Platform.Security;
 
 namespace ODC.Platform.UnitTests.Security;
@@ -58,6 +59,26 @@ public sealed class RateLimitShareTests
         Assert.Equal(4, Passed(window));
         Assert.Equal(2, Passed(chain));
         Assert.Equal(5, Passed(atOnce));
+    }
+
+    [Theory]
+    [InlineData(ProcessRole.Web, 4)]
+    [InlineData(ProcessRole.Auth, 6)]
+    public async Task A_process_shares_a_limit_with_those_that_answer_the_same_addresses(ProcessRole role, int expected)
+    {
+        await using var services = new ServiceCollection()
+            .AddProcessRole(role)
+            .AddSingleton(Options.Create(new OrganizationOptions { Servers = 3, AuthServers = 2 }))
+            .BuildServiceProvider();
+
+        Assert.Equal(expected, RateLimitShare.Of(new DefaultHttpContext { RequestServices = services }, 12));
+    }
+
+    [Fact]
+    public void Without_authentication_servers_every_server_signs_people_in()
+    {
+        Assert.Equal(3, new OrganizationOptions { Servers = 3 }.Issuers());
+        Assert.Equal(1, new OrganizationOptions { Servers = 3, AuthServers = 1 }.Issuers());
     }
 
     /// <summary>

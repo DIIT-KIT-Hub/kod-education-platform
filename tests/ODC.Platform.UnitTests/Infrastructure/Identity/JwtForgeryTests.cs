@@ -444,7 +444,7 @@ public sealed class JwtForgeryTests : IDisposable
     /// </summary>
     /// <param name="key">The signing key.</param>
     /// <returns>The service.</returns>
-    private JwtTokenService NewService(JwtSigningKey key) => new(key, Options.Create(new JwtOptions()), Options.Create(new IdentityOptions()), _clock);
+    private JwtTokenService NewService(JwtSigningKey key) => new(new JwtVerificationKeys(key), Options.Create(new JwtOptions()), Options.Create(new IdentityOptions()), _clock, key);
 
     /// <summary>
     /// Loads a signing key from a PEM text.

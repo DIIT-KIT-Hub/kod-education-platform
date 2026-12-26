@@ -78,7 +78,8 @@ public sealed partial class SignInCookies(
     /// <summary>
     /// Has the response carry only the refresh token of a renewed sign-in whose access token could not be signed
     /// (<see cref="SigningKeyUnavailableException"/>): the rotation is saved already, and a browser left with the token
-    /// before it would present that one again after the reuse interval and lose its sign-in as a copied one.
+    /// before it would present that one again after the reuse interval and lose its sign-in as a copied one. The same holds
+    /// for a token this process cannot check, or a check that fails after the rotation.
     /// </summary>
     /// <param name="context">The request.</param>
     /// <param name="family">The renewed sign-in with its new refresh token.</param>
@@ -89,6 +90,23 @@ public sealed partial class SignInCookies(
         if (family.Token is not null && !context.Response.HasStarted)
         {
             Decide(context, new PendingCookies(family, null, Begins: false));
+        }
+    }
+
+    /// <summary>
+    /// Removes only the access cookie: the token no longer tells how the person is, and this process issues no other. The
+    /// sign-in stands, so the next request — or, of a sign-in bound to its device, the browser itself with its proof — brings a
+    /// new one. A refresh token this request rotated still reaches the browser.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    public void DropAccess(HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        // Cookies this request already decided to remove stay removed, both of them.
+        if (!context.Response.HasStarted && _pending is not { Family: null })
+        {
+            Decide(context, new PendingCookies(_pending?.Family, null, Begins: false, DropsAccess: true));
         }
     }
 
@@ -150,10 +168,19 @@ public sealed partial class SignInCookies(
     private async Task WriteAsync(HttpResponse response)
     {
         response.Headers.CacheControl = "no-store";
-        if (_pending is not { Family: { } family })
+        if (_pending is { DropsAccess: true })
         {
             response.Cookies.Delete(JwtDefaults.AccessTokenCookie, CreateOptions());
-            response.Cookies.Delete(JwtDefaults.RefreshTokenCookie, CreateOptions());
+        }
+
+        if (_pending is not { Family: { } family })
+        {
+            if (_pending is not { DropsAccess: true })
+            {
+                response.Cookies.Delete(JwtDefaults.AccessTokenCookie, CreateOptions());
+                response.Cookies.Delete(JwtDefaults.RefreshTokenCookie, CreateOptions());
+            }
+
             return;
         }
 

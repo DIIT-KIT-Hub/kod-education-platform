@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ODC.Processing.Core.Protocol;
+using ODC.Processing.Core.Security;
 using ODC.Processing.Logging;
 using Serilog.Context;
 

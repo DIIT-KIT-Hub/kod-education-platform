@@ -18,7 +18,7 @@ through their public `IModule` and the platform's public types.
 | --- | --- |
 | **this project** `Program.cs` | the start: logging, `ModuleCatalog.Use(ApplicationModules.All)`, `AddProcessRole` (first: the registrations ask it) → `AddApplication` → `AddInfrastructure` → `AddHostServices` (`AddWebServices` or, for a worker, `AddWorkerServices`), the settings check, the operator commands |
 | `Composition/ApplicationModules.cs` | the seven modules in the order of their dependencies (services and seeds go in this order) |
-| `Hosting/` | `WebServiceCollectionExtensions` (JSON, OpenAPI, the general rate limits — a module adds its own policies and its own health checks, tagged `HealthCheckTags.Ready` —, auth, SignalR), `WorkerServiceCollectionExtensions` (`AddHostServices`, and the few services of a worker), `WebApplicationExtensions` (`UseHostPipeline`: `UseWebPipeline`, the pipeline order and mapping — `MapModules(…)` —, or `UseWorkerPipeline`, the two health addresses alone), `StartReport` (the role and the number of processes in the log), `BrokerSettings` and `OutboxSettings` (the checks of `Broker:*` and `Outbox:Delivery`), `ApiExceptionHandler`, `DatabaseHealthCheck`, `ReadinessReport` (`/health/ready`, kept 5 s), `RuntimeVersion` (outside Development the start and the operator commands exit 2 on a runtime older than 11.0.1; `Runtime:MinimumVersion` only raises it), `SettingsValidation`, `ServiceCredentials` (systemd's secrets), `DataFolders` (the folders' account), `StorageHealthCheck`, `JwtKeyHealthCheck` (a signing key in hardware), `AntivirusHealthCheck` (degraded while clamd does not answer), `BackupHealthCheck` (the newest scheduled backup failed or is old), `ObjectStorageSettings` (the check of `Storage:S3`), `OperatorCommands` (a part per command, `EmailDomain` and `Storage` among them) |
+| `Hosting/` | `WebServiceCollectionExtensions` (JSON, OpenAPI, the general rate limits — a module adds its own policies and its own health checks, tagged `HealthCheckTags.Ready` —, auth, SignalR), `WorkerServiceCollectionExtensions` (`AddHostServices`, and the few services of a worker), `WebApplicationExtensions` (`UseHostPipeline`: `UseWebPipeline`, the pipeline order and mapping — `MapModules(…)` —, `UseAuthPipeline`, the authentication server's — both take the middleware from the one `UseRequestSecurity`, never a second copy of the order —, or `UseWorkerPipeline`, the two health addresses alone), `StartReport` (the role and the number of processes in the log), `BrokerSettings` and `OutboxSettings` (the checks of `Broker:*` and `Outbox:Delivery`), `ApiExceptionHandler`, `DatabaseHealthCheck`, `ReadinessReport` (`/health/ready`, kept 5 s), `RuntimeVersion` (outside Development the start and the operator commands exit 2 on a runtime older than 11.0.1; `Runtime:MinimumVersion` only raises it), `SettingsValidation`, `StartPurpose` (a start or an operator's command, which needs no common signing key), `ServiceCredentials` (systemd's secrets), `DataFolders` (the folders' account), `StorageHealthCheck`, `JwtKeyHealthCheck` (a signing key in hardware), `AntivirusHealthCheck` (degraded while clamd does not answer), `BackupHealthCheck` (the newest scheduled backup failed or is old), `ObjectStorageSettings` (the check of `Storage:S3`), `OperatorCommands` (a part per command, `EmailDomain` and `Storage` among them) |
 | `Limits/` | the rate limits of the host: `AddressRateLimitMiddleware` (by the address, before the sign-in), `GeneralRateLimits` (by the person; the activation's limit too, whose policy only marks the endpoint), `TooManyRequests` (the answer), `UntrustedProxyMiddleware` (the warning of an unconfigured proxy) |
 | `Reports/` | `CspReports`: `POST /csp-reports` |
 | `Realtime/` | `LiveHub` at `/api/v1/live` (untyped: the modules' senders name the client's methods; typing asks `Communication.Contracts.GetChatMemberIds`), `LiveMessages` (the platform's `ILiveMessages`: sent in the background, a failure only logged), `SubjectUserIdProvider`, `HubOriginMiddleware` (own-origin connections only), `LiveConnections` with `LiveConnectionLimitMiddleware` and `TypingSignals` (a person's connections and typing signals), the platform's `ILiveSignIns` (`LiveConnections`: the connections of an ended sign-in close) with `LiveSignInCheckService` (those ended on another server, every 30 s); the messages between several servers over Redis (`BackplaneExtensions`, `RedisBackplane`, `RealtimeOptions`, `RealtimeSettings`, `BackplaneHealthCheck`, `LiveBackplaneMiddleware` (503 `realtime_unavailable` for a negotiation while it is not connected); off without `Realtime:Redis:ConnectionString`, which a cabinet of several processes needs to start); the senders are the modules' (`LiveChatEvents`, `LiveNotificationEvents`; the news discussion has no live updates) |
@@ -206,10 +206,15 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
 
 ## Roles, background work and health checks
 
-- `Hosting:Role` (`All`, `Web`, `Worker`; root `CLAUDE.md`, "Processes and services") is read once, by
+- `Hosting:Role` (`All`, `Web`, `Auth`, `Worker`; root `CLAUDE.md`, "Processes and services") is read once, by
   `ProcessRoles.Read` in `Program`. A registration that depends on it asks `services.FindProcessRole()`
-  (`ServesRequests`, `RunsBackgroundWork`), running code injects `IProcessRole`; only the log
+  (`ServesRequests`: the cabinet; `IssuesTokens`: the sign-in; `AnswersRequests`: either; `RunsBackgroundWork`), running code injects `IProcessRole`; only the log
   reads the setting itself (`ServiceNames`).
+- **An authentication server** (`Auth`) has the services of a web process (`AddWebServices`) and maps only what the modules
+  give in `IModule.MapAuthEndpoints` (`/api/v1/auth`, `/api/v1/profile` but the photo, `/api/v1/sign-in-providers`), the
+  health and a 404. **A web process** maps `MapEndpoints`, holds only public keys, and answers those addresses 404 with a
+  throttled warning (`AuthServerAddresses`: the proxy is wrong). A new address of the sign-in outside the expressions of
+  `deploy/nginx/odc.conf` fails `EndpointPlacementTests`.
 - **A worker** (`AddWorkerServices`) has the handlers of every module and nothing that answers a request: no API, no
   sign-in schemes, no antiforgery, no rate limits, a request body of 0 bytes. It registers SignalR for the backplane
   alone — the type `LiveHub`, mapped nowhere, names the channels, with the web process's JSON (`ConfigureJson`) —, so
@@ -220,16 +225,18 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
   every process knows the same table of places — with `AddBackgroundWork<T>(WorkPlace.…)`. The place is `Worker` unless
   it keeps something of this very process: the rule is in the root `CLAUDE.md`, the exceptions in `BackgroundWorkTests`.
 - The settings of several processes are checked with the others: `SettingsValidation.OrganizationSettings` (`Servers`,
-  `Processes`, the role), `RealtimeSettings` (Redis with more than one process), `BrokerSettings` (a host name alone, an
+  `AuthServers`, `Processes`, the role), `JwtSettings` (the private key for who issues, public ones alone for a web process), `RealtimeSettings` (Redis with more than one process), `BrokerSettings` (a host name alone, an
   account, TLS to another machine, a readable authority), `OutboxSettings` (`Broker` needs `Broker:Host`), the
   platform's `ProcessingSettings` (https without a path, three readable files).
 - **Health checks** are registered where what they watch is used, tagged `HealthCheckTags.Ready`:
 
   | Where | Checks |
   | --- | --- |
-  | every process | `databases`, `storage`, `backups`, `log`; with their settings `live-backplane` (`BackplaneHealthCheck`), `broker` (`BrokerHealthCheck`: not connected, or a pointer refused within the last minute), `processing` (`ProcessingHealthCheck`) |
-  | where requests are answered | `antivirus` (`AntivirusHealthCheck`), `jwt-key`, `signing` |
-  | where the background work runs | `documents-integrity`, `documents-evidence` |
+  | every process | `databases`, `backups`, `log`; with their settings `live-backplane` (`BackplaneHealthCheck`), `broker` (`BrokerHealthCheck`: not connected, or a pointer refused within the last minute), `processing` (`ProcessingHealthCheck`) |
+  | where the cabinet is served | `storage`, `antivirus` (`AntivirusHealthCheck`), `signing` |
+  | where the tokens are issued | `jwt-key` |
+  | a web process beside an authentication server | `auth-server` (`AuthServerHealthCheck`) |
+  | where the background work runs | `storage`, `documents-integrity`, `documents-evidence` |
 
   They degrade the readiness while the cabinet goes on working; only a master database that does not answer makes it
   Unhealthy (503). A check that cannot ask answers Degraded, it does not throw: an exception is logged as an error at

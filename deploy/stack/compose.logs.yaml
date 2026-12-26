@@ -1,8 +1,8 @@
 # The other containers' consoles for OpenSearch, beside compose.yaml and with the profile "logs". Without this file they stay
 # in Docker's own files (docker compose logs), and the stack needs no Fluent Bit to start.
 #
-# Never here: db (statements with data), web, worker and processing (Fluent Bit reads their files), and the error log of
-# nginx, which writes whole request lines: it goes to a volume of its own.
+# Never here: db (statements with data), auth, web, worker and processing (Fluent Bit reads their files), and the error log
+# of nginx, which writes whole request lines: it goes to a volume of its own.
 #
 # The Docker daemon connects, not the container, so the port of Fluent Bit is published — for this machine alone. Any
 # program of this machine may write a line into odc-logs-infra-*; the cabinet's own logs do not come this way.
