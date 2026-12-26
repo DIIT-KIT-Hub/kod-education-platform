@@ -11,10 +11,9 @@ using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Modules;
+using ODC.Platform.Shared.Identity;
 using ODC.Platform.UnitTests.Infrastructure.Outbox;
-using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Results;
-using ODC.SharedKernel.Security;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Broker;
 

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -135,14 +136,21 @@ public sealed class ProcessingConnectionTests : IDisposable
         var (certificate, key) = ProcessingFixture.Issue(folder, authority, name, usage);
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
+
+        // Through the handshake's callback: Kestrel itself refuses to start with a certificate that is not for servers,
+        // and one of these servers presents exactly such a one.
+        var server = PemCertificates.LoadWithKey(certificate, key);
         builder.WebHost.UseKestrelHttpsConfiguration().ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, 0, listen =>
         {
             listen.Protocols = HttpProtocols.Http2;
-            listen.UseHttps(new HttpsConnectionAdapterOptions
+            listen.UseHttps(new TlsHandshakeCallbackOptions
             {
-                ServerCertificate = PemCertificates.LoadWithKey(certificate, key),
-                ClientCertificateMode = ClientCertificateMode.RequireCertificate,
-                ClientCertificateValidation = static (client, _, _) => PemCertificates.CommonNameOf(client) == "odc-web",
+                OnConnection = _ => ValueTask.FromResult(new SslServerAuthenticationOptions
+                {
+                    ServerCertificate = server,
+                    ClientCertificateRequired = true,
+                    RemoteCertificateValidationCallback = static (_, client, _, _) => client is X509Certificate2 presented && PemCertificates.CommonNameOf(presented) == "odc-web",
+                }),
             });
         }));
         var app = builder.Build();

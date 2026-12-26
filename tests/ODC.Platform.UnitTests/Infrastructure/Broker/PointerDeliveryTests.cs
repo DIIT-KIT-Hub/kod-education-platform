@@ -4,8 +4,8 @@ using ODC.Platform.Infrastructure.Broker;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Modules;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.UnitTests.Infrastructure.Outbox;
-using ODC.SharedKernel.Events;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Broker;
 

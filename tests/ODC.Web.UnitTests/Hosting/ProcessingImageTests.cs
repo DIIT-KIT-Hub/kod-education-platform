@@ -31,8 +31,11 @@ public sealed class ProcessingImageTests
     /// <param name="path">The file, from the root of the repository.</param>
     /// <returns>Their names with their digests.</returns>
     private static List<string> Bases(string path)
-        => [.. File.ReadLines(Path.Combine(ServerAssemblies.RepositoryRoot(), path))
-            .Where(static line => line.StartsWith("FROM ", StringComparison.Ordinal))
-            .SelectMany(static line => line.Split(' '))
-            .Where(static word => word.StartsWith("mcr.microsoft.com/", StringComparison.Ordinal))];
+        =>
+        [
+            .. File.ReadLines(Path.Combine(ServerAssemblies.RepositoryRoot(), path))
+                .Where(static line => line.StartsWith("FROM ", StringComparison.Ordinal))
+                .SelectMany(static line => line.Split(' '))
+                .Where(static word => word.StartsWith("mcr.microsoft.com/", StringComparison.Ordinal)),
+        ];
 }

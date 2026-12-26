@@ -91,12 +91,15 @@ public sealed class BackgroundWorkTests
     /// <param name="pipeline">The host.</param>
     /// <returns>The names in order; one registered twice stands twice.</returns>
     private static List<string> Running(RealPipeline pipeline)
-        => [.. pipeline.Registrations
-            .Where(static d => d.ServiceType == typeof(IHostedService))
-            .Select(ImplementationOf)
-            .Where(static t => ServerAssemblies.All.Contains(t.Assembly))
-            .Select(static t => t.Name)
-            .Order(StringComparer.Ordinal)];
+        =>
+        [
+            .. pipeline.Registrations
+                .Where(static d => d.ServiceType == typeof(IHostedService))
+                .Select(ImplementationOf)
+                .Where(static t => ServerAssemblies.All.Contains(t.Assembly))
+                .Select(static t => t.Name)
+                .Order(StringComparer.Ordinal),
+        ];
 
     /// <summary>
     /// Finds the class behind a registration; of a factory the type it is declared to return.

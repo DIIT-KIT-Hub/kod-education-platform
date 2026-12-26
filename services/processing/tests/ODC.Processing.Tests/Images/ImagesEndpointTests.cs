@@ -86,16 +86,17 @@ public sealed class ImagesEndpointTests
         await using var service = await RunningService.StartAsync(static _ => ["--Images:Concurrent=1", "--Images:Waiting=0"]);
         using var client = service.Allowed();
         using var gone = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        using var held = new HttpRequestMessage(HttpMethod.Post, ProcessingRoutes.Images)
-        {
-            Content = new Endless(1000),
-            Version = HttpVersion.Version20,
-            VersionPolicy = HttpVersionPolicy.RequestVersionExact,
-        };
-        held.Headers.Add(ProcessingHeaders.ImageKind, "chat");
-        var first = client.SendAsync(held, gone.Token);
 
-        // Until the held upload has the only turn, others may still take it.
+        // The connection is open before the held upload goes, and the upload is sent again while another had the only turn
+        // as it came: refused itself, it would hold nothing.
+        (await RunningService.SendImageAsync(client, new ByteArrayContent(RunningService.Fixture("plain.png")), "chat")).Dispose();
+        var first = HoldAsync(client, gone.Token);
+        while (await Task.WhenAny(first, Task.Delay(TimeSpan.FromMilliseconds(500), Token)) == first)
+        {
+            (await first).Dispose();
+            first = HoldAsync(client, gone.Token);
+        }
+
         var refused = await UntilBusyAsync(client);
         using var photo = await RunningService.SendImageAsync(client, new ByteArrayContent(RunningService.Fixture("plain.png")), "avatar");
 
@@ -105,6 +106,24 @@ public sealed class ImagesEndpointTests
         refused.Dispose();
         await gone.CancelAsync();
         await Assert.ThrowsAnyAsync<Exception>(() => first);
+    }
+
+    /// <summary>
+    /// Sends an upload that says it has a thousand bytes and never sends them.
+    /// </summary>
+    /// <param name="client">The client.</param>
+    /// <param name="cancellationToken">Ends the upload.</param>
+    /// <returns>The answer, which comes only when the upload was refused.</returns>
+    private static async Task<HttpResponseMessage> HoldAsync(HttpClient client, CancellationToken cancellationToken)
+    {
+        using var held = new HttpRequestMessage(HttpMethod.Post, ProcessingRoutes.Images)
+        {
+            Content = new Endless(1000),
+            Version = HttpVersion.Version20,
+            VersionPolicy = HttpVersionPolicy.RequestVersionExact,
+        };
+        held.Headers.Add(ProcessingHeaders.ImageKind, "chat");
+        return await client.SendAsync(held, cancellationToken);
     }
 
     /// <summary>

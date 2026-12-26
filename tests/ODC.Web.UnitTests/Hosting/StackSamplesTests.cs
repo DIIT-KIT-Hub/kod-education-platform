@@ -277,18 +277,20 @@ public sealed partial class StackSamplesTests
         // As the here-document writes them: four backslashes give the two of JSON.
         var setup = Read("stack-setup.sh");
 
-        Assert.Contains("""
+        var web = """
                   "user": "odc_web", "vhost": "odc",
                   "configure": "^odc\\\\.signals\\\\..*\$",
                   "write": "^(odc\\\\.outbox|odc\\\\.signals(\\\\..*)?)\$",
                   "read": "^odc\\\\.signals(\\\\..*)?\$"
-            """.ReplaceLineEndings("\n"), setup, StringComparison.Ordinal);
-        Assert.Contains("""
+            """.ReplaceLineEndings("\n");
+        Assert.Contains(web, setup, StringComparison.Ordinal);
+        var worker = """
                   "user": "odc_worker", "vhost": "odc",
                   "configure": "^odc\\\\.signals\\\\..*\$",
                   "write": "^odc\\\\.signals(\\\\..*)?\$",
                   "read": "^(odc\\\\.outbox\\\\.deliver|odc\\\\.signals(\\\\..*)?)\$"
-            """.ReplaceLineEndings("\n"), setup, StringComparison.Ordinal);
+            """.ReplaceLineEndings("\n");
+        Assert.Contains(worker, setup, StringComparison.Ordinal);
     }
 
     /// <summary>

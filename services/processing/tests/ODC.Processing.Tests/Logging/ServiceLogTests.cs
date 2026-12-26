@@ -21,7 +21,7 @@ public sealed class ServiceLogTests
         await service.StopAsync();
 
         var text = await File.ReadAllTextAsync(Assert.Single(Directory.GetFiles(service.LogFolder)), TestContext.Current.CancellationToken);
-        var events = text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static line => JsonDocument.Parse(line).RootElement).ToList();
+        var events = text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static line => JsonElement.Parse(line)).ToList();
         var requests = events.Where(static e => e.TryGetProperty("Client", out _)).ToList();
 
         Assert.All(events, static e => Assert.Equal("processing", e.GetProperty("Service").GetString()));

@@ -106,41 +106,6 @@ internal sealed class RunningService : IAsyncDisposable
     }
 
     /// <summary>
-    /// Makes a client.
-    /// </summary>
-    /// <param name="certificate">What it shows, as PEM texts; <see langword="null"/>: nothing.</param>
-    /// <param name="protocols">The versions of TLS it speaks.</param>
-    /// <returns>The client.</returns>
-    public HttpClient Client((string Certificate, string Key)? certificate, SslProtocols protocols = SslProtocols.Tls12 | SslProtocols.Tls13)
-    {
-        var tls = new SslClientAuthenticationOptions
-        {
-            EnabledSslProtocols = protocols,
-            CertificateChainPolicy = new X509ChainPolicy { TrustMode = X509ChainTrustMode.CustomRootTrust, RevocationMode = X509RevocationMode.NoCheck, CustomTrustStore = { Authority } },
-        };
-        if (certificate is { } shown)
-        {
-            using var parsed = X509Certificate2.CreateFromPem(shown.Certificate, shown.Key);
-            var usable = X509CertificateLoader.LoadPkcs12(parsed.Export(X509ContentType.Pfx), password: null);
-            tls.ClientCertificateContext = SslStreamCertificateContext.Create(usable, additionalCertificates: null, offline: true);
-        }
-
-        return new HttpClient(new SocketsHttpHandler { SslOptions = tls, UseProxy = false, AllowAutoRedirect = false })
-        {
-            BaseAddress = new Uri($"https://localhost:{Port}"),
-            DefaultRequestVersion = HttpVersion.Version20,
-            DefaultVersionPolicy = HttpVersionPolicy.RequestVersionExact,
-        };
-    }
-
-    /// <summary>
-    /// Makes a client the service lets in.
-    /// </summary>
-    /// <param name="name">Its common name.</param>
-    /// <returns>The client.</returns>
-    public HttpClient Allowed(string name = "odc-web") => Client(TestCertificates.Issue(Authority, $"CN={name}", PinnedAuthority.ClientUsage));
-
-    /// <summary>
     /// Sends an image.
     /// </summary>
     /// <param name="client">The client.</param>
@@ -193,6 +158,41 @@ internal sealed class RunningService : IAsyncDisposable
         Assert.NotNull(folder);
         return File.ReadAllBytes(Path.Combine(folder.FullName, "tests", "fixtures", "processing", name));
     }
+
+    /// <summary>
+    /// Makes a client.
+    /// </summary>
+    /// <param name="certificate">What it shows, as PEM texts; <see langword="null"/>: nothing.</param>
+    /// <param name="protocols">The versions of TLS it speaks.</param>
+    /// <returns>The client.</returns>
+    public HttpClient Client((string Certificate, string Key)? certificate, SslProtocols protocols = SslProtocols.Tls12 | SslProtocols.Tls13)
+    {
+        var tls = new SslClientAuthenticationOptions
+        {
+            EnabledSslProtocols = protocols,
+            CertificateChainPolicy = new X509ChainPolicy { TrustMode = X509ChainTrustMode.CustomRootTrust, RevocationMode = X509RevocationMode.NoCheck, CustomTrustStore = { Authority } },
+        };
+        if (certificate is { } shown)
+        {
+            using var parsed = X509Certificate2.CreateFromPem(shown.Certificate, shown.Key);
+            var usable = X509CertificateLoader.LoadPkcs12(parsed.Export(X509ContentType.Pfx), password: null);
+            tls.ClientCertificateContext = SslStreamCertificateContext.Create(usable, additionalCertificates: null, offline: true);
+        }
+
+        return new HttpClient(new SocketsHttpHandler { SslOptions = tls, UseProxy = false, AllowAutoRedirect = false })
+        {
+            BaseAddress = new Uri($"https://localhost:{Port}"),
+            DefaultRequestVersion = HttpVersion.Version20,
+            DefaultVersionPolicy = HttpVersionPolicy.RequestVersionExact,
+        };
+    }
+
+    /// <summary>
+    /// Makes a client the service lets in.
+    /// </summary>
+    /// <param name="name">Its common name.</param>
+    /// <returns>The client.</returns>
+    public HttpClient Allowed(string name = "odc-web") => Client(TestCertificates.Issue(Authority, $"CN={name}", PinnedAuthority.ClientUsage));
 
     /// <summary>
     /// Stops the service, so that its log is whole.

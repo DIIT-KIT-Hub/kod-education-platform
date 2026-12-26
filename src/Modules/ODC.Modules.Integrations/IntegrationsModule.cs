@@ -109,7 +109,11 @@ public sealed class IntegrationsModule : IModule
     private static void AddScim(IServiceCollection services)
     {
         services.AddOptions<ScimOptions>().BindConfiguration(ScimOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
-        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ScimAuthenticationHandler>(ScimDefaults.AuthenticationScheme, static _ => { });
+        if (services.FindProcessRole().ServesRequests)
+        {
+            services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ScimAuthenticationHandler>(ScimDefaults.AuthenticationScheme, static _ => { });
+        }
+
         services.AddSingleton<ScimLimits>();
         services.AddScoped<ICredentialCopies, ScimCopies>();
         services.AddScoped<ScimAddress>();

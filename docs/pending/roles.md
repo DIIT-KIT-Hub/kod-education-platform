@@ -47,6 +47,7 @@ role `All` runs all of them. `BackgroundWorkTests` holds this table to the code.
 | --- | --- | --- | --- |
 | `MemberRepairService` | Platform | every | its queue is in the memory of the process that saved the account |
 | `DeferredOrganizationsService` (new) | Platform | every | what a start put off is in the memory of that process |
+| `BrokerService` | Platform | every | each process keeps its own connection to the broker; registered only with `Broker:Host` |
 | `OrganizationCreationService` | Platform | worker | creations and deletions are in the registry |
 | `BackupService` | Platform | worker | requests and runs are rows of the master |
 | `AuditCheckpointService` | Platform | worker | the trails are in the databases; its health is shown where it runs |
