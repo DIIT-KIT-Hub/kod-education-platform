@@ -121,7 +121,7 @@ internal sealed class RegisterAppealHandler(OrganizationDbContext db, AppealDesk
     {
         var stamp = await registrar.TakeAsync(journal, string.Empty, placement.UnitCode, cancellationToken);
         var moment = timeProvider.GetUtcNow();
-        var appeal = new Appeal(facts, stamp, AppealDeadlines.Of(facts.Terms, stamp.Day, calendar), placement.UnitId, placement.RegistrarId, moment);
+        var appeal = new Appeal(facts, stamp, AppealDeadlines.Of(facts.Terms, calendar), placement.UnitId, placement.RegistrarId, moment);
         desk.Record(AuditActions.AppealRegistered, appeal);
 
         // An anonymous one is set aside: nobody is given it.

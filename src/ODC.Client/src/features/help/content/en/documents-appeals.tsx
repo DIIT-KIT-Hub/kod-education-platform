@@ -37,12 +37,12 @@ export function Content() {
             <Table caption="Deadlines the cabinet counts" columns={["What came", "Deadline", "Longest deadline"]}>
                 <tr>
                     <th scope="row">A proposal, a statement or a complaint</th>
-                    <td>A month from the day of registration</td>
+                    <td>A month from the day it came in</td>
                     <td>45 days</td>
                 </tr>
                 <tr>
                     <th scope="row">The same, with no additional study</th>
-                    <td>15 days from the day of registration</td>
+                    <td>15 days from the day it came in</td>
                     <td>45 days</td>
                 </tr>
                 <tr>

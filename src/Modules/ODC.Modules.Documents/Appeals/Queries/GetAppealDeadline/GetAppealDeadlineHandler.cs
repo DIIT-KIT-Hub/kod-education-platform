@@ -25,7 +25,7 @@ internal sealed class GetAppealDeadlineHandler(AppealDesk desk, TimeProvider tim
             var terms = new AppealTerms(request.Kind, request.ReceivedOn, received, request.IsSimple, request.IsUrgent);
             terms.Check(today);
             var calendar = await desk.GetCalendarAsync(cancellationToken);
-            var deadline = AppealDeadlines.Of(terms, today, calendar);
+            var deadline = AppealDeadlines.Of(terms, calendar);
             return new AppealDeadlineDto(deadline.Day, deadline.At, AppealDeadlines.RedirectBy(terms.Kind, terms.ReceivedOn, calendar));
         });
     }

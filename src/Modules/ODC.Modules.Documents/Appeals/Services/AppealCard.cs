@@ -32,7 +32,7 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
         ArgumentNullException.ThrowIfNull(appeal);
         var now = timeProvider.GetUtcNow();
         var calendar = await desk.GetCalendarAsync(cancellationToken);
-        var latest = AppealDeadlines.LongestOf(appeal.Kind, appeal.ReceivedOn, appeal.RegisteredOn, calendar);
+        var latest = AppealDeadlines.LongestOf(appeal.Kind, appeal.ReceivedOn, calendar);
         var redirectBy = AppealDeadlines.RedirectBy(appeal.Kind, appeal.ReceivedOn, calendar);
         var isShown = reader.SeesApplicant(appeal);
         var people = await names.GetPeopleAsync(

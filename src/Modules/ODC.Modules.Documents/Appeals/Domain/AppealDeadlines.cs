@@ -7,8 +7,9 @@ namespace ODC.Modules.Documents.Appeals.Domain;
 /// The legal deadlines of appeals, in Kyiv days. The rules come from the laws on citizens' appeals and on access to public
 /// information; the organization checks them against the law in force.
 /// <list type="bullet">
-/// <item>An appeal (the law on citizens' appeals): one calendar month from its registration, 15 days when it needs no
-/// additional study, 45 days in all once it is extended; sent on to another body within 5 days.</item>
+/// <item>An appeal (the law on citizens' appeals, article 20): one calendar month from the day it came in, 15 days when
+/// it needs no additional study, 45 days in all once it is extended; sent on to another body within 5 days (article 7).
+/// The law counts from the receipt, never from the registration: an appeal registered a day late has a day less.</item>
 /// <item>A request for information (the law on access to public information): 5 working days from its receipt, the day after
 /// it is the first one; 48 hours from the receipt for an urgent one; 20 working days in all once it is extended; sent on
 /// within 5 working days.</item>
@@ -28,7 +29,7 @@ public static class AppealDeadlines
     public const int SimpleDays = 15;
 
     /// <summary>
-    /// The longest work on an extended appeal, in calendar days from its registration.
+    /// The longest work on an extended appeal, in calendar days from its receipt.
     /// </summary>
     public const int LongestDays = 45;
 
@@ -56,10 +57,9 @@ public static class AppealDeadlines
     /// The deadline of an appeal as it is registered.
     /// </summary>
     /// <param name="terms">What it is counted from.</param>
-    /// <param name="registeredOn">The Kyiv day of the registration.</param>
     /// <param name="calendar">The working days.</param>
     /// <returns>The deadline.</returns>
-    public static AppealDeadline Of(AppealTerms terms, DateOnly registeredOn, WorkCalendar calendar)
+    public static AppealDeadline Of(AppealTerms terms, WorkCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(terms);
         ArgumentNullException.ThrowIfNull(calendar);
@@ -74,7 +74,7 @@ public static class AppealDeadlines
             return EndOf(calendar.After(terms.ReceivedOn, RequestDays));
         }
 
-        return EndOf(terms.IsSimple ? registeredOn.AddDays(SimpleDays) : registeredOn.AddMonths(Months));
+        return EndOf(terms.IsSimple ? terms.ReceivedOn.AddDays(SimpleDays) : terms.ReceivedOn.AddMonths(Months));
     }
 
     /// <summary>
@@ -82,13 +82,12 @@ public static class AppealDeadlines
     /// </summary>
     /// <param name="kind">What the appeal is.</param>
     /// <param name="receivedOn">The Kyiv day of its receipt.</param>
-    /// <param name="registeredOn">The Kyiv day of its registration.</param>
     /// <param name="calendar">The working days.</param>
     /// <returns>The day.</returns>
-    public static DateOnly LongestOf(AppealKind kind, DateOnly receivedOn, DateOnly registeredOn, WorkCalendar calendar)
+    public static DateOnly LongestOf(AppealKind kind, DateOnly receivedOn, WorkCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(calendar);
-        return kind == AppealKind.InformationRequest ? calendar.After(receivedOn, LongestRequestDays) : registeredOn.AddDays(LongestDays);
+        return kind == AppealKind.InformationRequest ? calendar.After(receivedOn, LongestRequestDays) : receivedOn.AddDays(LongestDays);
     }
 
     /// <summary>

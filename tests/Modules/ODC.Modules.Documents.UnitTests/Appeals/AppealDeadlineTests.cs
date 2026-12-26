@@ -27,11 +27,11 @@ public sealed class AppealDeadlineTests
     [InlineData("2028-02-29", "2028-03-29")]
     [InlineData("2027-03-31", "2027-04-30")]
     [InlineData("2026-12-31", "2027-01-31")]
-    public void An_appeal_is_answered_within_a_calendar_month_of_its_registration(string registered, string due)
+    public void An_appeal_is_answered_within_a_calendar_month_of_its_receipt(string received, string due)
     {
         foreach (var kind in new[] { AppealKind.Proposal, AppealKind.Statement, AppealKind.Complaint })
         {
-            var deadline = AppealDeadlines.Of(new AppealTerms(kind, Day(registered).AddDays(-3)), Day(registered), Plain);
+            var deadline = AppealDeadlines.Of(new AppealTerms(kind, Day(received)), Plain);
             Assert.Equal(Day(due), deadline.Day);
         }
     }
@@ -39,8 +39,8 @@ public sealed class AppealDeadlineTests
     [Fact]
     public void A_deadline_ends_with_its_last_day_in_Kyiv_in_winter_and_in_summer()
     {
-        var winter = AppealDeadlines.Of(new AppealTerms(AppealKind.Statement, Today), Today, Plain);
-        var summer = AppealDeadlines.Of(new AppealTerms(AppealKind.Statement, Day("2027-05-10")), Day("2027-05-10"), Plain);
+        var winter = AppealDeadlines.Of(new AppealTerms(AppealKind.Statement, Today), Plain);
+        var summer = AppealDeadlines.Of(new AppealTerms(AppealKind.Statement, Day("2027-05-10")), Plain);
 
         Assert.Equal(new DateTimeOffset(2026, 11, 21, 21, 59, 59, TimeSpan.Zero), winter.At);
         Assert.Equal(new DateTimeOffset(2027, 6, 10, 20, 59, 59, TimeSpan.Zero), summer.At);
@@ -49,9 +49,10 @@ public sealed class AppealDeadlineTests
     [Fact]
     public void An_appeal_that_needs_no_study_is_answered_within_fifteen_days()
     {
-        var deadline = AppealDeadlines.Of(new AppealTerms(AppealKind.Complaint, Today.AddDays(-1), IsSimple: true), Today, Plain);
+        // The law counts from the day the appeal came in (article 20), whenever it was registered.
+        var deadline = AppealDeadlines.Of(new AppealTerms(AppealKind.Complaint, Today.AddDays(-1), IsSimple: true), Plain);
 
-        Assert.Equal(Day("2026-11-05"), deadline.Day);
+        Assert.Equal(Day("2026-11-04"), deadline.Day);
     }
 
     [Theory]
@@ -63,7 +64,7 @@ public sealed class AppealDeadlineTests
     public void A_request_is_answered_within_five_working_days_after_the_day_it_came(string received, string due)
     {
         // The day of registration decides nothing.
-        var deadline = AppealDeadlines.Of(new AppealTerms(AppealKind.InformationRequest, Day(received)), Day(received).AddDays(2), Plain);
+        var deadline = AppealDeadlines.Of(new AppealTerms(AppealKind.InformationRequest, Day(received)), Plain);
 
         Assert.Equal(Day(due), deadline.Day);
     }
@@ -73,9 +74,9 @@ public sealed class AppealDeadlineTests
     {
         var terms = new AppealTerms(AppealKind.InformationRequest, Today);
 
-        Assert.Equal(Day("2026-10-29"), AppealDeadlines.Of(terms, Today, new WorkCalendar([Day("2026-10-26")])).Day);
-        Assert.Equal(Day("2026-10-30"), AppealDeadlines.Of(terms, Today, new WorkCalendar([Day("2026-10-26"), Day("2026-10-28")])).Day);
-        Assert.Equal(Day("2026-10-28"), AppealDeadlines.Of(terms, Today, new WorkCalendar([Day("2026-10-24"), Today])).Day);
+        Assert.Equal(Day("2026-10-29"), AppealDeadlines.Of(terms, new WorkCalendar([Day("2026-10-26")])).Day);
+        Assert.Equal(Day("2026-10-30"), AppealDeadlines.Of(terms, new WorkCalendar([Day("2026-10-26"), Day("2026-10-28")])).Day);
+        Assert.Equal(Day("2026-10-28"), AppealDeadlines.Of(terms, new WorkCalendar([Day("2026-10-24"), Today])).Day);
     }
 
     [Fact]
@@ -83,7 +84,7 @@ public sealed class AppealDeadlineTests
     {
         var calendar = new WorkCalendar([Day("2026-11-20"), Day("2026-11-21")]);
 
-        Assert.Equal(Day("2026-11-21"), AppealDeadlines.Of(new AppealTerms(AppealKind.Statement, Today), Today, calendar).Day);
+        Assert.Equal(Day("2026-11-21"), AppealDeadlines.Of(new AppealTerms(AppealKind.Statement, Today), calendar).Day);
     }
 
     [Fact]
@@ -92,7 +93,7 @@ public sealed class AppealDeadlineTests
         // Over a weekend with the change to winter time: the hours are real ones.
         var received = AppealDeadlines.MomentOf(Day("2026-10-24"), new TimeOnly(10, 0));
         var terms = new AppealTerms(AppealKind.InformationRequest, Day("2026-10-24"), received, IsUrgent: true);
-        var deadline = AppealDeadlines.Of(terms, Day("2026-10-26"), new WorkCalendar([Day("2026-10-26")]));
+        var deadline = AppealDeadlines.Of(terms, new WorkCalendar([Day("2026-10-26")]));
 
         Assert.Equal(new DateTimeOffset(2026, 10, 24, 7, 0, 0, TimeSpan.Zero), received);
         Assert.Equal(received.AddHours(48), deadline.At);
@@ -111,9 +112,9 @@ public sealed class AppealDeadlineTests
     [Fact]
     public void The_longest_deadline_is_forty_five_days_of_an_appeal_and_twenty_working_days_of_a_request()
     {
-        Assert.Equal(Day("2026-12-05"), AppealDeadlines.LongestOf(AppealKind.Statement, Day("2026-10-19"), Today, Plain));
-        Assert.Equal(Day("2026-11-18"), AppealDeadlines.LongestOf(AppealKind.InformationRequest, Today, Day("2026-10-23"), Plain));
-        Assert.Equal(Day("2026-11-19"), AppealDeadlines.LongestOf(AppealKind.InformationRequest, Today, Today, new WorkCalendar([Day("2026-11-16")])));
+        Assert.Equal(Day("2026-12-03"), AppealDeadlines.LongestOf(AppealKind.Statement, Day("2026-10-19"), Plain));
+        Assert.Equal(Day("2026-11-18"), AppealDeadlines.LongestOf(AppealKind.InformationRequest, Today, Plain));
+        Assert.Equal(Day("2026-11-19"), AppealDeadlines.LongestOf(AppealKind.InformationRequest, Today, new WorkCalendar([Day("2026-11-16")])));
     }
 
     [Fact]

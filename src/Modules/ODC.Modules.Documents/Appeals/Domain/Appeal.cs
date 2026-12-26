@@ -435,7 +435,7 @@ public sealed class Appeal : AuditableEntity
             throw new DomainException(Texts.T("Строк уже минув, тому продовжити його не можна."));
         }
 
-        var latest = AppealDeadlines.LongestOf(Kind, ReceivedOn, RegisteredOn, calendar);
+        var latest = AppealDeadlines.LongestOf(Kind, ReceivedOn, calendar);
         if (day <= DueOn || day > latest)
         {
             throw new DomainException(DueOn < latest

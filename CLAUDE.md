@@ -2344,7 +2344,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   trail (`documents.annulment-started`, `-declined`, `documents.annulled`); the public page tells only `annulledAt`. Both pointers
   between act and original are foreign keys with `SET NULL`: a destruction deletes rows in the database, never tracked entities.
 - **Citizens' appeals** (`Appeals`; not the requests to the support, `Tickets`; `appeals.manage`, `appeals.view`): appeals and requests for
-  public information with legal deadlines, all in `AppealDeadlines` (a month from registration, 15 days, 45 at most; 5 working
+  public information with legal deadlines, all in `AppealDeadlines` (a month from the day it came in, 15 days, 45 at most, as the law counts: never from the registration; 5 working
   days, 48 hours, 20 working days at most), which the organization checks against the law in force. A deadline only reminds.
   `AppealReader` decides who reads what: `appeals.view` shows the applicant only of appeals its unit answers, the executor and an absent
   one's substitute read theirs whole, a guest and an API key nothing; `isMine` narrows the register to what one carries out, and
