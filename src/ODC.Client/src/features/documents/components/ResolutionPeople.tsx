@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ResolutionPart, ResolutionPersonDto, UserLookupItemDto } from "@/shared/api/schema";
 import { resolutionPartNames } from "@/shared/i18n/display";
 import layout from "@/shared/styles/layout.module.css";
+import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { PersonName } from "@/shared/ui/PersonName";
 import { PersonSearch } from "@/shared/ui/PersonSearch";
@@ -100,7 +101,13 @@ export function ResolutionPeople({ people, onChange, authorId, error }: Resoluti
     return (
         <>
             {people.length >= maxAssignees ? (
-                <p className={[layout.textSm, layout.muted].join(" ")}>{t`У дорученні вже найбільша кількість людей: ${maxAssignees}.`}</p>
+                <>
+                    <p
+                        className={[layout.textSm, layout.muted].join(" ")}
+                    >{t`У дорученні вже найбільша кількість людей: ${maxAssignees}.`}</p>
+                    {/* The search, which shows what is wrong, is gone. */}
+                    {error && <Alert tone="danger">{error}</Alert>}
+                </>
             ) : (
                 <PersonSearch
                     label={t`Виконавці`}

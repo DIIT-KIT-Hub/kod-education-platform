@@ -32,7 +32,12 @@
 .results button:hover,
 .results button:focus-visible {
     background: var(--ds-color-surface-3);
-    outline: none;
+}
+
+/* Inside the row: the faint fill alone does not show where the focus is. */
+.results button:focus-visible {
+    outline-offset: -2px;
+    border-radius: var(--ds-radius-sm);
 }
 
 .none {

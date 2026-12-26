@@ -11,6 +11,7 @@ import {
     chatKeys,
     chatQuery,
     chatsQuery,
+    forgetHistory,
     loadOlder,
     mergeMessages,
     peopleQuery,
@@ -180,6 +181,26 @@ describe("receiveMessage and catchUp", () => {
         expect(calls[0]?.path).toBe(`/api/v1/chats/${chatId}/messages`);
         expect(calls[0]?.query.get("after")).toBe("2");
         expect(calls[0]?.query.get("limit")).toBe("100");
+    });
+
+    it("ignores a change of a message older than the loaded ones", () => {
+        queryClient.setQueryData<ChatThread>(chatKeys.thread(chatId), { messages: [makeMessage(51), makeMessage(52)], hasOlder: true });
+        const calls = mockApi("get", "/api/v1/chats/{id}/messages", makeMessagePage([]));
+
+        receiveMessage(queryClient, makeMessage(3, { text: "Змінено" }));
+
+        expect(numbers(threadOf(queryClient))).toEqual([51, 52]);
+        expect(calls).toHaveLength(0);
+    });
+
+    it("drops the messages of a cleared history and keeps those on their way", async () => {
+        queryClient.setQueryData<ChatThread>(chatKeys.thread(chatId), { messages: [makeMessage(1), pendingMessage("c")], hasOlder: true });
+
+        await forgetHistory(queryClient, chatId);
+
+        expect(numbers(threadOf(queryClient))).toEqual(["c"]);
+        expect(threadOf(queryClient)?.hasOlder).toBe(false);
+        expect(queryClient.getQueryState(chatKeys.thread(chatId))?.isInvalidated).toBe(true);
     });
 
     it("swallows a failed catch-up of a gap", async () => {

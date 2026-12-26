@@ -1,3 +1,4 @@
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Pause, Play, Trash2, Undo2 } from "lucide-react";
@@ -285,7 +286,7 @@ function DeleteOrganizationDialog({ organization, onClose, onDeleted }: DeleteOr
             setNow(false);
             await onDeleted(atOnce);
         } catch (failure) {
-            toast(describeError(failure, t`Не вдалося видалити організацію.`), { tone: "error" });
+            toast(describeError(failure, t`Не вдалося видалити організацію. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setBusy(false);
         }
@@ -305,7 +306,7 @@ function DeleteOrganizationDialog({ organization, onClose, onDeleted }: DeleteOr
                 </p>
                 {choice && (
                     <p className={[layout.textSm, layout.muted].join(" ")}>
-                        {t`Це станеться за ${days} дн.: до того часу все лишається на місці, і видалення можна скасувати на сторінці організації.`}
+                        {t`Це станеться за ${plural(days, { one: "# день", few: "# дні", many: "# днів", other: "# дня" })}: до того часу все лишається на місці, і видалення можна скасувати на сторінці організації.`}
                     </p>
                 )}
                 <Field label={t`Введіть код організації (${organization?.code ?? ""})`}>
@@ -317,7 +318,7 @@ function DeleteOrganizationDialog({ organization, onClose, onDeleted }: DeleteOr
                         onChange={(event) => setNow(event.target.checked)}
                         hint={t`Без очікування і без можливості скасувати.`}
                     >
-                        {t`Видалити негайно`}
+                        {t`Видалити зараз`}
                     </Checkbox>
                 )}
                 <DialogActions>

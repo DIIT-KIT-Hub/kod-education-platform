@@ -44,6 +44,7 @@ export function SecurityPage() {
             {profile.data && (
                 <div className={[styles.security, layout.stagger].join(" ")}>
                     <PasswordCard />
+
                     <AuthenticatorCard twoFactorEnabled={profile.data.twoFactorEnabled} onReplaced={setCodes} />
                     <PasskeysCard twoFactorEnabled={profile.data.twoFactorEnabled} />
                     <SignInLinksCard />
@@ -108,6 +109,7 @@ function RecoveryCodes({ profile, codes, onCreated }: RecoveryCodesProps) {
             await queryClient.invalidateQueries({ queryKey: profileKeys.all });
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося створити коди. Спробуйте ще раз.`), { tone: "error" });
+            codeInput.current?.focus();
         } finally {
             setCode("");
             setBusy(false);
@@ -169,10 +171,12 @@ function RecoveryCodes({ profile, codes, onCreated }: RecoveryCodesProps) {
                                 ref={codeInput}
                                 value={code}
                                 onChange={(value) => {
-                                    setCode(value);
-                                    setError(undefined);
+                                    // Not disabled while a code is checked: the field would lose the focus the next one needs.
+                                    if (!busy) {
+                                        setCode(value);
+                                        setError(undefined);
+                                    }
                                 }}
-                                disabled={busy}
                                 autoFocus
                             />
                         )}

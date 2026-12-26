@@ -111,7 +111,7 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
             applicantPhone: z.string().trim().max(longest.phone),
             applicantEmail: z.string().trim().max(longest.email),
             socialCategory: z.string().trim().max(longest.category),
-            registrationUnitId: z.string().min(1, t`Виберіть підрозділ.`),
+            registrationUnitId: z.string().min(1, t`Оберіть підрозділ.`),
             responsibleUnitId: z.string(),
             isControlled: z.boolean(),
         })
@@ -300,7 +300,7 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
                     <Field
                         label={t`Тема`}
                         required
-                        hint={t`Не пишіть тут персональних даних: тема залишиться у звітах і після їх вилучення.`}
+                        hint={t`Не пишіть тут персональних даних: тема залишиться у звітах і після їх видалення.`}
                         error={errors.subject?.message}
                         className={styles.full}
                     >
@@ -441,7 +441,7 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
                                         value={field.value}
                                         onChange={field.onChange}
                                         onBlur={field.onBlur}
-                                        placeholder={t`Виберіть підрозділ`}
+                                        placeholder={t`Оберіть підрозділ`}
                                         options={options.registrationUnits.map((unit) => ({
                                             value: unit.id,
                                             label: unit.name,
@@ -467,7 +467,7 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
                                                 onChange={field.onChange}
                                                 onBlur={field.onBlur}
                                                 options={[
-                                                    { value: "", label: t`Той самий, що й реєстрації` },
+                                                    { value: "", label: t`Той самий, що реєструє` },
                                                     ...options.responsibleUnits.map((unit) => ({
                                                         value: unit.id,
                                                         label: unit.name,

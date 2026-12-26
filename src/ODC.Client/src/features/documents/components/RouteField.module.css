@@ -149,5 +149,4 @@
 .results button:hover,
 .results button:focus-visible {
     background: var(--ds-color-surface-3);
-    outline: none;
 }

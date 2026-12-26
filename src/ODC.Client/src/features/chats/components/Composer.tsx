@@ -244,14 +244,17 @@ export function Composer({ chatId, editing }: ComposerProps) {
         const body = editor.isEmpty ? "" : editor.getHTML();
         const text = editor.getText().trim();
         if (editing) {
-            if (!text) {
+            // Enter pressed again while the text is on its way saves nothing twice.
+            if (!text || saving) {
                 return;
             }
 
             setSaving(true);
             void editing
                 .save(body)
-                .catch((error: unknown) => toast(describeError(error, t`Не вдалося зберегти повідомлення.`), { tone: "error" }))
+                .catch((error: unknown) =>
+                    toast(describeError(error, t`Не вдалося зберегти повідомлення. Спробуйте ще раз.`), { tone: "error" }),
+                )
                 .finally(() => setSaving(false));
             return;
         }
@@ -265,7 +268,7 @@ export function Composer({ chatId, editing }: ComposerProps) {
         setFiles([]);
         setLinkOpen(false);
         void sendDraft(queryClient, chatId, { id: user.id, fullName: user.fullName, photoId: user.photoId }, draft).catch(
-            (error: unknown) => toast(describeError(error, t`Повідомлення не надіслано.`), { tone: "error" }),
+            (error: unknown) => toast(describeError(error, t`Повідомлення не надіслано. Спробуйте ще раз.`), { tone: "error" }),
         );
     }
 

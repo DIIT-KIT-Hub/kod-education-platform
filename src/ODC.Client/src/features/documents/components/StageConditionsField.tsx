@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { Plus, X } from "lucide-react";
 import type { DocumentTypeOptionDto, StageConditionDto, StageConditionOperator, UnitOptionDto } from "@/shared/api/schema";
+import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Field } from "@/shared/ui/Field";
@@ -271,7 +272,8 @@ function ConditionValues({ condition, options, error, onChange }: ConditionValue
             {several && condition.values.length > 0 && (
                 <ul className={styles.values} aria-label={t`Обрані значення`}>
                     {condition.values.map((value) => {
-                        const name = options.find((option) => option.value === value)?.label ?? value;
+                        const label = options.find((option) => option.value === value)?.label ?? value;
+                        const name = insideQuotes(label);
                         return (
                             <li key={value}>
                                 <Button
@@ -281,7 +283,7 @@ function ConditionValues({ condition, options, error, onChange }: ConditionValue
                                     aria-label={t`Прибрати значення «${name}»`}
                                     onClick={() => choose(condition.values.filter((item) => item !== value))}
                                 >
-                                    {name}
+                                    {label}
                                 </Button>
                             </li>
                         );

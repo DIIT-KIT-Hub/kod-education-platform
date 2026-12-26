@@ -28,7 +28,7 @@ import { appealKinds, appealStates } from "@/features/appeals/lib/appeals";
 /** The tabs of the register in their order and what an empty one says. */
 const views: Record<AppealListView, { readonly tab: MessageDescriptor; readonly empty: MessageDescriptor }> = {
     InWork: {
-        tab: msg({ message: "В роботі", context: "appeal-list" }),
+        tab: msg({ message: "У роботі", context: "appeal-list" }),
         empty: msg`Тут будуть звернення, роботу над якими ще не завершено.`,
     },
     Overdue: {
@@ -71,6 +71,8 @@ export function AppealsPage() {
     const page = Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
     const result = useQuery(appealListQuery(filters, page, pageSizeOf(params)));
     const filtered = Object.entries(filters).some(([key, value]) => key !== "view" && value !== undefined);
+    // The search has its own cross.
+    const chosen = Object.entries(filters).some(([key, value]) => key !== "view" && key !== "search" && value !== undefined);
     const topics = options.data?.topics ?? [];
     const units = options.data?.units ?? [];
 
@@ -89,6 +91,13 @@ export function AppealsPage() {
         }
 
         setParams(next, { replace: true });
+    }
+
+    /**
+     * Takes the search and every filter off; the tab stays.
+     */
+    function reset(): void {
+        setParams(new URLSearchParams({ view }), { replace: true });
     }
 
     const columns: GridColumn<AppealListItemDto>[] = [
@@ -242,6 +251,11 @@ export function AppealsPage() {
                     min={filters.registeredFrom}
                     onChange={(value) => filter("to", value)}
                 />
+                {chosen && (
+                    <Button variant="ghost" size="sm" icon={X} onClick={reset}>
+                        {t`Скинути фільтри`}
+                    </Button>
+                )}
             </div>
             {result.isPending && <SkeletonTable rows={8} columns={5} />}
             {result.data && (
@@ -255,11 +269,7 @@ export function AppealsPage() {
                     emptyText={filtered ? t`Змініть пошук або фільтри.` : t(views[view].empty)}
                     emptyAction={
                         filtered && (
-                            <Button
-                                variant="secondary"
-                                icon={X}
-                                onClick={() => setParams(new URLSearchParams({ view }), { replace: true })}
-                            >
+                            <Button variant="secondary" icon={X} onClick={reset}>
                                 {t`Скинути фільтри`}
                             </Button>
                         )

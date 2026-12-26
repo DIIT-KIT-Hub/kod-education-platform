@@ -66,6 +66,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--ds-space-2);
+    overflow-wrap: anywhere;
 }
 /* After a crumb, not before the next one: a wrapped line never begins with a slash. */
 .breadcrumbs li:not(:last-child)::after {

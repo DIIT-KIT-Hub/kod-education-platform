@@ -50,7 +50,7 @@ export function fittingFiles(files: readonly File[], accept: string, count: numb
     const fitting = small.slice(0, Math.max(0, most - count));
     let problem: MessageDescriptor | null = null;
     if (known.length < files.length) {
-        problem = msg`Цей тип файлу не підтримується.`;
+        problem = msg`Цей тип файлу не підтримується. Оберіть PDF, документ Office, зображення або архів ZIP.`;
     } else if (small.length < known.length) {
         problem = msg`Файл більший за 25 МБ. Оберіть менший.`;
     } else if (fitting.length < small.length) {

@@ -40,10 +40,13 @@ export function HelpLayout() {
     const manual = { permissionTitles, has: (permission: string) => hasPermission(user, permission) };
 
     // Ctrl + K (⌘ + K) opens the search from anywhere in the manual. A single character would get in the way of speech
-    // input and of the browser's own keys (WCAG 2.1.4).
+    // input and of the browser's own keys (WCAG 2.1.4). A layout without Latin letters gives a letter of its own («л» in the
+    // Ukrainian one), so there the place of the key decides.
     useEffect(() => {
         function onKey(event: KeyboardEvent): void {
-            if (event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) {
+            const key = event.key.toLowerCase();
+            const isK = key === "k" || (event.code === "KeyK" && !/^[a-z]$/.test(key));
+            if (isK && (event.ctrlKey || event.metaKey)) {
                 event.preventDefault();
                 setSearching(true);
             }

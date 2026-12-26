@@ -182,14 +182,19 @@ export function CounterpartiesPage() {
                     />
                 </div>
                 <Button
-                    variant={inactive ? "primary" : "secondary"}
+                    variant="secondary"
                     size="sm"
                     icon={CircleOff}
-                    aria-pressed={inactive}
+                    pressed={inactive}
                     onClick={() => filter("inactive", inactive ? "" : "true")}
                 >
                     {t`Неактивні`}
                 </Button>
+                {filters.kind !== undefined && (
+                    <Button variant="ghost" size="sm" icon={X} onClick={reset}>
+                        {t`Скинути фільтри`}
+                    </Button>
+                )}
                 {canManage && !isEmpty && (
                     <div className={styles.toolActions}>
                         <DownloadButton url={counterpartiesExportUrl(filters)} fileName="counterparties.csv">

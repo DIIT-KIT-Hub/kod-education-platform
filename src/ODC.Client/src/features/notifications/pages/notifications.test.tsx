@@ -244,12 +244,15 @@ describe("NotificationSync", () => {
         const { queryClient } = renderPage(<NotificationSync />, { path: "/" });
         queryClient.setQueryData(notificationKeys.unread, 6);
         queryClient.setQueryData(["tickets", "mine"], "stale");
+        const list = notificationKeys.list({ page: 1, pageSize: 20, unreadOnly: false });
+        queryClient.setQueryData(list, "stale");
 
         // The count of the event is that of its own organization: the badge counts all of them, so it is read again.
         emitLive("NotificationReceived", makeNotification({ kind: "TicketReply", subject: "Запит № 5", link: "/requests/t-5" }), 7);
 
         expect(queryClient.getQueryState(notificationKeys.unread)?.isInvalidated).toBe(true);
         expect(queryClient.getQueryState(["tickets", "mine"])?.isInvalidated).toBe(true);
+        expect(queryClient.getQueryState(list)?.isInvalidated).toBe(true);
         expect(await screen.findByText("Нова відповідь у зверненні: Запит № 5")).toBeInTheDocument();
     });
 

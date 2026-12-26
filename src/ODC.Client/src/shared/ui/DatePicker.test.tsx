@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { renderPage } from "@/test/render";
@@ -170,9 +170,11 @@ describe("DatePicker", () => {
         const page = renderPicker({ initial: "2026-03-05", min: "2026-03-04", max: "2026-03-20" });
         let calendar = await openCalendar(page);
 
-        expect(within(calendar).getByRole("gridcell", { name: /^3 березня 2026/ })).toBeDisabled();
-        expect(within(calendar).getByRole("gridcell", { name: /^21 березня 2026/ })).toBeDisabled();
-        expect(within(calendar).getByRole("gridcell", { name: /^4 березня 2026/ })).toBeEnabled();
+        expect(within(calendar).getByRole("gridcell", { name: /^3 березня 2026/ })).toHaveAttribute("aria-disabled", "true");
+        expect(within(calendar).getByRole("gridcell", { name: /^21 березня 2026/ })).toHaveAttribute("aria-disabled", "true");
+        expect(within(calendar).getByRole("gridcell", { name: /^4 березня 2026/ })).not.toHaveAttribute("aria-disabled");
+        await page.user.click(within(calendar).getByRole("gridcell", { name: /^3 березня 2026/ }));
+        expect(value()).toBe("2026-03-05");
 
         fireEvent.pointerDown(document.body);
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -189,6 +191,21 @@ describe("DatePicker", () => {
         // The button toggles the calendar.
         await openCalendar(page);
         await page.user.click(screen.getByRole("button", { name: "Оберіть дату" }));
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+});
+
+describe("DatePicker focus", () => {
+    it("lets the arrows start from a day out of range and closes when the focus goes on", async () => {
+        const page = renderPicker({ initial: "2026-03-01", min: "2026-03-03" });
+        const calendar = await openCalendar(page);
+        expect(within(calendar).getAllByRole("row")).toHaveLength(7);
+        expect(within(calendar).getByRole("gridcell", { name: /^1 березня 2026/ })).toHaveFocus();
+
+        await page.user.keyboard("{ArrowRight}{ArrowRight}");
+        expect(within(calendar).getByRole("gridcell", { name: /^3 березня 2026/ })).toHaveFocus();
+
+        act(() => screen.getByRole("button", { name: "Інша дата" }).focus());
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 });

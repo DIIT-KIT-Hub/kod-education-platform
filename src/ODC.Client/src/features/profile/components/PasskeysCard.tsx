@@ -122,6 +122,8 @@ function PasskeyRow({ passkey }: { readonly passkey: PasskeyDto }) {
         try {
             await profileApi.removePasskey(passkey.id);
             toast(t`Ключ доступу видалено`);
+            // The pressed button goes with its row.
+            document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося видалити ключ доступу. Спробуйте ще раз.`), { tone: "error" });
         } finally {
@@ -193,6 +195,8 @@ function NewPasskey({ onClose }: { readonly onClose: () => void }) {
             } else {
                 toast(describeError(failure, t`Не вдалося додати ключ доступу. Спробуйте ще раз.`), { tone: "error" });
             }
+
+            codeInput.current?.focus();
         } finally {
             setCode("");
             setBusy(false);
@@ -234,10 +238,12 @@ function NewPasskey({ onClose }: { readonly onClose: () => void }) {
                             ref={codeInput}
                             value={code}
                             onChange={(value) => {
-                                setCode(value);
-                                setErrors({ ...errors, code: undefined });
+                                // Not disabled while a code is checked: the field would lose the focus the next one needs.
+                                if (!busy) {
+                                    setCode(value);
+                                    setErrors({ ...errors, code: undefined });
+                                }
                             }}
-                            disabled={busy}
                         />
                     )}
                 </Field>

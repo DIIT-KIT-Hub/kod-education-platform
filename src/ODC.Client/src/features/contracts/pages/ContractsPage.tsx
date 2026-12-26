@@ -69,6 +69,8 @@ export function ContractsPage() {
     const result = useQuery(contractsQuery(filters, Math.max(1, Math.trunc(Number(params.get("page"))) || 1), pageSizeOf(params)));
     const totals = useQuery(contractTotalsQuery(filters));
     const narrowed = narrowing.some((key) => params.has(key));
+    // The search has its own cross.
+    const filtered = narrowing.some((key) => key !== "search" && params.has(key));
 
     /**
      * Changes a filter and returns to the first page.
@@ -202,10 +204,15 @@ export function ContractsPage() {
                         onChange={(value) => filter("within", value)}
                         options={[
                             { value: "", label: t`Будь-який строк` },
-                            ...periods.map((days) => ({ value: String(days), label: t`Закінчуються за ${days} дн.` })),
+                            ...periods.map((days) => ({ value: String(days), label: t`Закінчуються протягом ${days} дн.` })),
                         ]}
                     />
                 </div>
+                {filtered && (
+                    <Button variant="ghost" size="sm" icon={X} onClick={reset}>
+                        {t`Скинути фільтри`}
+                    </Button>
+                )}
             </div>
 
             <ContractFilters
@@ -216,7 +223,7 @@ export function ContractsPage() {
 
             {totals.data && <ContractTotals totals={totals.data} />}
 
-            {result.isPending && <SkeletonTable rows={8} columns={5} />}
+            {result.isPending && <SkeletonTable rows={8} columns={7} />}
             {result.data && (
                 <DataGrid
                     columns={columns}
@@ -256,7 +263,7 @@ function TermEnd({ item }: { readonly item: ContractListItemDto }) {
             <span>{formatDay(item.endsOn)}</span>
             {item.prolongation === "Automatic" && (
                 <span className={[layout.textSm, layout.muted].join(" ")}>
-                    {notice ? t`Продовжиться; повідомити до ${notice}` : t`Продовжиться автоматично`}
+                    {notice ? t`Продовжиться, якщо не відмовитися до ${notice}` : t`Продовжиться автоматично`}
                 </span>
             )}
         </div>

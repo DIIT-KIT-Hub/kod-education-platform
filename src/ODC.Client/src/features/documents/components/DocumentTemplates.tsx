@@ -85,7 +85,7 @@ export function DocumentTemplates({ typeId }: DocumentTemplatesProps) {
                 <div className={layout.stack}>
                     {templates.isPending && <SkeletonText lines={2} />}
                     {templates.data?.length === 0 && (
-                        <p className={layout.muted}>{t`Шаблонів ще немає. Додайте файл DOCX із полями у фігурних дужках.`}</p>
+                        <p className={layout.muted}>{t`Шаблонів ще немає. Додайте файл DOCX із полями в подвійних фігурних дужках.`}</p>
                     )}
                     {templates.data && templates.data.length > 0 && (
                         <ul className={styles.list}>

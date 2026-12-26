@@ -206,7 +206,13 @@
 /* Phones: numbers only in the stepper, the current step is named by the counter; full-width actions. */
 @media (max-width: 479.98px) {
     .title {
-        display: none;
+        /* Not `display: none`: the titles name the steps for screen readers. */
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
     }
 
     .counter {

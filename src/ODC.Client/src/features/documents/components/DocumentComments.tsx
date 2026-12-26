@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, RotateCw, Send, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { isGone } from "@/shared/api/loadErrors";
 import { useLocation } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { DocumentCommentDto } from "@/shared/api/schema";
@@ -74,12 +75,13 @@ export function DocumentComments({ documentId }: { readonly documentId: string }
         );
     }
 
-    if (comments.isError || (comments.data.comments.totalCount === 0 && !comments.data.canWrite)) {
-        // The reason of a failure is a toast (the query cache).
+    // The reason of a failure is a toast (the query cache); a reload that failed keeps the comments already shown.
+    const data = comments.data;
+    if (data === undefined || isGone(comments.error) || (data.comments.totalCount === 0 && !data.canWrite)) {
         return null;
     }
 
-    const { canWrite, comments: list } = comments.data;
+    const { canWrite, comments: list } = data;
 
     /**
      * Shows the new comment at the head of the first page and sends it.
@@ -104,8 +106,9 @@ export function DocumentComments({ documentId }: { readonly documentId: string }
     async function edit(commentId: string, body: string): Promise<void> {
         try {
             await documentCardApi.editComment(documentId, commentId, body);
-            setEditing(null);
+            // The form stays until the list is read again: the former text would show for a moment otherwise.
             await reload();
+            setEditing((current) => (current === commentId ? null : current));
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося змінити коментар. Спробуйте ще раз.`), { tone: "error" });
         }
@@ -135,7 +138,7 @@ export function DocumentComments({ documentId }: { readonly documentId: string }
             title={t`Коментарі`}
             subtitle={
                 canWrite
-                    ? t`Їх бачать усі, кому відкрито документ. Учасники маршруту — ті, що написані після їх додавання.`
+                    ? t`Коментарі бачать усі, хто має доступ до документа. Учасники маршруту бачать лише ті, що написані після того, як їх додали.`
                     : t`Нові коментарі можна писати лише до надісланого документа, який не в архіві.`
             }
             actions={

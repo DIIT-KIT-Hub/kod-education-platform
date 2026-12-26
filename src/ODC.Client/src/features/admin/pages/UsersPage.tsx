@@ -121,7 +121,7 @@ export function UsersPage() {
                             {t`Тимчасово заблоковано`}
                         </Badge>
                     ) : item.awaitsActivation ? (
-                        <span title={t`Користувач ще не підтвердив пошту й не задав пароль`}>
+                        <span title={t`Користувач ще не підтвердив електронну пошту й не задав пароль`}>
                             <Badge tone="dashed" icon={MailQuestion}>
                                 {t`Очікує активації`}
                             </Badge>
@@ -130,7 +130,7 @@ export function UsersPage() {
                         <Badge tone="outline">{t`Активний`}</Badge>
                     )}
                     {!item.awaitsActivation && !item.twoFactorEnabled && (
-                        <span title={t`Автентифікатор ще не прив'язано`}>
+                        <span title={t`Автентифікатор ще не підключено`}>
                             <Badge tone="dashed">{t`Без 2FA`}</Badge>
                         </span>
                     )}

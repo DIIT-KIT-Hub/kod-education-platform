@@ -60,7 +60,7 @@ export function NewChatDialog({ open, onClose, initial = [] }: NewChatDialogProp
             close();
             void navigate(`/chats/${id}`);
         } catch (failure) {
-            toast(describeError(failure, t`Не вдалося почати чат.`), { tone: "error" });
+            toast(describeError(failure, t`Не вдалося почати чат. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setBusy(false);
         }
@@ -86,7 +86,7 @@ export function NewChatDialog({ open, onClose, initial = [] }: NewChatDialogProp
             <div className={styles.dialogBody}>
                 <PeoplePicker selected={people} onChange={setPeople} />
                 {people.length > 1 && (
-                    <Field label={t`Назва чату`} hint={t`Необов'язково: без назви чат називається іменами учасників.`}>
+                    <Field label={t`Назва чату`} hint={t`Необов'язково: чат без назви показує імена учасників.`}>
                         {(control) => (
                             <TextInput {...control} value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} />
                         )}

@@ -110,7 +110,7 @@ export function NotificationItem({ notification, actions, onOpen }: Notification
                         {formatAgo(notification.createdAt)}
                     </time>
                 </span>
-                {unread && <span className={styles.dot} aria-label={t`Непрочитане`} />}
+                {unread && <span className={styles.dot} role="img" aria-label={t`Непрочитане`} />}
             </button>
             {actions && (
                 <span className={styles.itemActions}>

@@ -141,6 +141,17 @@ describe("ForwardDialog", () => {
         expect(await screen.findByText("Повідомлення переслано")).toBeInTheDocument();
     });
 
+    it("offers no chats of another organization", async () => {
+        mockApi("get", "/api/v1/chats", [
+            makeSummary({ id: "chat-2", kind: "Group", title: "Бухгалтерія", members: [petro], memberCount: 4 }),
+            makeSummary({ id: "chat-3", kind: "Group", title: "Чат фонду", members: [petro], memberCount: 4, organizationCode: "FUND" }),
+        ]);
+        renderDialog(<ForwardDialog open onClose={vi.fn()} chatId={chatId} messageIds={["m-1"]} />);
+
+        expect(await screen.findByRole("button", { name: /Бухгалтерія/ })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Чат фонду/ })).not.toBeInTheDocument();
+    });
+
     it("reports a failed forward", async () => {
         mockApi("get", "/api/v1/chats", [
             makeSummary({ id: "chat-2", kind: "Group", title: "Бухгалтерія", members: [petro], memberCount: 4 }),

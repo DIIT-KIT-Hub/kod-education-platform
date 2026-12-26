@@ -353,7 +353,7 @@ export function DocumentsPage() {
         <>
             <PageHeader
                 title={t`Документи`}
-                subtitle={t`Погоджуйте й підписуйте документи та стежте, на кому вони зараз.`}
+                subtitle={t`Погоджуйте й підписуйте документи та стежте, у кого вони зараз.`}
                 actions={
                     <>
                         {canImport && (
@@ -452,13 +452,13 @@ export function DocumentsPage() {
                 <AnnexesFilter on={filters.showAnnexes === true} onChange={(on) => filter("annexes", on ? "true" : "")} />
                 {canFile && (
                     <Button
-                        variant={filing.on ? "primary" : "secondary"}
+                        variant="secondary"
                         size="sm"
                         icon={FolderInput}
-                        aria-pressed={filing.on}
+                        pressed={filing.on}
                         onClick={filing.toggle}
                     >
-                        {t`Розкласти до справ`}
+                        {t`Розкласти по справах`}
                     </Button>
                 )}
                 {/* An empty list offers the same itself. */}

@@ -251,11 +251,12 @@ export function RichTextEditor({ initialHtml, onChange, onUploadingChange, label
             const left = uploading.current;
             // The progress stays in the toolbar; a failure is reported like every other one.
             if (failed) {
-                toast(describeError(failed.reason, t`Не вдалося завантажити фото.`), { tone: "error" });
+                toast(describeError(failed.reason, t`Не вдалося завантажити фото. Спробуйте ще раз.`), { tone: "error" });
             }
 
             setStatus(left > 0 ? t`Завантаження фото… (${left})` : null);
-            if (stored.length === 0) {
+            // The page may have been left while the photos were on their way.
+            if (stored.length === 0 || editor.isDestroyed) {
                 return;
             }
 

@@ -33,7 +33,7 @@ import styles from "./ReassignDocumentsPage.module.css";
 const obstacles: Record<ReassignmentObstacle, MessageDescriptor> = {
     OnRoute: msg`Уже є в маршруті`,
     NoPermission: msg`Бракує прав на цю дію`,
-    BeingSigned: msg`Документ саме підписують`,
+    BeingSigned: msg`Документ зараз підписують`,
     PartlySigned: msg`Частину документа вже підписано`,
 };
 

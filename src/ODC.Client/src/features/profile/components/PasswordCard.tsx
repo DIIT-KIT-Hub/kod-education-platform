@@ -28,7 +28,7 @@ export function PasswordCard() {
     }
 
     return (
-        <Card title={t`Пароль`} subtitle={t`Не використовуйте його в інших сервісах. Змініть, якщо пароль міг стати комусь відомий.`}>
+        <Card title={t`Пароль`} subtitle={t`Не використовуйте його в інших сервісах. Змініть пароль, якщо його міг дізнатися хтось інший.`}>
             <div>
                 <ButtonLink to="/account/change-password" icon={KeyRound}>
                     {t`Змінити пароль`}

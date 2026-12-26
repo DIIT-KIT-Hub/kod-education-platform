@@ -123,7 +123,7 @@ describe("SelectionBar", () => {
         const heading = await screen.findByRole("heading", { name: "Підтвердити ознайомлення з вибраними документами?" });
         const dialog = within(heading.closest("dialog") as HTMLElement);
         expect(dialog.queryByLabelText(/Коментар/)).not.toBeInTheDocument();
-        await user.click(dialog.getByRole("button", { name: "Ознайомлений(а)" }));
+        await user.click(dialog.getByRole("button", { name: "Підтвердити ознайомлення" }));
 
         expect(await dialog.findByText("Ознайомлено: 1 з 1")).toBeInTheDocument();
         expect(calls[0]?.body).toEqual({ submittedAt: "2026-11-02T08:00:00Z" });
@@ -142,7 +142,7 @@ describe("SelectionBar", () => {
         await user.click(screen.getByRole("button", { name: "Ознайомитися з вибраними" }));
         const heading = await screen.findByRole("heading", { name: "Підтвердити ознайомлення з вибраними документами?" });
         const dialog = within(heading.closest("dialog") as HTMLElement);
-        await user.click(dialog.getByRole("button", { name: "Ознайомлений(а)" }));
+        await user.click(dialog.getByRole("button", { name: "Підтвердити ознайомлення" }));
 
         expect(await dialog.findByText("Ознайомлено: 2 з 2")).toBeInTheDocument();
         expect(steps).toHaveLength(1);

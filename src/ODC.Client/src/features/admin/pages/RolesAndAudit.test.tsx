@@ -114,11 +114,13 @@ describe("AuditPage", () => {
                 }),
             ]),
         );
-        renderPage(<AuditPage />, { path: "/admin/audit" });
+        const { user } = renderPage(<AuditPage />, { path: "/admin/audit" });
 
         expect(await screen.findByText("Тип підрозділу, constructor")).toBeInTheDocument();
         // The command stands only in the dialog with the changes, for whoever looks into them.
-        expect(screen.getByText(/SaveSomething/).closest("dialog")).not.toBeNull();
+        expect(screen.queryByText(/SaveSomething/)).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: /^Зміни/ }));
+        expect((await screen.findByText(/SaveSomething/)).closest("dialog")).not.toBeNull();
     });
 
     it("ignores an unknown category kept in the view", async () => {
@@ -436,6 +438,19 @@ describe("RoleEditorPage", () => {
 
         expect(await navigatedTo()).toBe("/admin/roles");
         expect(deleted).toHaveLength(1);
+    });
+
+    it("keeps the form and what was typed when a background refresh fails", async () => {
+        const page = renderExisting();
+        const name = await screen.findByRole("textbox", { name: /Назва/ });
+        await page.user.clear(name);
+        await page.user.type(name, "Нова назва");
+
+        mockApi("get", "/api/v1/roles/{id}", () => problem(500, "error", "Сервер не відповів."));
+        await page.queryClient.invalidateQueries();
+
+        await findToast("Сервер не відповів.");
+        expect(screen.getByRole("textbox", { name: /Назва/ })).toHaveValue("Нова назва");
     });
 
     it("reports a refused save", async () => {

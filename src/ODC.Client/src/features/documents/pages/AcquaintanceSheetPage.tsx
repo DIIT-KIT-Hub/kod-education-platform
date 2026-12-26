@@ -81,7 +81,7 @@ function Sheet({ documentId, sheet }: SheetProps) {
             view.set("state", next.state);
         }
 
-        setParams(view);
+        setParams(view, { replace: true });
     }
 
     return (

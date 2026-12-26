@@ -72,7 +72,7 @@ describe("ContractsPage", () => {
         expect(row.getByText("31.12.2027")).toBeInTheDocument();
         expect(row.getByText("Діє")).toBeInTheDocument();
         expect(screen.getByText("безстроково")).toBeInTheDocument();
-        expect(screen.getByText("Продовжиться; повідомити до 01.12.2027")).toBeInTheDocument();
+        expect(screen.getByText("Продовжиться, якщо не відмовитися до 01.12.2027")).toBeInTheDocument();
         expect(await screen.findByText(/3 договори/)).toBeInTheDocument();
         expect(screen.getByText(/1 договір/)).toBeInTheDocument();
     });
@@ -90,12 +90,13 @@ describe("ContractsPage", () => {
         const { calls, user } = renderRegister([makeItem()]);
         await screen.findByRole("link", { name: /Постачання паперу/ });
 
-        await chooseOption(user, "Коли закінчується", "Закінчуються за 30 дн.");
+        await chooseOption(user, "Коли закінчується", "Закінчуються протягом 30 дн.");
         await waitFor(() => expect(calls.at(-1)?.query.get("EndsWithin")).toBe("30"));
 
         await user.click(screen.getByRole("button", { name: /Більше фільтрів/ }));
         await user.type(screen.getByRole("textbox", { name: "Сума від" }), "1 000,50{Enter}");
         await waitFor(() => expect(calls.at(-1)?.query.get("AmountFrom")).toBe("1000.5"));
+        expect(screen.getByRole("textbox", { name: "Сума від" })).toHaveFocus();
         await chooseOption(user, "Валюта", "EUR");
         await waitFor(() => expect(calls.at(-1)?.query.get("Currency")).toBe("EUR"));
 
@@ -143,8 +144,8 @@ describe("ContractsPage", () => {
     it("offers to drop the filters that leave nothing", async () => {
         const { calls, user } = renderRegister([], "/contracts?state=Terminated");
 
-        expect(await screen.findByText("Договорів не знайдено")).toBeInTheDocument();
-        await user.click(screen.getByRole("button", { name: "Скинути фільтри" }));
+        const empty = (await screen.findByText("Договорів не знайдено")).parentElement as HTMLElement;
+        await user.click(within(empty).getByRole("button", { name: "Скинути фільтри" }));
         await waitFor(() => expect(calls.at(-1)?.query.has("State")).toBe(false));
         expect(await screen.findByText("Договорів ще немає")).toBeInTheDocument();
     });

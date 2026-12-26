@@ -48,7 +48,7 @@ export function ChatsPage() {
             }
         } catch (failure) {
             if (stillWanted()) {
-                toast(describeError(failure, t`Не вдалося почати чат.`), { tone: "error" });
+                toast(describeError(failure, t`Не вдалося почати чат. Спробуйте ще раз.`), { tone: "error" });
                 await navigate("/chats", { replace: true });
             }
         }

@@ -96,7 +96,8 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
 
         if (!password) {
             toast(t`Введіть пароль.`, { tone: "warning" });
-            lead("input[type=password]");
+            // Not by its type: a shown password is a text field.
+            lead("input[autocomplete=new-password]");
             return;
         }
 
@@ -241,7 +242,7 @@ export function OwnerCard({ owner, onForget, busy, title, extra = [] }: OwnerCar
                         ? []
                         : [
                               [t`Сертифікат №`, owner.serial] as const,
-                              [t`Дійсний до`, owner.validTo ? formatDateTime(owner.validTo) : null] as const,
+                              [t`Чинний до`, owner.validTo ? formatDateTime(owner.validTo) : null] as const,
                           ]),
                     ...extra,
                 ]}

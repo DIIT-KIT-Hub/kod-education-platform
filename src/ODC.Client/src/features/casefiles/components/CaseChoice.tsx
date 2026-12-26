@@ -48,7 +48,7 @@ export function CaseChoice({ chosen, onChange }: CaseChoiceProps) {
         return (
             <EmptyState
                 icon={FolderArchive}
-                title={t`Справ із минулим строком немає`}
+                title={t`Немає справ, строк зберігання яких минув`}
                 text={t`Тут з'являться закриті справи, строк зберігання яких минув і які ще не внесено до акта.`}
             />
         );

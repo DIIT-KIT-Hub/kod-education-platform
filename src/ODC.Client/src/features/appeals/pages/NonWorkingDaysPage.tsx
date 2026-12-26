@@ -76,7 +76,7 @@ export function NonWorkingDaysPage() {
                     caption={t`Неробочі дні`}
                     emptyIcon={CalendarOff}
                     emptyTitle={t`Неробочих днів ще не додано`}
-                    emptyText={t`Суботи й неділі враховано й так. Додайте свята та інші неробочі дні організації.`}
+                    emptyText={t`Суботи й неділі вже вважаються неробочими. Додайте свята та інші неробочі дні організації.`}
                     emptyAction={create}
                 />
             )}
@@ -102,7 +102,7 @@ function DayTools({ day, onEdit }: { readonly day: NonWorkingDayDto; readonly on
             await refreshAppeals(queryClient);
             toast(t`Неробочий день видалено`);
         },
-        onError: (failure) => toast(describeError(failure, t`Не вдалося видалити день. Спробуйте ще раз.`), { tone: "error" }),
+        onError: (failure) => toast(describeError(failure, t`Не вдалося видалити неробочий день. Спробуйте ще раз.`), { tone: "error" }),
     });
 
     /**
@@ -112,7 +112,7 @@ function DayTools({ day, onEdit }: { readonly day: NonWorkingDayDto; readonly on
         const confirmed = await confirm({
             title: t`Видалити неробочий день?`,
             text: t`${date} знову вважатиметься робочим днем. Уже встановлені строки не зміняться.`,
-            confirmText: t`Видалити день`,
+            confirmText: t`Видалити неробочий день`,
             danger: true,
         });
         if (confirmed) {

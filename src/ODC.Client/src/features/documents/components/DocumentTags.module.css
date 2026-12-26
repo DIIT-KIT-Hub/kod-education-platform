@@ -21,7 +21,8 @@
 .tag {
     display: inline-block;
     max-width: 100%;
-    padding: 0.2rem var(--ds-space-3);
+    /* With its line the tag is 24 px tall: a link of the card is a target of its own (WCAG 2.5.8). */
+    padding: 0.3rem var(--ds-space-3);
     border-radius: var(--ds-radius-pill);
     background: var(--ds-color-surface-3);
     color: var(--ds-color-text);

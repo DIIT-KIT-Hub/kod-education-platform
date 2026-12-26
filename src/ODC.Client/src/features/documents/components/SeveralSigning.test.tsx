@@ -173,7 +173,7 @@ function show(...ids: string[]) {
  * @param user Clicks and types.
  */
 async function readKey(user: ReturnType<typeof renderPage>["user"]): Promise<void> {
-    const agree = await screen.findByRole("checkbox", { name: "Я переглянув(ла) перелік і підписую ці документи" });
+    const agree = await screen.findByRole("checkbox", { name: "Перелік переглянуто, підписую ці документи" });
     await waitFor(() => expect(agree).toBeEnabled());
     await user.click(agree);
     await user.click(screen.getByRole("button", { name: "Далі" }));
@@ -219,7 +219,7 @@ describe("SeveralSigning", () => {
 
         await user.click(screen.getByRole("button", { name: "Прибрати Наказ d2" }));
         expect(screen.queryByText("Наказ d2")).not.toBeInTheDocument();
-        await user.click(screen.getByRole("checkbox", { name: "Я переглянув(ла) перелік і підписую ці документи" }));
+        await user.click(screen.getByRole("checkbox", { name: "Перелік переглянуто, підписую ці документи" }));
         expect(screen.getByRole("button", { name: "Далі" })).toBeEnabled();
         expect(sent).toEqual([]);
     });
@@ -345,7 +345,7 @@ describe("SeveralSigning", () => {
         expect(row("d2").getByText("Не розпочато")).toBeInTheDocument();
 
         await user.click(screen.getByRole("button", { name: "Переглянути решту й зчитати ключ" }));
-        expect(await screen.findByRole("checkbox", { name: "Я переглянув(ла) перелік і підписую ці документи" })).not.toBeChecked();
+        expect(await screen.findByRole("checkbox", { name: "Перелік переглянуто, підписую ці документи" })).not.toBeChecked();
         await waitFor(() => expect(screen.getByRole("link", { name: /Наказ d2/ })).toBeInTheDocument());
     });
 
@@ -391,7 +391,7 @@ describe("SeveralSigning", () => {
     it("asks for no key without a taxpayer number", async () => {
         mockApi("get", "/api/v1/profile", makeProfile({ taxNumber: null, taxNumberConfirmed: false }));
         const { user } = show("d1");
-        const agree = await screen.findByRole("checkbox", { name: "Я переглянув(ла) перелік і підписую ці документи" });
+        const agree = await screen.findByRole("checkbox", { name: "Перелік переглянуто, підписую ці документи" });
         await waitFor(() => expect(agree).toBeEnabled());
         await user.click(agree);
 

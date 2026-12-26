@@ -45,9 +45,9 @@ export function AppealActions({ appeal, onOpen }: AppealActionsProps) {
      */
     async function erase(): Promise<void> {
         const agreed = await confirm({
-            title: t`Вилучити персональні дані?`,
-            text: t`Ім'я, контакти, зміст звернення та примітки буде стерто назавжди. Тема, строки й підсумок залишаться для звітів. Документи звернення не зміняться.`,
-            confirmText: t`Вилучити персональні дані`,
+            title: t`Видалити персональні дані?`,
+            text: t`Ім'я, контакти, зміст звернення та примітки буде видалено назавжди. Тема, строки й підсумок залишаться для звітів. Документи звернення не зміняться.`,
+            confirmText: t`Видалити персональні дані`,
             danger: true,
         });
         if (!agreed) {
@@ -55,7 +55,7 @@ export function AppealActions({ appeal, onOpen }: AppealActionsProps) {
         }
 
         setErasing(true);
-        await run(() => appealsApi.erase(appeal.id, appeal.revision), t`Персональні дані вилучено`);
+        await run(() => appealsApi.erase(appeal.id, appeal.revision), t`Персональні дані видалено`);
         setErasing(false);
     }
 
@@ -89,7 +89,7 @@ export function AppealActions({ appeal, onOpen }: AppealActionsProps) {
                 )}
                 {canErase && (
                     <Button block variant="dangerQuiet" icon={Eraser} busy={erasing} onClick={() => void erase()}>
-                        {t`Вилучити персональні дані`}
+                        {t`Видалити персональні дані`}
                     </Button>
                 )}
             </div>

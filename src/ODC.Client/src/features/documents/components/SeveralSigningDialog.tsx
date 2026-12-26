@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Info, RotateCw, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { loadErrorMessage } from "@/shared/api/loadErrors";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -10,7 +10,13 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { fittingDocuments, signingListQuery, type ChosenDocument } from "@/features/documents/api/severalDocumentsApi";
 import { maxSelected } from "@/features/documents/lib/selection";
-import { SeveralSigning, type SeveralSigningProps } from "./SeveralSigning";
+import type { SeveralSigningProps } from "./SeveralSigning";
+
+/**
+ * The list to read, the key and the signing itself: loaded when the window first opens, so neither the register nor a card
+ * holds the signing code for whoever only reads.
+ */
+const SeveralSigning = lazy(() => import("./SeveralSigning").then((module) => ({ default: module.SeveralSigning })));
 
 /**
  * Props of {@link SeveralSigningDialog}.
@@ -42,19 +48,22 @@ export function SeveralSigningDialog({ open, items, fixed = false, seal = false,
     const title = fixed ? t`Підписання документа з додатками` : t`Підписання кількох документів`;
     return (
         <Dialog open={open} wide locked={busy} onClose={onClose} title={seal ? t`Печатка на документі з додатками` : title}>
-            {open &&
-                (items.some((item) => item.annexCount > 0) ? (
-                    <WithAnnexes chosen={items} fixed={fixed} seal={seal} onBusyChange={setBusy} onDone={onDone} onClose={onClose} />
-                ) : (
-                    <SeveralSigning
-                        items={items.map((item) => ({ ...item, chosenId: item.id }))}
-                        fixed={fixed}
-                        seal={seal}
-                        onBusyChange={setBusy}
-                        onDone={onDone}
-                        onClose={onClose}
-                    />
-                ))}
+            {open && (
+                <Suspense fallback={<SkeletonList rows={3} />}>
+                    {items.some((item) => item.annexCount > 0) ? (
+                        <WithAnnexes chosen={items} fixed={fixed} seal={seal} onBusyChange={setBusy} onDone={onDone} onClose={onClose} />
+                    ) : (
+                        <SeveralSigning
+                            items={items.map((item) => ({ ...item, chosenId: item.id }))}
+                            fixed={fixed}
+                            seal={seal}
+                            onBusyChange={setBusy}
+                            onDone={onDone}
+                            onClose={onClose}
+                        />
+                    )}
+                </Suspense>
+            )}
         </Dialog>
     );
 }

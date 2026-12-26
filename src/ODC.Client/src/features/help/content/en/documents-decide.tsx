@@ -43,7 +43,7 @@ export function Content() {
             <Steps>
                 <li>Open the document and read the file.</li>
                 <li>
-                    Click <Ui>I have read it</Ui> and confirm this in the window.
+                    Click <Ui>Confirm acknowledgement</Ui>, then the same button in the window.
                 </li>
             </Steps>
             <p>You can't decline a document in this role. If you notice a mistake, write to the author before you confirm.</p>

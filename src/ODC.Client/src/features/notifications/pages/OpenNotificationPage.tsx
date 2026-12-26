@@ -44,7 +44,7 @@ export function OpenNotificationPage() {
                 page
                 icon={BellOff}
                 title={t`Сповіщення не знайдено`}
-                text={t`Його вже видалено або воно належить іншому обліковому запису.`}
+                text={t`Його вже видалено, або воно належить іншому обліковому запису.`}
             >
                 <ButtonLink to="/notifications" variant="secondary">
                     {t`Усі сповіщення`}

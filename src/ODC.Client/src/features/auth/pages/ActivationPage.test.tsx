@@ -91,7 +91,7 @@ describe("ActivationPage", () => {
 
         await page.user.type(screen.getByRole("textbox", { name: "Код із листа" }), "111111");
 
-        expect(await screen.findByText("Цей код більше не діє. Запросіть новий — попередні коди перестануть діяти.")).toBeInTheDocument();
+        expect(await screen.findByText("Цей код більше не діє. Надішліть новий і введіть код з останнього листа.")).toBeInTheDocument();
         expect(screen.queryByRole("textbox", { name: "Код із листа" })).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Надіслати код ще раз" })).toBeEnabled();
     });

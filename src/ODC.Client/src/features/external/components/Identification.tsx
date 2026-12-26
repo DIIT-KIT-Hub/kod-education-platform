@@ -193,7 +193,7 @@ export function Identification({
                 <TaxNumberStatement
                     key={statement.text}
                     text={statement.text}
-                    title={t`Підписати заяву про особу?`}
+                    title={t`Підписати заяву для підтвердження особи?`}
                     description={t`Ваш ключ підписує цю заяву, щоб кабінет переконався, що запрошення надіслано саме Вам. Документ Ви підпишете окремо, коли прочитаєте його. Підписано буде саме цей текст.`}
                     onAnswer={statement.answer}
                 />

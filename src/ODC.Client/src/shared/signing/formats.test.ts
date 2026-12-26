@@ -276,7 +276,7 @@ describe("XAdES enveloped", () => {
         expect(packagingProblem("XAdES", "Enveloped", 0, false)).toBeNull();
         expect(packagingProblem("XAdES", "Detached", 3, false)).toBeNull();
         expect(packagingProblem("CAdES", "Enveloped", 1, false)).toBeNull();
-        expect(packagingProblem("XAdES", "Enveloped", 1, false)?.message).toContain("оберіть файл XML");
+        expect(packagingProblem("XAdES", "Enveloped", 1, false)?.message).toContain("Оберіть файл XML");
         expect(packagingProblem("XAdES", "Enveloped", 2, false)?.message).toContain("Кілька файлів");
     });
 

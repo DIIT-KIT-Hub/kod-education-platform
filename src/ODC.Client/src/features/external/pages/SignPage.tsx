@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleX, LogOut, RotateCw, ShieldAlert, TimerOff } from "lucide-react";
+import { LogOut, RotateCw, ShieldAlert, TimerOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { describeError } from "@/shared/api/problem";
@@ -12,7 +12,7 @@ import { Card } from "@/shared/ui/Card";
 import { DocumentTitle } from "@/shared/ui/DocumentTitle";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { SkeletonText } from "@/shared/ui/Skeleton";
-import { externalDocumentQuery, externalSessionQuery } from "@/features/external/api/externalSigningApi";
+import { externalDocumentQuery, externalSessionQuery, readVisitAgain } from "@/features/external/api/externalSigningApi";
 import { CodeForm } from "@/features/external/components/CodeForm";
 import { PublicHeading, PublicPage } from "@/features/external/components/PublicPage";
 import { Visit, type VisitEnd } from "@/features/external/components/Visit";
@@ -55,7 +55,7 @@ export function SignPage() {
      */
     async function enter(): Promise<void> {
         queryClient.removeQueries({ queryKey: externalDocumentQuery.queryKey });
-        await queryClient.refetchQueries({ queryKey: externalSessionQuery.queryKey });
+        await readVisitAgain(queryClient);
         setRound((value) => value + 1);
         setCode("");
         setAsking(false);
@@ -63,13 +63,14 @@ export function SignPage() {
     }
 
     /**
-     * Shows how the visit ended. The next code needs the token of whoever the browser is now.
+     * Shows how the visit ended. The next code needs the token of whoever the browser is now; after a refusal none is asked
+     * for, so a visit that cannot be read then does not take the answer off the page.
      * @param how How it ended.
      */
     function finish(how: VisitEnd): void {
         setEnd(how);
         queryClient.removeQueries({ queryKey: externalDocumentQuery.queryKey });
-        void queryClient.refetchQueries({ queryKey: externalSessionQuery.queryKey });
+        void (how === "refused" ? queryClient.refetchQueries({ queryKey: externalSessionQuery.queryKey }) : readVisitAgain(queryClient));
     }
 
     if (session.error && !session.data) {
@@ -115,23 +116,19 @@ export function SignPage() {
     if (end === "refused") {
         return (
             <PublicPage>
-                <DocumentTitle>{t`Ви відмовилися від підпису`}</DocumentTitle>
-                <Card>
-                    <EmptyState
-                        page
-                        icon={CircleX}
-                        title={t`Ви відмовилися від підпису`}
-                        text={t`Автор отримав причину. Якщо він виправить документ і надішле його знову, Вам надійде новий лист.`}
-                    />
-                </Card>
+                <PublicHeading title={t`Ви відмовилися від підпису`} focus>
+                    {t`Автор отримав причину. Якщо він виправить документ і надішле його знову, Вам надійде новий лист.`}
+                </PublicHeading>
             </PublicPage>
         );
     }
 
+    const off = info.data?.externalSigning === false;
     return (
         <PublicPage>
-            <PublicHeading title={t`Підписання за запрошенням`}>
-                {t`Введіть код із листа. Обліковий запис не потрібен: знадобиться лише Ваш ключ кваліфікованого електронного підпису.`}
+            <PublicHeading title={t`Підписання за запрошенням`} focus={end !== null}>
+                {!off &&
+                    t`Введіть код із листа. Обліковий запис не потрібен: знадобиться лише Ваш ключ кваліфікованого електронного підпису.`}
             </PublicHeading>
             {end === "closed" && (
                 <Alert tone="danger" icon={TimerOff} title={t`Сеанс завершено`}>
@@ -143,20 +140,24 @@ export function SignPage() {
                     {t`Щоб повернутися до документа, введіть код із листа.`}
                 </Alert>
             )}
-            {info.data?.externalSigning === false ? (
+            {off ? (
                 <Alert tone="outline" title={t`Підписання за запрошенням вимкнено`}>
                     {t`Зверніться до людини, яка Вас запросила.`}
                 </Alert>
             ) : (
                 <CodeForm key={code} initial={code} onEntered={enter} />
             )}
-            <Card title={t`Що буде далі`}>
-                <ol className={layout.stack}>
-                    <li>{t`Ви зчитаєте свій ключ і підпишете коротку заяву: так кабінет переконається, що запрошення надіслано саме Вам.`}</li>
-                    <li>{t`Відкриється документ: його можна прочитати й завантажити.`}</li>
-                    <li>{t`Ви підпишете документ або відмовитеся й назвете причину.`}</li>
-                </ol>
-            </Card>
+            {!off && (
+                <Card title={t`Що буде далі`}>
+                    <ol className={layout.stack}>
+                        <li>
+                            {t`Ви зчитаєте свій ключ і підпишете коротку заяву: так кабінет переконається, що запрошення надіслано саме Вам.`}
+                        </li>
+                        <li>{t`Відкриється документ: його можна прочитати й завантажити.`}</li>
+                        <li>{t`Ви підпишете документ або відмовитеся й назвете причину.`}</li>
+                    </ol>
+                </Card>
+            )}
             <p className={[layout.textSm, layout.muted].join(" ")}>
                 <Link className={layout.link} to="/about-emails">
                     {t`Як упізнати справжній лист кабінету`}

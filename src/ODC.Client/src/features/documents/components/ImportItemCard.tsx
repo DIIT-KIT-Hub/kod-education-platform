@@ -96,7 +96,7 @@ export function ImportItemCard({ item, originals, types, line, locked, onChange,
                 )}
                 {line && !refused && !imported && (
                     <>
-                        <Field className={styles.whole} label={t`Назва`} hint={t`Якщо не вказати, назвою стане ім'я файла.`}>
+                        <Field className={styles.whole} label={t`Назва`} hint={t`Якщо не вказати, назвою стане ім'я файлу.`}>
                             {(ids) => (
                                 <TextInput
                                     {...ids}

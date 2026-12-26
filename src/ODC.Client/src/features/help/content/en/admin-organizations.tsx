@@ -87,7 +87,7 @@ export function Content() {
             </Steps>
             <p>
                 Until that day, the organization's page has the <Ui>Cancel deletion</Ui> and <Ui>Delete now</Ui> buttons. After a
-                cancellation, the organization stays suspended. To skip the wait, tick <Ui>Delete right away</Ui> when you delete it.
+                cancellation, the organization stays suspended. To skip the wait, tick <Ui>Delete now</Ui> when you delete it.
             </p>
             <Warning title="Deleted data doesn't come back">
                 Documents, files and other data of the organization are gone for good. They can be restored only from a backup, if one was

@@ -204,7 +204,7 @@ describe("OrganizationPage", () => {
         mockApi("get", "/api/v1/organizations/{code}", () => problem(404, "not_found", "Організацію не знайдено."));
         renderOrganization();
 
-        expect(await screen.findByText("Можливо, її видалено.")).toBeInTheDocument();
+        expect(await screen.findByText("Можливо, її вже видалено.")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "До організацій" })).toHaveAttribute("href", "/admin/organizations");
     });
 });
@@ -285,7 +285,7 @@ describe("OrganizationPage — states and details", () => {
 
         expect(await screen.findByText(/крок: У черзі на створення/)).toBeInTheDocument();
         expect(await screen.findByText("Не вдалося створити організацію", undefined, { timeout: 4500 })).toBeInTheDocument();
-        expect(screen.getByText(/Невдале створення організації/)).toBeInTheDocument();
+        expect(screen.getByText(/Організацію не створено/)).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "До організацій" })).toHaveAttribute("href", "/admin/organizations");
 
         // The refusal ends the asking.
@@ -382,7 +382,7 @@ describe("OrganizationPage — states and details", () => {
         const page = renderOrganization();
 
         const card = await cardOf("Люди");
-        expect(within(card).getByText("Показано 12 з 25 за прізвищем.")).toBeInTheDocument();
+        expect(within(card).getByText("Показано 12 з 25, упорядковано за прізвищем.")).toBeInTheDocument();
         expect(within(card).getByText("Працівник 10")).toBeInTheDocument();
         expect(within(card).queryByText("Працівник 11")).not.toBeInTheDocument();
         await page.user.click(within(card).getByRole("link", { name: "2" }));
@@ -471,7 +471,7 @@ describe("OrganizationPage — states and details", () => {
         await page.user.type(within(dialog).getByRole("textbox", { name: /Введіть код організації \(ORG\)/ }), "org");
         // Without the choice the deletion is only decided: it waits for the days of grace.
         expect(within(dialog).getByRole("button", { name: "Призначити видалення" })).toBeEnabled();
-        await page.user.click(within(dialog).getByRole("checkbox", { name: /Видалити негайно/ }));
+        await page.user.click(within(dialog).getByRole("checkbox", { name: /Видалити зараз/ }));
         await page.user.click(within(dialog).getByRole("button", { name: "Видалити назавжди" }));
 
         await findToast("Організацію «Перша організація» видалено");

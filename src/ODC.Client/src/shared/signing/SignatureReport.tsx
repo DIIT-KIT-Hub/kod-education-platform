@@ -130,7 +130,7 @@ export function SignatureReport({ input, ownSerial }: SignatureReportProps) {
             const pdf = await buildTextPdf(protocolDocument(input));
             saveBlob(new Blob([pdf], { type: "application/pdf" }), fileName);
         } catch {
-            toast(t`Не вдалося створити протокол.`, { tone: "error" });
+            toast(t`Не вдалося створити протокол. Спробуйте ще раз.`, { tone: "error" });
         } finally {
             setBusy(false);
         }
@@ -162,9 +162,9 @@ export function SignatureReport({ input, ownSerial }: SignatureReportProps) {
                         />
                         {warned > 0 && warned < count && (
                             <Button
-                                variant={warnedOnly ? "primary" : "secondary"}
+                                variant="secondary"
                                 icon={TriangleAlert}
-                                aria-pressed={warnedOnly}
+                                pressed={warnedOnly}
                                 onClick={() => narrow(term, !warnedOnly)}
                             >
                                 {t`Із зауваженнями: ${warned}`}

@@ -40,6 +40,15 @@ export function ExecuteActDialog({ act, open, onClose, onExecute }: ExecuteActDi
     const documents = act.cases.reduce((sum, item) => sum + item.documentCount, 0);
 
     /**
+     * Closes the window and forgets the number: the next opening asks for it again.
+     */
+    function close(): void {
+        setTyped("");
+        setWrong(false);
+        onClose();
+    }
+
+    /**
      * Begins the destruction once the number is right.
      * @param event The submit event.
      */
@@ -48,6 +57,7 @@ export function ExecuteActDialog({ act, open, onClose, onExecute }: ExecuteActDi
         const number = typed.trim();
         setWrong(number !== name);
         if (number !== name) {
+            event.currentTarget.querySelector("input")?.focus();
             return;
         }
 
@@ -62,7 +72,7 @@ export function ExecuteActDialog({ act, open, onClose, onExecute }: ExecuteActDi
     }
 
     return (
-        <Dialog open={open} onClose={onClose} locked={busy} title={t`Знищити документи за актом?`}>
+        <Dialog open={open} onClose={close} locked={busy} title={t`Знищити документи за актом?`}>
             <form className={layout.stack} noValidate onSubmit={(event) => void submit(event)}>
                 <Alert tone="danger" icon={Flame}>
                     {t`Буде знищено справ: ${cases}, документів: ${documents}. Файли, підписи й тексти документів видаляться назавжди. Зупинити знищення не можна.`}
@@ -86,7 +96,7 @@ export function ExecuteActDialog({ act, open, onClose, onExecute }: ExecuteActDi
                     )}
                 </Field>
                 <DialogActions>
-                    <Button variant="secondary" disabled={busy} onClick={onClose}>
+                    <Button variant="secondary" disabled={busy} onClick={close}>
                         {t`Скасувати`}
                     </Button>
                     <Button type="submit" variant="danger" icon={Flame} busy={busy}>

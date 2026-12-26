@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { counterpartyKindNames } from "@/shared/i18n/display";
 import { Field } from "@/shared/ui/Field";
 import { SearchInput } from "@/shared/ui/SearchInput";
@@ -22,14 +22,17 @@ export interface CounterpartyFilterProps {
  */
 export function CounterpartyFilter({ onCounterparty }: CounterpartyFilterProps) {
     const { t } = useLingui();
+    const place = useRef<HTMLDivElement>(null);
     const [term, setTerm] = useState("");
     const found = useQuery(counterpartyOptionsQuery(term));
     const items = term.length >= minCounterpartyTerm ? found.data : undefined;
 
     return (
-        <div className={styles.search}>
+        <div ref={place} className={styles.search}>
             <Field label={t`Контрагент`}>
-                {(ids) => <SearchInput id={ids.id} value={term} placeholder={t`Контрагент: назва або код ЄДРПОУ`} onSearch={setTerm} />}
+                {(ids) => (
+                    <SearchInput id={ids.id} labelled value={term} placeholder={t`Контрагент: назва або код ЄДРПОУ`} onSearch={setTerm} />
+                )}
             </Field>
             {items?.length === 0 && (
                 <p className={styles.nothing} role="status">
@@ -45,6 +48,8 @@ export function CounterpartyFilter({ onCounterparty }: CounterpartyFilterProps) 
                                 onClick={() => {
                                     onCounterparty(item.id);
                                     setTerm("");
+                                    // The found list goes away with the click.
+                                    place.current?.querySelector("input")?.focus();
                                 }}
                             >
                                 <span>{item.name}</span>

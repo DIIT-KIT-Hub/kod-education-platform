@@ -111,7 +111,7 @@ describe("the API keys", () => {
         await user.click(await screen.findByRole("button", { name: "Створити ключ" }));
         const form = await dialogOf("Новий ключ API");
         await user.click(within(form).getByRole("button", { name: "Створити ключ" }));
-        expect(await within(form).findByText("Назвіть ключ, щоб потім упізнати його в списку.")).toBeInTheDocument();
+        expect(await within(form).findByText("Назвіть ключ API, щоб потім упізнати його в списку.")).toBeInTheDocument();
         expect(within(form).getByText("Оберіть хоча б один дозвіл.")).toBeInTheDocument();
 
         await user.type(within(form).getByLabelText(/Назва ключа/), "1С");
@@ -127,7 +127,7 @@ describe("the API keys", () => {
         expect(created[0]?.body).toMatchObject({ name: "1С", lifetimeDays: 90 });
         expect(created[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
 
-        await user.click(within(secret).getByRole("button", { name: "Збережено, закрити" }));
+        await user.click(within(secret).getByRole("button", { name: "Закрити, усе збережено" }));
         await waitFor(() => expect(screen.queryByText("odc_pat_new_secret")).not.toBeInTheDocument());
     });
 

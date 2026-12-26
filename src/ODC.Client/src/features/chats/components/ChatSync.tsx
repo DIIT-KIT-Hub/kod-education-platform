@@ -1,11 +1,21 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { useMatch, useNavigate } from "react-router";
-import type { ChatMessageDto, UserRefDto } from "@/shared/api/schema";
+import type { ChatMessageDto, ChatSummaryDto, UserRefDto } from "@/shared/api/schema";
 import { useLiveEvent } from "@/shared/realtime/live";
 import { useCurrentUser } from "@/shared/session/session";
 import { toast } from "@/shared/ui/Toast";
-import { applyRead, catchUp, chatKeys, chatsQuery, receiveMessage, touchList, type ChatThread } from "@/features/chats/api/chatsApi";
+import {
+    applyRead,
+    catchUp,
+    changesList,
+    chatKeys,
+    chatsQuery,
+    forgetHistory,
+    receiveMessage,
+    touchList,
+    type ChatThread,
+} from "@/features/chats/api/chatsApi";
 import { clearTyping, noteTyping } from "@/features/chats/lib/typing";
 
 /**
@@ -46,7 +56,9 @@ export function ChatSync() {
     });
     useLiveEvent("ChatMessageChanged", (message: ChatMessageDto) => {
         receiveMessage(queryClient, message);
-        void queryClient.invalidateQueries({ queryKey: chatKeys.list });
+        if (changesList(queryClient, message)) {
+            void queryClient.invalidateQueries({ queryKey: chatKeys.list });
+        }
     });
     useLiveEvent("ChatChanged", (chatId: string) => {
         void queryClient.invalidateQueries({ queryKey: chatKeys.list });
@@ -62,7 +74,7 @@ export function ChatSync() {
         }
     });
     useLiveEvent("ChatHistoryCleared", (chatId: string) => {
-        void queryClient.invalidateQueries({ queryKey: chatKeys.thread(chatId) });
+        void forgetHistory(queryClient, chatId);
         void queryClient.invalidateQueries({ queryKey: chatKeys.list });
     });
     useLiveEvent("ChatRead", (chatId: string, userId: string, sequence: number) => applyRead(queryClient, chatId, userId, sequence, me));
@@ -72,11 +84,20 @@ export function ChatSync() {
 }
 
 /**
- * The number of unread messages in all chats (the badge of the menu).
+ * Adds up the unread messages of the chats.
+ * @param chats The chats.
+ * @returns The number.
+ */
+function sumUnread(chats: readonly ChatSummaryDto[]): number {
+    return chats.reduce((sum, chat) => sum + chat.unreadCount, 0);
+}
+
+/**
+ * The number of unread messages in all chats (the badge of the menu). Only a change of the number renders the caller
+ * again: the shell of every page asks for it.
  * @param enabled Whether the user may use chats.
  * @returns The number.
  */
 export function useUnreadChats(enabled: boolean): number {
-    const { data } = useQuery({ ...chatsQuery, enabled });
-    return data?.reduce((sum, chat) => sum + chat.unreadCount, 0) ?? 0;
+    return useQuery({ ...chatsQuery, enabled, select: sumUnread }).data ?? 0;
 }

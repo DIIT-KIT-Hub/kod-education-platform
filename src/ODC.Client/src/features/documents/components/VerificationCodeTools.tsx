@@ -88,7 +88,7 @@ export function VerificationCodeTools({ documentId, code }: VerificationCodeTool
                 subtitle={t`QR-код на аркуші відкриває сторінку, де будь-хто без входу в кабінет побачить номер документа, його стан і підписи.`}
             >
                 <div className={layout.cluster}>
-                    <CopyButton value={code.address}>{t`Копіювати адресу`}</CopyButton>
+                    <CopyButton value={code.address}>{t`Скопіювати адресу`}</CopyButton>
                     {revokeButton}
                 </div>
             </Card>

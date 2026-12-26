@@ -82,7 +82,7 @@ describe("DocumentAcquaintance", () => {
         openFile();
         expect(button).toBeEnabled();
         await user.click(button);
-        await user.click((await dialog("Підтвердити ознайомлення?")).getByRole("button", { name: "Ознайомлений(а)" }));
+        await user.click((await dialog("Підтвердити ознайомлення?")).getByRole("button", { name: "Підтвердити ознайомлення" }));
 
         expect(await screen.findByText("Ознайомлення підтверджено")).toBeInTheDocument();
         expect(confirmed.map((call) => call.body)).toEqual([{ roundId: "round-1", fileSha256 }]);
@@ -95,7 +95,7 @@ describe("DocumentAcquaintance", () => {
         const button = await screen.findByRole("button", { name: "Ознайомитися" });
         openFile();
         await user.click(button);
-        await user.click((await dialog("Підтвердити ознайомлення?")).getByRole("button", { name: "Ознайомлений(а)" }));
+        await user.click((await dialog("Підтвердити ознайомлення?")).getByRole("button", { name: "Підтвердити ознайомлення" }));
 
         expect(await screen.findByText("Ознайомлення вже закрито.")).toBeInTheDocument();
         await waitFor(() => expect(reads.length).toBeGreaterThan(1));

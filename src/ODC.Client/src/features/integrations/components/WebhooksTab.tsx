@@ -61,7 +61,7 @@ export function WebhooksTab() {
                 </Card>
             ) : (
                 <>
-                    <div className={layout.rowBetween}>
+                    <div className={styles.intro}>
                         <p
                             className={layout.muted}
                         >{t`Кабінет надсилає подію, щойно вона сталася. Назв і змісту документів у ній немає.`}</p>

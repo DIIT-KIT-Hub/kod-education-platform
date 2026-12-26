@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type DragEvent, type ReactNode } from "react";
 import styles from "./FileDrop.module.css";
 import { Icon } from "./Icon";
 
@@ -34,14 +34,30 @@ export interface FileDropProps {
  */
 export function FileDrop({ icon, title, hint, accept, multiple, disabled, id, compact, onFiles }: FileDropProps) {
     const [over, setOver] = useState(false);
+
+    /**
+     * Refuses a file while the area is blocked: the browser would open it in place of the page.
+     * @param event The drag event.
+     */
+    function refuse(event: DragEvent<HTMLLabelElement>): void {
+        if (disabled) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "none";
+        }
+    }
+
     return (
         <label
             className={styles.drop}
-            data-dragover={over || undefined}
+            data-dragover={(over && !disabled) || undefined}
             data-compact={compact || undefined}
             onDragEnter={() => setOver(true)}
             onDragLeave={() => setOver(false)}
-            onDrop={() => setOver(false)}
+            onDragOver={refuse}
+            onDrop={(event) => {
+                setOver(false);
+                refuse(event);
+            }}
         >
             <input
                 id={id}

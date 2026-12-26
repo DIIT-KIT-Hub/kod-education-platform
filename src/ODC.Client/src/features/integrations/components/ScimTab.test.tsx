@@ -94,7 +94,7 @@ describe("the provisioning connections", () => {
         expect(within(secret).getByText(options.baseUrl)).toBeInTheDocument();
         expect(renewed[0]?.body).toEqual({ lifetimeDays: 180 });
 
-        await user.click(within(secret).getByRole("button", { name: "Збережено, закрити" }));
+        await user.click(within(secret).getByRole("button", { name: "Закрити, усе збережено" }));
         await waitFor(() => expect(screen.queryByText("odc_scim_new_secret")).not.toBeInTheDocument());
     });
 

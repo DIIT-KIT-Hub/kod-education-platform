@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Eye, Newspaper, Pencil } from "lucide-react";
 import { useEffect } from "react";
 import { useParams } from "react-router";
-import { isRefusal } from "@/shared/api/loadErrors";
+import { isGone, isRefusal } from "@/shared/api/loadErrors";
 import { formatDate } from "@/shared/i18n/format";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
@@ -48,7 +48,8 @@ export function ArticlePage() {
         return <SkeletonPage variant="article" />;
     }
 
-    if (article.isError) {
+    // A reload that failed keeps the article already shown; only one that is gone leaves the page.
+    if (article.data === undefined || isGone(article.error)) {
         return (
             <>
                 <PageHeader
@@ -103,7 +104,8 @@ export function ArticlePage() {
             <p className={styles.lead}>{data.summary}</p>
             <ArticleBody html={data.bodyHtml} />
             <hr className={styles.divider} />
-            <Discussion articleId={data.id} />
+            {/* Of its own for every article: a comment begun under one must not go under the next. */}
+            <Discussion key={data.id} articleId={data.id} />
             <ButtonLink to="/news" variant="ghost" icon={ArrowLeft}>
                 {t`Усі новини`}
             </ButtonLink>

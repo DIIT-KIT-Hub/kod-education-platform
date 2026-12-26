@@ -33,10 +33,10 @@ export function Content() {
                 </li>
                 <li>Choose the day and write why it is non-working.</li>
                 <li>
-                    Press <Ui>Save the day</Ui>.
+                    Press <Ui>Save non-working day</Ui>.
                 </li>
             </Steps>
-            <p>The cabinet counts Saturdays and Sundays by itself. Add the holidays at the start of every year.</p>
+            <p>The cabinet already treats Saturdays and Sundays as non-working days. Add the holidays at the start of every year.</p>
             <Note>A change of the calendar doesn't move the deadlines already set.</Note>
 
             <h2>Give access</h2>

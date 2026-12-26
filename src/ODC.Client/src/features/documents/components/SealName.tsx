@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { insideQuotes } from "@/shared/lib/quotes";
 import styles from "./DocumentSignatures.module.css";
 
 /**
@@ -20,10 +21,10 @@ export interface SealNameProps {
  */
 export function SealName({ organization, code, keeper }: SealNameProps) {
     const { t } = useLingui();
-    const name = organization ?? "";
+    const name = insideQuotes(organization ?? "");
     return (
         <>
-            <span className={styles.name}>{t`Печатка організації «${name}»`}</span>
+            <span className={styles.name}>{organization ? t`Печатка організації «${name}»` : t`Печатка організації`}</span>
             {code && <span className={styles.detail}>{t`ЄДРПОУ ${code}`}</span>}
             <span className={styles.detail}>{t`Наклав(ла) ${keeper}`}</span>
         </>

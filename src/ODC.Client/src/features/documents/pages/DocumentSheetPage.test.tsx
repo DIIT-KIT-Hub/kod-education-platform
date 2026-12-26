@@ -285,7 +285,7 @@ describe("DocumentSheetPage", () => {
         mockApi("get", "/api/v1/documents/{id}/verification-code", makeCode({ canRevoke: false }));
         renderSheet();
 
-        expect(await screen.findByRole("button", { name: "Копіювати адресу" })).toBeInTheDocument();
+        expect(await screen.findByRole("button", { name: "Скопіювати адресу" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Відкликати код" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Створити код перевірки" })).not.toBeInTheDocument();
     });

@@ -56,7 +56,7 @@ describe("CaseFileEditorPage", () => {
 
         expect(await screen.findByText("Вкажіть індекс справи.")).toBeInTheDocument();
         expect(screen.getByText("Вкажіть заголовок справи.")).toBeInTheDocument();
-        expect(screen.getByText("Виберіть підрозділ.")).toBeInTheDocument();
+        expect(screen.getByText("Оберіть підрозділ.")).toBeInTheDocument();
         expect(created).toHaveLength(0);
     });
 

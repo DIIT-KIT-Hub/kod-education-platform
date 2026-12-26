@@ -71,6 +71,8 @@ function LinkRow({ link }: { readonly link: SignInLinkDto }) {
         try {
             await profileApi.removeSignInLink(link.provider);
             toast(t`Вхід через провайдера від'єднано`);
+            // The pressed button goes with its row.
+            document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося від'єднати провайдера. Спробуйте ще раз.`), { tone: "error" });
         } finally {

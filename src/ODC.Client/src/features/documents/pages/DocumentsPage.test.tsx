@@ -149,6 +149,26 @@ describe("DocumentsPage", () => {
         expect(screen.getByRole("link", { name: "У додатку № 2026/0001/1" })).toHaveAttribute("href", "/documents/doc-7");
     });
 
+    it("never shows the documents of one section under another while they load", async () => {
+        mockList();
+        const { user } = renderList();
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+        let answer: () => void = () => undefined;
+        const asked = new Promise<void>((resolve) => {
+            answer = resolve;
+        });
+        mockApi("get", "/api/v1/documents", async () => {
+            await asked;
+            return Response.json(makePage([makeItem({ id: "doc-2", title: "Кошторис" })]));
+        });
+
+        await user.click(screen.getByRole("link", { name: "Створені мною" }));
+
+        await waitFor(() => expect(screen.queryByRole("link", { name: "Про затвердження графіка відпусток" })).not.toBeInTheDocument());
+        answer();
+        expect(await screen.findByRole("link", { name: "Кошторис" })).toBeInTheDocument();
+    });
+
     it("says that scans are not searched when no text holds the words", async () => {
         mockList([]);
         renderList({ url: "/documents?scope=Involved&search=відпуст&content=true" });
@@ -729,7 +749,7 @@ describe("DocumentsPage", () => {
         const put = mockApi("put", "/api/v1/documents/{id}/case-file", 204);
         const { user } = renderList({ url: "/documents?scope=Accessible" });
 
-        await user.click(await screen.findByRole("button", { name: "Розкласти до справ" }));
+        await user.click(await screen.findByRole("button", { name: "Розкласти по справах" }));
         expect(screen.queryByRole("checkbox", { name: "Вибрати документ «Незавершений наказ»" })).not.toBeInTheDocument();
         await user.click(screen.getByRole("checkbox", { name: "Вибрати всі на сторінці" }));
         await user.click(screen.getByRole("button", { name: "Покласти вибрані до справи" }));
@@ -746,6 +766,6 @@ describe("DocumentsPage", () => {
         renderList({ url: "/documents?scope=Accessible", user: makeUser({ permissions: ["documents.view"] }) });
 
         await screen.findByText("Про затвердження графіка відпусток");
-        expect(screen.queryByRole("button", { name: "Розкласти до справ" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Розкласти по справах" })).not.toBeInTheDocument();
     });
 });

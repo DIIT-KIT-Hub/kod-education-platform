@@ -60,7 +60,7 @@ export function UnitsPage() {
                 </span>
             ),
         },
-        { key: "staff", title: t`Працівників`, end: true, render: (unit) => unit.staffCount },
+        { key: "staff", title: t`Працівники`, end: true, render: (unit) => unit.staffCount },
         {
             key: "status",
             title: t`Статус`,

@@ -1,5 +1,5 @@
-import type { LucideIcon } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Check, type LucideIcon } from "lucide-react";
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from "react";
 import { Link } from "react-router";
 import { viewTarget } from "@/shared/lib/viewParams";
 import styles from "./Button.module.css";
@@ -43,7 +43,14 @@ interface CommonProps {
 /**
  * Props of {@link Button}.
  */
-export type ButtonProps = CommonProps & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "className">;
+export type ButtonProps = CommonProps &
+    Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "className"> & {
+        /**
+         * Makes the button a switch (a filter that is on or off). Switched on, it takes the light highlight and a check
+         * mark in place of its icon: what is chosen is light, the ink fill stays for actions.
+         */
+        readonly pressed?: boolean | undefined;
+    };
 
 /**
  * Props of {@link ButtonLink}.
@@ -88,7 +95,17 @@ function Content({ icon, iconEnd, iconOnly, children }: CommonProps) {
 }
 
 /**
+ * Swallows a press of a busy button: nothing runs twice and its form is not submitted again.
+ * @param event The click.
+ */
+function ignorePress(event: MouseEvent<HTMLButtonElement>): void {
+    event.preventDefault();
+}
+
+/**
  * A pill-shaped button. Hover floods it with the theme's contrast colour from the point where the pointer entered.
+ * A busy button keeps the focus: it is announced as unavailable (`aria-disabled`) and ignores presses, since the
+ * `disabled` attribute would take the focus away from whoever pressed it with the keyboard.
  * @param props The props.
  * @returns The button.
  */
@@ -104,13 +121,18 @@ export function Button({
     className,
     type = "button",
     disabled,
+    pressed,
     ...rest
 }: ButtonProps) {
+    const waiting = busy === true && disabled !== true;
     return (
         <button
             {...rest}
             type={type}
-            disabled={disabled === true || busy === true}
+            disabled={disabled === true}
+            aria-disabled={waiting || rest["aria-disabled"]}
+            onClick={waiting ? ignorePress : rest.onClick}
+            aria-pressed={pressed ?? rest["aria-pressed"]}
             aria-busy={busy || undefined}
             data-busy={busy || undefined}
             data-ghost={variant === "ghost" || undefined}
@@ -118,7 +140,7 @@ export function Button({
             title={iconOnly && typeof children === "string" ? children : rest.title}
             className={classes({ variant, size, block, iconOnly, className, children })}
         >
-            <Content icon={icon} iconEnd={iconEnd} iconOnly={iconOnly}>
+            <Content icon={pressed && icon ? Check : icon} iconEnd={iconEnd} iconOnly={iconOnly}>
                 {children}
             </Content>
         </button>

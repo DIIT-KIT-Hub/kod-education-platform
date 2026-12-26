@@ -111,6 +111,12 @@
     --_fill-border: var(--ds-color-danger);
 }
 
+/* A switch that is on: what is chosen is light, the ink fill stays for actions. */
+.secondary[aria-pressed="true"],
+.ghost[aria-pressed="true"] {
+    --_bg: var(--ds-color-surface-3);
+}
+
 /* A faded red fill still reads as a button that works. */
 .danger:disabled {
     --_bg: transparent;
@@ -137,6 +143,11 @@
 
 :global([data-inverse]) .secondary {
     --_border: var(--ds-color-on-inverse);
+}
+
+/* A switch that is on, on an inverse surface: a tint of the surface's own ink. */
+:global([data-inverse]) :is(.secondary, .ghost)[aria-pressed="true"] {
+    --_bg: color-mix(in srgb, var(--ds-color-on-inverse) 20%, transparent);
 }
 
 .md {

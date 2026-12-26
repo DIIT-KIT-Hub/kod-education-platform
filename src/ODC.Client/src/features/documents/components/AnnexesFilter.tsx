@@ -20,7 +20,7 @@ export interface AnnexesFilterProps {
 export function AnnexesFilter({ on, onChange }: AnnexesFilterProps) {
     const { t } = useLingui();
     return (
-        <Button variant={on ? "primary" : "secondary"} size="sm" icon={Paperclip} aria-pressed={on} onClick={() => onChange(!on)}>
+        <Button variant="secondary" size="sm" icon={Paperclip} pressed={on} onClick={() => onChange(!on)}>
             {t`Показувати додатки окремо`}
         </Button>
     );

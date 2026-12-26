@@ -45,7 +45,7 @@ export function Content() {
             <h2>Follow the invitation</h2>
             <p>
                 The document page shows the state of the invitation and how long it is valid beside the person's name. There the author can{" "}
-                <Ui>Send again</Ui> or <Ui>Revoke</Ui> the invitation.
+                <Ui>Send again</Ui> or <Ui>Revoke the invitation</Ui>.
             </p>
             <ul>
                 <li>A new e-mail has a new code, and the previous code stops working. Up to three e-mails can be sent in a day.</li>

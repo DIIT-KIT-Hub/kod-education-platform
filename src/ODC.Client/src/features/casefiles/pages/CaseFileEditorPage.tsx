@@ -9,6 +9,7 @@ import { z } from "zod";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { CaseFileDetailsDto } from "@/shared/api/schema";
 import { caseRetentionKindNames } from "@/shared/i18n/display";
+import { kyivDay } from "@/shared/i18n/format";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import layout from "@/shared/styles/layout.module.css";
 import { Button, ButtonLink } from "@/shared/ui/Button";
@@ -40,7 +41,8 @@ export function CaseFileEditorPage() {
         return <SkeletonPage variant="form" />;
     }
 
-    if (caseFile.isError) {
+    // A failed refresh in the background keeps the form with what was typed.
+    if (!caseFile.data) {
         return <CaseMissing error={caseFile.error} />;
     }
 
@@ -74,7 +76,7 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
                 .trim()
                 .min(1, t`Вкажіть заголовок справи.`)
                 .max(500),
-            organizationUnitId: z.string().min(1, t`Виберіть підрозділ.`),
+            organizationUnitId: z.string().min(1, t`Оберіть підрозділ.`),
             retentionKind: z.enum(["Years", "Permanent", "UntilNoLongerNeeded"]),
             retentionYears: z.string().trim(),
             scheduleReference: z.string().trim().max(200),
@@ -93,7 +95,7 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
     const { register, control, handleSubmit, formState, setError } = useForm({
         resolver: zodResolver(schema),
         defaultValues: {
-            year: String(existing?.year ?? new Date().getFullYear()),
+            year: String(existing?.year ?? kyivDay(new Date()).slice(0, 4)),
             index: existing?.index ?? "",
             title: existing?.title ?? "",
             organizationUnitId: existing?.organizationUnitId ?? "",
@@ -155,7 +157,7 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
                         <Field
                             label={t`Рік`}
                             required
-                            hint={existing ? t`Рік справи не змінюється.` : undefined}
+                            hint={existing ? t`Рік справи змінити не можна.` : undefined}
                             error={errors.year?.message}
                         >
                             {(ids) => (
@@ -182,7 +184,7 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
                                             value={field.value}
                                             onChange={field.onChange}
                                             onBlur={field.onBlur}
-                                            placeholder={t`Виберіть підрозділ`}
+                                            placeholder={t`Оберіть підрозділ`}
                                             options={(units.data ?? []).map((unit) => ({
                                                 value: unit.id,
                                                 label: unit.name,

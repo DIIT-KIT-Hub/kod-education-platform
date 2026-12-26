@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNavigation } from "react-router";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
@@ -22,6 +22,12 @@ export interface SearchInputProps {
     readonly labelled?: boolean;
     /** Focuses the field when it appears. */
     readonly autoFocus?: boolean;
+    /** The ids of the hint and the error (from `Field`). */
+    readonly "aria-describedby"?: string | undefined;
+    /** Marks an invalid choice. */
+    readonly "aria-invalid"?: boolean | undefined;
+    /** Tells that something must be found and chosen. */
+    readonly "aria-required"?: boolean | undefined;
 }
 
 /** How long after the last key the text is reported, in milliseconds. */
@@ -33,19 +39,36 @@ const pause = 350;
  * @param props The props.
  * @returns The field.
  */
-export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFocus }: SearchInputProps) {
+export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFocus, ...aria }: SearchInputProps) {
     const { t } = useLingui();
     const input = useRef<HTMLInputElement>(null);
     const [text, setText] = useState(value);
     const [shown, setShown] = useState(value);
+    // What this field reported last: it comes back as the value and must not replace what was typed since.
+    const [reported, setReported] = useState<string | null>(null);
     // The person has already chosen a row and its page is loading: a late search would cancel that and bring them back.
     const leaving = useNavigation().state !== "idle";
 
     // The address changed elsewhere (a tab, the back button): show its search.
     if (value !== shown) {
         setShown(value);
-        setText(value);
+        setReported(null);
+        if (value !== reported) {
+            setText(value);
+        }
     }
+
+    /**
+     * Reports a search.
+     * @param term The trimmed text.
+     */
+    function search(term: string): void {
+        setReported(term);
+        onSearch(term);
+    }
+
+    // The callback is a new one on every render of most pages: that must not start the pause again.
+    const searchTyped = useEffectEvent(() => search(text.trim()));
 
     useEffect(() => {
         if (leaving || text.trim() === value) {
@@ -58,7 +81,7 @@ export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFo
          * Reports the text.
          */
         function report(): void {
-            onSearch(text.trim());
+            searchTyped();
         }
 
         /**
@@ -75,14 +98,14 @@ export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFo
             clearTimeout(timer);
             document.removeEventListener("click", wait, true);
         };
-    }, [text, value, onSearch, leaving]);
+    }, [text, value, leaving]);
 
     /**
      * Empties the field, reports it at once and keeps the focus in the field.
      */
     function clear(): void {
         setText("");
-        onSearch("");
+        search("");
         input.current?.focus();
     }
 
@@ -90,6 +113,7 @@ export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFo
         <div className={styles.search} data-filled={text ? true : undefined}>
             <Icon icon={Search} className={styles.icon} />
             <input
+                {...aria}
                 ref={input}
                 id={id}
                 type="search"
@@ -103,7 +127,7 @@ export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFo
                 onKeyDown={(event) => {
                     if (event.key === "Enter") {
                         event.preventDefault();
-                        onSearch(text.trim());
+                        search(text.trim());
                     } else if (event.key === "Escape" && text) {
                         event.preventDefault();
                         event.stopPropagation();

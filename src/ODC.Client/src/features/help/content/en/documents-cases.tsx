@@ -41,7 +41,7 @@ export function Content() {
             </Steps>
             <p>
                 To file several documents, open the <Ui>All accessible</Ui> or <Ui>Archive</Ui> tab of the list. Click{" "}
-                <Ui>Sort into cases</Ui> and tick up to 50 documents.
+                <Ui>File into cases</Ui> and tick up to 50 documents.
             </p>
 
             <h2>Close a case</h2>
@@ -58,8 +58,8 @@ export function Content() {
             </p>
             <Note>A transferred case can't be added to an act of destruction. Its documents stay in the cabinet.</Note>
 
-            <h2>Watch over long-term keeping</h2>
-            <Table caption="What the “Long-term keeping” page shows" columns={["Tab", "What is on it"]}>
+            <h2>Watch over long-term storage</h2>
+            <Table caption="What the “Long-term storage” page shows" columns={["Tab", "What is on it"]}>
                 <tr>
                     <th scope="row">Signature dates</th>
                     <td>Documents whose signatures may be hard to verify later.</td>

@@ -55,7 +55,14 @@
     background: var(--ds-color-on-inverse);
     opacity: 0.25;
     transform-origin: left;
-    animation: runOut var(--_duration) linear forwards;
+    /* Drawn anew in another place (a dialog opened or closed), the line goes on from where it was. */
+    animation: runOut var(--_duration) linear calc(-1 * var(--_elapsed, 0ms)) forwards;
+}
+
+/* Nothing leaves while the pointer or the focus is on the notifications. */
+.region:hover .toast::after,
+.region:focus-within .toast::after {
+    animation-play-state: paused;
 }
 
 @keyframes runOut {

@@ -38,7 +38,6 @@ export function Conversation({ chatId }: ConversationProps) {
     // A chat the user left or that was deleted is the page's own state; other failures are a toast.
     const details = useQuery({ ...chatQuery(chatId), meta: { loadErrors: "refusal-is-content" } });
     const thread = useQuery({ ...threadQuery(chatId), meta: { loadErrors: "refusal-is-content" } });
-    const typing = useTyping(chatId).filter((user) => user.id !== me);
     const [membersOpen, setMembersOpen] = useState(false);
     const reported = useRef(0);
 
@@ -97,13 +96,6 @@ export function Conversation({ chatId }: ConversationProps) {
         });
     }
 
-    const first = typing[0];
-    const typingText = !first
-        ? ""
-        : typing.length === 1
-          ? t`${shortName(first.fullName)} пише…`
-          : t`${typing.map((user) => shortName(user.fullName).split(" ")[1] ?? user.fullName).join(", ")} пишуть…`;
-
     return (
         <div className={styles.conversation}>
             <DocumentTitle>{title}</DocumentTitle>
@@ -139,9 +131,7 @@ export function Conversation({ chatId }: ConversationProps) {
                 peerName={others[0]?.user.fullName}
             />
 
-            <p className={styles.typing} aria-live="polite">
-                {typingText}
-            </p>
+            <TypingLine chatId={chatId} me={me} />
             {peerLeft ? (
                 <p className={styles.closed}>
                     {t`Співрозмовник більше не працює в цій організації. Написати сюди вже не можна, але листування збережено.`}
@@ -152,5 +142,30 @@ export function Conversation({ chatId }: ConversationProps) {
 
             {membersOpen && <MembersDialog open onClose={() => setMembersOpen(false)} chat={chat} me={me} />}
         </div>
+    );
+}
+
+/**
+ * Who is typing in the chat now, apart from the user. A component of its own, so a signal renders this line and not the
+ * whole conversation.
+ * @param props The props.
+ * @param props.chatId The chat.
+ * @param props.me The current user.
+ * @returns The line (empty while nobody types).
+ */
+function TypingLine({ chatId, me }: { readonly chatId: string; readonly me: string }) {
+    const { t } = useLingui();
+    const typing = useTyping(chatId).filter((user) => user.id !== me);
+    const first = typing[0];
+    const typingText = !first
+        ? ""
+        : typing.length === 1
+          ? t`${shortName(first.fullName)} пише…`
+          : t`${typing.map((user) => shortName(user.fullName).split(" ")[1] ?? user.fullName).join(", ")} пишуть…`;
+
+    return (
+        <p className={styles.typing} aria-live="polite">
+            {typingText}
+        </p>
     );
 }

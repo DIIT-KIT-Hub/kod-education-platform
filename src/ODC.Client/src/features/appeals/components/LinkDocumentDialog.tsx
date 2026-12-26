@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { DocumentListItemDto } from "@/shared/api/schema";
 import { documentStatusNames, numberLabel } from "@/shared/i18n/display";
 import layout from "@/shared/styles/layout.module.css";
@@ -39,6 +39,7 @@ export interface LinkDocumentDialogProps extends AppealChangeProps {
 export function LinkDocumentDialog({ appeal, isAnswer, open, onClose }: LinkDocumentDialogProps) {
     const { t } = useLingui();
     const run = useAppealChange();
+    const place = useRef<HTMLDivElement>(null);
     const [term, setTerm] = useState("");
     const [page, setPage] = useState(1);
     const [chosen, setChosen] = useState<DocumentListItemDto | null>(null);
@@ -46,6 +47,16 @@ export function LinkDocumentDialog({ appeal, isAnswer, open, onClose }: LinkDocu
     const searching = open && chosen === null && term.length >= minTermLength;
     const found = useQuery({ ...linkableDocumentsQuery(term, page, pageSize), enabled: searching });
     const documents = found.data?.items ?? [];
+
+    /**
+     * Takes a document, or none to look for another. The pressed button goes away with it, so the keyboard moves to what
+     * stands in its place: the button that takes the document off, or the search.
+     * @param document The document, or null.
+     */
+    function choose(document: DocumentListItemDto | null): void {
+        setChosen(document);
+        requestAnimationFrame(() => place.current?.querySelector<HTMLElement>("input, button")?.focus());
+    }
 
     /**
      * Links the chosen document.
@@ -87,11 +98,11 @@ export function LinkDocumentDialog({ appeal, isAnswer, open, onClose }: LinkDocu
                 </>
             }
         >
-            <div className={layout.stack}>
+            <div ref={place} className={layout.stack}>
                 {chosen ? (
                     <div className={styles.document}>
                         <FoundDocument document={chosen} />
-                        <Button variant="ghost" size="sm" iconOnly icon={X} disabled={saving} onClick={() => setChosen(null)}>
+                        <Button variant="ghost" size="sm" iconOnly icon={X} disabled={saving} onClick={() => choose(null)}>
                             {t`Обрати інший документ`}
                         </Button>
                     </div>
@@ -100,6 +111,7 @@ export function LinkDocumentDialog({ appeal, isAnswer, open, onClose }: LinkDocu
                         {(ids) => (
                             <SearchInput
                                 id={ids.id}
+                                labelled
                                 value={term}
                                 placeholder={t`Назва або реєстраційний номер`}
                                 onSearch={(value) => {
@@ -120,7 +132,7 @@ export function LinkDocumentDialog({ appeal, isAnswer, open, onClose }: LinkDocu
                     <ul className={styles.results} aria-label={t`Знайдені документи`}>
                         {documents.map((item) => (
                             <li key={item.id}>
-                                <button type="button" onClick={() => setChosen(item)}>
+                                <button type="button" onClick={() => choose(item)}>
                                     <FoundDocument document={item} />
                                 </button>
                             </li>

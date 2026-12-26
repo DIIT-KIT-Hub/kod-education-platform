@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { z } from "zod";
 import { describeError } from "@/shared/api/problem";
-import { reloadAuthContext } from "@/shared/session/session";
+import { reloadAuthContext, useCurrentUser } from "@/shared/session/session";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Field } from "@/shared/ui/Field";
 import { PasswordInput } from "@/shared/ui/PasswordInput";
@@ -23,6 +23,7 @@ export function ChangePasswordPage() {
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+    const { email } = useCurrentUser();
 
     const schema = z
         .object({
@@ -64,10 +65,12 @@ export function ChangePasswordPage() {
             <AuthHeader
                 icon={KeyRound}
                 title={t`Зміна пароля`}
-                text={t`Після зміни пароля кабінет вийде з облікового запису на всіх інших пристроях.`}
+                text={t`Після зміни пароля Ви вийдете з кабінету на всіх інших пристроях.`}
             />
 
             <form className={styles.form} noValidate onSubmit={handleSubmit(change)}>
+                {/* Tells a password manager whose password it saves; nobody sees or fills it. */}
+                <input type="text" autoComplete="username" value={email} readOnly hidden />
                 <Field label={t`Поточний пароль`} error={formState.errors.currentPassword?.message}>
                     {(control) => <PasswordInput {...control} {...register("currentPassword")} autoComplete="current-password" autoFocus />}
                 </Field>

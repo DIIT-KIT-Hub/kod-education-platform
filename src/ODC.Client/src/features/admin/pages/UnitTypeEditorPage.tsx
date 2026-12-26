@@ -45,7 +45,8 @@ export function UnitTypeEditorPage() {
         return <SkeletonPage variant="form" />;
     }
 
-    if (existing.isError) {
+    // A failed refresh keeps the form and what was typed in it: only a refusal, or data that never came, takes its place.
+    if (isRefusal(existing.error) || (id !== undefined && !existing.data)) {
         // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
         return (
             <>
@@ -154,7 +155,8 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
         try {
             await adminApi.deleteUnitType(existing.id);
             leaving.current = true;
-            await queryClient.invalidateQueries({ queryKey: adminKeys.all });
+            // Nothing is read again yet: this page still shows the deleted type, and its answer would be "not found".
+            await queryClient.invalidateQueries({ queryKey: adminKeys.all, refetchType: "none" });
             toast(t`Тип підрозділу видалено`);
             await navigate("/admin/unit-types", { replace: true });
         } catch (failure) {
@@ -222,7 +224,7 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
                             <div className={styles.full}>
                                 <Checkbox
                                     {...register("isOrganization")}
-                                    hint={t`Підрозділи цього типу можуть стояти на верхньому рівні структури й обмежують дозвіл «Документи організації». Підходить для компанії, установи, навчального чи медичного закладу, фонду, дочірнього підприємства.`}
+                                    hint={t`Підрозділи цього типу можуть стояти на верхньому рівні структури й визначають межі дозволу «Документи організації». Підходить для компанії, установи, навчального чи медичного закладу, фонду, дочірнього підприємства.`}
                                 >
                                     {t`Це організація`}
                                 </Checkbox>

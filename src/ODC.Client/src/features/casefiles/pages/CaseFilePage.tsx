@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileText, FolderCheck, PackageCheck, Pencil } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { CaseFileDetailsDto } from "@/shared/api/schema";
 import { caseFileStateNames } from "@/shared/i18n/display";
@@ -38,7 +39,8 @@ export function CaseFilePage() {
         return <SkeletonPage />;
     }
 
-    if (caseFile.isError) {
+    // A refresh that merely failed keeps what is shown; a refusal means the item is gone or no longer the person's.
+    if (!caseFile.data || isRefusal(caseFile.error)) {
         return <CaseMissing error={caseFile.error} />;
     }
 

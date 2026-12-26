@@ -29,16 +29,17 @@ export function NewsPage() {
     const { t } = useLingui();
     const user = useCurrentUser();
     const [params, setParams] = useViewParams();
-    const categories = useQuery(newsCategoriesQuery()).data;
+    const { data: categories, isPending: categoriesPending } = useQuery(newsCategoriesQuery());
     const asked = params.get("category");
     const category = categories?.find((item) => item.code === asked)?.code;
     const search = params.get("search") ?? undefined;
     const page = Math.max(1, Number(params.get("page")) || 1);
     const pageSize = Number(params.get("pageSize")) || 12;
-    // A category of the view waits for the list of categories: an unknown one is left out, never sent.
+    // A category of the view waits for the list of categories: an unknown one is left out, never sent. Without the list (it
+    // failed to load) all the news are shown.
     const result = useQuery({
         ...newsListQuery({ category, search, page, pageSize }),
-        enabled: asked === null || categories !== undefined,
+        enabled: asked === null || !categoriesPending,
     });
     const canManage = hasPermission(user, Permissions.newsManage);
     // A page past the end is a narrowed view too: the way out is the same.

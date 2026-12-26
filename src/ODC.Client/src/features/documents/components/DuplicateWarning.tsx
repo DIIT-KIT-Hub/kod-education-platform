@@ -56,7 +56,7 @@ export function DuplicateWarning({ facts }: { readonly facts: FactsDraft }) {
                     <span className={layout.visuallyHidden}> {t`(відкриється в новій вкладці)`}</span>
                 </Link>
             ) : (
-                t`Відкрити його може той, хто має до нього доступ.`
+                t`Відкрити документ може лише той, хто має до нього доступ.`
             )}
         </Alert>
     );

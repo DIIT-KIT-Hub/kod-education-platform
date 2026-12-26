@@ -87,6 +87,8 @@ function SessionRow({ session }: { readonly session: ActiveSessionDto }) {
         try {
             await profileApi.endSession(session.id);
             toast(t`Вхід завершено`);
+            // The pressed button goes with its row.
+            document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося завершити вхід. Спробуйте ще раз.`), { tone: "error" });
         } finally {

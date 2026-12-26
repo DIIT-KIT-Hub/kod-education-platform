@@ -9,7 +9,7 @@ const statusTexts: Record<DocumentTextStatus, MessageDescriptor> = {
     Indexed: msg`Текст проіндексовано`,
     NoText: msg`Немає текстового шару`,
     Unsupported: msg`Не підтримується для цього формату`,
-    Failed: msg`Не вдалося прочитати текст файла`,
+    Failed: msg`Не вдалося прочитати текст файлу`,
 };
 
 /**

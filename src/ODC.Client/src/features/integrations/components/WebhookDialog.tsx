@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { Save } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { describeError } from "@/shared/api/problem";
@@ -40,14 +41,22 @@ export interface WebhookDialogProps {
  */
 export function WebhookDialog({ webhook, onClose, onCreated }: WebhookDialogProps) {
     const { t } = useLingui();
+    // An answer under way must still find its form, so the dialog closes only after it.
+    const [saving, setSaving] = useState(false);
     return (
-        <Dialog open={webhook !== null} onClose={onClose} title={webhook === "new" ? t`Новий вебхук` : t`Змінити вебхук`}>
+        <Dialog
+            open={webhook !== null}
+            onClose={onClose}
+            title={webhook === "new" ? t`Новий вебхук` : t`Змінити вебхук`}
+            locked={saving}
+        >
             {webhook !== null && (
                 <WebhookForm
                     key={webhook === "new" ? "new" : webhook.id}
                     existing={webhook === "new" ? null : webhook}
                     onClose={onClose}
                     onCreated={onCreated}
+                    onSaving={setSaving}
                 />
             )}
         </Dialog>
@@ -55,11 +64,21 @@ export function WebhookDialog({ webhook, onClose, onCreated }: WebhookDialogProp
 }
 
 /**
+ * Props of {@link WebhookForm}.
+ */
+interface WebhookFormProps extends Omit<WebhookDialogProps, "webhook"> {
+    /** The webhook being changed, or null for a new one. */
+    readonly existing: WebhookDto | null;
+    /** Called when a request begins (true) and once it is answered (false). */
+    readonly onSaving: (isSaving: boolean) => void;
+}
+
+/**
  * The form of a webhook.
  * @param props The webhook being changed (null for a new one) and what to call at the end.
  * @returns The form.
  */
-function WebhookForm({ existing, onClose, onCreated }: Omit<WebhookDialogProps, "webhook"> & { readonly existing: WebhookDto | null }) {
+function WebhookForm({ existing, onClose, onCreated, onSaving }: WebhookFormProps) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const schema = z.object({
@@ -94,17 +113,22 @@ function WebhookForm({ existing, onClose, onCreated }: Omit<WebhookDialogProps, 
      * @param values The form values.
      */
     async function save(values: z.infer<typeof schema>): Promise<void> {
+        onSaving(true);
         try {
             if (existing) {
                 await integrationsApi.updateWebhook(existing.id, values);
+                onSaving(false);
                 toast(t`Вебхук збережено`);
                 onClose();
             } else {
-                onCreated(await integrationsApi.createWebhook(values));
+                const secret = await integrationsApi.createWebhook(values);
+                onSaving(false);
+                onCreated(secret);
             }
 
             await queryClient.invalidateQueries({ queryKey: integrationKeys.webhooks });
         } catch (failure) {
+            onSaving(false);
             toast(describeError(failure, t`Не вдалося зберегти вебхук. Спробуйте ще раз.`), { tone: "error" });
         }
     }

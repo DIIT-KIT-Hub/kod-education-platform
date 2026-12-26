@@ -140,7 +140,7 @@ function Evidence({ signature }: { readonly signature: SignatureEvidenceDto }) {
                     [t`Організація в сертифікаті`, certificate.subjectOrganization],
                     [t`Сертифікат видав`, certificate.issuerName],
                     [t`Серійний номер`, certificate.serialNumber, true],
-                    [t`Сертифікат дійсний`, certificate.validFrom && certificate.validTo && `${from} — ${to}`],
+                    [t`Строк дії сертифіката`, certificate.validFrom && certificate.validTo && `${from} — ${to}`],
                     [t`Рівень підпису`, signatureName(signature.format, signature.level)],
                     [t`Розміщення підпису`, t(packagingNames[signature.packaging])],
                     [t`SHA-256 підписаного файлу`, signature.signedFileSha256, true],

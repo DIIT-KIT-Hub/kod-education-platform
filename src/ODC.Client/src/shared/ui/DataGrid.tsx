@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowUp, ArrowUpDown, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useEffectEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import styles from "./DataGrid.module.css";
 import { EmptyState } from "./EmptyState";
@@ -122,6 +122,24 @@ export function DataGrid<T>({
         setParams(next);
     }
 
+    // The page is gone (its last row was deleted, a bookmark is old): the list goes to its last one instead of saying that
+    // there is nothing.
+    const lastPage = Math.max(1, Math.ceil(result.totalCount / result.pageSize));
+    const nearest = paged && result.items.length === 0 && result.totalCount > 0 && result.page > lastPage ? lastPage : null;
+    const goToPage = useEffectEvent((page: number) => {
+        // Already asked for: the rows are on their way.
+        if (params.get(pageParam) !== String(page)) {
+            const next = new URLSearchParams(params);
+            next.set(pageParam, String(page));
+            setParams(next, { replace: true });
+        }
+    });
+    useEffect(() => {
+        if (nearest !== null) {
+            goToPage(nearest);
+        }
+    }, [nearest]);
+
     if (result.items.length === 0) {
         return (
             <div className={styles.grid}>
@@ -186,16 +204,7 @@ export function DataGrid<T>({
                                         key={column.key}
                                         data-label={column.title}
                                         data-primary={column.primary || undefined}
-                                        className={
-                                            [
-                                                column.actions && styles.actions,
-                                                (column.numeric || column.end) && styles.numeric,
-                                                column.end && styles.end,
-                                                column.nowrap && styles.nowrap,
-                                            ]
-                                                .filter(Boolean)
-                                                .join(" ") || undefined
-                                        }
+                                        className={cellClass(column)}
                                     >
                                         {column.render(item)}
                                     </td>
@@ -208,6 +217,22 @@ export function DataGrid<T>({
             {paged && <Pagination page={result.page} pageSize={result.pageSize} totalCount={result.totalCount} pageParam={pageParam} />}
         </div>
     );
+}
+
+/**
+ * The classes of a cell by its column. A function of its own: the React Compiler gives up on a whole component that
+ * holds `(a || b) && c`, and the grid is drawn on every list page.
+ * @param column The column.
+ * @returns The class names, or nothing.
+ */
+function cellClass(column: Pick<GridColumn<never>, "actions" | "numeric" | "end" | "nowrap">): string | undefined {
+    const classes = [
+        column.actions ? styles.actions : undefined,
+        column.numeric || column.end ? styles.numeric : undefined,
+        column.end ? styles.end : undefined,
+        column.nowrap ? styles.nowrap : undefined,
+    ].filter(Boolean);
+    return classes.length > 0 ? classes.join(" ") : undefined;
 }
 
 /**

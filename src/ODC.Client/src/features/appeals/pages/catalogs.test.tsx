@@ -46,7 +46,7 @@ describe("NonWorkingDaysPage", () => {
         const dialog = within(await screen.findByRole("dialog"));
         await user.clear(dialog.getByLabelText(/Назва/));
         await user.type(dialog.getByLabelText(/Назва/), "День Незалежності");
-        await user.click(dialog.getByRole("button", { name: "Зберегти день" }));
+        await user.click(dialog.getByRole("button", { name: "Зберегти неробочий день" }));
 
         await waitFor(() => expect(updated[0]?.body).toEqual({ day: "2026-08-24", name: "День Незалежності" }));
     });

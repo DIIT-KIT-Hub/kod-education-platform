@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { isGone } from "@/shared/api/loadErrors";
 import { Link } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { DocumentLinkDto } from "@/shared/api/schema";
@@ -42,12 +43,13 @@ export function DocumentLinks({ documentId }: { readonly documentId: string }) {
         );
     }
 
-    if (links.isError || (links.data.items.length + links.data.destroyed.length === 0 && !links.data.canEdit)) {
-        // The reason of a failure is a toast (the query cache).
+    // The reason of a failure is a toast (the query cache); a reload that failed keeps the links already shown.
+    const data = links.data;
+    if (data === undefined || isGone(links.error) || (data.items.length + data.destroyed.length === 0 && !data.canEdit)) {
         return null;
     }
 
-    const { items, destroyed, canEdit } = links.data;
+    const { items, destroyed, canEdit } = data;
 
     /**
      * Removes a link once the person confirms it.

@@ -87,12 +87,12 @@ describe("the disagreements on a contract", () => {
 
         await user.click(await screen.findByRole("button", { name: "Позначити виконаним" }));
         const dialog = within(await screen.findByRole("dialog"));
-        await user.click(dialog.getByRole("button", { name: "Виконано" }));
+        await user.click(dialog.getByRole("button", { name: "Позначити виконаним" }));
         expect(dialog.getByText("Підтвердьте, що договір треба закрити.")).toBeInTheDocument();
         expect(closed).toHaveLength(0);
 
         await user.click(dialog.getByRole("checkbox", { name: "Закрити договір попри розбіжності" }));
-        await user.click(dialog.getByRole("button", { name: "Виконано" }));
+        await user.click(dialog.getByRole("button", { name: "Позначити виконаним" }));
         expect(await screen.findByText("Договір позначено виконаним")).toBeInTheDocument();
         expect(closed).toHaveLength(1);
     });

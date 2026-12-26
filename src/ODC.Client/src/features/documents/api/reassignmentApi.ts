@@ -34,7 +34,7 @@ export function reassignmentPeopleQuery(term: string, awaited: boolean) {
  */
 export function reassignmentPreviewQuery(fromId: string, toId: string, page: number, pageSize: number) {
     return queryOptions({
-        queryKey: [...reassignmentKey, "preview", fromId, toId, page, pageSize],
+        queryKey: [...reassignmentKey, "preview", fromId, toId, page, pageSize] as const,
         queryFn: ({ signal }) =>
             unwrap(
                 api.GET("/api/v1/document-reassignments/preview", {
@@ -43,6 +43,8 @@ export function reassignmentPreviewQuery(fromId: string, toId: string, page: num
                 }),
             ),
         enabled: fromId !== "" && toId !== "" && fromId !== toId,
+        // Another page keeps the former one in sight, other people do not.
+        placeholderData: (previous, query) => (query?.queryKey[2] === fromId && query.queryKey[3] === toId ? previous : undefined),
     });
 }
 

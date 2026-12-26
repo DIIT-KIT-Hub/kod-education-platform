@@ -27,7 +27,7 @@ export function ApplicantLabel({ name, isAnonymous, isErased, isHidden }: Applic
     }
 
     if (isErased) {
-        return <span className={layout.muted}>{t`Заявник (дані вилучено)`}</span>;
+        return <span className={layout.muted}>{t`Заявник (дані видалено)`}</span>;
     }
 
     if (isHidden || name === null) {

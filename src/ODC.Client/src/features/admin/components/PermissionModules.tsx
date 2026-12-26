@@ -31,7 +31,7 @@ export function PermissionModules({ permissions, children }: PermissionModulesPr
     return (
         <div className={styles.modules}>
             {[...modules].map(([module, items]) => (
-                <section key={module} className={styles.module}>
+                <section key={module} className={styles.module} role="group" aria-label={t(moduleNames[module])}>
                     <span className={styles.moduleTitle}>
                         <Icon icon={moduleIcons[module]} />
                         {t(moduleNames[module])}

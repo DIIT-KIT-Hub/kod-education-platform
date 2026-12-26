@@ -60,7 +60,7 @@ export function NonWorkingDayDialog({ day, open, onClose }: NonWorkingDayDialogP
         try {
             await (day ? nonWorkingDaysApi.update(day.id, form) : nonWorkingDaysApi.create(form));
         } catch (failure) {
-            const message = describeError(failure, t`Не вдалося зберегти день. Спробуйте ще раз.`);
+            const message = describeError(failure, t`Не вдалося зберегти неробочий день. Спробуйте ще раз.`);
             if (failure instanceof ApiError && failure.code === "non_working_day_taken") {
                 setError("day", { message });
                 return;
@@ -81,7 +81,7 @@ export function NonWorkingDayDialog({ day, open, onClose }: NonWorkingDayDialogP
             onClose={onClose}
             locked={formState.isSubmitting}
             title={day ? t`Редагування неробочого дня` : t`Новий неробочий день`}
-            description={t`Суботи й неділі вже враховано. Зміна вплине лише на строки, які обчислять після неї.`}
+            description={t`Суботи й неділі вже вважаються неробочими. Зміна вплине лише на строки, які обчислять після неї.`}
         >
             <form className={layout.stack} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <Field label={t`День`} required error={formState.errors.day?.message}>
@@ -101,7 +101,7 @@ export function NonWorkingDayDialog({ day, open, onClose }: NonWorkingDayDialogP
                         {t`Скасувати`}
                     </Button>
                     <Button type="submit" icon={Save} busy={formState.isSubmitting}>
-                        {t`Зберегти день`}
+                        {t`Зберегти неробочий день`}
                     </Button>
                 </DialogActions>
             </form>

@@ -35,7 +35,8 @@ export function UnitPage() {
         return <SkeletonPage />;
     }
 
-    if (unit.isError) {
+    // A failed refresh keeps the unit on the page.
+    if (isRefusal(unit.error) || !unit.data) {
         return (
             <>
                 <PageHeader title={t`Підрозділ`} breadcrumbs={[{ text: t`Структура`, to: "/structure" }, { text: t`Підрозділ` }]} />
@@ -44,7 +45,7 @@ export function UnitPage() {
                         <EmptyState
                             icon={Network}
                             title={t`Підрозділ не знайдено`}
-                            text={t`Його могли видалити або він належить іншій організації.`}
+                            text={t`Його могли видалити, або він належить іншій організації.`}
                         >
                             <ButtonLink to="/structure" icon={ArrowLeft}>
                                 {t`До структури`}

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Schemas } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem, type RecordedRequest } from "@/test/server";
 import { optionsOf } from "@/test/signing";
 import { makeTypeOptions } from "@/features/documents/testing/helpers";
@@ -171,6 +171,16 @@ describe("ImportDocumentsPage", () => {
 
         expect(await screen.findByText(/Сервер зараз перевіряє інші файли/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Перевірити файли" })).toBeEnabled();
+    });
+
+    it("asks before the chosen files are left behind", async () => {
+        const { user } = await renderWith("contract.pdf");
+
+        await user.click(screen.getByRole("link", { name: "Документи" }));
+
+        const question = (await screen.findByRole("heading", { name: "Вийти без збереження?" })).closest("dialog") as HTMLElement;
+        await user.click(within(question).getByRole("button", { name: "Вийти без збереження" }));
+        expect(await navigatedTo()).toBe("/documents");
     });
 
     it("takes no more files than one import may have", async () => {

@@ -45,8 +45,8 @@ export function UnitEditorPage() {
         return <SkeletonPage variant="form" />;
     }
 
-    const error = existing.error ?? options.error ?? types.error;
-    if (error) {
+    // A failed refresh keeps the form and what was typed in it: only a refusal, or data that never came, takes its place.
+    if (isRefusal(existing.error) || (id !== undefined && !existing.data) || !options.data || !types.data) {
         // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
         return (
             <>
@@ -56,7 +56,7 @@ export function UnitEditorPage() {
                         <EmptyState
                             icon={Network}
                             title={t`Підрозділ не знайдено`}
-                            text={t`Підрозділ не існує або у Вас немає до нього доступу.`}
+                            text={t`Підрозділ не існує, або у Вас немає до нього доступу.`}
                         >
                             <ButtonLink to="/admin/units" icon={ArrowLeft}>
                                 {t`До структури`}
@@ -68,7 +68,7 @@ export function UnitEditorPage() {
         );
     }
 
-    return <UnitForm key={id ?? "new"} existing={existing.data ?? null} units={options.data ?? []} types={types.data ?? []} />;
+    return <UnitForm key={id ?? "new"} existing={existing.data ?? null} units={options.data} types={types.data} />;
 }
 
 /**

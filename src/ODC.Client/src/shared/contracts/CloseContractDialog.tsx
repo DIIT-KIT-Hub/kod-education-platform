@@ -131,7 +131,7 @@ export function CloseContractDialog({ documentId, closure, unsettled, shownChang
                         icon={terminates ? CircleX : CircleCheck}
                         busy={saving}
                     >
-                        {terminates ? t`Розірвано` : t`Виконано`}
+                        {terminates ? t`Позначити розірваним` : t`Позначити виконаним`}
                     </Button>
                 </DialogActions>
             </form>

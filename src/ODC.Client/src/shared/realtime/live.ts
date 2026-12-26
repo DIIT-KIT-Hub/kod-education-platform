@@ -209,10 +209,18 @@ function scheduleRestart(): void {
 }
 
 /**
- * Starts the connection once; reconnects on its own after network failures and restarts after the server closed it.
- * @returns The started connection.
+ * Counts a component that begins or stops listening.
+ * @param change One more or one fewer.
  */
-async function connect(): Promise<HubConnection> {
+function countListener(change: 1 | -1): void {
+    listenerCount += change;
+}
+
+/**
+ * The connection of the application, created on first use and not started yet.
+ * @returns The connection.
+ */
+function hubOf(): HubConnection {
     if (!connection) {
         const hub = new HubConnectionBuilder()
             .withUrl(hubUrl, { withCredentials: true })
@@ -230,12 +238,18 @@ async function connect(): Promise<HubConnection> {
         connection = hub;
     }
 
-    const hub = connection;
+    return connection;
+}
+
+/**
+ * Starts the connection once; reconnects on its own after network failures and restarts after the server closed it.
+ * @returns Resolves when the connection is up.
+ */
+async function connect(): Promise<void> {
+    const hub = hubOf();
     if (starting || hub.state === HubConnectionState.Disconnected) {
         await startOnce(hub);
     }
-
-    return hub;
 }
 
 /**
@@ -249,27 +263,23 @@ export function useLiveEvent(message: string, handler: (...args: never[]) => voi
     const onBack = useEffectEvent(() => onReconnected?.());
 
     useEffect(() => {
-        let active = true;
         const listener = (...args: unknown[]) => onMessage(...args);
         const reconnected = () => onBack();
-        listenerCount++;
+        countListener(1);
         reconnectListeners.add(reconnected);
-        void connect()
-            .then((hub) => {
-                if (active) {
-                    hub.on(message, listener);
-                }
-            })
-            .catch(() => {
-                // The page works without live updates; a restart is attempted while someone listens.
-                void recover();
-            });
+        // Registered before the start, not after it: a first start that fails is repeated, and the page must hear the
+        // connection that comes up then.
+        const hub = hubOf();
+        hub.on(message, listener);
+        void connect().catch(() => {
+            // The page works without live updates; a restart is attempted while someone listens.
+            void recover();
+        });
 
         return () => {
-            active = false;
-            listenerCount--;
+            countListener(-1);
             reconnectListeners.delete(reconnected);
-            connection?.off(message, listener);
+            hub.off(message, listener);
         };
     }, [message]);
 }

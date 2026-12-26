@@ -106,7 +106,7 @@ describe("useOrganizationActions", () => {
         const page = renderPage(<Harness organization={makeTarget({ state: "Suspended" })} onDeleted={onDeleted} />);
 
         const dialog = await openDeletion(page.user, "FUND");
-        expect(within(dialog).getByText(/Це станеться за 7 дн\./)).toBeInTheDocument();
+        expect(within(dialog).getByText(/Це станеться за 7 днів:/)).toBeInTheDocument();
         await page.user.click(within(dialog).getByRole("button", { name: "Призначити видалення" }));
 
         await findToast("Видалення організації «Фонд» призначено");
@@ -207,7 +207,7 @@ describe("useOrganizationActions", () => {
         const page = renderPage(<Harness organization={makeTarget({ state: "Suspended" })} onDeleted={onDeleted} />);
 
         const dialog = await openDeletion(page.user, " fund");
-        await page.user.click(within(dialog).getByRole("checkbox", { name: /Видалити негайно/ }));
+        await page.user.click(within(dialog).getByRole("checkbox", { name: /Видалити зараз/ }));
         await page.user.click(within(dialog).getByRole("button", { name: "Видалити назавжди" }));
 
         await findToast("Організацію «Фонд» видалено");
@@ -228,7 +228,7 @@ describe("useOrganizationActions", () => {
 
         mockApi("delete", "/api/v1/organizations/{id}", () => problem(500, "error", ""));
         await page.user.click(within(dialog).getByRole("button", { name: "Видалити назавжди" }));
-        expect(await toastTone("Не вдалося видалити організацію.")).toBe("error");
+        expect(await toastTone("Не вдалося видалити організацію. Спробуйте ще раз.")).toBe("error");
         expect(document.querySelector("dialog[open]")).not.toBeNull();
         expect(onDeleted).not.toHaveBeenCalled();
     });

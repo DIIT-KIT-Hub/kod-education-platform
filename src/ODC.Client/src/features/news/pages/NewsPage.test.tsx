@@ -155,6 +155,15 @@ describe("NewsPage", () => {
         expect(within(tabs).getByRole("link", { name: "Усі" })).not.toHaveAttribute("aria-current");
     });
 
+    it("shows all the news when the categories of a view with one cannot be loaded", async () => {
+        mockApi("get", "/api/v1/news-categories", () => problem(500, "error", "Збій."));
+        const calls = mockApi("get", "/api/v1/news", makePage([]));
+        renderNews({ state: { view: "category=maintenance" } });
+
+        await waitFor(() => expect(calls).toHaveLength(1));
+        expect(calls[0]?.query.has("Category")).toBe(false);
+    });
+
     it("ignores an unknown category of the view", async () => {
         const calls = mockApi("get", "/api/v1/news", makePage([]));
         renderNews({ state: { view: "category=Nonsense" } });

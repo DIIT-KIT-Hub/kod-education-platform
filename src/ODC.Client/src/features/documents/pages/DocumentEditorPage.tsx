@@ -35,6 +35,7 @@ import { ContractTermsFields } from "@/shared/contracts/ContractTermsFields";
 import { contractFormOf, contractProblems, contractRequest, parseAmount, type ContractForm } from "@/shared/contracts/contractTerms";
 import { numberLabel } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
+import { finallyDo } from "@/shared/lib/finallyDo";
 import { insideQuotes } from "@/shared/lib/quotes";
 import { revealTop } from "@/shared/lib/reveal";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
@@ -141,6 +142,20 @@ function composedState(state: unknown): ComposedState | null {
 }
 
 /**
+ * Adds the annexes of a new document in their order. A function of its own: the React Compiler gives up on a whole
+ * component that holds a loop inside `try`.
+ * @param documentId The document.
+ * @param annexes The annexes the form holds.
+ * @param onAdded Told after each annex that was added.
+ */
+async function addAnnexes(documentId: string, annexes: readonly StagedAnnex[], onAdded?: () => void): Promise<void> {
+    for (const annex of annexes) {
+        await annexesApi.add(documentId, annex.title.trim(), annex.file);
+        onAdded?.();
+    }
+}
+
+/**
  * Creates a document or changes a draft / rejected one: file, details and the route.
  * @returns The page.
  */
@@ -169,7 +184,8 @@ export function DocumentEditorPage() {
         return <SkeletonPage variant="form" />;
     }
 
-    if (id !== undefined && existing.isError) {
+    // Read again after a save or a notification, a document already sent is refused: the open form stays all the same.
+    if (id !== undefined && existing.isLoadingError) {
         return (
             <>
                 <PageHeader
@@ -181,7 +197,7 @@ export function DocumentEditorPage() {
                         <EmptyState
                             icon={FileX}
                             title={t`Документ не можна змінити`}
-                            text={describeError(existing.error, t`Документ не існує або у Вас немає до нього доступу.`)}
+                            text={describeError(existing.error, t`Документ не існує, або у Вас немає до нього доступу.`)}
                         >
                             <ButtonLink to={`/documents/${id}`} variant="secondary" icon={ArrowLeft}>
                                 {t`До документа`}
@@ -682,7 +698,10 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             file,
             ...sourceToSend(source),
         };
-        try {
+        /**
+         * Saves the document by the way its form asks for.
+         */
+        async function store(): Promise<void> {
             if (composing) {
                 await saveComposed(form, intent, changedTerms);
                 return;
@@ -703,10 +722,12 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             await refreshDocuments(queryClient);
             toast(savedText(form.submit));
             await navigate(`/documents/${documentId}`, { replace: true });
+        }
+
+        try {
+            await finallyDo(store, () => setSubmitting(null));
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося зберегти документ. Спробуйте ще раз.`), { tone: "error" });
-        } finally {
-            setSubmitting(null);
         }
     }
 
@@ -798,10 +819,9 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                 termsSaved = true;
             }
 
-            for (const annex of staged) {
-                await annexesApi.add(documentId, annex.title.trim(), annex.file);
-                added++;
-            }
+            await addAnnexes(documentId, staged, () => {
+                added += 1;
+            });
 
             if (form.submit) {
                 await documentsApi.setStatus(documentId, "InSigning");
@@ -874,9 +894,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
 
         try {
             if (!existing) {
-                for (const annex of staged) {
-                    await annexesApi.add(documentId, annex.title.trim(), annex.file);
-                }
+                await addAnnexes(documentId, staged);
             }
 
             await documentsApi.compose(documentId);

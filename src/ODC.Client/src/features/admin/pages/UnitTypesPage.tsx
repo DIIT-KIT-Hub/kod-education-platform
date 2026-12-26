@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Info, Layers, Plus } from "lucide-react";
 import type { UnitTypeItemDto } from "@/shared/api/schema";
+import { pageOf } from "@/shared/lib/pagedList";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -48,14 +49,14 @@ export function UnitTypesPage() {
             render: (type) =>
                 type.isOrganization ? <Badge tone="inverse">{t`Організація`}</Badge> : <Badge tone="outline">{t`Підрозділ`}</Badge>,
         },
-        { key: "units", title: t`Підрозділів`, end: true, render: (type) => type.unitCount },
+        { key: "units", title: t`Підрозділи`, end: true, render: (type) => type.unitCount },
     ];
 
     return (
         <>
             <PageHeader
                 title={t`Типи підрозділів`}
-                subtitle={t`Назви рівнів структури у словнику Вашої організації: департамент, управління, відділ, сектор, філія…`}
+                subtitle={t`Як називаються рівні структури у Вашій організації: департамент, управління, відділ, сектор, філія…`}
                 breadcrumbs={[...hub, { text: t`Організації та підрозділи`, to: "/admin/units" }, { text: t`Типи підрозділів` }]}
                 actions={
                     cabinetWide && (
@@ -76,12 +77,7 @@ export function UnitTypesPage() {
                 {types.data && (
                     <DataGrid
                         columns={columns}
-                        result={{
-                            items: types.data.slice((list.page - 1) * list.pageSize, list.page * list.pageSize),
-                            page: list.page,
-                            pageSize: list.pageSize,
-                            totalCount: types.data.length,
-                        }}
+                        result={pageOf(types.data, list.page, list.pageSize)}
                         rowKey={(type) => type.id}
                         caption={t`Типи підрозділів`}
                         emptyIcon={Layers}

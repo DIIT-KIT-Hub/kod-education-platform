@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
+import { isRefusal } from "@/shared/api/loadErrors";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
 import { downloadAnswer, downloadFile } from "@/shared/lib/download";
@@ -387,7 +388,13 @@ function createdId(result: unknown): string {
 }
 
 /** How often a page asks again while an organization is being created or deleted in the background (ms). */
-export const organizationProgressInterval = 2000;
+const organizationProgressInterval = 2000;
+
+/** How often it asks once a deletion is late or the server did not answer: the server's own attempts grow rarer too (ms). */
+const lateProgressInterval = 30_000;
+
+/** How long after its moment a deletion counts as late (ms). */
+const deletionIsLateAfter = 5 * 60_000;
 
 /**
  * Whether the deletion of an organization is decided but not carried out yet: everything of it is still there.
@@ -410,13 +417,34 @@ function inProgress(organization: { readonly state: string; readonly deleteAfter
 }
 
 /**
+ * How long to wait before asking about an organization again.
+ * @param organization The organization.
+ * @param failed Whether the last question got no answer.
+ * @returns The pause (ms), or false when nothing of it is under way.
+ */
+function progressInterval(organization: Parameters<typeof inProgress>[0], failed: boolean): number | false {
+    if (!inProgress(organization)) {
+        return false;
+    }
+
+    const due = organization?.state === "Deleting" && organization.deleteAfter !== null ? Date.parse(organization.deleteAfter) : null;
+    const late = due !== null && Date.now() - due > deletionIsLateAfter;
+    return failed || late ? lateProgressInterval : organizationProgressInterval;
+}
+
+/**
  * The registry of organizations (platform administrators); asked again while one is being created or deleted, so its
  * state follows the background work.
  */
 export const organizationsQuery = queryOptions({
     queryKey: adminKeys.organizations,
     queryFn: ({ signal }) => unwrap(api.GET("/api/v1/organizations", { signal })),
-    refetchInterval: (query) => (query.state.data?.some(inProgress) ? organizationProgressInterval : false),
+    refetchInterval: (query) => {
+        const pauses = (query.state.data ?? [])
+            .map((organization) => progressInterval(organization, query.state.status === "error"))
+            .filter((pause) => pause !== false);
+        return pauses.length > 0 ? Math.min(...pauses) : false;
+    },
 });
 
 /**
@@ -431,8 +459,9 @@ export function organizationQuery(code: string) {
         queryFn: ({ signal }) => unwrap(api.GET("/api/v1/organizations/{code}", { signal, params: { path: { code } } })),
         meta: { loadErrors: "refusal-is-content" },
         refetchInterval: (query) =>
-            // A failed creation removes the organization: the 404 ends the asking (the page keeps the last answer).
-            query.state.status === "success" && inProgress(query.state.data) ? organizationProgressInterval : false,
+            // A failed creation removes the organization: the 404 ends the asking (the page keeps the last answer). A server
+            // that did not answer is asked again, more rarely.
+            isRefusal(query.state.error) ? false : progressInterval(query.state.data, query.state.status === "error"),
     });
 }
 

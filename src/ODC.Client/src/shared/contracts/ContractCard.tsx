@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, CircleX, FilePlus, Pencil, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { isRefusal } from "@/shared/api/loadErrors";
 import type { ContractChangeDto, ContractClosure, ContractDto, ContractSupplementDto, ContractTermsDto } from "@/shared/api/schema";
 import { documentLinkNames, documentStatusNames } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
@@ -63,12 +64,15 @@ export function ContractCard({ documentId }: { readonly documentId: string }) {
         );
     }
 
-    if (contract.isError) {
-        return null;
-    }
-
-    const { terms, canEdit, related, disagreements } = contract.data;
-    if (!terms && !canEdit && related.length === 0 && disagreements.protocols.length === 0) {
+    // A refresh that merely failed keeps the section with its open window.
+    if (
+        !contract.data ||
+        isRefusal(contract.error) ||
+        (!contract.data.terms &&
+            !contract.data.canEdit &&
+            contract.data.related.length === 0 &&
+            contract.data.disagreements.protocols.length === 0)
+    ) {
         return null;
     }
 
@@ -182,7 +186,7 @@ function SupplementOffer({ supplement, onUpdate }: { readonly supplement: Contra
     const { t } = useLingui();
     const number = supplement.registrationNumber;
     return (
-        <Alert tone="outline" icon={RefreshCw} title={t`Додаткову угоду № ${number} завершено`}>
+        <Alert tone="outline" icon={RefreshCw} title={t`Додаткову угоду № ${number} укладено`}>
             <p>{t`Якщо вона змінює суму, строк або інші умови, перенесіть зміни до картки договору.`}</p>
             <div className={layout.cluster}>
                 <Button size="sm" onClick={onUpdate}>

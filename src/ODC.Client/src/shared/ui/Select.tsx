@@ -41,6 +41,8 @@ export interface SelectProps {
     readonly "aria-describedby"?: string | undefined;
     /** Whether the value is invalid. */
     readonly "aria-invalid"?: boolean | undefined;
+    /** Tells that something must be chosen. */
+    readonly "aria-required"?: boolean | undefined;
     /** The smaller, pill-shaped look of toolbars. */
     readonly compact?: boolean;
     /** Blocks the control. */

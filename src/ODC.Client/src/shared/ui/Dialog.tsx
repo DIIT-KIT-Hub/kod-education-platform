@@ -1,8 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Button } from "./Button";
 import styles from "./Dialog.module.css";
+import { modalsChanged } from "./Toast";
 
 /**
  * Props of {@link Dialog}.
@@ -62,7 +63,20 @@ export function Dialog({ open, onClose, title, children, actions, wide, full, de
         } else if (!open && dialog.open) {
             dialog.close();
         }
+
+        // The notifications stand inside the modal dialog on top: outside it their buttons would be inert.
+        modalsChanged();
     }, [open]);
+
+    // Most dialogs are taken out of the page while still open. Closed before that, the dialog gives the focus back to where it
+    // was; the browser does not do it for one that is only removed, and the keyboard would start from the top of the page.
+    useLayoutEffect(() => {
+        const dialog = ref.current;
+        return () => {
+            dialog?.close();
+            modalsChanged();
+        };
+    }, []);
 
     return (
         // The backdrop click closes like Escape, which the native dialog handles from the keyboard.
@@ -75,6 +89,15 @@ export function Dialog({ open, onClose, title, children, actions, wide, full, de
                 // closed without a choice.
                 if (event.target === event.currentTarget) {
                     event.preventDefault();
+                    close();
+                }
+            }}
+            onClose={(event) => {
+                // A browser lets a page refuse Escape only once and then closes the dialog by itself: it is opened again and
+                // closed like by the button, so a locked one stays and the page learns of the others.
+                const dialog = event.currentTarget;
+                if (event.target === dialog && open && !dialog.open && dialog.isConnected) {
+                    dialog.showModal();
                     close();
                 }
             }}

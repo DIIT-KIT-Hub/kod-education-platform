@@ -7,12 +7,13 @@ import { makeCompletedDocument } from "@/features/documents/testing/acquaintance
 import { makeFinishedRoute, makeParty } from "@/features/documents/testing/annulment";
 import { AnnulDocument } from "./AnnulDocument";
 
-/** A document two people signed and a third only acknowledged. */
+/** A document two people signed, a third only acknowledged and a fourth sealed. */
 const signed = makeCompletedDocument({
     stages: makeFinishedRoute(
         makeParty(),
         makeParty({ userId: "user-3", fullName: "Бондар Олег Іванович" }),
         makeParty({ userId: "user-4", fullName: "Мельник Ірина Павлівна", role: "Acknowledge", status: "Acknowledged" }),
+        makeParty({ userId: "user-5", fullName: "Савченко Олена Петрівна", role: "Seal" }),
     ),
 });
 

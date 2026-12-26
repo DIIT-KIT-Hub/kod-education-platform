@@ -14,7 +14,7 @@ export function ActingForNotice({ actingFor }: { readonly actingFor: ActingForDt
     const { fullName } = actingFor.person;
     const texts = {
         Sign: t`Підписуйте власним ключем: у документі буде Ваш підпис із позначкою про заміщення.`,
-        Seal: t`Накладайте печатку організації: у журналі буде записано Вас із позначкою про заміщення.`,
+        Seal: t`Накладайте печатку організації: у журналі буде Ваше ім'я з позначкою про заміщення.`,
     };
     return (
         <Alert tone="outline" icon={UserCheck} title={t`Ви заміщуєте: ${fullName}`}>

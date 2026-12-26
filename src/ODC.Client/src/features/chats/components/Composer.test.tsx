@@ -343,7 +343,7 @@ describe("Composer", () => {
         expect(screen.queryByText("paste.pdf")).not.toBeInTheDocument();
 
         await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
-        expect(await screen.findByText("Не вдалося зберегти повідомлення.")).toBeInTheDocument();
+        expect(await screen.findByText("Не вдалося зберегти повідомлення. Спробуйте ще раз.")).toBeInTheDocument();
         await page.user.click(editor());
         await page.user.keyboard("{Enter}");
         await waitFor(() => expect(save).toHaveBeenCalledTimes(2));

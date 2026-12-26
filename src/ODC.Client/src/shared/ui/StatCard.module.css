@@ -26,10 +26,13 @@ a.card {
         border-color var(--ds-duration-base);
 }
 
-a.card:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--ds-shadow-md);
-    border-color: var(--ds-color-border-strong);
+/* Only where a pointer hovers: a tapped card would stay lifted. */
+@media (hover: hover) {
+    a.card:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--ds-shadow-md);
+        border-color: var(--ds-color-border-strong);
+    }
 }
 
 a.card:active {

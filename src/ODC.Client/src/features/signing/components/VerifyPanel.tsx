@@ -140,41 +140,44 @@ export function VerifyPanel() {
                 onFiles={(selected) => void verify(selected)}
             />
             {busy && <Progress />}
-            <div ref={answer} className={layout.stack} aria-live="polite">
-                {error && (
-                    <Alert tone="danger" title={t`Перевірку не пройдено`}>
-                        {error}
-                    </Alert>
-                )}
-                {result && (
-                    <>
-                        {result.structureUnchecked ? (
-                            // The library checked the signatures, but the browser could not read the PDF through its
-                            // cross-reference: nothing tells whether it was changed after the newest signature.
-                            <Alert tone="danger" icon={TriangleAlert} title={t`Будову PDF не вдалося перевірити`}>
-                                <span>{summary}</span>
-                                <br />
-                                <span>
-                                    {t`Бібліотека підтвердила підписи, але браузер не зміг прочитати будову файлу: він зашифрований, пошкоджений або надто складний. Тому невідомо, чи не додано щось після останнього підпису. Не вважайте підписи дійсними за цією перевіркою. Для документа кабінету остаточний висновок дає перевірка на сервері — її показує картка документа.`}
-                                </span>
-                            </Alert>
-                        ) : result.changedAfterSigning ? (
-                            // The signatures hold for an earlier version only, so the file as it is now is never called valid.
-                            <>
-                                <Alert tone="danger" title={t`Файл змінено після останнього підпису`}>
-                                    {t`Підписи стосуються попередньої версії PDF: те, що додано в кінець файлу пізніше, ніхто не підписував.`}
+            <div ref={answer} className={layout.stack}>
+                {/* Only the outcome is announced: the sheet of signatures under it is searched and paged. */}
+                <div className={layout.stack} aria-live="polite">
+                    {error && (
+                        <Alert tone="danger" title={t`Перевірку не пройдено`}>
+                            {error}
+                        </Alert>
+                    )}
+                    {result && (
+                        <>
+                            {result.structureUnchecked ? (
+                                // The library checked the signatures, but the browser could not read the PDF through its
+                                // cross-reference: nothing tells whether it was changed after the newest signature.
+                                <Alert tone="danger" icon={TriangleAlert} title={t`Будову PDF не вдалося перевірити`}>
+                                    <span>{summary}</span>
+                                    <br />
+                                    <span>
+                                        {t`Бібліотека підтвердила підписи, але браузер не зміг прочитати будову файлу: він зашифрований, пошкоджений або надто складний. Тому невідомо, чи не додано щось після останнього підпису, і вважати підписи дійсними за цією перевіркою не можна. Якщо це документ кабінету, відкрийте його картку: там є результат перевірки на сервері.`}
+                                    </span>
                                 </Alert>
-                                <p className={layout.muted}>{summary}</p>
-                            </>
-                        ) : (
-                            <Alert tone="inverse" icon={BadgeCheck} title={t`Підписи дійсні`}>
-                                {summary}
-                            </Alert>
-                        )}
-                        {protocol && <SignatureReport input={protocol} />}
-                        {result.content && <DownloadButton bytes={result.content.data} fileName={result.content.name} />}
-                    </>
-                )}
+                            ) : result.changedAfterSigning ? (
+                                // The signatures hold for an earlier version only, so the file as it is now is never called valid.
+                                <>
+                                    <Alert tone="danger" title={t`Файл змінено після останнього підпису`}>
+                                        {t`Підписи стосуються попередньої версії PDF: те, що додано в кінець файлу пізніше, ніхто не підписував.`}
+                                    </Alert>
+                                    <p className={layout.muted}>{summary}</p>
+                                </>
+                            ) : (
+                                <Alert tone="inverse" icon={BadgeCheck} title={t`Підписи дійсні`}>
+                                    {summary}
+                                </Alert>
+                            )}
+                        </>
+                    )}
+                </div>
+                {protocol && <SignatureReport input={protocol} />}
+                {result?.content && <DownloadButton bytes={result.content.data} fileName={result.content.name} />}
             </div>
             {alone && (
                 <FileDrop

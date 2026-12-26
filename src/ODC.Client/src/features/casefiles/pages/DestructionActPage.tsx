@@ -170,7 +170,7 @@ function ActView({ act }: ActProps) {
                             </Button>
                         )}
                         {act.canExecute && (
-                            <Button variant="danger" icon={Flame} disabled={running !== null} onClick={() => setDialog("execute")}>
+                            <Button variant="dangerQuiet" icon={Flame} disabled={running !== null} onClick={() => setDialog("execute")}>
                                 {t`Знищити документи`}
                             </Button>
                         )}
@@ -207,7 +207,7 @@ function ActView({ act }: ActProps) {
                         />
                         <Approval
                             title={t`Керівник`}
-                            hint={t`Вирішує, що документи можна знищити.`}
+                            hint={t`Вирішує, чи можна знищити документи.`}
                             name={act.headName}
                             moment={act.headApprovedAt}
                             can={act.canApproveAsHead}

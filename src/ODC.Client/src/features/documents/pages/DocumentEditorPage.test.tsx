@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
     inTurn,
@@ -458,14 +458,14 @@ describe("DocumentEditorPage", () => {
 
         // Enveloped puts the signature inside an XML document: a .docx cannot take it, and the route is not saved.
         await chooseOption(page.user, "Розміщення підпису", "Підпис та дані в одному файлі (enveloped)");
-        expect(screen.getByText(/вкладає підпис у сам документ XML: оберіть файл XML/)).toBeInTheDocument();
+        expect(screen.getByText(/вкладається в сам документ XML\. Оберіть файл XML/)).toBeInTheDocument();
         expect(screen.getByRole("combobox", { name: "Розміщення підпису" })).toHaveAttribute("aria-invalid", "true");
         expect(screen.getByRole("button", { name: "Зберегти зміни" })).toBeDisabled();
         expect(screen.getByRole("button", { name: "Зберегти й надіслати на підпис" })).toBeDisabled();
 
         // An XML document takes it.
         await page.user.upload(fileInput(), new File(["<order/>"], "nakaz.xml", { type: "application/xml" }));
-        expect(screen.queryByText(/оберіть файл XML/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Оберіть файл XML/)).not.toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
         expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
@@ -544,7 +544,9 @@ describe("DocumentEditorPage", () => {
         expect(await screen.findByText("Оберіть файл документа.")).toBeInTheDocument();
 
         fireEvent.change(fileInput(), { target: { files: [new File(["MZ"], "setup.exe")] } });
-        expect(await screen.findByText("Цей тип файлу не підтримується.")).toBeInTheDocument();
+        expect(
+            await screen.findByText("Цей тип файлу не підтримується. Оберіть PDF, документ Office, зображення або архів ZIP."),
+        ).toBeInTheDocument();
         const large = new File(["x"], "big.pdf");
         Object.defineProperty(large, "size", { value: 26 * 1024 * 1024 });
         fireEvent.change(fileInput(), { target: { files: [large] } });
@@ -707,6 +709,18 @@ describe("DocumentEditorPage", () => {
         expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
         await waitFor(() => expect((updated[0]?.body as FormData).get("submit")).toBe("false"));
         expect(((updated[0]?.body as FormData).get("file") as File).name).toBe("nakaz-2.pdf");
+    });
+
+    it("keeps the open form when the document, read again, can no longer be changed", async () => {
+        const page = renderExisting(rejected);
+        await page.user.type(await screen.findByRole("textbox", { name: /Назва/ }), " 2027");
+        const again = mockApi("get", "/api/v1/documents/{id}/edit", () => problem(409, "conflict", "Документ уже надіслано."));
+
+        await act(() => page.queryClient.invalidateQueries({ queryKey: ["documents", "edit"] }));
+
+        expect(again).toHaveLength(1);
+        expect(screen.getByRole("textbox", { name: /Назва/ })).toHaveValue("Наказ про відпустки 2027");
+        expect(screen.queryByText("Документ не можна змінити")).not.toBeInTheDocument();
     });
 
     it("says when a document cannot be changed", async () => {

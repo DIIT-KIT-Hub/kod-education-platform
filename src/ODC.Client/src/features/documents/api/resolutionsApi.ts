@@ -76,7 +76,7 @@ export function documentResolutionsQuery(documentId: string) {
  */
 export function resolutionListQuery(filters: ResolutionFilters, page: number, pageSize: number) {
     return queryOptions({
-        queryKey: ["documents", "resolutions", "list", filters, page, pageSize],
+        queryKey: ["documents", "resolutions", "list", filters, page, pageSize] as const,
         queryFn: ({ signal }) =>
             unwrap(
                 api.GET("/api/v1/resolutions", {
@@ -86,7 +86,8 @@ export function resolutionListQuery(filters: ResolutionFilters, page: number, pa
                     },
                 }),
             ),
-        placeholderData: (previous) => previous,
+        // The rows of another section would stand under the wrong heading.
+        placeholderData: (previous, query) => (query?.queryKey[3].scope === filters.scope ? previous : undefined),
     });
 }
 

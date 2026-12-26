@@ -76,7 +76,7 @@ export function RedirectDialog({ appeal, open, onClose }: AppealChangeProps) {
             open={open}
             onClose={onClose}
             locked={formState.isSubmitting}
-            title={t`Переслати за належністю?`}
+            title={t`Записати пересилання за належністю?`}
             description={t`Кабінет лише запише пересилання: сам лист надішліть окремо та повідомте заявника. Останній день для пересилання — ${until}.`}
         >
             <form className={layout.stack} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>

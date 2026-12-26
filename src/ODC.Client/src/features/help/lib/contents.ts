@@ -443,7 +443,10 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "documents-reassignment",
                 title: msg({ message: "Заміна учасника в документах", context: "help" }),
-                summary: msg({ message: "Як передати іншій людині всі документи, що чекають на того, хто пішов.", context: "help" }),
+                summary: msg({
+                    message: "Як передати іншій людині всі документи, що чекають на працівника, який звільнився.",
+                    context: "help",
+                }),
                 permissions: ["documents.manage"],
             },
             {
@@ -638,7 +641,10 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "notifications-devices",
                 title: msg({ message: "Сповіщення на екрані й у Telegram", context: "help" }),
-                summary: msg({ message: "Як дізнаватися про завдання, не відкриваючи кабінету, і що при цьому видно.", context: "help" }),
+                summary: msg({
+                    message: "Як дізнаватися про завдання, не відкриваючи кабінету, і що буде видно в сповіщенні.",
+                    context: "help",
+                }),
                 permissions: [],
             },
         ],
@@ -820,7 +826,7 @@ export const helpChapters: readonly HelpChapter[] = [
                 id: "admin-users-security",
                 title: msg({ message: "Блокування та скидання доступу", context: "help" }),
                 summary: msg({
-                    message: "Що робити, коли людина втратила доступ, звільнилась або обліковий запис під загрозою.",
+                    message: "Що робити, коли людина втратила доступ, звільнилася або її обліковий запис під загрозою.",
                     context: "help",
                 }),
                 permissions: ["users.manage", "users.security"],
@@ -1012,6 +1018,20 @@ export function findEntry(id: string): HelpEntry | undefined {
 export function neighboursOf(id: string): { readonly previous?: HelpEntry; readonly next?: HelpEntry } {
     const index = helpEntries.findIndex((entry) => entry.topic.id === id);
     return { previous: index > 0 ? helpEntries[index - 1] : undefined, next: index >= 0 ? helpEntries[index + 1] : undefined };
+}
+
+/**
+ * Reads the anchor of an address.
+ * @param hash The hash of the address (with "#").
+ * @returns The anchor; as it is written when it is not encoded correctly (a link cut off in the middle).
+ */
+export function anchorOf(hash: string): string {
+    const anchor = hash.slice(1);
+    try {
+        return decodeURIComponent(anchor);
+    } catch {
+        return anchor;
+    }
 }
 
 /**

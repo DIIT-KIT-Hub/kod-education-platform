@@ -182,10 +182,14 @@ describe("PdfDialog", () => {
         await screen.findByRole("group", { name: "Сторінка 1 з 2" });
         await report(true, 1);
         expect(await screen.findByText("Текст сторінки 1")).toBeInTheDocument();
+        const canvas = document.querySelector<HTMLCanvasElement>("canvas[aria-hidden=true]");
+        expect(canvas?.width).toBeGreaterThan(0);
 
         await report(false, 1);
 
         expect(screen.queryByText("Текст сторінки 1")).not.toBeInTheDocument();
+        // Its memory is given back at once, not when the browser collects garbage.
+        expect(canvas?.width).toBe(0);
         expect(drawings[0]?.[2].aborted).toBe(true);
     });
 

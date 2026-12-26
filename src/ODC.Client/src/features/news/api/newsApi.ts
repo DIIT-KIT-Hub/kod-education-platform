@@ -92,6 +92,9 @@ export function articleForEditQuery(id: string) {
         queryKey: ["news", "edit", id],
         queryFn: ({ signal }) => unwrap(api.GET("/api/v1/news/{id}", { signal, params: { path: { id } } })),
         staleTime: 0,
+        // The form takes the article only when it opens: a kept copy would open with a text somebody has changed since,
+        // and saving it would undo their change.
+        gcTime: 0,
     });
 }
 

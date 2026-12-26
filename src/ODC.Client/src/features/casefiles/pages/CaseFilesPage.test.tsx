@@ -42,7 +42,7 @@ describe("CaseFilesPage", () => {
         const copies = mockApi("post", "/api/v1/case-files/roll-over", { year: 2027, copied: 4, skipped: 0 });
         const { user } = renderList();
 
-        await user.click(await screen.findByRole("button", { name: "Перенести на наступний рік" }));
+        await user.click(await screen.findByRole("button", { name: "Скопіювати на наступний рік" }));
         expect(copies).toHaveLength(0);
         await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Створити номенклатуру" }));
 
@@ -64,13 +64,25 @@ describe("CaseFilesPage", () => {
         expect(screen.getByRole("link", { name: "Скласти акт про знищення" })).toHaveAttribute("href", "/case-files/acts/new");
     });
 
+    it("takes the year of the expired cases off when nothing is found", async () => {
+        const calls = mockApi("get", "/api/v1/case-files", makePage([]));
+        const { user } = renderList("/case-files?view=expired&year=2025");
+
+        const empty = (await screen.findByText("Справ не знайдено")).parentElement as HTMLElement;
+        expect(calls[0]?.query.get("Year")).toBe("2025");
+        await user.click(within(empty).getByRole("button", { name: "Скинути фільтри" }));
+
+        await waitFor(() => expect(calls.at(-1)?.query.has("Year")).toBe(false));
+        expect(await screen.findByText("Немає справ, строк зберігання яких минув")).toBeInTheDocument();
+    });
+
     it("offers a reader no change and no other section", async () => {
         mockApi("get", "/api/v1/case-files", makePage([makeCaseRow({ canKeep: false })]));
         renderList("/case-files", [Permissions.documentsView]);
 
         await screen.findByRole("link", { name: "Накази з кадрових питань" });
         expect(screen.queryByRole("link", { name: "Нова справа" })).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Перенести на наступний рік" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Скопіювати на наступний рік" })).not.toBeInTheDocument();
         expect(screen.queryByRole("link", { name: "Акти про знищення" })).not.toBeInTheDocument();
     });
 
@@ -88,7 +100,7 @@ describe("CaseFilesPage", () => {
         mockApi("post", "/api/v1/case-files/roll-over", () => problem(400, "validation", "Немає відкритих справ."));
         const { user } = renderList();
 
-        await user.click(await screen.findByRole("button", { name: "Перенести на наступний рік" }));
+        await user.click(await screen.findByRole("button", { name: "Скопіювати на наступний рік" }));
         await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Створити номенклатуру" }));
 
         expect(await screen.findByText("Немає відкритих справ.")).toBeInTheDocument();

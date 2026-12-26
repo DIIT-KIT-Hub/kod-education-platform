@@ -121,7 +121,7 @@ describe("AcquaintanceSheetPage", () => {
         mockApi("get", "/api/v1/documents/{id}/acquaintance/rounds/{roundId}", makeSheet({ remindedToday: true }));
         await user.click(remind);
 
-        expect(await screen.findByText("Сьогодні вже нагадано. Наступного разу — завтра.")).toBeInTheDocument();
+        expect(await screen.findByText("Сьогодні нагадування вже надіслано. Наступне можна надіслати завтра.")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Нагадати тим, хто не ознайомився" })).toBeDisabled();
         expect(reminded).toHaveLength(1);
     });

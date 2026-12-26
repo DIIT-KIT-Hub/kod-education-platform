@@ -34,17 +34,18 @@ export function PersonFilter({ label, searchText, person, onPerson }: PersonFilt
     const { t } = useLingui();
     const [term, setTerm] = useState("");
     const found = useQuery(filterPeopleQuery(term));
+    const name = person?.fullName ?? "";
 
     return (
         <div className={styles.person}>
-            <Field label={label}>{(ids) => <SearchInput id={ids.id} value={term} placeholder={searchText} onSearch={setTerm} />}</Field>
+            <Field label={label}>{(ids) => <SearchInput {...ids} value={term} placeholder={searchText} onSearch={setTerm} />}</Field>
             {person && !term && (
                 <div className={styles.chosen}>
                     <span className={styles.chosenBody}>
                         <PersonName name={person.fullName} photoId={person.photoId} meta={person.position} />
                     </span>
                     <Button variant="ghost" size="sm" iconOnly icon={X} onClick={() => onPerson("")}>
-                        {t`Прибрати`}
+                        {t`Прибрати: ${name}`}
                     </Button>
                 </div>
             )}

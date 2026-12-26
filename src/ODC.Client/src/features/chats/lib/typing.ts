@@ -27,11 +27,21 @@ const snapshots = new Map<string, readonly UserRefDto[]>();
 let sweepTimer: ReturnType<typeof setTimeout> | undefined;
 
 /**
- * Rebuilds the snapshots and tells the components.
+ * Whether two lists name the same people in the same order (every signal brings new objects of them).
+ * @param before The people shown.
+ * @param now The people typing now.
+ * @returns True when nothing changes on the screen.
+ */
+function samePeople(before: readonly UserRefDto[], now: readonly UserRefDto[]): boolean {
+    return before.length === now.length && before.every((user, index) => user.id === now[index]?.id && user.fullName === now[index].fullName);
+}
+
+/**
+ * Brings the snapshots up to date and tells the components; a chat where the same people go on typing keeps its
+ * snapshot, so nothing is rendered for it.
  */
 function publish(): void {
     const now = Date.now();
-    snapshots.clear();
     for (const [chatId, people] of typing) {
         for (const [userId, entry] of people) {
             if (entry.until <= now) {
@@ -41,11 +51,13 @@ function publish(): void {
 
         if (people.size === 0) {
             typing.delete(chatId);
+            snapshots.delete(chatId);
         } else {
-            snapshots.set(
-                chatId,
-                [...people.values()].map((entry) => entry.user),
-            );
+            const users = [...people.values()].map((entry) => entry.user);
+            const shown = snapshots.get(chatId);
+            if (!shown || !samePeople(shown, users)) {
+                snapshots.set(chatId, users);
+            }
         }
     }
 

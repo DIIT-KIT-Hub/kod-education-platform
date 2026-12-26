@@ -90,7 +90,7 @@ export function Content() {
             <p>The cabinet explains the reason under the field or in a message.</p>
             <Table caption="Messages when you create a document" columns={["Message", "What to do"]}>
                 <tr>
-                    <th scope="row">“This file type is not supported.”</th>
+                    <th scope="row">“This file type is not supported. …”</th>
                     <td>Save the file as one of the types listed above, for example as a PDF.</td>
                 </tr>
                 <tr>

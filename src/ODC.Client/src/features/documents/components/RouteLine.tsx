@@ -1,6 +1,7 @@
 import { Plural, useLingui } from "@lingui/react/macro";
 import type { ParticipantRole, RouteSourceKind, SavedRouteDto } from "@/shared/api/schema";
 import { participantRoleNames } from "@/shared/i18n/display";
+import layout from "@/shared/styles/layout.module.css";
 import { Avatar } from "@/shared/ui/Avatar";
 import { isAddressee } from "@/features/documents/lib/addressees";
 import { peopleOf, shortName } from "@/features/documents/lib/savedRoutes";
@@ -163,6 +164,7 @@ export function RouteStops({ stages }: RouteLineProps) {
                 <li className={styles.others} title={names}>
                     <span className={styles.more}>+{rest.length}</span>
                     <span className={styles.name}>{t`ще`}</span>
+                    <span className={layout.visuallyHidden}>{names}</span>
                 </li>
             )}
         </ol>

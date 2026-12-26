@@ -136,6 +136,12 @@ describe("HelpHomePage", () => {
 
         expect(await screen.findByRole("heading", { level: 1, name: "Довідка" })).toBeInTheDocument();
     });
+
+    it("opens with an anchor cut off in the middle", async () => {
+        renderPage(<HelpHomePage />, { path: "/help", url: "/help#%D0" });
+
+        expect(await screen.findByRole("heading", { level: 1, name: "Довідка" })).toBeInTheDocument();
+    });
 });
 
 describe("HelpChapterPage", () => {
@@ -432,6 +438,16 @@ describe("HelpLayout", { timeout: 45_000 }, () => {
         // fireEvent answers false when the page took the key.
         expect(fireEvent.keyDown(document.body, { key: "/" })).toBe(true);
         expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    });
+
+    it("opens the search with the same keys of the Ukrainian layout", async () => {
+        mockPermissions();
+        renderPage(<HelpLayout />, { path: "/help" });
+        await screen.findByRole("button", { name: "Повернутися до кабінету" });
+
+        fireEvent.keyDown(window, { key: "л", code: "KeyK", ctrlKey: true });
+
+        expect(await screen.findByRole("combobox")).toBeInTheDocument();
     });
 
     it("opens the search with Ctrl + K, finds pages and opens the chosen one at its section", async () => {

@@ -11,7 +11,15 @@ import { SkeletonText } from "@/shared/ui/Skeleton";
 import { Access } from "@/features/help/components/Manual";
 import manual from "@/features/help/components/Manual.module.css";
 import { Neighbours } from "@/features/help/components/Neighbours";
-import { findChapter, findEntry, neighboursOf, requiredPermissions, topicPath, type HelpEntry } from "@/features/help/lib/contents";
+import {
+    anchorOf,
+    findChapter,
+    findEntry,
+    neighboursOf,
+    requiredPermissions,
+    topicPath,
+    type HelpEntry,
+} from "@/features/help/lib/contents";
 import { hasPage, lazyPage } from "@/features/help/lib/pages";
 import { headingIds } from "@/features/help/lib/search";
 import { HelpChapterPage } from "./HelpChapterPage";
@@ -116,7 +124,7 @@ function ContentReady({ container, page, shown, onHeadings }: ContentReadyProps)
     // Once per navigation, and only after the headings are shown: "On this page" above the text of a narrow window moves
     // everything under it. The scroll of a page without a section is the router's (ScrollRestoration).
     useEffect(() => {
-        const target = decodeURIComponent(location.hash.slice(1));
+        const target = anchorOf(location.hash);
         if (shown === 0 || !target || arrived.current === location.key) {
             return;
         }

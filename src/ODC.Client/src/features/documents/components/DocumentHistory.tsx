@@ -34,6 +34,7 @@ import {
     type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { isGone } from "@/shared/api/loadErrors";
 import type { DocumentHistoryEventDto, DocumentHistoryEventType } from "@/shared/api/schema";
 import { annulmentReasonNames } from "@/shared/i18n/display";
 import { formatAgo, formatDateTime, formatDay } from "@/shared/i18n/format";
@@ -100,8 +101,9 @@ export function DocumentHistory({ documentId }: { readonly documentId: string })
     const history = useQuery(documentHistoryQuery(documentId));
     const [whole, setWhole] = useState(false);
 
-    if (history.isError || history.data?.events.length === 0) {
-        // The reason of a failure is a toast (the query cache).
+    // The reason of a failure is a toast (the query cache); a reload that failed keeps the history already shown.
+    const lost = history.isError && (history.data === undefined || isGone(history.error));
+    if (lost || history.data?.events.length === 0) {
         return null;
     }
 
@@ -115,7 +117,7 @@ export function DocumentHistory({ documentId }: { readonly documentId: string })
             title={t`Історія`}
             subtitle={
                 history.data && !history.data.isWhole
-                    ? t`Надсилання, підписи й відмови, відколи Вас додано до маршруту.`
+                    ? t`Надсилання, рішення учасників і завершення маршруту, відколи Вас до нього додано.`
                     : t`Що й коли відбувалося з документом. Спочатку найновіше.`
             }
         >
@@ -136,7 +138,7 @@ export function DocumentHistory({ documentId }: { readonly documentId: string })
                 </Button>
             )}
             {history.data?.isTruncated && (whole || !long) && (
-                <p className={[layout.textSm, layout.muted].join(" ")}>{t`Ранні зміни не показано: подій забагато.`}</p>
+                <p className={[layout.textSm, layout.muted].join(" ")}>{t`Найраніші зміни не показано: подій забагато.`}</p>
             )}
         </Card>
     );
@@ -162,7 +164,7 @@ function HistoryItem({ event }: { readonly event: DocumentHistoryEventDto }) {
                 <span className={layout.strong}>{count ? `${t(title)}: ${count}` : t(title)}</span>
                 {day && <span className={layout.textSm}>{t`Новий строк: до ${day}`}</span>}
                 {reason && <span className={layout.textSm}>{t`Причина: ${reason}`}</span>}
-                {onBehalfOf && replacedBy && <span className={layout.textSm}>{t`Замість ${onBehalfOf}: ${replacedBy}`}</span>}
+                {onBehalfOf && replacedBy && <span className={layout.textSm}>{t`Було: ${onBehalfOf}. Стало: ${replacedBy}`}</span>}
                 {actor && <PersonName name={actor.fullName} photoId={actor.photoId} meta={event.position} />}
                 {actor && onBehalfOf && !replacedBy && <ActedFor actor={actor.fullName} absent={onBehalfOf} />}
                 <Moment value={event.moment} />

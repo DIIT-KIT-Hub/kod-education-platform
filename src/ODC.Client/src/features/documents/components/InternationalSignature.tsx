@@ -26,7 +26,7 @@ export function InternationalSignature({ checked, onChange }: InternationalSigna
             <Checkbox
                 checked={checked}
                 onChange={(event) => onChange(event.currentTarget.checked)}
-                hint={t`Усі підписанти матимуть підписати ключем ECDSA або RSA. Ключ ДСТУ 4145 не підійде.`}
+                hint={t`Кожен підписант має підписати ключем ECDSA або RSA. Ключ ДСТУ 4145 не підійде.`}
             >
                 {t`Для отримувачів у ЄС`}
             </Checkbox>

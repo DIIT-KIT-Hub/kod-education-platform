@@ -123,8 +123,12 @@ describe("DestructionActPage", () => {
         await user.click(within(dialog).getByRole("button", { name: "Знищити назавжди" }));
         expect(await within(dialog).findByText(/Номер не збігається/)).toBeInTheDocument();
         expect(executed).toHaveLength(0);
+        expect(number).toHaveFocus();
 
-        await user.clear(number);
+        // A closed window forgets the number.
+        await user.click(within(dialog).getByRole("button", { name: "Скасувати" }));
+        await user.click(screen.getByRole("button", { name: "Знищити документи" }));
+        expect(number).toHaveValue("");
         await user.type(number, "2026/3");
         await user.click(within(dialog).getByRole("button", { name: "Знищити назавжди" }));
         await waitFor(() => expect(executed[0]?.body).toEqual({ number: "2026/3" }));

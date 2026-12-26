@@ -2,6 +2,7 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type { DocumentLinkKind, DocumentTypeRequestDto } from "@/shared/api/schema";
+import { templatesKey } from "@/features/documents/api/documentTemplatesApi";
 import { documentKeys, savedRoutesQuery } from "@/features/documents/api/documentsApi";
 
 /**
@@ -28,7 +29,8 @@ export const managedTypesQuery = queryOptions({
 });
 
 /**
- * Reads the types again after a change of one, and the documents, which show the names.
+ * Reads the types again after a change of one, and the documents, which show the names. The templates, whose places are the
+ * fields of a type, are read when they are shown next: the page of a deleted type would ask for templates that are gone.
  * @param queryClient The query cache.
  * @returns Settles once what is on the screen is fresh.
  */
@@ -37,6 +39,7 @@ export async function refreshDocumentTypes(queryClient: QueryClient): Promise<vo
         queryClient.invalidateQueries({ queryKey: typesKey }),
         queryClient.invalidateQueries({ queryKey: documentKeys.all }),
         queryClient.invalidateQueries({ queryKey: savedRoutesQuery.queryKey }),
+        queryClient.invalidateQueries({ queryKey: templatesKey, refetchType: "none" }),
     ]);
 }
 

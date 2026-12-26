@@ -7,6 +7,7 @@ import { openInOrganization } from "@/shared/api/organization";
 import type { DocumentStatus, OrganizationDetailsDto, OrganizationPersonDto } from "@/shared/api/schema";
 import { auditActionNames, documentStatusNames, organizationCreationStepNames } from "@/shared/i18n/display";
 import { formatAgo, formatDate, formatDateTime, formatFileSize, formatNumber } from "@/shared/i18n/format";
+import { pageOf } from "@/shared/lib/pagedList";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Avatar } from "@/shared/ui/Avatar";
@@ -54,7 +55,7 @@ export function OrganizationPage() {
                 <EmptyState
                     icon={Building2}
                     title={t`Не вдалося створити організацію`}
-                    text={t`Сервер прибрав усе, що встиг створити. Причина — у журналі аудиту («Невдале створення організації») та в журналі сервера; спробуйте створити її ще раз.`}
+                    text={t`Сервер прибрав усе, що встиг створити. Причина — у журналі аудиту («Організацію не створено») та в журналі сервера; спробуйте створити її ще раз.`}
                 >
                     <ButtonLink to="/admin/organizations" variant="secondary">
                         {t`До організацій`}
@@ -68,7 +69,7 @@ export function OrganizationPage() {
         return (
             <>
                 <PageHeader title={t`Організацію не знайдено`} breadcrumbs={breadcrumbs} />
-                <EmptyState icon={Building2} title={t`Організацію не знайдено`} text={t`Можливо, її видалено.`}>
+                <EmptyState icon={Building2} title={t`Організацію не знайдено`} text={t`Можливо, її вже видалено.`}>
                     <ButtonLink to="/admin/organizations" variant="secondary">
                         {t`До організацій`}
                     </ButtonLink>
@@ -293,7 +294,6 @@ function PeopleCard({ organization }: PartProps) {
               ),
           )
         : organization.people;
-    const shown = found.slice((list.page - 1) * list.pageSize, list.page * list.pageSize);
     const all = organization.state === "Active" && organization.storage.isCurrent;
 
     const columns: GridColumn<OrganizationPersonDto>[] = [
@@ -330,7 +330,7 @@ function PeopleCard({ organization }: PartProps) {
             title={t`Люди`}
             subtitle={
                 organization.memberCount > organization.people.length
-                    ? t`Показано ${formatNumber(organization.people.length)} з ${formatNumber(organization.memberCount)} за прізвищем.`
+                    ? t`Показано ${formatNumber(organization.people.length)} з ${formatNumber(organization.memberCount)}, упорядковано за прізвищем.`
                     : t`Усі, хто обіймає посаду в організації.`
             }
             actions={
@@ -351,12 +351,12 @@ function PeopleCard({ organization }: PartProps) {
                     <SearchInput
                         value={list.search ?? ""}
                         onSearch={(value) => setFilter("search", value)}
-                        placeholder={t`Ім'я, пошта або посада`}
+                        placeholder={t`ПІБ, електронна пошта або посада`}
                     />
                 </div>
                 <DataGrid
                     columns={columns}
-                    result={{ items: shown, page: list.page, pageSize: list.pageSize, totalCount: found.length }}
+                    result={pageOf(found, list.page, list.pageSize)}
                     rowKey={(person) => person.id}
                     caption={t`Люди організації`}
                     emptyIcon={Users}
@@ -397,7 +397,7 @@ function AdministratorsCard({ organization }: PartProps) {
     return (
         <Card
             title={t`Адміністратори`}
-            subtitle={t`Керують користувачами організації: роль адміністратора або дозвіл «Керування користувачами».`}
+            subtitle={t`Керують користувачами організації завдяки ролі адміністратора або дозволу «Керування користувачами».`}
         >
             {organization.administrators.length === 0 ? (
                 <p className={[layout.textSm, layout.muted].join(" ")}>

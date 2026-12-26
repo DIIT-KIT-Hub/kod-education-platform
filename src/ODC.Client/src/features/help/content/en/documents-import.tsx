@@ -54,7 +54,7 @@ export function Content() {
                     <th scope="row">Not fully confirmed</th>
                     <td>
                         The cabinet cannot tell whether the signature is valid. For example, the certificate has expired and there is no
-                        time-stamp, or the provider is not in the trust list. The reason is shown beside it.
+                        time-stamp, or the provider is not on the trust list. The reason is shown beside it.
                     </td>
                 </tr>
                 <tr>

@@ -22,6 +22,21 @@
     animation: var(--ds-anim-fade-in);
 }
 
+/* What a tab is for, beside its button: on a narrow screen the button goes under the text instead of leaving the page. */
+.intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ds-space-3);
+    min-width: 0;
+}
+
+.intro > p {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
 /* A key or an address is one long word: it breaks anywhere instead of widening the page. */
 .code {
     color: var(--ds-color-text-muted);

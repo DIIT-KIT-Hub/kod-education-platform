@@ -149,7 +149,7 @@ export function HomePage() {
                             )}
                             {summary.data.expiringContracts > 0 && (
                                 <StatCard
-                                    label={t`Договори, що спливають`}
+                                    label={t`Договори, строк дії яких закінчується`}
                                     value={formatNumber(summary.data.expiringContracts)}
                                     icon={ScrollText}
                                     {...target((item) => item.expiringContracts, `/contracts?state=Expiring&responsible=${user.id}`)}

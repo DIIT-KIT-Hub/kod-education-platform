@@ -103,7 +103,7 @@ describe("DocumentHistory", () => {
         renderPage(<DocumentHistory documentId="doc-1" />);
 
         expect(await screen.findByText("Учасника замінено")).toBeInTheDocument();
-        expect(screen.getByText("Замість Бондар Олег: Шевчук Петро")).toBeInTheDocument();
+        expect(screen.getByText("Було: Бондар Олег. Стало: Шевчук Петро")).toBeInTheDocument();
         expect(screen.getByText("Коваленко Марія Андріївна за: Бондар Олег (заміщення)")).toBeInTheDocument();
     });
 
@@ -116,12 +116,12 @@ describe("DocumentHistory", () => {
         const { user } = renderPage(<DocumentHistory documentId="doc-1" />);
 
         expect(await screen.findAllByText("Надіслано за маршрутом")).toHaveLength(5);
-        expect(screen.queryByText(/Ранні зміни не показано/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Найраніші зміни не показано/)).not.toBeInTheDocument();
 
         await user.click(screen.getByRole("button", { name: "Показати всю історію (9)" }));
 
         expect(screen.getAllByText("Надіслано за маршрутом")).toHaveLength(9);
-        expect(screen.getByText(/Ранні зміни не показано/)).toBeInTheDocument();
+        expect(screen.getByText(/Найраніші зміни не показано/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Показати лише останні події" })).toHaveAttribute("aria-expanded", "true");
     });
 
@@ -129,6 +129,6 @@ describe("DocumentHistory", () => {
         mockApi("get", "/api/v1/documents/{id}/history", { events: [makeEvent()], isWhole: false, isTruncated: false });
         renderPage(<DocumentHistory documentId="doc-1" />);
 
-        expect(await screen.findByText(/відколи Вас додано до маршруту/)).toBeInTheDocument();
+        expect(await screen.findByText(/відколи Вас до нього додано/)).toBeInTheDocument();
     });
 });

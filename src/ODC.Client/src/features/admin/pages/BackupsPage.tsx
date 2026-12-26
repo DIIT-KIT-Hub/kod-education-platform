@@ -1,5 +1,5 @@
 import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
+import { msg, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { DatabaseBackup, Info } from "lucide-react";
@@ -83,7 +83,7 @@ function Summary({ status }: SummaryProps) {
     const columns: GridColumn<BackupTargetDto>[] = [
         {
             key: "name",
-            title: t`Що`,
+            title: t`Що копіюється`,
             primary: true,
             render: (target) =>
                 target.organizationId === null ? (
@@ -114,7 +114,8 @@ function Summary({ status }: SummaryProps) {
                         icon={DatabaseBackup}
                         aria-label={t`Створити зараз: ${name}`}
                         busy={busy === (target.organizationId ?? platformTarget)}
-                        disabled={busy !== null || isUnderWay(target.newest)}
+                        // The pressed button is only busy, so it keeps the focus the confirmation gives back.
+                        disabled={(busy !== null && busy !== (target.organizationId ?? platformTarget)) || isUnderWay(target.newest)}
                         onClick={() => void request(target.organizationId)}
                     >
                         {t`Створити зараз`}
@@ -136,7 +137,7 @@ function Summary({ status }: SummaryProps) {
             <div className={layout.stack}>
                 {attention.length > 0 && (
                     <Alert tone="danger" title={t`Перевірте резервні копії`}>
-                        {t`Позначені нижче не мають свіжої вдалої копії: остання спроба не вдалася, копія неповна або старша за ${status.warnAfterHours} год.`}
+                        {t`Позначені нижче не мають свіжої вдалої копії: остання спроба не вдалася, копія неповна або старша за ${plural(status.warnAfterHours, { one: "# годину", few: "# години", many: "# годин", other: "# години" })}.`}
                     </Alert>
                 )}
                 <DataGrid
@@ -177,7 +178,7 @@ function Runs({ targets }: RunsProps) {
     const columns: GridColumn<BackupRunDto>[] = [
         {
             key: "what",
-            title: t`Що`,
+            title: t`Що копіюється`,
             primary: true,
             render: (run) => (
                 <span className={layout.stackSm}>

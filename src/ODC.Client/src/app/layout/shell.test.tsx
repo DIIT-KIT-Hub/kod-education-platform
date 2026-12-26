@@ -180,10 +180,13 @@ describe("AppShell", () => {
         expect(within(menu).getByRole("link", { name: /Мій профіль/ })).toHaveAttribute("aria-current", "page");
     });
 
-    it("offers a link that skips to the content", async () => {
-        renderShell("/");
+    it("offers a link that skips to the content and keeps the view of the page", async () => {
+        const { user, router } = renderShell("/");
 
-        expect(await screen.findByRole("link", { name: "Перейти до змісту" })).toBeInTheDocument();
+        await user.click(await screen.findByRole("link", { name: "Перейти до змісту" }));
+
+        expect(document.getElementById("main")).toHaveFocus();
+        expect(router.state.location.hash).toBe("");
     });
 
     it("takes the focus to the content of a new page, not of a new view of the same page", async () => {

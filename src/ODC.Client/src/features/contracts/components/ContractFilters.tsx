@@ -114,13 +114,8 @@ export function ContractFilters({ filters, responsibleName, onFilter }: Contract
                             )}
                         </Field>
                         <DisagreementFilter value={disagreements} onChoose={(value) => onFilter("disagreements", value)} />
-                        <AmountFilter
-                            key={`from-${from}`}
-                            label={t`Сума від`}
-                            value={amountFrom}
-                            onAmount={(value) => onFilter("from", value)}
-                        />
-                        <AmountFilter key={`to-${to}`} label={t`Сума до`} value={amountTo} onAmount={(value) => onFilter("to", value)} />
+                        <AmountFilter label={t`Сума від`} value={amountFrom} onAmount={(value) => onFilter("from", value)} />
+                        <AmountFilter label={t`Сума до`} value={amountTo} onAmount={(value) => onFilter("to", value)} />
                         <Field label={t`Валюта`}>
                             {(ids) => (
                                 <Select
@@ -178,7 +173,15 @@ interface AmountFilterProps {
  */
 function AmountFilter({ label, value, onAmount }: AmountFilterProps) {
     const { t } = useLingui();
-    const [text, setText] = useState(value === undefined ? "" : String(value).replace(".", ","));
+    const typed = value === undefined ? "" : String(value).replace(".", ",");
+    const [text, setText] = useState(typed);
+    const [shown, setShown] = useState(typed);
+    // The filter changed (taken off by its chip, the back button): show it. The field stays the same and keeps the focus.
+    if (typed !== shown) {
+        setShown(typed);
+        setText(typed);
+    }
+
     const amount = parseAmount(text);
 
     /**

@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { House, LifeBuoy, Lock, RotateCw, TriangleAlert } from "lucide-react";
+import { useEffect } from "react";
 import { isRouteErrorResponse, useRouteError } from "react-router";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
@@ -15,7 +16,15 @@ export function RouteError() {
     const { t } = useLingui();
     const error = useRouteError();
 
-    if (isRouteErrorResponse(error) && error.status === 403) {
+    const forbidden = isRouteErrorResponse(error) && error.status === 403;
+
+    useEffect(() => {
+        if (!forbidden) {
+            console.error(error);
+        }
+    }, [error, forbidden]);
+
+    if (forbidden) {
         return (
             <>
                 <DocumentTitle>{t`Доступ обмежено`}</DocumentTitle>
@@ -38,12 +47,19 @@ export function RouteError() {
         );
     }
 
-    console.error(error);
     return (
-        <EmptyState icon={TriangleAlert} title={t`Не вдалося завантажити сторінку`} text={t`Оновіть її або спробуйте пізніше.`}>
-            <Button icon={RotateCw} onClick={() => window.location.reload()}>
-                {t`Оновити`}
-            </Button>
-        </EmptyState>
+        <>
+            <DocumentTitle>{t`Не вдалося завантажити сторінку`}</DocumentTitle>
+            <EmptyState
+                icon={TriangleAlert}
+                page
+                title={t`Не вдалося завантажити сторінку`}
+                text={t`Оновіть її або спробуйте пізніше.`}
+            >
+                <Button icon={RotateCw} onClick={() => window.location.reload()}>
+                    {t`Оновити`}
+                </Button>
+            </EmptyState>
+        </>
     );
 }

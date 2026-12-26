@@ -80,8 +80,14 @@ export function UserEditorPage() {
         return <SkeletonPage variant="form" />;
     }
 
-    const error = existing.error ?? units.error ?? roles.error ?? permissions.error;
-    if (error) {
+    // A failed refresh keeps the form and what was typed in it: only a refusal, or data that never came, takes its place.
+    if (
+        isRefusal(existing.error) ||
+        (id !== undefined && !existing.data) ||
+        !units.data ||
+        !roles.data ||
+        (canEditOverrides && !permissions.data)
+    ) {
         // What does not exist or is out of reach is the page's own state; the reason of another failure is a toast.
         return (
             <>
@@ -91,7 +97,7 @@ export function UserEditorPage() {
                         <EmptyState
                             icon={UserX}
                             title={t`Користувача не знайдено`}
-                            text={t`Обліковий запис не існує або у Вас немає до нього доступу.`}
+                            text={t`Обліковий запис не існує, або у Вас немає до нього доступу.`}
                         >
                             <ButtonLink to="/admin/users" icon={ArrowLeft}>
                                 {t`До користувачів`}
@@ -107,8 +113,8 @@ export function UserEditorPage() {
         <UserForm
             key={id ?? "new"}
             existing={existing.data ?? null}
-            units={units.data ?? []}
-            roles={roles.data ?? []}
+            units={units.data}
+            roles={roles.data}
             catalog={canEditOverrides ? (permissions.data ?? []) : []}
         />
     );
@@ -476,7 +482,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
      * Resets the authenticator after a confirmation.
      */
     async function resetAuthenticator(): Promise<void> {
-        const text = t`Під час наступного входу користувач введе код із листа на свою адресу і прив'яже новий. Ключі доступу буде видалено.`;
+        const text = t`Під час наступного входу користувач введе код, який надійде на його електронну пошту, і підключить новий автентифікатор. Ключі доступу буде видалено.`;
         if (!existing || !(await confirm({ title: t`Скинути автентифікатор?`, text, confirmText: t`Скинути автентифікатор` }))) {
             return;
         }
@@ -551,7 +557,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                 subtitle={
                     existing
                         ? existing.email
-                        : t`Обліковий запис створюється без пароля: користувач отримає лист-запрошення, сам задасть пароль і прив'яже автентифікатор.`
+                        : t`Обліковий запис створюється без пароля: користувач отримає лист-запрошення, сам задасть пароль і підключить автентифікатор.`
                 }
                 breadcrumbs={[
                     ...hub,
@@ -808,7 +814,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                             <Disclosure
                                 icon={ShieldCheck}
                                 title={t`Індивідуальні дозволи`}
-                                hint={t`Надати або заборонити окремі дозволи поверх ролей посад.`}
+                                hint={t`Окремі дозволи, які Ви надаєте або забороняєте користувачу незалежно від ролей його посад.`}
                                 count={overrides.size || undefined}
                             >
                                 <PermissionModules permissions={catalog}>

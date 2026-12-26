@@ -52,13 +52,16 @@ export function AnnulDocument({ document, disabled }: AnnulDocumentProps) {
 }
 
 /**
- * Whose agreement the annulment needs: everybody who signed the document, or approved one that nobody signed.
+ * Whose agreement the annulment needs: everybody who signed the document, or approved one that nobody signed. Whoever put
+ * the seal of the organization on it is no party (matches Document.FindParties).
  * @param document The document.
  * @returns The people in the order of the route.
  */
 function partiesOf(document: DocumentDetailsDto): readonly DocumentParticipantDto[] {
-    const decided = isApprovedOnly(document) ? "Approved" : "Signed";
-    return document.stages.flatMap((stage) => stage.participants).filter((participant) => participant.status === decided);
+    const [role, decided] = isApprovedOnly(document) ? (["Approve", "Approved"] as const) : (["Sign", "Signed"] as const);
+    return document.stages
+        .flatMap((stage) => stage.participants)
+        .filter((participant) => participant.role === role && participant.status === decided);
 }
 
 /**

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Building2, CirclePause, CirclePlay, Info, Plus, Users } from "lucide-react";
 import type { OrganizationListItemDto } from "@/shared/api/schema";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/i18n/format";
+import { pageOf } from "@/shared/lib/pagedList";
 import layout from "@/shared/styles/layout.module.css";
 import styles from "./admin.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -102,12 +103,7 @@ export function OrganizationsPage() {
                 {organizations.data && (
                     <DataGrid
                         columns={columns}
-                        result={{
-                            items: items.slice((list.page - 1) * list.pageSize, list.page * list.pageSize),
-                            page: list.page,
-                            pageSize: list.pageSize,
-                            totalCount: items.length,
-                        }}
+                        result={pageOf(items, list.page, list.pageSize)}
                         rowKey={(organization) => organization.id}
                         caption={t`Організації`}
                         emptyIcon={Building2}

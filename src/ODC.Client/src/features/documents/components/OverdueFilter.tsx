@@ -20,7 +20,7 @@ export interface OverdueFilterProps {
 export function OverdueFilter({ on, onChange }: OverdueFilterProps) {
     const { t } = useLingui();
     return (
-        <Button variant={on ? "primary" : "secondary"} size="sm" icon={TriangleAlert} aria-pressed={on} onClick={() => onChange(!on)}>
+        <Button variant="secondary" size="sm" icon={TriangleAlert} pressed={on} onClick={() => onChange(!on)}>
             {t`Прострочені`}
         </Button>
     );

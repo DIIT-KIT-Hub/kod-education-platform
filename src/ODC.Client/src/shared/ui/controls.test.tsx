@@ -1,5 +1,5 @@
 import { I18nProvider } from "@lingui/react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FileText } from "lucide-react";
 import { createContext, use, useState, type ReactNode } from "react";
@@ -249,6 +249,25 @@ describe("SearchInput", () => {
         expect(onSearch).not.toHaveBeenCalled();
     });
 
+    it("keeps what was typed after a search came back as the value", () => {
+        vi.useFakeTimers();
+        const onSearch = vi.fn();
+        const { rerender } = render(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Routed });
+        const field = screen.getByRole("searchbox");
+        fireEvent.change(field, { target: { value: "Іван " } });
+        act(() => {
+            vi.advanceTimersByTime(400);
+        });
+        expect(onSearch).toHaveBeenCalledExactlyOnceWith("Іван");
+
+        rerender(<SearchInput value="Іван" onSearch={onSearch} placeholder="Пошук" />);
+        expect(field).toHaveValue("Іван ");
+
+        // A search from elsewhere (the back button) is shown.
+        rerender(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />);
+        expect(field).toHaveValue("");
+    });
+
     it("clears the text with its own button or Escape and searches for everything at once", async () => {
         const onSearch = vi.fn();
         const user = userEvent.setup();
@@ -318,6 +337,17 @@ describe("Pagination", () => {
         renderPage(<Pagination page={3} pageSize={20} totalCount={45} />, { path: "/list" });
         expect(screen.getByText("41–45 з 45")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Наступна сторінка" })).toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("adds no history entry for a disabled page link", () => {
+        const { router } = renderPage(<Pagination page={1} pageSize={20} totalCount={45} />, {
+            path: "/list",
+            state: { view: "search=акт" },
+        });
+
+        fireEvent.click(screen.getByRole("link", { name: "Попередня сторінка" }));
+
+        expect(router.state.location.state).toEqual({ view: "search=акт" });
     });
 
     it("shows no page links for a single page", () => {
@@ -414,6 +444,22 @@ describe("DataGrid", () => {
         expect(router.state.location.state).toMatchObject({ view: "sortBy=title&descending=true" });
         expect(screen.getByRole("columnheader", { name: /Назва/ })).toHaveAttribute("aria-sort", "descending");
         expect(screen.queryByRole("link", { name: /Код/ })).not.toBeInTheDocument();
+    });
+
+    it("goes to the last page when the shown one is gone", async () => {
+        const { router } = renderPage(
+            <DataGrid
+                columns={columns}
+                result={{ items: [], page: 3, pageSize: 20, totalCount: 40 }}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list", state: { view: "search=a&page=3" } },
+        );
+
+        await waitFor(() => expect(router.state.location.state).toMatchObject({ view: "search=a&page=2" }));
     });
 
     it("says when there are no rows", () => {

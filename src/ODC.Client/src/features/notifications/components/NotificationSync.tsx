@@ -27,11 +27,15 @@ export function NotificationSync() {
     function onReceived(notification: NotificationDto): void {
         // The count it carries is that of its own organization: the badge counts every organization of the user.
         void queryClient.invalidateQueries({ queryKey: unreadCountQuery.queryKey });
+        void queryClient.invalidateQueries({ queryKey: notificationKeys.lists });
         if (notification.kind.startsWith("Ticket")) {
             void queryClient.invalidateQueries({ queryKey: ["tickets"] });
-        } else if (notification.kind.startsWith("Document") || notification.kind.startsWith("Resolution")) {
+        } else if (/^(Document|Resolution|Acquaintance|Contract)/.test(notification.kind)) {
             void queryClient.invalidateQueries({ queryKey: ["documents"] });
             void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            if (notification.kind.startsWith("Contract")) {
+                void queryClient.invalidateQueries({ queryKey: ["contracts"] });
+            }
         } else if (notification.kind.startsWith("Appeal")) {
             void queryClient.invalidateQueries({ queryKey: ["appeals"] });
         }

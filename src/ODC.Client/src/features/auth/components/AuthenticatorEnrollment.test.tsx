@@ -325,7 +325,7 @@ describe("AuthenticatorCodeForm", () => {
         await user.type(input, "222222");
 
         await waitFor(() => expect(input).toBeDisabled());
-        expect(screen.getByRole("button", { name: "Увійти" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Увійти" })).toHaveAttribute("aria-disabled", "true");
         answer(new Response(null, { status: 204 }));
         await waitFor(() => expect(onVerified).toHaveBeenCalledOnce());
     });

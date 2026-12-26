@@ -51,7 +51,7 @@ export function SessionWatch() {
         <Dialog
             open
             onClose={close}
-            title={end.canExtend ? t`Ви ще тут?` : t`Час входу спливає`}
+            title={end.canExtend ? t`Ви ще тут?` : t`Вхід скоро завершиться`}
             actions={
                 <Button onClick={close} data-initial-focus={end.canExtend || undefined}>
                     {end.canExtend ? t`Продовжити роботу` : t`Зрозуміло`}
@@ -63,7 +63,7 @@ export function SessionWatch() {
             <p tabIndex={-1} data-initial-focus={end.canExtend ? undefined : true}>
                 {end.canExtend
                     ? t`Ви давно нічого не робили в кабінеті, тому о ${clock} вхід завершиться. Незбережені зміни буде втрачено.`
-                    : t`О ${clock} мине найдовший час після входу, і потрібно буде увійти знову. Збережіть свою роботу.`}
+                    : t`О ${clock} вхід завершиться, бо він діє обмежений час. Збережіть роботу, а потім увійдіть знову.`}
             </p>
         </Dialog>
     );

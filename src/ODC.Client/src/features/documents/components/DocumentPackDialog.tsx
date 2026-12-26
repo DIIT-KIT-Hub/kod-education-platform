@@ -19,6 +19,7 @@ import { Button } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { Dialog } from "@/shared/ui/Dialog";
 import { SkeletonList } from "@/shared/ui/Skeleton";
+import { toast } from "@/shared/ui/Toast";
 import { documentPackQuery, installDocumentPack, refreshDocumentPacks } from "@/features/documents/api/documentPacksApi";
 import { numberOf } from "@/features/documents/lib/documentTypes";
 import styles from "./DocumentPackDialog.module.css";
@@ -58,6 +59,7 @@ export function DocumentPackDialog({ pack, open, onClose }: DocumentPackDialogPr
     const [route, setRoute] = useState(true);
     const install = useMutation({
         mutationFn: (choice: { readonly codes: string[]; readonly includeRoute: boolean }) => installDocumentPack(pack.id, choice),
+        onError: (failure) => toast(describeError(failure, t`Не вдалося додати набір. Спробуйте ще раз.`), { tone: "error" }),
         // A refusal means the types changed meanwhile, so the list is read again as well.
         onSettled: () => {
             void refreshDocumentPacks(queryClient);
@@ -103,9 +105,6 @@ export function DocumentPackDialog({ pack, open, onClose }: DocumentPackDialogPr
             {!done && preview.isPending && <SkeletonList rows={5} />}
             {!done && data && (
                 <div className={layout.stack}>
-                    {install.isError && (
-                        <Alert tone="danger">{describeError(install.error, t`Не вдалося додати набір. Спробуйте ще раз.`)}</Alert>
-                    )}
                     {tooMany && <TooMany free={data.freeTypes} chosen={chosen.length} />}
                     <PackChoice
                         preview={data}
@@ -269,7 +268,7 @@ function useRouteNote(state: DocumentPackItemState): string | null {
         case "NotAllowed":
             return t`Не додається: у Вас немає права вести базові маршрути`;
         case "LimitReached":
-            return t`Не додається: базових маршрутів уже найбільша кількість`;
+            return t`Не додається: досягнуто найбільшої кількості базових маршрутів`;
         case "Removed":
             return t`Раніше видалено. Зніміть позначку, якщо він не потрібен`;
         default:

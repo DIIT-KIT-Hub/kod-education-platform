@@ -93,7 +93,7 @@ export function AppealApplicant({ appeal }: AppealCardProps) {
                         [t`Телефон`, applicant?.phone],
                         [t`Електронна пошта`, applicant?.email],
                         [t`Соціальна категорія`, applicant?.socialCategory],
-                        [t`Дані вилучено`, erased],
+                        [t`Дані видалено`, erased],
                     ]}
                 />
                 {appeal.summary && (

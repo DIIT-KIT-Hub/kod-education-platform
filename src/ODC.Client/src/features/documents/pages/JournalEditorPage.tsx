@@ -202,9 +202,10 @@ function JournalForm({ existing }: { readonly existing: RegistrationJournalDto |
         try {
             await journalsApi.remove(existing.id);
             leaving.current = true;
-            await refreshJournals(queryClient);
             toast(t`Журнал видалено`);
+            // The list first: read again here, this page would say that what was just deleted cannot be found.
             await navigate(listAddress, { replace: true });
+            await refreshJournals(queryClient);
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося видалити журнал. Спробуйте ще раз.`), { tone: "error" });
         } finally {

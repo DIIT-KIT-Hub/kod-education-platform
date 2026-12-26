@@ -78,7 +78,7 @@ export function ResolutionDialog({ documentId, parent, requiresSignature, open, 
                 context.addIssue({
                     code: "custom",
                     path: ["dueOn"],
-                    message: t`Оберіть день від сьогодні, не пізніше за найпізніший дозволений.`,
+                    message: t`Оберіть день від сьогодні до найпізнішого дозволеного.`,
                 });
             }
         });
@@ -175,7 +175,7 @@ export function ResolutionDialog({ documentId, parent, requiresSignature, open, 
                         error={formState.errors.dueOn?.message}
                         hint={
                             parent?.dueOn
-                                ? t`Не пізніше ${parentDay}. Без строку діє строк основного доручення.`
+                                ? t`Не пізніше ${parentDay}. Якщо строк не вказати, діятиме строк основного доручення.`
                                 : t`Останній день, до кінця якого потрібно відзвітувати.`
                         }
                     >

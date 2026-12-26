@@ -107,7 +107,7 @@ describe("ProfilePage", () => {
     it("says when no position is assigned", async () => {
         renderProfile(makeProfile({ positions: [] }));
 
-        expect(await screen.findByText("Посади не призначено")).toBeInTheDocument();
+        expect(await screen.findByText("Посад не призначено")).toBeInTheDocument();
         expect(screen.getByText("Посади призначає адміністратор Вашої організації або відділ кадрів.")).toBeInTheDocument();
     });
 
@@ -284,7 +284,7 @@ describe("ProfilePage", () => {
             await page.user.type(screen.getByRole("textbox", { name: /Код із листа/ }), "123 456");
             await page.user.click(screen.getByRole("button", { name: "Підтвердити" }));
 
-            expect(await screen.findByText("Адресу підтверджено")).toBeInTheDocument();
+            expect(await screen.findByText("Електронну пошту підтверджено")).toBeInTheDocument();
             expect(sent[0]?.body).toEqual({ previousToken: null });
             expect(confirmed[0]?.body).toEqual({ token: "token-1", code: "123456" });
             await waitFor(() => expect(screen.queryByRole("heading", { name: "Підтвердьте адресу" })).not.toBeInTheDocument());

@@ -260,7 +260,7 @@ describe("notifications in the browser", () => {
         const tests = mockApi("post", "/api/v1/notifications/push/test", { sent: 1, failed: 0 });
         const saves = mockApi("put", "/api/v1/notifications/settings");
 
-        await user.click(await screen.findByRole("button", { name: "Надіслати пробне" }));
+        await user.click(await screen.findByRole("button", { name: "Надіслати пробне сповіщення" }));
         expect(await screen.findByText(/Пробне сповіщення надіслано/)).toBeInTheDocument();
         expect(tests).toHaveLength(1);
 

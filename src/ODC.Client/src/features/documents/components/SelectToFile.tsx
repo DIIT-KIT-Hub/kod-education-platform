@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { DocumentListItemDto } from "@/shared/api/schema";
+import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { isFileable } from "@/features/documents/api/caseFilingApi";
@@ -28,7 +29,7 @@ export function SelectToFile({ item, selection }: SelectToFileProps) {
         return null;
     }
 
-    const { title } = item;
+    const title = insideQuotes(item.title);
     const checked = selection.items.some((other) => other.id === item.id);
     return (
         <Checkbox

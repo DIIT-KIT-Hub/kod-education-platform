@@ -88,7 +88,7 @@ export function DestructionActsPage() {
             />
             <CaseSections current="acts" />
             <div className={styles.toolbar}>
-                <Button variant={mine ? "primary" : "secondary"} size="sm" icon={Inbox} aria-pressed={mine} onClick={toggleMine}>
+                <Button variant="secondary" size="sm" icon={Inbox} pressed={mine} onClick={toggleMine}>
                     {t`Очікують на мене`}
                 </Button>
             </div>
@@ -100,7 +100,7 @@ export function DestructionActsPage() {
                     rowKey={(item) => item.id}
                     caption={t`Акти про знищення`}
                     emptyIcon={FileCheck}
-                    emptyTitle={mine ? t`На Ваше погодження актів немає` : t`Актів ще немає`}
+                    emptyTitle={mine ? t`Немає актів, які очікують на Ваше погодження` : t`Актів ще немає`}
                     emptyText={
                         mine
                             ? t`Тут з'являться акти, які Ви можете погодити як експерт або керівник.`

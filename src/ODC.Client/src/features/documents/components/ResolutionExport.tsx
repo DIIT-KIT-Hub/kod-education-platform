@@ -20,11 +20,12 @@ export function ResolutionExport({ filters }: { readonly filters: ResolutionFilt
     const [running, setRunning] = useState<RegisterFormat | null>(null);
 
     /**
-     * Exports the resolutions and reports how it ended.
+     * Exports the resolutions and reports the start and the end.
      * @param format The format.
      */
     async function run(format: RegisterFormat): Promise<void> {
         setRunning(format);
+        toast(t`Експорт доручень розпочато. Файл завантажиться, щойно буде готовий.`, { tone: "info" });
         try {
             const fileName = await exportResolutions(filters, format);
             toast(t`Експорт завершено: файл ${fileName} завантажено.`);

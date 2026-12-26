@@ -67,7 +67,8 @@ export function TaxNumberStatement({ text, title, description, onAnswer }: TaxNu
             }
         >
             <div className={layout.stack}>
-                <pre className={styles.statement} aria-label={t`Текст заяви`}>
+                {/* The statement may be longer than its frame: the keyboard scrolls it. */}
+                <pre className={styles.statement} role="region" aria-label={t`Текст заяви`} tabIndex={0}>
                     {text}
                 </pre>
                 <Checkbox checked={read} onChange={(event) => setRead(event.target.checked)}>

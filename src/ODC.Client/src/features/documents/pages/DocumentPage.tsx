@@ -20,14 +20,15 @@ import {
     Trash2,
     Undo2,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { isRefusal } from "@/shared/api/loadErrors";
+import { isGone, isRefusal } from "@/shared/api/loadErrors";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { DocumentDetailsDto } from "@/shared/api/schema";
 import { ContractCard } from "@/shared/contracts/ContractCard";
 import { documentStatusNames, numberLabel, packagingNames } from "@/shared/i18n/display";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
+import { finallyDo } from "@/shared/lib/finallyDo";
 import { insideQuotes } from "@/shared/lib/quotes";
 import { viewTarget } from "@/shared/lib/viewParams";
 import { readCheckedPdf } from "@/shared/pdf/checkedPdf";
@@ -35,7 +36,6 @@ import { previewKind } from "@/shared/preview/fileContent";
 import { FilePreviewDialog } from "@/shared/preview/FilePreviewDialog";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import { signatureName } from "@/shared/signing/formats";
-import { SigningWizard } from "@/shared/signing/SigningWizard";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
@@ -49,10 +49,10 @@ import { EmptyState } from "@/shared/ui/EmptyState";
 import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
-import { SkeletonPage } from "@/shared/ui/Skeleton";
+import { SkeletonList, SkeletonPage } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { annexesQuery } from "@/features/documents/api/annexesApi";
-import { documentKeys, documentQuery, documentsApi, refreshDocuments } from "@/features/documents/api/documentsApi";
+import { documentQuery, documentsApi, refreshAfterDeletion, refreshDocuments } from "@/features/documents/api/documentsApi";
 import { ActingForNotice } from "@/features/documents/components/ActingForNotice";
 import { AnnulDocument } from "@/features/documents/components/AnnulDocument";
 import { AnnulmentNotes } from "@/features/documents/components/AnnulmentNotes";
@@ -91,6 +91,18 @@ function fileKind(fileName: string): string {
     return fileName.slice(fileName.lastIndexOf(".") + 1).toUpperCase();
 }
 
+/**
+ * Loads the signing wizard. A reader of a card never needs it, so it is no part of the page: whoever the document waits
+ * for gets it while they read, anybody else when the window opens.
+ * @returns The module of the wizard.
+ */
+function loadWizard() {
+    return import("@/shared/signing/SigningWizard");
+}
+
+/** The signing wizard, loaded when it is first needed. */
+const SigningWizard = lazy(() => loadWizard().then((module) => ({ default: module.SigningWizard })));
+
 /** A change of the document that is under way: its button is busy and the others wait. */
 type RunningAction = "submit" | "withdraw" | "archive" | "restore" | "delete" | "acknowledge";
 
@@ -109,7 +121,9 @@ export function DocumentPage() {
         return <SkeletonPage />;
     }
 
-    if (document.isError) {
+    // A reload that failed (no connection, a busy server) keeps the document already shown; only one that is gone or out of
+    // reach leaves the page.
+    if (document.data === undefined || isGone(document.error)) {
         return (
             <>
                 <PageHeader title={t`Документ`} breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t`Документ` }]} />
@@ -118,7 +132,7 @@ export function DocumentPage() {
                         <EmptyState
                             icon={FileX}
                             title={t`Документ не знайдено`}
-                            text={t`Документ не існує або у Вас немає до нього доступу.`}
+                            text={t`Документ не існує, або у Вас немає до нього доступу.`}
                         >
                             <ButtonLink to="/documents" icon={ArrowLeft}>
                                 {t`До документів`}
@@ -152,6 +166,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const [sealing, setSealing] = useState(false);
     const [signingBusy, setSigningBusy] = useState(false);
     const [signingRound, setSigningRound] = useState(0);
+    // The window is built when it is first opened: until then the page holds nothing of the signing code.
+    const [signingShown, setSigningShown] = useState(false);
     // The signature was stored: the window stays with the wizard's result until the person closes it.
     const [signed, setSigned] = useState(false);
     // The decision whose words are being asked for.
@@ -186,6 +202,15 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
             ? `${signatureName("CAdES", document.signature.level)} · ${t(packagingNames[document.signature.packaging])}`
             : signatureName(document.signature.format, document.signature.level);
     const othersDecide = participants.some((participant) => participant.role === "Approve" || participant.role === "Acknowledge");
+    const awaitsKey = !hasAnnexes && !main && (actions.canSign || actions.canSeal);
+
+    useEffect(() => {
+        if (awaitsKey) {
+            // The document waits for this person's key: the wizard is fetched while they read. A failure shows when the
+            // window opens.
+            loadWizard().catch(() => undefined);
+        }
+    }, [awaitsKey]);
 
     /**
      * Runs a change unless one is under way, and reports its failure.
@@ -200,12 +225,12 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
         underWay.current = true;
         setRunning(action);
         try {
-            await work();
+            await finallyDo(work, () => {
+                underWay.current = false;
+                setRunning(null);
+            });
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося виконати дію. Спробуйте ще раз.`), { tone: "error" });
-        } finally {
-            underWay.current = false;
-            setRunning(null);
         }
     }
 
@@ -283,7 +308,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
             text: hasAnnexes
                 ? t`Автор побачить, що Ви ознайомилися з документом і всіма його додатками. Скасувати підтвердження не можна.`
                 : t`Автор побачить, що Ви ознайомилися з документом. Скасувати підтвердження не можна.`,
-            confirmText: t`Ознайомлений(а)`,
+            confirmText: t`Підтвердити ознайомлення`,
         });
         if (agreed) {
             await run("acknowledge", () =>
@@ -330,8 +355,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
 
         await run("delete", async () => {
             await documentsApi.remove(document.id);
-            queryClient.removeQueries({ queryKey: documentKeys.details(document.id) });
-            await refreshDocuments(queryClient);
+            await refreshAfterDeletion(queryClient, document.id);
             toast(t`Документ видалено`);
             const registry = viewTarget(`/documents?scope=${document.author.id === user.id ? "Authored" : "Accessible"}`);
             await navigate(registry.to, { replace: true, state: registry.state });
@@ -349,6 +373,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
             setSigningRound((value) => value + 1);
         }
 
+        setSigningShown(true);
         setSigning(true);
     }
 
@@ -418,7 +443,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 disabled={running !== null}
                                 onClick={() => void acknowledge()}
                             >
-                                {t`Ознайомлений(а)`}
+                                {t`Підтвердити ознайомлення`}
                             </Button>
                         )}
                         {/* The next step leads: a draft is sent, a refused document is corrected first (the same file again is the second choice). */}
@@ -548,7 +573,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
 
                     {actions.canAcknowledge && (
                         <Alert tone="inverse" icon={BookOpenCheck} title={t`Ознайомтеся з документом`}>
-                            {t`Прочитайте файл і натисніть «Ознайомлений(а)». Підпис і ключ для цього не потрібні.`}
+                            {t`Прочитайте файл і натисніть «Підтвердити ознайомлення». Підпис і ключ для цього не потрібні.`}
                         </Alert>
                     )}
 
@@ -747,7 +772,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                     onClose={() => setSigning(false)}
                 />
             )}
-            {!hasAnnexes && !main && (actions.canSign || actions.canSeal || signing) && (
+            {!hasAnnexes && !main && signingShown && (actions.canSign || actions.canSeal || signing) && (
                 <Dialog
                     open={signing}
                     wide
@@ -766,24 +791,26 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                         )
                     }
                 >
-                    <SigningWizard
-                        key={signingRound}
-                        active={signing}
-                        onBusyChange={setSigningBusy}
-                        target={{
-                            kind: "document",
-                            documentId: document.id,
-                            title: document.title,
-                            fileName: document.file.fileName,
-                            sha256: document.file.sha256,
-                            isPdf: document.file.isPdf,
-                            seal: sealing,
-                        }}
-                        onSigned={() => {
-                            setSigned(true);
-                            void refreshDocuments(queryClient);
-                        }}
-                    />
+                    <Suspense fallback={<SkeletonList rows={3} />}>
+                        <SigningWizard
+                            key={signingRound}
+                            active={signing}
+                            onBusyChange={setSigningBusy}
+                            target={{
+                                kind: "document",
+                                documentId: document.id,
+                                title: document.title,
+                                fileName: document.file.fileName,
+                                sha256: document.file.sha256,
+                                isPdf: document.file.isPdf,
+                                seal: sealing,
+                            }}
+                            onSigned={() => {
+                                setSigned(true);
+                                void refreshDocuments(queryClient);
+                            }}
+                        />
+                    </Suspense>
                 </Dialog>
             )}
 

@@ -132,8 +132,25 @@ describe("ChatSync", () => {
         expect(members.find((member) => member.user.id === me.id)?.lastReadSequence).toBe(0);
 
         emitLive("ChatHistoryCleared", chatId);
-        expect(invalidated(page, chatKeys.thread(chatId))).toBe(true);
+        await waitFor(() => expect(invalidated(page, chatKeys.thread(chatId))).toBe(true));
+        expect(thread(page)).toEqual([]);
         await waitFor(() => expect(lists).toBe(4));
+    });
+
+    it("does not read the list again when a message that is not its preview changes", async () => {
+        mockApi("get", "/api/v1/chats", () => {
+            lists++;
+            return Response.json([makeSummary({ lastSequence: 2 })]);
+        });
+        const page = renderSync();
+        await waitFor(() => expect(lists).toBe(1));
+
+        emitLive("ChatMessageChanged", makeMessage(1, { reactions: [{ kind: "Like", userIds: [maria.id] }] }));
+        expect(page.queryClient.getQueryState(chatKeys.list)?.fetchStatus).toBe("idle");
+        expect(invalidated(page, chatKeys.list)).toBe(false);
+
+        emitLive("ChatMessageChanged", makeMessage(1, { isDeleted: true, body: "", text: "" }));
+        await waitFor(() => expect(lists).toBe(2));
     });
 
     it("forgets a removed chat and leads away from it when it is open", async () => {

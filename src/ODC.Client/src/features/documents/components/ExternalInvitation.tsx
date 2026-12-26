@@ -66,11 +66,10 @@ export function ExternalInvitation({ documentId, name, external }: ExternalInvit
             toast(done);
         } catch (failure) {
             toast(describeError(failure, failed), { tone: "error" });
-        } finally {
-            setBusy(null);
         }
 
         await refreshDocuments(queryClient);
+        setBusy(null);
     }
 
     /**
@@ -147,7 +146,7 @@ export function ExternalInvitation({ documentId, name, external }: ExternalInvit
                             disabled={busy !== null}
                             onClick={() => void revoke(invitation.id)}
                         >
-                            {t`Відкликати`}
+                            {t`Відкликати запрошення`}
                         </Button>
                     )}
                 </span>

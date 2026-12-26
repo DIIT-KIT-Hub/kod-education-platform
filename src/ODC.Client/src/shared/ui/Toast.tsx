@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useRef, useSyncExternalStore, type CSSProperties, type FocusEvent } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "./Icon";
 import styles from "./Toast.module.css";
 
@@ -33,6 +34,20 @@ interface ToastMessage {
     readonly leaving: boolean;
 }
 
+/**
+ * The time a notification still has.
+ */
+interface Timing {
+    /** How long it stays in all, in milliseconds. */
+    readonly duration: number;
+    /** What was left of that when its time last began to run. */
+    remaining: number;
+    /** When its time last began to run; null while it is held. */
+    since: number | null;
+    /** The timer that takes it away. */
+    timer: ReturnType<typeof setTimeout> | undefined;
+}
+
 /** How long a notification stays, in milliseconds; failures stay longer so they can be read. */
 const durations: Record<ToastTone, number> = { success: 4500, info: 5000, warning: 6500, error: 7500 };
 
@@ -42,9 +57,31 @@ const icons: Record<ToastTone, LucideIcon> = { success: CircleCheck, error: Circ
 /** How long the fade-out takes. */
 const leavingFor = 220;
 
+/** The least a notification stays after the pointer or the focus left it. */
+const leastAfterHold = 1500;
+
 let toasts: readonly ToastMessage[] = [];
 let nextId = 1;
 const listeners = new Set<() => void>();
+
+/** The time each notification still has. */
+const timings = new Map<number, Timing>();
+
+/** Whether the pointer or the focus is on the notifications: nothing leaves while somebody reads or reaches for it. */
+let held = false;
+
+/**
+ * The open modal dialog on top, null when there is none. Such a dialog makes everything outside it inert, so the
+ * notifications are drawn inside it: their close buttons must work there too.
+ */
+let host: HTMLElement | null = null;
+
+/**
+ * Tells the region that something changed.
+ */
+function notify(): void {
+    listeners.forEach((listener) => listener());
+}
 
 /**
  * Replaces the notifications and tells the region.
@@ -52,7 +89,101 @@ const listeners = new Set<() => void>();
  */
 function update(next: readonly ToastMessage[]): void {
     toasts = next;
-    listeners.forEach((listener) => listener());
+    if (next.length === 0) {
+        // A notification closed under the pointer tells nobody that the pointer left.
+        held = false;
+    }
+
+    notify();
+}
+
+/**
+ * Finds the open modal dialog on top.
+ * @returns The dialog, or null.
+ */
+function topModal(): HTMLElement | null {
+    try {
+        const open = document.querySelectorAll<HTMLElement>("dialog:modal");
+        return open.item(open.length - 1);
+    } catch {
+        // A browser that does not know the selector has no such dialogs either.
+        return null;
+    }
+}
+
+/**
+ * Looks again which modal dialog is on top; called by whatever opens or closes one ({@link Dialog} does), since a
+ * dialog taken out of the page tells nobody.
+ */
+export function modalsChanged(): void {
+    const next = topModal();
+    if (next !== host) {
+        host = next;
+        notify();
+    }
+}
+
+/**
+ * Starts the time of a notification, unless the notifications are held.
+ * @param id The notification.
+ */
+function run(id: number): void {
+    const timing = timings.get(id);
+    if (!timing || held || timing.since !== null) {
+        return;
+    }
+
+    timing.since = Date.now();
+    timing.timer = setTimeout(() => dismiss(id), timing.remaining);
+}
+
+/**
+ * Stops the time of every notification: the pointer or the focus is on them.
+ */
+function hold(): void {
+    if (held) {
+        return;
+    }
+
+    held = true;
+    const now = Date.now();
+    for (const timing of timings.values()) {
+        if (timing.since !== null) {
+            clearTimeout(timing.timer);
+            timing.remaining = Math.max(0, timing.remaining - (now - timing.since));
+            timing.since = null;
+        }
+    }
+}
+
+/**
+ * Lets the time of the notifications run again, each with a moment to finish reading.
+ */
+function release(): void {
+    if (!held) {
+        return;
+    }
+
+    held = false;
+    for (const [id, timing] of timings) {
+        timing.remaining = Math.max(timing.remaining, leastAfterHold);
+        run(id);
+    }
+}
+
+/**
+ * How much of its time a notification has used, for the line that runs out under it.
+ * @param id The notification.
+ * @returns The time in milliseconds; null for a notification that is leaving.
+ */
+function elapsedOf(id: number): number | null {
+    const timing = timings.get(id);
+    if (!timing) {
+        return null;
+    }
+
+    const running = timing.since === null ? 0 : Date.now() - timing.since;
+    return Math.max(0, timing.duration - timing.remaining + running);
 }
 
 /**
@@ -64,6 +195,8 @@ function dismiss(id: number): void {
         return;
     }
 
+    clearTimeout(timings.get(id)?.timer);
+    timings.delete(id);
     update(toasts.map((item) => (item.id === id ? { ...item, leaving: true } : item)));
     setTimeout(() => update(toasts.filter((item) => item.id !== id)), leavingFor);
 }
@@ -71,7 +204,7 @@ function dismiss(id: number): void {
 /**
  * Shows a notification at the bottom of the screen for a few seconds. Every outcome of an action (saved, deleted,
  * failed) and every failed load is reported this way, not by a message on the page. A message that is already shown is
- * not shown twice.
+ * not shown twice. It stays while the pointer or the focus is on the notifications.
  * @param text The text (already translated).
  * @param options What it reports.
  */
@@ -84,36 +217,61 @@ export function toast(text: string, options: ToastOptions = {}): void {
 
     const id = nextId++;
     const duration = durations[tone];
+    host = topModal();
+    timings.set(id, { duration, remaining: duration, since: null, timer: undefined });
     update([...toasts, { id, text, tone, duration, leaving: false }]);
-    setTimeout(() => dismiss(id), duration);
+    run(id);
 }
 
 /**
  * Removes every notification at once (a new test starts with an empty screen).
  */
 export function clearToasts(): void {
+    timings.forEach((timing) => clearTimeout(timing.timer));
+    timings.clear();
     update([]);
 }
 
 /**
- * Subscribes to the notifications.
+ * Subscribes to the notifications and to the modal dialogs of the page.
  * @param listener Called on every change.
  * @returns The unsubscribe function.
  */
 function subscribe(listener: () => void): () => void {
     listeners.add(listener);
-    return () => listeners.delete(listener);
+    // Neither event bubbles: the capture phase hears the dialogs that are still in the page.
+    document.addEventListener("toggle", modalsChanged, true);
+    document.addEventListener("close", modalsChanged, true);
+    return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) {
+            document.removeEventListener("toggle", modalsChanged, true);
+            document.removeEventListener("close", modalsChanged, true);
+        }
+    };
+}
+
+/**
+ * Lets the time run again once the focus left the notifications.
+ * @param event The blur of something inside the region.
+ */
+function releaseAfterBlur(event: FocusEvent<HTMLElement>): void {
+    if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+        release();
+    }
 }
 
 /**
  * The place where notifications appear; rendered once by the application root. Failures and warnings are announced at
  * once (role="alert"), the rest politely. The region is a popover in the top layer, so notifications also show above
- * modal dialogs (an error of an action in a dialog); a new one raises it above a dialog opened since.
+ * modal dialogs (an error of an action in a dialog); a new one raises it above a dialog opened since. While a modal
+ * dialog is open the region stands inside it: outside, the dialog would make its buttons inert.
  * @returns The region.
  */
 export function ToastRegion() {
     const { t } = useLingui();
     const items = useSyncExternalStore(subscribe, () => toasts);
+    const modal = useSyncExternalStore(subscribe, () => (host?.isConnected ? host : null));
     const region = useRef<HTMLDivElement>(null);
     const newest = items.at(-1)?.id ?? 0;
 
@@ -133,17 +291,26 @@ export function ToastRegion() {
         }
 
         // Showing again puts the region on top of the top layer; only needed when a modal dialog may cover it.
-        if (open && document.querySelector("dialog:modal")) {
+        if (open && modal) {
             element.hidePopover();
         }
 
         if (!element.matches(":popover-open")) {
             element.showPopover();
         }
-    }, [newest]);
+    }, [newest, modal]);
 
-    return (
-        <div ref={region} className={styles.region} popover="manual" aria-live="polite">
+    return createPortal(
+        <div
+            ref={region}
+            className={styles.region}
+            popover="manual"
+            aria-live="polite"
+            onPointerEnter={hold}
+            onPointerLeave={release}
+            onFocus={hold}
+            onBlur={releaseAfterBlur}
+        >
             {items.map((item) => (
                 <div
                     key={item.id}
@@ -152,6 +319,13 @@ export function ToastRegion() {
                     data-leaving={item.leaving || undefined}
                     role={item.tone === "error" || item.tone === "warning" ? "alert" : "status"}
                     style={{ "--_duration": `${item.duration}ms` } as CSSProperties}
+                    ref={(element) => {
+                        // Drawn anew in another place (a dialog opened or closed), the line goes on from where it was.
+                        const elapsed = elapsedOf(item.id);
+                        if (element && elapsed !== null) {
+                            element.style.setProperty("--_elapsed", `${elapsed}ms`);
+                        }
+                    }}
                 >
                     <span className={styles.icon}>
                         <Icon icon={icons[item.tone]} />
@@ -162,6 +336,7 @@ export function ToastRegion() {
                     </button>
                 </div>
             ))}
-        </div>
+        </div>,
+        modal ?? document.body,
     );
 }

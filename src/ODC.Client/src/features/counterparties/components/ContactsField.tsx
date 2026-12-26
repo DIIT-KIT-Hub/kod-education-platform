@@ -162,7 +162,7 @@ export function ContactsField({ contacts, checked, onChange }: ContactsFieldProp
                 </Button>
                 {full && (
                     <span className={[layout.textSm, layout.muted].join(" ")}>
-                        {t`Додано найбільшу кількість контактів: ${maxContacts}.`}
+                        {t`Більше контактних осіб додати не можна. Найбільша кількість: ${maxContacts}.`}
                     </span>
                 )}
             </div>

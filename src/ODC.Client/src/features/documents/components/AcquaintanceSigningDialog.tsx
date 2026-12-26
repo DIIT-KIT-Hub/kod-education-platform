@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Signature } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { describeError } from "@/shared/api/problem";
+import { ApiError, describeError } from "@/shared/api/problem";
 import { profileKeys } from "@/shared/session/profile";
 import { SigningCancelledError, SigningClient, SigningError, type KeyOwner, type SignAlgorithm } from "@/shared/signing/client";
 import { defaultAlgorithm } from "@/shared/signing/formats";
@@ -22,6 +22,7 @@ import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { Dialog, DialogActions } from "@/shared/ui/Dialog";
+import { Progress } from "@/shared/ui/Progress";
 import { toast } from "@/shared/ui/Toast";
 import { acquaintanceApi } from "@/features/documents/api/acquaintanceApi";
 import { refreshDocuments } from "@/features/documents/api/documentsApi";
@@ -201,7 +202,7 @@ function AcquaintanceSigning({ documentId, roundId, fileSha256, onBusyChange, on
     }
 
     /**
-     * Tells why nothing was signed.
+     * Tells why nothing was signed and, when the round was closed or the document changed, reads the card again.
      * @param failure The failure.
      */
     function showProblem(failure: unknown): void {
@@ -223,6 +224,10 @@ function AcquaintanceSigning({ documentId, roundId, fileSha256, onBusyChange, on
                     tone: "error",
                 },
             );
+        }
+
+        if (failure instanceof ApiError && failure.status === 409) {
+            void refreshDocuments(queryClient);
         }
     }
 
@@ -290,6 +295,9 @@ function AcquaintanceSigning({ documentId, roundId, fileSha256, onBusyChange, on
             <TaxNumberStatus target="document" />
             {owner ? (
                 <OwnerCard owner={owner} onForget={forget} busy={running} />
+            ) : running ? (
+                // The key is released already and the signature is on its way.
+                <Progress />
             ) : (
                 <KeyPanel key={keyRound} client={client} onRead={setOwner} />
             )}

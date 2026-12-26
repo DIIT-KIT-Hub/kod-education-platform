@@ -51,7 +51,7 @@ export function JournalBookPage() {
             <PageHeader title={t`Журнал реєстрації`} breadcrumbs={[{ text: t`Журнали реєстрації`, to: listAddress }]} />
             {journals.data && (
                 <Card>
-                    <EmptyState icon={BookMarked} title={t`Журнал не знайдено`} text={t`Його видалено або Ви не маєте до нього доступу.`}>
+                    <EmptyState icon={BookMarked} title={t`Журнал не знайдено`} text={t`Його видалено, або Ви не маєте до нього доступу.`}>
                         <ButtonLink to={listAddress} icon={ArrowLeft}>
                             {t`До журналів`}
                         </ButtonLink>

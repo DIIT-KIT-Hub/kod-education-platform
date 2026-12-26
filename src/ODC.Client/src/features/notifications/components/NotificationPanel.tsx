@@ -4,6 +4,7 @@ import { Bell, CheckCheck } from "lucide-react";
 import { useRef, useState, type FocusEvent, type MouseEvent } from "react";
 import { Link } from "react-router";
 import { describeError } from "@/shared/api/problem";
+import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Icon } from "@/shared/ui/Icon";
@@ -56,10 +57,13 @@ export function NotificationTrigger({ variant, className, countClassName, onHint
     const hint = onHint ? (event: MouseEvent<HTMLElement> | FocusEvent<HTMLElement>) => onHint(event, text) : undefined;
 
     return variant === "menu" ? (
-        <button type="button" className={className} popoverTarget={panelId} aria-label={label} onMouseEnter={hint} onFocus={hint}>
+        // The name is the button's own text: with unread notifications the visible word and number give way to one
+        // sentence for a screen reader, which still begins with the word a person sees (WCAG 2.5.3).
+        <button type="button" className={className} popoverTarget={panelId} onMouseEnter={hint} onFocus={hint}>
             <Icon icon={Bell} />
-            <span>{text}</span>
+            <span aria-hidden={unread > 0 || undefined}>{text}</span>
             {count}
+            {unread > 0 && <span className={layout.visuallyHidden}>{label}</span>}
         </button>
     ) : (
         <span className={styles.iconTrigger}>

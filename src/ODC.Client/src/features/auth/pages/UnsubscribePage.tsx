@@ -77,7 +77,7 @@ export function UnsubscribePage() {
             <AuthHeader
                 icon={BellOff}
                 title={t`Вимкнути листи про сповіщення?`}
-                text={t`Кабінет перестане надсилати листи, від яких відписує це посилання. Листи про безпеку облікового запису надходитимуть і далі.`}
+                text={t`Кабінет більше не надсилатиме листів, від яких відписує це посилання. Листи про безпеку облікового запису надходитимуть і далі.`}
             />
             {error && <Alert tone="danger">{error}</Alert>}
             <Button icon={BellOff} busy={busy} onClick={() => void unsubscribe()}>

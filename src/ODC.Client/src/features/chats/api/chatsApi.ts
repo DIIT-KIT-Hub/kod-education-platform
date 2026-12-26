@@ -240,11 +240,34 @@ export function receiveMessage(queryClient: QueryClient, message: ChatMessageDto
         return;
     }
 
+    const oldest = thread.messages.find((m) => !m.pending);
+    if (oldest && message.sequence < oldest.sequence) {
+        // A change of a message that is not loaded: it comes with its page. Put in alone, it would look like the start of
+        // a gap, and everything after it would be fetched.
+        return;
+    }
+
     const merged = mergeMessages(thread, [message]);
     queryClient.setQueryData(key, merged);
     if (gapAfter(merged) !== null) {
         void catchUp(queryClient, message.chatId).catch(() => undefined);
     }
+}
+
+/**
+ * Empties a loaded conversation whose history the user cleared, then loads it again. A plain reload would keep the
+ * cleared messages: they are newer than anything an empty page holds (see {@link withoutLoss}).
+ * @param queryClient The query client.
+ * @param chatId The chat.
+ */
+export async function forgetHistory(queryClient: QueryClient, chatId: string): Promise<void> {
+    const key = chatKeys.thread(chatId);
+    // A page already on its way was read before the history was cleared.
+    await queryClient.cancelQueries({ queryKey: key });
+    queryClient.setQueryData<ChatThread>(key, (thread) =>
+        thread ? { messages: thread.messages.filter((m) => m.pending), hasOlder: false } : thread,
+    );
+    await queryClient.invalidateQueries({ queryKey: key });
 }
 
 /**
@@ -300,6 +323,24 @@ export function touchList(queryClient: QueryClient, message: ChatMessageDto, me:
     };
     queryClient.setQueryData<ChatSummaryDto[]>(chatKeys.list, [updated, ...list.filter((c) => c.id !== chat.id)]);
     return true;
+}
+
+/**
+ * Whether a changed message (an edit, a reaction, a deletion) may change the chat list: a deleted one may have been
+ * unread, and the newest one is the chat's preview.
+ * @param queryClient The query client.
+ * @param message The message as it is now.
+ * @returns Whether the list must be loaded again.
+ */
+export function changesList(queryClient: QueryClient, message: ChatMessageDto): boolean {
+    const chat = queryClient.getQueryData<ChatSummaryDto[]>(chatKeys.list)?.find((c) => c.id === message.chatId);
+    if (!chat || message.isDeleted || message.sequence >= chat.lastSequence) {
+        return true;
+    }
+
+    // The newest messages may be hidden for the user: the preview is an earlier one then.
+    const shown = chat.lastMessage;
+    return shown?.author.id === message.author.id && Date.parse(shown.createdAt) === Date.parse(message.createdAt);
 }
 
 /**

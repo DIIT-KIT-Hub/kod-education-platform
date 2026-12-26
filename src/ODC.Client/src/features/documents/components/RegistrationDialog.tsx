@@ -126,7 +126,7 @@ export function RegistrationDialog({ documentId, state, open, onClose }: Registr
                 <RegistrationFactsFields flow={flow} facts={facts} checked={checked} onChange={setFacts} />
                 {!registration && flow === "Outgoing" && <AnsweredDocumentField document={answered} onChange={setAnswered} />}
                 <DialogActions>
-                    <Button variant="ghost" disabled={saving} onClick={onClose}>
+                    <Button variant="secondary" disabled={saving} onClick={onClose}>
                         {t`Скасувати`}
                     </Button>
                     <Button type="submit" busy={saving}>

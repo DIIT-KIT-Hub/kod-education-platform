@@ -134,7 +134,7 @@ export function MessageItem({
         chatApi
             .react(message.chatId, message.id, kind)
             .then((updated) => receiveMessage(queryClient, updated))
-            .catch((error: unknown) => toast(describeError(error, t`Не вдалося додати реакцію.`), { tone: "error" }));
+            .catch((error: unknown) => toast(describeError(error, t`Не вдалося додати реакцію. Спробуйте ще раз.`), { tone: "error" }));
     }
 
     /**
@@ -157,7 +157,9 @@ export function MessageItem({
             if (forEveryone) {
                 await chatApi
                     .remove(message.chatId, message.id)
-                    .catch((error: unknown) => toast(describeError(error, t`Не вдалося видалити повідомлення.`), { tone: "error" }));
+                    .catch((error: unknown) =>
+                        toast(describeError(error, t`Не вдалося видалити повідомлення. Спробуйте ще раз.`), { tone: "error" }),
+                    );
                 return;
             }
         } else {
@@ -176,7 +178,7 @@ export function MessageItem({
             receiveMessage(queryClient, await chatApi.hide(message.chatId, message.id));
             void queryClient.invalidateQueries({ queryKey: chatKeys.list });
         } catch (error) {
-            toast(describeError(error, t`Не вдалося видалити повідомлення.`), { tone: "error" });
+            toast(describeError(error, t`Не вдалося видалити повідомлення. Спробуйте ще раз.`), { tone: "error" });
         }
     }
 
@@ -190,7 +192,7 @@ export function MessageItem({
             body: message.body,
             text: message.text,
             files,
-        }).catch((error: unknown) => toast(describeError(error, t`Повідомлення не надіслано.`), { tone: "error" }));
+        }).catch((error: unknown) => toast(describeError(error, t`Повідомлення не надіслано. Спробуйте ще раз.`), { tone: "error" }));
     }
 
     const actionable = !message.pending;
