@@ -12,8 +12,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Master;
 
 [DbContext(typeof(MasterDbContext))]
-[Migration("20261224125759_AuditCheckpointsByKind")]
-partial class _20261224125759_AuditCheckpointsByKind
+[Migration("20261226184455_InitialCreate")]
+partial class _20261226184455_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -863,6 +863,123 @@ partial class _20261224125759_AuditCheckpointsByKind
                     .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
+        modelBuilder.Entity("ODC.Modules.Identity.Auth.Sso.Domain.IdentityProvider", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("BaseDn")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("base_dn");
+
+                b.Property<string>("ClientIdentifier")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("client_identifier");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<bool>("IsEnabled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_enabled");
+
+                b.Property<string>("Issuer")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("issuer");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("OpenIdConnect")
+                    .HasColumnName("kind");
+
+                b.Property<string>("MailAttribute")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("mail_attribute");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("citext")
+                    .HasColumnName("name");
+
+                b.Property<string>("Secret")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("secret");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_identity_providers");
+
+                b.HasIndex("Name")
+                    .IsUnique()
+                    .HasDatabaseName("ix_identity_providers_name");
+
+                b.ToTable("identity_providers", t =>
+                    {
+                        t.HasCheckConstraint("ck_identity_providers_issuer", "(kind = 'OpenIdConnect' AND issuer LIKE 'https://%' AND base_dn IS NULL AND mail_attribute IS NULL) OR (kind = 'Directory' AND (issuer LIKE 'ldaps://%' OR issuer LIKE 'ldap://%') AND base_dn IS NOT NULL AND mail_attribute IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_identity_providers_kind", "\"kind\" IN ('OpenIdConnect', 'Directory')");
+
+                        t.HasCheckConstraint("ck_identity_providers_mail_attribute", "\"mail_attribute\" IN ('Mail', 'UserPrincipalName')");
+
+                        t.HasCheckConstraint("ck_identity_providers_name_length", "char_length(\"name\") <= 64");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Identity.Auth.Sso.Domain.IdentityProviderDomain", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Domain")
+                    .IsRequired()
+                    .HasMaxLength(253)
+                    .HasColumnType("character varying(253)")
+                    .HasColumnName("domain");
+
+                b.Property<Guid>("ProviderId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("provider_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_identity_provider_domains");
+
+                b.HasIndex("Domain")
+                    .IsUnique()
+                    .HasDatabaseName("ix_identity_provider_domains_domain");
+
+                b.HasIndex("ProviderId")
+                    .HasDatabaseName("ix_identity_provider_domains_provider_id");
+
+                b.ToTable("identity_provider_domains", t =>
+                    {
+                        t.HasCheckConstraint("ck_identity_provider_domains_domain", "domain = lower(domain) AND domain LIKE '%_._%'");
+                    });
+            });
+
         modelBuilder.Entity("ODC.Modules.Identity.Profile.Domain.UserPalette", b =>
             {
                 b.Property<Guid>("UserId")
@@ -913,6 +1030,557 @@ partial class _20261224125759_AuditCheckpointsByKind
 
                         t.HasCheckConstraint("ck_user_palettes_theme", "\"theme\" IN ('Light', 'Dark')");
                     });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Integrations.ApiKeys.Domain.ApiKey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("EndReason")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("end_reason");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("LastUsedAddress")
+                    .HasMaxLength(45)
+                    .HasColumnType("character varying(45)")
+                    .HasColumnName("last_used_address");
+
+                b.Property<DateTimeOffset?>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_used_at");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("name");
+
+                b.Property<Guid>("OrganizationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_id");
+
+                b.Property<string>("Scopes")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("scopes");
+
+                b.Property<byte[]>("SecretHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("secret_hash");
+
+                b.Property<string>("SecurityStamp")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("security_stamp");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_api_keys");
+
+                b.HasIndex("EndedAt")
+                    .HasDatabaseName("ix_api_keys_ended_at")
+                    .HasFilter("ended_at IS NOT NULL");
+
+                b.HasIndex("OrganizationId", "CreatedAt")
+                    .HasDatabaseName("ix_api_keys_organization_id_created_at");
+
+                b.HasIndex("UserId", "CreatedAt")
+                    .HasDatabaseName("ix_api_keys_user_id_created_at");
+
+                b.ToTable("api_keys", t =>
+                    {
+                        t.HasCheckConstraint("ck_api_keys_end", "(ended_at IS NULL) = (end_reason IS NULL)");
+
+                        t.HasCheckConstraint("ck_api_keys_end_reason", "\"end_reason\" IN ('Revoked', 'RevokedByAdministrator', 'Expired', 'AccountChanged', 'Restored')");
+
+                        t.HasCheckConstraint("ck_api_keys_expires_at", "expires_at > created_at");
+
+                        t.HasCheckConstraint("ck_api_keys_secret_hash", "octet_length(secret_hash) = 32");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Integrations.Scim.Connections.Domain.ScimConnection", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid?>("CreatedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by_id");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<DateTimeOffset?>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_used_at");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("name");
+
+                b.Property<Guid>("OrganizationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_id");
+
+                b.Property<Guid>("OrganizationUnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_unit_id")
+                    .HasComment("organization_units.id of the organization's database, no foreign key");
+
+                b.Property<Guid>("RoleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("role_id")
+                    .HasComment("roles.id, no foreign key: a role that is gone stops the connection from creating people");
+
+                b.Property<byte[]>("TokenHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("token_hash");
+
+                b.HasKey("Id")
+                    .HasName("pk_scim_connections");
+
+                b.HasIndex("CreatedById")
+                    .HasDatabaseName("ix_scim_connections_created_by_id");
+
+                b.HasIndex("OrganizationId", "CreatedAt")
+                    .HasDatabaseName("ix_scim_connections_organization_id_created_at");
+
+                b.ToTable("scim_connections", t =>
+                    {
+                        t.HasCheckConstraint("ck_scim_connections_token_hash", "octet_length(token_hash) = 32");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.NotificationDigest", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<DateTimeOffset?>("ClaimedUntil")
+                    .IsConcurrencyToken()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("claimed_until");
+
+                b.Property<DateTimeOffset?>("LastDigestAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_digest_at");
+
+                b.Property<DateOnly?>("LastRunOn")
+                    .HasColumnType("date")
+                    .HasColumnName("last_run_on");
+
+                b.HasKey("UserId")
+                    .HasName("pk_notification_digests");
+
+                b.ToTable("notification_digests");
+
+                b.HasAnnotation("Npgsql:StorageParameter:fillfactor", 85);
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.NotificationPreference", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<string>("Category")
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("category");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("email");
+
+                b.Property<string>("Push")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("push");
+
+                b.Property<string>("Telegram")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("telegram");
+
+                b.HasKey("UserId", "Category")
+                    .HasName("pk_notification_preferences");
+
+                b.ToTable("notification_preferences", t =>
+                    {
+                        t.HasCheckConstraint("ck_notification_preferences_category", "\"category\" IN ('DocumentsAction', 'DocumentsProgress', 'Chats', 'News', 'Requests')");
+
+                        t.HasCheckConstraint("ck_notification_preferences_email", "\"email\" IN ('Off', 'Immediately', 'Digest')");
+
+                        t.HasCheckConstraint("ck_notification_preferences_push", "\"push\" IN ('Off', 'Immediately', 'Digest')");
+
+                        t.HasCheckConstraint("ck_notification_preferences_push_at_once", "push <> 'Digest'");
+
+                        t.HasCheckConstraint("ck_notification_preferences_telegram", "\"telegram\" IN ('Off', 'Immediately', 'Digest')");
+
+                        t.HasCheckConstraint("ck_notification_preferences_telegram_at_once", "telegram <> 'Digest'");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.NotificationSettings", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<int>("DigestHour")
+                    .HasColumnType("integer")
+                    .HasColumnName("digest_hour");
+
+                b.Property<bool>("EmailEnabled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("email_enabled");
+
+                b.Property<int>("Revision")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
+                b.HasKey("UserId")
+                    .HasName("pk_notification_settings");
+
+                b.ToTable("notification_settings", t =>
+                    {
+                        t.HasCheckConstraint("ck_notification_settings_digest_hour", "digest_hour BETWEEN 0 AND 23");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.SentChannelMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Channel")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("channel");
+
+                b.Property<Guid>("EntityId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("entity_id")
+                    .HasComment("The item in the organization's database (a document, a chat) or a request, a news article of the master; no foreign key.");
+
+                b.Property<DateTimeOffset>("SentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sent_at");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_notification_messages");
+
+                b.HasIndex("SentAt")
+                    .HasDatabaseName("ix_notification_messages_sent_at");
+
+                b.HasIndex("UserId", "Channel", "SentAt")
+                    .HasDatabaseName("ix_notification_messages_user_id_channel_sent_at");
+
+                b.ToTable("notification_messages", t =>
+                    {
+                        t.HasCheckConstraint("ck_notification_messages_channel", "\"channel\" IN ('Email', 'Push', 'Telegram')");
+                    });
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.SentNotificationEmail", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("EntityId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("entity_id")
+                    .HasComment("The item in the organization's database (a document, a chat) or a request, a news article of the master; no foreign key.");
+
+                b.Property<DateTimeOffset>("QueuedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("queued_at");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_notification_emails");
+
+                b.HasIndex("QueuedAt")
+                    .HasDatabaseName("ix_notification_emails_queued_at");
+
+                b.HasIndex("UserId", "QueuedAt")
+                    .HasDatabaseName("ix_notification_emails_user_id_queued_at");
+
+                b.ToTable("notification_emails");
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Push.Domain.PushSubscription", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Auth")
+                    .IsRequired()
+                    .HasMaxLength(22)
+                    .HasColumnType("character varying(22)")
+                    .HasColumnName("auth");
+
+                b.Property<string>("Browser")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("browser");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Endpoint")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("endpoint");
+
+                b.Property<DateTimeOffset?>("FailedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("failed_at");
+
+                b.Property<int>("Failures")
+                    .HasColumnType("integer")
+                    .HasColumnName("failures");
+
+                b.Property<DateTimeOffset?>("LastSuccessAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_success_at");
+
+                b.Property<string>("P256dh")
+                    .IsRequired()
+                    .HasMaxLength(87)
+                    .HasColumnType("character varying(87)")
+                    .HasColumnName("p256dh");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_push_subscriptions");
+
+                b.HasIndex("Endpoint")
+                    .IsUnique()
+                    .HasDatabaseName("ix_push_subscriptions_endpoint");
+
+                b.HasIndex("UserId", "CreatedAt")
+                    .HasDatabaseName("ix_push_subscriptions_user_id_created_at");
+
+                b.ToTable("push_subscriptions", t =>
+                    {
+                        t.HasCheckConstraint("ck_push_subscriptions_failures", "failures >= 0");
+                    });
+
+                b.HasAnnotation("Npgsql:StorageParameter:fillfactor", 85);
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Telegram.Domain.TelegramBot", b =>
+            {
+                b.Property<long>("BotId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("bot_id");
+
+                b.Property<long>("NextUpdateId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("next_update_id");
+
+                b.Property<Guid>("ReadBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("read_by");
+
+                b.Property<DateTimeOffset>("ReadUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("read_until");
+
+                b.HasKey("BotId")
+                    .HasName("pk_telegram_bots");
+
+                b.ToTable("telegram_bots");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Telegram.Domain.TelegramLink", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<long>("ChatId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("chat_id");
+
+                b.Property<DateTimeOffset>("LinkedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("linked_at");
+
+                b.HasKey("UserId")
+                    .HasName("pk_telegram_links");
+
+                b.HasIndex("ChatId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_telegram_links_chat_id");
+
+                b.ToTable("telegram_links");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Telegram.Domain.TelegramLinkCode", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<string>("CodeHash")
+                    .IsRequired()
+                    .HasMaxLength(43)
+                    .HasColumnType("character varying(43)")
+                    .HasColumnName("code_hash");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("StampFingerprint")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("stamp_fingerprint");
+
+                b.HasKey("UserId")
+                    .HasName("pk_telegram_link_codes");
+
+                b.HasIndex("CodeHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_telegram_link_codes_code_hash");
+
+                b.ToTable("telegram_link_codes");
+            });
+
+        modelBuilder.Entity("ODC.Modules.People.Provisioning.Domain.ProvisionedAccount", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ConnectionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("connection_id")
+                    .HasComment("scim_connections.id, no foreign key: another module's table");
+
+                b.Property<string>("ConnectionName")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("connection_name");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("ExternalId")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("external_id");
+
+                b.Property<Guid>("OrganizationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_id");
+
+                b.Property<Guid>("OrganizationUnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_unit_id")
+                    .HasComment("organization_units.id of the organization's database, no foreign key");
+
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("removed_at");
+
+                b.Property<Guid>("RoleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("role_id")
+                    .HasComment("roles.id, no foreign key: the mark outlives the role");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_provisioned_accounts");
+
+                b.HasIndex("OrganizationId")
+                    .HasDatabaseName("ix_provisioned_accounts_organization_id");
+
+                b.HasIndex("UserId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_provisioned_accounts_user_id");
+
+                b.HasIndex("ConnectionId", "ExternalId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_provisioned_accounts_connection_id_external_id");
+
+                b.ToTable("provisioned_accounts");
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Auditing.AuditCheckpoint", b =>
@@ -1153,6 +1821,29 @@ partial class _20261224125759_AuditCheckpointsByKind
                 b
                     .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
                     .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Files.StorageSweepCursor", b =>
+            {
+                b.Property<string>("Kind")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("LastKey")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("last_key");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Kind")
+                    .HasName("pk_storage_sweeps");
+
+                b.ToTable("storage_sweeps");
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Guards.SignInGuard", b =>
@@ -1437,6 +2128,63 @@ partial class _20261224125759_AuditCheckpointsByKind
                     .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Tenancy.Members.MemberRepair", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("LeasedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("leased_until");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at");
+
+                b.Property<Guid?>("OrganizationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_id")
+                    .HasComment("Null: every organization of the account");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("revision");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_member_repairs");
+
+                b.HasIndex("NextAttemptAt")
+                    .HasDatabaseName("ix_member_repairs_next_attempt_at");
+
+                b.HasIndex("OrganizationId")
+                    .HasDatabaseName("ix_member_repairs_organization_id");
+
+                var index = b.HasIndex("UserId", "OrganizationId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_member_repairs_user_id_organization_id");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("member_repairs");
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
+            });
+
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.Role", b =>
             {
                 b.Property<Guid>("Id")
@@ -1624,6 +2372,10 @@ partial class _20261224125759_AuditCheckpointsByKind
                 NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
                 NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "gin_trgm_ops" });
 
+                b.HasIndex(new[] { "EntityId", "OccurredAt" }, "ix_audit_entries_document")
+                    .HasDatabaseName("ix_audit_entries_document")
+                    .HasFilter("entity_type = 'Document'");
+
                 var index0 = b.HasIndex(new[] { "IpAddress" }, "ix_audit_entries_ip_address_trgm")
                     .HasDatabaseName("ix_audit_entries_ip_address_trgm");
 
@@ -1756,6 +2508,90 @@ partial class _20261224125759_AuditCheckpointsByKind
                         t.HasCheckConstraint("ck_unit_types_code_length", "char_length(\"code\") <= 32");
 
                         t.HasCheckConstraint("ck_unit_types_name_length", "char_length(\"name\") <= 128");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Tenancy.BackupRun", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset?>("FinishedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("finished_at");
+
+                b.Property<string>("Folder")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("folder");
+
+                b.Property<Guid?>("OrganizationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_id")
+                    .HasComment("organizations.id; no foreign key: the row outlives the organization. Null: the platform");
+
+                b.Property<string>("Outcome")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("outcome");
+
+                b.Property<string>("Problem")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("problem");
+
+                b.Property<Guid?>("RequestedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("requested_by_id")
+                    .HasComment("users.id; no foreign key: the row outlives the account");
+
+                b.Property<long?>("SizeBytes")
+                    .HasColumnType("bigint")
+                    .HasColumnName("size_bytes");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.Property<string>("Trigger")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("trigger");
+
+                b.Property<DateTimeOffset?>("VerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("verified_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_backup_runs");
+
+                b.HasIndex("OrganizationId", "StartedAt")
+                    .HasDatabaseName("ix_backup_runs_organization_id_started_at");
+
+                b.HasIndex("StartedAt", "Id")
+                    .HasDatabaseName("ix_backup_runs_started_at_id");
+
+                var index = b.HasIndex(new[] { "OrganizationId" }, "ix_backup_runs_queued")
+                    .IsUnique()
+                    .HasDatabaseName("ix_backup_runs_queued")
+                    .HasFilter("outcome = 'Queued'");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("backup_runs", t =>
+                    {
+                        t.HasCheckConstraint("ck_backup_runs_outcome", "\"outcome\" IN ('Queued', 'Running', 'Succeeded', 'Failed', 'Interrupted')");
+
+                        t.HasCheckConstraint("ck_backup_runs_trigger", "\"trigger\" IN ('Scheduled', 'Operator', 'Administrator')");
                     });
             });
 
@@ -2394,6 +3230,16 @@ partial class _20261224125759_AuditCheckpointsByKind
                     .HasConstraintName("fk_activation_challenges_users_user_id");
             });
 
+        modelBuilder.Entity("ODC.Modules.Identity.Auth.Sso.Domain.IdentityProviderDomain", b =>
+            {
+                b.HasOne("ODC.Modules.Identity.Auth.Sso.Domain.IdentityProvider", null)
+                    .WithMany("Domains")
+                    .HasForeignKey("ProviderId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_identity_provider_domains_identity_providers_provider_id");
+            });
+
         modelBuilder.Entity("ODC.Modules.Identity.Profile.Domain.UserPalette", b =>
             {
                 b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
@@ -2404,6 +3250,136 @@ partial class _20261224125759_AuditCheckpointsByKind
                     .HasConstraintName("fk_user_palettes_users_user_id");
             });
 
+        modelBuilder.Entity("ODC.Modules.Integrations.ApiKeys.Domain.ApiKey", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Tenancy.Organization", null)
+                    .WithMany()
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_api_keys_organizations_organization_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_api_keys_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Integrations.Scim.Connections.Domain.ScimConnection", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedById")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_scim_connections_users_created_by_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Tenancy.Organization", null)
+                    .WithMany()
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_scim_connections_organizations_organization_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.NotificationDigest", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithOne()
+                    .HasForeignKey("ODC.Modules.Notifications.Delivery.Domain.NotificationDigest", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notification_digests_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.NotificationPreference", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notification_preferences_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.NotificationSettings", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithOne()
+                    .HasForeignKey("ODC.Modules.Notifications.Delivery.Domain.NotificationSettings", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notification_settings_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.SentChannelMessage", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notification_messages_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Delivery.Domain.SentNotificationEmail", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notification_emails_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Push.Domain.PushSubscription", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_push_subscriptions_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Telegram.Domain.TelegramLink", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithOne()
+                    .HasForeignKey("ODC.Modules.Notifications.Telegram.Domain.TelegramLink", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_telegram_links_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Notifications.Telegram.Domain.TelegramLinkCode", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithOne()
+                    .HasForeignKey("ODC.Modules.Notifications.Telegram.Domain.TelegramLinkCode", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_telegram_link_codes_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.People.Provisioning.Domain.ProvisionedAccount", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Tenancy.Organization", null)
+                    .WithMany()
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_provisioned_accounts_organizations_organization_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_provisioned_accounts_users_user_id");
+            });
+
         modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>
             {
                 b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
@@ -2412,6 +3388,22 @@ partial class _20261224125759_AuditCheckpointsByKind
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_refresh_token_families_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Tenancy.Members.MemberRepair", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Tenancy.Organization", null)
+                    .WithMany()
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_member_repairs_organizations_organization_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_member_repairs_users_user_id");
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.RolePermission", b =>
@@ -2489,6 +3481,11 @@ partial class _20261224125759_AuditCheckpointsByKind
         modelBuilder.Entity("ODC.Modules.Communication.Tickets.Domain.TicketMessage", b =>
             {
                 b.Navigation("Attachments");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Identity.Auth.Sso.Domain.IdentityProvider", b =>
+            {
+                b.Navigation("Domains");
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.Role", b =>

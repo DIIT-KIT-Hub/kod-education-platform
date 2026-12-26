@@ -94,6 +94,7 @@ request і кожен push у захищені гілки) судить **пер
 
 | Дата | Зміна | Перехід: SHA-256 попереднього списку → нового | Чому |
 | --- | --- | --- | --- |
+| 2026-12-26 | зведення після дванадцяти знахідок і перед наповненням демо-кабінету (`KOD/full-refactoring`) | `cefed0d464e6e72b2037442f543d44c82ef334544e472de0ba246e6dd541862a` → `be7853954fabe9920d1fc1ecf00f535ca43ba338c3555c8c0a453937ba786254` | До першого випуску, на прохання власника: одна `InitialCreate` на базу замість `InitialCreate` і шістнадцяти міграцій, доданих за три дні |
 | 2026-12-24 | зведення разом із прив'язкою входів до пристрою й ключем підпису в HSM (`KOD/full-refactoring`) | `ba7b1618dc152f61db08c4926ee84a7c4a0635642380d0b2dd7ad17d5a43f5dc` → `69c80a872548b7c728e4d334b89ce3c944f8a4725b628f52938fd84a0045581e` | До першого випуску, на прохання власника: одна `InitialCreate` на базу замість `InitialCreate` і міграції зі стовпцями прив'язки |
 | 2026-12-23 | зведення разом із переходом на PostgreSQL 19 (`KOD/full-refactoring`) | `594b7103ca976a3e59c6b0d494754f9bfa0cc926816578bcc523589c4320ef45` → `ba7b1618dc152f61db08c4926ee84a7c4a0635642380d0b2dd7ad17d5a43f5dc` | До першого випуску, на прохання власника: одна `InitialCreate` на базу замість 8 міграцій (дві `InitialCreate`, `AuditChain`, `SecurityAudit` і `PostgresPractices` у кожній базі) |
 | 2026-12-22 | зведення разом з аудитом логування й OpenTelemetry (`KOD/full-refactoring`) | `2fa8eac380559b355fbb9039a84f84bf5f6cb14f176cf221e9a89aa936c7bd60` → `30df9fce33d6f60b82282fd592a823022e518c81774d8ef1b2eae02d73ec7e09` | До першого випуску, на прохання власника: одна `InitialCreate` на базу замість 4 міграцій (дві `InitialCreate` 2026-12-21 і `TraceContext` обох баз); баз розробки ODC на сервері не було |
@@ -112,6 +113,49 @@ request і кожен push у захищені гілки) судить **пер
 
 Раніші зведення (2026-10-27 `2e71d84a`, 2026-12-06 `2c7ad338`, 2026-12-07 `41b1b3a5`) були до появи цієї перевірки,
 теж до першого випуску; бази розробки тоді видаляли й створювали знову.
+
+### 2026-12-26
+
+Попередній список (останній стан до зведення):
+
+```
+Master|20261224090204_InitialCreate
+Master|20261224125759_AuditCheckpointsByKind
+Master|20261224193654_NotificationDeliveryAndApiKeys
+Master|20261225000843_SignInProvidersChannelsAndBackups
+Master|20261225162839_NewPermissionsOfPredefinedRoles
+Master|20261225224135_DirectoryProvidersAndProvisioning
+Master|20261226090035_MemberRepairQueueAndSettingsRevision
+Master|20261226150815_StorageSweeps
+Organization|20261224090239_InitialCreate
+Organization|20261224125832_SentVersionsAndCheckpointsByKind
+Organization|20261224193714_RouteStagesDocumentCardAndWebhooks
+Organization|20261224221756_DocumentTypesDeadlinesAndVerification
+Organization|20261225000849_CounterpartiesAnnexesAndChannels
+Organization|20261225071246_SubstitutionSearchTemplatesAndInternationalProfile
+Organization|20261225124627_RecordsSealsContractsAndAppeals
+Organization|20261225223023_EvidenceLetterheadsResolutionsAndDisagreements
+Organization|20261226090352_DocumentRevisionsAndRecognizedTexts
+Organization|20261226150823_StorageSweepsAndExternalDeadlineNotices
+```
+
+Новий список: `Master|20261226184455_InitialCreate`, `Organization|20261226184746_InitialCreate`. Попередній список
+існував лише на гілці розробки три дні й не був випущений. Остання збірка з ним — `f016fd72`, збірка зведення —
+наступний коміт. Обидві `InitialCreate` згенеровано заново (`dotnet ef migrations add`), а написаний руками SQL
+тригерів журналу й ланцюга перенесено з попередніх `InitialCreate` без змін (пізніші міграції його не змінювали).
+SQL проміжних міграцій не перенесено, бо він лише переносив дані наявної бази: етапи замість `signing_mode`, вид
+документа замість `kind`, а `NewPermissionsOfPredefinedRoles` давала типовим ролям наявного кабінету дозволи, які
+новий кабінет має від `SystemRoles`. Початкові дані (`HasData`: категорії новин, дванадцять вбудованих видів
+документів, вбудовані журнали) нова `InitialCreate` записує ті самі.
+
+Схему перевірено: базу, створену попереднім списком, і базу, створену новим, порівняно через `pg_dump --schema-only`
+без порядку стовпців (майстер-база й база організації). Таблиці, стовпці, типи, індекси, обмеження, тригери й функції
+однакові; різняться лише значення `DEFAULT`, які проміжні міграції лишили, заповнюючи наявні рядки, і яких модель не
+має: `notification_settings.revision` (майстер-база), `conditional_stages` у `documents`,
+`document_sent_versions` і `saved_routes`, `document_types.is_contract`, `requires_signature`,
+`documents.revision` і `resolutions.wording` (бази організацій). Схема не змінилася, тож базу з попереднім списком
+переносять заміною історії після збірки `f016fd72` (`docs/DEPLOYMENT.md`, «Бази, створені до зведення»); бази
+розробки видаляють і створюють заново.
 
 ### 2026-12-24
 

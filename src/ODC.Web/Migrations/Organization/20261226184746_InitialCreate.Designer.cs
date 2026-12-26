@@ -14,8 +14,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Organization;
 
 [DbContext(typeof(OrganizationDbContext))]
-[Migration("20261226150823_StorageSweepsAndExternalDeadlineNotices")]
-partial class _20261226150823_StorageSweepsAndExternalDeadlineNotices
+[Migration("20261226184746_InitialCreate")]
+partial class _20261226184746_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

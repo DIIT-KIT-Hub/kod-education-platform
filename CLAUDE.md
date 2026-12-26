@@ -88,23 +88,12 @@ codes land in `.eml` files instead of real mailboxes (the user's secrets contain
 
 A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database per organization on the same server
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
-the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-24, and the
-migrations added since: the master's `AuditCheckpointsByKind`, `NotificationDeliveryAndApiKeys`,
-`SignInProvidersChannelsAndBackups`, `NewPermissionsOfPredefinedRoles` (data only: the permissions of the document flow
-for the predefined roles of a cabinet that exists, below) and `DirectoryProvidersAndProvisioning` (a provider's `kind`, those
-that exist becoming `OpenIdConnect`, and the tables of SCIM) and `MemberRepairQueueAndSettingsRevision` (the table
-`member_repairs` and `notification_settings.revision`), the organizations' `SentVersionsAndCheckpointsByKind`,
-`CounterpartiesAnnexesAndChannels`, `SubstitutionSearchTemplatesAndInternationalProfile`, `RecordsSealsContractsAndAppeals`,
-`RouteStagesDocumentCardAndWebhooks`, which turns every route into stages in SQL before it drops `signing_mode` — a
-sequential one a stage per person, a parallel one a single stage, everybody a signer —,
-`DocumentTypesDeadlinesAndVerification`, which gives every document and sent version the built-in type whose code is its
-former `kind` before it drops that column; the way back restores the kinds, an organization's own type becoming `Other` —,
-`EvidenceLetterheadsResolutionsAndDisagreements`, which writes no built-in type again, and
-`DocumentRevisionsAndRecognizedTexts` (`documents.revision`, and the columns of the recognition in `document_texts`, whose
-`source` is stored by its name));
+the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-26: that squash folded the migrations added
+since 2026-12-24 into it, the one that only wrote data too — the permissions of the document flow for the predefined roles
+of a cabinet that existed, which a new cabinet has from `SystemRoles`);
 the start migrates the master (as its owner; the requests run as its application role `<master>_app`, created by the start) and every
 organization's database. A database created
-before the squash of 2026-12-24 cannot be migrated: drop the master and every `<master>_org*` database and the roles
+before the squash of 2026-12-26 cannot be migrated: drop the master and every `<master>_org*` database and the roles
 `<master>_app` and `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
 `dotnet ef database update`: the design-time connection is the master's.
 
@@ -2247,8 +2236,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   nested organizations share them; there is no `DocumentKind`): a document has a `DocumentTypeId`, and the answers carry
   `type` (`id`, `name`). `documents.types` keeps them (`/api/v1/document-types`, audited as `documents.type-created`,
   `documents.type-updated`, `documents.type-deleted`; the predefined roles "head of the
-  organization" and "records clerk" have it, in a cabinet that existed before by the migration
-  `NewPermissionsOfPredefinedRoles`); whoever sees documents reads the list, a guest only the names of the types of the documents they see. Twelve are
+  organization" and "records clerk" have it); whoever sees documents reads the list, a guest only the names of the types of the documents they see. Twelve are
   built in (`BuiltInDocumentTypes`: fixed identifiers, codes and names; `HasData` wrote them once and **no later migration
   may write them again**, since the organization changes the rest of them): they are deactivated, never deleted, and their
   names are translated on display (`DocumentTypeNames`). At most 100 per database (400 `document_type_limit`); a code is set
@@ -2445,10 +2433,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
     record. 409 `evidence_missing`; `casefiles.evidence-*`; health check `documents-evidence` (a renewal overdue; every process asks the databases). `docs/SIGNING.md`.
 - **Permissions of the above**: new cabinets give them to the predefined roles (`SystemRoles`), `documents.seal`,
   `integrations.use` and `integrations.manage` to the system administrator alone. The seeding adds nothing to the roles of a
-  cabinet that exists (but every permission to the system administrator's, at each start): the master's migration
-  `NewPermissionsOfPredefinedRoles` gave its predefined roles, found by their codes, what `SystemRoles` gave a new cabinet
-  then, once, and touched neither a role an organization made itself nor what a role already held. **A permission added
-  later needs a migration of its own** with the roles and codes written out (a migration never reads `SystemRoles`), or the
+  cabinet that exists (but every permission to the system administrator's, at each start). **A permission added after the
+  first release needs a migration of its own** that gives the predefined roles, found by their codes, what `SystemRoles`
+  gives a new cabinet, once, and touches neither a role an organization made itself nor what a role already holds (the
+  one written before the release, `NewPermissionsOfPredefinedRoles`, went with the squash of 2026-12-26: `git show
+  f016fd72:src/ODC.Web/Migrations/Master/20261225162839_NewPermissionsOfPredefinedRoles.cs` is the pattern), with the roles and codes written out (a migration never reads `SystemRoles`), or the
   administrators grant it; a migration writes no audit entry (an entry outside the chain would break the trail), so the
   release notes say what it gave.
 - **Several documents at once are the client's work** (up to 50 of the tab «Очікують на мене»): there is no bulk endpoint and

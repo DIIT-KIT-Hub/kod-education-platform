@@ -17,7 +17,7 @@ namespace ODC.Web.Migrations.Master;
 /// The trail's chain (<c>audit_links</c>, <c>audit_checkpoints</c>, <c>audit_links_quarantine</c>) is held the same way: a link
 /// takes only the next number, and only the owner's role writes the boundary of an archive or an acceptance.
 /// </summary>
-public partial class _20261224090204_InitialCreate : Migration
+public partial class _20261226184455_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -100,6 +100,30 @@ public partial class _20261224090204_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "backup_runs",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                organization_id = table.Column<Guid>(type: "uuid", nullable: true, comment: "organizations.id; no foreign key: the row outlives the organization. Null: the platform"),
+                code = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                trigger = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                requested_by_id = table.Column<Guid>(type: "uuid", nullable: true, comment: "users.id; no foreign key: the row outlives the account"),
+                started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                finished_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                outcome = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                folder = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: true),
+                size_bytes = table.Column<long>(type: "bigint", nullable: true),
+                verified_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                problem = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_backup_runs", x => x.id);
+                table.CheckConstraint("ck_backup_runs_outcome", "\"outcome\" IN ('Queued', 'Running', 'Succeeded', 'Failed', 'Interrupted')");
+                table.CheckConstraint("ck_backup_runs_trigger", "\"trigger\" IN ('Scheduled', 'Operator', 'Administrator')");
+            });
+
+        migrationBuilder.CreateTable(
             name: "data_protection_keys",
             columns: table => new
             {
@@ -133,6 +157,32 @@ public partial class _20261224090204_InitialCreate : Migration
             })
             .Annotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
             .Annotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
+
+        migrationBuilder.CreateTable(
+            name: "identity_providers",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                kind = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false, defaultValue: "OpenIdConnect"),
+                name = table.Column<string>(type: "citext", maxLength: 64, nullable: false),
+                issuer = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                client_identifier = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
+                secret = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: false),
+                base_dn = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
+                mail_attribute = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
+                is_enabled = table.Column<bool>(type: "boolean", nullable: false),
+                xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_identity_providers", x => x.id);
+                table.CheckConstraint("ck_identity_providers_issuer", "(kind = 'OpenIdConnect' AND issuer LIKE 'https://%' AND base_dn IS NULL AND mail_attribute IS NULL) OR (kind = 'Directory' AND (issuer LIKE 'ldaps://%' OR issuer LIKE 'ldap://%') AND base_dn IS NOT NULL AND mail_attribute IS NOT NULL)");
+                table.CheckConstraint("ck_identity_providers_kind", "\"kind\" IN ('OpenIdConnect', 'Directory')");
+                table.CheckConstraint("ck_identity_providers_mail_attribute", "\"mail_attribute\" IN ('Mail', 'UserPrincipalName')");
+                table.CheckConstraint("ck_identity_providers_name_length", "char_length(\"name\") <= 64");
+            });
 
         migrationBuilder.CreateTable(
             name: "inbox_messages",
@@ -280,6 +330,33 @@ public partial class _20261224090204_InitialCreate : Migration
             .Annotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
 
         migrationBuilder.CreateTable(
+            name: "storage_sweeps",
+            columns: table => new
+            {
+                kind = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                last_key = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_storage_sweeps", x => x.kind);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "telegram_bots",
+            columns: table => new
+            {
+                bot_id = table.Column<long>(type: "bigint", nullable: false),
+                next_update_id = table.Column<long>(type: "bigint", nullable: false),
+                read_by = table.Column<Guid>(type: "uuid", nullable: false),
+                read_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_telegram_bots", x => x.bot_id);
+            });
+
+        migrationBuilder.CreateTable(
             name: "trust_list_approvals",
             columns: table => new
             {
@@ -331,6 +408,26 @@ public partial class _20261224090204_InitialCreate : Migration
                 table.PrimaryKey("pk_unit_types", x => x.id);
                 table.CheckConstraint("ck_unit_types_code_length", "char_length(\"code\") <= 32");
                 table.CheckConstraint("ck_unit_types_name_length", "char_length(\"name\") <= 128");
+            });
+
+        migrationBuilder.CreateTable(
+            name: "identity_provider_domains",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                provider_id = table.Column<Guid>(type: "uuid", nullable: false),
+                domain = table.Column<string>(type: "character varying(253)", maxLength: 253, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_identity_provider_domains", x => x.id);
+                table.CheckConstraint("ck_identity_provider_domains_domain", "domain = lower(domain) AND domain LIKE '%_._%'");
+                table.ForeignKey(
+                    name: "fk_identity_provider_domains_identity_providers_provider_id",
+                    column: x => x.provider_id,
+                    principalTable: "identity_providers",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
             });
 
         migrationBuilder.CreateTable(
@@ -525,6 +622,121 @@ public partial class _20261224090204_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "notification_digests",
+            columns: table => new
+            {
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                last_run_on = table.Column<DateOnly>(type: "date", nullable: true),
+                claimed_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                last_digest_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_notification_digests", x => x.user_id);
+                table.ForeignKey(
+                    name: "fk_notification_digests_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            })
+            .Annotation("Npgsql:StorageParameter:fillfactor", 85);
+
+        migrationBuilder.CreateTable(
+            name: "notification_emails",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                entity_id = table.Column<Guid>(type: "uuid", nullable: false, comment: "The item in the organization's database (a document, a chat) or a request, a news article of the master; no foreign key."),
+                queued_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_notification_emails", x => x.id);
+                table.ForeignKey(
+                    name: "fk_notification_emails_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            })
+            .Annotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+            .Annotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
+
+        migrationBuilder.CreateTable(
+            name: "notification_messages",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                channel = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                entity_id = table.Column<Guid>(type: "uuid", nullable: false, comment: "The item in the organization's database (a document, a chat) or a request, a news article of the master; no foreign key."),
+                sent_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_notification_messages", x => x.id);
+                table.CheckConstraint("ck_notification_messages_channel", "\"channel\" IN ('Email', 'Push', 'Telegram')");
+                table.ForeignKey(
+                    name: "fk_notification_messages_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            })
+            .Annotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+            .Annotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
+
+        migrationBuilder.CreateTable(
+            name: "notification_preferences",
+            columns: table => new
+            {
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                category = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: false),
+                email = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                push = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                telegram = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_notification_preferences", x => new { x.user_id, x.category });
+                table.CheckConstraint("ck_notification_preferences_category", "\"category\" IN ('DocumentsAction', 'DocumentsProgress', 'Chats', 'News', 'Requests')");
+                table.CheckConstraint("ck_notification_preferences_email", "\"email\" IN ('Off', 'Immediately', 'Digest')");
+                table.CheckConstraint("ck_notification_preferences_push", "\"push\" IN ('Off', 'Immediately', 'Digest')");
+                table.CheckConstraint("ck_notification_preferences_push_at_once", "push <> 'Digest'");
+                table.CheckConstraint("ck_notification_preferences_telegram", "\"telegram\" IN ('Off', 'Immediately', 'Digest')");
+                table.CheckConstraint("ck_notification_preferences_telegram_at_once", "telegram <> 'Digest'");
+                table.ForeignKey(
+                    name: "fk_notification_preferences_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "notification_settings",
+            columns: table => new
+            {
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                email_enabled = table.Column<bool>(type: "boolean", nullable: false),
+                digest_hour = table.Column<int>(type: "integer", nullable: false),
+                revision = table.Column<int>(type: "integer", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_notification_settings", x => x.user_id);
+                table.CheckConstraint("ck_notification_settings_digest_hour", "digest_hour BETWEEN 0 AND 23");
+                table.ForeignKey(
+                    name: "fk_notification_settings_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "passkeys",
             columns: table => new
             {
@@ -550,6 +762,34 @@ public partial class _20261224090204_InitialCreate : Migration
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
             });
+
+        migrationBuilder.CreateTable(
+            name: "push_subscriptions",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                endpoint = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: false),
+                p256dh = table.Column<string>(type: "character varying(87)", maxLength: 87, nullable: false),
+                auth = table.Column<string>(type: "character varying(22)", maxLength: 22, nullable: false),
+                browser = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                last_success_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                failures = table.Column<int>(type: "integer", nullable: false),
+                failed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_push_subscriptions", x => x.id);
+                table.CheckConstraint("ck_push_subscriptions_failures", "failures >= 0");
+                table.ForeignKey(
+                    name: "fk_push_subscriptions_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            })
+            .Annotation("Npgsql:StorageParameter:fillfactor", 85);
 
         migrationBuilder.CreateTable(
             name: "refresh_token_families",
@@ -612,6 +852,45 @@ public partial class _20261224090204_InitialCreate : Migration
                     principalTable: "users",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "telegram_link_codes",
+            columns: table => new
+            {
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                code_hash = table.Column<string>(type: "character varying(43)", maxLength: 43, nullable: false),
+                stamp_fingerprint = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_telegram_link_codes", x => x.user_id);
+                table.ForeignKey(
+                    name: "fk_telegram_link_codes_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "telegram_links",
+            columns: table => new
+            {
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                chat_id = table.Column<long>(type: "bigint", nullable: false),
+                linked_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_telegram_links", x => x.user_id);
+                table.ForeignKey(
+                    name: "fk_telegram_links_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
             });
 
         migrationBuilder.CreateTable(
@@ -743,6 +1022,77 @@ public partial class _20261224090204_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "api_keys",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                organization_id = table.Column<Guid>(type: "uuid", nullable: false),
+                name = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                secret_hash = table.Column<byte[]>(type: "bytea", nullable: false),
+                scopes = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: false),
+                security_stamp = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                last_used_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                last_used_address = table.Column<string>(type: "character varying(45)", maxLength: 45, nullable: true),
+                ended_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                end_reason = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_api_keys", x => x.id);
+                table.CheckConstraint("ck_api_keys_end", "(ended_at IS NULL) = (end_reason IS NULL)");
+                table.CheckConstraint("ck_api_keys_end_reason", "\"end_reason\" IN ('Revoked', 'RevokedByAdministrator', 'Expired', 'AccountChanged', 'Restored')");
+                table.CheckConstraint("ck_api_keys_expires_at", "expires_at > created_at");
+                table.CheckConstraint("ck_api_keys_secret_hash", "octet_length(secret_hash) = 32");
+                table.ForeignKey(
+                    name: "fk_api_keys_organizations_organization_id",
+                    column: x => x.organization_id,
+                    principalTable: "organizations",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_api_keys_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "member_repairs",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                organization_id = table.Column<Guid>(type: "uuid", nullable: true, comment: "Null: every organization of the account"),
+                revision = table.Column<long>(type: "bigint", nullable: false),
+                attempts = table.Column<int>(type: "integer", nullable: false),
+                next_attempt_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                leased_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_member_repairs", x => x.id);
+                table.ForeignKey(
+                    name: "fk_member_repairs_organizations_organization_id",
+                    column: x => x.organization_id,
+                    principalTable: "organizations",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_member_repairs_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            })
+            .Annotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+            .Annotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
+
+        migrationBuilder.CreateTable(
             name: "memberships",
             columns: table => new
             {
@@ -791,6 +1141,73 @@ public partial class _20261224090204_InitialCreate : Migration
                     principalTable: "users",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "provisioned_accounts",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                organization_id = table.Column<Guid>(type: "uuid", nullable: false),
+                connection_id = table.Column<Guid>(type: "uuid", nullable: false, comment: "scim_connections.id, no foreign key: another module's table"),
+                connection_name = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                organization_unit_id = table.Column<Guid>(type: "uuid", nullable: false, comment: "organization_units.id of the organization's database, no foreign key"),
+                role_id = table.Column<Guid>(type: "uuid", nullable: false, comment: "roles.id, no foreign key: the mark outlives the role"),
+                external_id = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                removed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_provisioned_accounts", x => x.id);
+                table.ForeignKey(
+                    name: "fk_provisioned_accounts_organizations_organization_id",
+                    column: x => x.organization_id,
+                    principalTable: "organizations",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_provisioned_accounts_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "scim_connections",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                organization_id = table.Column<Guid>(type: "uuid", nullable: false),
+                name = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                organization_unit_id = table.Column<Guid>(type: "uuid", nullable: false, comment: "organization_units.id of the organization's database, no foreign key"),
+                role_id = table.Column<Guid>(type: "uuid", nullable: false, comment: "roles.id, no foreign key: a role that is gone stops the connection from creating people"),
+                created_by_id = table.Column<Guid>(type: "uuid", nullable: true),
+                token_hash = table.Column<byte[]>(type: "bytea", nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                last_used_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                ended_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_scim_connections", x => x.id);
+                table.CheckConstraint("ck_scim_connections_token_hash", "octet_length(token_hash) = 32");
+                table.ForeignKey(
+                    name: "fk_scim_connections_organizations_organization_id",
+                    column: x => x.organization_id,
+                    principalTable: "organizations",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_scim_connections_users_created_by_id",
+                    column: x => x.created_by_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.SetNull);
             });
 
         migrationBuilder.CreateTable(
@@ -981,9 +1398,25 @@ public partial class _20261224090204_InitialCreate : Migration
             column: "user_id");
 
         migrationBuilder.CreateIndex(
-            name: "ix_audit_checkpoints_sequence",
+            name: "ix_api_keys_ended_at",
+            table: "api_keys",
+            column: "ended_at",
+            filter: "ended_at IS NOT NULL");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_api_keys_organization_id_created_at",
+            table: "api_keys",
+            columns: new[] { "organization_id", "created_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_api_keys_user_id_created_at",
+            table: "api_keys",
+            columns: new[] { "user_id", "created_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_audit_checkpoints_kind_sequence",
             table: "audit_checkpoints",
-            column: "sequence");
+            columns: new[] { "kind", "sequence" });
 
         migrationBuilder.CreateIndex(
             name: "ix_audit_entries_action",
@@ -996,6 +1429,12 @@ public partial class _20261224090204_InitialCreate : Migration
             column: "details")
             .Annotation("Npgsql:IndexMethod", "gin")
             .Annotation("Npgsql:IndexOperators", new[] { "gin_trgm_ops" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_audit_entries_document",
+            table: "audit_entries",
+            columns: new[] { "entity_id", "occurred_at" },
+            filter: "entity_type = 'Document'");
 
         migrationBuilder.CreateIndex(
             name: "ix_audit_entries_ip_address_trgm",
@@ -1040,9 +1479,44 @@ public partial class _20261224090204_InitialCreate : Migration
             column: "sequence");
 
         migrationBuilder.CreateIndex(
+            name: "ix_backup_runs_organization_id_started_at",
+            table: "backup_runs",
+            columns: new[] { "organization_id", "started_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_backup_runs_queued",
+            table: "backup_runs",
+            column: "organization_id",
+            unique: true,
+            filter: "outcome = 'Queued'")
+            .Annotation("Npgsql:NullsDistinct", false);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_backup_runs_started_at_id",
+            table: "backup_runs",
+            columns: new[] { "started_at", "id" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_email_outbox_failed_at_next_attempt_at",
             table: "email_outbox",
             columns: new[] { "failed_at", "next_attempt_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_identity_provider_domains_domain",
+            table: "identity_provider_domains",
+            column: "domain",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_identity_provider_domains_provider_id",
+            table: "identity_provider_domains",
+            column: "provider_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_identity_providers_name",
+            table: "identity_providers",
+            column: "name",
+            unique: true);
 
         migrationBuilder.CreateIndex(
             name: "ix_inbox_messages_processed_at",
@@ -1058,6 +1532,23 @@ public partial class _20261224090204_InitialCreate : Migration
             name: "ix_media_files_purpose_created_at",
             table: "media_files",
             columns: new[] { "purpose", "created_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_member_repairs_next_attempt_at",
+            table: "member_repairs",
+            column: "next_attempt_at");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_member_repairs_organization_id",
+            table: "member_repairs",
+            column: "organization_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_member_repairs_user_id_organization_id",
+            table: "member_repairs",
+            columns: new[] { "user_id", "organization_id" },
+            unique: true)
+            .Annotation("Npgsql:NullsDistinct", false);
 
         migrationBuilder.CreateIndex(
             name: "ix_memberships_organization_id",
@@ -1147,6 +1638,26 @@ public partial class _20261224090204_InitialCreate : Migration
             column: "user_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_notification_emails_queued_at",
+            table: "notification_emails",
+            column: "queued_at");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_notification_emails_user_id_queued_at",
+            table: "notification_emails",
+            columns: new[] { "user_id", "queued_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_notification_messages_sent_at",
+            table: "notification_messages",
+            column: "sent_at");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_notification_messages_user_id_channel_sent_at",
+            table: "notification_messages",
+            columns: new[] { "user_id", "channel", "sent_at" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_organizations_code",
             table: "organizations",
             column: "code",
@@ -1204,6 +1715,34 @@ public partial class _20261224090204_InitialCreate : Migration
             column: "user_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_provisioned_accounts_connection_id_external_id",
+            table: "provisioned_accounts",
+            columns: new[] { "connection_id", "external_id" },
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_provisioned_accounts_organization_id",
+            table: "provisioned_accounts",
+            column: "organization_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_provisioned_accounts_user_id",
+            table: "provisioned_accounts",
+            column: "user_id",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_push_subscriptions_endpoint",
+            table: "push_subscriptions",
+            column: "endpoint",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_push_subscriptions_user_id_created_at",
+            table: "push_subscriptions",
+            columns: new[] { "user_id", "created_at" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_refresh_token_families_user_id",
             table: "refresh_token_families",
             column: "user_id");
@@ -1225,6 +1764,16 @@ public partial class _20261224090204_InitialCreate : Migration
             table: "roles",
             column: "normalized_name",
             unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_scim_connections_created_by_id",
+            table: "scim_connections",
+            column: "created_by_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_scim_connections_organization_id_created_at",
+            table: "scim_connections",
+            columns: new[] { "organization_id", "created_at" });
 
         migrationBuilder.CreateIndex(
             name: "ix_sign_in_guards_window_ends_at",
@@ -1251,6 +1800,18 @@ public partial class _20261224090204_InitialCreate : Migration
             name: "ix_tax_number_confirmations_user_id",
             table: "tax_number_confirmations",
             column: "user_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_telegram_link_codes_code_hash",
+            table: "telegram_link_codes",
+            column: "code_hash",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_telegram_links_chat_id",
+            table: "telegram_links",
+            column: "chat_id",
+            unique: true);
 
         migrationBuilder.CreateIndex(
             name: "ix_ticket_attachments_message_id_ticket_id",
@@ -1488,6 +2049,9 @@ public partial class _20261224090204_InitialCreate : Migration
             name: "activation_challenges");
 
         migrationBuilder.DropTable(
+            name: "api_keys");
+
+        migrationBuilder.DropTable(
             name: "audit_checkpoints");
 
         migrationBuilder.DropTable(
@@ -1500,13 +2064,22 @@ public partial class _20261224090204_InitialCreate : Migration
             name: "audit_links_quarantine");
 
         migrationBuilder.DropTable(
+            name: "backup_runs");
+
+        migrationBuilder.DropTable(
             name: "data_protection_keys");
 
         migrationBuilder.DropTable(
             name: "email_outbox");
 
         migrationBuilder.DropTable(
+            name: "identity_provider_domains");
+
+        migrationBuilder.DropTable(
             name: "inbox_messages");
+
+        migrationBuilder.DropTable(
+            name: "member_repairs");
 
         migrationBuilder.DropTable(
             name: "memberships");
@@ -1516,6 +2089,21 @@ public partial class _20261224090204_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "news_views");
+
+        migrationBuilder.DropTable(
+            name: "notification_digests");
+
+        migrationBuilder.DropTable(
+            name: "notification_emails");
+
+        migrationBuilder.DropTable(
+            name: "notification_messages");
+
+        migrationBuilder.DropTable(
+            name: "notification_preferences");
+
+        migrationBuilder.DropTable(
+            name: "notification_settings");
 
         migrationBuilder.DropTable(
             name: "outbox_messages");
@@ -1530,10 +2118,19 @@ public partial class _20261224090204_InitialCreate : Migration
             name: "platform_secrets");
 
         migrationBuilder.DropTable(
+            name: "provisioned_accounts");
+
+        migrationBuilder.DropTable(
+            name: "push_subscriptions");
+
+        migrationBuilder.DropTable(
             name: "refresh_token_families");
 
         migrationBuilder.DropTable(
             name: "role_claims");
+
+        migrationBuilder.DropTable(
+            name: "scim_connections");
 
         migrationBuilder.DropTable(
             name: "sign_in_guards");
@@ -1542,7 +2139,19 @@ public partial class _20261224090204_InitialCreate : Migration
             name: "storage_reservations");
 
         migrationBuilder.DropTable(
+            name: "storage_sweeps");
+
+        migrationBuilder.DropTable(
             name: "tax_number_confirmations");
+
+        migrationBuilder.DropTable(
+            name: "telegram_bots");
+
+        migrationBuilder.DropTable(
+            name: "telegram_link_codes");
+
+        migrationBuilder.DropTable(
+            name: "telegram_links");
 
         migrationBuilder.DropTable(
             name: "ticket_attachments");
@@ -1566,13 +2175,16 @@ public partial class _20261224090204_InitialCreate : Migration
             name: "user_tokens");
 
         migrationBuilder.DropTable(
+            name: "identity_providers");
+
+        migrationBuilder.DropTable(
             name: "news_comments");
 
         migrationBuilder.DropTable(
-            name: "organizations");
+            name: "roles");
 
         migrationBuilder.DropTable(
-            name: "roles");
+            name: "organizations");
 
         migrationBuilder.DropTable(
             name: "ticket_messages");
