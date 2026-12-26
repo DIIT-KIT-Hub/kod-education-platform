@@ -342,7 +342,8 @@ One process that does everything is the default and stays supported; everything 
   `Broker:Host`: `BrokerOutbox` hands the worker pointers and the request delivers nothing). **The rows of
   `outbox_messages` stay the only truth**: a message of the broker names a database and rows, never the content of an
   event, and one that is lost, repeated or forged changes nothing — `PointerDelivery` reads the rows under the lock of
-  `OutboxDispatcher` and delivers by the same rules, and while the broker is down the dispatcher's sweep delivers them
+  `OutboxDispatcher` and delivers by the same rules (one delivery of a process per database at a time, `OutboxGate`: a
+  pointer waits for its turn without a connection of that database's pool), and while the broker is down the dispatcher's sweep delivers them
   after a minute. Nothing fails because the broker is down: `BrokerOutgoing` drops what it cannot send and the readiness
   is degraded.
   - Exchange `odc.outbox` → the quorum queue `odc.outbox.deliver`, refused ones to `odc.dead`; exchange `odc.signals` →

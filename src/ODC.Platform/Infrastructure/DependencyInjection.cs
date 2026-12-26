@@ -158,6 +158,7 @@ public static class DependencyInjection
             services.AddBroker(configuration);
             services.AddSingleton<OutboxStatus>();
             services.AddSingleton<OutboxSchedule>();
+            services.AddSingleton<OutboxGate>();
             services.AddSingleton<OutboxAdministration>();
             services.AddBackgroundWork<OutboxDispatcher>(WorkPlace.Worker);
             services.AddScoped(static provider => new MemberSync(provider.GetRequiredService<MemberCopies>().CopyAsync, provider.GetRequiredService<MemberRepairs>()));

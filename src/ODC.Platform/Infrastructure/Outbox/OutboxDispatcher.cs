@@ -26,6 +26,7 @@ namespace ODC.Platform.Infrastructure.Outbox;
 /// <param name="scopes">Runs work in an organization.</param>
 /// <param name="status">The counts of the last sweep.</param>
 /// <param name="schedule">When each database may have a message due.</param>
+/// <param name="gate">Lets one delivery of this process into a database at a time.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class OutboxDispatcher(
@@ -35,6 +36,7 @@ internal sealed partial class OutboxDispatcher(
     OrganizationScopes scopes,
     OutboxStatus status,
     OutboxSchedule schedule,
+    OutboxGate gate,
     TimeProvider time,
     ILogger<OutboxDispatcher> logger) : BackgroundService
 {
@@ -274,9 +276,18 @@ internal sealed partial class OutboxDispatcher(
     /// <param name="here">Its organization, or none.</param>
     /// <param name="key">Its key in the schedule.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The messages delivered, or <see langword="null"/> when another server holds the lock.</returns>
+    /// <returns>The messages delivered, or <see langword="null"/> when a pointer's delivery of this process or another
+    /// server delivers there.</returns>
     private async Task<int?> VisitAsync(IServiceProvider services, DbContext database, Organization? here, Guid key, CancellationToken cancellationToken)
     {
+        using var turn = gate.TryEnter(key);
+        if (turn is null)
+        {
+            // A pointer is being delivered there by this very process; look again in a moment, with no connection taken.
+            schedule.Expect(key, time.GetUtcNow() + Period);
+            return null;
+        }
+
         await database.Database.OpenConnectionAsync(cancellationToken);
         if (!await database.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock({LockKey}) AS \"Value\"").SingleAsync(cancellationToken))
         {

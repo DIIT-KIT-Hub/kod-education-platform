@@ -19,7 +19,8 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   messages still go, a cancellation no failed attempt, the dispatcher's plan and its sweep, an organization whose visit
   failed visited again after a period (review R4-Q07), the messages waiting for an admission postponed in one save
   (R4-V07), a discarded message's error kept out of the organization's trail but for the exception's name (R4-W05), the
-  reactions audited as the system, an unknown event name, a payload that cannot be read and a reaction that cannot be
+  reactions audited as the system, the turns of one process in a database (`OutboxGateTests`: a wait costs no connection and one that ran out takes no
+  turn later), an unknown event name, a payload that cannot be read and a reaction that cannot be
   created counted as failed attempts, the delivered message known to its handlers, a batch's first message fetched with
   a page of its other messages, the operator's list, retry and discard of dead messages (audited; a retry weeks later
   runs only the reactions that had not had it), cleanup, another server's lock, every integration event named and

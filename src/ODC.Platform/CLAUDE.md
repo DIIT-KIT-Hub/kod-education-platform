@@ -59,7 +59,10 @@ Rules of this project:
   `BrokerService` keeps the connection (reconnecting after 1 s, doubling to 30 s), `BrokerNames` names the objects,
   `BrokerOutgoing` is a bounded queue per kind (2 048) that drops when it is full or nothing is connected — with a
   throttled line, a metric and the readiness, never a failed request —, `PointerDelivery` delivers the rows a pointer
-  names under the dispatcher's advisory lock. A worker always takes pointers, a process of the role `All` only in the
+  names under the dispatcher's advisory lock. One delivery of a process works in a database at a time (`OutboxGate`,
+  shared with the dispatcher): the others wait for their turn without a connection, since whoever waits for the
+  advisory lock itself holds one of that database's pool — eight pointers of a busy organization took the whole pool
+  and left the handlers none (found live in the stack). A worker always takes pointers, a process of the role `All` only in the
   mode `Broker`. The objects are the operator's: a process declares its own queue of signals and nothing else. A message
   holds identifiers only: a new field with content is a wrong turn. An operator command sends nothing.
 - **Signals** (`ISignals`): `Publish(name, ids)` after the commit, `Subscribe(name, handler)` in a singleton. The

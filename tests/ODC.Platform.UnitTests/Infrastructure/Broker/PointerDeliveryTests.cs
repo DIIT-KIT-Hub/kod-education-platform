@@ -266,6 +266,58 @@ public sealed class PointerDeliveryTests(PostgresDatabase database) : IClassFixt
     }
 
     [Fact]
+    public async Task A_pointer_waits_for_its_turn_in_the_database_and_is_put_off_when_it_stays_taken()
+    {
+        // Found live in the stack: the pointers of a busy organization each held a connection of its pool while they waited
+        // for the outbox's lock, and the delivery that had the lock found none for its handlers.
+        database.Reset();
+        Assert.True((await Web.SendAsync(new OutboxTests.Leave(Guid.NewGuid()))).IsSuccess);
+        var pointer = Assert.Single(Web.TakePointers());
+
+        PointerOutcome outcome;
+        using (Worker.Gate.TryEnter(OutboxSchedule.Master))
+        {
+            var waiting = Worker.Delivery.DeliverAsync(pointer, Token);
+            Assert.Null(Worker.Gate.TryEnter(OutboxSchedule.Master));
+            while (!waiting.IsCompleted)
+            {
+                _time.Advance(TimeSpan.FromSeconds(10));
+                await Task.Delay(TimeSpan.FromMilliseconds(20), Token);
+            }
+
+            outcome = await waiting;
+        }
+
+        // Nothing was read or delivered, and the dispatcher is told to look after the grace.
+        Assert.Equal(PointerOutcome.PutOff, outcome);
+        Assert.Empty(_journal.Entries);
+        Assert.All(await MessagesAsync(), static message => Assert.Null(message.ProcessedAt));
+        Assert.NotNull(Worker.Schedule.ExpectedAt(OutboxSchedule.Master));
+
+        // The turn given back, the same pointer is delivered.
+        Assert.Equal(PointerOutcome.Delivered, await Worker.Delivery.DeliverAsync(pointer, Token));
+        Assert.NotEmpty(_journal.Entries);
+    }
+
+    [Fact]
+    public async Task The_sweep_leaves_a_database_whose_pointer_is_being_delivered_for_its_next_round()
+    {
+        database.Reset();
+        Assert.True((await Web.SendAsync(new OutboxTests.Leave(Guid.NewGuid()))).IsSuccess);
+        _time.Advance(OutboxMessage.Grace + TimeSpan.FromSeconds(1));
+
+        using (Worker.Gate.TryEnter(OutboxSchedule.Master))
+        {
+            Assert.Equal(0, await Worker.SweepAsync());
+            Assert.Empty(_journal.Entries);
+            Assert.Equal(_time.GetUtcNow() + OutboxDispatcher.Period, Worker.Schedule.ExpectedAt(OutboxSchedule.Master));
+        }
+
+        Assert.True(await Worker.SweepAsync() > 0);
+        Assert.NotEmpty(_journal.Entries);
+    }
+
+    [Fact]
     public async Task Two_workers_never_deliver_one_message_twice()
     {
         // The real clock: a worker waits for the other one's lock.

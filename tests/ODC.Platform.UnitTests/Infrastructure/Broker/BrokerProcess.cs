@@ -55,6 +55,7 @@ internal sealed class BrokerProcess : IAsyncDisposable
             .AddSingleton<OrganizationRegistry>()
             .AddSingleton<OrganizationSchema>()
             .AddSingleton<OutboxSchedule>()
+            .AddSingleton<OutboxGate>()
             .AddScoped<OrganizationContext>()
             .AddScoped<OutboxLedger>()
             .AddScoped<OutboxInterceptor>()
@@ -102,6 +103,11 @@ internal sealed class BrokerProcess : IAsyncDisposable
     public OutboxSchedule Schedule => _provider.GetRequiredService<OutboxSchedule>();
 
     /// <summary>
+    /// Gets the turns of this process in the databases' outboxes.
+    /// </summary>
+    public OutboxGate Gate => _provider.GetRequiredService<OutboxGate>();
+
+    /// <summary>
     /// Gets the connection's service.
     /// </summary>
     public BrokerService Connection => _provider.GetRequiredService<BrokerService>();
@@ -131,6 +137,7 @@ internal sealed class BrokerProcess : IAsyncDisposable
             null!,
             new OutboxStatus(),
             Schedule,
+            _provider.GetRequiredService<OutboxGate>(),
             _provider.GetRequiredService<TimeProvider>(),
             NullLogger<OutboxDispatcher>.Instance);
         var counts = await dispatcher.DispatchRoundAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<MasterDbContext>(), null, true, TestContext.Current.CancellationToken);

@@ -20,6 +20,7 @@ namespace ODC.Platform.Infrastructure.Broker;
 /// <param name="registry">The registry of organizations.</param>
 /// <param name="schema">Tells which organizations are ready.</param>
 /// <param name="schedule">When the dispatcher visits each database.</param>
+/// <param name="gate">Lets one delivery of this process into a database at a time.</param>
 /// <param name="throttle">Limits the lines about databases that do not answer.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
@@ -29,6 +30,7 @@ internal sealed partial class PointerDelivery(
     OrganizationRegistry registry,
     OrganizationSchema schema,
     OutboxSchedule schedule,
+    OutboxGate gate,
     LogThrottle throttle,
     TimeProvider time,
     ILogger<PointerDelivery> logger,
@@ -40,7 +42,7 @@ internal sealed partial class PointerDelivery(
     internal static readonly TimeSpan LongestDelivery = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// The longest wait for the lock of a database's outbox.
+    /// The longest wait for the turn of this process in a database, and then for the lock of its outbox.
     /// </summary>
     internal static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(30);
 
@@ -185,6 +187,13 @@ internal sealed partial class PointerDelivery(
     /// <returns>What became of it.</returns>
     private async Task<PointerOutcome> VisitAsync(IServiceProvider services, DbContext database, Organization? here, OutboxPointer pointer, CancellationToken cancellationToken)
     {
+        // The pointers of one database wait here, without a connection: only the one whose turn it is opens one.
+        using var turn = await gate.EnterAsync(here?.Id ?? OutboxSchedule.Master, LongestWait, cancellationToken);
+        if (turn is null)
+        {
+            return PointerOutcome.PutOff;
+        }
+
         // The lock belongs to the session, so the connection stays open from here to its release.
         await database.Database.OpenConnectionAsync(cancellationToken);
         try
@@ -218,7 +227,7 @@ internal sealed partial class PointerDelivery(
     }
 
     /// <summary>
-    /// Takes the lock of the database's outbox, waiting for whoever delivers there now.
+    /// Takes the lock of the database's outbox, waiting for the process that delivers there now.
     /// </summary>
     /// <param name="database">The bookkeeping context with its connection open.</param>
     /// <param name="cancellationToken">The cancellation token.</param>

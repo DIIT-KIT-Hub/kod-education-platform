@@ -464,7 +464,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         var factory = Provider.GetRequiredService<IServiceScopeFactory>();
         using var registry = new OrganizationRegistry(factory, _time);
         var schema = new OrganizationSchema();
-        var dispatcher = new OutboxDispatcher(factory, registry, schema, new OrganizationScopes(factory, schema, NullLogger<OrganizationScopes>.Instance), new OutboxStatus(), Schedule, _time, NullLogger<OutboxDispatcher>.Instance);
+        var dispatcher = new OutboxDispatcher(factory, registry, schema, new OrganizationScopes(factory, schema, NullLogger<OrganizationScopes>.Instance), new OutboxStatus(), Schedule, new OutboxGate(_time), _time, NullLogger<OutboxDispatcher>.Instance);
 
         // These services hold no organization's database: the organization's visit fails, the master's goes on.
         await dispatcher.RunOnceAsync(Token);
@@ -952,7 +952,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     private async Task<OutboxDispatcher.RoundCounts> RoundAsync(bool sweep = true, CancellationToken? token = null)
     {
         await using var scope = Provider.CreateAsyncScope();
-        var dispatcher = new OutboxDispatcher(Provider.GetRequiredService<IServiceScopeFactory>(), null!, null!, null!, new OutboxStatus(), Schedule, _time, NullLogger<OutboxDispatcher>.Instance);
+        var dispatcher = new OutboxDispatcher(Provider.GetRequiredService<IServiceScopeFactory>(), null!, null!, null!, new OutboxStatus(), Schedule, new OutboxGate(_time), _time, NullLogger<OutboxDispatcher>.Instance);
         return await dispatcher.DispatchRoundAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<MasterDbContext>(), null, sweep, token ?? Token);
     }
 
