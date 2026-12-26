@@ -38,8 +38,8 @@ FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:7307fe
 # programs of their own). Java, the help and the databases of LibreOffice are left out.
 RUN set -eu; \
     test "$(dpkg --print-architecture)" = amd64; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends libreoffice-writer-nogui fonts-dejavu-core fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea \
+    apt-get -o Acquire::Retries=5 update; \
+    apt-get -o Acquire::Retries=5 install -y --no-install-recommends libreoffice-writer-nogui fonts-dejavu-core fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea \
         tesseract-ocr tesseract-ocr-ukr tesseract-ocr-eng poppler-utils; \
     rm -rf /var/lib/apt/lists/*; \
     test -x /usr/bin/soffice; \

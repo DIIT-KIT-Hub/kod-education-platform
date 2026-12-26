@@ -170,8 +170,10 @@ fi
 # ---- The servers of compose.companions.yaml, for tests alone: only when that file asks for them.
 if [ -n "${ODC_COMPANIONS:-}" ]; then
     leaf s3 0:0 s3 serverAuth DNS:s3
-    leaf keycloak 1000:0 keycloak serverAuth DNS:keycloak
-    leaf directory 0:0 directory serverAuth DNS:directory,DNS:directory.odc.test
+    # The cabinet takes a provider only by a name with a dot.
+    leaf keycloak 1000:0 keycloak serverAuth DNS:keycloak.odc.test,DNS:keycloak
+    # 911 is the account the directory's image runs as: nobody else reads its key.
+    leaf directory 911:911 directory serverAuth DNS:directory.odc.test,DNS:directory
     if [ ! -e companions ]; then
         mkdir "$work/companions" "$work/companions/s3" "$work/companions/cabinet"
         openssl rand -hex 10 | tr -d '\n' > "$work/companions/s3/access_key"

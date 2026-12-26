@@ -386,7 +386,8 @@ One process that does everything is the default and stays supported; everything 
 - **The stack** (`deploy/stack/compose.yaml`, held by `StackSamplesTests`): the web process takes requests only on its
   address in the proxy's network and on the loopback, the worker's health only on the loopback, so a container taken
   over in another network cannot send requests past the proxy and its limits. The processing service admits `odc-web` and
-  `odc-worker`. A secret is a file mounted where it is read, never a variable. `stack-egress.sh` writes the firewall rules
+  `odc-worker`. The web process is given the address of `auth` in the back channel's network (`extra_hosts`): the two share
+  several networks, and Docker answers a name with an address of any of them (found live: the renewals were refused). A secret is a file mounted where it is read, never a variable. `stack-egress.sh` writes the firewall rules
   of the containers' ways out.
 
 ### Databases (master + organizations)

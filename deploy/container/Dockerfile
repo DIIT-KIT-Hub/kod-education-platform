@@ -57,8 +57,8 @@ RUN set -eu; \
     test "$(dpkg --print-architecture)" = amd64; \
     . /etc/os-release; \
     echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" > /etc/apt/sources.list.d/pgdg.list; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends openssl postgresql-client-19; \
+    apt-get -o Acquire::Retries=5 update; \
+    apt-get -o Acquire::Retries=5 install -y --no-install-recommends openssl postgresql-client-19; \
     rm -rf /var/lib/apt/lists/*; \
     /usr/lib/postgresql/19/bin/pg_dump --version
 

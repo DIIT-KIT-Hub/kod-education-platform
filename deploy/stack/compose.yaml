@@ -326,6 +326,11 @@ services:
       - *odc-backups
       - *db-socket
       - logs-web:/var/log/odc
+    # This process shares four networks with the authentication server, and Docker's resolver answers the name with an
+    # address of any of them, while the back channel listens in one: the name is given that address here (found live: the
+    # renewals were refused at the address behind the proxy).
+    extra_hosts:
+      - "auth:${ODC_AUTH_NETWORK:-172.30.96}.30"
     networks:
       edge:
         ipv4_address: ${ODC_EDGE_NETWORK:-172.30.97}.20

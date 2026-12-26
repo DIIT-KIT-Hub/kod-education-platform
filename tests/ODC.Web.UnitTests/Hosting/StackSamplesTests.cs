@@ -236,6 +236,9 @@ public sealed partial class StackSamplesTests
             ["      Authentication__Server__AllowedClients__0: odc-web"],
             services["auth"].Where(static line => line.Contains("AllowedClients", StringComparison.Ordinal)));
         Assert.Contains("      Authentication__Server__Url: https://auth:8444", services["web"]);
+
+        // Both stand in several networks together, and the name alone may lead to another one than the listener's.
+        Assert.Contains("      - \"auth:${ODC_AUTH_NETWORK:-172.30.96}.30\"", services["web"]);
         Assert.Contains("      auth: { condition: service_healthy }", services["web"]);
 
         // The filter of host names holds on that port too, and the web process calls it "auth".

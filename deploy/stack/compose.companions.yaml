@@ -8,9 +8,8 @@
 # from the first start, so take a new stack, or copy them first ("storage copy", docs/DEPLOYMENT.md).
 #
 # versitygw (Apache-2.0) is the store: one small program over a folder. MinIO is AGPL and publishes no images any more.
-# The S3 store ran beside the cabinet (docs/STACK.md); the identity provider and the directory never did: "# verify:"
-# everywhere in them. Both are asked by the authentication server alone, so it stands in their networks and the web process
-# does not.
+# All three ran beside the cabinet (docs/STACK.md). The identity provider and the directory are asked by the authentication
+# server alone, so it stands in their networks and the web process does not.
 name: odc-stack
 
 x-companion: &companion
@@ -115,8 +114,9 @@ services:
     configs: [*trusted-authority]
     networks: [companion-s3]
 
-  # https://keycloak:8443, for the browser too: "127.0.0.1 keycloak" in the hosts file of this machine, and ca/ca.crt trusted
-  # by the browser of the test alone.
+  # https://keycloak.odc.test:8443, for the browser too (the cabinet takes a provider only by a name with a dot):
+  # "127.0.0.1 keycloak.odc.test" in the hosts file of this machine, and ca/ca.crt trusted by the browser of the test alone.
+  # The issuer of a realm is https://keycloak.odc.test:8443/realms/<realm>.
   #
   # The cabinet asks identity providers only at public addresses (PublicAddresses) and refuses this container at a private
   # one. That guard is not to be weakened for a test. Either use a provider with a public address, or give this network, on
@@ -139,7 +139,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       # A file inside the container: gone with it.
       KC_DB: dev-file
-      KC_HOSTNAME: https://keycloak:8443
+      KC_HOSTNAME: https://keycloak.odc.test:8443
       KC_HTTPS_CERTIFICATE_FILE: /etc/odc/tls.crt
       KC_HTTPS_CERTIFICATE_KEY_FILE: /etc/odc/tls.key
     secrets:
@@ -151,15 +151,18 @@ services:
         target: /etc/odc/tls.crt
     ports:
       - "127.0.0.1:8443:8443"
-    networks: [companion-oidc]
+    networks:
+      companion-oidc:
+        aliases: [keycloak.odc.test]
     mem_limit: 1g
     cpus: 2
     pids_limit: 512
 
-  # ldaps://directory.odc.test:6360 (the cabinet takes only a name with a dot). The passwords of its administrators are made at
-  # the first start and stand in its log: docker compose logs directory. The authentication server signs people in with their password of the directory (LDAP;
-  # docs/DEPLOYMENT.md, «Вхід із паролем каталогу»): add the provider on /admin/sign-in-providers.
-  # verify: that sign-in against this server.
+  # ldaps://directory.odc.test (the cabinet takes only a name with a dot, and LDAPS only on the port 636). The passwords of
+  # its accounts are made at the first start and stand in its log: docker compose logs directory. The authentication
+  # server signs people in with their password of the directory (LDAP; docs/DEPLOYMENT.md, «Вхід із паролем каталогу»): add
+  # the provider on /admin/sign-in-providers with the account cn=readonly,dc=example,dc=org and the base
+  # ou=users,dc=example,dc=org.
   directory:
     <<: *companion
     profiles: [companion-directory]
@@ -168,8 +171,15 @@ services:
       OPENLDAP_BOOTSTRAP_SUFFIX: dc=example,dc=org
       OPENLDAP_BOOTSTRAP_ORGANIZATION: Example
       OPENLDAP_BOOTSTRAP_TLS: "true"
+      # The branches of people and groups, and an account that only reads: the one the cabinet looks people up as.
+      OPENLDAP_BOOTSTRAP_DATA_TREE: "true"
+      OPENLDAP_BOOTSTRAP_DATA_READONLY: "true"
+      # The image listens on 6360; the cabinet connects to 636 alone.
+      OPENLDAP_URLS: "ldaps://:636 ldapi:///"
+    # The image runs as an ordinary account, which opens the port 636 only so.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
     secrets:
-      # verify: the account the image reads its key by.
       - source: directory_key
         target: /container/services/openldap/assets/certs/tls.key
     configs:
