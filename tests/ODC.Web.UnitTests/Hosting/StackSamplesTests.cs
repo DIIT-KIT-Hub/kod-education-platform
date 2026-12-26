@@ -317,6 +317,14 @@ public sealed partial class StackSamplesTests
         Assert.Contains("        ipv4_address: ${ODC_EDGE_NETWORK:-172.30.97}.30", services["auth"]);
         Assert.Contains("      ReverseProxy__KnownProxies__0: ${ODC_EDGE_NETWORK:-172.30.97}.10", services["auth"]);
 
+        // The proxy is given those two addresses and no name: a name Docker's DNS server did not know yet was answered
+        // by the resolver of the machine, and requests went to an address of the internet (the same test). The script
+        // itself is read in ContainerSamplesTests, with the trial's.
+        Assert.Contains("      ODC_WEB_ADDRESS: ${ODC_EDGE_NETWORK:-172.30.97}.20", services["proxy"]);
+        Assert.Contains("      ODC_AUTH_ADDRESS: ${ODC_EDGE_NETWORK:-172.30.97}.30", services["proxy"]);
+        Assert.Contains("          ip_range: ${ODC_EDGE_NETWORK:-172.30.97}.128/25", Lines(Main));
+        Assert.DoesNotContain(services["proxy"], static line => line.TrimStart().StartsWith("extra_hosts:", StringComparison.Ordinal));
+
         // The worker answers nothing but its own health check.
         Assert.Contains("      ASPNETCORE_HTTP_PORTS: \"\"", services["worker"]);
         Assert.Contains("      ASPNETCORE_URLS: http://127.0.0.1:8081", services["worker"]);

@@ -750,6 +750,11 @@ services:
       web: { condition: service_healthy }
     environment:
       ODC_HOST: ${ODC_HOST:?name the site in .env}
+      # The proxy names both processes by their addresses in "edge", never by a name: Docker's DNS server passes a name it
+      # does not know yet to the resolver of the machine, and right after a restart of Docker the proxy sent requests to
+      # the address of the internet that resolver answered (found live).
+      ODC_WEB_ADDRESS: ${ODC_EDGE_NETWORK:-172.30.97}.20
+      ODC_AUTH_ADDRESS: ${ODC_EDGE_NETWORK:-172.30.97}.30
     # The master process opens the port and starts the workers as the account nginx.
     cap_add: [CHOWN, NET_BIND_SERVICE, SETGID, SETUID]
     ports:
@@ -789,8 +794,8 @@ networks:
       com.docker.network.bridge.enable_ip_masquerade: "false"
     ipam:
       config:
-        # The cabinet trusts the forwarded address of the proxy alone, so the proxy has a fixed address and the others get
-        # theirs from the upper half.
+        # The cabinet trusts the forwarded address of the proxy alone, and the proxy names the web process and the
+        # authentication server by their addresses: the three are fixed, below the upper half Docker hands out.
         - subnet: ${ODC_EDGE_NETWORK:-172.30.97}.0/24
           gateway: ${ODC_EDGE_NETWORK:-172.30.97}.1
           ip_range: ${ODC_EDGE_NETWORK:-172.30.97}.128/25

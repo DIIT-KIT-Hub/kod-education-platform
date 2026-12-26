@@ -117,7 +117,10 @@ services:
         target: /run/postgresql
         read_only: true
         volume: { nocopy: true }
-    networks: [front]
+    networks:
+      front:
+        # Fixed: the proxy names the cabinet by this address, never by a name (ODC_CABINET_ADDRESS below).
+        ipv4_address: ${ODC_NETWORK:-172.30.87}.20
     pids_limit: 1024
     ulimits: { core: 0, nofile: 65536 }
     stop_grace_period: 60s
@@ -134,6 +137,9 @@ services:
       odc: { condition: service_healthy }
     environment:
       ODC_HOST: ${ODC_HOST:-cabinet.example.org}
+      # Never the name "odc": Docker's DNS server passes a name it does not know yet to the resolver of the machine, and
+      # right after a restart of Docker the proxy would send requests to whatever address that resolver answers.
+      ODC_CABINET_ADDRESS: ${ODC_NETWORK:-172.30.87}.20
     # The master process opens the ports and starts the workers as the account nginx.
     cap_add: [CHOWN, NET_BIND_SERVICE, SETGID, SETUID]
     ports:
@@ -165,8 +171,8 @@ networks:
   front:
     ipam:
       config:
-        # The cabinet trusts the forwarded address of the proxy alone, so the proxy has a fixed address and the others get
-        # theirs from the upper half.
+        # The cabinet trusts the forwarded address of the proxy alone, and the proxy names the cabinet by its address: both
+        # are fixed, below the upper half Docker hands out.
         - subnet: ${ODC_NETWORK:-172.30.87}.0/24
           gateway: ${ODC_NETWORK:-172.30.87}.1
           ip_range: ${ODC_NETWORK:-172.30.87}.128/25

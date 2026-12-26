@@ -63,6 +63,9 @@ public sealed class ContainerSamplesTests
         Assert.Contains("    access_log /var/log/nginx/odc.access.log odc;", sample);
         Assert.Contains("    ssl_certificate /etc/ssl/odc/fullchain.pem;", sample);
         Assert.Contains("    ssl_certificate_key /etc/ssl/odc/privkey.pem;", sample);
+
+        // Both scripts leave the rest as it is, and neither proxy may ask a name server.
+        Assert.DoesNotContain(sample, static line => line.TrimStart().StartsWith("resolver ", StringComparison.Ordinal) || line.Contains(" resolve;", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -78,18 +81,52 @@ public sealed class ContainerSamplesTests
     }
 
     [Theory]
-    [InlineData("deploy/container/proxy-start.sh", "odc")]
-    [InlineData("deploy/stack/nginx/proxy-start.sh", "auth")]
-    public void Both_proxies_name_the_authentication_servers_upstream(string script, string service)
+    [InlineData("deploy/container/proxy-start.sh", "ODC_CABINET_ADDRESS")]
+    [InlineData("deploy/stack/nginx/proxy-start.sh", "ODC_AUTH_ADDRESS", "ODC_WEB_ADDRESS")]
+    public void Both_proxies_name_their_upstreams_by_an_address_and_ask_no_name_server(string script, params string[] addresses)
     {
-        // Two upstreams with a zone of the same name are no valid configuration, so each has a rule of its own.
-        var text = Read(script);
+        // Docker's DNS server passes a name it does not know yet to the resolver of the machine: right after a restart of
+        // Docker the stack's proxy sent requests, cookies and all, to an address of the internet (the test of the stack,
+        // 2026-12-26). So an upstream holds an address the script checked, in the order of the rules: the authentication
+        // server's own first, since the general one takes every line that is left.
+        const string Replaced = "s/^    server 127\\.0\\.0\\.1:5000;\\$/";
+        var code = Lines(Read(script)).Where(static line => !line.TrimStart().StartsWith('#')).ToList();
+        var written = code
+            .Where(static line => line.Contains(Replaced, StringComparison.Ordinal))
+            .Select(static line => line[(line.IndexOf(Replaced, StringComparison.Ordinal) + Replaced.Length)..]);
 
-        Assert.Contains("-e '/^upstream odc_auth {$/,/^}$/ s/", text, StringComparison.Ordinal);
-        Assert.Contains($"zone odc_auth_upstream 64k;\\n    resolver 127.0.0.11 valid=10s ipv6=off;\\n    server {service}:8080 resolve;/'", text, StringComparison.Ordinal);
-        Assert.True(
-            text.IndexOf("zone odc_auth_upstream", StringComparison.Ordinal) < text.IndexOf("zone odc_upstream", StringComparison.Ordinal),
-            "The general rule would take the line of odc_auth first.");
+        Assert.Equal(addresses.Select(static address => $"    server ${address}:8080;/\" \\"), written);
+
+        // Each is refused unless it is an IPv4 address: a name there would be asked of the name server by nginx itself.
+        Assert.Contains(code, static line => line.TrimStart().StartsWith("if ! ipv4 \"$", StringComparison.Ordinal));
+        Assert.All(addresses, address => Assert.Contains(code, line => line.Contains($"\"${{{address}:-}}\"", StringComparison.Ordinal)));
+        Assert.Contains("        '' | *[!0-9.]* | .* | *. | *..* | *.*.*.*.* | *[0-9][0-9][0-9][0-9]*) return 1 ;;", code);
+        if (addresses.Length > 1)
+        {
+            Assert.Contains($"    -e \"/^upstream odc_auth {{\\$/,/^}}\\$/ {Replaced}    server ${addresses[0]}:8080;/\" \\", code);
+        }
+
+        // No resolver, zone of resolved servers or name of a container; the one line that says "resolve" refuses a
+        // configuration that would ask a name server.
+        Assert.Equal(
+            ["if grep -q -e '^ *resolver ' -e ' resolve;' \"$target\" \\"],
+            code.Where(static line => line.Contains("resolve", StringComparison.Ordinal)));
+        Assert.All(
+            ["127.0.0.11", "zone ", "odc:8080", "web:8080", "auth:8080"],
+            name => Assert.DoesNotContain(code, line => line.Contains(name, StringComparison.Ordinal)));
+        Assert.Contains("    || grep -E '^ +server [^ ;]+;' \"$target\" | grep -q -v -E '^ +server ([0-9]{1,3}\\.){3}[0-9]{1,3}:[0-9]+;$'; then", code);
+    }
+
+    [Fact]
+    public void The_trials_cabinet_has_the_address_its_proxy_is_given()
+    {
+        var trial = Lines(Read("deploy/container/compose.yaml"));
+
+        // Below the half of the network Docker hands out, so no other container takes it.
+        Assert.Contains("        ipv4_address: ${ODC_NETWORK:-172.30.87}.20", trial);
+        Assert.Contains("      ODC_CABINET_ADDRESS: ${ODC_NETWORK:-172.30.87}.20", trial);
+        Assert.Contains("          ip_range: ${ODC_NETWORK:-172.30.87}.128/25", trial);
+        Assert.DoesNotContain("    networks: [front]", trial);
     }
 
     [Fact]
