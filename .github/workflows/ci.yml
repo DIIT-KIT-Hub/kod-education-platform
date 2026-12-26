@@ -95,6 +95,10 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client-19
           "$ODC_TEST_PG_TOOLS/pg_dump" --version
+      # The recognition of scans is tested with the real programs (on the build server a test that misses them fails):
+      # Tesseract with the Ukrainian and English data, Poppler's tools for the pages of a PDF and the fonts its sample needs.
+      - name: Programs of the text recognition (the processing service's tests)
+        run: sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ukr tesseract-ocr-eng poppler-utils fonts-liberation
       # The service's own account is a superuser (it is the image's bootstrap account); the tests and the application run
       # as one that is not. A check fails the job when the account has more than CREATEDB and CREATEROLE.
       - name: Application account without SUPERUSER (CREATEDB, CREATEROLE)
@@ -162,8 +166,9 @@ jobs:
         run: dotnet test tests/ODC.IntegrationTests -c Release --no-build --results-directory TestResults/integration --report-trx --coverage --coverage-settings "$GITHUB_WORKSPACE/.github/coverage/coverage.settings.xml" --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/tests/ODC.IntegrationTests/bin/Release/net11.0/iit
-      # The real service on a free port with certificates made in memory; libvips comes with its package and a script stands
-      # for LibreOffice, so the runner needs no tool. No coverage: the gates below measure the cabinet alone.
+      # The real service on a free port with certificates made in memory; libvips comes with its package, a script stands
+      # for LibreOffice and the recognition runs the programs installed above. No coverage: the gates below measure the
+      # cabinet alone.
       - name: Tests of the processing service (TRX)
         if: ${{ !cancelled() && steps.build_processing.outcome == 'success' }}
         run: dotnet test services/processing/tests/ODC.Processing.Tests -c Release --no-build --results-directory TestResults/processing --report-trx
@@ -332,7 +337,7 @@ jobs:
             nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce nginx -t
       # The exposure systemd counts, times ten (0 is best; 40 is the end of "OK"): a directive that is taken away shows.
       - name: systemd judges the service's isolation
-        run: systemd-analyze security --offline=true --threshold=40 --no-pager deploy/odc.service
+        run: systemd-analyze security --offline=true --threshold=40 --no-pager deploy/odc.service deploy/odc-worker.service
       - run: shellcheck deploy/odc-command
 
   # MigrationListTests cannot tell a deliberate squash from a local ODC_UPDATE_MIGRATION_LIST=rewrite (review R5-N02) and

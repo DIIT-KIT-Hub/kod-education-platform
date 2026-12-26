@@ -5,6 +5,9 @@
 # systemd decrypts every secret of /etc/odc/credentials (a file per setting, as in odc.service) for the command alone, so
 # neither the account nor the shell of the administrator ever holds them, and what the command writes belongs to the
 # service. The command's exit code is this script's.
+#
+# With a worker (odc-worker.service) nothing changes: a command needs no role, takes the numbers of the processes from
+# appsettings.Production.json like both services, and never the worker's own secrets (/etc/odc/credentials-worker).
 set -eu
 
 if [ "$#" -eq 0 ]; then

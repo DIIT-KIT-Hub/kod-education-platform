@@ -24,8 +24,9 @@ x-cabinet-s3: &cabinet-s3
   Storage__S3__ServiceUrl: https://s3:7070
   Storage__S3__Bucket: odc-files
   Storage__S3__ForcePathStyle: "true"
-  # The authority of the stack beside those of the system, whose folder of certificates stays. # verify: .NET reads both.
-  SSL_CERT_FILE: /etc/odc/ca.crt
+  # The authority of the stack in a folder of its own beside the system's: .NET reads every file of both. (Tried live with
+  # the S3 store. SSL_CERT_FILE would stand in place of the system's own file.)
+  SSL_CERT_DIR: /etc/odc/trust:/etc/ssl/certs
 
 services:
   setup:
@@ -81,11 +82,15 @@ services:
     configs: &cabinet-authority
       - source: stack_ca
         target: /etc/odc/ca.crt
+      - &trusted-authority
+        source: stack_ca
+        target: /etc/odc/trust/stack-ca.crt
 
   web:
     depends_on: *s3-first
     environment: *cabinet-s3
     secrets: *cabinet-s3-keys
+    configs: [*trusted-authority]
     networks:
       companion-s3:
       companion-oidc:
@@ -95,6 +100,7 @@ services:
     depends_on: *s3-first
     environment: *cabinet-s3
     secrets: *cabinet-s3-keys
+    configs: [*trusted-authority]
     networks: [companion-s3]
 
   # https://keycloak:8443, for the browser too: "127.0.0.1 keycloak" in the hosts file of this machine, and ca/ca.crt trusted

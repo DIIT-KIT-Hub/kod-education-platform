@@ -63,9 +63,10 @@ x-odc-services: &odc-services
   Broker__VirtualHost: odc
   Broker__UseTls: "true"
   Broker__CertificateAuthorityPath: /etc/odc/ca.crt
-  # The client library of Valkey trusts this authority for its connections. (Found in StackExchange.Redis 2.7.27 itself;
-  # with it the web process and the worker connect to Valkey over TLS.)
-  SERedis_IssuerCertPath: /etc/odc/ca.crt
+  # The cabinet accepts only a certificate of Valkey this authority issued, whatever the system's store holds. (The
+  # library's own SERedis_IssuerCertPath refused Valkey as soon as the same authority was also in the system's store:
+  # found live.)
+  Realtime__Redis__CertificateAuthorityPath: /etc/odc/ca.crt
   Email__Host: ${ODC_SMTP_HOST:-}
   Email__Port: ${ODC_SMTP_PORT:-587}
   Email__FromAddress: ${ODC_MAIL_FROM:-}
@@ -280,6 +281,13 @@ services:
       Email__UserName: ${ODC_SMTP_USER:-}
       # With the token in state/secrets/worker/Notifications__Telegram__BotToken: both or neither.
       Notifications__Telegram__BotName: ${ODC_TELEGRAM_BOT:-}
+      # The texts of scans for the search are recognized in the processing service, asked by the work that indexes the
+      # files. Off unless ODC_RECOGNITION says true: a page takes seconds of a processor there.
+      Processing__Url: https://processing:8443
+      Processing__ClientCertificatePath: /etc/odc/processing-client.crt
+      Processing__ClientCertificateKeyPath: /etc/odc/processing-client.key
+      Processing__CertificateAuthorityPath: /etc/odc/ca.crt
+      Documents__Search__Recognition__Enabled: ${ODC_RECOGNITION:-false}
     secrets:
       - ConnectionStrings__Database
       - ConnectionStrings__Administration
@@ -294,9 +302,13 @@ services:
         target: Email__Password
       - source: telegram_token
         target: Notifications__Telegram__BotToken
+      - source: worker_client_key
+        target: /etc/odc/processing-client.key
     configs:
       - source: stack_ca
         target: /etc/odc/ca.crt
+      - source: worker_client_certificate
+        target: /etc/odc/processing-client.crt
       - source: worker_health
         target: /etc/odc/worker-health.sh
     healthcheck:
@@ -311,12 +323,13 @@ services:
       - *odc-backups
       - *db-socket
       - logs-worker:/var/log/odc
-    networks: [bus, live, egress-worker]
+    networks: [bus, live, proc, egress-worker]
     mem_limit: 1280m
     cpus: 2
 
-  # Encodes images and turns .docx into PDF: what reads strangers' files stands apart, without a database, a key of the
-  # cabinet or a way out. Only a client with the certificate odc-web is answered.
+  # Encodes images, turns .docx into PDF and recognizes the text of scans: what reads strangers' files stands apart,
+  # without a database, a key of the cabinet or a way out. Only a client with the certificate odc-web or odc-worker is
+  # answered.
   processing:
     <<: *hardening
     image: ${ODC_PROCESSING_IMAGE:-odc-processing:stack}
@@ -332,10 +345,9 @@ services:
       Tls__CertificatePath: /etc/odc/tls.crt
       Tls__KeyPath: /etc/odc/tls.key
       Tls__ClientAuthorityPath: /etc/odc/ca.crt
-      # The service allows odc-worker too unless both places of the list are taken. The worker calls nothing here: to let it,
-      # name it here and give it the network "proc".
+      # The web process sends images and .docx files, the worker the scans whose text it indexes.
       Tls__AllowedClients__0: odc-web
-      Tls__AllowedClients__1: odc-web
+      Tls__AllowedClients__1: odc-worker
       Logs__FilePath: /var/log/odc/processing-.log
     secrets:
       - source: processing_key
@@ -735,6 +747,7 @@ secrets:
   web_backplane: { file: "${ODC_STATE:-./state}/secrets/web/Realtime__Redis__ConnectionString" }
   jwt_signing_key: { file: "${ODC_STATE:-./state}/secrets/web/jwt-signing-key.pem" }
   web_client_key: { file: "${ODC_STATE:-./state}/tls/web.key" }
+  worker_client_key: { file: "${ODC_STATE:-./state}/tls/worker.key" }
   worker_broker_password: { file: "${ODC_STATE:-./state}/secrets/worker/Broker__Password" }
   worker_backplane: { file: "${ODC_STATE:-./state}/secrets/worker/Realtime__Redis__ConnectionString" }
   smtp_password: { file: "${ODC_STATE:-./state}/secrets/worker/Email__Password" }
@@ -758,6 +771,7 @@ secrets:
 configs:
   stack_ca: { file: "${ODC_STATE:-./state}/ca/ca.crt" }
   web_client_certificate: { file: "${ODC_STATE:-./state}/tls/web.crt" }
+  worker_client_certificate: { file: "${ODC_STATE:-./state}/tls/worker.crt" }
   processing_certificate: { file: "${ODC_STATE:-./state}/tls/processing.crt" }
   rabbitmq_certificate: { file: "${ODC_STATE:-./state}/tls/rabbitmq.crt" }
   valkey_certificate: { file: "${ODC_STATE:-./state}/tls/valkey.crt" }

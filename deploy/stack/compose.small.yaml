@@ -39,6 +39,7 @@ services:
     tmpfs: !override ["/tmp:mode=1777,size=128m"]
     mem_limit: 640m
 
+  # With ODC_RECOGNITION=true give it 1g: a page being recognized may take most of this limit by itself.
   processing:
     environment:
       DOTNET_gcServer: "0"

@@ -14,6 +14,12 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
+    # babel-plugin-react-compiler 1.0.0 reads the syntax tree of Babel 7: under Babel 8 it gives up, without a word, on
+    # every component whose props hold a default value (src/ODC.Client/CLAUDE.md, "Stack"). Lifted with a compiler that
+    # supports Babel 8.
+    ignore:
+      - dependency-name: "@babel/core"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

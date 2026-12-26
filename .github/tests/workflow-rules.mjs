@@ -77,7 +77,7 @@ export const gates = [
     { job: "ci.yml/samples", line: "dotnet \"$TESTS/ODC.Modules.Documents.UnitTests.dll\" --results-directory TestResults/samples --report-trx --filter-class ODC.Modules.Documents.UnitTests.Signing.SignatureSampleTests ODC.Modules.Documents.UnitTests.Signing.DstuSampleTests", condition: trusted },
     { job: "ci.yml/samples", line: "pnpm vitest run src/shared/signing/pdfRealSamples.test.ts", condition: "${{ !cancelled() && env.ODC_TRUSTED_RUN == 'true' && env.ODC_SIGNING_SAMPLES != '' }}" },
     { job: "ci.yml/deployment", line: /^docker run --rm --network none .* nginx -t$/ },
-    { job: "ci.yml/deployment", line: "systemd-analyze security --offline=true --threshold=40 --no-pager deploy/odc.service" },
+    { job: "ci.yml/deployment", line: "systemd-analyze security --offline=true --threshold=40 --no-pager deploy/odc.service deploy/odc-worker.service" },
     { job: "ci.yml/deployment", line: "shellcheck deploy/odc-command" },
     { job: "ci.yml/migrations", line: /^node --test (?:\.github\/[\w/.-]+\.test\.mjs ?)+$/ },
     { job: "ci.yml/migrations", line: "node .github/migrations/migration-list-gate.mjs \"$base\" HEAD" },
