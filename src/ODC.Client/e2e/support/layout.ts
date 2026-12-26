@@ -289,17 +289,31 @@ export async function inspectLayout(page: Page, options: LayoutOptions = {}): Pr
                     continue;
                 }
 
+                // What a part of the control cuts (a label ended with an ellipsis) is not on the screen.
+                let clip: DOMRect | null = null;
+                for (let part: Element | null = parent; part && part !== element.parentElement; part = part.parentElement) {
+                    const style = getComputedStyle(part);
+                    if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+                        clip = part.getBoundingClientRect();
+                        break;
+                    }
+                }
+
                 range.selectNodeContents(node);
                 for (const rect of range.getClientRects()) {
-                    if (rect.width > 0 && rect.height > 0) {
+                    const left = clip ? Math.max(rect.left, clip.left) : rect.left;
+                    const right = clip ? Math.min(rect.right, clip.right) : rect.right;
+                    const top = clip ? Math.max(rect.top, clip.top) : rect.top;
+                    const bottom = clip ? Math.min(rect.bottom, clip.bottom) : rect.bottom;
+                    if (right > left && bottom > top) {
                         box = box
                             ? {
-                                  left: Math.min(box.left, rect.left),
-                                  right: Math.max(box.right, rect.right),
-                                  top: Math.min(box.top, rect.top),
-                                  bottom: Math.max(box.bottom, rect.bottom),
+                                  left: Math.min(box.left, left),
+                                  right: Math.max(box.right, right),
+                                  top: Math.min(box.top, top),
+                                  bottom: Math.max(box.bottom, bottom),
                               }
-                            : { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+                            : { left, right, top, bottom };
                     }
                 }
             }
@@ -486,6 +500,20 @@ export async function inspectLayout(page: Page, options: LayoutOptions = {}): Pr
                         !isShown(extra) ||
                         (extra.tagName !== "BUTTON" && extra.closest("button")) ||
                         (extra.tagName === "BUTTON" && !isIconButton)
+                    ) {
+                        continue;
+                    }
+
+                    // An icon of the neighbouring field (the search beside a select in a toolbar) is not this field's.
+                    let branch: Element = extra;
+                    while (branch.parentElement && branch.parentElement !== wrapper) {
+                        branch = branch.parentElement;
+                    }
+
+                    if (
+                        branch !== extra &&
+                        !branch.contains(control) &&
+                        branch.querySelector("input, textarea, select, [role='combobox']")
                     ) {
                         continue;
                     }
@@ -792,7 +820,10 @@ export async function inspectOpened(page: Page, trigger: number, depth: number):
                     });
                 }
 
-                const modal = panel.matches("dialog, [aria-modal='true']") || (box.width > width * 0.8 && box.height > height * 0.6);
+                // A window of its own or a drawer along a whole side of the window stands where it stands, not by its opener.
+                const drawer = box.top <= 1 && box.bottom >= height - 1;
+                const modal =
+                    drawer || panel.matches("dialog, [aria-modal='true']") || (box.width > width * 0.8 && box.height > height * 0.6);
                 if (!modal && opener) {
                     // The field a trigger belongs to (the calendar opens under its whole field, not under the button).
                     const anchors = [opener.getBoundingClientRect(), opener.parentElement?.getBoundingClientRect()].filter(
@@ -806,7 +837,8 @@ export async function inspectOpened(page: Page, trigger: number, depth: number):
                             ),
                         ),
                     );
-                    if (gap > 32) {
+                    // Distances grow with the root font size (16 px up to 1280 px, 20 px at 2560 px).
+                    if (gap > 2 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize)) {
                         findings.push({
                             kind: "popover-detached",
                             severity: "error",

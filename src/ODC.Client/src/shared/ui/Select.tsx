@@ -88,15 +88,24 @@ export function Select({ options, value, onChange, onBlur, ref, placeholder, com
             list.style.minWidth = `${rect.width}px`;
             list.style.setProperty("--_room", `${Math.max(below, above)}px`);
             const placeBelow = list.offsetHeight <= below || below >= above;
-            list.style.setProperty("--_room", `${placeBelow ? below : above}px`);
-            const top = placeBelow ? rect.bottom + gap : rect.top - gap - list.offsetHeight;
-            list.style.top = `${Math.max(margin, Math.min(top, height - list.offsetHeight - margin))}px`;
+            list.style.setProperty("--_room", `${Math.max(placeBelow ? below : above, 0)}px`);
+            // Held by the edge that touches the button: a list that grows afterwards (options that arrive later)
+            // grows away from the button and never over it.
+            list.style.top = placeBelow ? `${rect.bottom + gap}px` : "auto";
+            list.style.bottom = placeBelow ? "auto" : `${height - rect.top + gap}px`;
             list.style.left = `${Math.max(margin, Math.min(rect.left, width - list.offsetWidth - margin))}px`;
             list.dataset.placement = placeBelow ? "bottom" : "top";
         };
 
         place();
         revealActive(list);
+
+        // The page may be laid out again under an open list without a scroll (a message that appears above the field,
+        // options that arrive): the list keeps its place by the button.
+        const sizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(place);
+        sizes?.observe(list);
+        sizes?.observe(anchor);
+        sizes?.observe(document.body);
 
         // A pointer outside, a scroll of the page or a resize closes the panel (scrolling inside the list does not).
         const outside = (event: PointerEvent) => {
@@ -114,6 +123,7 @@ export function Select({ options, value, onChange, onBlur, ref, placeholder, com
         document.addEventListener("scroll", scroll, true);
         window.addEventListener("resize", resize);
         return () => {
+            sizes?.disconnect();
             document.removeEventListener("pointerdown", outside, true);
             document.removeEventListener("scroll", scroll, true);
             window.removeEventListener("resize", resize);

@@ -185,26 +185,34 @@ export interface FilterRangeProps {
 }
 
 /**
- * A range of dates among the filters: one name, two fields side by side with a dash between them; they stand one under
- * the other where the two do not fit.
+ * A range of dates among the filters: one name, two fields side by side with a dash between them. Where the two do not
+ * fit (a phone, a narrow column of the panel) they stand one under the other, each after its word, «від» and «до»: a
+ * dash at the end of the first line would say nothing. The words are for the eye; the fields carry their own names.
  * @param props The props.
  * @returns The range.
  */
 export function FilterRange({ label, children }: FilterRangeProps) {
+    const { t } = useLingui();
+    const edges = [t({ message: "від", context: "range" }), t({ message: "до", context: "range" })];
     return (
         <fieldset className={styles.range}>
             <legend className={styles.rangeLabel}>{label}</legend>
-            <div className={styles.rangeFields}>
-                {Children.toArray(children).map((field, index) => (
-                    <Fragment key={index}>
-                        {index > 0 && (
-                            <span className={styles.rangeDash} aria-hidden="true">
-                                –
+            <div className={styles.rangeRoom}>
+                <div className={styles.rangeFields}>
+                    {Children.toArray(children).map((field, index) => (
+                        <Fragment key={index}>
+                            {index > 0 && (
+                                <span className={styles.rangeDash} aria-hidden="true">
+                                    –
+                                </span>
+                            )}
+                            <span className={styles.rangeEdge} aria-hidden="true">
+                                {edges[index]}
                             </span>
-                        )}
-                        {field}
-                    </Fragment>
-                ))}
+                            {field}
+                        </Fragment>
+                    ))}
+                </div>
             </div>
         </fieldset>
     );

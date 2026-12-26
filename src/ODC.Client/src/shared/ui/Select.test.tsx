@@ -322,7 +322,9 @@ describe("Select pointer", () => {
 
             const list = screen.getByRole("listbox");
             expect(list.dataset.placement).toBe("top");
-            expect(list.style.top).toBe("344px");
+            // Held by its lower edge, 6 px above the button: a list that grows later grows upwards, not over the button.
+            expect(list.style.top).toBe("auto");
+            expect(list.style.bottom).toBe("56px");
             expect(list.style.minWidth).toBe("100px");
         } finally {
             if (offsetHeight) {

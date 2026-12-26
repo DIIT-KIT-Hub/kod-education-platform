@@ -84,6 +84,10 @@ describe("FilterBar", () => {
         expect(toggle).toHaveAttribute("aria-expanded", "true");
         expect(within(screen.getByRole("group", { name: "Дати" })).getByRole("group", { name: "Створено" })).toBeInTheDocument();
         expect(screen.getByRole("textbox", { name: "Створено від" })).toBeInTheDocument();
+        // The words a narrow range shows before its two dates are for the eye: the fields carry their own names.
+        const range = screen.getByRole("group", { name: "Створено" });
+        expect(within(range).getByText("від")).toHaveAttribute("aria-hidden", "true");
+        expect(within(range).getByText("до")).toHaveAttribute("aria-hidden", "true");
 
         await page.user.type(within(screen.getByRole("group", { name: "Люди й підрозділи" })).getByLabelText("Підрозділ"), "Кадри");
         expect(within(bar).getByRole("button", { name: "Фільтри (1)" })).toBeInTheDocument();

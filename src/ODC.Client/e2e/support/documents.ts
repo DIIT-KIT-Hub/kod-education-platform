@@ -63,9 +63,10 @@ export async function choose(page: Page, label: string | RegExp, option: string 
 export async function fullNameOf(page: Page, email: string): Promise<string> {
     const response = await page.request.get(`/api/v1/documents/signers?term=${encodeURIComponent(email)}`);
     expect(response.status()).toBe(200);
-    const found = (await response.json()) as { email: string; fullName: string }[];
-    const person = found.find((item) => item.email.toLowerCase() === email);
-    expect(person, `${email} among the signers`).toBeTruthy();
+    const found = (await response.json()) as { email?: string | null; fullName: string }[];
+    // A person of another organization is found only by the whole address and comes without it.
+    const person = found.find((item) => item.email?.toLowerCase() === email) ?? (found.length === 1 ? found[0] : undefined);
+    expect(person, `${email} among the signers: ${JSON.stringify(found)}`).toBeTruthy();
     return person?.fullName ?? "";
 }
 

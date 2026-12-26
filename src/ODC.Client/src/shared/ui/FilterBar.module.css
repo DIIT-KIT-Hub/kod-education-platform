@@ -99,21 +99,46 @@
     font-weight: 700;
 }
 
-/* Two dates and the dash between them; one under the other where they do not fit side by side. */
+/* The room of a range decides how its two dates stand. */
+.rangeRoom {
+    container-type: inline-size;
+}
+
+/* Two dates and the dash between them. */
 .rangeFields {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--ds-space-2);
 }
 
+/* The fields keep their own least width (the date picker's 10.5rem): two of them, the dash and the gaps need 22.5rem. */
 .rangeFields > * {
-    flex: 1 1 9.25rem;
+    flex: 1 1 0;
 }
 
 .rangeFields > .rangeDash {
     flex: 0 0 auto;
     color: var(--ds-color-text-muted);
+}
+
+.rangeFields > .rangeEdge {
+    display: none;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+}
+
+/* Too narrow for two dates in a line: one under the other, each after its word. */
+@container (max-width: 22.5rem) {
+    .rangeFields {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+    .rangeFields > .rangeDash {
+        display: none;
+    }
+    .rangeFields > .rangeEdge {
+        display: block;
+    }
 }
 
 /* The filters that are on: how many rows they left, a chip each, and the way back to the whole list last. */

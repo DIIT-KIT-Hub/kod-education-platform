@@ -458,7 +458,7 @@
      * is laid out at every width on the way, so its right side never leaves its place.
      */
     .shell {
-        --_sidebar-width: 19rem; /* «Звернення громадян» stays whole, also as the current entry, whose letters are bolder. */
+        --_sidebar-width: 19.5rem; /* «Звернення громадян» stays whole at every root font size, also as the current entry, whose letters are bolder. */
         --_rail-width: 5.25rem;
         --_sidebar-current: var(--_sidebar-width);
         --_sidebar-move: 300ms cubic-bezier(0.32, 0.72, 0, 1);

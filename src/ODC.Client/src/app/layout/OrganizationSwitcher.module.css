@@ -42,10 +42,12 @@
     font-weight: 650;
 }
 
-/* How the user works here and the registry, on the right. */
+/* How the user works here and the registry, on the right. They may take two lines: a platform administrator's badge
+   and the link to the registry are together wider than a phone. */
 .actions {
     display: flex;
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;

@@ -3032,6 +3032,11 @@ msgstr "Parent"
 msgid "Виявлено"
 msgstr "Found"
 
+#: src/shared/ui/FilterBar.tsx
+msgctxt "range"
+msgid "від"
+msgstr "from"
+
 #: src/features/appeals/components/DuplicateNotice.tsx
 msgid "від {day}, статус: {state}"
 msgstr "dated {day}, status: {state}"
@@ -4876,6 +4881,11 @@ msgstr "For this document type the author signs assignments. The assignees will 
 #: src/features/integrations/components/ScimDialog.tsx
 msgid "Днів: {days}"
 msgstr "Days: {days}"
+
+#: src/shared/ui/FilterBar.tsx
+msgctxt "range"
+msgid "до"
+msgstr "to"
 
 #: src/features/documents/components/StageDeadline.tsx
 msgid "до {day}"

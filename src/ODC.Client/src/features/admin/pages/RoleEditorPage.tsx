@@ -223,7 +223,7 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
                                             {...register("code")}
                                             className={styles.mono}
                                             maxLength={64}
-                                            placeholder="project-manager"
+                                            placeholder="team-lead"
                                         />
                                     )}
                                 </Field>

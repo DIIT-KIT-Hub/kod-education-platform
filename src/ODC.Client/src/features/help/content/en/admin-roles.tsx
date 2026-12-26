@@ -17,7 +17,7 @@ export function Content() {
                     Open <Ui>Administration</Ui> → <Ui>Roles and permissions</Ui> and click <Ui>New role</Ui>.
                 </li>
                 <li>
-                    Enter a <Ui>Code</Ui> in lowercase Latin letters, such as <Code>project-manager</Code>.
+                    Enter a <Ui>Code</Ui> in lowercase Latin letters, such as <Code>team-lead</Code>.
                 </li>
                 <li>
                     Enter a <Ui>Name</Ui> and, if you need one, a <Ui>Description</Ui>.

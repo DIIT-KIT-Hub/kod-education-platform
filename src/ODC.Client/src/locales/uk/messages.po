@@ -3032,6 +3032,11 @@ msgstr "Вищий рівень"
 msgid "Виявлено"
 msgstr "Виявлено"
 
+#: src/shared/ui/FilterBar.tsx
+msgctxt "range"
+msgid "від"
+msgstr "від"
+
 #: src/features/appeals/components/DuplicateNotice.tsx
 msgid "від {day}, статус: {state}"
 msgstr "від {day}, статус: {state}"
@@ -4876,6 +4881,11 @@ msgstr "Для цього виду документів доручення пі�
 #: src/features/integrations/components/ScimDialog.tsx
 msgid "Днів: {days}"
 msgstr "Днів: {days}"
+
+#: src/shared/ui/FilterBar.tsx
+msgctxt "range"
+msgid "до"
+msgstr "до"
 
 #: src/features/documents/components/StageDeadline.tsx
 msgid "до {day}"

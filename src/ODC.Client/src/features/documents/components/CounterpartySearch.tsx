@@ -12,13 +12,8 @@ import styles from "./CounterpartySearch.module.css";
  * Props of {@link CounterpartySearch}.
  */
 export interface CounterpartySearchProps {
-    /** The label. */
+    /** The label: it names the search, whose field shows a short prompt of what to type. */
     readonly label: string;
-    /**
-     * What to type, then also the accessible name of the search: it begins with the label. Without it the label names the
-     * search and the field shows a short prompt.
-     */
-    readonly searchText?: string;
     /** A hint under the field. */
     readonly hint?: string;
     /** The counterparties chosen already: they are not offered again. */
@@ -32,7 +27,7 @@ export interface CounterpartySearchProps {
  * @param props The props.
  * @returns The search with what it found.
  */
-export function CounterpartySearch({ label, searchText, hint, chosenIds = [], onPick }: CounterpartySearchProps) {
+export function CounterpartySearch({ label, hint, chosenIds = [], onPick }: CounterpartySearchProps) {
     const { t } = useLingui();
     const [term, setTerm] = useState("");
     const found = useQuery(counterpartyOptionsQuery(term));
@@ -42,15 +37,7 @@ export function CounterpartySearch({ label, searchText, hint, chosenIds = [], on
     return (
         <>
             <Field label={label} hint={hint}>
-                {(ids) => (
-                    <SearchInput
-                        {...ids}
-                        labelled={searchText === undefined}
-                        value={term}
-                        placeholder={searchText ?? t`Назва або ЄДРПОУ`}
-                        onSearch={setTerm}
-                    />
-                )}
+                {(ids) => <SearchInput {...ids} labelled value={term} placeholder={t`Назва або ЄДРПОУ`} onSearch={setTerm} />}
             </Field>
             {searched && offered.length === 0 && (
                 <p className={styles.nothing} role="status">
