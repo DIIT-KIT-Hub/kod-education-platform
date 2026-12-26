@@ -128,6 +128,35 @@ export function hasPermission(user: CurrentUser, permission: string): boolean {
 }
 
 /**
+ * The work somebody may have in the organization without a permission that tells of it (the codes of the server's
+ * `IPersonalDuties`).
+ */
+export const Duties = {
+    /** Citizens' appeals the person carries out, their own or an absent colleague's. */
+    appeals: "appeals",
+} as const;
+
+/**
+ * Whether the person has a kind of work in the organization, whatever their permissions.
+ * @param context The start context, or the part of it that names the duties.
+ * @param duty The code of the duty ({@link Duties}).
+ * @returns True when they have it.
+ */
+export function hasDuty(context: Pick<AuthContextResponseDto, "duties">, duty: string): boolean {
+    return context.duties.includes(duty);
+}
+
+/**
+ * Reads the start context again because the person's work may have changed, so that the menu follows without a reload of
+ * the page. It answers nobody's press: when it fails, the menu stays as it is until the next load.
+ * @param queryClient The query client.
+ * @returns Settles once the context is fresh, or could not be read.
+ */
+export async function refreshDuties(queryClient: QueryClient): Promise<void> {
+    await reloadAuthContext(queryClient).catch(() => undefined);
+}
+
+/**
  * Permission codes used by the interface (the server catalog is ODC.SharedKernel.Access.Permissions).
  */
 export const Permissions = {

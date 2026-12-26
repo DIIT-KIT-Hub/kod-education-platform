@@ -4,7 +4,7 @@ import { makePage, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi } from "@/test/server";
 import { chooseOption } from "@/test/signing";
-import { makeAppealOptions, makeAppealRow } from "@/features/appeals/testing/helpers";
+import { makeAppealOptions, makeAppealRow, makeExecutor } from "@/features/appeals/testing/helpers";
 import { AppealsPage } from "./AppealsPage";
 
 /**
@@ -99,6 +99,65 @@ describe("AppealsPage", () => {
         await waitFor(() => expect(options).toHaveLength(1));
         expect(screen.queryByRole("link", { name: "Зареєструвати звернення" })).not.toBeInTheDocument();
         expect(screen.queryByRole("link", { name: "Звіт" })).not.toBeInTheDocument();
+        // All they are shown is theirs already.
+        expect(screen.queryByRole("button", { name: "Лише мої" })).not.toBeInTheDocument();
+    });
+
+    it("narrows the register to the reader's own appeals", async () => {
+        mockApi("get", "/api/v1/appeals/options", makeAppealOptions({ canManage: false }));
+        const calls = mockApi("post", "/api/v1/appeals/searches", makePage([makeAppealRow()]));
+        const { user } = renderRegister("/appeals?view=All&page=2");
+        const mine = await screen.findByRole("button", { name: "Лише мої" });
+        expect(mine).toHaveAttribute("aria-pressed", "false");
+        expect(calls[0]?.body).not.toHaveProperty("isMine");
+
+        await user.click(mine);
+        await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ view: "All", isMine: true, page: 1 }));
+        expect(screen.getByRole("button", { name: "Лише мої" })).toHaveAttribute("aria-pressed", "true");
+
+        await user.click(screen.getByRole("button", { name: "Скинути все" }));
+        await waitFor(() => expect(screen.getByRole("button", { name: "Лише мої" })).toHaveAttribute("aria-pressed", "false"));
+    });
+
+    it("lets a manager look at the appeals of one executor", async () => {
+        mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
+        const people = mockApi("get", "/api/v1/appeals/people", [makeExecutor()]);
+        const calls = mockApi("post", "/api/v1/appeals/searches", makePage([makeAppealRow()]));
+        const { user } = renderRegister("/appeals?view=All");
+        await screen.findByRole("link", { name: "Зареєструвати звернення" });
+
+        await user.click(screen.getByRole("button", { name: "Фільтри" }));
+        await user.type(screen.getByRole("searchbox", { name: "Виконавець" }), "Мел");
+        await user.click(await screen.findByRole("button", { name: /Мельник Олег Іванович/ }));
+
+        expect(people).not.toHaveLength(0);
+        await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ view: "All", executorId: "user-7", page: 1 }));
+
+        await user.click(screen.getByRole("button", { name: "Прибрати фільтр: Виконавець: Мельник Олег Іванович" }));
+        await waitFor(() => expect(screen.getByRole("button", { name: "Фільтри" })).toBeInTheDocument());
+    });
+
+    it("names the executor of the address by their appeal in the list", async () => {
+        mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
+        const executor = { id: "user-7", fullName: "Мельник Олег Іванович", photoId: null };
+        const calls = mockApi("post", "/api/v1/appeals/searches", makePage([makeAppealRow({ executor })]));
+        renderRegister("/appeals?view=All&executor=user-7");
+
+        expect(await screen.findByRole("button", { name: "Прибрати фільтр: Виконавець: Мельник Олег Іванович" })).toBeInTheDocument();
+        expect(calls[0]?.body).toMatchObject({ executorId: "user-7" });
+    });
+
+    it("offers the search of executors only to a manager", async () => {
+        mockApi("get", "/api/v1/appeals/options", makeAppealOptions({ canManage: false }));
+        mockApi("post", "/api/v1/appeals/searches", makePage([makeAppealRow()]));
+        const { user } = renderRegister();
+        // The report comes with the same answer as the rights of the reader.
+        await screen.findByRole("link", { name: "Звіт" });
+
+        await user.click(screen.getByRole("button", { name: "Фільтри" }));
+
+        expect(await screen.findByRole("combobox", { name: "Відповідальний підрозділ" })).toBeInTheDocument();
+        expect(screen.queryByRole("searchbox", { name: "Виконавець" })).not.toBeInTheDocument();
     });
 
     it("takes the filters off when nothing is found", async () => {

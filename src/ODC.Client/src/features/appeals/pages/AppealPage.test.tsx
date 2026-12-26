@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { Schemas } from "@/test/factories";
+import { authContextQuery } from "@/shared/session/session";
+import { makeAuthContext, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
@@ -15,6 +16,8 @@ import { AppealPage } from "./AppealPage";
 function renderAppeal(appeal: Schemas["AppealDto"]) {
     const calls = mockApi("get", "/api/v1/appeals/{id}", appeal);
     mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
+    // Every saved change reads the person's duties again.
+    mockApi("get", "/api/v1/auth/context", { ...makeAuthContext(), duties: ["appeals"] });
     return { calls, ...renderPage(<AppealPage />, { path: "/appeals/:id", url: "/appeals/appeal-1" }) };
 }
 
@@ -44,7 +47,7 @@ describe("AppealPage", () => {
 
     it("assigns a unit and takes the appeal under control", async () => {
         const assigned = mockApi("put", "/api/v1/appeals/{id}/assignment");
-        const { user, calls } = renderAppeal(makeAppeal());
+        const { user, calls, queryClient } = renderAppeal(makeAppeal());
         await user.click(await screen.findByRole("button", { name: "Призначити виконавця" }));
         const dialog = within(await screen.findByRole("dialog"));
 
@@ -56,6 +59,8 @@ describe("AppealPage", () => {
         );
         await waitFor(() => expect(calls.length).toBeGreaterThan(1));
         expect(await screen.findByText("Призначення збережено")).toBeInTheDocument();
+        // The appeal may have been the person's own: the menu follows without a reload.
+        await waitFor(() => expect(queryClient.getQueryData(authContextQuery.queryKey)?.duties).toEqual(["appeals"]));
     });
 
     it("closes an appeal without a document only with the way it was answered", async () => {

@@ -269,6 +269,17 @@ describe("NotificationSync", () => {
         expect(queryClient.getQueryState(["dashboard"])?.isInvalidated).toBe(true);
     });
 
+    it("refreshes the appeals and the person's duties for a notification of an appeal", async () => {
+        const { queryClient } = renderPage(<NotificationSync />, { path: "/" });
+        queryClient.setQueryData(["appeals", "list"], "stale");
+        mockApi("get", "/api/v1/auth/context", { ...makeAuthContext(), duties: ["appeals"] });
+
+        emitLive("NotificationReceived", makeNotification({ kind: "AppealAssigned", link: "/appeals/a-1" }), 1);
+
+        expect(queryClient.getQueryState(["appeals", "list"])?.isInvalidated).toBe(true);
+        await waitFor(() => expect(queryClient.getQueryData(authContextQuery.queryKey)?.duties).toEqual(["appeals"]));
+    });
+
     it("stays quiet for chat messages and for the page the user is already on", () => {
         renderPage(<NotificationSync />, { path: "/documents/:id", url: "/documents/doc-1" });
 

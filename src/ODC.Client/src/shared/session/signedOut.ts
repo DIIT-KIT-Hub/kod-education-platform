@@ -19,7 +19,7 @@ export function forgetLocally(queryClient: QueryClient): void {
     disconnectLive().catch(() => undefined);
     forgetSignedOut(queryClient);
     queryClient.setQueryData(authContextQuery.queryKey, (context) =>
-        context ? { ...context, user: null, organization: null, organizations: [] } : context,
+        context ? { ...context, user: null, organization: null, organizations: [], duties: [] } : context,
     );
     showColors({ light: null, dark: null });
     restoreTheme();

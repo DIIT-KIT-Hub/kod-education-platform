@@ -24,7 +24,10 @@ export function Content() {
                 <li>
                     Press <Ui>Check the files</Ui>. The cabinet stores nothing at this step.
                 </li>
-                <li>Look through the results and correct the titles, dates and tags.</li>
+                <li>
+                    Look through the results and correct the titles, dates, counterparties and tags. If the type of a document has fields of
+                    its own, fill in the required ones: you can't import without them.
+                </li>
                 <li>
                     Press <Ui>Import</Ui>.
                 </li>
@@ -83,8 +86,8 @@ export function Content() {
                 </li>
             </ul>
             <p>
-                Such a document cannot be changed, signed in the cabinet, sent along a route or deleted. Tags are set only during the
-                import.
+                Such a document cannot be changed, signed in the cabinet, sent along a route or deleted. Counterparties, fields and
+                tags are set only during the import.
             </p>
 
             <h2>Check the signatures again</h2>

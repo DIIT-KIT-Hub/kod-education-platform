@@ -11,6 +11,10 @@ export function Content() {
                 <Ui>Citizens' appeals</Ui> is where letters from people to the organization are registered. Don't confuse them with requests
                 to the cabinet's support: those live in <Ui>Support</Ui>.
             </p>
+            <p>
+                An assignee sees this section in the menu while they have an appeal that isn't closed. No separate permission is needed. If
+                you see other people's appeals too, press <Ui>Only mine</Ui> to keep just yours in the list.
+            </p>
 
             <h2>Register an appeal</h2>
             <Steps>

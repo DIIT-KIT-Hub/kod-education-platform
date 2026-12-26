@@ -12,8 +12,10 @@ import { Disclosure } from "@/shared/ui/Disclosure";
 import { Field } from "@/shared/ui/Field";
 import { Select } from "@/shared/ui/Select";
 import { TextInput } from "@/shared/ui/TextInput";
-import { isSignatureName, type ImportItem } from "@/features/documents/lib/importFiles";
+import { importFieldsOf, isSignatureName, keepFieldValues, type ImportItem } from "@/features/documents/lib/importFiles";
 import { maxAnnexTitle } from "@/features/documents/api/annexesApi";
+import { CounterpartiesField } from "./CounterpartiesField";
+import { DocumentTypeFields } from "./DocumentTypeFields";
 import { ImportedSignatures } from "./ImportedSignatures";
 import { TagsField } from "./TagsField";
 import styles from "./ImportItemCard.module.css";
@@ -28,6 +30,10 @@ export interface ImportItemCardProps {
     readonly originals: readonly { readonly key: string; readonly name: string }[];
     /** The types a document may have. */
     readonly types: readonly DocumentTypeOptionDto[];
+    /** The type of the documents that name none of their own, or an empty string. */
+    readonly commonTypeId: string;
+    /** Whether the person may look for counterparties in the directory. */
+    readonly findsCounterparties: boolean;
     /** What the server said of the file, once it was checked. */
     readonly line: ImportedFileDto | undefined;
     /** Whether something is under way or the import is over. */
@@ -48,8 +54,20 @@ const pairedValue = "paired";
  * @param props The props.
  * @returns The row.
  */
-export function ImportItemCard({ item, originals, types, line, locked, onChange, onPair, onRemove }: ImportItemCardProps) {
+export function ImportItemCard({
+    item,
+    originals,
+    types,
+    commonTypeId,
+    findsCounterparties,
+    line,
+    locked,
+    onChange,
+    onPair,
+    onRemove,
+}: ImportItemCardProps) {
     const { t } = useLingui();
+    const fields = importFieldsOf(item.typeId, commonTypeId, types);
     const refused = Boolean(line?.errorCode);
     const imported = line?.documentId;
     const name = item.signed.name;
@@ -113,7 +131,12 @@ export function ImportItemCard({ item, originals, types, line, locked, onChange,
                                     {...ids}
                                     disabled={locked}
                                     value={item.typeId}
-                                    onChange={(typeId) => onChange({ typeId })}
+                                    onChange={(typeId) =>
+                                        onChange({
+                                            typeId,
+                                            fields: keepFieldValues(fields, importFieldsOf(typeId, commonTypeId, types), item.fields),
+                                        })
+                                    }
                                     options={[
                                         { value: "", label: t`Як для всіх` },
                                         ...types.filter((type) => type.isActive).map((type) => ({ value: type.id, label: type.name })),
@@ -126,6 +149,20 @@ export function ImportItemCard({ item, originals, types, line, locked, onChange,
                                 <DatePicker {...ids} value={item.documentDate} onChange={(documentDate) => onChange({ documentDate })} />
                             )}
                         </Field>
+                        <DocumentTypeFields
+                            checked
+                            fields={fields}
+                            values={item.fields}
+                            onChange={(values) => onChange({ fields: values })}
+                            wideClass={styles.whole}
+                        />
+                        {findsCounterparties && (
+                            <CounterpartiesField
+                                className={styles.whole}
+                                counterparties={item.counterparties}
+                                onChange={(counterparties) => onChange({ counterparties })}
+                            />
+                        )}
                         <TagsField
                             className={styles.whole}
                             label={t`Теги`}

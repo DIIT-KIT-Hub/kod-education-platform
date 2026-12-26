@@ -1,4 +1,6 @@
+import type { CounterpartyRefDto, DocumentFieldDefinitionDto, DocumentTypeOptionDto } from "@/shared/api/schema";
 import { titleOfFile } from "@/features/documents/lib/annexes";
+import type { FieldValues } from "@/features/documents/lib/documentFields";
 
 /** The most files of one import, the originals included (the server's ImportDocumentsCommand.MaxFiles). */
 export const maxImportFiles = 20;
@@ -22,8 +24,47 @@ export interface ImportItem {
     readonly typeId: string;
     /** The day the document itself bears (`yyyy-MM-dd`), or an empty string. */
     readonly documentDate: string;
+    /** The values of the type's own fields. */
+    readonly fields: FieldValues;
     /** The tags. */
     readonly tags: readonly string[];
+    /** The counterparties. */
+    readonly counterparties: readonly CounterpartyRefDto[];
+}
+
+/** The built-in type "Other", which the server gives a document without a type (its BuiltInDocumentTypes.Other). */
+export const otherTypeId = "d0c70000-0000-7000-8000-000000000063";
+
+/**
+ * The own fields a document of an import has: those of its type, else of the type of the whole import, else of "Other".
+ * @param typeId The type of the document, or an empty string.
+ * @param commonTypeId The type of the whole import, or an empty string.
+ * @param types The types of the organization.
+ * @returns The fields, in their order.
+ */
+export function importFieldsOf(
+    typeId: string,
+    commonTypeId: string,
+    types: readonly DocumentTypeOptionDto[],
+): readonly DocumentFieldDefinitionDto[] {
+    const id = typeId || commonTypeId || otherTypeId;
+    return types.find((type) => type.id === id)?.fields ?? [];
+}
+
+/**
+ * The values that stay when a document gets another type: those of the fields both types have, of one key and one kind.
+ * @param before The fields of the former type.
+ * @param after The fields of the new one.
+ * @param values The values.
+ * @returns The values left.
+ */
+export function keepFieldValues(
+    before: readonly DocumentFieldDefinitionDto[],
+    after: readonly DocumentFieldDefinitionDto[],
+    values: FieldValues,
+): FieldValues {
+    const kept = after.filter((field) => before.some((former) => former.key === field.key && former.kind === field.kind));
+    return Object.fromEntries(Object.entries(values).filter(([key]) => kept.some((field) => field.key === key)));
 }
 
 /** The extensions of files that hold a signature. */
@@ -90,7 +131,17 @@ function titleOf(signed: File, original: File | null): string {
  * @returns The document.
  */
 function itemOf(signed: File, original: File | null): ImportItem {
-    return { key: crypto.randomUUID(), signed, original, title: titleOf(signed, original), typeId: "", documentDate: "", tags: [] };
+    return {
+        key: crypto.randomUUID(),
+        signed,
+        original,
+        title: titleOf(signed, original),
+        typeId: "",
+        documentDate: "",
+        fields: {},
+        tags: [],
+        counterparties: [],
+    };
 }
 
 /**

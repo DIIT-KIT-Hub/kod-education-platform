@@ -52,7 +52,10 @@ export function Content() {
                 <li>After you revoke an invitation its code opens nothing, and the route still waits for this person.</li>
                 <li>If the invitation has expired, send it again.</li>
             </ul>
-            <p>A person without an account gets no reminders of the deadline of the stage.</p>
+            <p>
+                An e-mail reminds the person of the deadline of the stage, at most once a day. It has neither a code nor a link: the person
+                goes back to the invitation they already have.
+            </p>
 
             <Related topics={["documents-route", "documents-deadlines", "documents-saved-routes"]} />
         </>

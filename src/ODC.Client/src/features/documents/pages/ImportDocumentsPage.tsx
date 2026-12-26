@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ImportReportDto } from "@/shared/api/schema";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
+import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button, ButtonLink } from "@/shared/ui/Button";
@@ -19,7 +20,17 @@ import { authorUnitsQuery, refreshDocuments } from "@/features/documents/api/doc
 import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
 import { ImportItemCard } from "@/features/documents/components/ImportItemCard";
 import styles from "@/features/documents/components/ImportItemCard.module.css";
-import { addFiles, filesOf, maxImportBytes, maxImportFiles, pairByHand, type ImportItem } from "@/features/documents/lib/importFiles";
+import { fieldsAreRight } from "@/features/documents/lib/documentFields";
+import {
+    addFiles,
+    filesOf,
+    importFieldsOf,
+    keepFieldValues,
+    maxImportBytes,
+    maxImportFiles,
+    pairByHand,
+    type ImportItem,
+} from "@/features/documents/lib/importFiles";
 
 /**
  * Brings in documents signed outside the cabinet: the person adds the files, the server checks them without storing
@@ -29,6 +40,7 @@ import { addFiles, filesOf, maxImportBytes, maxImportFiles, pairByHand, type Imp
 export function ImportDocumentsPage() {
     const { t } = useLingui();
     const queryClient = useQueryClient();
+    const user = useCurrentUser();
     const units = useQuery(authorUnitsQuery).data ?? [];
     const types = useQuery(documentTypesQuery).data ?? [];
     const [items, setItems] = useState<readonly ImportItem[]>([]);
@@ -43,6 +55,18 @@ export function ImportDocumentsPage() {
     const locked = running !== null || done;
     const accepted = report?.accepted ?? 0;
     const refused = report?.refused ?? 0;
+    // The accepted files, and the names of those whose own fields the server would refuse: a check asks for none of them.
+    const fitting = items.filter((_, index) => report?.files[index] !== undefined && !report.files[index].errorCode);
+    const incomplete = done
+        ? ""
+        : fitting
+              .filter((item) => !fieldsAreRight(importFieldsOf(item.typeId, typeId, types), item.fields))
+              .map((item) => item.signed.name)
+              .join(", ");
+    // The server lets whoever holds one of these search the directory; the import itself needs none of them.
+    const findsCounterparties = [Permissions.documentsCreate, Permissions.documentsRegister, Permissions.counterpartiesManage].some(
+        (permission) => hasPermission(user, permission),
+    );
 
     // The files and what was typed about them live only on this page until they are imported.
     useUnsavedChanges(() => items.length > 0 && !done);
@@ -61,6 +85,17 @@ export function ImportDocumentsPage() {
     function replace(next: readonly ImportItem[]): void {
         setItems(next);
         setReport(null);
+    }
+
+    /**
+     * Chooses the type of the documents that name none of their own: those keep only the values the new type has a field for.
+     * @param next The type, or an empty string.
+     */
+    function changeType(next: string): void {
+        const before = importFieldsOf("", typeId, types);
+        const after = importFieldsOf("", next, types);
+        setType(next);
+        setItems(items.map((item) => (item.typeId ? item : { ...item, fields: keepFieldValues(before, after, item.fields) })));
     }
 
     /**
@@ -84,7 +119,7 @@ export function ImportDocumentsPage() {
     async function check(): Promise<void> {
         setRunning("check");
         try {
-            setReport(await documentImportApi.check(items, { unitId, typeId }));
+            setReport(await documentImportApi.check(items, { unitId, typeId, types }));
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося перевірити файли. Спробуйте ще раз.`), { tone: "error" });
         }
@@ -96,10 +131,9 @@ export function ImportDocumentsPage() {
      * Creates the documents of the accepted files. The refused ones are not sent again.
      */
     async function create(): Promise<void> {
-        const fitting = items.filter((_, index) => report?.files[index] !== undefined && !report.files[index].errorCode);
         setRunning("create");
         try {
-            const result = await documentImportApi.create(fitting, { unitId, typeId });
+            const result = await documentImportApi.create(fitting, { unitId, typeId, types });
             setItems(fitting);
             setReport(result);
             await refreshDocuments(queryClient);
@@ -154,7 +188,7 @@ export function ImportDocumentsPage() {
                                         {...ids}
                                         disabled={locked}
                                         value={typeId}
-                                        onChange={setType}
+                                        onChange={changeType}
                                         options={[
                                             { value: "", label: t`Не вказано` },
                                             ...types.filter((type) => type.isActive).map((type) => ({ value: type.id, label: type.name })),
@@ -191,6 +225,8 @@ export function ImportDocumentsPage() {
                                         .filter((other) => other.key !== item.key && other.original === null)
                                         .map((other) => ({ key: other.key, name: other.signed.name }))}
                                     types={types}
+                                    commonTypeId={typeId}
+                                    findsCounterparties={findsCounterparties}
                                     line={report?.files[index]}
                                     locked={locked}
                                     onChange={(changes) =>
@@ -204,6 +240,8 @@ export function ImportDocumentsPage() {
                     </ul>
                 )}
 
+                {incomplete && <Alert>{t`Перед імпортом виправте поля, позначені помилкою. Файли: ${incomplete}`}</Alert>}
+
                 <div className={styles.bar}>
                     {!report && (
                         <Button
@@ -216,7 +254,12 @@ export function ImportDocumentsPage() {
                         </Button>
                     )}
                     {report && !done && accepted > 0 && (
-                        <Button icon={FileInput} busy={running === "create"} disabled={locked} onClick={() => void create()}>
+                        <Button
+                            icon={FileInput}
+                            busy={running === "create"}
+                            disabled={locked || incomplete !== ""}
+                            onClick={() => void create()}
+                        >
                             {t`Імпортувати (${accepted})`}
                         </Button>
                     )}

@@ -3,8 +3,9 @@ import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
-import type { ImportReportDto } from "@/shared/api/schema";
-import { filesOf, type ImportItem } from "@/features/documents/lib/importFiles";
+import type { DocumentFieldInputDto, DocumentTypeOptionDto, ImportReportDto } from "@/shared/api/schema";
+import { fieldProblem, fieldsToSend } from "@/features/documents/lib/documentFields";
+import { filesOf, importFieldsOf, type ImportItem } from "@/features/documents/lib/importFiles";
 
 /**
  * How a document signed elsewhere came into the cabinet, with the verdicts on its signatures. The key begins like every
@@ -36,6 +37,21 @@ export interface ImportTarget {
     readonly unitId: string;
     /** The type of the documents that name none of their own; an empty string for "Other". */
     readonly typeId: string;
+    /** The types of the organization: they tell which own fields each document has. */
+    readonly types: readonly DocumentTypeOptionDto[];
+}
+
+/**
+ * The values of a document's own fields. A check leaves out what is not right yet, since the server would refuse all the
+ * files over it; what is imported is sent whole.
+ * @param item The document.
+ * @param target What the import registers its documents with.
+ * @param commit Whether the documents are created.
+ * @returns The values to send.
+ */
+function fieldsOf(item: ImportItem, target: ImportTarget, commit: boolean): DocumentFieldInputDto[] {
+    const fields = importFieldsOf(item.typeId, target.typeId, target.types);
+    return fieldsToSend(commit ? fields : fields.filter((field) => fieldProblem(field, item.fields) === null), item.fields);
 }
 
 /**
@@ -59,8 +75,9 @@ function send(items: readonly ImportItem[], target: ImportTarget, commit: boolea
                     title: item.title.trim() || undefined,
                     typeId: item.typeId || undefined,
                     documentDate: item.documentDate || undefined,
+                    fields: fieldsOf(item, target, commit),
                     tags: [...item.tags],
-                    counterpartyIds: [],
+                    counterpartyIds: item.counterparties.map((counterparty) => counterparty.id),
                 })),
                 files,
             },

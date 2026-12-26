@@ -7,7 +7,7 @@ import { toggleSidebar, useSidebarCollapsed } from "@/shared/lib/preferences";
 import { ChatSync, useUnreadChats } from "@/features/chats/components/ChatSync";
 import { NotificationPanel, NotificationTrigger } from "@/features/notifications/components/NotificationPanel";
 import { NotificationSync } from "@/features/notifications/components/NotificationSync";
-import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
+import { hasPermission, Permissions, useAuthContext, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { BrandMark, ProductName } from "@/shared/ui/Brand";
 import { Button } from "@/shared/ui/Button";
@@ -52,7 +52,8 @@ function tipBeside(row: HTMLElement, text: string): RailTip {
 export function AppShell() {
     const { t } = useLingui();
     const user = useCurrentUser();
-    const navigation = navigationFor(user);
+    const { duties } = useAuthContext();
+    const navigation = navigationFor(user, duties);
     const canChat = hasPermission(user, Permissions.chatsUse);
     const counts = { "/chats": useUnreadChats(canChat) };
     const collapsed = useSidebarCollapsed();

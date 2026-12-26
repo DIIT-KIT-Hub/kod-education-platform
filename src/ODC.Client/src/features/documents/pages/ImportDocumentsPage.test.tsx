@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Schemas } from "@/test/factories";
+import { authContextQuery, Permissions } from "@/shared/session/session";
+import { makeAuthContext, makeUser, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem, type RecordedRequest } from "@/test/server";
-import { optionsOf } from "@/test/signing";
-import { makeTypeOptions } from "@/features/documents/testing/helpers";
+import { chooseOption, optionsOf } from "@/test/signing";
+import { makeField, makeTypeOption, makeTypeOptions, typeIds } from "@/features/documents/testing/helpers";
 import { ImportDocumentsPage } from "./ImportDocumentsPage";
 
 /**
@@ -89,6 +90,17 @@ function formOf(call: RecordedRequest | undefined): FormData {
     return call?.body as FormData;
 }
 
+/**
+ * Answers types with own fields: a contract with a required subject and a sum, an act with the subject alone.
+ */
+function mockTypes(): void {
+    const subject = makeField({ key: "subject", label: "Предмет", isRequired: true });
+    mockApi("get", "/api/v1/document-types", [
+        makeTypeOption(typeIds.contract, "Договір", { fields: [subject, makeField({ key: "sum", label: "Сума", kind: "Number" })] }),
+        makeTypeOption(typeIds.act, "Акт", { fields: [subject] }),
+    ]);
+}
+
 beforeEach(() => {
     mockApi("get", "/api/v1/documents/author-units", [{ id: "unit-1", name: "Канцелярія", code: "A", isOrganization: true, depth: 0 }]);
     mockApi("get", "/api/v1/document-types", makeTypeOptions());
@@ -153,6 +165,91 @@ describe("ImportDocumentsPage", () => {
         expect([form.get("commit"), form.get("items[0].title")]).toEqual(["true", "Договір"]);
         expect(form.getAll("files").map((sent) => (sent as File).name)).toEqual(["contract.pdf"]);
         expect(screen.queryByRole("button", { name: /Імпортувати \(/ })).not.toBeInTheDocument();
+    });
+
+    it("sends the counterparties and the values of the type's own fields", async () => {
+        mockTypes();
+        mockApi("get", "/api/v1/counterparties/options", [
+            { id: "cp-1", kind: "LegalEntity", name: "ТОВ «Приклад»", shortName: null, code: "12345678" },
+        ]);
+        const calls = mockApi("post", "/api/v1/document-imports", { isCommitted: false, accepted: 1, refused: 0, files: [makeLine()] });
+        const { user } = await renderWith("contract.pdf");
+        await user.click(screen.getByRole("button", { name: "Перевірити файли" }));
+        await screen.findByText("Можна імпортувати: 1");
+
+        await chooseOption(user, "Вид документа", "Договір");
+        await user.type(screen.getByLabelText(/^Предмет/), "Оренда");
+        await user.type(screen.getByRole("searchbox", { name: "Контрагенти" }), "При");
+        await user.click(await screen.findByRole("button", { name: /ТОВ «Приклад»/ }));
+        expect(await screen.findByRole("button", { name: "Прибрати контрагента: ТОВ «Приклад»" })).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Імпортувати (1)" }));
+
+        await waitFor(() => expect(calls).toHaveLength(2));
+        const form = formOf(calls[1]);
+        expect([
+            form.get("commit"),
+            form.get("items[0].typeId"),
+            form.get("items[0].fields[0].key"),
+            form.get("items[0].fields[0].value"),
+        ]).toEqual(["true", typeIds.contract, "subject", "Оренда"]);
+        expect(form.getAll("items[0].counterpartyIds")).toEqual(["cp-1"]);
+    });
+
+    it("keeps the import back while a required field is empty, but not another check", async () => {
+        mockTypes();
+        const calls = mockApi("post", "/api/v1/document-imports", { isCommitted: false, accepted: 1, refused: 0, files: [makeLine()] });
+        const { user } = await renderWith("contract.pdf");
+        await chooseOption(user, "Вид для всіх документів", "Договір");
+        await user.click(screen.getByRole("button", { name: "Перевірити файли" }));
+
+        const reason = "Перед імпортом виправте поля, позначені помилкою. Файли: contract.pdf";
+        expect(await screen.findByText(reason)).toBeInTheDocument();
+        expect(screen.getByText("Заповніть це поле.")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Імпортувати (1)" })).toBeDisabled();
+
+        // A half-typed number would have the server refuse every file: the check leaves it out.
+        await user.type(screen.getByLabelText(/^Сума/), "12-");
+        await user.click(screen.getByRole("button", { name: "Перевірити ще раз" }));
+        await waitFor(() => expect(calls).toHaveLength(2));
+        expect(formOf(calls[1]).get("items[0].fields[0].key")).toBeNull();
+
+        await user.clear(screen.getByLabelText(/^Сума/));
+        await user.type(screen.getByLabelText(/^Предмет/), "Оренда");
+        await waitFor(() => expect(screen.getByRole("button", { name: "Імпортувати (1)" })).toBeEnabled());
+        expect(screen.queryByText(reason)).not.toBeInTheDocument();
+    });
+
+    it("forgets the values of the former type, but not of a field both types have", async () => {
+        mockTypes();
+        mockApi("post", "/api/v1/document-imports", { isCommitted: false, accepted: 1, refused: 0, files: [makeLine()] });
+        const { user } = await renderWith("contract.pdf");
+        await chooseOption(user, "Вид для всіх документів", "Договір");
+        await user.click(screen.getByRole("button", { name: "Перевірити файли" }));
+        await user.type(await screen.findByLabelText(/^Предмет/), "Оренда");
+        await user.type(screen.getByLabelText(/^Сума/), "100");
+
+        await chooseOption(user, "Вид для всіх документів", "Акт");
+        expect(screen.getByLabelText(/^Предмет/)).toHaveValue("Оренда");
+        expect(screen.queryByLabelText(/^Сума/)).not.toBeInTheDocument();
+
+        await chooseOption(user, "Вид документа", "Договір");
+        expect(screen.getByLabelText(/^Предмет/)).toHaveValue("Оренда");
+        expect(screen.getByLabelText(/^Сума/)).toHaveValue("");
+    });
+
+    it("offers no counterparties to somebody who may not look for them", async () => {
+        mockApi("post", "/api/v1/document-imports", { isCommitted: false, accepted: 1, refused: 0, files: [makeLine()] });
+        const { user, queryClient } = await renderWith("contract.pdf");
+        act(() => {
+            queryClient.setQueryData(
+                authContextQuery.queryKey,
+                makeAuthContext(makeUser({ permissions: [Permissions.documentsView, Permissions.documentsImport] })),
+            );
+        });
+        await user.click(screen.getByRole("button", { name: "Перевірити файли" }));
+
+        expect(await screen.findByLabelText("Назва")).toBeInTheDocument();
+        expect(screen.queryByRole("searchbox", { name: "Контрагенти" })).not.toBeInTheDocument();
     });
 
     it("offers no import when every file is refused", async () => {

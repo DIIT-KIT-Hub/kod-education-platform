@@ -2,14 +2,15 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { ChartNoAxesColumn, Eye, Mailbox, Plus } from "lucide-react";
-import type { AppealListItemDto, AppealListView } from "@/shared/api/schema";
+import { ChartNoAxesColumn, Eye, Mailbox, Plus, UserCheck } from "lucide-react";
+import { useState } from "react";
+import type { AppealListItemDto, AppealListView, UserLookupItemDto } from "@/shared/api/schema";
 import { appealKindNames, appealStateNames } from "@/shared/i18n/display";
 import { formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
-import { ButtonLink } from "@/shared/ui/Button";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { DatePicker } from "@/shared/ui/DatePicker";
 import { DeadlineBadge } from "@/shared/ui/DeadlineBadge";
@@ -25,6 +26,7 @@ import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { appealListQuery, appealOptionsQuery, type AppealFilters } from "@/features/appeals/api/appealsApi";
 import { AppealStateBadge } from "@/features/appeals/components/AppealStateBadge";
 import { ApplicantLabel } from "@/features/appeals/components/ApplicantLabel";
+import { ExecutorFilter } from "@/features/appeals/components/ExecutorFilter";
 import { appealKinds, appealStates } from "@/features/appeals/lib/appeals";
 
 /** The tabs of the register in their order and what an empty one says. */
@@ -68,6 +70,7 @@ export function AppealsPage() {
     const { t } = useLingui();
     const [params, setParams] = useViewParams();
     const options = useQuery(appealOptionsQuery);
+    const [chosen, setChosen] = useState<UserLookupItemDto | null>(null);
     const view = oneOf(params.get("view"), Object.keys(views) as AppealListView[]) ?? "InWork";
     const filters: AppealFilters = {
         view,
@@ -75,6 +78,8 @@ export function AppealsPage() {
         state: oneOf(params.get("state"), appealStates),
         topicId: params.get("topic") ?? undefined,
         unitId: params.get("unit") ?? undefined,
+        executorId: params.get("executor") ?? undefined,
+        isMine: params.get("mine") === "true" || undefined,
         registeredFrom: dayOf(params.get("from")),
         registeredTo: dayOf(params.get("to")),
         search: params.get("search") ?? undefined,
@@ -84,6 +89,9 @@ export function AppealsPage() {
     const filtered = Object.entries(filters).some(([key, value]) => key !== "view" && value !== undefined);
     const topics = options.data?.topics ?? [];
     const units = options.data?.units ?? [];
+    // Whoever only carries appeals out is shown nobody else's, so there is nothing to choose "only mine" from.
+    const readsOthers = options.data?.canReport === true;
+    const findsPeople = options.data?.canManage === true;
 
     /**
      * Changes a filter and returns to the first page.
@@ -107,12 +115,17 @@ export function AppealsPage() {
      */
     function reset(): void {
         const next = new URLSearchParams(params);
-        ["search", "kind", "state", "topic", "unit", "from", "to", "page"].forEach((key) => next.delete(key));
+        ["search", "kind", "state", "mine", "topic", "unit", "executor", "from", "to", "page"].forEach((key) => next.delete(key));
         setParams(next, { replace: true });
     }
 
     const topicName = topics.find((topic) => topic.id === filters.topicId)?.name ?? "…";
     const unitName = units.find((unit) => unit.id === filters.unitId)?.name ?? "…";
+    // The address keeps only who the executor is: the name comes from the choice, else from one of their appeals in the list.
+    const listed = result.data?.items.find((item) => item.executor?.id === filters.executorId)?.executor;
+    const named = chosen?.id === filters.executorId ? chosen : listed && { ...listed, email: "", position: null };
+    const executor = (filters.executorId !== undefined && named) || null;
+    const executorName = executor?.fullName ?? "…";
     const firstDay = formatDay(filters.registeredFrom);
     const lastDay = formatDay(filters.registeredTo);
     const applied = [
@@ -120,6 +133,7 @@ export function AppealsPage() {
         filters.registeredFrom !== undefined && { key: "from", label: t`Зареєстровано від: ${firstDay}` },
         filters.registeredTo !== undefined && { key: "to", label: t`Зареєстровано до: ${lastDay}` },
         filters.unitId !== undefined && { key: "unit", label: t`Відповідальний підрозділ: ${unitName}` },
+        filters.executorId !== undefined && { key: "executor", label: t`Виконавець: ${executorName}` },
     ]
         .filter((chip) => typeof chip === "object")
         .map((chip) => ({ ...chip, onRemove: () => filter(chip.key, "") }));
@@ -241,6 +255,17 @@ export function AppealsPage() {
                                 ...appealStates.map((state) => ({ value: state, label: t(appealStateNames[state]) })),
                             ]}
                         />
+                        {readsOthers && (
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                icon={UserCheck}
+                                pressed={filters.isMine === true}
+                                onClick={() => filter("mine", filters.isMine ? "" : "true")}
+                            >
+                                {t`Лише мої`}
+                            </Button>
+                        )}
                     </>
                 }
                 applied={applied}
@@ -281,21 +306,32 @@ export function AppealsPage() {
                         />
                     </FilterRange>
                 </FilterGroup>
-                {units.length > 1 && (
+                {(units.length > 1 || findsPeople) && (
                     <FilterGroup title={t`Люди й підрозділи`}>
-                        <Field label={t`Відповідальний підрозділ`}>
-                            {(ids) => (
-                                <Select
-                                    {...ids}
-                                    value={filters.unitId ?? ""}
-                                    onChange={(value) => filter("unit", value)}
-                                    options={[
-                                        { value: "", label: t`Усі підрозділи` },
-                                        ...units.map((unit) => ({ value: unit.id, label: unit.name, depth: unit.depth })),
-                                    ]}
-                                />
-                            )}
-                        </Field>
+                        {units.length > 1 && (
+                            <Field label={t`Відповідальний підрозділ`}>
+                                {(ids) => (
+                                    <Select
+                                        {...ids}
+                                        value={filters.unitId ?? ""}
+                                        onChange={(value) => filter("unit", value)}
+                                        options={[
+                                            { value: "", label: t`Усі підрозділи` },
+                                            ...units.map((unit) => ({ value: unit.id, label: unit.name, depth: unit.depth })),
+                                        ]}
+                                    />
+                                )}
+                            </Field>
+                        )}
+                        {findsPeople && (
+                            <ExecutorFilter
+                                person={executor}
+                                onPerson={(person) => {
+                                    setChosen(person);
+                                    filter("executor", person?.id ?? "");
+                                }}
+                            />
+                        )}
                     </FilterGroup>
                 )}
             </FilterBar>

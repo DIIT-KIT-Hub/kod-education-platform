@@ -89,6 +89,13 @@ describe("navigationFor", () => {
         expect(menuOf(permission)).toContain("/appeals");
     });
 
+    it("adds the citizens' appeals for whoever carries one out, without a permission", () => {
+        const reader = makeUser({ permissions: [Permissions.documentsView] });
+
+        expect(navigationFor(reader, ["appeals"]).items.map((item) => item.to)).toContain("/appeals");
+        expect(navigationFor(reader, ["something-else"]).items.map((item) => item.to)).not.toContain("/appeals");
+    });
+
     it("drops a section with no items for the user", () => {
         const groups = navigationFor(makeUser({ permissions: [] })).groups.map((group) => group.id);
 
@@ -153,6 +160,18 @@ describe("AppShell", () => {
         expect(within(menu).getByRole("link", { name: /Новини/ })).toBeInTheDocument();
         expect(within(menu).queryByRole("link", { name: /Документи/ })).not.toBeInTheDocument();
         expect(within(menu).queryByRole("link", { name: /Адміністрування/ })).not.toBeInTheDocument();
+    });
+
+    it("shows the citizens' appeals as soon as the person gets one to carry out", async () => {
+        const { queryClient } = renderShell("/appeals", [Permissions.documentsView]);
+        const menu = await screen.findByRole("complementary", { name: "Головне меню" });
+        expect(within(menu).queryByRole("link", { name: /Звернення громадян/ })).not.toBeInTheDocument();
+
+        act(() => {
+            queryClient.setQueryData(authContextQuery.queryKey, (context) => context && { ...context, duties: ["appeals"] });
+        });
+
+        expect(await within(menu).findByRole("link", { name: /Звернення громадян/ })).toHaveAttribute("href", "/appeals");
     });
 
     it("marks the overview of the documents alone, not the register above it", async () => {

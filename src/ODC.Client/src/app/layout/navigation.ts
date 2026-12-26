@@ -25,7 +25,7 @@ import {
     Webhook,
     type LucideIcon,
 } from "lucide-react";
-import { hasPermission, Permissions, type CurrentUser } from "@/shared/session/session";
+import { Duties, hasDuty, hasPermission, Permissions, type CurrentUser } from "@/shared/session/session";
 
 /**
  * An entry of the main menu.
@@ -39,6 +39,8 @@ export interface NavigationItem {
     readonly icon: LucideIcon;
     /** The permissions that reveal the entry; empty means every signed-in user. */
     readonly permissions: readonly string[];
+    /** The duty that reveals the entry to somebody without any of these permissions. */
+    readonly duty?: string;
     /** Whether the entry is in the bottom tab bar of phones. */
     readonly tabBar: boolean;
 }
@@ -158,6 +160,7 @@ const groups: readonly NavigationGroup[] = [
                 text: msg({ message: "Звернення громадян", context: "menu" }),
                 icon: Mailbox,
                 permissions: [Permissions.appealsView, Permissions.appealsManage],
+                duty: Duties.appeals,
                 tabBar: false,
             },
             { to: "/signing", text: msg`Підписати файл`, icon: Signature, permissions: [Permissions.signingUse], tabBar: false },
@@ -208,13 +211,16 @@ export function isCurrent(to: string, pathname: string): boolean {
 }
 
 /**
- * The main menu of a user: only the entries their permissions reveal and the sections that keep any.
+ * The main menu of a user: only the entries their permissions or duties reveal and the sections that keep any.
  * @param user The signed-in user.
+ * @param duties The work they have in the organization that no permission tells of (the start context lists it).
  * @returns The menu.
  */
-export function navigationFor(user: CurrentUser): Navigation {
+export function navigationFor(user: CurrentUser, duties: string[] = []): Navigation {
     const allowed = (item: NavigationItem) =>
-        item.permissions.length === 0 || item.permissions.some((permission) => hasPermission(user, permission));
+        item.permissions.length === 0 ||
+        item.permissions.some((permission) => hasPermission(user, permission)) ||
+        (item.duty !== undefined && hasDuty({ duties }, item.duty));
     const visible = groups.map((group) => ({ ...group, items: group.items.filter(allowed) })).filter((group) => group.items.length > 0);
     return { home, groups: visible, items: [home, ...visible.flatMap((group) => group.items), profile] };
 }

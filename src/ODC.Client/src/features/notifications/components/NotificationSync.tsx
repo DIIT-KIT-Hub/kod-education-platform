@@ -5,6 +5,7 @@ import { useLocation } from "react-router";
 import type { NotificationDto } from "@/shared/api/schema";
 import { renewPush } from "@/shared/push/pushDevice";
 import { useLiveEvent } from "@/shared/realtime/live";
+import { refreshDuties } from "@/shared/session/session";
 import { toast } from "@/shared/ui/Toast";
 import { applyUnreadCount, notificationKeys, unreadCountQuery } from "@/features/notifications/api/notificationsApi";
 import { notificationTitle } from "@/features/notifications/lib/display";
@@ -38,6 +39,8 @@ export function NotificationSync() {
             }
         } else if (notification.kind.startsWith("Appeal")) {
             void queryClient.invalidateQueries({ queryKey: ["appeals"] });
+            // Whoever carries out an appeal has it in the menu without a permission: the first one adds the entry.
+            void refreshDuties(queryClient);
         }
 
         // The page of the notification is open: it refreshes itself, no message needed.

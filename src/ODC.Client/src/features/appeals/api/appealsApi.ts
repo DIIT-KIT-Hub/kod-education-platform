@@ -28,6 +28,10 @@ export interface AppealFilters {
     readonly topicId?: string | undefined;
     /** The responsible unit; the units under it count too. */
     readonly unitId?: string | undefined;
+    /** Who carries the appeals out. */
+    readonly executorId?: string | undefined;
+    /** Only those the reader carries out, their own or an absent colleague's. */
+    readonly isMine?: true | undefined;
     /** The first day of registration (`yyyy-MM-dd`). */
     readonly registeredFrom?: string | undefined;
     /** The last day of registration (`yyyy-MM-dd`). */

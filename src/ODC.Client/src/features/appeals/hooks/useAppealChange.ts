@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, describeError } from "@/shared/api/problem";
+import { refreshDuties } from "@/shared/session/session";
 import { toast } from "@/shared/ui/Toast";
 import { refreshAppeals } from "@/features/appeals/api/appealsApi";
 
@@ -9,7 +10,7 @@ export type AppealChangeOutcome = "saved" | "stale" | "failed";
 
 /**
  * Runs the changes of an appeal: reports how each ended and reads the appeals again after a saved one, and after one the
- * server refused because somebody else changed the appeal meanwhile.
+ * server refused because somebody else changed the appeal meanwhile. A saved one also has the menu follow the person's work.
  * @returns The function that runs a change.
  */
 export function useAppealChange() {
@@ -36,6 +37,9 @@ export function useAppealChange() {
         }
 
         toast(done);
+        // Another executor, a closing or a reopening may give the person their first appeal or take the last one away:
+        // the menu then changes too, and nobody has to wait for it.
+        void refreshDuties(queryClient);
         await refreshAppeals(queryClient);
         return "saved";
     };

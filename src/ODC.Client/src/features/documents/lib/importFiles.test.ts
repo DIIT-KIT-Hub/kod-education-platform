@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addFiles, filesOf, pairByHand, pairFiles, type ImportItem } from "./importFiles";
+import { makeField, makeTypeOption, typeIds } from "@/features/documents/testing/helpers";
+import { addFiles, filesOf, importFieldsOf, keepFieldValues, otherTypeId, pairByHand, pairFiles, type ImportItem } from "./importFiles";
 
 /**
  * A file with a name.
@@ -65,5 +66,30 @@ describe("importFiles", () => {
             ["signature.p7s", null],
             ["order.pdf", null],
         ]);
+    });
+
+    it("begins without values of fields and without counterparties", () => {
+        expect(pairFiles([named("act.pdf")])[0]).toMatchObject({ fields: {}, counterparties: [], tags: [] });
+    });
+
+    it("finds the fields of the document's type, else of the common one, else of the built-in one", () => {
+        const [own, common, other] = [makeField({ key: "own" }), makeField({ key: "common" }), makeField({ key: "other" })];
+        const types = [
+            makeTypeOption(typeIds.act, "Акт", { fields: [own] }),
+            makeTypeOption(typeIds.order, "Наказ", { fields: [common] }),
+            makeTypeOption(otherTypeId, "Інше", { fields: [other] }),
+        ];
+
+        expect(importFieldsOf(typeIds.act, typeIds.order, types)).toEqual([own]);
+        expect(importFieldsOf("", typeIds.order, types)).toEqual([common]);
+        expect(importFieldsOf("", "", types)).toEqual([other]);
+        expect(importFieldsOf("", "", [])).toEqual([]);
+    });
+
+    it("keeps of another type only the values whose field has the same key and kind", () => {
+        const before = [makeField({ key: "partner" }), makeField({ key: "sum", kind: "Number" }), makeField({ key: "place" })];
+        const after = [makeField({ key: "partner", label: "Партнер" }), makeField({ key: "sum", kind: "Text" })];
+
+        expect(keepFieldValues(before, after, { partner: "ТОВ", sum: "12", place: "Київ" })).toEqual({ partner: "ТОВ" });
     });
 });

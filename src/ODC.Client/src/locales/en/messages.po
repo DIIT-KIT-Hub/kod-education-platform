@@ -2734,6 +2734,7 @@ msgstr "Sign out on other devices"
 
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/appeals/components/ExecutorField.tsx
+#: src/features/appeals/components/ExecutorFilter.tsx
 #: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
@@ -2763,6 +2764,10 @@ msgstr "The assignee will be notified of the deadline."
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Виконавець: {0}"
 msgstr "Assignee: {0}"
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Виконавець: {executorName}"
+msgstr "Assignee: {executorName}"
 
 #: src/features/documents/components/ResolutionPeople.tsx
 msgid "Виконавці"
@@ -11413,6 +11418,10 @@ msgstr "Only Latin letters, digits, “-” and “_”."
 msgid "Лише малі латинські літери, цифри та «-»."
 msgstr "Only lowercase Latin letters, digits and “-”."
 
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Лише мої"
+msgstr "Only mine"
+
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Лише під час підписання"
 msgstr "Only while signing"
@@ -16270,6 +16279,10 @@ msgstr "Seen"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Перегляньте файл і натисніть «Погодити» або «Відхилити». Підпис і ключ для цього не потрібні."
 msgstr "Look through the file and click “Approve” or “Decline”. No signature or key is needed."
+
+#: src/features/documents/pages/ImportDocumentsPage.tsx
+msgid "Перед імпортом виправте поля, позначені помилкою. Файли: {incomplete}"
+msgstr "Before the import, correct the fields marked with an error. Files: {incomplete}"
 
 #: src/shared/signing/TaxNumberStatement.tsx
 msgid "Перед першим підписом у кабінеті Ваш ключ один раз підписує цю заяву: так кабінет переконується, що РНОКПП у Вашому обліковому записі належить Вам. Підписано буде саме цей текст."
