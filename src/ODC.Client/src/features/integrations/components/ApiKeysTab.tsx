@@ -11,6 +11,7 @@ import { ApiKeyDialog } from "./ApiKeyDialog";
 import { ApiKeyTable } from "./ApiKeyTable";
 import { McpSetup } from "./McpSetup";
 import { SecretDialog } from "./SecretDialog";
+import styles from "./integrations.module.css";
 
 /**
  * The person's own API keys: the list, the form of a new one and the key itself, shown once.
@@ -44,7 +45,7 @@ export function ApiKeysTab() {
 
     return (
         <div className={layout.stack}>
-            <div className={layout.rowBetween}>
+            <div className={styles.intro}>
                 <p className={layout.muted}>
                     {!options.data.canCreate
                         ? t`Створити ключ можна лише в організації, де Ви працюєте.`

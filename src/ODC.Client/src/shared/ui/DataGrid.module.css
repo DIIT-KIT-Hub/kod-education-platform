@@ -212,12 +212,16 @@
         padding: var(--ds-space-2) 0;
         border: 0;
         text-align: right;
+        /* A value that is a phrase wraps beside its label: kept on one line it ran over the label and out of the card. */
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 
     .table > tbody > tr > td::before {
         content: attr(data-label);
         flex: none;
         max-width: 45%;
+        overflow-wrap: break-word;
         color: var(--ds-color-text-muted);
         font-weight: 600;
         text-align: left;
