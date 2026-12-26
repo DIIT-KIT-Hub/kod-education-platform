@@ -1,5 +1,5 @@
 // Writes the files of this folder: what the encoder and the converter are tried with, in the cabinet and in the
-// processing service alike (docs/pending/processing.md). Every byte is made here, so nothing comes from a camera or a
+// processing service alike (services/processing/CLAUDE.md). Every byte is made here, so nothing comes from a camera or a
 // person. Run it from anywhere: node tests/fixtures/processing/generate.mjs
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

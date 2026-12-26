@@ -40,6 +40,8 @@
 
 # Deployment: the images, the stack, the samples; the processing service, which parses other people's files
 /deploy/                                                @ShpurykGleb
+/src/ODC.Processing.Core/                               @ShpurykGleb
+/src/ODC.Platform/Infrastructure/Processing/            @ShpurykGleb
 /services/processing/                                   @ShpurykGleb
 
 # Build, CI and security policy; the shape of the modular monolith (project references)

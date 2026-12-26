@@ -65,6 +65,18 @@ public sealed class ContainerSamplesTests
     }
 
     [Fact]
+    public void The_proxys_own_refusal_answers_as_the_applications_does()
+    {
+        var sample = Lines(Read("deploy/nginx/odc.conf"));
+
+        // The client waits for the moment a 429 names and reads its code: nginx's own page has neither.
+        Assert.Contains("    error_page 429 @odc_too_many_requests;", sample);
+        Assert.Contains("        default_type application/problem+json;", sample);
+        Assert.Contains("        add_header Retry-After 5 always;", sample);
+        Assert.Contains(sample, static line => line.StartsWith("        return 429 '{", StringComparison.Ordinal) && line.Contains("\"code\":\"too_many_requests\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void The_proxys_sample_logs_neither_the_code_of_a_printed_copy_nor_the_parameters_of_a_request()
     {
         var sample = Read("deploy/nginx/odc.conf");

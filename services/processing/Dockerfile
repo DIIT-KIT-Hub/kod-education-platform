@@ -1,4 +1,4 @@
-# The image of the processing service (docs/pending/processing.md). Build it from the root of the repository, with BuildKit:
+# The image of the processing service (services/processing/CLAUDE.md). Build it from the root of the repository, with BuildKit:
 #
 #   docker build -f services/processing/Dockerfile -t odc-processing:trial .
 #

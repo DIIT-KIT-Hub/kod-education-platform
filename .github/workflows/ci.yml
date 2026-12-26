@@ -204,6 +204,8 @@ jobs:
           # A failure of the command itself (no restore, no feed) fails the step too, not only a vulnerable package.
           set -euo pipefail
           dotnet list OrganizationalDocumentsCabinet.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          # The processing service has a solution and packages of its own.
+          dotnet list services/processing/ODC.Processing.slnx package --vulnerable --include-transitive | tee -a vulnerable.txt
           ! grep -q "has the following vulnerable packages" vulnerable.txt
   # Real qualified signatures of every format the cabinet offers (docs/signing-samples.md) name their signer, so the
   # repository keeps them only encrypted (tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/signing-samples.enc). The

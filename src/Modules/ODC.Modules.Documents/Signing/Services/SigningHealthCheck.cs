@@ -54,9 +54,18 @@ internal sealed partial class SigningHealthCheck(
             return HealthCheckResult.Degraded("The signing library given to browsers is not the checked release.");
         }
 
-        return await approval.GetPendingAsync(cancellationToken) is null
-            ? HealthCheckResult.Healthy()
-            : HealthCheckResult.Degraded("A downloaded trust list with new CA certificates or servers of providers waits for the operator's approval (trust-list).");
+        try
+        {
+            return await approval.GetPendingAsync(cancellationToken) is null
+                ? HealthCheckResult.Healthy()
+                : HealthCheckResult.Degraded("A downloaded trust list with new CA certificates or servers of providers waits for the operator's approval (trust-list).");
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The approvals are in the master database: while it does not answer, its own check says so, and this one only
+            // that it could not ask (an exception here is logged as an error of the check itself at every probe).
+            return HealthCheckResult.Degraded("Whether a downloaded trust list waits for approval could not be asked.", exception);
+        }
     }
 
     /// <summary>

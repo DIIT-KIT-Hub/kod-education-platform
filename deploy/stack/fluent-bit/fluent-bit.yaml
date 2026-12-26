@@ -1,5 +1,5 @@
 # Fluent Bit 5.2: carries the cabinet's JSON log files and the console of the stack's other containers to OpenSearch.
-# docs/pending/logs.md tells what may never travel here and why; ODC.Web.UnitTests (LogStackSamplesTests) holds this file to it.
+# docs/OBSERVABILITY.md tells what may never travel here and why; ODC.Web.UnitTests (LogStackSamplesTests) holds this file to it.
 #
 # Mounts (all read-only but the state):
 #   /fluent-bit/etc/odc     this folder

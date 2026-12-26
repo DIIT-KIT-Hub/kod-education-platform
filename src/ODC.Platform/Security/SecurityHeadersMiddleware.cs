@@ -111,6 +111,14 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
         // Every 401 names its challenge (RFC 9110 §15.5.2), whoever wrote it.
         BearerChallenge.Complete(http.Response);
 
+        // A body refused for its size is not read, and the server ends the connection once it meets the limit while
+        // skipping what was sent. The answer says so: a proxy that was not told kept the connection for the next
+        // request, which then failed with 502 (found by the test of the stack, 2026-12-26). HTTP/2 has no such header.
+        if (http.Response.StatusCode == StatusCodes.Status413PayloadTooLarge && !HttpProtocol.IsHttp2(http.Request.Protocol) && !HttpProtocol.IsHttp3(http.Request.Protocol))
+        {
+            headers.Connection = "close";
+        }
+
         var policy = PolicyOf(http.Request.Path);
         headers.ContentSecurityPolicy = policy;
         if (policy == ContentSecurityPolicy)

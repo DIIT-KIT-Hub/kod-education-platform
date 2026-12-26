@@ -33,7 +33,8 @@ internal static class CaseFileServices
         services.AddSingleton<IntegrityAlerts>();
         services.AddBackgroundWork<CaseFileIntegrityService>(WorkPlace.Worker);
 
-        // The alerts are in the memory of the process that checks the files, so only its readiness tells them.
+        // The alerts of a finished round are in the memory of the process that checks the files (for an organization whose
+        // round it has not finished the check asks the database), so only its readiness tells them.
         if (services.FindProcessRole().RunsBackgroundWork)
         {
             services.AddHealthChecks().AddCheck<IntegrityHealthCheck>("documents-integrity", tags: [HealthCheckTags.Ready]);

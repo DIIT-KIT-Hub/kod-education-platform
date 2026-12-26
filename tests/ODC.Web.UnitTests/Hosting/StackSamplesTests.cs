@@ -221,6 +221,24 @@ public sealed partial class StackSamplesTests
     }
 
     [Fact]
+    public void Requests_reach_the_web_process_only_through_the_proxy()
+    {
+        var services = Services(Main);
+
+        // The web process stands in the networks of the servers it calls. Listening on every address it took requests
+        // from each of them, past the proxy and its limits (the test of the stack, 2026-12-26).
+        Assert.Contains("      ASPNETCORE_HTTP_PORTS: \"\"", services["web"]);
+        Assert.Contains("      ASPNETCORE_URLS: http://127.0.0.1:8080;http://${ODC_EDGE_NETWORK:-172.30.97}.20:8080", services["web"]);
+        Assert.Contains("        ipv4_address: ${ODC_EDGE_NETWORK:-172.30.97}.20", services["web"]);
+        Assert.Contains("      ReverseProxy__KnownProxies__0: ${ODC_EDGE_NETWORK:-172.30.97}.10", services["web"]);
+        Assert.Contains("        ipv4_address: ${ODC_EDGE_NETWORK:-172.30.97}.10", services["proxy"]);
+
+        // The worker answers nothing but its own health check.
+        Assert.Contains("      ASPNETCORE_HTTP_PORTS: \"\"", services["worker"]);
+        Assert.Contains("      ASPNETCORE_URLS: http://127.0.0.1:8081", services["worker"]);
+    }
+
+    [Fact]
     public void Only_the_web_process_may_ask_the_processing_service()
     {
         // The service keeps its own default at every place of the list that no setting takes.

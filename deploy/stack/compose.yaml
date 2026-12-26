@@ -1,4 +1,4 @@
-# The cabinet split into a web process, a worker and the processing service, with everything they need (docs/pending/stack.md;
+# The cabinet split into a web process, a worker and the processing service, with everything they need (docs/STACK.md;
 # the design: docs/SERVICES-ANALYSIS.md, section 6). The limits are those of a server of 16 GB, the reference;
 # compose.small.yaml fits a machine of 8 GB. One process that does everything stays supported: deploy/container.
 #
@@ -11,8 +11,9 @@
 # freshclam; "logs" with compose.logs.yaml — opensearch, opensearch-init, fluent-bit; "dashboards" beside "logs". The
 # operator's commands: docker compose run --rm migrate COMMAND.
 #
-# Secrets are files of state/ (stack-setup.sh), mounted only where they are read, never a variable. "# verify:" marks what
-# was written from documentation and must be looked at when the stack first runs.
+# Secrets are files of state/ (stack-setup.sh), mounted only where they are read, never a variable. The stack ran on
+# 2026-12-26 (docs/STACK.md tells what was tried); "# verify:" marks the little that was written from documentation and
+# has not run yet.
 name: odc-stack
 
 x-hardening: &hardening
@@ -62,8 +63,8 @@ x-odc-services: &odc-services
   Broker__VirtualHost: odc
   Broker__UseTls: "true"
   Broker__CertificateAuthorityPath: /etc/odc/ca.crt
-  # The client library of Valkey trusts this authority for its connections. (Found in StackExchange.Redis 2.7.27 itself.
-  # verify: the connection is refused without it.)
+  # The client library of Valkey trusts this authority for its connections. (Found in StackExchange.Redis 2.7.27 itself;
+  # with it the web process and the worker connect to Valkey over TLS.)
   SERedis_IssuerCertPath: /etc/odc/ca.crt
   Email__Host: ${ODC_SMTP_HOST:-}
   Email__Port: ${ODC_SMTP_PORT:-587}
@@ -216,6 +217,11 @@ services:
       Processing__CertificateAuthorityPath: /etc/odc/ca.crt
       Processing__TimeoutSeconds: "60"
       ReverseProxy__KnownProxies__0: ${ODC_EDGE_NETWORK:-172.30.97}.10
+      # Requests are taken only on the network of the proxy and on the loopback (the health check): the other networks this
+      # container stands in hold servers it calls, none of which has anything to ask of it. Without this a server taken
+      # over there (the one that opens strangers' files first of all) could send requests past the proxy and its limits.
+      ASPNETCORE_HTTP_PORTS: ""
+      ASPNETCORE_URLS: http://127.0.0.1:8080;http://${ODC_EDGE_NETWORK:-172.30.97}.20:8080
       Signing__ProxyConcurrentRequests: "16"
     secrets:
       - ConnectionStrings__Database
@@ -245,12 +251,14 @@ services:
       - logs-web:/var/log/odc
     networks:
       edge:
+        ipv4_address: ${ODC_EDGE_NETWORK:-172.30.97}.20
       bus:
       live:
       proc:
       scan:
       # The way out: trust service providers, sign-in providers, the check of breached passwords. "edge" has none, so the
-      # default route must lead here. # verify: gw_priority needs Docker Engine 28 and Compose 2.33.
+      # default route must lead here: gw_priority needs Docker Engine 28 and Compose 2.33 (tried: the web process reaches the
+      # internet, and nothing but the proxy reaches it).
       egress-web: { gw_priority: 1 }
     mem_limit: 2560m
     cpus: 4
@@ -263,7 +271,9 @@ services:
     environment:
       <<: [*odc-environment, *odc-services]
       Hosting__Role: Worker
-      ASPNETCORE_HTTP_PORTS: "8081"
+      # The health alone, and only for the check inside this container.
+      ASPNETCORE_HTTP_PORTS: ""
+      ASPNETCORE_URLS: http://127.0.0.1:8081
       # What the worker saves itself it delivers itself: it has every handler.
       Outbox__Delivery: Inline
       Broker__UserName: odc_worker
@@ -361,8 +371,8 @@ services:
     user: "999:999"
     hostname: rabbitmq
     environment:
-      # The node, its port mapper and the tools' channel stay on the loopback: "bus" sees 5671 alone. # verify: no other
-      # port listens on another address.
+      # The node, its port mapper and the tools' channel stay on the loopback: "bus" sees 5671 alone (tried from the
+      # network of every container: every other port refuses).
       RABBITMQ_NODENAME: rabbit@localhost
       ERL_EPMD_ADDRESS: 127.0.0.1
       RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-kernel inet_dist_use_interface {127,0,0,1}"
@@ -623,7 +633,7 @@ services:
     ports:
       # This machine alone, whatever ODC_BIND says.
       - "127.0.0.1:5601:5601"
-    # verify: nothing else of the image is written to.
+    # Nothing else of the image is written to: it runs with a read-only root.
     tmpfs:
       - /tmp:mode=1777,size=64m
       - /usr/share/opensearch-dashboards/data:mode=0700,uid=1000,gid=1000,size=64m
@@ -677,7 +687,7 @@ services:
 networks:
   edge:
     driver_opts:
-      # The proxy answers; it opens no connection to the outside. # verify: with this off the published port still works.
+      # The proxy answers; it opens no connection to the outside. The published port works with this off.
       com.docker.network.bridge.enable_ip_masquerade: "false"
     ipam:
       config:

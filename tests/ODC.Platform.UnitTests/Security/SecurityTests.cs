@@ -77,6 +77,26 @@ public sealed class SecurityTests
     }
 
     [Theory]
+    [InlineData(StatusCodes.Status413PayloadTooLarge, "HTTP/1.1", "close")]
+    [InlineData(StatusCodes.Status413PayloadTooLarge, "HTTP/2", "")]
+    [InlineData(StatusCodes.Status400BadRequest, "HTTP/1.1", "")]
+    [InlineData(StatusCodes.Status200OK, "HTTP/1.1", "")]
+    public async Task A_body_refused_for_its_size_ends_the_connection_it_came_on(int status, string protocol, string expected)
+    {
+        var context = Context("/csp-reports", https: true, host: "odc.example.com");
+        context.Request.Protocol = protocol;
+
+        await new SecurityHeadersMiddleware(_ =>
+        {
+            context.Response.StatusCode = status;
+            return Task.CompletedTask;
+        }).InvokeAsync(context);
+        await StartResponse(context);
+
+        Assert.Equal(expected, context.Response.Headers.Connection.ToString());
+    }
+
+    [Theory]
     [InlineData(true, false, "odc.example.com", true, "max-age=31536000; includeSubDomains")]
     [InlineData(true, true, "odc.example.com", true, "max-age=31536000; includeSubDomains; preload")]
     [InlineData(false, false, "odc.example.com", true, "max-age=31536000")]

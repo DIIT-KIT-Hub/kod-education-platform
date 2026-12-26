@@ -251,7 +251,7 @@ for role in web worker; do
         "$role" "$(text "$work/valkey_$role")" > "$new/secrets/$role/Realtime__Redis__ConnectionString"
 done
 
-# The objects and the permissions the cabinet's broker client needs (docs/pending/broker.md). To bind its own queue a process
+# The objects and the permissions the cabinet's broker client needs (docs/DEPLOYMENT.md). To bind its own queue a process
 # needs "write" on the queue and "read" on the exchange, hence the signals in all three. A service declares nothing but queues
 # of signals. The web process writes pointers and can neither read nor delete them; the worker reads them and writes none.
 cat > "$new/rabbitmq/definitions.json" << JSON

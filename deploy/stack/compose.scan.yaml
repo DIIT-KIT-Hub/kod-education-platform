@@ -1,6 +1,6 @@
 # The malware scan of every upload, beside compose.yaml and with the profile "scan": this file tells the web process where
-# clamd is, so without it nothing is scanned. Taking the file without the profile should be refused by Compose
-# (# verify:), since the web process depends on a service that is not there.
+# clamd is, so without it nothing is scanned. Taking the file without the profile is refused by Compose
+# ("depends on undefined service"), since the web process depends on a service that is not there.
 services:
   web:
     depends_on:

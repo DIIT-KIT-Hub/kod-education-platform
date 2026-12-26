@@ -1,5 +1,5 @@
 # The stack on a machine of 8 GB, the last file of the list: smaller limits, heaps and lanes (docs/SERVICES-ANALYSIS.md,
-# section 6.3; what is lost: docs/pending/stack.md). The limits of everything that keeps running add up to some 7.5 GB, what
+# section 6.3; what is lost: docs/STACK.md). The limits of everything that keeps running add up to some 7.5 GB, what
 # is expected to be used to 4.6 GB; both are estimates. WSL2 needs some 6 GB and a swap file of 4 GB in .wslconfig. A
 # container over its limit is ended by the system: if that happens, take "scan" and "logs" one after the other instead of
 # together.
