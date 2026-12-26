@@ -160,7 +160,7 @@ nothing, unavailable, put_off, failed, unreadable) і `odc.broker.signals` (от
 `odc-org` — бази організацій (одна назва на всі: метрика не називає організації), `odc-log` — лог. Запит, на який база не
 відповіла вчасно, отримує 503 `database_busy` з `Retry-After` і лишається в лозі помилкою.
 
-Кожен рядок логу має властивість `Service`: `all`, `web` або `worker` за `Hosting:Role`, у службі обробки — `processing`.
+Кожен рядок логу має властивість `Service`: `all`, `web`, `auth` або `worker` за `Hosting:Role`, у службі обробки — `processing`.
 
 Перевірки `/health/ready`, пов'язані зі службами довкола кабінету (кожна — `Degraded`, тобто кабінет працює далі):
 

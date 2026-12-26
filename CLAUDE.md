@@ -305,16 +305,18 @@ tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a
 One process that does everything is the default and stays supported; everything below is off without its settings (ADR
 0009; the operator's side: `docs/STACK.md`, `docs/DEPLOYMENT.md`). The modules stay in one code base and one image.
 
-- **Roles**: `Hosting:Role` is `All` (default), `Web` (answers requests) or `Worker` (the background work, and over HTTP
-  only `/health/live` and `/health/ready`); another value ends the start with exit 2. `IProcessRole` tells it at run
+- **Roles**: `Hosting:Role` is `All` (default), `Auth` (the sign-in, the profile and the tokens: ADR 0010), `Web` (answers the
+  other requests) or `Worker` (the background work, and over HTTP only `/health/live` and `/health/ready`); another
+  value ends the start with exit 2. A web process needs an authentication server beside it. `IProcessRole` tells it at run
   time, `services.FindProcessRole()` while services are registered. A worker has no API, no sign-in schemes and no
   signing key. The operator's commands run in any role.
 - **Every background service names its place**: `AddBackgroundWork<T>(WorkPlace.…)`; `AddHostedService` is banned
   (RS0030). The rule for a new one:
   - `Worker`: the work belongs to the cabinet and the databases hold all it needs. The usual answer.
   - `Web`: it keeps something the requests need in this process's memory, or watches what only they use
-    (`ConversionCheckService`, `JwtKeyMonitor`, `LiveSignInCheckService`, `SigningLibraryCheckService`,
+    (`ConversionCheckService`, `LiveSignInCheckService`, `SigningLibraryCheckService`,
     `TrustListRefreshService`, `UnscannedUploadsNotice`).
+  - `Auth`: it watches what only the process that issues the tokens has (`JwtKeyMonitor`).
   - `Every`: it finishes what this very process remembers (`DeferredOrganizationsService`, and `BrokerService`, which is
     registered only with `Broker:Host`).
 
@@ -327,6 +329,25 @@ One process that does everything is the default and stays supported; everything 
   Where this guide says "every server" of pools, locks and connections, a worker is one. All processes get the same two
   numbers: each start sets the roles' limits. Refused at the start: fewer processes than servers, a role other than
   `All` with as many processes as servers, more than one process without `Realtime:Redis:ConnectionString`.
+- **The authentication server** (`Hosting:Role=Auth`, ADR 0010; `Authentication:Server:*`,
+  `Organizations:AuthServers`): it alone holds the key that signs tokens (`IProcessRole.IssuesTokens`); a web process
+  holds only public halves (`Authentication:Jwt:VerificationKeyPaths`, `JwtVerificationKeys`) and refuses to start with
+  a private one (`JwtKeyFile.FindPublicOnlyProblem`). A module maps the addresses of the sign-in in
+  `IModule.MapAuthEndpoints`, everything else in `MapEndpoints`; the proxy sends
+  `/api/v1/{auth,profile,sign-in-providers}` (also under `/o/{code}`) there, except `PUT /api/v1/profile/photo`, a
+  stranger's file, which stays with the web process and only drops the access cookie (`SignInCookies.DropAccess`): a
+  new address of a sign-in goes under one of the three (`EndpointPlacementTests`), and one that reaches the wrong
+  process answers 404 (`AuthServerAddresses`). A web process checks a token by itself and has an expired one renewed
+  over the back channel (`ISignInRenewals`: `RemoteSignInRenewals` → `AuthServerClient`, HTTP/2 with mutual TLS and
+  the pinned authority, `POST /internal/v1/renewals`; the listener of the authentication server is
+  `src/ODC.Web/BackChannel`, which admits only the names of `AllowedClients`). The answer is believed only about the
+  very sign-in asked for, and the web process asks the database whether it stands before it sets a cookie. No answer
+  is 503 `sign_in_unavailable` with `Retry-After` and the cookies kept, **never** an ended sign-in; an answer lost
+  after the rotation is asked once more within the reuse interval. `Organizations:Servers` counts the web processes,
+  `AuthServers` the authentication servers: the limits of the sign-in are shared among the latter
+  (`OrganizationOptions.Issuers()`). An operator command needs none of it (`StartPurpose`). The databases and the
+  Data Protection keys are still those of every process: the role takes the signing key from the web process, not
+  the data (the next phases: ADR 0010).
 - **The outbox and the broker** (`Infrastructure/Broker`, RabbitMQ; `Broker:*`, TLS and an account of its own per
   process): `Outbox:Delivery` is `Inline` (default: the request delivers what it wrote) or `Broker` (needs
   `Broker:Host`: `BrokerOutbox` hands the worker pointers and the request delivers nothing). **The rows of
@@ -1664,7 +1685,9 @@ when it was never activated, else the notice of the reset with its button; its w
   "Надіслати запрошення ще раз" repeats it; a notice of what a change did (the e-mail changed, a password reset, a
   second-factor lock) is enqueued and written by the save of that change (review R4-Q03); settings
   `Email:*` in `EmailOptions`, password only in user secrets): requests never wait for SMTP; nothing is sent without
-  `Email:Host` and `Email:FromAddress`. Bodies are built by `EmailLayout` (inline-styled tables in the cabinet's
+  `Email:Host` and `Email:FromAddress`. A mail server whose certificate the organization's own authority issued needs
+  `Email:CertificateAuthorityPath` (`SmtpTrust`: only that authority, the name checked, no revocation asked, which
+  such an authority does not publish; without it MailKit refuses the server: "unable to get certificate CRL"). Bodies are built by `EmailLayout` (inline-styled tables in the cabinet's
   style, plain text twin) inside `EmailLayout.InLanguage(user.Language, …)` so `Texts.T` follows the recipient. New
   requests: `TicketMail` (a reaction to the domain event `TicketSubmitted`) writes to every `tickets.manage` holder
   except the author.
@@ -2638,6 +2661,10 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
   JWT, the one issued during a refresh) must carry the token issuer (`urn:odc`), or a token issued in one request fails
   with 400 in the next. Testing token refresh: run the app with
   `--Authentication:Jwt:AccessTokenLifetime=00:00:10 --Authentication:Jwt:ClockSkew=00:00:01` after `--`.
+- **Every token key has a factory of its own** (`JwtKeyFile.AsSecurityKey`): the token library's shared
+  `CryptoProviderFactory` keeps what signs and checks by the key's thumbprint for the whole process, so two objects of
+  one key (two hosts of the integration tests, the private and the public half) were used in each other's place, also
+  after one was disposed. Never set a key's factory back to the default one.
 - **One clock for tokens**: `JwtTokenService` issues with the injected `TimeProvider` and checks lifetimes with the same
   one (its own `LifetimeValidator`; the IdentityModel handler would read the system clock). Identity's lockout reads the
   same `TimeProvider` (and `AccountLockout` with it).

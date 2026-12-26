@@ -66,7 +66,7 @@ _English name: **ODC — Organizational Documents Cabinet**. Рішення — 
 - **JWT** (`Microsoft.IdentityModel.JsonWebTokens`): stateless access-токени, підписані **ES256** (ECDSA P-256), і непрозорі refresh-токени з ротацією (RFC 9700) — у захищених cookie.
 - **Entity Framework Core 11 + PostgreSQL** (Npgsql, snake_case, `citext` для регістронезалежного пошуку, `xmin` як токен конкурентності).
 - ClosedXML і CsvHelper (імпорт та експорт), HtmlSanitizer і Markdig (новини), NetVips (зображення), QRCoder (QR-коди 2FA й аркуша підписів), DnsClient (перевірка записів домену пошти).
-- За потреби: сховище файлів, сумісне з **S3**, **Redis** або Valkey для живих повідомлень між кількома процесами, **RabbitMQ** між вебом і воркером, **OpenSearch** для журналів, **ClamAV** для перевірки завантажень, LibreOffice для PDF із шаблонів .docx.
+- За потреби: сховище файлів, сумісне з **S3**, **Redis** або Valkey для живих повідомлень між кількома процесами, **RabbitMQ** між процесами, **OpenSearch** для журналів, **ClamAV** для перевірки завантажень, LibreOffice для PDF із шаблонів .docx.
 - **Serilog**: консоль, файл із щоденною ротацією, таблиця `logs` у PostgreSQL; **OpenTelemetry** — трасування, метрики й логи в колектор, якщо його задано ([docs/OBSERVABILITY.md](docs/OBSERVABILITY.md)).
 - **StyleCop.Analyzers**, **Meziantou.Analyzer**, **SonarAnalyzer.CSharp**, **Roslynator** + .NET analyzers (правила — в `.editorconfig`), `TreatWarningsAsErrors`, обов'язкова XML-документація англійською.
 - xUnit v3 на Microsoft Testing Platform, NetArchTest (архітектурні правила на IL), `WebApplicationFactory` (інтеграційні тести через HTTP на PostgreSQL), Vitest + MSW для клієнта, Playwright для наскрізних тестів у браузері.
@@ -75,8 +75,9 @@ _English name: **ODC — Organizational Documents Cabinet**. Рішення — 
 
 Сервер — **модульний моноліт**: одна програма, сім модулів (бізнес-можливостей), кожен в окремій збірці зі збіркою
 контрактів, платформа й хост ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), рішення — у [docs/adr](docs/adr/)).
-Вона працює одним процесом або двома ролями, вебом і воркером, а розбір чужих файлів можна винести в окрему ізольовану
-службу ([ADR 0009](docs/adr/0009-services-around-the-monolith.md)).
+Вона працює одним процесом (так її запускають і локально, без Docker) або трьома ролями — вебом, сервером автентифікації й
+воркером, а розбір чужих файлів можна винести в окрему ізольовану службу
+([ADR 0009](docs/adr/0009-services-around-the-monolith.md), [ADR 0010](docs/adr/0010-authentication-server.md)).
 Усередині кожного проєкту код поділено **за функціями** (vertical slice architecture) з **CQRS**, так само як і клієнт:
 кожен сценарій — тека `Commands/<Сценарій>/` (зміна) або `Queries/<Сценарій>/` (читання) з окремими файлами запиту,
 обробника й кінцевої точки REST API, а тека функції містить ще `Endpoints/` (перелік адрес функції та спільне для них),

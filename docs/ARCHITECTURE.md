@@ -5,7 +5,7 @@ CQRS (розділ 6), запити мають детальний журнал, 
 
 ## 1. Одним абзацом
 
-Кабінет — **одна програма**, що працює одним процесом або двома ролями: вебом і воркером. Сервер поділено на **7
+Кабінет — **одна програма**, що працює одним процесом або трьома ролями: вебом, сервером автентифікації й воркером. Сервер поділено на **7
 модулів** (бізнес-можливостей), **платформу** й **хост**, і кожен модуль — окрема збірка. Межі тримає компілятор:
 - модуль посилається лише на платформу й `Contracts` модулів, тож чужих типів, сутностей і наборів просто не бачить;
 - платформа не посилається на жоден модуль: модулі приносять свої сутності, служби, засів і кінцеві точки через
@@ -53,7 +53,8 @@ CQRS (розділ 6), запити мають детальний журнал, 
 
 ### Ролі процесу
 
-`Hosting:Role` вирішує, що робить процес: `All` (типово) — усе, `Web` — відповідає на запити, `Worker` — виконує фонову роботу.
+`Hosting:Role` вирішує, що робить процес: `All` (типово) — усе, `Auth` — впускає людей і видає токени, `Web` — відповідає на решту
+запитів, `Worker` — виконує фонову роботу ([ADR 0010](adr/0010-authentication-server.md)).
 Збірки, образ і міграції ті самі. Кожна фонова служба називає своє місце під час реєстрації —
 `AddBackgroundWork<T>(WorkPlace.…)`; `AddHostedService` заборонено (`src/BannedSymbols.txt`), а таблицю тримає
 `BackgroundWorkTests`.
@@ -61,17 +62,25 @@ CQRS (розділ 6), запити мають детальний журнал, 
 | Місце | Фонова робота |
 | --- | --- |
 | `Every` — кожен процес | `DeferredOrganizationsService` (його стан — у пам'яті саме цього процесу), `BrokerService` (лише з `Broker:Host`) |
-| `Web` — де запити | `JwtKeyMonitor`, `LiveSignInCheckService`, `UnscannedUploadsNotice`, `TrustListRefreshService`, `SigningLibraryCheckService`, `ConversionCheckService` |
+| `Auth` — де видають токени | `JwtKeyMonitor` |
+| `Web` — де запити кабінету | `LiveSignInCheckService`, `UnscannedUploadsNotice`, `TrustListRefreshService`, `SigningLibraryCheckService`, `ConversionCheckService` |
 | `Worker` — платформа | `MemberRepairService` (черга — таблиця `member_repairs`), `OutboxDispatcher`, `SmtpEmailSender`, `OrganizationCreationService`, `BackupService`, `AuditCheckpointService`, `MediaCleanupService`, `RefreshTokenCleanupService`, `SignInGuardCleanupService` |
 | `Worker` — Identity, Integrations | `ActivationCleanupService`; `WebhookDeliveryService`, `ApiKeyRetentionService` |
 | `Worker` — Notifications | `NotificationDeliveryService`, `NotificationDigestService`, `NotificationRetentionService`, `TelegramPollingService` |
 | `Worker` — Documents | `DeadlineReminderService`, `RouteUpkeepService`, `ExternalUpkeepService`, `DocumentIndexingService`, `DestructionService`, `CaseFileIntegrityService`, `CaseEvidenceService`, `AppealRetentionService`, `SignedFileRetentionService`, `SignedFileOrphanService` |
 
-- **Воркер** не має ні API, ні входу, ні ключа підпису токенів: з адрес відповідає лише `/health`. Обидві ролі відкривають усі
-  бази й мають ключі Data Protection, бо обидві читають і пишуть зашифроване.
-- **Кількість процесів.** `Organizations:Servers` — скільки процесів відповідають на запити (на них діляться ліміти),
-  `Organizations:Processes` — скільки всього відкривають бази (бюджет з'єднань). Роль `Web` чи `Worker`, за якої
-  `Processes` дорівнює `Servers`, зупиняє запуск: решту роботи не робив би ніхто.
+- **Воркер** не має ні API, ні входу, ні ключа підпису токенів: з адрес відповідає лише `/health`. Усі ролі відкривають усі
+  бази й мають ключі Data Protection, бо всі читають і пишуть зашифроване.
+- **Сервер автентифікації** (`Auth`) обслуговує те, що модуль реєструє в `IModule.MapAuthEndpoints`: `/api/v1/auth`,
+  `/api/v1/profile` і `/api/v1/sign-in-providers`. Решту, також `PUT /api/v1/profile/photo`, обслуговує `Web`; `All` — усе. Адреси
+  розводить проксі, а те, що його правила й код збігаються, тримає `EndpointPlacementTests`.
+- **Токени.** Підписує лише `Auth` (або `All`), `Web` має самі відкриті ключі. Поновлення йде через `ISignInRenewals`: у процесі, що
+  видає токени, це звичайний виклик, а у `Web` — запит службовим каналом (`POST /internal/v1/renewals`, HTTP/2, взаємний TLS). Він не
+  розриває жодної транзакції: родину refresh-токенів змінює сервер автентифікації у спільній базі. Немає відповіді — 503
+  `sign_in_unavailable`, cookie не змінюються.
+- **Кількість процесів.** `Organizations:Servers` — скільки процесів обслуговують API кабінету, `Organizations:AuthServers` — скільки
+  видають токени (на ці числа діляться ліміти), `Organizations:Processes` — скільки всього відкривають бази (бюджет з'єднань). Роль
+  `Web`, `Auth` чи `Worker`, за якої `Processes` не більше за перші два разом, зупиняє запуск: решту роботи не робив би ніхто.
 - **Живі повідомлення.** Сповіщення народжується у воркері, а з'єднання браузера тримає веб, тож більш ніж один процес без
   `Realtime:Redis:ConnectionString` не стартує (`RealtimeSettings`). Через Valkey ідуть лише живі повідомлення; там нічого не
   зберігається. Поки він недоступний, спиняються тільки вони: дані лишаються правильними через REST.
@@ -302,7 +311,7 @@ flowchart LR
 [ADR 0005](adr/0005-folders-by-feature-and-kind.md); кінцеві точки у слайсах —
 [ADR 0007](adr/0007-endpoints-in-slices.md) (замінив контролери з [ADR 0006](adr/0006-controllers.md)); модуль інтеграцій —
 [ADR 0008](adr/0008-integrations-and-api-keys.md); ролі процесу, брокер і служби довкола —
-[ADR 0009](adr/0009-services-around-the-monolith.md).
+[ADR 0009](adr/0009-services-around-the-monolith.md), сервер автентифікації — [ADR 0010](adr/0010-authentication-server.md).
 
 ```
 ODC.Modules.<Module>/
@@ -411,7 +420,8 @@ ODC.Modules.<Module>.Contracts/
 Переглянемо, коли з'явиться конкретна потреба ([ADR 0001](adr/0001-modular-monolith.md)):
 - мікрослужби за модулями й брокер як місце, де живуть події: вхід, підпис і документи змінюють дві бази в одному запиті, а
   книга подій — outbox у PostgreSQL ([ADR 0002](adr/0002-transactional-outbox.md)); RabbitMQ несе лише вказівники на неї
-  ([ADR 0009](adr/0009-services-around-the-monolith.md));
+  ([ADR 0009](adr/0009-services-around-the-monolith.md)); сервер автентифікації — роль тієї самої програми з тими самими базами, а не
+  мікрослужба ([ADR 0010](adr/0010-authentication-server.md));
 - окрема база на кожен модуль (бази вже окремі — на організацію);
 - винесення перевірки підписів в окремий процес (обробку зображень і .docx уже можна винести: розділ 2);
 - перевірка антивірусом через чергу: з'явився б стан «збережено, але не перевірено»;

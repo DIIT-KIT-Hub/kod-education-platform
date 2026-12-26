@@ -15,8 +15,8 @@ organization (structure, members, documents, chats, notifications, webhooks, its
 on disk, a key per organization. Qualified electronic signatures are made in the browser by the IIT library in a Web
 Worker; the server verifies every signature it stores.
 
-The same program runs as one process or in two roles (`Hosting:Role`): `Web` answers the requests, `Worker` does the background
-work. Around it may stand, each only when it is configured, RabbitMQ, a processing service that opens strangers' images and
+The same program runs as one process or in three roles (`Hosting:Role`): `Auth` signs people in and issues the tokens, `Web` answers
+the other requests, `Worker` does the background work ([ADR 0010](adr/0010-authentication-server.md)). Around it may stand, each only when it is configured, RabbitMQ, a processing service that opens strangers' images and
 .docx files and recognizes the text of scans (`services/processing`, a program of its own), Valkey, ClamAV and OpenSearch
 ([ADR 0009](adr/0009-services-around-the-monolith.md)). `deploy/stack` runs them all in Docker on one machine
 ([STACK.md](STACK.md)); what this document says of networks and containers is of that stack.
@@ -35,8 +35,8 @@ work. Around it may stand, each only when it is configured, RabbitMQ, a processi
 | Citizens' appeals (`appeals` and the documents linked to them) | names, addresses, contacts, social categories and complaints of people outside the cabinet; masked in the audit trail, erased by hand or after the retention period |
 | Cases, acts of destruction, legal holds, records of destroyed documents | what may be destroyed, by whose decision, and the proof of what was |
 | Secrets of identity providers, the bot's token, the VAPID key, the S3 access key, the passwords of Redis or Valkey | the first signs the cabinet in to a provider; the bot's writes to the connected chats; the VAPID key's loss ends every browser's subscription; the S3 key deletes or withholds the files, as ciphertext |
-| The broker's accounts `odc_web` and `odc_worker` | they send and take pointers to outbox messages and wake-up signals: no data, but the order in which work is done |
-| The private authority of the stack and the keys it signed | the client key of the web process or of the worker opens the processing service; the authority's key would make any service or client of the stack |
+| The broker's accounts `odc_auth`, `odc_web` and `odc_worker` | they send and take pointers to outbox messages and wake-up signals: no data, but the order in which work is done |
+| The private authority of the stack and the keys it signed | the client key of the web process or of the worker opens the processing service, and the web process's the back channel of the authentication server; the authority's key would make any service or client of the stack |
 | The logs in OpenSearch and the passwords of `odc_reader` and `odc_ingest` | who did what, when and from which address (`UserId`, `ClientIp`, user agents): personal data, though without the contents of documents |
 | Accounts: password hashes, authenticator keys, recovery codes, passkeys (public keys only), refresh token families | taking over an account |
 | Personal API keys (`api_keys`; the secret itself is only with its owner's program) | whoever holds one reads and changes documents in its owner's name, without a second factor, until it ends |
@@ -95,6 +95,8 @@ work. Around it may stand, each only when it is configured, RabbitMQ, a processi
 - **Operator** — runs the server, PostgreSQL and the operator commands (`migrate`, `backup`, `restore`,
   `rotate-passwords`, `rotate-file-key`, `trust-list`, `audit-archive`, `audit-verify`, `outbox`, `email`, `platform-key`,
   `grant-administrator`, `anonymize-account`, `storage`); holds the production secrets.
+- **A taken-over web process** beside an authentication server — it opens strangers' PDFs and signatures and calls the providers; it
+  holds the accounts of the databases, but no key that signs tokens.
 - **A taken-over service of the stack** — the processing service, the scanner, the broker, Valkey or the log store under the control
   of an attacker, most likely through a hostile file.
 - **External attacker** — on the network, with a malicious page in the same browser, or with a stolen password.
@@ -133,15 +135,19 @@ The stack puts a boundary between every two of its parts, a network per pair; a 
                                   │ ───scan (no TLS)──▶ clamd                           files of strangers, no secrets
                                   │ ───bus (TLS, an account each)──▶ RabbitMQ ◀── worker     pointers and signals, no data
                                   │ ───live (TLS, an account each)──▶ Valkey ◀─── worker     live messages, nothing stored
-                                  └ ───Unix socket──▶ PostgreSQL (no network) ◀── worker
- log files of web, worker, processing ──read-only──▶ Fluent Bit ──logs (TLS)──▶ OpenSearch ◀── Dashboards (127.0.0.1)
+                                  │ ───auth-link (TLS, client certificate)──▶ auth      refresh tokens to renew; no way for anybody else
+                                  └ ───Unix socket──▶ PostgreSQL (no network) ◀── worker, auth
+          proxy ──edge──▶ auth ──egress-auth──▶ identity providers, directories, Have I Been Pwned
+                                  │ ───bus, live──▶ RabbitMQ, Valkey (an account of its own)
+ log files of auth, web, worker, processing ──read-only──▶ Fluent Bit ──logs (TLS)──▶ OpenSearch ◀── Dashboards (127.0.0.1)
 ```
 
-**The secrets are split between the two processes**: the token-signing key is the web process's alone, the password of the mail
-server and the bot's token the worker's alone; each has its own client key of the processing service and its own account of the
-broker and of Valkey. Both hold the accounts of the databases and the Data Protection keys. **The split therefore does not
-protect the data from a takeover of either process**: it takes away the forging of access tokens with the cabinet's key from
-one and the mail account from the other, and keeps the worker out of reach of requests. What does shrink a takeover
+**The secrets are split between the three processes**: the token-signing key is the authentication server's alone, the password of the
+mail server and the bot's token the worker's alone; the web process and the worker each have a client key of the processing service,
+and every process an account of its own of the broker and of Valkey. All three hold the accounts of the databases and the Data
+Protection keys. **The split therefore does not protect the data from a takeover of any of them**: it takes the forging of access tokens
+away from the web process and the worker, the mail account from the other two, passwords and codes in transit from the process that
+opens strangers' files, and keeps the worker out of reach of requests. What does shrink a takeover
 is the processing service, which holds nothing.
 
 ## Threats and mitigations
@@ -223,6 +229,20 @@ is the processing service, which holds nothing.
 | A directory gives away the platform or a prepared account | the passwords of holders of `administration.all`, and of activated unlinked accounts with an unproven address, never go there; nobody is let in while an organization that decides it does not answer; the second factor stays | `DirectorySignInTests` |
 | Another person of the directory takes an account | linked by the directory's unchanging identifier, so an address given to a new colleague opens nothing. **Residual**: before the first sign-in the address decides, so the attribute that holds it must be writable by the directory's administrators only | `DirectorySignInTests` |
 | Guessing at the cabinet locks people in the directory | stricter limits than the cabinet's own, reserved before anything is sent. **Residual**: a directory whose own threshold is lower than advised (docs/DEPLOYMENT.md) may still lock | `DirectorySignInTests` |
+
+#### The back channel of the authentication server
+
+Only a cabinet split into processes has it: `POST /internal/v1/renewals` and `GET /internal/v1/health` on a listener of its own
+(`Authentication:Server:Listen`), which the proxy never reaches.
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| Somebody else than a web process asks for tokens | mutual TLS under one pinned authority and a list of client names, checked in the handshake and for every request; a network of the two alone in the stack, the loopback under systemd; and what is asked for is only the renewal of a refresh token one already holds, by the usual rotation and reuse detection | `StackSamplesTests`, `SeparateAuthTests` |
+| Somebody answers for the authentication server | the web process accepts only a certificate of the pinned authority for that name, checks the token's signature with the public key the operator gave it, and reads the state of the sign-in from the database | `SeparateAuthTests` |
+| The server is stopped to sign everybody out, or an answer is lost | only an understood answer ends a sign-in; anything else is 503 `sign_in_unavailable` with the cookies kept. **Residual**: nobody signs in while it is down, and valid access tokens last at most five minutes | `SeparateAuthTests` |
+| A taken-over web process signs tokens | it holds the public half alone, and the start refuses a private one. **Residual**: with its database account and the Data Protection keys it can write a sign-in of anybody and have it renewed, or read what it wants without one | `StackSamplesTests`, `SettingsValidationTests` |
+| A taken-over web process names a false address or browser of a client | the audit entries of a reuse carry what the web process says. **Accepted**: it writes to the same trail anyway | — |
+| A proxy that sends the addresses of the sign-in to the web process | 404 and a warning in the log, never an answer from the wrong process | `EndpointPlacementTests` |
 
 ### Authorization
 
@@ -461,8 +481,13 @@ client's real address behind the proxy (every client of the test had one address
 
 ## Residual risks and assumptions
 
-- **Whoever takes over the web process or the worker has the data**: both hold the accounts of the databases and the Data
-  Protection keys. The roles separate load and a few secrets, not trust.
+- **Whoever takes over the web process, the authentication server or the worker has the data**: all of them hold the accounts of the
+  databases and the Data Protection keys. The roles separate load and a few secrets, not trust; the next steps are in
+  [ADR 0010](adr/0010-authentication-server.md).
+- Under systemd the three processes run as one account of the system: `InaccessiblePaths` alone keeps the signing key from the web
+  process.
+- The limits of requests per person are counted by the web process and the authentication server apart: together they let through at
+  most twice as many.
 - The stack's services share one machine and one kernel: a hole in the kernel or in Docker, or the account that runs Docker,
   passes every boundary between the containers.
 - **The stack scans nothing until its scan profile is started** (`compose.scan.yaml`).
