@@ -74,6 +74,14 @@ export async function toastTone(text: string | RegExp): Promise<string | undefin
 }
 
 /**
+ * Opens the panel of the further filters of a list.
+ * @param user The simulated user.
+ */
+export async function openFilters(user: UserEvent): Promise<void> {
+    await user.click(await screen.findByRole("button", { name: /^Фільтри/ }));
+}
+
+/**
  * Chooses an option of a design-system drop-down list.
  * @param user The simulated user.
  * @param combobox The list button.

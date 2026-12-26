@@ -7,13 +7,13 @@ import { Button } from "@/shared/ui/Button";
 import { toast } from "@/shared/ui/Toast";
 import { exportDocuments } from "@/features/documents/api/documentCardApi";
 import type { DocumentFilters } from "@/features/documents/api/documentsApi";
-import styles from "./RegisterFilters.module.css";
 
 /** The formats, in the order of the buttons. */
 const formats: readonly RegisterFormat[] = ["Xlsx", "Csv"];
 
 /**
- * The export of the register with its filters and sorting: a button for each format, busy until the file is saved.
+ * The export of the register with its filters and sorting: a button for each format, busy until the file is saved. The
+ * toolbar lays them out among its actions.
  * @param props The filters.
  * @returns The buttons.
  */
@@ -39,7 +39,7 @@ export function RegisterExport({ filters }: { readonly filters: DocumentFilters 
     }
 
     return (
-        <div className={styles.export}>
+        <>
             {formats.map((format) => {
                 const name = format.toUpperCase();
                 return (
@@ -56,6 +56,6 @@ export function RegisterExport({ filters }: { readonly filters: DocumentFilters 
                     </Button>
                 );
             })}
-        </div>
+        </>
     );
 }

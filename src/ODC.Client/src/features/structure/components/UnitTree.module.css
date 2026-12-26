@@ -12,7 +12,6 @@
 
 /* A branch slides open and shut like every folding panel. */
 .branch {
-    composes: unfold from "../../../shared/styles/unfold.module.css";
 }
 
 .tree {

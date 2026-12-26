@@ -14,6 +14,7 @@ import {
     makeCatalog,
     makeRoleDetails,
     makeRoleListItem,
+    openFilters,
 } from "@/features/admin/testing/helpers";
 import { AuditPage } from "./AuditPage";
 import { RoleEditorPage } from "./RoleEditorPage";
@@ -75,6 +76,21 @@ describe("AuditPage", () => {
 
         await page.user.type(screen.getByRole("searchbox"), "10.0.0.7{Enter}");
         await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Search: "10.0.0.7", Action: "documents." }));
+    });
+
+    it("keeps the period in the panel of the filters and shows each date as a chip", async () => {
+        const calls = mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()]));
+        const page = renderPage(<AuditPage />, { path: "/admin/audit", state: { view: "from=2026-11-01&to=2026-11-30" } });
+        await screen.findByText("Вхід до кабінету");
+        expect(screen.queryByRole("group", { name: "Період" })).not.toBeInTheDocument();
+
+        await openFilters(page.user);
+        expect(screen.getByRole("group", { name: "Період" })).toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Прибрати фільтр: З дати: 01.11.2026" }));
+
+        await waitFor(() => expect(lastQuery(calls).From).toBeUndefined());
+        expect(lastQuery(calls).To).toBe("2026-11-30");
+        expect(screen.getByRole("button", { name: "Прибрати фільтр: По дату: 30.11.2026" })).toBeInTheDocument();
     });
 
     it("clears the category, the dates and the search of a log where nothing was found", async () => {
@@ -169,9 +185,10 @@ describe("AuditPage", () => {
 
     it("lets only a platform administrator choose the trail", async () => {
         mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()]));
-        renderPage(<AuditPage />, { path: "/admin/audit", user: makeUser({ permissions: ["audit.view"] }) });
+        const page = renderPage(<AuditPage />, { path: "/admin/audit", user: makeUser({ permissions: ["audit.view"] }) });
 
         await screen.findByText("Вхід до кабінету");
+        await openFilters(page.user);
         expect(screen.queryByRole("combobox", { name: "Журнал" })).not.toBeInTheDocument();
         expect(screen.queryByRole("columnheader", { name: "Журнал" })).not.toBeInTheDocument();
     });
@@ -269,9 +286,13 @@ describe("AuditPage", () => {
 
     it("offers every trail to a platform administrator", async () => {
         mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()]));
-        renderPage(<AuditPage />, { path: "/admin/audit", user: makeUser({ permissions: ["audit.view", "administration.all"] }) });
+        const page = renderPage(<AuditPage />, {
+            path: "/admin/audit",
+            user: makeUser({ permissions: ["audit.view", "administration.all"] }),
+        });
 
         await screen.findByText("Вхід до кабінету");
+        await openFilters(page.user);
         expect(screen.getByRole("combobox", { name: "Журнал" })).toBeInTheDocument();
     });
 

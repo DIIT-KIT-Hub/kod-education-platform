@@ -59,6 +59,7 @@ export function JournalsAdminPage() {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={t`Журнали реєстрації`}
                 subtitle={t`У яких журналах організація реєструє документи та який індекс вони отримують.`}
                 breadcrumbs={[...hub, { text: t`Журнали реєстрації` }]}

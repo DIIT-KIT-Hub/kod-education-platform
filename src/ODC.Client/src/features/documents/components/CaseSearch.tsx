@@ -44,7 +44,7 @@ export function CaseSearch({ filing = false, chosenId, onPick }: CaseSearchProps
     return (
         <>
             <Field label={t`Справа`}>
-                {(ids) => <SearchInput id={ids.id} value={term} placeholder={t`Справа: індекс або заголовок`} onSearch={setTerm} />}
+                {(ids) => <SearchInput id={ids.id} labelled value={term} placeholder={t`Індекс або заголовок`} onSearch={setTerm} />}
             </Field>
             {items?.length === 0 && (
                 <p className={styles.nothing} role="status">

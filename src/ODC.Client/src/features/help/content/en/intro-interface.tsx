@@ -58,7 +58,8 @@ export function Content() {
             <ul>
                 <li>the search starts as soon as you stop typing;</li>
                 <li>
-                    a filter applies as soon as you choose it, and <Ui>Clear filters</Ui> removes all of them;
+                    a filter applies as soon as you choose it; the less used ones are under <Ui>Filters</Ui>, and <Ui>Clear all</Ui> removes
+                    all of them;
                 </li>
                 <li>to sort the rows, click the heading of a column;</li>
                 <li>

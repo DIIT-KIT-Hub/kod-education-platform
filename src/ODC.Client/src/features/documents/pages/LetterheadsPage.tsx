@@ -48,6 +48,7 @@ export function LetterheadsPage() {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={t`Бланки`}
                 subtitle={t`На них кабінет друкує документи, текст яких написано в редакторі. Бланк обирають у налаштуваннях виду документа.`}
                 breadcrumbs={[...hub, { text: t`Види документів`, to: "/admin/document-types" }, { text: t`Бланки` }]}

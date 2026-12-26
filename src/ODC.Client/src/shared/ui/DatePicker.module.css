@@ -1,25 +1,23 @@
+/*
+ * A date is ten characters: the field is as wide as they need with the button of the calendar, never as wide as its
+ * column (docs/UI-FILTERS-AND-SPACING.md, "Дати"). A page that wants another width passes a class.
+ */
 .picker {
-    position: relative;
-    min-width: 0;
+    width: 100%;
+    min-width: min(100%, 10.5rem);
+    max-width: 13rem;
+}
+
+.compact {
+    min-width: min(100%, 9.25rem);
+    max-width: 11rem;
 }
 
 .input {
-    composes: input from "./TextInput.module.css";
     font-variant-numeric: tabular-nums;
 }
 
-/* Stronger than the padding of the text field, whichever of the two files is loaded last. */
-.picker .input {
-    padding-right: calc(var(--ds-control-height-sm) + 0.75rem);
-}
-
-/* The look of toolbars: as high and as round as a compact select beside it. */
-.compact .input {
-    border-radius: var(--ds-radius-pill);
-}
-
-.input[data-rejected] {
-    border-color: var(--ds-color-danger);
+.rejected {
     animation: shake 0.35s var(--ds-ease-out);
 }
 
@@ -32,48 +30,6 @@
     80% {
         transform: translateX(4px);
     }
-}
-
-.toggle {
-    composes: ink from "../styles/ink.module.css";
-    position: absolute;
-    top: 50%;
-    right: 0.4rem;
-    display: grid;
-    place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--ds-color-text-muted);
-    cursor: pointer;
-    transform: translateY(-50%);
-}
-.compact .toggle {
-    width: 1.85rem;
-    height: 1.85rem;
-}
-
-/* Fingers get the whole height of the field as the target; the ink stays inside its border. */
-@media (pointer: coarse) {
-    .toggle,
-    .compact .toggle {
-        width: var(--ds-control-height-sm);
-        height: var(--ds-control-height-sm);
-        right: 0;
-    }
-}
-.picker[data-open] .toggle {
-    color: var(--ds-color-on-inverse);
-}
-.picker[data-open] .toggle::before {
-    opacity: 1;
-}
-.toggle:focus-visible {
-    outline: 2px solid var(--ds-color-focus);
-    outline-offset: 1px;
 }
 
 /* Calendar --------------------------------------------------------------------------------------------------------- */
@@ -90,6 +46,9 @@
     background: var(--ds-color-surface);
     color: var(--ds-color-text);
     box-shadow: var(--ds-shadow-lg);
+    /* A low window leaves less room than the calendar is high: it scrolls inside (the script sets the height). */
+    overflow-y: auto;
+    overscroll-behavior: contain;
     animation: open var(--ds-duration-base) var(--ds-ease-out) both;
 }
 
@@ -117,7 +76,9 @@
 }
 
 .nav {
-    composes: ink from "../styles/ink.module.css";
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     display: grid;
     place-items: center;
     width: 2.25rem;
@@ -129,7 +90,32 @@
     color: var(--ds-color-text-muted);
     font: inherit;
     cursor: pointer;
+    transition: color var(--ds-hover-duration) var(--ds-hover-ease);
 }
+
+.nav::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--ds-color-inverse);
+    opacity: 0;
+    transition: opacity var(--ds-hover-duration) var(--ds-hover-ease);
+    pointer-events: none;
+}
+
+/* Only where a pointer hovers: a tapped button would keep the fill. */
+@media (hover: hover) {
+    .nav:hover {
+        color: var(--ds-color-on-inverse);
+    }
+
+    .nav:hover::before {
+        opacity: 1;
+    }
+}
+
 .nav:focus-visible {
     outline: 2px solid var(--ds-color-focus);
     outline-offset: 1px;

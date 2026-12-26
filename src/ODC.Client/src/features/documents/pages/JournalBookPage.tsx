@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, BookMarked, FileInput, X } from "lucide-react";
+import { ArrowLeft, BookMarked, FileInput } from "lucide-react";
 import { useParams } from "react-router";
 import type { JournalEntryDto, RegistrationJournalDto } from "@/shared/api/schema";
 import { documentFlowNames } from "@/shared/i18n/display";
@@ -9,13 +9,15 @@ import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
-import { Button, ButtonLink } from "@/shared/ui/Button";
+import { ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { DatePicker } from "@/shared/ui/DatePicker";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
+import { FilterBar, FilterGroup, FilterRange, type AppliedFilter } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonPage, SkeletonTable } from "@/shared/ui/Skeleton";
 import { journalEntriesQuery, journalsQuery } from "@/features/documents/api/registrationApi";
@@ -115,6 +117,26 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
         setParams(next, { replace: true });
     }
 
+    const correspondentName = journal.flow === "Outgoing" ? t`Адресат` : t`Кореспондент`;
+    const applied: AppliedFilter[] = [];
+    if (filters.from) {
+        const day = formatDay(filters.from);
+        applied.push({ key: "from", label: t`Зареєстровано від: ${day}`, onRemove: () => filter("from", "") });
+    }
+
+    if (filters.to) {
+        const day = formatDay(filters.to);
+        applied.push({ key: "to", label: t`Зареєстровано до: ${day}`, onRemove: () => filter("to", "") });
+    }
+
+    if (filters.correspondent) {
+        applied.push({
+            key: "correspondent",
+            label: `${correspondentName}: ${filters.correspondent}`,
+            onRemove: () => filter("correspondent", ""),
+        });
+    }
+
     /**
      * What stands in place of a document the reader does not get: destroyed by an act, or out of their reach.
      *
@@ -146,7 +168,7 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
             : [
                   {
                       key: "correspondent",
-                      title: journal.flow === "Outgoing" ? t`Адресат` : t`Кореспондент`,
+                      title: correspondentName,
                       render: (entry: JournalEntryDto) => (
                           <>
                               {entry.correspondent ?? "—"}
@@ -183,6 +205,7 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={journal.name}
                 breadcrumbs={[{ text: t`Журнали реєстрації`, to: listAddress }, { text: journal.name }]}
                 actions={
@@ -201,37 +224,55 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
                 </div>
             </PageHeader>
 
-            <div className={styles.toolbar}>
-                <div className={styles.search}>
+            <FilterBar
+                search={
                     <SearchInput
+                        compact
                         value={filters.search ?? ""}
                         placeholder={t`Індекс, назва або зміст`}
                         onSearch={(value) => filter("search", value)}
                     />
-                </div>
-                {!internal && (
-                    <div className={styles.search}>
-                        <SearchInput
-                            value={filters.correspondent ?? ""}
-                            placeholder={journal.flow === "Outgoing" ? t`Адресат` : t`Кореспондент`}
-                            onSearch={(value) => filter("correspondent", value)}
+                }
+                actions={
+                    entries.data && entries.data.items.length > 0 ? <JournalExport journalId={journal.id} filters={filters} /> : undefined
+                }
+                applied={applied}
+                filtered={narrowed}
+                found={entries.data?.totalCount}
+                onReset={reset}
+            >
+                <FilterGroup title={t`Дати`}>
+                    <FilterRange label={t`Зареєстровано`}>
+                        <DatePicker
+                            aria-label={t`Зареєстровано від`}
+                            value={filters.from ?? ""}
+                            max={filters.to}
+                            onChange={(value) => filter("from", value)}
                         />
-                    </div>
+                        <DatePicker
+                            aria-label={t`Зареєстровано до`}
+                            value={filters.to ?? ""}
+                            min={filters.from}
+                            onChange={(value) => filter("to", value)}
+                        />
+                    </FilterRange>
+                </FilterGroup>
+                {!internal && (
+                    <FilterGroup title={t`Кореспонденція`}>
+                        <Field label={correspondentName}>
+                            {(ids) => (
+                                <SearchInput
+                                    {...ids}
+                                    labelled
+                                    value={filters.correspondent ?? ""}
+                                    placeholder={t`Назва або прізвище`}
+                                    onSearch={(value) => filter("correspondent", value)}
+                                />
+                            )}
+                        </Field>
+                    </FilterGroup>
                 )}
-                <Field label={t`Зареєстровано від`} className={styles.day}>
-                    {(ids) => (
-                        <DatePicker {...ids} value={filters.from ?? ""} max={filters.to} onChange={(value) => filter("from", value)} />
-                    )}
-                </Field>
-                <Field label={t`Зареєстровано до`} className={styles.day}>
-                    {(ids) => <DatePicker {...ids} value={filters.to ?? ""} min={filters.from} onChange={(value) => filter("to", value)} />}
-                </Field>
-                {entries.data && entries.data.items.length > 0 && (
-                    <div className={styles.exports}>
-                        <JournalExport journalId={journal.id} filters={filters} />
-                    </div>
-                )}
-            </div>
+            </FilterBar>
 
             {entries.isPending && <SkeletonTable rows={8} columns={5} />}
             {entries.data && (
@@ -243,13 +284,7 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
                     emptyIcon={BookMarked}
                     emptyTitle={narrowed ? t`Записів не знайдено` : t`Записів ще немає`}
                     emptyText={narrowed ? t`Змініть пошук або фільтри.` : t`Тут з'являться документи, зареєстровані в цьому журналі.`}
-                    emptyAction={
-                        narrowed && (
-                            <Button variant="secondary" icon={X} onClick={reset}>
-                                {t`Скинути фільтри`}
-                            </Button>
-                        )
-                    }
+                    emptyAction={narrowed && <ResetFilters onReset={reset} />}
                 />
             )}
         </>

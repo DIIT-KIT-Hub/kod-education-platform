@@ -11,16 +11,17 @@ import { Avatar } from "@/shared/ui/Avatar";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { Field } from "@/shared/ui/Field";
+import { FilterBar, FilterGroup, type AppliedFilter } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { userListQuery, userRolesQuery, userUnitsQuery, type UserFilters } from "@/features/admin/api/adminApi";
-import { ResetFilters } from "@/features/admin/components/ResetFilters";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { UserExportButtons } from "@/features/admin/components/UserExportButtons";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
-import { useListParams } from "@/features/admin/hooks/useListParams";
-import styles from "./admin.module.css";
+import { useListParams } from "@/shared/lib/listParams";
 
 /** The account states, in the order of the filter. */
 const statuses = Object.keys(userStatusNames) as UserStatusFilter[];
@@ -44,7 +45,7 @@ export function UsersPage() {
     const { t } = useLingui();
     const user = useCurrentUser();
     const hub = useAdminCrumbs();
-    const { list, get, setFilter, filtered, narrowed, reset } = useListParams();
+    const { list, get, setFilter, filtered, reset } = useListParams();
     const platform = hasPermission(user, Permissions.administrationAll);
     const [taxNumber, setTaxNumber] = useState("");
     const filters: UserFilters = {
@@ -79,7 +80,24 @@ export function UsersPage() {
     }
 
     const canExport = hasPermission(user, Permissions.usersExport);
-    const resettable = narrowed || taxNumber !== "";
+    const narrowed = filtered || taxNumber !== "";
+
+    // The filters of the panel that are on.
+    const applied: AppliedFilter[] = [];
+    if (filters.unitId) {
+        const unitName = units.data?.find((unit) => unit.id === filters.unitId)?.name ?? "…";
+        applied.push({ key: "unit", label: t`Підрозділ: ${unitName}`, onRemove: () => setFilter("unit", undefined) });
+    }
+
+    if (filters.roleId) {
+        const roleName = roles.data?.find((role) => role.id === filters.roleId)?.name ?? "…";
+        applied.push({ key: "role", label: t`Роль: ${roleName}`, onRemove: () => setFilter("role", undefined) });
+    }
+
+    if (filters.taxNumber) {
+        applied.push({ key: "taxNumber", label: t`РНОКПП: ${taxNumber}`, onRemove: () => searchTaxNumber("") });
+    }
+
     const columns: GridColumn<UserListItemDto>[] = [
         {
             key: "name",
@@ -156,6 +174,7 @@ export function UsersPage() {
                         : t`Облікові записи працівників і зовнішніх користувачів Вашої організації.`
                 }
                 breadcrumbs={[...hub, { text: t`Користувачі` }]}
+                width="wide"
                 actions={
                     <>
                         {hasPermission(user, Permissions.usersImport) && (
@@ -172,18 +191,16 @@ export function UsersPage() {
                 }
             />
 
-            <div className={[styles.toolbar, styles.rich].join(" ")}>
-                <SearchInput
-                    value={list.search ?? ""}
-                    placeholder={t`ПІБ або електронна пошта`}
-                    onSearch={(value) => setFilter("search", value)}
-                />
-                {platform && (
-                    <div className={styles.filter}>
-                        <SearchInput value={taxNumber} placeholder={t`РНОКПП`} onSearch={searchTaxNumber} />
-                    </div>
-                )}
-                <div className={styles.filter}>
+            <FilterBar
+                search={
+                    <SearchInput
+                        compact
+                        value={list.search ?? ""}
+                        placeholder={t`Прізвище або пошта`}
+                        onSearch={(value) => setFilter("search", value)}
+                    />
+                }
+                quick={
                     <Select
                         compact
                         aria-label={t`Статус`}
@@ -191,38 +208,51 @@ export function UsersPage() {
                         onChange={(value) => setFilter("status", value === "All" ? undefined : value)}
                         options={statuses.map((status) => ({ value: status, label: t(userStatusNames[status]) }))}
                     />
-                </div>
-                <div className={styles.filter}>
-                    <Select
-                        compact
-                        aria-label={t`Підрозділ`}
-                        value={filters.unitId ?? ""}
-                        onChange={(value) => setFilter("unit", value)}
-                        options={[
-                            { value: "", label: t`Усі підрозділи` },
-                            ...(units.data ?? []).map((unit) => ({ value: unit.id, label: unit.name, depth: unit.depth })),
-                        ]}
-                    />
-                </div>
-                <div className={styles.filter}>
-                    <Select
-                        compact
-                        aria-label={t`Роль`}
-                        value={filters.roleId ?? ""}
-                        onChange={(value) => setFilter("role", value)}
-                        options={[
-                            { value: "", label: t`Усі ролі` },
-                            ...(roles.data ?? []).map((role) => ({ value: role.id, label: role.name })),
-                        ]}
-                    />
-                </div>
-                {(canExport || resettable) && (
-                    <div className={styles.toolActions}>
-                        {resettable && <ResetFilters quiet onReset={resetAll} />}
-                        {canExport && <UserExportButtons filters={filters} named size="sm" />}
-                    </div>
+                }
+                actions={canExport ? <UserExportButtons filters={filters} named size="sm" /> : undefined}
+                applied={applied}
+                filtered={narrowed}
+                found={users.data?.totalCount}
+                onReset={resetAll}
+            >
+                <FilterGroup title={t`Посада`}>
+                    <Field label={t`Підрозділ`}>
+                        {(ids) => (
+                            <Select
+                                {...ids}
+                                value={filters.unitId ?? ""}
+                                onChange={(value) => setFilter("unit", value)}
+                                options={[
+                                    { value: "", label: t`Усі підрозділи` },
+                                    ...(units.data ?? []).map((unit) => ({ value: unit.id, label: unit.name, depth: unit.depth })),
+                                ]}
+                            />
+                        )}
+                    </Field>
+                    <Field label={t`Роль`}>
+                        {(ids) => (
+                            <Select
+                                {...ids}
+                                value={filters.roleId ?? ""}
+                                onChange={(value) => setFilter("role", value)}
+                                options={[
+                                    { value: "", label: t`Усі ролі` },
+                                    ...(roles.data ?? []).map((role) => ({ value: role.id, label: role.name })),
+                                ]}
+                            />
+                        )}
+                    </Field>
+                </FilterGroup>
+                {platform && (
+                    <FilterGroup title={t`Обліковий запис`}>
+                        <Field label={t`РНОКПП`} hint={t`Введіть номер повністю.`}>
+                            {(ids) => (
+                                <SearchInput {...ids} labelled value={taxNumber} placeholder={t`10 цифр`} onSearch={searchTaxNumber} />
+                            )}
+                        </Field>
+                    </FilterGroup>
                 )}
-            </div>
+            </FilterBar>
 
             {users.isPending && <SkeletonTable rows={8} columns={3} avatar />}
             {users.data && (
@@ -233,7 +263,7 @@ export function UsersPage() {
                     caption={t`Користувачі`}
                     emptyIcon={Users}
                     emptyTitle={t`Користувачів не знайдено`}
-                    emptyAction={(filtered || taxNumber !== "") && <ResetFilters onReset={resetAll} />}
+                    emptyAction={narrowed && <ResetFilters onReset={resetAll} />}
                 />
             )}
         </>

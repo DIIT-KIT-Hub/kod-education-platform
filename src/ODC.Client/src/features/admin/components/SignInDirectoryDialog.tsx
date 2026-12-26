@@ -273,7 +273,7 @@ function DirectoryForm({ existing, hosts, onClose }: DirectoryFormProps) {
                         {...ids}
                         {...register("bindDn")}
                         maxLength={maxBindDnLength}
-                        placeholder="CN=odc,OU=Service,DC=company,DC=ua"
+                        placeholder="CN=odc,DC=company,DC=ua"
                         autoComplete="off"
                         spellCheck={false}
                     />
@@ -298,7 +298,7 @@ function DirectoryForm({ existing, hosts, onClose }: DirectoryFormProps) {
                         {...ids}
                         {...register("baseDn")}
                         maxLength={maxBaseDnLength}
-                        placeholder="OU=People,DC=company,DC=ua"
+                        placeholder="OU=People,DC=org,DC=ua"
                         autoComplete="off"
                         spellCheck={false}
                     />

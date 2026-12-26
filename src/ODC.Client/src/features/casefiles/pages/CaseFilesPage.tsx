@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CopyPlus, Flame, FolderArchive, Plus, X } from "lucide-react";
+import { CopyPlus, Flame, FolderArchive, Plus } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { CaseFileListItemDto } from "@/shared/api/schema";
@@ -13,7 +13,9 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
@@ -22,7 +24,6 @@ import { caseFilesApi, caseFilesQuery, caseFileYearsQuery, refreshCaseFiles } fr
 import { CaseSections } from "@/features/casefiles/components/CaseSections";
 import { RetentionTerm } from "@/features/casefiles/components/RetentionTerm";
 import { caseFileStates, caseFileStateTones, pageNumber } from "@/features/casefiles/lib/caseFiles";
-import styles from "./casefiles.module.css";
 
 /**
  * The nomenclature of cases by years, and the closed cases whose retention period is over.
@@ -55,10 +56,8 @@ export function CaseFilesPage() {
         }),
         enabled: everyYear || chosen !== null || !years.isPending,
     });
-    // The nomenclature is always of some year; among the expired cases, which are of every year, a year is a filter. The
-    // search has its own cross.
-    const filtered = state !== undefined || (expired && !everyYear);
-    const narrowed = search !== undefined || filtered;
+    // The nomenclature is always of some year; among the expired cases, which are of every year, a year is a filter.
+    const narrowed = search !== undefined || state !== undefined || (expired && !everyYear);
     const isEmpty = result.data?.items.length === 0;
 
     /**
@@ -193,6 +192,7 @@ export function CaseFilesPage() {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={t`Справи`}
                 subtitle={t`Номенклатура справ організації: де лежать завершені документи й скільки їх зберігати.`}
                 actions={
@@ -208,44 +208,49 @@ export function CaseFilesPage() {
             />
             <CaseSections current={expired ? "expired" : "nomenclature"} />
 
-            <div className={styles.toolbar}>
-                <SearchInput value={search ?? ""} placeholder={t`Індекс або заголовок`} onSearch={(value) => filter("search", value)} />
-                <div className={styles.filter}>
-                    <Select
+            <FilterBar
+                search={
+                    <SearchInput
                         compact
-                        aria-label={t`Рік номенклатури`}
-                        value={everyYear ? "all" : String(year ?? "all")}
-                        onChange={(value) => filter("year", value)}
-                        options={yearOptions}
+                        value={search ?? ""}
+                        placeholder={t`Індекс або заголовок`}
+                        onSearch={(value) => filter("search", value)}
                     />
-                </div>
-                {!expired && (
-                    <div className={styles.filter}>
+                }
+                quick={
+                    <>
                         <Select
                             compact
-                            aria-label={t`Статус справи`}
-                            value={state ?? ""}
-                            onChange={(value) => filter("state", value)}
-                            options={[
-                                { value: "", label: t({ message: "Усі статуси", context: "case-file" }) },
-                                ...caseFileStates.map((item) => ({ value: item, label: t(caseFileStateNames[item]) })),
-                            ]}
+                            aria-label={t`Рік номенклатури`}
+                            value={everyYear ? "all" : String(year ?? "all")}
+                            onChange={(value) => filter("year", value)}
+                            options={yearOptions}
                         />
-                    </div>
-                )}
-                {filtered && (
-                    <Button variant="ghost" size="sm" icon={X} onClick={reset}>
-                        {t`Скинути фільтри`}
-                    </Button>
-                )}
-                {canKeep && !expired && year !== undefined && !isEmpty && (
-                    <div className={styles.toolActions}>
+                        {!expired && (
+                            <Select
+                                compact
+                                aria-label={t`Статус справи`}
+                                value={state ?? ""}
+                                onChange={(value) => filter("state", value)}
+                                options={[
+                                    { value: "", label: t({ message: "Усі статуси", context: "case-file" }) },
+                                    ...caseFileStates.map((item) => ({ value: item, label: t(caseFileStateNames[item]) })),
+                                ]}
+                            />
+                        )}
+                    </>
+                }
+                actions={
+                    canKeep && !expired && year !== undefined && !isEmpty ? (
                         <Button variant="secondary" size="sm" icon={CopyPlus} busy={copying} onClick={() => void rollOver(year)}>
                             {t`Скопіювати на наступний рік`}
                         </Button>
-                    </div>
-                )}
-            </div>
+                    ) : undefined
+                }
+                filtered={narrowed}
+                onReset={reset}
+                found={result.data?.totalCount}
+            />
 
             {result.isPending && <SkeletonTable rows={8} columns={4} />}
             {result.data && (
@@ -257,15 +262,7 @@ export function CaseFilesPage() {
                     emptyIcon={FolderArchive}
                     emptyTitle={empty.title}
                     emptyText={empty.text}
-                    emptyAction={
-                        narrowed ? (
-                            <Button variant="secondary" icon={X} onClick={reset}>
-                                {t`Скинути фільтри`}
-                            </Button>
-                        ) : (
-                            canKeep && !expired && addLink
-                        )
-                    }
+                    emptyAction={narrowed ? <ResetFilters onReset={reset} /> : canKeep && !expired && addLink}
                 />
             )}
         </>

@@ -14,6 +14,7 @@ import { Avatar } from "@/shared/ui/Avatar";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
+import { Field } from "@/shared/ui/Field";
 import { Pagination } from "@/shared/ui/Pagination";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
@@ -150,7 +151,6 @@ export function DocumentComments({ documentId }: { readonly documentId: string }
             {canWrite && (
                 <CommentForm
                     label={t`Новий коментар`}
-                    placeholder={t`Напишіть коментар…`}
                     submitText={t`Надіслати`}
                     text={draft}
                     onText={setDraft}
@@ -305,7 +305,7 @@ function EditForm({ initial, onSubmit, onCancel }: EditFormProps) {
  * Props of {@link CommentForm}.
  */
 interface CommentFormProps {
-    /** The accessible name of the field. */
+    /** The label of the field. */
     readonly label: string;
     /** The label of the button that sends. */
     readonly submitText: string;
@@ -319,8 +319,6 @@ interface CommentFormProps {
     readonly onSubmit: (body: string) => void;
     /** Leaves the form (Escape too). */
     readonly onCancel?: () => void;
-    /** The placeholder. */
-    readonly placeholder?: string;
     /** Focuses the field when it appears. */
     readonly autoFocus?: boolean;
 }
@@ -330,7 +328,7 @@ interface CommentFormProps {
  * @param props The props.
  * @returns The form.
  */
-function CommentForm({ label, submitText, text, onText, busy, onSubmit, onCancel, placeholder, autoFocus }: CommentFormProps) {
+function CommentForm({ label, submitText, text, onText, busy, onSubmit, onCancel, autoFocus }: CommentFormProps) {
     const { t } = useLingui();
     const length = text.length;
 
@@ -351,24 +349,27 @@ function CommentForm({ label, submitText, text, onText, busy, onSubmit, onCancel
                 send();
             }}
         >
-            <Textarea
-                className={styles.input}
-                rows={2}
-                maxLength={bodyMaxLength}
-                value={text}
-                placeholder={placeholder}
-                aria-label={label}
-                autoFocus={autoFocus}
-                onChange={(event) => onText(event.target.value)}
-                onKeyDown={(event) => {
-                    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                        event.preventDefault();
-                        send();
-                    } else if (event.key === "Escape" && onCancel) {
-                        onCancel();
-                    }
-                }}
-            />
+            <Field label={label}>
+                {(ids) => (
+                    <Textarea
+                        {...ids}
+                        className={styles.input}
+                        rows={2}
+                        maxLength={bodyMaxLength}
+                        value={text}
+                        autoFocus={autoFocus}
+                        onChange={(event) => onText(event.target.value)}
+                        onKeyDown={(event) => {
+                            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                                event.preventDefault();
+                                send();
+                            } else if (event.key === "Escape" && onCancel) {
+                                onCancel();
+                            }
+                        }}
+                    />
+                )}
+            </Field>
             <div className={styles.formActions}>
                 <span className={styles.counter}>{t`${length} із ${bodyMaxLength} символів`}</span>
                 {onCancel && (

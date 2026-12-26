@@ -49,13 +49,32 @@
     min-width: 0;
 }
 
+/* A phone: five levels of resolutions leave the width to the words. */
+@media (max-width: 479.98px) {
+    .children {
+        padding-inline-start: var(--ds-space-2);
+    }
+
+    .resolution {
+        padding: var(--ds-space-3);
+    }
+}
+
+/* Three digits need no more. */
+.days {
+    max-width: 7rem;
+}
+
+/* Words keep a readable line on a wide screen. */
 .text {
+    max-width: 70ch;
     margin: 0;
     white-space: pre-line;
     overflow-wrap: anywhere;
 }
 
 .note {
+    max-width: 70ch;
     margin: 0;
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-sm);

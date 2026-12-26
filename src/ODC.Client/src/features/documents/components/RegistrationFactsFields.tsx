@@ -111,6 +111,7 @@ export function RegistrationFactsFields({ flow, facts, checked, onChange }: Regi
                         {(ids) => (
                             <TextInput
                                 {...ids}
+                                className={styles.count}
                                 value={facts[key]}
                                 inputMode="numeric"
                                 maxLength={6}

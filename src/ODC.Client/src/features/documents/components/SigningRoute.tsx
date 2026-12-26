@@ -276,7 +276,7 @@ export function SigningRoute({ document }: { readonly document: DocumentDetailsD
                 <div className={styles.search}>
                     <SearchInput
                         value={term}
-                        placeholder={t`Прізвище, ім'я або посада`}
+                        placeholder={t`Прізвище або посада`}
                         onSearch={(next) => {
                             setTerm(next);
                             setChosen(null);

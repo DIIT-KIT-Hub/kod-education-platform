@@ -30,9 +30,7 @@ export function CounterpartyFilter({ onCounterparty }: CounterpartyFilterProps) 
     return (
         <div ref={place} className={styles.search}>
             <Field label={t`Контрагент`}>
-                {(ids) => (
-                    <SearchInput id={ids.id} labelled value={term} placeholder={t`Контрагент: назва або код ЄДРПОУ`} onSearch={setTerm} />
-                )}
+                {(ids) => <SearchInput id={ids.id} labelled value={term} placeholder={t`Назва або ЄДРПОУ`} onSearch={setTerm} />}
             </Field>
             {items?.length === 0 && (
                 <p className={styles.nothing} role="status">

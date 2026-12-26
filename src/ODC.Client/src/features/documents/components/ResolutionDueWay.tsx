@@ -5,6 +5,7 @@ import { Field } from "@/shared/ui/Field";
 import { Segmented } from "@/shared/ui/Segmented";
 import { TextInput } from "@/shared/ui/TextInput";
 import { maxWorkingDays, resolutionDueDayQuery } from "@/features/documents/api/resolutionsApi";
+import styles from "./Resolutions.module.css";
 
 /** How a last day is given: as a day, or as a number of working days from today. */
 export type DueWay = "day" | "workingDays";
@@ -81,6 +82,7 @@ export function WorkingDaysField({ value, onChange, error }: WorkingDaysFieldPro
             {(ids) => (
                 <TextInput
                     {...ids}
+                    className={styles.days}
                     inputMode="numeric"
                     autoComplete="off"
                     maxLength={3}

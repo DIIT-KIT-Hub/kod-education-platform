@@ -10,8 +10,10 @@ import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import layout from "@/shared/styles/layout.module.css";
 import { ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
@@ -35,22 +37,21 @@ type TicketsView = "open" | "assigned" | "all";
 export function TicketsAdminPage() {
     const { t } = useLingui();
     const hub = useAdminCrumbs();
-    const { filters, scope, setFilter } = useTicketFilters();
+    const { filters, scope, setFilter, reset } = useTicketFilters();
     const [params] = useViewParams();
     const view: TicketsView = scope === "assigned" || scope === "all" ? scope : "open";
     const status = view === "open" && filters.status && endedStates.includes(filters.status) ? undefined : filters.status;
     const tickets = useQuery(allTicketsQuery({ ...filters, status, openOnly: view === "open", assignedToMe: view === "assigned" }));
-    const narrowed = status !== undefined || filters.category !== undefined;
+    const filtered = Boolean(filters.search) || status !== undefined || filters.category !== undefined;
 
     /**
      * The address of a list of the page. The status is left behind: not every list has it.
      * @param next The list.
-     * @param cleared The parameters to clear besides.
      * @returns The address with the view.
      */
-    function addressOf(next: TicketsView, cleared: readonly string[] = []): string {
+    function addressOf(next: TicketsView): string {
         const kept = new URLSearchParams(params);
-        for (const name of ["scope", "status", "page", ...cleared]) {
+        for (const name of ["scope", "status", "page"]) {
             kept.delete(name);
         }
 
@@ -118,6 +119,7 @@ export function TicketsAdminPage() {
                 title={t`Звернення до підтримки`}
                 subtitle={t`Помилки, пропозиції та запитання користувачів: відповідайте, призначайте виконавців і змінюйте статус.`}
                 breadcrumbs={[...hub, { text: t`Звернення до підтримки` }]}
+                width="wide"
             />
 
             <Tabs label={t`Які звернення показати`}>
@@ -132,39 +134,45 @@ export function TicketsAdminPage() {
                 </Tab>
             </Tabs>
 
-            <div className={styles.toolbar}>
-                <SearchInput
-                    value={filters.search ?? ""}
-                    placeholder={t`Номер, тема або автор`}
-                    onSearch={(value) => setFilter("search", value)}
-                />
-                <div className={styles.filter}>
-                    <Select
+            <FilterBar
+                search={
+                    <SearchInput
                         compact
-                        aria-label={t`Статус`}
-                        value={status ?? ""}
-                        onChange={(value) => setFilter("status", value)}
-                        options={[
-                            { value: "", label: t`Усі статуси` },
-                            ...Object.entries(ticketStatusNames)
-                                .filter(([value]) => view !== "open" || !endedStates.includes(value as TicketStatus))
-                                .map(([value, name]) => ({ value, label: t(name) })),
-                        ]}
+                        value={filters.search ?? ""}
+                        placeholder={t`Номер, тема або автор`}
+                        onSearch={(value) => setFilter("search", value)}
                     />
-                </div>
-                <div className={styles.filter}>
-                    <Select
-                        compact
-                        aria-label={t`Категорія`}
-                        value={filters.category ?? ""}
-                        onChange={(value) => setFilter("category", value)}
-                        options={[
-                            { value: "", label: t`Усі категорії` },
-                            ...Object.entries(ticketCategoryNames).map(([value, name]) => ({ value, label: t(name) })),
-                        ]}
-                    />
-                </div>
-            </div>
+                }
+                quick={
+                    <>
+                        <Select
+                            compact
+                            aria-label={t`Статус`}
+                            value={status ?? ""}
+                            onChange={(value) => setFilter("status", value)}
+                            options={[
+                                { value: "", label: t`Усі статуси` },
+                                ...Object.entries(ticketStatusNames)
+                                    .filter(([value]) => view !== "open" || !endedStates.includes(value as TicketStatus))
+                                    .map(([value, name]) => ({ value, label: t(name) })),
+                            ]}
+                        />
+                        <Select
+                            compact
+                            aria-label={t`Категорія`}
+                            value={filters.category ?? ""}
+                            onChange={(value) => setFilter("category", value)}
+                            options={[
+                                { value: "", label: t`Усі категорії` },
+                                ...Object.entries(ticketCategoryNames).map(([value, name]) => ({ value, label: t(name) })),
+                            ]}
+                        />
+                    </>
+                }
+                filtered={filtered}
+                found={tickets.data?.totalCount}
+                onReset={reset}
+            />
 
             {tickets.isPending && <SkeletonTable rows={8} columns={4} />}
             {tickets.data && (
@@ -176,18 +184,14 @@ export function TicketsAdminPage() {
                     emptyIcon={LifeBuoy}
                     emptyTitle={t`Звернень не знайдено`}
                     emptyAction={
-                        (narrowed || filters.search) && (
+                        filtered && (
                             <>
                                 {view !== "all" && filters.search && (
                                     <ButtonLink to={addressOf("all")} variant="secondary">
                                         {t`Шукати в усіх`}
                                     </ButtonLink>
                                 )}
-                                {(narrowed || view === "all") && (
-                                    <ButtonLink to={addressOf(view, ["search", "category"])} variant="secondary">
-                                        {t`Скинути фільтри`}
-                                    </ButtonLink>
-                                )}
+                                <ResetFilters onReset={reset} />
                             </>
                         )
                     }

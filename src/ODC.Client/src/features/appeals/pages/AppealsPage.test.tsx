@@ -42,6 +42,36 @@ describe("AppealsPage", () => {
         await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ view: "Overdue", kind: "Complaint", page: 1 }));
     });
 
+    it("keeps the dates behind the button of the filters and shows them as chips", async () => {
+        mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
+        const calls = mockApi("post", "/api/v1/appeals/searches", makePage([makeAppealRow()]));
+        const { user } = renderRegister("/appeals?view=All&kind=Complaint&from=2026-11-01&to=2026-12-01");
+        await screen.findByRole("table", { name: "Усі" });
+        expect(calls[0]?.body).toMatchObject({ registeredFrom: "2026-11-01", registeredTo: "2026-12-01" });
+        expect(screen.queryByRole("group", { name: "Зареєстровано" })).not.toBeInTheDocument();
+
+        // The kind stands in the row and shows its value itself: the button counts only what is behind it.
+        await user.click(screen.getByRole("button", { name: "Фільтри (2)" }));
+        const range = within(screen.getByRole("group", { name: "Зареєстровано" }));
+        expect(range.getByRole("textbox", { name: "Зареєстровано від" })).toHaveValue("01.11.2026");
+        expect(range.getByRole("textbox", { name: "Зареєстровано до" })).toHaveValue("01.12.2026");
+
+        await user.click(screen.getByRole("button", { name: "Прибрати фільтр: Зареєстровано від: 01.11.2026" }));
+
+        await waitFor(() => expect(calls.at(-1)?.body).not.toHaveProperty("registeredFrom"));
+        expect(calls.at(-1)?.body).toMatchObject({ view: "All", kind: "Complaint", registeredTo: "2026-12-01" });
+    });
+
+    it("leaves out a date of the address that is no date", async () => {
+        mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
+        const calls = mockApi("post", "/api/v1/appeals/searches", makePage([makeAppealRow()]));
+        renderRegister("/appeals?view=All&from=yesterday");
+
+        expect(await screen.findByRole("table", { name: "Усі" })).toBeInTheDocument();
+        expect(calls[0]?.body).not.toHaveProperty("registeredFrom");
+        expect(screen.getByRole("button", { name: "Фільтри" })).toBeInTheDocument();
+    });
+
     it("never names an applicant who is hidden, erased or unknown", async () => {
         mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
         mockApi(

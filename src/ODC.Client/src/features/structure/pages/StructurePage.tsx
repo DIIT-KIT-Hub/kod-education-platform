@@ -6,12 +6,13 @@ import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/ses
 import { ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { unitTreeQuery } from "@/features/structure/api/structureApi";
 import { filterTree, UnitTree } from "@/features/structure/components/UnitTree";
-import styles from "./structure.module.css";
 
 /**
  * The organizational tree: every organization with its units, filtered by name or code.
@@ -27,6 +28,21 @@ export function StructurePage() {
     const canCreateOrganization = canManage && hasPermission(user, Permissions.administrationAll);
     const text = search.trim().toLocaleLowerCase();
     const nodes = tree.data ? filterTree(tree.data, text) : [];
+
+    /**
+     * Narrows the tree.
+     * @param value The text; an empty one shows the whole tree.
+     */
+    function find(value: string): void {
+        const next = new URLSearchParams(params);
+        if (value) {
+            next.set("search", value);
+        } else {
+            next.delete("search");
+        }
+
+        setParams(next, { replace: true });
+    }
 
     return (
         <>
@@ -50,22 +66,7 @@ export function StructurePage() {
             />
 
             {tree.data && tree.data.length > 0 && (
-                <div className={styles.toolbar}>
-                    <SearchInput
-                        value={search}
-                        placeholder={t`Назва, абревіатура або код підрозділу`}
-                        onSearch={(value) => {
-                            const next = new URLSearchParams(params);
-                            if (value) {
-                                next.set("search", value);
-                            } else {
-                                next.delete("search");
-                            }
-
-                            setParams(next, { replace: true });
-                        }}
-                    />
-                </div>
+                <FilterBar search={<SearchInput compact value={search} placeholder={t`Назва, абревіатура, код`} onSearch={find} />} />
             )}
 
             {tree.isPending && <SkeletonList rows={10} media="icon" lines={1} nested framed />}
@@ -74,7 +75,9 @@ export function StructurePage() {
                     {tree.data.length === 0 ? (
                         <EmptyState icon={Network} title={t`Структуру ще не заповнено`} />
                     ) : nodes.length === 0 ? (
-                        <EmptyState icon={SearchX} title={t`Підрозділів не знайдено`} text={t`Спробуйте іншу назву або код.`} />
+                        <EmptyState icon={SearchX} title={t`Підрозділів не знайдено`} text={t`Спробуйте іншу назву або код.`}>
+                            <ResetFilters onReset={() => find("")} />
+                        </EmptyState>
                     ) : (
                         // A new search opens the branches that lead to the results again.
                         <UnitTree key={text} nodes={nodes} expanded={text.length > 0} />

@@ -3,11 +3,15 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useRef, type MouseEvent } from "react";
 import { Link } from "react-router";
 import { formatNumber } from "@/shared/i18n/format";
+import ink from "@/shared/styles/ink.module.css";
 import { Icon } from "./Icon";
 import styles from "./Pagination.module.css";
 import { Select } from "./Select";
 import { revealTop } from "@/shared/lib/reveal";
 import { pageSizes as offeredSizes, useViewParams } from "@/shared/lib/viewParams";
+
+/** The classes of a page button: the shared hover and its own shape. */
+const pageClass = `${ink.ink} ${styles.page}`;
 
 /**
  * Props of {@link Pagination}.
@@ -117,7 +121,7 @@ export function Pagination({ page, pageSize, totalCount, pageParam = "page", pag
             {totalPages > 1 && (
                 <div className={styles.pages}>
                     <Link
-                        className={styles.page}
+                        className={pageClass}
                         preventScrollReset
                         onClick={page <= 1 ? stay : toStart}
                         {...pageLink(page - 1)}
@@ -134,7 +138,7 @@ export function Pagination({ page, pageSize, totalCount, pageParam = "page", pag
                         ) : (
                             <Link
                                 key={item}
-                                className={styles.page}
+                                className={pageClass}
                                 preventScrollReset
                                 onClick={toStart}
                                 {...pageLink(item)}
@@ -146,7 +150,7 @@ export function Pagination({ page, pageSize, totalCount, pageParam = "page", pag
                         ),
                     )}
                     <Link
-                        className={styles.page}
+                        className={pageClass}
                         preventScrollReset
                         onClick={page >= totalPages ? stay : toStart}
                         {...pageLink(page + 1)}

@@ -1,12 +1,3 @@
-/* The search and the filters over the register. */
-.toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ds-space-3);
-    margin-bottom: var(--ds-space-4);
-}
-
 .formGrid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
@@ -81,10 +72,9 @@
     outline: none;
 }
 
-/* The two days of a period, side by side while both fit. */
-.period {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
+/* Two related days, side by side while both fit. */
+.dates {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
     gap: var(--ds-space-4);
 }

@@ -157,7 +157,7 @@ describe("SignatureReport", () => {
         await user.click(warned);
         expect(names()).toHaveLength(10);
 
-        const search = screen.getByRole("searchbox", { name: "Прізвище, ім'я або організація" });
+        const search = screen.getByRole("searchbox", { name: "Прізвище або організація" });
         await user.type(search, "номер30{Enter}");
         await waitFor(() => expect(names()).toEqual(["Підписант Номер30", "Підписант Номер300"]));
         await user.clear(search);

@@ -18,10 +18,18 @@
     animation: var(--ds-anim-scale-in);
 }
 
+@media (max-width: 479.98px) {
+    .field {
+        padding: var(--ds-space-3);
+    }
+}
+
+/* The buttons go under the name of the field when they do not fit beside it. */
 .head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--ds-space-3);
+    gap: var(--ds-space-2) var(--ds-space-3);
     min-width: 0;
 }
 
@@ -37,6 +45,12 @@
 .tools {
     display: flex;
     flex: none;
+    margin-inline-start: auto;
+}
+
+/* Four digits need no more. */
+.number {
+    max-width: 7rem;
 }
 
 /* The parts of one field, side by side while they fit. */

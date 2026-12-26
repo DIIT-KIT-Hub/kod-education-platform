@@ -138,17 +138,19 @@ export function ContractTermsFields({ form, checked, limited = false, onChange }
             >
                 {t`Сума з ПДВ`}
             </Checkbox>
-            <Field label={t`Діє з`}>
-                {(ids) => <DatePicker {...ids} value={form.startsOn} onChange={(startsOn) => change({ startsOn })} />}
-            </Field>
-            <Field
-                label={t`Діє до`}
-                required={form.automatic}
-                error={problems.endsOn && t(problems.endsOn)}
-                hint={t`Останній день дії. Залиште порожнім для безстрокового договору.`}
-            >
-                {(ids) => <DatePicker {...ids} value={form.endsOn} onChange={(endsOn) => change({ endsOn })} />}
-            </Field>
+            <div className={styles.term}>
+                <Field label={t`Діє з`}>
+                    {(ids) => <DatePicker {...ids} value={form.startsOn} onChange={(startsOn) => change({ startsOn })} />}
+                </Field>
+                <Field
+                    label={t`Діє до`}
+                    required={form.automatic}
+                    error={problems.endsOn && t(problems.endsOn)}
+                    hint={t`Останній день дії. Залиште порожнім для безстрокового договору.`}
+                >
+                    {(ids) => <DatePicker {...ids} value={form.endsOn} onChange={(endsOn) => change({ endsOn })} />}
+                </Field>
+            </div>
             <Checkbox
                 className={styles.full}
                 checked={form.automatic}

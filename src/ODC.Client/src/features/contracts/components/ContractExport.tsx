@@ -6,7 +6,6 @@ import type { RegisterFormat } from "@/shared/api/schema";
 import { Button } from "@/shared/ui/Button";
 import { toast } from "@/shared/ui/Toast";
 import { exportContracts, type ContractFilters } from "@/features/contracts/api/contractsRegisterApi";
-import styles from "./ContractFilters.module.css";
 
 /** The formats, in the order of the buttons. */
 const formats: readonly RegisterFormat[] = ["Xlsx", "Csv"];
@@ -38,7 +37,7 @@ export function ContractExport({ filters }: { readonly filters: ContractFilters 
     }
 
     return (
-        <div className={styles.export}>
+        <>
             {formats.map((format) => {
                 const name = format.toUpperCase();
                 return (
@@ -55,6 +54,6 @@ export function ContractExport({ filters }: { readonly filters: ContractFilters 
                     </Button>
                 );
             })}
-        </div>
+        </>
     );
 }

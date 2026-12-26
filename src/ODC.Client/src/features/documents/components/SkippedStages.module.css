@@ -22,7 +22,7 @@
 
 .stages li {
     display: grid;
-    gap: 0.1rem;
+    gap: var(--ds-space-1);
     overflow-wrap: anywhere;
 }
 

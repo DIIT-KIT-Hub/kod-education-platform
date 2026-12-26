@@ -56,6 +56,7 @@ export function DocumentTypesPage() {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={t`Види документів`}
                 subtitle={t`Що обирає автор нового документа: власні поля, нумерація та маршрут за замовчуванням для кожного виду.`}
                 breadcrumbs={[...hub, { text: t`Види документів` }]}

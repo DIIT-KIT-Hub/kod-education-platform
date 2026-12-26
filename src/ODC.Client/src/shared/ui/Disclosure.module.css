@@ -3,7 +3,6 @@
  * the ink of the surface it stands on, so it looks right on the page, in a card and on an inverse surface, in both themes.
  */
 .disclosure {
-    composes: unfold from "../styles/unfold.module.css";
     --_ink: var(--ds-color-text);
     --_paper: var(--ds-color-surface);
     min-width: 0;

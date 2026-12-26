@@ -1,6 +1,9 @@
 /*
  * The "ink" hover of button-like controls (segmented options, pagination, pickers, chips): a fill of the theme's contrast
- * colour fades in and the text turns to the opposite colour. Compose it: `composes: ink from "../styles/ink.module.css";`.
+ * colour fades in and the text turns to the opposite colour. The element carries this class beside its own
+ * (`className={`${ink.ink} ${styles.page}`}`), and the module that does so imports this file before its own styles.
+ * Never `composes: ink from …`: the bundler then copies this file into every stylesheet that composes it, and a copy
+ * loaded after the component's own rules overrides them (scripts/check-styles.mjs fails the build on such a copy).
  * --_ink and --_ink-fg change the colours.
  */
 .ink {

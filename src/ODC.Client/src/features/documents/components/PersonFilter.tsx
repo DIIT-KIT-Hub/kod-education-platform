@@ -15,10 +15,8 @@ import picker from "./RouteField.module.css";
  * Props of {@link PersonFilter}.
  */
 export interface PersonFilterProps {
-    /** What the person is in the documents looked for. */
+    /** What the person is in the documents looked for: it names the search. */
     readonly label: string;
-    /** What to type, also the accessible name of the search: it begins with the label. */
-    readonly searchText: string;
     /** The chosen person (undefined while their name is being read or cannot be). */
     readonly person: DocumentPersonDto | null | undefined;
     /** Called with the chosen person's identifier, or an empty string to look at everybody's documents. */
@@ -30,7 +28,7 @@ export interface PersonFilterProps {
  * @param props The props.
  * @returns The field.
  */
-export function PersonFilter({ label, searchText, person, onPerson }: PersonFilterProps) {
+export function PersonFilter({ label, person, onPerson }: PersonFilterProps) {
     const { t } = useLingui();
     const [term, setTerm] = useState("");
     const found = useQuery(filterPeopleQuery(term));
@@ -38,7 +36,9 @@ export function PersonFilter({ label, searchText, person, onPerson }: PersonFilt
 
     return (
         <div className={styles.person}>
-            <Field label={label}>{(ids) => <SearchInput {...ids} value={term} placeholder={searchText} onSearch={setTerm} />}</Field>
+            <Field label={label}>
+                {(ids) => <SearchInput {...ids} labelled value={term} placeholder={t`Прізвище`} onSearch={setTerm} />}
+            </Field>
             {person && !term && (
                 <div className={styles.chosen}>
                     <span className={styles.chosenBody}>

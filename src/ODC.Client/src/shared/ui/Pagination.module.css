@@ -21,7 +21,6 @@
 }
 
 .page {
-    composes: ink from "../styles/ink.module.css";
     display: inline-grid;
     place-items: center;
     min-width: 2.5rem;

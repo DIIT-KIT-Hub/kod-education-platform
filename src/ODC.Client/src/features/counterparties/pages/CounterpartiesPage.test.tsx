@@ -80,6 +80,20 @@ describe("CounterpartiesPage", () => {
         expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
     });
 
+    it("tells how many inactive ones there are and leads back to the whole directory", async () => {
+        const calls = mockApi("get", "/api/v1/counterparties", makePage([makeCounterpartyRow()]));
+        const { user } = renderList();
+        await screen.findByRole("link", { name: "ТОВ «Приклад»" });
+        expect(screen.queryByText("Знайдено: 1")).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Неактивні" }));
+        expect(await screen.findByText("Знайдено: 1")).toBeInTheDocument();
+        await waitFor(() => expect(calls.at(-1)?.query.get("IsActive")).toBe("false"));
+
+        await user.click(screen.getByRole("button", { name: "Скинути все" }));
+        expect(screen.getByRole("button", { name: "Неактивні" })).toHaveAttribute("aria-pressed", "false");
+    });
+
     it("exports what is shown", async () => {
         captureDownloads();
         mockApi("get", "/api/v1/counterparties", makePage([makeCounterpartyRow()]));

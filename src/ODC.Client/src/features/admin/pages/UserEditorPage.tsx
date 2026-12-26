@@ -269,6 +269,8 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
     const effective = new Set(existing?.effectivePermissions ?? []);
     // The server tells that a number is there, not which one, to whoever may not change the account as a whole.
     const numberHidden = existing !== null && existing.hasTaxNumber && existing.taxNumber === null;
+    // An empty field nobody may fill here says that there is no number.
+    const numberMissing = existing !== null && !existing.hasTaxNumber && !canEditAccount;
     // One's own address, password and authenticator change in the profile, which asks for a second factor; the server
     // refuses them here (audit AUTH-01).
     const isOwn = existing !== null && existing.id === user.id;
@@ -647,8 +649,10 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                         label={t`РНОКПП`}
                                         hint={
                                             numberHidden
-                                                ? t`Номер бачать лише власник і адміністратор, який може змінювати весь обліковий запис.`
-                                                : t`Має збігатися з РНОКПП у сертифікаті ключа.`
+                                                ? t`Номер внесено. Його бачать лише власник і адміністратор, який може змінювати весь обліковий запис.`
+                                                : numberMissing
+                                                  ? t`Номер не внесено.`
+                                                  : t`Має збігатися з РНОКПП у сертифікаті ключа.`
                                         }
                                         error={formState.errors.taxNumber?.message}
                                         className={styles.full}
@@ -660,9 +664,6 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                                 inputMode="numeric"
                                                 autoComplete="off"
                                                 maxLength={10}
-                                                placeholder={
-                                                    numberHidden ? t`Внесено, приховано` : canEditAccount ? undefined : t`Не внесено`
-                                                }
                                             />
                                         )}
                                     </Field>
@@ -772,7 +773,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                                             {...ids}
                                                             value={position.title}
                                                             maxLength={128}
-                                                            placeholder={t`Наприклад: доцент`}
+                                                            placeholder={t`Доцент`}
                                                             onChange={(event) =>
                                                                 updatePosition(position.key, { title: event.target.value })
                                                             }

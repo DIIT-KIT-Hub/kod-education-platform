@@ -1,6 +1,6 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderPage } from "@/test/render";
 import { DatePicker, fromIsoDate, parseTypedDate, toIsoDate } from "./DatePicker";
 
@@ -83,7 +83,8 @@ describe("DatePicker", () => {
         await page.user.clear(field);
         await page.user.type(field, "31.02.2026{Enter}");
         expect(field).toHaveValue("05.03.2026");
-        expect(field).toHaveAttribute("data-rejected", "true");
+        // The frame of the field shakes: it holds the text and the button of the calendar.
+        expect(field.closest("[data-rejected]")).not.toBeNull();
 
         await page.user.clear(field);
         await page.user.type(field, "01.01.2027");
@@ -166,7 +167,7 @@ describe("DatePicker", () => {
         expect(value()).toBe("2026-03-05");
     });
 
-    it("keeps days out of range from being picked and closes when the page is used elsewhere", async () => {
+    it("keeps days out of range from being picked, follows its field and closes when the page is used elsewhere", async () => {
         const page = renderPicker({ initial: "2026-03-05", min: "2026-03-04", max: "2026-03-20" });
         let calendar = await openCalendar(page);
 
@@ -179,14 +180,19 @@ describe("DatePicker", () => {
         fireEvent.pointerDown(document.body);
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
+        // A scrolled page or a resized window moves the calendar with its field instead of closing it.
         calendar = await openCalendar(page);
         fireEvent.scroll(document);
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-
-        await openCalendar(page);
         fireEvent(window, new Event("resize"));
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-        expect(calendar).not.toBeInTheDocument();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        expect(calendar).toBeInTheDocument();
+
+        // The field scrolled out of the window: a calendar of a field nobody sees is closed.
+        const frame = screen.getByRole("textbox", { name: "Дата" }).parentElement as HTMLElement;
+        const gone = vi.spyOn(frame, "getBoundingClientRect").mockReturnValue(new DOMRect(0, -80, 200, 48));
+        fireEvent.scroll(document);
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        gone.mockRestore();
 
         // The button toggles the calendar.
         await openCalendar(page);

@@ -113,7 +113,7 @@ export function LinkDocumentDialog({ appeal, isAnswer, open, onClose }: LinkDocu
                                 id={ids.id}
                                 labelled
                                 value={term}
-                                placeholder={t`Назва або реєстраційний номер`}
+                                placeholder={t`Назва або номер`}
                                 onSearch={(value) => {
                                     setTerm(value);
                                     setPage(1);

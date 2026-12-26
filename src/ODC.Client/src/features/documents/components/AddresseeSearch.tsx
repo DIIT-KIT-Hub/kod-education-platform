@@ -33,8 +33,11 @@ export function AddresseeSearch({ taken, onAdd }: AddresseeSearchProps) {
 
     return (
         <>
-            <Field label={t`Знайти посаду або групу`} hint={t`Хто саме діятиме, стане відомо, коли документ дійде до етапу.`}>
-                {(ids) => <SearchInput id={ids.id} value={term} placeholder={t`Назва посади, підрозділу або групи`} onSearch={setTerm} />}
+            <Field
+                label={t`Знайти посаду або групу`}
+                hint={t`Можна шукати й за назвою підрозділу. Хто саме діятиме, стане відомо, коли документ дійде до етапу.`}
+            >
+                {(ids) => <SearchInput {...ids} labelled value={term} placeholder={t`Назва`} onSearch={setTerm} />}
             </Field>
             {term.length >= 2 && found?.length === 0 && (
                 <p className={styles.noResults} role="status">

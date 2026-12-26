@@ -17,6 +17,55 @@
     display: none;
 }
 
+/*
+ * A row wider than its room scrolls sideways without a scrollbar, so its edges say that there is more: the side that
+ * hides tabs fades out. The fade follows the scroll position (a scroll timeline), and a row that fits has no timeline,
+ * so nothing fades. A browser without scroll timelines shows the row as before.
+ */
+@property --tabs-fade-start {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0;
+}
+@property --tabs-fade-end {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0;
+}
+
+@keyframes edges {
+    0% {
+        --tabs-fade-start: 0;
+        --tabs-fade-end: 2rem;
+    }
+    8% {
+        --tabs-fade-start: 2rem;
+        --tabs-fade-end: 2rem;
+    }
+    92% {
+        --tabs-fade-start: 2rem;
+        --tabs-fade-end: 2rem;
+    }
+    100% {
+        --tabs-fade-start: 2rem;
+        --tabs-fade-end: 0;
+    }
+}
+
+@supports (animation-timeline: scroll()) {
+    .tabs {
+        animation: edges linear both;
+        animation-timeline: scroll(self inline);
+        mask-image: linear-gradient(
+            to right,
+            transparent,
+            #000 var(--tabs-fade-start),
+            #000 calc(100% - var(--tabs-fade-end)),
+            transparent
+        );
+    }
+}
+
 .tab {
     display: inline-flex;
     align-items: center;

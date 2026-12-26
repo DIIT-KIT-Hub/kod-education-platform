@@ -1142,14 +1142,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                                 error={formState.errors.title?.message}
                                 className={styles.full}
                             >
-                                {(ids) => (
-                                    <TextInput
-                                        {...ids}
-                                        {...register("title")}
-                                        maxLength={300}
-                                        placeholder={t`Наприклад: Про затвердження графіка відпусток`}
-                                    />
-                                )}
+                                {(ids) => <TextInput {...ids} {...register("title")} maxLength={300} />}
                             </Field>
                             <Field label={t`Вид документа`} required hint={type?.description} error={formState.errors.typeId?.message}>
                                 {(ids) => (

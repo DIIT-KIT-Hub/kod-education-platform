@@ -14,13 +14,12 @@ import {
     Search,
     Signature,
     Stamp,
-    X,
     type LucideIcon,
 } from "lucide-react";
 import { dashboardQuery } from "@/shared/api/dashboard";
 import { isElsewhere } from "@/shared/api/organization";
-import type { DocumentListItemDto, DocumentOrigin, DocumentScope, DocumentStatus, ParticipantRole } from "@/shared/api/schema";
-import { documentStatusNames, numberName } from "@/shared/i18n/display";
+import type { DocumentListItemDto, DocumentOrigin, DocumentScope, ParticipantRole } from "@/shared/api/schema";
+import { numberName } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser, useOrganization, useOrganizationNames } from "@/shared/session/session";
@@ -32,28 +31,23 @@ import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { DeadlineBadge } from "@/shared/ui/DeadlineBadge";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
-import { SearchInput } from "@/shared/ui/SearchInput";
-import { Select } from "@/shared/ui/Select";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { documentListQuery, type DocumentFilters } from "@/features/documents/api/documentsApi";
-import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
-import { AnnexesFilter } from "@/features/documents/components/AnnexesFilter";
 import { AnnexCountBadge } from "@/features/documents/components/DocumentAnnexes";
-import { ContentSearchSwitch } from "@/features/documents/components/ContentSearchSwitch";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { DocumentTags } from "@/features/documents/components/DocumentTags";
-import { MyResolutionsFilter } from "@/features/documents/components/MyResolutionsFilter";
 import { FilingBar } from "@/features/documents/components/FilingBar";
-import { OverdueFilter } from "@/features/documents/components/OverdueFilter";
 import { RegisterFilters } from "@/features/documents/components/RegisterFilters";
 import { SelectDocument } from "@/features/documents/components/SelectDocument";
 import { SelectionBar } from "@/features/documents/components/SelectionBar";
 import { SelectToFile } from "@/features/documents/components/SelectToFile";
 import { TextSnippet } from "@/features/documents/components/TextSnippet";
 import { useDocumentSelection } from "@/features/documents/hooks/useDocumentSelection";
-import { askedOf } from "@/features/documents/lib/selection";
 import { useFilingSelection } from "@/features/documents/hooks/useFilingSelection";
+import { filtersByStatus, filtersOverdue, registerStatuses } from "@/features/documents/lib/registerFilters";
+import { askedOf } from "@/features/documents/lib/selection";
 import { maxTags } from "@/features/documents/lib/tags";
 import styles from "./documents.module.css";
 
@@ -70,8 +64,8 @@ const emptySection: Record<DocumentScope, MessageDescriptor> = {
     Archive: msg`Тут будуть документи, переміщені в архів. На інших вкладках їх немає.`,
 };
 
-/** The states, in the order of the filter (the archived documents have a section of their own). */
-const statuses: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Approved", "Rejected", "Annulled"];
+/** The view parameters that order and size the list: a reset of the filters keeps them. */
+const layoutParams: readonly string[] = ["pageSize", "sortBy", "descending"];
 
 /** Where a document comes from. */
 const origins: readonly DocumentOrigin[] = ["Created", "Imported"];
@@ -150,18 +144,15 @@ export function DocumentsPage() {
     const [params, setParams] = useViewParams();
     const scope = oneOf(params.get("scope"), scopes) ?? "AwaitingMe";
     const archive = scope === "Archive";
-    // Every document waiting for somebody is on a route now, and the archived ones have the archive's state.
-    const oneStatus = archive || scope === "AwaitingMe";
     // A guest searches titles and numbers alone: the server refuses them the texts.
     const guest = useOrganization()?.access === "Guest";
-    const searchesTexts = !guest;
-    const inTexts = searchesTexts && params.get("content") === "true";
+    const inTexts = !guest && params.get("content") === "true";
     const canCreate = hasPermission(user, Permissions.documentsCreate);
     const canImport = hasPermission(user, Permissions.documentsImport);
     const chosenTags = params.getAll("tag").slice(0, maxTags);
     const filters: DocumentFilters = {
         scope,
-        status: oneStatus ? undefined : oneOf(params.get("status"), statuses),
+        status: filtersByStatus(scope) ? oneOf(params.get("status"), registerStatuses) : undefined,
         typeId: params.get("type") ?? undefined,
         tags: chosenTags.length > 0 ? chosenTags : undefined,
         signedThisMonth: (scope === "SignedByMe" && params.get("signed") === "month") || undefined,
@@ -172,7 +163,7 @@ export function DocumentsPage() {
         participantId: params.get("participant") ?? undefined,
         counterpartyId: params.get("counterparty") ?? undefined,
         caseFileId: params.get("case") ?? undefined,
-        overdue: (!archive && params.get("overdue") === "true") || undefined,
+        overdue: (filtersOverdue(scope) && params.get("overdue") === "true") || undefined,
         withMyResolutions: (!guest && params.get("resolutions") === "mine") || undefined,
         showAnnexes: params.get("annexes") === "true" || undefined,
         origin: oneOf(params.get("origin"), origins),
@@ -189,7 +180,6 @@ export function DocumentsPage() {
     const filing = useFilingSelection();
     // Whoever keeps the cases puts completed documents into them from the sections that show everybody's.
     const canFile = hasPermission(user, Permissions.documentsCaseFiles) && (archive || scope === "Accessible");
-    const types = useQuery(documentTypesQuery).data ?? [];
     const narrowed = [
         filters.status,
         filters.typeId,
@@ -208,7 +198,6 @@ export function DocumentsPage() {
     ].some(Boolean);
     const unfiltered = !filters.search && !narrowed;
     const nothingToSign = filters.scope === "AwaitingMe" && unfiltered;
-    const nothingFound = result.data?.items.length === 0;
 
     /**
      * Changes a filter and returns to the first page.
@@ -240,10 +229,12 @@ export function DocumentsPage() {
     }
 
     /**
-     * Shows the whole section again: no search, no filters.
+     * Shows the whole section again: no search, no filters. The order and the page size stay.
      */
     function reset(): void {
-        setParams(new URLSearchParams({ scope }), { replace: true });
+        const next = new URLSearchParams({ scope });
+        [...params].filter(([name]) => layoutParams.includes(name)).forEach(([name, value]) => next.set(name, value));
+        setParams(next, { replace: true });
     }
 
     /**
@@ -352,6 +343,7 @@ export function DocumentsPage() {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={t`Документи`}
                 subtitle={t`Погоджуйте й підписуйте документи та стежте, у кого вони зараз.`}
                 actions={
@@ -403,73 +395,22 @@ export function DocumentsPage() {
 
             {scope === "AwaitingMe" && <AwaitingElsewhere />}
 
-            <div className={styles.toolbar}>
-                <SearchInput
-                    value={filters.search ?? ""}
-                    placeholder={inTexts ? t`Слова з тексту, назва або номер` : t`Назва або реєстраційний номер`}
-                    onSearch={(value) => filter("search", value)}
-                />
-                {searchesTexts && <ContentSearchSwitch on={inTexts} onChange={(on) => filter("content", on ? "true" : "")} />}
-                {!oneStatus && (
-                    <Select
-                        compact
-                        aria-label={t`Статус`}
-                        value={filters.status ?? ""}
-                        onChange={(value) => filter("status", value)}
-                        options={[
-                            { value: "", label: t`Усі статуси` },
-                            ...statuses.map((status) => ({ value: status, label: t(documentStatusNames[status]) })),
-                        ]}
-                    />
-                )}
-                <Select
-                    compact
-                    aria-label={t`Вид документа`}
-                    value={filters.typeId ?? ""}
-                    onChange={(value) => filter("type", value)}
-                    options={[{ value: "", label: t`Усі види` }, ...types.map((type) => ({ value: type.id, label: type.name }))]}
-                />
-                {scope === "SignedByMe" && (
-                    <Select
-                        compact
-                        aria-label={t`Коли підписано`}
-                        value={filters.signedThisMonth ? "month" : ""}
-                        onChange={(value) => filter("signed", value)}
-                        options={[
-                            { value: "", label: t`За весь час` },
-                            { value: "month", label: t`Цього місяця` },
-                        ]}
-                    />
-                )}
-                {!archive && <OverdueFilter on={filters.overdue === true} onChange={(on) => filter("overdue", on ? "true" : "")} />}
-                {/* Resolutions are the organization's own: a guest has none. */}
-                {!guest && (
-                    <MyResolutionsFilter
-                        on={filters.withMyResolutions === true}
-                        onChange={(on) => filter("resolutions", on ? "mine" : "")}
-                    />
-                )}
-                <AnnexesFilter on={filters.showAnnexes === true} onChange={(on) => filter("annexes", on ? "true" : "")} />
-                {canFile && (
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        icon={FolderInput}
-                        pressed={filing.on}
-                        onClick={filing.toggle}
-                    >
-                        {t`Розкласти по справах`}
-                    </Button>
-                )}
-                {/* An empty list offers the same itself. */}
-                {narrowed && !nothingFound && (
-                    <Button variant="ghost" size="sm" icon={X} onClick={reset}>
-                        {t`Скинути фільтри`}
-                    </Button>
-                )}
-            </div>
-
-            <RegisterFilters filters={filters} onFilter={filter} onTags={filterTags} />
+            <RegisterFilters
+                filters={filters}
+                inTexts={inTexts}
+                filtered={!unfiltered}
+                found={result.data?.totalCount}
+                actions={
+                    canFile ? (
+                        <Button variant="secondary" size="sm" icon={FolderInput} pressed={filing.on} onClick={filing.toggle}>
+                            {t`Розкласти по справах`}
+                        </Button>
+                    ) : undefined
+                }
+                onFilter={filter}
+                onTags={filterTags}
+                onReset={reset}
+            />
 
             {scope === "AwaitingMe" && <SelectionBar rows={rows} selection={selection} />}
             {canFile && filing.on && <FilingBar rows={rows} selection={filing} />}
@@ -515,9 +456,7 @@ export function DocumentsPage() {
                                         {t`Шукати в усіх доступних`}
                                     </ButtonLink>
                                 )}
-                                <Button variant="secondary" icon={X} onClick={reset}>
-                                    {t`Скинути фільтри`}
-                                </Button>
+                                <ResetFilters onReset={reset} />
                             </>
                         ) : (
                             scope === "Authored" &&

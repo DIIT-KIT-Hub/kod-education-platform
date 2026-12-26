@@ -2,18 +2,19 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardList, Eye, X } from "lucide-react";
+import { ClipboardList, Eye } from "lucide-react";
 import type { ResolutionListItemDto, ResolutionListScope, ResolutionListState } from "@/shared/api/schema";
 import { formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
-import { Button } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { DeadlineBadge } from "@/shared/ui/DeadlineBadge";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
@@ -24,7 +25,6 @@ import { ResolutionSignatureBadge } from "@/features/documents/components/Resolu
 import { ResolutionStateBadge } from "@/features/documents/components/ResolutionStateBadge";
 import resolutionStyles from "@/features/documents/components/Resolutions.module.css";
 import { WorkingDaysText } from "@/features/documents/components/WorkingDaysText";
-import styles from "./documents.module.css";
 
 /** The lists: their tabs and what an empty one says. */
 const scopes: Record<ResolutionListScope, { readonly tab: MessageDescriptor; readonly empty: MessageDescriptor }> = {
@@ -87,6 +87,15 @@ export function ResolutionsPage() {
             next.delete(key);
         }
 
+        setParams(next, { replace: true });
+    }
+
+    /**
+     * Clears the search and the state; the tab and the page size stay.
+     */
+    function reset(): void {
+        const next = new URLSearchParams(params);
+        ["search", "state", "page"].forEach((key) => next.delete(key));
         setParams(next, { replace: true });
     }
 
@@ -160,10 +169,10 @@ export function ResolutionsPage() {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={t`Доручення`}
                 subtitle={t`Що доручили Вам і що доручили Ви за документами.`}
                 breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t`Доручення` }]}
-                actions={<ResolutionExport filters={filters} />}
             />
             <Tabs label={t`Списки доручень`}>
                 {(Object.keys(scopes) as ResolutionListScope[])
@@ -174,23 +183,32 @@ export function ResolutionsPage() {
                         </Tab>
                     ))}
             </Tabs>
-            <div className={styles.toolbar}>
-                <SearchInput
-                    value={filters.search ?? ""}
-                    placeholder={t`Текст доручення, назва або номер документа`}
-                    onSearch={(value) => filter("search", value)}
-                />
-                <Select
-                    compact
-                    aria-label={t`Статус доручення`}
-                    value={filters.state ?? ""}
-                    onChange={(value) => filter("state", value)}
-                    options={[
-                        { value: "", label: t`Усі статуси` },
-                        ...(Object.keys(states) as ResolutionListState[]).map((state) => ({ value: state, label: t(states[state]) })),
-                    ]}
-                />
-            </div>
+            <FilterBar
+                search={
+                    <SearchInput
+                        compact
+                        value={filters.search ?? ""}
+                        placeholder={t`Текст, назва або номер`}
+                        onSearch={(value) => filter("search", value)}
+                    />
+                }
+                quick={
+                    <Select
+                        compact
+                        aria-label={t`Статус доручення`}
+                        value={filters.state ?? ""}
+                        onChange={(value) => filter("state", value)}
+                        options={[
+                            { value: "", label: t`Усі статуси` },
+                            ...(Object.keys(states) as ResolutionListState[]).map((state) => ({ value: state, label: t(states[state]) })),
+                        ]}
+                    />
+                }
+                actions={<ResolutionExport filters={filters} />}
+                filtered={filtered}
+                found={result.data?.totalCount}
+                onReset={reset}
+            />
             {result.isPending && <SkeletonTable rows={8} columns={4} />}
             {result.data && (
                 <DataGrid
@@ -201,17 +219,7 @@ export function ResolutionsPage() {
                     emptyIcon={ClipboardList}
                     emptyTitle={filtered ? t`Доручень не знайдено` : t`Доручень ще немає`}
                     emptyText={filtered ? t`Змініть пошук або статус.` : t(scopes[scope].empty)}
-                    emptyAction={
-                        filtered && (
-                            <Button
-                                variant="secondary"
-                                icon={X}
-                                onClick={() => setParams(new URLSearchParams({ scope }), { replace: true })}
-                            >
-                                {t`Скинути фільтри`}
-                            </Button>
-                        )
-                    }
+                    emptyAction={filtered && <ResetFilters onReset={reset} />}
                 />
             )}
         </>

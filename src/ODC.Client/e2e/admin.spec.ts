@@ -38,7 +38,7 @@ test.describe("administration", () => {
 
         // The list finds the person and the card opens from it.
         await page.goto("/admin/users");
-        await search(page, "ПІБ або електронна пошта", email);
+        await search(page, "Прізвище або пошта", email);
         const row = page.getByRole("row", { name: new RegExp(lastName) });
         await expect(row).toBeVisible();
         await expect(row).toContainText("Інспектор e2e");
@@ -138,7 +138,7 @@ test.describe("administration", () => {
         await expect(page.getByRole("heading", { name: "2. Імпорт виконано" })).toBeVisible();
 
         await page.goto("/admin/users");
-        await search(page, "ПІБ або електронна пошта", email);
+        await search(page, "Прізвище або пошта", email);
         await expect(page.getByRole("row", { name: new RegExp(`Імпортенко${suffix}`) })).toContainText("Інспектор імпорту");
     });
 
@@ -308,7 +308,7 @@ test.describe("administration", () => {
         expect(made.status, JSON.stringify(made.body)).toBeLessThan(300);
 
         await page.goto("/admin/audit");
-        await search(page, "Користувач, деталі, IP або код запиту", suffix);
+        await search(page, "Користувач або IP", suffix);
         const entry = page.getByRole("row", { name: new RegExp(name) });
         await expect(entry).toContainText("Роль змінено");
 
@@ -334,7 +334,7 @@ test.describe("administration", () => {
         const id = (roles.body as unknown as { items: { id: string }[] }).items[0]?.id;
         expect((await callApi(page.request, "DELETE", `/api/v1/roles/${id}`)).status).toBeLessThan(300);
         await page.reload();
-        await search(page, "Користувач, деталі, IP або код запиту", suffix);
+        await search(page, "Користувач або IP", suffix);
         await expect(page.getByRole("row", { name: new RegExp(`Видалено роль «${name}»`) })).toContainText("Роль видалено");
     });
 });

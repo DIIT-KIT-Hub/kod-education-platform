@@ -221,7 +221,7 @@ function NewPasskey({ onClose }: { readonly onClose: () => void }) {
                             ref={nameInput}
                             value={name}
                             maxLength={maxNameLength}
-                            placeholder={t`Наприклад, Робочий ноутбук`}
+                            placeholder={t`Робочий ноутбук`}
                             disabled={busy}
                             autoFocus
                             onChange={(event) => {

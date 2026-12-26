@@ -20,10 +20,6 @@
     font-size: var(--ds-fs-sm);
 }
 
-.caption {
-    composes: visuallyHidden from "../styles/layout.module.css";
-}
-
 .table > thead > tr > th {
     padding: var(--ds-space-3) var(--ds-space-4);
     text-align: left;

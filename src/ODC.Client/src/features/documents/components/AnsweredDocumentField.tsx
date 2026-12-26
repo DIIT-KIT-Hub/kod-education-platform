@@ -67,7 +67,7 @@ export function AnsweredDocumentField({ documentId, document, onChange }: Answer
     return (
         <div className={styles.correspondent}>
             <Field label={t`Відповідь на вхідний документ`} hint={t`Необов'язково. Документи буде пов'язано.`}>
-                {(ids) => <SearchInput id={ids.id} value={term} placeholder={t`Назва або реєстраційний номер`} onSearch={setTerm} />}
+                {(ids) => <SearchInput {...ids} labelled value={term} placeholder={t`Назва або номер`} onSearch={setTerm} />}
             </Field>
             {items?.length === 0 && (
                 <p className={results.nothing} role="status">

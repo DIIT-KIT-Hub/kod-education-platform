@@ -22,8 +22,8 @@ export function Content() {
             <h2>How to find a unit</h2>
             <Steps>
                 <li>
-                    In the <Ui>Unit name, abbreviation or code</Ui> box, type what you remember. The tree keeps the matches and the branches
-                    that lead to them.
+                    In the search box, type the unit's name, abbreviation or code, whatever you remember. The tree keeps the matches and the
+                    branches that lead to them.
                 </li>
                 <li>Click the name of the unit. Its page opens with the employees.</li>
             </Steps>

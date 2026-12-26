@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { CircleOff, Handshake, Plus, Upload, X } from "lucide-react";
+import { CircleOff, Handshake, Plus, Upload } from "lucide-react";
 import type { CounterpartyListItemDto } from "@/shared/api/schema";
 import { counterpartyKindNames } from "@/shared/i18n/display";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
@@ -8,14 +8,15 @@ import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/ses
 import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { counterpartiesExportUrl, counterpartiesQuery } from "@/features/counterparties/api/counterpartiesApi";
 import { DownloadButton } from "@/features/counterparties/components/DownloadButton";
 import { counterpartyKinds } from "@/features/counterparties/lib/counterparties";
-import styles from "./counterparties.module.css";
 
 /**
  * The counterparties of the organization: authors look them up, their keeper adds, imports and exports them. The inactive ones
@@ -61,11 +62,11 @@ export function CounterpartiesPage() {
     }
 
     /**
-     * Takes the search and the kind off.
+     * Takes the search and every filter off: the active counterparties are shown again.
      */
     function reset(): void {
         const next = new URLSearchParams(params);
-        ["search", "kind", "page"].forEach((key) => next.delete(key));
+        ["search", "kind", "inactive", "page"].forEach((key) => next.delete(key));
         setParams(next, { replace: true });
     }
 
@@ -103,11 +104,7 @@ export function CounterpartiesPage() {
      */
     function emptyAction() {
         if (narrowed) {
-            return (
-                <Button variant="secondary" icon={X} onClick={reset}>
-                    {t`Скинути фільтри`}
-                </Button>
-            );
+            return <ResetFilters onReset={reset} />;
         }
 
         return canManage && !inactive ? (
@@ -149,6 +146,7 @@ export function CounterpartiesPage() {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={t`Контрагенти`}
                 subtitle={t`Організації та люди, з якими Ваша організація обмінюється документами.`}
                 actions={
@@ -163,46 +161,49 @@ export function CounterpartiesPage() {
                 }
             />
 
-            <div className={styles.toolbar}>
-                <SearchInput
-                    value={filters.search ?? ""}
-                    placeholder={t`Назва або код ЄДРПОУ`}
-                    onSearch={(value) => filter("search", value)}
-                />
-                <div className={styles.filter}>
-                    <Select
+            <FilterBar
+                search={
+                    <SearchInput
                         compact
-                        aria-label={t`Вид контрагента`}
-                        value={filters.kind ?? ""}
-                        onChange={(value) => filter("kind", value)}
-                        options={[
-                            { value: "", label: t({ message: "Усі види", context: "counterparty" }) },
-                            ...counterpartyKinds.map((kind) => ({ value: kind, label: t(counterpartyKindNames[kind]) })),
-                        ]}
+                        value={filters.search ?? ""}
+                        placeholder={t`Назва або ЄДРПОУ`}
+                        onSearch={(value) => filter("search", value)}
                     />
-                </div>
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={CircleOff}
-                    pressed={inactive}
-                    onClick={() => filter("inactive", inactive ? "" : "true")}
-                >
-                    {t`Неактивні`}
-                </Button>
-                {filters.kind !== undefined && (
-                    <Button variant="ghost" size="sm" icon={X} onClick={reset}>
-                        {t`Скинути фільтри`}
-                    </Button>
-                )}
-                {canManage && !isEmpty && (
-                    <div className={styles.toolActions}>
+                }
+                quick={
+                    <>
+                        <Select
+                            compact
+                            aria-label={t`Вид контрагента`}
+                            value={filters.kind ?? ""}
+                            onChange={(value) => filter("kind", value)}
+                            options={[
+                                { value: "", label: t({ message: "Усі види", context: "counterparty" }) },
+                                ...counterpartyKinds.map((kind) => ({ value: kind, label: t(counterpartyKindNames[kind]) })),
+                            ]}
+                        />
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={CircleOff}
+                            pressed={inactive}
+                            onClick={() => filter("inactive", inactive ? "" : "true")}
+                        >
+                            {t`Неактивні`}
+                        </Button>
+                    </>
+                }
+                actions={
+                    canManage && !isEmpty ? (
                         <DownloadButton url={counterpartiesExportUrl(filters)} fileName="counterparties.csv">
                             {t`Експорт CSV`}
                         </DownloadButton>
-                    </div>
-                )}
-            </div>
+                    ) : undefined
+                }
+                filtered={narrowed || inactive}
+                onReset={reset}
+                found={result.data?.totalCount}
+            />
 
             {result.isPending && <SkeletonTable rows={8} columns={3} />}
             {result.data && (

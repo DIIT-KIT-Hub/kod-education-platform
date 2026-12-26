@@ -1,5 +1,6 @@
 /* The reason as it was written: its own lines, and no word wider than the card. */
 .reason {
+    max-width: 70ch;
     white-space: pre-line;
     overflow-wrap: anywhere;
 }

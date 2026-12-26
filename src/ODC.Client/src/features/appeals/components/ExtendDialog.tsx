@@ -14,6 +14,7 @@ import { Textarea } from "@/shared/ui/Textarea";
 import { appealsApi } from "@/features/appeals/api/appealsApi";
 import { useAppealChange } from "@/features/appeals/hooks/useAppealChange";
 import { maxNoteLength } from "@/features/appeals/lib/appeals";
+import styles from "./appeals.module.css";
 import type { AppealChangeProps } from "./AssignDialog";
 
 /**
@@ -72,28 +73,36 @@ export function ExtendDialog({ appeal, open, onClose }: AppealChangeProps) {
             description={t`Спершу повідомте заявника про продовження та його причину. Найпізніший строк — ${to}.`}
         >
             <form className={layout.stack} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
-                <Field label={t`Новий строк`} required error={formState.errors.dueOn?.message}>
-                    {(ids) => (
-                        <Controller
-                            control={control}
-                            name="dueOn"
-                            render={({ field }) => (
-                                <DatePicker {...ids} value={field.value} min={first} max={last} onChange={field.onChange} />
-                            )}
-                        />
-                    )}
-                </Field>
-                <Field label={t`Коли повідомили заявника`} required error={formState.errors.informedOn?.message}>
-                    {(ids) => (
-                        <Controller
-                            control={control}
-                            name="informedOn"
-                            render={({ field }) => (
-                                <DatePicker {...ids} value={field.value} min={appeal.receivedOn} max={today} onChange={field.onChange} />
-                            )}
-                        />
-                    )}
-                </Field>
+                <div className={styles.dates}>
+                    <Field label={t`Новий строк`} required error={formState.errors.dueOn?.message}>
+                        {(ids) => (
+                            <Controller
+                                control={control}
+                                name="dueOn"
+                                render={({ field }) => (
+                                    <DatePicker {...ids} value={field.value} min={first} max={last} onChange={field.onChange} />
+                                )}
+                            />
+                        )}
+                    </Field>
+                    <Field label={t`Коли повідомили заявника`} required error={formState.errors.informedOn?.message}>
+                        {(ids) => (
+                            <Controller
+                                control={control}
+                                name="informedOn"
+                                render={({ field }) => (
+                                    <DatePicker
+                                        {...ids}
+                                        value={field.value}
+                                        min={appeal.receivedOn}
+                                        max={today}
+                                        onChange={field.onChange}
+                                    />
+                                )}
+                            />
+                        )}
+                    </Field>
+                </div>
                 <Field label={t`Причина`} required error={formState.errors.reason?.message}>
                     {(ids) => <Textarea {...ids} {...register("reason")} maxLength={maxNoteLength} />}
                 </Field>

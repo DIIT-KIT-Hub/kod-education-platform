@@ -9,12 +9,13 @@ import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/ses
 import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { destructionActsQuery } from "@/features/casefiles/api/destructionActsApi";
 import { CaseSections } from "@/features/casefiles/components/CaseSections";
 import { destructionActStateTones, pageNumber } from "@/features/casefiles/lib/caseFiles";
-import styles from "./casefiles.module.css";
 
 /**
  * The acts of destruction, and those that wait for the person's approval.
@@ -75,6 +76,7 @@ export function DestructionActsPage() {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={t`Акти про знищення`}
                 subtitle={t`Документи знищують лише за актом, який склала одна людина, а погодили дві інші.`}
                 breadcrumbs={[{ text: t`Справи`, to: "/case-files" }, { text: t`Акти про знищення` }]}
@@ -87,11 +89,16 @@ export function DestructionActsPage() {
                 }
             />
             <CaseSections current="acts" />
-            <div className={styles.toolbar}>
-                <Button variant="secondary" size="sm" icon={Inbox} pressed={mine} onClick={toggleMine}>
-                    {t`Очікують на мене`}
-                </Button>
-            </div>
+            <FilterBar
+                quick={
+                    <Button variant="secondary" size="sm" icon={Inbox} pressed={mine} onClick={toggleMine}>
+                        {t`Очікують на мене`}
+                    </Button>
+                }
+                filtered={mine}
+                onReset={toggleMine}
+                found={result.data?.totalCount}
+            />
             {result.isPending && <SkeletonTable rows={5} columns={4} />}
             {result.data && (
                 <DataGrid
@@ -106,6 +113,7 @@ export function DestructionActsPage() {
                             ? t`Тут з'являться акти, які Ви можете погодити як експерт або керівник.`
                             : t`Акт складають, коли строк зберігання закритих справ минув.`
                     }
+                    emptyAction={mine && <ResetFilters onReset={toggleMine} />}
                 />
             )}
         </>

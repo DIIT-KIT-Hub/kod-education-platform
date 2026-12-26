@@ -17,7 +17,7 @@ import { StatCard } from "@/shared/ui/StatCard";
 import { organizationsQuery } from "@/features/admin/api/adminApi";
 import { OrganizationStateBadge } from "@/features/admin/components/OrganizationStateBadge";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
-import { useListParams } from "@/features/admin/hooks/useListParams";
+import { useListParams } from "@/shared/lib/listParams";
 
 /**
  * The registry of organizations for a platform administrator: the totals and every organization with its state, people
@@ -85,6 +85,7 @@ export function OrganizationsPage() {
                 title={t`Організації`}
                 subtitle={t`Кожна організація має власну базу даних, ролі PostgreSQL і ключ шифрування файлів. Відкрийте організацію, щоб побачити її людей, адміністраторів, дані й останні події.`}
                 breadcrumbs={[...hub, { text: t`Організації` }]}
+                width="wide"
                 actions={
                     <ButtonLink to="/admin/units/new?top=true" icon={Plus}>
                         {t`Нова організація`}

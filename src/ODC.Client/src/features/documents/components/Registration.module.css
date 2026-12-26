@@ -2,7 +2,12 @@
 .facts {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: var(--ds-space-5);
+    gap: var(--ds-space-4);
+}
+
+/* Six digits need no more. */
+.count {
+    max-width: 8rem;
 }
 
 .full {

@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Lock, ScrollText, X } from "lucide-react";
+import { Lock, ScrollText } from "lucide-react";
 import { isRefusal } from "@/shared/api/loadErrors";
 import type { ContractListItemDto, ContractState } from "@/shared/api/schema";
 import { DisagreementBadge } from "@/shared/contracts/DisagreementBadge";
@@ -10,12 +10,13 @@ import { contractStateNames, formatMoney } from "@/shared/contracts/contractTerm
 import { formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
-import { Button, ButtonLink } from "@/shared/ui/Button";
+import { ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
@@ -80,8 +81,6 @@ export function ContractsPage() {
     const result = useQuery(contractsQuery(filters, Math.max(1, Math.trunc(Number(params.get("page"))) || 1), pageSizeOf(params)));
     const totals = useQuery(contractTotalsQuery(filters));
     const narrowed = narrowing.some((key) => params.has(key));
-    // The search has its own cross.
-    const filtered = narrowing.some((key) => key !== "search" && params.has(key));
 
     /**
      * Changes a filter and returns to the first page.
@@ -187,49 +186,51 @@ export function ContractsPage() {
 
     return (
         <>
-            <PageHeader title={t`Договори`} subtitle={t`Договори з документів, які Ви бачите: строки, суми й відповідальні.`} />
-
-            <div className={styles.toolbar}>
-                <SearchInput
-                    value={filters.search ?? ""}
-                    placeholder={t`Номер, предмет або назва`}
-                    onSearch={(value) => filter("search", value)}
-                />
-                <div className={styles.filter}>
-                    <Select
-                        compact
-                        aria-label={t`Статус договору`}
-                        value={filters.state ?? ""}
-                        onChange={(value) => filter("state", value)}
-                        options={[
-                            { value: "", label: t`Усі статуси` },
-                            ...states.map((state) => ({ value: state, label: t(contractStateNames[state]) })),
-                        ]}
-                    />
-                </div>
-                <div className={styles.filter}>
-                    <Select
-                        compact
-                        aria-label={t`Коли закінчується`}
-                        value={filters.endsWithin ? String(filters.endsWithin) : ""}
-                        onChange={(value) => filter("within", value)}
-                        options={[
-                            { value: "", label: t`Будь-який строк` },
-                            ...periods.map((days) => ({ value: String(days), label: t`Закінчуються протягом ${days} дн.` })),
-                        ]}
-                    />
-                </div>
-                {filtered && (
-                    <Button variant="ghost" size="sm" icon={X} onClick={reset}>
-                        {t`Скинути фільтри`}
-                    </Button>
-                )}
-            </div>
+            <PageHeader
+                width="wide"
+                title={t`Договори`}
+                subtitle={t`Договори з документів, які Ви бачите: строки, суми й відповідальні.`}
+            />
 
             <ContractFilters
+                search={
+                    <SearchInput
+                        compact
+                        value={filters.search ?? ""}
+                        placeholder={t`Номер, предмет або назва`}
+                        onSearch={(value) => filter("search", value)}
+                    />
+                }
+                quick={
+                    <>
+                        <Select
+                            compact
+                            aria-label={t`Статус договору`}
+                            value={filters.state ?? ""}
+                            onChange={(value) => filter("state", value)}
+                            options={[
+                                { value: "", label: t`Усі статуси` },
+                                ...states.map((state) => ({ value: state, label: t(contractStateNames[state]) })),
+                            ]}
+                        />
+                        <Select
+                            compact
+                            aria-label={t`Коли закінчується`}
+                            value={filters.endsWithin ? String(filters.endsWithin) : ""}
+                            onChange={(value) => filter("within", value)}
+                            options={[
+                                { value: "", label: t`Будь-який строк` },
+                                ...periods.map((days) => ({ value: String(days), label: t`Закінчуються за ${days} дн.` })),
+                            ]}
+                        />
+                    </>
+                }
                 filters={filters}
                 responsibleName={result.data?.items.find((item) => item.responsible?.id === filters.responsibleId)?.responsible?.fullName}
+                filtered={narrowed}
+                found={result.data?.totalCount}
                 onFilter={filter}
+                onReset={reset}
             />
 
             {totals.data && <ContractTotals totals={totals.data} />}
@@ -244,13 +245,7 @@ export function ContractsPage() {
                     emptyIcon={ScrollText}
                     emptyTitle={narrowed ? t`Договорів не знайдено` : t`Договорів ще немає`}
                     emptyText={narrowed ? t`Змініть пошук або фільтри.` : t`Тут з'являться договори, у картці яких заповнено умови.`}
-                    emptyAction={
-                        narrowed ? (
-                            <Button variant="secondary" icon={X} onClick={reset}>
-                                {t`Скинути фільтри`}
-                            </Button>
-                        ) : undefined
-                    }
+                    emptyAction={narrowed && <ResetFilters onReset={reset} />}
                 />
             )}
         </>

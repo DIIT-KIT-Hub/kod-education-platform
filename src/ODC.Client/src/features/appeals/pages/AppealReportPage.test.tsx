@@ -52,6 +52,9 @@ describe("AppealReportPage", () => {
         renderPage(<AppealReportPage />, { path: "/appeals/report", url: "/appeals/report?from=2026-06-30&to=2026-01-01" });
 
         expect(await screen.findByText(/^Оберіть період до п'яти років/)).toBeInTheDocument();
+        const period = within(screen.getByRole("group", { name: "Період звіту" }));
+        expect(period.getByRole("textbox", { name: "Перший день" })).toHaveAccessibleDescription(/^Оберіть період до п'яти років/);
+        expect(period.getByRole("textbox", { name: "Останній день" })).toBeInvalid();
         expect(screen.queryByRole("button", { name: "Експорт XLSX" })).not.toBeInTheDocument();
         expect(calls).toHaveLength(0);
     });

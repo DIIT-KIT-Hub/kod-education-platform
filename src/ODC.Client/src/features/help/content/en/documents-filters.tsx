@@ -16,13 +16,13 @@ export function Content() {
             <ol>
                 <li>Open the tab you need.</li>
                 <li>
-                    Click <Ui>More filters</Ui>.
+                    Click <Ui>Filters</Ui>. The fields stand in groups: the document, dates, people and units, related items.
                 </li>
                 <li>Fill in one or more fields. The list updates by itself.</li>
             </ol>
-            <Table caption="More filters of the document list" columns={["Filter", "Documents that stay"]}>
+            <Table caption="Further filters of the document list" columns={["Filter", "Documents that stay"]}>
                 <tr>
-                    <th scope="row">Created from, Created to</th>
+                    <th scope="row">Created: from and to</th>
                     <td>Created on these days, Kyiv time. Both days are included.</td>
                 </tr>
                 <tr>
@@ -52,15 +52,15 @@ export function Content() {
             </p>
 
             <p>
-                The <Ui>Overdue</Ui> button leaves the documents whose <Ref to="documents-deadlines">stage deadline</Ref> has passed. The{" "}
-                <Ui>With my assignments</Ui> button leaves those with an <Ref to="documents-resolutions">assignment</Ref> that waits for
-                your report.
+                <Ui>Overdue</Ui> leaves the documents whose <Ref to="documents-deadlines">stage deadline</Ref> has passed: on the “Waiting
+                for me” tab it is a button beside the search, on the others a check box among the filters. The <Ui>With my assignments</Ui>{" "}
+                check box leaves those with an <Ref to="documents-resolutions">assignment</Ref> that waits for your report.
             </p>
 
             <h2>Remove filters</h2>
             <p>
-                The active filters are shown above the list. Click a filter to remove only that one, or <Ui>Clear filters</Ui> to remove
-                them all.
+                The active filters are shown above the list, with the number of documents found. Click a filter to remove only that one, or{" "}
+                <Ui>Clear all</Ui> to remove them all together with the search.
             </p>
 
             <h2>Save the list to a file</h2>

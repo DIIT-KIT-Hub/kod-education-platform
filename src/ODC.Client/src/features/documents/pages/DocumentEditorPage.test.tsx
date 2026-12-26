@@ -127,7 +127,7 @@ function fileInput(): HTMLInputElement {
  * @param name The name shown in the results.
  */
 async function addSigner(page: ReturnType<typeof renderPage>, name: string): Promise<void> {
-    await page.user.type(screen.getByRole("searchbox", { name: "Прізвище, ім'я або електронна пошта" }), "Ір");
+    await page.user.type(screen.getByRole("searchbox", { name: "Знайти учасника" }), "Ір");
     await page.user.click(await screen.findByRole("button", { name: new RegExp(name) }));
 }
 
@@ -245,7 +245,7 @@ describe("DocumentEditorPage", () => {
             Response.json(request.query.get("term") === "ии" ? [] : [person("u-1", "Ірина Коваль")]),
         );
         const page = renderNew();
-        const search = await screen.findByRole("searchbox", { name: "Прізвище, ім'я або електронна пошта" });
+        const search = await screen.findByRole("searchbox", { name: "Знайти учасника" });
 
         await page.user.type(search, "ии");
         expect(await screen.findByText("Нікого не знайдено")).toBeInTheDocument();

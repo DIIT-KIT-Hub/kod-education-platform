@@ -113,6 +113,22 @@ describe("ResolutionsPage", () => {
         expect(calls.at(-1)?.query.get("Scope")).toBe("Issued");
     });
 
+    it("takes the search and the state off and stays on the tab", async () => {
+        const calls = mockApi("get", "/api/v1/resolutions", ({ query }) =>
+            Response.json(makePage(query.get("State") ? [] : [makeResolutionRow()])),
+        );
+        const { user } = renderLists("/documents/resolutions?scope=Issued&state=Overdue&search=кошторис");
+
+        expect(await screen.findByText("Доручень не знайдено")).toBeInTheDocument();
+        expect(screen.getByRole("searchbox", { name: "Текст, назва або номер" })).toHaveValue("кошторис");
+        expect(screen.getByText("Знайдено: 0")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Скинути фільтри" }));
+
+        expect(await screen.findByRole("table", { name: "Видані мною" })).toBeInTheDocument();
+        expect(calls.at(-1)?.query.get("Scope")).toBe("Issued");
+        expect(calls.at(-1)?.query.get("Search")).toBeNull();
+    });
+
     it("keeps the resolutions under control from whoever does not control them", async () => {
         const calls = mockApi("get", "/api/v1/resolutions", makePage<Schemas["ResolutionListItemDto"]>([]));
         renderLists("/documents/resolutions?scope=Controlled", [Permissions.documentsView]);

@@ -2,8 +2,12 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The folder of the tests' own state (authenticator keys, the demo password of a local server, its mail). */
-export const stateFolder = join(dirname(fileURLToPath(import.meta.url)), "..", ".state");
+/**
+ * The folder of the tests' own state (authenticator keys, the demo password of a local server, its mail): `e2e/.state`,
+ * or `E2E_STATE_DIR` for a run against another server than the one `pnpm e2e:server` starts (its accounts have other
+ * authenticator keys).
+ */
+export const stateFolder = process.env.E2E_STATE_DIR ?? join(dirname(fileURLToPath(import.meta.url)), "..", ".state");
 
 mkdirSync(join(stateFolder, "accounts"), { recursive: true });
 

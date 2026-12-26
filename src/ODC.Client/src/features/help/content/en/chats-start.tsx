@@ -25,9 +25,7 @@ export function Content() {
                 <li>
                     Click <Ui>New chat</Ui> beside the page title.
                 </li>
-                <li>
-                    In the <Ui>Name or email</Ui> field, type at least two characters.
-                </li>
+                <li>In the search field, type at least two characters.</li>
                 <li>Choose a person from the list. The position under the name helps to tell namesakes apart.</li>
                 <li>
                     Click <Ui>Start the chat</Ui>.

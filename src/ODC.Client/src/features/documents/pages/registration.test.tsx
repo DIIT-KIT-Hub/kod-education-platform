@@ -76,6 +76,27 @@ describe("JournalBookPage", () => {
         expect(screen.getByRole("link", { name: "Зареєструвати вхідний" })).toHaveAttribute("href", "/documents/incoming/new");
     });
 
+    it("keeps the days and the correspondent in the panel, a chip for each", async () => {
+        const calls = mockApi("get", "/api/v1/registration-journals/{id}/entries", makePage([makeEntry()]));
+        const { user } = renderBook("?search=55&from=2026-11-01&correspondent=Промінь");
+        await screen.findByRole("link", { name: "ВХ-2026/000002" });
+
+        expect(screen.getByText("Знайдено: 1")).toBeInTheDocument();
+        expect(screen.queryByRole("textbox", { name: "Зареєстровано від" })).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Фільтри (2)" }));
+        expect(screen.getByRole("textbox", { name: "Зареєстровано від" })).toHaveValue("01.11.2026");
+        expect(screen.getByRole("searchbox", { name: "Кореспондент" })).toHaveValue("Промінь");
+
+        await user.click(screen.getByRole("button", { name: "Прибрати фільтр: Зареєстровано від: 01.11.2026" }));
+        await waitFor(() => expect(calls.at(-1)?.query.get("From")).toBeNull());
+        expect(calls.at(-1)?.query.get("Correspondent")).toBe("Промінь");
+
+        await user.click(screen.getByRole("button", { name: "Скинути все" }));
+        await waitFor(() => expect(calls.at(-1)?.query.get("Correspondent")).toBeNull());
+        expect(calls.at(-1)?.query.get("Search")).toBeNull();
+        expect(screen.queryByText(/^Знайдено/)).not.toBeInTheDocument();
+    });
+
     it("exports the book with its filters", async () => {
         const saved = captureDownloads();
         mockApi("get", "/api/v1/registration-journals/{id}/entries", makePage([makeEntry()]));

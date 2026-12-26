@@ -17,10 +17,12 @@ import { Card } from "@/shared/ui/Card";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { List, ListItem } from "@/shared/ui/List";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
 import { deletionWaits, organizationQuery } from "@/features/admin/api/adminApi";
@@ -28,7 +30,7 @@ import { OrganizationActionButtons, useOrganizationActions } from "@/features/ad
 import { OrganizationBackupCard } from "@/features/admin/components/OrganizationBackupCard";
 import { OrganizationStateBadge } from "@/features/admin/components/OrganizationStateBadge";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
-import { useListParams } from "@/features/admin/hooks/useListParams";
+import { useListParams } from "@/shared/lib/listParams";
 import styles from "./OrganizationPage.module.css";
 
 /** The order of document states in the summary. */
@@ -285,7 +287,7 @@ function FactsCard({ organization }: PartProps) {
  */
 function PeopleCard({ organization }: PartProps) {
     const { t } = useLingui();
-    const { list, setFilter } = useListParams();
+    const { list, setFilter, reset } = useListParams();
     const search = (list.search ?? "").trim().toLocaleLowerCase();
     const found = search
         ? organization.people.filter((person) =>
@@ -346,14 +348,20 @@ function PeopleCard({ organization }: PartProps) {
                 )
             }
         >
-            <div className={layout.stack}>
-                <div className={layout.row}>
-                    <SearchInput
-                        value={list.search ?? ""}
-                        onSearch={(value) => setFilter("search", value)}
-                        placeholder={t`ПІБ, електронна пошта або посада`}
-                    />
-                </div>
+            <div>
+                <FilterBar
+                    search={
+                        <SearchInput
+                            compact
+                            value={list.search ?? ""}
+                            onSearch={(value) => setFilter("search", value)}
+                            placeholder={t`Прізвище або посада`}
+                        />
+                    }
+                    filtered={search !== ""}
+                    found={found.length}
+                    onReset={reset}
+                />
                 <DataGrid
                     columns={columns}
                     result={pageOf(found, list.page, list.pageSize)}
@@ -362,6 +370,7 @@ function PeopleCard({ organization }: PartProps) {
                     emptyIcon={Users}
                     emptyTitle={search ? t`Нікого не знайдено` : t`Людей ще немає`}
                     emptyText={search ? t`Змініть пошук.` : t`Додайте працівників на сторінці користувачів організації.`}
+                    emptyAction={search && <ResetFilters onReset={reset} />}
                 />
             </div>
         </Card>
@@ -502,7 +511,7 @@ function StorageCard({ organization }: PartProps) {
     const migration = migrationOf(storage.schemaVersion);
     return (
         <Card title={t`База даних і файли`}>
-            <div className={styles.pair}>
+            <div className={`${layout.cols} ${styles.pair}`}>
                 <DescriptionList
                     items={[
                         [t`База даних`, storage.databaseName],

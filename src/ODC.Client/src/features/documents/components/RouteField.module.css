@@ -15,13 +15,15 @@
     list-style: none;
 }
 
-/* One sheet holds everyone who acts at the same time. */
+/* One sheet holds everyone who acts at the same time. Its padding places the line below it too. */
 .stage {
+    --_padding: var(--ds-space-3);
+
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-3);
-    padding: var(--ds-space-3);
+    padding: var(--_padding);
     border-radius: var(--ds-radius-md);
     background: var(--ds-color-surface-2);
     animation: var(--ds-anim-scale-in);
@@ -31,17 +33,19 @@
     content: "";
     position: absolute;
     top: 100%;
-    left: calc(var(--ds-space-3) + 1rem);
+    left: calc(var(--_padding) + 1rem);
     width: 2px;
     height: var(--ds-space-4);
     transform: translateX(-50%);
     background: var(--ds-color-text);
 }
 
+/* The buttons go under the name of the stage when they do not fit beside it. */
 .stageHead {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--ds-space-3);
+    gap: var(--ds-space-2) var(--ds-space-3);
     min-width: 0;
 }
 
@@ -89,7 +93,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-2);
-    padding: var(--ds-space-3);
+    padding: var(--_padding);
     border-radius: var(--ds-radius-sm);
     background: var(--ds-color-surface);
 }
@@ -102,9 +106,27 @@
     min-width: 0;
 }
 
+/* The role keeps the room for its words: on a phone the buttons go under it. */
+.controls {
+    flex-wrap: wrap;
+    gap: var(--ds-space-2) var(--ds-space-3);
+}
+
+.controls > :first-child {
+    flex: 1 1 11rem;
+    min-width: 0;
+}
+
+/* On a phone a sheet inside a sheet leaves the width to the fields. */
+@media (max-width: 479.98px) {
+    .stage {
+        --_padding: var(--ds-space-2);
+    }
+}
+
 .personText {
     display: grid;
-    gap: 0.1rem;
+    gap: var(--ds-space-1);
     flex: 1 1 auto;
     min-width: 0;
     justify-items: start;
@@ -113,7 +135,7 @@
 
 .results {
     display: grid;
-    gap: 0.25rem;
+    gap: var(--ds-space-1);
     margin: 0;
     padding: var(--ds-space-2);
     list-style: none;

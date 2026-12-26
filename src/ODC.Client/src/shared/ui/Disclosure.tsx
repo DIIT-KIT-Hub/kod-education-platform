@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import unfold from "@/shared/styles/unfold.module.css";
 import styles from "./Disclosure.module.css";
 import { Icon } from "./Icon";
 
@@ -38,7 +39,7 @@ export function Disclosure({ title, hint, icon, count, open = false, children }:
     }, [open]);
 
     return (
-        <details ref={panel} className={styles.disclosure}>
+        <details ref={panel} className={`${unfold.unfold} ${styles.disclosure}`}>
             <summary className={styles.summary}>
                 {icon && (
                     <span className={styles.tile}>

@@ -113,6 +113,7 @@ export function ImportDocumentsPage() {
     return (
         <>
             <PageHeader
+                width="form"
                 title={t`Імпорт підписаних документів`}
                 subtitle={t`Перенесіть до кабінету документи, які вже підписали в інших сервісах.`}
                 breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t`Імпорт` }]}

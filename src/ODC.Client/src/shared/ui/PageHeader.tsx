@@ -34,6 +34,12 @@ export interface PageHeaderProps {
     readonly actions?: ReactNode;
     /** Extra content under the heading (badges, meta). */
     readonly children?: ReactNode;
+    /**
+     * How much of a wide window the page takes (docs/UI-FILTERS-AND-SPACING.md, "Ширина сторінки"): `wide` for a register,
+     * whose table gives every column room up to 2560 px; `form` for a single column of fields, which stays readable;
+     * otherwise the usual container.
+     */
+    readonly width?: "wide" | "form";
 }
 
 /**
@@ -41,10 +47,10 @@ export interface PageHeaderProps {
  * @param props The props.
  * @returns The header.
  */
-export function PageHeader({ title, documentTitle = title, subtitle, breadcrumbs, actions, children }: PageHeaderProps) {
+export function PageHeader({ title, documentTitle = title, subtitle, breadcrumbs, actions, children, width }: PageHeaderProps) {
     const { t } = useLingui();
     return (
-        <header className={styles.header}>
+        <header className={styles.header} data-page-width={width}>
             <DocumentTitle>{documentTitle}</DocumentTitle>
             <div className={styles.text}>
                 {breadcrumbs && breadcrumbs.length > 0 && (

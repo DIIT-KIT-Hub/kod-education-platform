@@ -130,7 +130,7 @@ export function TicketPage() {
                             // Of its own for every request: a reply begun in one must not go to the next.
                             key={data.id}
                             ticketId={data.id}
-                            placeholder={data.isMine ? t`Додайте подробиці або дайте відповідь…` : t`Відповідь автору звернення…`}
+                            placeholder={data.isMine ? t`Ваша відповідь…` : t`Відповідь автору…`}
                         />
                     ) : (
                         <Alert tone="outline" icon={Lock}>

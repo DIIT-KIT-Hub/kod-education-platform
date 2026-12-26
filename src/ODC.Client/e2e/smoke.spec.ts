@@ -1,5 +1,6 @@
 import { accounts } from "./support/accounts";
 import { expect, signInPage, test } from "./support/fixtures";
+import { cabinetRoutes } from "./support/routes";
 
 /**
  * Every page of the cabinet opens under the strict CSP without errors: the public pages for a visitor and every route
@@ -40,73 +41,7 @@ test.describe("smoke", () => {
     test("every route opens for the platform administrator", async ({ page, problems }) => {
         void problems;
         await signInPage(page, accounts.admin);
-        const routes = [
-            "/",
-            "/documents",
-            "/documents/new",
-            "/documents/routes",
-            "/documents/routes/new",
-            "/documents/groups",
-            "/documents/reassignment",
-            "/documents/overview",
-            "/documents/import",
-            "/documents/resolutions",
-            "/documents/control",
-            "/documents/journals",
-            "/documents/incoming/new",
-            "/documents/seal-uses",
-            "/contracts",
-            "/counterparties",
-            "/counterparties/new",
-            "/counterparties/import",
-            "/appeals",
-            "/appeals/new",
-            "/appeals/report",
-            "/case-files",
-            "/case-files/new",
-            "/case-files/long-term",
-            "/case-files/acts",
-            "/case-files/acts/new",
-            "/chats",
-            "/news",
-            "/news/manage",
-            "/news/manage/new",
-            "/signing",
-            "/signing/verify",
-            "/structure",
-            "/integrations",
-            "/requests",
-            "/requests/new",
-            "/notifications",
-            "/profile",
-            "/profile/notifications",
-            "/profile/security",
-            "/admin/users",
-            "/admin/users/new",
-            "/admin/users/import",
-            "/admin/organizations",
-            "/admin/sign-in-providers",
-            "/admin/backups",
-            "/admin/roles",
-            "/admin/roles/new",
-            "/admin/units",
-            "/admin/units/new",
-            "/admin/unit-types",
-            "/admin/unit-types/new",
-            "/admin/document-types",
-            "/admin/document-types/new",
-            "/admin/document-types/packs",
-            "/admin/registration-journals",
-            "/admin/registration-journals/new",
-            "/admin/appeal-topics",
-            "/admin/non-working-days",
-            "/admin/requests",
-            "/admin/audit",
-            "/help",
-            "/help/documents",
-            "/help/documents-create",
-        ];
-        for (const route of routes) {
+        for (const route of cabinetRoutes) {
             await test.step(route, async () => {
                 await page.goto(route);
                 await expect(page.locator("h1").first()).toBeVisible();

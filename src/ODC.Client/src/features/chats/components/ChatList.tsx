@@ -57,7 +57,7 @@ export function ChatList({ onNew, open }: ChatListProps) {
                     {t`Новий чат`}
                 </Button>
             </div>
-            <SearchInput value={filter} onSearch={setFilter} placeholder={t`Пошук чатів`} />
+            <SearchInput compact value={filter} onSearch={setFilter} placeholder={t`Пошук чатів`} />
 
             {isPending ? (
                 <SkeletonList rows={7} />

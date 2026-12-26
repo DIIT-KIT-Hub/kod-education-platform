@@ -2,6 +2,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { Icon } from "./Icon";
 import styles from "./Select.module.css";
+import field from "./TextInput.module.css";
 
 /**
  * An option of {@link Select}.
@@ -278,7 +279,7 @@ export function Select({ options, value, onChange, onBlur, ref, placeholder, com
                 id={id}
                 type="button"
                 role="combobox"
-                className={[styles.select, compact && styles.compact].filter(Boolean).join(" ")}
+                className={[field.input, styles.select, compact && styles.compact].filter(Boolean).join(" ")}
                 data-empty={value === "" || undefined}
                 aria-haspopup="listbox"
                 aria-expanded={open}

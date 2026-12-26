@@ -82,7 +82,7 @@ export function DocumentSourceField({ source, templates, checked, textRef, onCha
                         textRef={textRef}
                         initialHtml={source.bodyHtml}
                         label={t`Текст документа`}
-                        placeholder={t`Почніть писати текст документа`}
+                        placeholder={t`Почніть писати`}
                         invalid={checked && !source.bodyHtml}
                         onChange={(bodyHtml) => onChange({ ...source, bodyHtml })}
                     />

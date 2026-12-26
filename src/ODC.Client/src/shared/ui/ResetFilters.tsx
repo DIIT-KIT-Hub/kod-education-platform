@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
-import { Button } from "@/shared/ui/Button";
+import { Button } from "./Button";
 
 /**
  * Props of {@link ResetFilters}.

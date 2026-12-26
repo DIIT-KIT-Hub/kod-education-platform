@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Copy, FilePlus, Pencil, Plus, Route, Search, Trash2, UserRound, Users, X } from "lucide-react";
+import { Building2, Copy, FilePlus, Pencil, Plus, Route, Search, Trash2, UserRound, Users } from "lucide-react";
 import { describeError } from "@/shared/api/problem";
 import type { SavedRouteDto } from "@/shared/api/schema";
 import { pageOf } from "@/shared/lib/pagedList";
@@ -12,8 +12,10 @@ import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Pagination } from "@/shared/ui/Pagination";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
@@ -142,31 +144,36 @@ export function SavedRoutesPage() {
                             </EmptyState>
                         </Card>
                     ) : (
-                        <div className={layout.row}>
-                            <SearchInput value={search} placeholder={t`Назва маршруту або прізвище учасника`} onSearch={find} />
+                        // One block of the stack: the bar keeps its own distance from the list.
+                        <div>
+                            <FilterBar
+                                search={<SearchInput compact value={search} placeholder={t`Назва або прізвище`} onSearch={find} />}
+                                filtered={search !== ""}
+                                found={shown.totalCount}
+                                onReset={() => find("")}
+                            />
+                            {shown.totalCount === 0 ? (
+                                <Card>
+                                    <EmptyState
+                                        icon={Search}
+                                        title={t`Маршрутів не знайдено`}
+                                        text={
+                                            others > 0 ? t`Змініть пошук або перегляньте іншу вкладку: там є збіги.` : t`Змініть пошук.`
+                                        }
+                                    >
+                                        <ResetFilters onReset={() => find("")} />
+                                    </EmptyState>
+                                </Card>
+                            ) : (
+                                <ul className={styles.routes}>
+                                    {shown.items.map((route) => (
+                                        <li key={route.id}>
+                                            <RouteCard route={route} />
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                         </div>
-                    )}
-                    {!none && shown.totalCount === 0 && (
-                        <Card>
-                            <EmptyState
-                                icon={Search}
-                                title={t`Маршрутів не знайдено`}
-                                text={others > 0 ? t`Змініть пошук або перегляньте іншу вкладку: там є збіги.` : t`Змініть пошук.`}
-                            >
-                                <Button variant="secondary" icon={X} onClick={() => find("")}>
-                                    {t`Очистити пошук`}
-                                </Button>
-                            </EmptyState>
-                        </Card>
-                    )}
-                    {shown.totalCount > 0 && (
-                        <ul className={styles.routes}>
-                            {shown.items.map((route) => (
-                                <li key={route.id}>
-                                    <RouteCard route={route} />
-                                </li>
-                            ))}
-                        </ul>
                     )}
                     <Pagination page={shown.page} pageSize={shown.pageSize} totalCount={shown.totalCount} />
                 </div>

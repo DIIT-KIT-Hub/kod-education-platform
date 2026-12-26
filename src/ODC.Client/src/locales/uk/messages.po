@@ -11,10 +11,6 @@ msgstr ""
 msgid "— немає (організація верхнього рівня) —"
 msgstr "— немає (організація верхнього рівня) —"
 
-#: src/features/admin/pages/UnitEditorPage.tsx
-msgid "— оберіть тип —"
-msgstr "— оберіть тип —"
-
 #. placeholder {0}: insideQuotes(existing.name)
 #: src/features/documents/pages/SavedRouteEditorPage.tsx
 msgid "«{0}»"
@@ -360,6 +356,10 @@ msgstr "1–2 речення для картки новини."
 msgid "1. Оберіть файл"
 msgstr "1. Оберіть файл"
 
+#: src/features/admin/pages/UsersPage.tsx
+msgid "10 цифр"
+msgstr "10 цифр"
+
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
 msgid "10 цифр. Повністю його бачать лише ті, хто веде довідник контрагентів."
 msgstr "10 цифр. Повністю його бачать лише ті, хто веде довідник контрагентів."
@@ -661,7 +661,7 @@ msgid "автоматично, щоразу на {months} міс."
 msgstr "автоматично, щоразу на {months} міс."
 
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/documents/pages/ResolutionsPage.tsx
@@ -752,10 +752,6 @@ msgstr "Автор призначив документ для отримувач
 #: src/features/documents/components/RegisterFilters.tsx
 msgid "Автор: {authorName}"
 msgstr "Автор: {authorName}"
-
-#: src/features/documents/components/RegisterFilters.tsx
-msgid "Автор: прізвище"
-msgstr "Автор: прізвище"
 
 #: src/features/documents/components/DocumentTemplates.tsx
 msgid "Автори більше не зможуть створювати документи з шаблону «{name}»."
@@ -1543,16 +1539,6 @@ msgctxt "stage-condition"
 msgid "більше ніж"
 msgstr "більше ніж"
 
-#: src/features/contracts/components/ContractFilters.tsx
-#: src/features/documents/components/RegisterFilters.tsx
-msgid "Більше фільтрів"
-msgstr "Більше фільтрів"
-
-#: src/features/contracts/components/ContractFilters.tsx
-#: src/features/documents/components/RegisterFilters.tsx
-msgid "Більше фільтрів ({count})"
-msgstr "Більше фільтрів ({count})"
-
 #: src/features/documents/components/TypeLetterhead.tsx
 #: src/features/documents/pages/LetterheadEditorPage.tsx
 #: src/features/documents/pages/LetterheadsPage.tsx
@@ -1839,6 +1825,7 @@ msgid "Ваш підпис збережено, але сторінку не вд
 msgstr "Ваш підпис збережено, але сторінку не вдалося оновити. Оновіть її, щоб завантажити підписаний файл."
 
 #: src/features/news/components/Discussion.tsx
+#: src/features/tickets/pages/TicketPage.tsx
 msgid "Ваша відповідь…"
 msgstr "Ваша відповідь…"
 
@@ -1932,6 +1919,10 @@ msgstr "Введіть назву або оберіть контрагента �
 #: src/features/casefiles/components/ExecuteActDialog.tsx
 msgid "Введіть номер акта: {name}"
 msgstr "Введіть номер акта: {name}"
+
+#: src/features/admin/pages/UsersPage.tsx
+msgid "Введіть номер повністю."
+msgstr "Введіть номер повністю."
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "Введіть пароль."
@@ -2257,9 +2248,9 @@ msgstr "Вид дозволу"
 
 #: src/features/documents/components/AnnexDialog.tsx
 #: src/features/documents/components/ImportItemCard.tsx
+#: src/features/documents/components/RegisterFilters.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentSheetPage.tsx
-#: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 #: src/features/documents/pages/DocumentTypesPage.tsx
 #: src/features/documents/pages/IncomingDocumentPage.tsx
@@ -3041,17 +3032,9 @@ msgstr "Вищий рівень"
 msgid "Виявлено"
 msgstr "Виявлено"
 
-#: src/features/documents/pages/SealUsesPage.tsx
-msgid "Від"
-msgstr "Від"
-
 #: src/features/appeals/components/DuplicateNotice.tsx
 msgid "від {day}, статус: {state}"
 msgstr "від {day}, статус: {state}"
-
-#: src/features/appeals/pages/AppealsPage.tsx
-msgid "Від дати"
-msgstr "Від дати"
 
 #: src/shared/i18n/display.ts
 msgctxt "appeal"
@@ -3414,6 +3397,10 @@ msgctxt "contract"
 msgid "Відповідальний підрозділ"
 msgstr "Відповідальний підрозділ"
 
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Відповідальний підрозділ: {unitName}"
+msgstr "Відповідальний підрозділ: {unitName}"
+
 #: src/shared/i18n/display.ts
 msgctxt "resolution-part"
 msgid "Відповідальний(а)"
@@ -3454,8 +3441,8 @@ msgid "Відповідь"
 msgstr "Відповідь"
 
 #: src/features/tickets/pages/TicketPage.tsx
-msgid "Відповідь автору звернення…"
-msgstr "Відповідь автору звернення…"
+msgid "Відповідь автору…"
+msgstr "Відповідь автору…"
 
 #: src/shared/i18n/display.ts
 msgctxt "document-link"
@@ -4298,8 +4285,8 @@ msgid "Вхідні, вихідні та внутрішні документи �
 msgstr "Вхідні, вихідні та внутрішні документи організації з їхніми індексами й датами."
 
 #: src/features/admin/pages/AuditPage.tsx
-msgid "Входи до кабінету, зміни прав і облікових записів, дії з документами."
-msgstr "Входи до кабінету, зміни прав і облікових записів, дії з документами."
+msgid "Входи до кабінету, зміни прав і облікових записів, дії з документами. Шукати можна й за деталями події та кодом запиту."
+msgstr "Входи до кабінету, зміни прав і облікових записів, дії з документами. Шукати можна й за деталями події та кодом запиту."
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Входили за останні 30 днів"
@@ -4573,6 +4560,14 @@ msgstr "Дата укладення"
 msgid "Дата, зазначена в самому документі"
 msgstr "Дата, зазначена в самому документі"
 
+#: src/features/admin/pages/AuditPage.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
+#: src/features/documents/pages/JournalBookPage.tsx
+#: src/features/documents/pages/SealUsesPage.tsx
+msgid "Дати"
+msgstr "Дати"
+
 #: src/features/documents/components/DocumentResolutions.tsx
 #: src/features/documents/components/ResolutionDialog.tsx
 msgid "Дати доручення"
@@ -4687,6 +4682,10 @@ msgstr "Дерево організацій і підрозділів"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Деякі етапи маршруту є лише для документів, що відповідають умовам: {rules}. Інакше етап буде пропущено. Чи буде етап у маршруті, видно під час редагування документа."
 msgstr "Деякі етапи маршруту є лише для документів, що відповідають умовам: {rules}. Інакше етап буде пропущено. Чи буде етап у маршруті, видно під час редагування документа."
+
+#: src/features/admin/pages/AuditPage.tsx
+msgid "Джерело"
+msgstr "Джерело"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -4878,10 +4877,6 @@ msgstr "Для цього виду документів доручення пі�
 msgid "Днів: {days}"
 msgstr "Днів: {days}"
 
-#: src/features/documents/pages/SealUsesPage.tsx
-msgid "До"
-msgstr "До"
-
 #: src/features/documents/components/StageDeadline.tsx
 msgid "до {day}"
 msgstr "до {day}"
@@ -4922,10 +4917,6 @@ msgstr "До відома"
 #: src/features/news/components/Discussion.tsx
 msgid "До всіх коментарів"
 msgstr "До всіх коментарів"
-
-#: src/features/appeals/pages/AppealsPage.tsx
-msgid "До дати"
-msgstr "До дати"
 
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 msgid "До десяти документів, які найдовше стоять на своєму етапі."
@@ -5108,6 +5099,7 @@ msgstr "Доводить, хто підписав і що файл не змін
 msgid "Доводить, що файли справи існували й не змінилися від часу першої позначки. Строк дії підписів воно не продовжує і недійсний підпис дійсним не робить."
 msgstr "Доводить, що файли справи існували й не змінилися від часу першої позначки. Строк дії підписів воно не продовжує і недійсний підпис дійсним не робить."
 
+#: src/features/contracts/components/ContractFilters.tsx
 #: src/features/contracts/pages/ContractsPage.tsx
 msgid "Договір"
 msgstr "Договір"
@@ -5216,10 +5208,6 @@ msgstr "Додайте людей, з якими Ви домовляєтеся �
 #: src/features/casefiles/pages/CaseFilesPage.tsx
 msgid "Додайте першу справу: індекс, заголовок, підрозділ і строк зберігання."
 msgstr "Додайте першу справу: індекс, заголовок, підрозділ і строк зберігання."
-
-#: src/features/tickets/pages/TicketPage.tsx
-msgid "Додайте подробиці або дайте відповідь…"
-msgstr "Додайте подробиці або дайте відповідь…"
 
 #: src/features/documents/components/TypeFieldsBuilder.tsx
 msgid "Додайте поля, які автор заповнюватиме в документах цього виду: контрагент, сума, термін дії…"
@@ -5453,6 +5441,10 @@ msgstr "Додатки"
 msgid "Додатки додано"
 msgstr "Додатки додано"
 
+#: src/features/documents/components/RegisterFilters.tsx
+msgid "Додатки окремо"
+msgstr "Додатки окремо"
+
 #: src/features/documents/components/FileIntoCaseDialog.tsx
 msgid "Додатки переходять разом з основним документом. Строк зберігання визначає справа."
 msgstr "Додатки переходять разом з основним документом. Строк зберігання визначає справа."
@@ -5618,6 +5610,7 @@ msgstr "Доки не мине потреба"
 #: src/features/casefiles/pages/LongTermPage.tsx
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
@@ -6278,7 +6271,7 @@ msgctxt "help"
 msgid "Документи, що чекають на Ваш підпис, новини та швидкі дії."
 msgstr "Документи, що чекають на Ваш підпис, новини та швидкі дії."
 
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 msgid "Документи, які мають усі вказані теги"
 msgstr "Документи, які мають усі вказані теги"
 
@@ -6550,6 +6543,10 @@ msgstr "Доступ обмежено"
 #: src/features/appeals/components/AppealFacts.tsx
 msgid "Дотримання строку"
 msgstr "Дотримання строку"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Доцент"
+msgstr "Доцент"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Дочекайтеся, поки завантажаться фото."
@@ -6853,10 +6850,14 @@ msgstr "Жирний (Ctrl+B)"
 msgid "Жоден документ не чекає"
 msgstr "Жоден документ не чекає"
 
-#: src/features/admin/pages/AuditPage.tsx
 #: src/features/documents/components/DocumentRegistration.tsx
 #: src/features/documents/pages/JournalsAdminPage.tsx
 #: src/features/documents/pages/RegistrationJournalsPage.tsx
+msgid "Журнал"
+msgstr "Журнал"
+
+#: src/features/admin/pages/AuditPage.tsx
+msgctxt "audit"
 msgid "Журнал"
 msgstr "Журнал"
 
@@ -6977,6 +6978,10 @@ msgctxt "audit"
 msgid "Журнал реєстрації змінено"
 msgstr "Журнал реєстрації змінено"
 
+#: src/features/admin/pages/AuditPage.tsx
+msgid "Журнал: {trailName}"
+msgstr "Журнал: {trailName}"
+
 #: src/app/layout/navigation.ts
 msgctxt "menu"
 msgid "Журнали"
@@ -7033,6 +7038,10 @@ msgstr "з даними для тривалої перевірки"
 msgid "З дати"
 msgstr "З дати"
 
+#: src/features/admin/pages/AuditPage.tsx
+msgid "З дати: {day}"
+msgstr "З дати: {day}"
+
 #: src/features/documents/components/CounterpartiesField.tsx
 msgid "З ким пов'язаний документ. Їх обирають із довідника контрагентів організації."
 msgstr "З ким пов'язаний документ. Їх обирають із довідника контрагентів організації."
@@ -7046,6 +7055,7 @@ msgid "З контролю нічого не знімали"
 msgstr "З контролю нічого не знімали"
 
 #: src/features/documents/components/MyResolutionsFilter.tsx
+#: src/features/documents/components/RegisterFilters.tsx
 msgid "З моїми дорученнями"
 msgstr "З моїми дорученнями"
 
@@ -7152,7 +7162,7 @@ msgstr "З'являються на екрані пристрою, навіть �
 msgid "За Вашим дорученням є звіт"
 msgstr "За Вашим дорученням є звіт"
 
-#: src/features/documents/pages/DocumentsPage.tsx
+#: src/features/documents/components/RegisterFilters.tsx
 msgid "За весь час"
 msgstr "За весь час"
 
@@ -7589,8 +7599,8 @@ msgid "закінчується на {lastDigits}"
 msgstr "закінчується на {lastDigits}"
 
 #: src/features/contracts/pages/ContractsPage.tsx
-msgid "Закінчуються протягом {days} дн."
-msgstr "Закінчуються протягом {days} дн."
+msgid "Закінчуються за {days} дн."
+msgstr "Закінчуються за {days} дн."
 
 #: src/features/chats/components/Composer.tsx
 #: src/features/news/components/RichTextEditor.tsx
@@ -7955,6 +7965,7 @@ msgid "Зараз не можуть взяти участь у маршруті:
 msgstr "Зараз не можуть взяти участь у маршруті: {names}. За потреби додайте замість них інших людей."
 
 #: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/casefiles/components/CaseInventory.tsx
 #: src/features/documents/components/DocumentRegistration.tsx
 #: src/features/documents/pages/JournalBookPage.tsx
@@ -7976,10 +7987,26 @@ msgstr "Зареєстровано в журналі"
 msgid "Зареєстровано від"
 msgstr "Зареєстровано від"
 
+#: src/features/documents/pages/JournalBookPage.tsx
+msgid "Зареєстровано від: {day}"
+msgstr "Зареєстровано від: {day}"
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Зареєстровано від: {firstDay}"
+msgstr "Зареєстровано від: {firstDay}"
+
 #: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/documents/pages/JournalBookPage.tsx
 msgid "Зареєстровано до"
 msgstr "Зареєстровано до"
+
+#: src/features/documents/pages/JournalBookPage.tsx
+msgid "Зареєстровано до: {day}"
+msgstr "Зареєстровано до: {day}"
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgid "Зареєстровано до: {lastDay}"
+msgstr "Зареєстровано до: {lastDay}"
 
 #: src/features/documents/components/DocumentRegistration.tsx
 #: src/features/documents/components/RegistrationDialog.tsx
@@ -8777,8 +8804,8 @@ msgid "Зміни збережено, документ надіслано на �
 msgstr "Зміни збережено, документ надіслано на підпис"
 
 #: src/features/admin/pages/AuditPage.tsx
-msgid "Зміни посад, прав і структури та дії з документами Вашої організації."
-msgstr "Зміни посад, прав і структури та дії з документами Вашої організації."
+msgid "Зміни посад, прав і структури та дії з документами Вашої організації. Шукати можна й за деталями події та кодом запиту."
+msgstr "Зміни посад, прав і структури та дії з документами Вашої організації. Шукати можна й за деталями події та кодом запиту."
 
 #: src/features/documents/pages/SavedRouteEditorPage.tsx
 msgid "Зміни стосуватимуться лише нових документів: у вже створених маршрут лишиться таким, як є."
@@ -9012,6 +9039,10 @@ msgstr "Знайдено помилок: {0}"
 #: src/features/help/components/HelpSearch.tsx
 msgid "Знайдено сторінок: {total}"
 msgstr "Знайдено сторінок: {total}"
+
+#: src/shared/ui/FilterBar.tsx
+msgid "Знайдено: {rows}"
+msgstr "Знайдено: {rows}"
 
 #: src/features/documents/components/AddresseeSearch.tsx
 msgid "Знайти посаду або групу"
@@ -9391,10 +9422,6 @@ msgstr "Ім'я не може бути довшим за {maxNameLength} сим�
 msgid "Ім'я, контакти, зміст звернення та примітки буде видалено назавжди. Короткий зміст, строки й підсумок залишаться для звітів. Документи звернення не зміняться."
 msgstr "Ім'я, контакти, зміст звернення та примітки буде видалено назавжди. Короткий зміст, строки й підсумок залишаться для звітів. Документи звернення не зміняться."
 
-#: src/features/chats/components/PeoplePicker.tsx
-msgid "Ім'я, прізвище або електронна пошта"
-msgstr "Ім'я, прізвище або електронна пошта"
-
 #: src/features/admin/pages/UsersPage.tsx
 #: src/features/counterparties/pages/CounterpartiesImportPage.tsx
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
@@ -9467,7 +9494,7 @@ msgstr "Імпорт підписаних файлів відхилено"
 msgid "Імпортований документ"
 msgstr "Імпортований документ"
 
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 msgid "Імпортовані"
 msgstr "Імпортовані"
 
@@ -9510,6 +9537,7 @@ msgid "Індекс"
 msgstr "Індекс"
 
 #: src/features/casefiles/pages/CaseFilesPage.tsx
+#: src/features/documents/components/CaseSearch.tsx
 msgid "Індекс або заголовок"
 msgstr "Індекс або заголовок"
 
@@ -9530,8 +9558,8 @@ msgid "Індекс складає журнал за своїм шаблоном
 msgstr "Індекс складає журнал за своїм шаблоном. Шаблон нижче діє для документів із номером від створення."
 
 #: src/features/appeals/pages/AppealsPage.tsx
-msgid "Індекс, короткий зміст або заявник"
-msgstr "Індекс, короткий зміст або заявник"
+msgid "Індекс, зміст, заявник"
+msgstr "Індекс, зміст, заявник"
 
 #: src/features/documents/pages/JournalBookPage.tsx
 msgid "Індекс, назва або зміст"
@@ -9831,6 +9859,11 @@ msgstr "Кабінет<0/>організаційних документів"
 #: src/features/casefiles/lib/caseEvidence.ts
 msgid "Кабінету не дозволено звертатися до цієї служби позначок часу. Повідомте адміністратора сервера."
 msgstr "Кабінету не дозволено звертатися до цієї служби позначок часу. Повідомте адміністратора сервера."
+
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Кадрові накази"
+msgstr "Кадрові накази"
 
 #: src/features/documents/components/StageLimitField.tsx
 msgid "Календарні дні від початку етапу. Порожнє поле — без строку."
@@ -10622,7 +10655,7 @@ msgstr "Коли отримувач просить файл .p7s."
 msgid "Коли підписаний файл приймає реєстр або інша система, що працює з XML."
 msgstr "Коли підписаний файл приймає реєстр або інша система, що працює з XML."
 
-#: src/features/documents/pages/DocumentsPage.tsx
+#: src/features/documents/components/RegisterFilters.tsx
 msgid "Коли підписано"
 msgstr "Коли підписано"
 
@@ -10879,11 +10912,6 @@ msgstr "Контрагент тепер неактивний"
 msgid "Контрагент: {counterpartyName}"
 msgstr "Контрагент: {counterpartyName}"
 
-#: src/features/contracts/components/CounterpartyFilter.tsx
-#: src/features/documents/components/CounterpartyFilter.tsx
-msgid "Контрагент: назва або код ЄДРПОУ"
-msgstr "Контрагент: назва або код ЄДРПОУ"
-
 #: src/features/counterparties/pages/CounterpartyPage.tsx
 msgid "Контрагента «{name}» більше не пропонуватимуть у нових документах. У наявних він залишиться."
 msgstr "Контрагента «{name}» більше не пропонуватимуть у нових документах. У наявних він залишиться."
@@ -10954,10 +10982,6 @@ msgstr "Контрагенти документа"
 #: src/features/documents/lib/letterheads.ts
 msgid "Контрагенти документа з їхніми адресами."
 msgstr "Контрагенти документа з їхніми адресами."
-
-#: src/features/documents/components/CounterpartiesField.tsx
-msgid "Контрагенти: назва або код ЄДРПОУ"
-msgstr "Контрагенти: назва або код ЄДРПОУ"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -11096,6 +11120,7 @@ msgid "Кореспондент із довідника"
 msgstr "Кореспондент із довідника"
 
 #: src/features/documents/pages/IncomingDocumentPage.tsx
+#: src/features/documents/pages/JournalBookPage.tsx
 msgid "Кореспонденція"
 msgstr "Кореспонденція"
 
@@ -11109,6 +11134,10 @@ msgctxt "audit-field"
 msgid "Користувач"
 msgstr "Користувач"
 
+#: src/features/admin/pages/AuditPage.tsx
+msgid "Користувач або IP"
+msgstr "Користувач або IP"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Користувач також обіймає посади в організаціях, якими Ви не керуєте. Ви можете змінювати лише його посади у своїх організаціях. Особисті дані, електронну пошту, статус і безпеку облікового запису змінює адміністратор усіх організацій."
 msgstr "Користувач також обіймає посади в організаціях, якими Ви не керуєте. Ви можете змінювати лише його посади у своїх організаціях. Особисті дані, електронну пошту, статус і безпеку облікового запису змінює адміністратор усіх організацій."
@@ -11116,10 +11145,6 @@ msgstr "Користувач також обіймає посади в орга�
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Користувач ще не підтвердив електронну пошту й не задав пароль"
 msgstr "Користувач ще не підтвердив електронну пошту й не задав пароль"
-
-#: src/features/admin/pages/AuditPage.tsx
-msgid "Користувач, деталі, IP або код запиту"
-msgstr "Користувач, деталі, IP або код запиту"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -11434,6 +11459,12 @@ msgstr "Люди з маршруту"
 msgid "Люди з маршруту, які підписують. Запрошених без облікового запису й адресатів за посадою тут немає."
 msgstr "Люди з маршруту, які підписують. Запрошених без облікового запису й адресатів за посадою тут немає."
 
+#: src/features/appeals/pages/AppealsPage.tsx
+#: src/features/contracts/components/ContractFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
+msgid "Люди й підрозділи"
+msgstr "Люди й підрозділи"
+
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 msgid "Люди не повинні мати змоги самі змінювати його в каталозі."
 msgstr "Люди не повинні мати змоги самі змінювати його в каталозі."
@@ -11454,13 +11485,9 @@ msgstr "Люди, яких Ви додаєте до документів раз�
 msgid "Людина"
 msgstr "Людина"
 
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 msgid "Людина в маршруті"
 msgstr "Людина в маршруті"
-
-#: src/features/documents/components/RegisterFilters.tsx
-msgid "Людина в маршруті: прізвище"
-msgstr "Людина в маршруті: прізвище"
 
 #: src/shared/absences/AbsenceDialog.tsx
 msgid "Людина з Вашої організації, яка має такі самі права на документи."
@@ -11793,6 +11820,10 @@ msgstr "Можна імпортувати: {accepted}"
 msgctxt "audit-field"
 msgid "Можна синхронізувати"
 msgstr "Можна синхронізувати"
+
+#: src/features/documents/components/AddresseeSearch.tsx
+msgid "Можна шукати й за назвою підрозділу. Хто саме діятиме, стане відомо, коли документ дійде до етапу."
+msgstr "Можна шукати й за назвою підрозділу. Хто саме діятиме, стане відомо, коли документ дійде до етапу."
 
 #. placeholder {0}: found.filter((route) => !route.isShared).length
 #: src/features/documents/pages/SavedRoutesPage.tsx
@@ -12182,6 +12213,7 @@ msgstr "Назад"
 #: src/features/appeals/pages/NonWorkingDaysPage.tsx
 #: src/features/counterparties/pages/CounterpartiesImportPage.tsx
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
+#: src/features/documents/components/AddresseeSearch.tsx
 #: src/features/documents/components/ImportItemCard.tsx
 #: src/features/documents/pages/AcquaintanceSheetPage.tsx
 #: src/features/documents/pages/DocumentProtocolPage.tsx
@@ -12203,13 +12235,15 @@ msgctxt "document"
 msgid "Назва"
 msgstr "Назва"
 
+#: src/features/contracts/components/CounterpartyFilter.tsx
+#: src/features/counterparties/pages/CounterpartiesPage.tsx
+#: src/features/documents/components/CounterpartySearch.tsx
+msgid "Назва або ЄДРПОУ"
+msgstr "Назва або ЄДРПОУ"
+
 #: src/features/admin/pages/UnitsPage.tsx
 msgid "Назва або код"
 msgstr "Назва або код"
-
-#: src/features/counterparties/pages/CounterpartiesPage.tsx
-msgid "Назва або код ЄДРПОУ"
-msgstr "Назва або код ЄДРПОУ"
 
 #: src/features/admin/pages/RolesPage.tsx
 msgid "Назва або код ролі"
@@ -12218,10 +12252,17 @@ msgstr "Назва або код ролі"
 #: src/features/appeals/components/LinkDocumentDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 #: src/features/documents/components/AnsweredDocumentField.tsx
+#: src/features/documents/components/RegisterFilters.tsx
 #: src/features/documents/components/ResolutionReportDialog.tsx
-#: src/features/documents/pages/DocumentsPage.tsx
-msgid "Назва або реєстраційний номер"
-msgstr "Назва або реєстраційний номер"
+msgid "Назва або номер"
+msgstr "Назва або номер"
+
+#: src/features/documents/components/RecipientsField.tsx
+#: src/features/documents/components/SavedRoutes.tsx
+#: src/features/documents/pages/JournalBookPage.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Назва або прізвище"
+msgstr "Назва або прізвище"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -12289,11 +12330,6 @@ msgstr "Назва ключа"
 msgid "Назва маршруту"
 msgstr "Назва маршруту"
 
-#: src/features/documents/components/SavedRoutes.tsx
-#: src/features/documents/pages/SavedRoutesPage.tsx
-msgid "Назва маршруту або прізвище учасника"
-msgstr "Назва маршруту або прізвище учасника"
-
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Назва не може бути довшою за 300 символів."
 msgstr "Назва не може бути довшою за 300 символів."
@@ -12324,10 +12360,6 @@ msgctxt "audit-field"
 msgid "Назва посади або групи"
 msgstr "Назва посади або групи"
 
-#: src/features/documents/components/AddresseeSearch.tsx
-msgid "Назва посади, підрозділу або групи"
-msgstr "Назва посади, підрозділу або групи"
-
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Назва файлу"
@@ -12351,8 +12383,8 @@ msgid "Назва шаблону"
 msgstr "Назва шаблону"
 
 #: src/features/structure/pages/StructurePage.tsx
-msgid "Назва, абревіатура або код підрозділу"
-msgstr "Назва, абревіатура або код підрозділу"
+msgid "Назва, абревіатура, код"
+msgstr "Назва, абревіатура, код"
 
 #: src/shared/session/adminSections.ts
 msgid "Назви рівнів структури: організація, департамент, відділ, сектор…"
@@ -12415,6 +12447,22 @@ msgstr "Накладайте печатку організації: у журн�
 #: src/shared/signing/SigningWizard.tsx
 msgid "Накладання печатки"
 msgstr "Накладання печатки"
+
+#: src/features/documents/pages/SealUsesPage.tsx
+msgid "Накладено від"
+msgstr "Накладено від"
+
+#: src/features/documents/pages/SealUsesPage.tsx
+msgid "Накладено від: {day}"
+msgstr "Накладено від: {day}"
+
+#: src/features/documents/pages/SealUsesPage.tsx
+msgid "Накладено до"
+msgstr "Накладено до"
+
+#: src/features/documents/pages/SealUsesPage.tsx
+msgid "Накладено до: {day}"
+msgstr "Накладено до: {day}"
 
 #: src/features/documents/components/DocumentHistory.tsx
 msgctxt "document-history"
@@ -12484,7 +12532,6 @@ msgstr "Написати"
 msgid "Написати текст"
 msgstr "Написати текст"
 
-#: src/features/documents/components/DocumentComments.tsx
 #: src/features/news/components/Discussion.tsx
 msgid "Напишіть коментар…"
 msgstr "Напишіть коментар…"
@@ -12545,19 +12592,6 @@ msgstr "Наприклад, НАКАЗ."
 msgid "Наприклад, НАКАЗ. Без назви цей рядок не друкується."
 msgstr "Наприклад, НАКАЗ. Без назви цей рядок не друкується."
 
-#: src/features/profile/components/PasskeysCard.tsx
-msgid "Наприклад, Робочий ноутбук"
-msgstr "Наприклад, Робочий ноутбук"
-
-#: src/features/admin/pages/UserEditorPage.tsx
-msgid "Наприклад: доцент"
-msgstr "Наприклад: доцент"
-
-#: src/features/documents/components/SavedRoutes.tsx
-#: src/features/documents/pages/SavedRouteEditorPage.tsx
-msgid "Наприклад: Кадрові накази"
-msgstr "Наприклад: Кадрові накази"
-
 #: src/features/tickets/pages/NewTicketPage.tsx
 msgid "Наприклад: не завантажується файл документа"
 msgstr "Наприклад: не завантажується файл документа"
@@ -12565,10 +12599,6 @@ msgstr "Наприклад: не завантажується файл доку�
 #: src/features/help/components/HelpSearch.tsx
 msgid "Наприклад: підписати документ"
 msgstr "Наприклад: підписати документ"
-
-#: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Наприклад: Про затвердження графіка відпусток"
-msgstr "Наприклад: Про затвердження графіка відпусток"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -14434,8 +14464,8 @@ msgid "Номер або тема"
 msgstr "Номер або тема"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Номер бачать лише власник і адміністратор, який може змінювати весь обліковий запис."
-msgstr "Номер бачать лише власник і адміністратор, який може змінювати весь обліковий запис."
+msgid "Номер внесено. Його бачать лише власник і адміністратор, який може змінювати весь обліковий запис."
+msgstr "Номер внесено. Його бачать лише власник і адміністратор, який може змінювати весь обліковий запис."
 
 #: src/shared/contracts/ContractCard.tsx
 #: src/shared/contracts/ContractTermsFields.tsx
@@ -14474,6 +14504,10 @@ msgstr "Номер кореспондента"
 msgctxt "audit-field"
 msgid "Номер надсилання"
 msgstr "Номер надсилання"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Номер не внесено."
+msgstr "Номер не внесено."
 
 #: src/features/casefiles/components/ExecuteActDialog.tsx
 msgid "Номер не збігається. Введіть його так, як показано."
@@ -14748,6 +14782,10 @@ msgid "Оберіть сервер."
 msgstr "Оберіть сервер."
 
 #: src/features/admin/pages/UnitEditorPage.tsx
+msgid "Оберіть тип"
+msgstr "Оберіть тип"
+
+#: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Оберіть тип."
 msgstr "Оберіть тип."
 
@@ -14826,6 +14864,7 @@ msgid "Обкладинка"
 msgstr "Обкладинка"
 
 #: src/features/admin/pages/UserEditorPage.tsx
+#: src/features/admin/pages/UsersPage.tsx
 msgid "Обліковий запис"
 msgstr "Обліковий запис"
 
@@ -15755,7 +15794,6 @@ msgstr "Очистити історію"
 msgid "Очистити історію?"
 msgstr "Очистити історію?"
 
-#: src/features/documents/pages/SavedRoutesPage.tsx
 #: src/shared/ui/SearchInput.tsx
 msgid "Очистити пошук"
 msgstr "Очистити пошук"
@@ -16444,10 +16482,15 @@ msgstr "Перетягніть файли або натисніть, щоб об
 msgid "Перетягніть фото та змініть масштаб, щоб обличчя було в колі."
 msgstr "Перетягніть фото та змініть масштаб, щоб обличчя було в колі."
 
+#: src/features/admin/pages/AuditPage.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 msgid "Період"
 msgstr "Період"
+
+#: src/features/appeals/pages/AppealReportPage.tsx
+msgid "Період звіту"
+msgstr "Період звіту"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -16548,6 +16591,7 @@ msgstr "Печатку накладають разом з основним до�
 
 #: src/features/documents/components/ProgressList.tsx
 #: src/features/documents/components/SigningRoute.tsx
+#: src/features/documents/pages/SealUsesPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Печатку накладено"
 msgstr "Печатку накладено"
@@ -16579,10 +16623,6 @@ msgstr "Питання вирішилося або звернення більш
 msgid "ПІБ"
 msgstr "ПІБ"
 
-#: src/features/admin/pages/UsersPage.tsx
-msgid "ПІБ або електронна пошта"
-msgstr "ПІБ або електронна пошта"
-
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "ПІБ заявника"
 msgstr "ПІБ заявника"
@@ -16591,10 +16631,6 @@ msgstr "ПІБ заявника"
 msgctxt "audit-field"
 msgid "ПІБ у сертифікаті"
 msgstr "ПІБ у сертифікаті"
-
-#: src/features/admin/pages/OrganizationPage.tsx
-msgid "ПІБ, електронна пошта або посада"
-msgstr "ПІБ, електронна пошта або посада"
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "ПІБ, електронну пошту та посади змінює адміністратор Вашої організації або відділ кадрів."
@@ -17214,7 +17250,7 @@ msgstr "Підпорядковані підрозділи: {0}"
 #: src/features/contracts/components/ContractFilters.tsx
 #: src/features/documents/components/AcquaintanceTable.tsx
 #: src/features/documents/components/AcquaintanceTools.tsx
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 #: src/features/documents/lib/recipients.ts
 #: src/features/documents/pages/ControlBoardPage.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
@@ -17293,10 +17329,7 @@ msgctxt "audit-field"
 msgid "Підрозділ реєстрації"
 msgstr "Підрозділ реєстрації"
 
-#: src/features/documents/components/RecipientsField.tsx
-msgid "Підрозділ, посада, група або людина"
-msgstr "Підрозділ, посада, група або людина"
-
+#: src/features/admin/pages/UsersPage.tsx
 #: src/features/contracts/components/ContractFilters.tsx
 #: src/features/documents/components/RegisterFilters.tsx
 msgid "Підрозділ: {unitName}"
@@ -17573,10 +17606,18 @@ msgstr "По батькові"
 msgid "По дату"
 msgstr "По дату"
 
+#: src/features/admin/pages/AuditPage.tsx
+msgid "По дату: {day}"
+msgstr "По дату: {day}"
+
 #: src/features/documents/lib/letterheads.ts
 msgctxt "letterhead-layout"
 msgid "По центру"
 msgstr "По центру"
+
+#: src/features/documents/components/RegisterFilterPanel.tsx
+msgid "Пов'язане"
+msgstr "Пов'язане"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -18034,6 +18075,14 @@ msgstr "Показано останніх, хто відкривав докум�
 #: src/features/help/components/HelpSearch.tsx
 msgid "Показано результати для «{corrected}»."
 msgstr "Показано результати для «{corrected}»."
+
+#: src/shared/ui/FilterBar.tsx
+msgid "Показати"
+msgstr "Показати"
+
+#: src/shared/ui/FilterBar.tsx
+msgid "Показати ({rows})"
+msgstr "Показати ({rows})"
 
 #. placeholder {0}: entry.traceId
 #: src/features/admin/pages/AuditPage.tsx
@@ -18529,7 +18578,7 @@ msgstr "Потрібен, лише коли підпис зберігали ок
 msgid "Потрібен, якщо підпис зберігається окремо від файлу."
 msgstr "Потрібен, якщо підпис зберігається окремо від файлу."
 
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 msgid "Походження"
 msgstr "Походження"
 
@@ -18537,6 +18586,14 @@ msgstr "Походження"
 msgctxt "audit-field"
 msgid "Походження"
 msgstr "Походження"
+
+#: src/features/documents/components/RegisterFilters.tsx
+msgid "Походження: імпортовані"
+msgstr "Походження: імпортовані"
+
+#: src/features/documents/components/RegisterFilters.tsx
+msgid "Походження: створені в кабінеті"
+msgstr "Походження: створені в кабінеті"
 
 #: src/features/chats/components/ChatList.tsx
 msgid "Почати новий чат"
@@ -18569,13 +18626,13 @@ msgstr "Початок роботи"
 msgid "Початок розмови"
 msgstr "Початок розмови"
 
+#: src/features/documents/components/DocumentSourceField.tsx
+msgid "Почніть писати"
+msgstr "Почніть писати"
+
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Почніть писати новину…"
 msgstr "Почніть писати новину…"
-
-#: src/features/documents/components/DocumentSourceField.tsx
-msgid "Почніть писати текст документа"
-msgstr "Почніть писати текст документа"
 
 #: src/features/chats/components/ChatList.tsx
 msgid "Почніть розмову з колегою або створіть груповий чат."
@@ -18629,6 +18686,10 @@ msgstr "Поштою"
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Пошту <0>{email}</0> підтверджено. Пароль до цього облікового запису знатимете лише Ви: адміністратори його не бачать."
 msgstr "Пошту <0>{email}</0> підтверджено. Пароль до цього облікового запису знатимете лише Ви: адміністратори його не бачать."
+
+#: src/shared/ui/FilterBar.tsx
+msgid "Пошук і фільтри"
+msgstr "Пошук і фільтри"
 
 #: src/features/documents/components/RouteField.tsx
 msgid "Пошук показує лише тих, кому дозволено накладати печатку організації."
@@ -18875,11 +18936,7 @@ msgstr "Прибрати файл {0}"
 msgid "Прибрати файл {name}"
 msgstr "Прибрати файл {name}"
 
-#: src/features/contracts/components/ContractFilters.tsx
-msgid "Прибрати фільтр «{label}»"
-msgstr "Прибрати фільтр «{label}»"
-
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/shared/ui/FilterBar.tsx
 msgid "Прибрати фільтр: {label}"
 msgstr "Прибрати фільтр: {label}"
 
@@ -19118,6 +19175,7 @@ msgid "Причина: {reason}"
 msgstr "Причина: {reason}"
 
 #: src/features/admin/pages/UserEditorPage.tsx
+#: src/features/documents/components/PersonFilter.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Прізвище"
 msgstr "Прізвище"
@@ -19127,22 +19185,25 @@ msgctxt "audit-field"
 msgid "Прізвище"
 msgstr "Прізвище"
 
+#: src/shared/signing/SignatureReport.tsx
+msgid "Прізвище або організація"
+msgstr "Прізвище або організація"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+#: src/features/documents/components/SigningRoute.tsx
+msgid "Прізвище або посада"
+msgstr "Прізвище або посада"
+
+#: src/features/admin/pages/UsersPage.tsx
+#: src/features/chats/components/PeoplePicker.tsx
+#: src/features/documents/components/RouteField.tsx
+#: src/shared/ui/PersonSearch.tsx
+msgid "Прізвище або пошта"
+msgstr "Прізвище або пошта"
+
 #: src/features/documents/lib/letterheads.ts
 msgid "Прізвище та ім'я автора внизу листа."
 msgstr "Прізвище та ім'я автора внизу листа."
-
-#: src/features/documents/components/RouteField.tsx
-#: src/shared/ui/PersonSearch.tsx
-msgid "Прізвище, ім'я або електронна пошта"
-msgstr "Прізвище, ім'я або електронна пошта"
-
-#: src/shared/signing/SignatureReport.tsx
-msgid "Прізвище, ім'я або організація"
-msgstr "Прізвище, ім'я або організація"
-
-#: src/features/documents/components/SigningRoute.tsx
-msgid "Прізвище, ім'я або посада"
-msgstr "Прізвище, ім'я або посада"
 
 #: src/features/documents/components/DocumentSignatures.tsx
 msgid "Прізвище, ім'я або РНОКПП"
@@ -19363,6 +19424,7 @@ msgid "Прострочених документів немає"
 msgstr "Прострочених документів немає"
 
 #: src/features/documents/components/OverdueFilter.tsx
+#: src/features/documents/components/RegisterFilters.tsx
 msgid "Прострочені"
 msgstr "Прострочені"
 
@@ -19495,7 +19557,7 @@ msgid "Разом із документом буде анульовано всі
 msgstr "Разом із документом буде анульовано всі його додатки."
 
 #: src/features/documents/components/RecipientsField.tsx
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 msgid "Разом із підпорядкованими"
 msgstr "Разом із підпорядкованими"
 
@@ -19959,6 +20021,10 @@ msgctxt "audit-field"
 msgid "РНОКПП у сертифікаті"
 msgstr "РНОКПП у сертифікаті"
 
+#: src/features/admin/pages/UsersPage.tsx
+msgid "РНОКПП: {taxNumber}"
+msgstr "РНОКПП: {taxNumber}"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Робота в кількох організаціях"
@@ -19977,6 +20043,10 @@ msgstr "Роботу із запрошенням завершено"
 msgctxt "audit"
 msgid "Роботу організації відновлено"
 msgstr "Роботу організації відновлено"
+
+#: src/features/profile/components/PasskeysCard.tsx
+msgid "Робочий ноутбук"
+msgstr "Робочий ноутбук"
 
 #: src/features/documents/components/WorkingDaysText.tsx
 msgid "Робочих днів до строку не лишилося"
@@ -20254,6 +20324,10 @@ msgstr "Роль у дорученні: {fullName}"
 msgctxt "audit-field"
 msgid "Роль учасника"
 msgstr "Роль учасника"
+
+#: src/features/admin/pages/UsersPage.tsx
+msgid "Роль: {roleName}"
+msgstr "Роль: {roleName}"
 
 #: src/features/counterparties/pages/CounterpartiesImportPage.tsx
 msgid "Рядки з однаковим кодом — це кілька контактних осіб одного контрагента."
@@ -20769,6 +20843,10 @@ msgstr "Скинути автентифікатор"
 msgid "Скинути автентифікатор?"
 msgstr "Скинути автентифікатор?"
 
+#: src/shared/ui/FilterBar.tsx
+msgid "Скинути все"
+msgstr "Скинути все"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Скинути пароль"
 msgstr "Скинути пароль"
@@ -20777,19 +20855,8 @@ msgstr "Скинути пароль"
 msgid "Скинути пароль?"
 msgstr "Скинути пароль?"
 
-#: src/features/admin/components/ResetFilters.tsx
-#: src/features/appeals/pages/AppealsPage.tsx
-#: src/features/casefiles/pages/CaseFilesPage.tsx
-#: src/features/contracts/pages/ContractsPage.tsx
-#: src/features/counterparties/pages/CounterpartiesPage.tsx
-#: src/features/documents/pages/DocumentsPage.tsx
-#: src/features/documents/pages/JournalBookPage.tsx
-#: src/features/documents/pages/ResolutionsPage.tsx
-#: src/features/documents/pages/SealUsesPage.tsx
-#: src/features/news/pages/NewsManagePage.tsx
 #: src/features/news/pages/NewsPage.tsx
-#: src/features/tickets/pages/TicketsAdminPage.tsx
-#: src/features/tickets/pages/TicketsPage.tsx
+#: src/shared/ui/ResetFilters.tsx
 msgid "Скинути фільтри"
 msgstr "Скинути фільтри"
 
@@ -20882,10 +20949,6 @@ msgstr "Скорочена назва"
 #: src/features/documents/pages/LetterheadEditorPage.tsx
 msgid "Скорочена назва організації"
 msgstr "Скорочена назва організації"
-
-#: src/features/documents/pages/DocumentsPage.tsx
-msgid "Слова з тексту, назва або номер"
-msgstr "Слова з тексту, назва або номер"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/IncomingDocumentPage.tsx
@@ -21158,10 +21221,6 @@ msgstr "Справа в акті про знищення"
 msgid "Справа: {caseName}"
 msgstr "Справа: {caseName}"
 
-#: src/features/documents/components/CaseSearch.tsx
-msgid "Справа: індекс або заголовок"
-msgstr "Справа: індекс або заголовок"
-
 #: src/app/layout/navigation.ts
 #: src/features/casefiles/components/CaseMissing.tsx
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
@@ -21348,6 +21407,8 @@ msgstr "Стаття переліку"
 #: src/features/contracts/pages/ContractsPage.tsx
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
 #: src/features/documents/components/AcquaintanceTools.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
+#: src/features/documents/components/RegisterFilters.tsx
 #: src/features/documents/pages/DocumentSheetPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/documents/pages/DocumentTypesPage.tsx
@@ -21419,12 +21480,16 @@ msgstr "статус сертифіката невідомий"
 msgid "Статус справи"
 msgstr "Статус справи"
 
+#: src/features/documents/components/RegisterFilters.tsx
+msgid "Статус: {statusName}"
+msgstr "Статус: {statusName}"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Статуси документа"
 msgstr "Статуси документа"
 
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 msgid "Створені в кабінеті"
 msgstr "Створені в кабінеті"
 
@@ -21474,6 +21539,7 @@ msgstr "Створення, маршрут підписання, підпис, �
 #: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
 #: src/features/counterparties/pages/CounterpartiesImportPage.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/DocumentSheetPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
@@ -21495,21 +21561,21 @@ msgstr "Створено"
 msgid "Створено базовий маршрут «{routeName}»."
 msgstr "Створено базовий маршрут «{routeName}»."
 
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 msgid "Створено від"
 msgstr "Створено від"
 
 #: src/features/documents/components/RegisterFilters.tsx
-msgid "Створено від {from}"
-msgstr "Створено від {from}"
+msgid "Створено від: {from}"
+msgstr "Створено від: {from}"
 
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 msgid "Створено до"
 msgstr "Створено до"
 
 #: src/features/documents/components/RegisterFilters.tsx
-msgid "Створено до {to}"
-msgstr "Створено до {to}"
+msgid "Створено до: {to}"
+msgstr "Створено до: {to}"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Створено системою організації"
@@ -21977,6 +22043,7 @@ msgstr "Суботи й неділі вже вважаються неробоч�
 msgid "Суботи й неділі вже вважаються неробочими. Зміна вплине лише на строки, які обчислять після неї."
 msgstr "Суботи й неділі вже вважаються неробочими. Зміна вплине лише на строки, які обчислять після неї."
 
+#: src/features/contracts/components/ContractFilters.tsx
 #: src/features/contracts/pages/ContractsPage.tsx
 #: src/shared/contracts/ContractCard.tsx
 #: src/shared/contracts/ContractTermsFields.tsx
@@ -21998,16 +22065,16 @@ msgid "Сума від"
 msgstr "Сума від"
 
 #: src/features/contracts/components/ContractFilters.tsx
-msgid "Сума від {from}"
-msgstr "Сума від {from}"
+msgid "Сума від: {from}"
+msgstr "Сума від: {from}"
 
 #: src/features/contracts/components/ContractFilters.tsx
 msgid "Сума до"
 msgstr "Сума до"
 
 #: src/features/contracts/components/ContractFilters.tsx
-msgid "Сума до {to}"
-msgstr "Сума до {to}"
+msgid "Сума до: {to}"
+msgstr "Сума до: {to}"
 
 #: src/features/documents/lib/stageConditions.ts
 msgctxt "stage-condition"
@@ -22142,7 +22209,7 @@ msgstr "Тег: {tag}"
 
 #: src/features/documents/components/DocumentTags.tsx
 #: src/features/documents/components/ImportItemCard.tsx
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/IncomingDocumentPage.tsx
 msgid "Теги"
@@ -22178,10 +22245,6 @@ msgstr "Текст документа"
 msgctxt "audit-field"
 msgid "Текст документа"
 msgstr "Текст документа"
-
-#: src/features/documents/pages/ResolutionsPage.tsx
-msgid "Текст доручення, назва або номер документа"
-msgstr "Текст доручення, назва або номер документа"
 
 #: src/shared/signing/TaxNumberStatement.tsx
 msgid "Текст заяви"
@@ -22227,6 +22290,11 @@ msgstr "Текст цього кольору погано видно на тлі
 #: src/features/documents/components/TextStatus.tsx
 msgid "Текст ще не проіндексовано"
 msgstr "Текст ще не проіндексовано"
+
+#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/pages/ResolutionsPage.tsx
+msgid "Текст, назва або номер"
+msgstr "Текст, назва або номер"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/appeals/components/AppealFacts.tsx
@@ -22310,6 +22378,11 @@ msgstr "Тема оформлення"
 msgctxt "audit-field"
 msgid "Тема оформлення"
 msgstr "Тема оформлення"
+
+#: src/features/appeals/pages/AppealsPage.tsx
+msgctxt "appeal"
+msgid "Тема: {topicName}"
+msgstr "Тема: {topicName}"
 
 #: src/features/appeals/pages/AppealTopicsPage.tsx
 #: src/shared/session/adminSections.ts
@@ -22852,8 +22925,7 @@ msgstr "Увійти за кодом з автентифікатора"
 msgid "Увійти через «{name}»"
 msgstr "Увійти через «{name}»"
 
-#: src/features/contracts/components/ContractFilters.tsx
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/shared/ui/FilterBar.tsx
 msgid "Увімкнені фільтри"
 msgstr "Увімкнені фільтри"
 
@@ -23008,7 +23080,7 @@ msgid "Усі валюти"
 msgstr "Усі валюти"
 
 #: src/features/appeals/pages/AppealsPage.tsx
-#: src/features/documents/pages/DocumentsPage.tsx
+#: src/features/documents/components/RegisterFilters.tsx
 msgid "Усі види"
 msgstr "Усі види"
 
@@ -23030,7 +23102,7 @@ msgctxt "help"
 msgid "Усі дозволи кабінету за розділами з позначкою тих, що маєте Ви."
 msgstr "Усі дозволи кабінету за розділами з позначкою тих, що маєте Ви."
 
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 #: src/features/home/pages/HomePage.tsx
 msgid "Усі документи"
 msgstr "Усі документи"
@@ -23094,7 +23166,7 @@ msgstr "Усі підписи, передбачені маршрутом док�
 #: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/contracts/components/ContractFilters.tsx
 #: src/features/documents/components/AcquaintanceTools.tsx
-#: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/RegisterFilterPanel.tsx
 msgid "Усі підрозділи"
 msgstr "Усі підрозділи"
 
@@ -23138,7 +23210,7 @@ msgstr "Усі сповіщення й далі з'являтимуться в �
 
 #: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/contracts/pages/ContractsPage.tsx
-#: src/features/documents/pages/DocumentsPage.tsx
+#: src/features/documents/components/StatusFilter.tsx
 #: src/features/documents/pages/ResolutionsPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 #: src/features/tickets/pages/TicketsPage.tsx
@@ -23584,6 +23656,14 @@ msgctxt "counterparty"
 msgid "Фізична особа"
 msgstr "Фізична особа"
 
+#: src/shared/ui/FilterBar.tsx
+msgid "Фільтри"
+msgstr "Фільтри"
+
+#: src/shared/ui/FilterBar.tsx
+msgid "Фільтри ({inPanel})"
+msgstr "Фільтри ({inPanel})"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Фільтри та експорт реєстру"
@@ -23893,10 +23973,6 @@ msgctxt "audit-field"
 msgid "Хто розпочав"
 msgstr "Хто розпочав"
 
-#: src/features/documents/components/AddresseeSearch.tsx
-msgid "Хто саме діятиме, стане відомо, коли документ дійде до етапу."
-msgstr "Хто саме діятиме, стане відомо, коли документ дійде до етапу."
-
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Хто склав"
@@ -24058,7 +24134,7 @@ msgstr "Цілісність підтверджено"
 msgid "Цього додатка вже немає в документі."
 msgstr "Цього додатка вже немає в документі."
 
-#: src/features/documents/pages/DocumentsPage.tsx
+#: src/features/documents/components/RegisterFilters.tsx
 msgid "Цього місяця"
 msgstr "Цього місяця"
 
@@ -24821,8 +24897,8 @@ msgid "Шукаємо…"
 msgstr "Шукаємо…"
 
 #: src/features/documents/components/ContentSearchSwitch.tsx
-msgid "Шукати в тексті документів"
-msgstr "Шукати в тексті документів"
+msgid "Шукати в тексті"
+msgstr "Шукати в тексті"
 
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Шукати в усіх"
@@ -24831,6 +24907,10 @@ msgstr "Шукати в усіх"
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Шукати в усіх доступних"
 msgstr "Шукати в усіх доступних"
+
+#: src/features/documents/components/ContentSearchSwitch.tsx
+msgid "Шукати ще й у тексті документів, а не лише в назві та номері"
+msgstr "Шукати ще й у тексті документів, а не лише в назві та номері"
 
 #: src/features/documents/components/RouteLine.tsx
 msgid "ще"

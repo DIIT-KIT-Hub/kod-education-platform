@@ -50,6 +50,7 @@ export function RegistrationJournalsPage() {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={t`Журнали реєстрації`}
                 subtitle={t`Вхідні, вихідні та внутрішні документи організації з їхніми індексами й датами.`}
                 actions={

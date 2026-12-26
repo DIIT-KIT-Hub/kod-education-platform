@@ -8,7 +8,9 @@ import { formatAgo, formatDateTime } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
 import { ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { myTicketsQuery } from "@/features/tickets/api/ticketsApi";
@@ -23,10 +25,11 @@ import { SkeletonTable } from "@/shared/ui/Skeleton";
  */
 export function TicketsPage() {
     const { t } = useLingui();
-    const { filters, setFilter } = useTicketFilters();
+    const { filters, setFilter, reset } = useTicketFilters();
     const tickets = useQuery(myTicketsQuery(filters));
     // Whether an empty list may be the view's doing (a page past the end too), not that there are no requests.
-    const narrowed = Boolean(filters.search || filters.status || filters.category) || filters.page > 1;
+    const filtered = Boolean(filters.search || filters.status || filters.category);
+    const narrowed = filtered || filters.page > 1;
 
     const columns: GridColumn<TicketListItemDto>[] = [
         {
@@ -62,15 +65,19 @@ export function TicketsPage() {
                         {t`Нове звернення`}
                     </ButtonLink>
                 }
+                width="wide"
             />
 
-            <div className={styles.toolbar}>
-                <SearchInput
-                    value={filters.search ?? ""}
-                    placeholder={t`Номер або тема`}
-                    onSearch={(value) => setFilter("search", value)}
-                />
-                <div className={styles.filter}>
+            <FilterBar
+                search={
+                    <SearchInput
+                        compact
+                        value={filters.search ?? ""}
+                        placeholder={t`Номер або тема`}
+                        onSearch={(value) => setFilter("search", value)}
+                    />
+                }
+                quick={
                     <Select
                         compact
                         aria-label={t`Статус`}
@@ -81,8 +88,11 @@ export function TicketsPage() {
                             ...Object.entries(ticketStatusNames).map(([value, name]) => ({ value, label: t(name) })),
                         ]}
                     />
-                </div>
-            </div>
+                }
+                filtered={filtered}
+                found={tickets.data?.totalCount}
+                onReset={reset}
+            />
 
             {tickets.isPending && <SkeletonTable columns={3} />}
             {tickets.data && (
@@ -98,13 +108,7 @@ export function TicketsPage() {
                             ? t`Змініть запит або статус.`
                             : t`Знайшли помилку чи маєте ідею? Створіть звернення — його побачить служба підтримки кабінету.`
                     }
-                    emptyAction={
-                        narrowed && (
-                            <ButtonLink to="/requests" variant="secondary">
-                                {t`Скинути фільтри`}
-                            </ButtonLink>
-                        )
-                    }
+                    emptyAction={narrowed && <ResetFilters onReset={reset} />}
                 />
             )}
         </>

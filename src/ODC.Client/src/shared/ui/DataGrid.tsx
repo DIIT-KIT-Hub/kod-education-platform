@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowUp, ArrowUpDown, type LucideIcon } from "lucide-react";
 import { useEffect, useEffectEvent, type ReactNode } from "react";
 import { Link } from "react-router";
+import layout from "@/shared/styles/layout.module.css";
 import styles from "./DataGrid.module.css";
 import { EmptyState } from "./EmptyState";
 import { Icon } from "./Icon";
@@ -169,7 +170,7 @@ export function DataGrid<T>({
             )}
             <div className={styles.grid}>
                 <table className={styles.table}>
-                    <caption className={styles.caption}>{caption}</caption>
+                    <caption className={layout.visuallyHidden}>{caption}</caption>
                     <thead>
                         <tr>
                             {columns.map((column) => {
@@ -182,7 +183,7 @@ export function DataGrid<T>({
                                         aria-sort={sorted ? (descending ? "descending" : "ascending") : undefined}
                                     >
                                         {column.actions ? (
-                                            <span className={styles.caption}>{column.title}</span>
+                                            <span className={layout.visuallyHidden}>{column.title}</span>
                                         ) : column.sortKey ? (
                                             <Link {...sortLink(column.sortKey)} preventScrollReset title={t`Сортувати`}>
                                                 {column.title}

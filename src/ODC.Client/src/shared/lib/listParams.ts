@@ -1,5 +1,20 @@
-import type { ListParams } from "@/features/admin/api/adminApi";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { pageSizeOf, useViewParams } from "./viewParams";
+
+/**
+ * What every list asks the server for: the search, the page and the order.
+ */
+export interface ListParams {
+    /** The text searched for. */
+    readonly search?: string | undefined;
+    /** The 1-based page. */
+    readonly page: number;
+    /** The page size. */
+    readonly pageSize: number;
+    /** The column the list is ordered by. */
+    readonly sortBy?: string | undefined;
+    /** Whether the order is descending. */
+    readonly descending: boolean;
+}
 
 /** The view parameters that order and page a list; every other one narrows it. */
 const layoutParams: ReadonlySet<string> = new Set(["page", "pageSize", "sortBy", "descending"]);

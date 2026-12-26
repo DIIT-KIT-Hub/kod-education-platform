@@ -6,14 +6,14 @@ import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { roleListQuery } from "@/features/admin/api/adminApi";
-import { ResetFilters } from "@/features/admin/components/ResetFilters";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
-import { useListParams } from "@/features/admin/hooks/useListParams";
-import styles from "./admin.module.css";
+import { useListParams } from "@/shared/lib/listParams";
 
 /**
  * The roles: sets of permissions for positions.
@@ -58,6 +58,7 @@ export function RolesPage() {
                 title={t`Ролі та дозволи`}
                 subtitle={t`Роль — набір дозволів для посади. Користувач отримує дозволи всіх своїх посад.`}
                 breadcrumbs={[...hub, { text: t`Ролі та дозволи` }]}
+                width="wide"
                 actions={
                     <ButtonLink to="/admin/roles/new" icon={Plus}>
                         {t`Нова роль`}
@@ -65,13 +66,19 @@ export function RolesPage() {
                 }
             />
 
-            <div className={styles.toolbar}>
-                <SearchInput
-                    value={list.search ?? ""}
-                    placeholder={t`Назва або код ролі`}
-                    onSearch={(value) => setFilter("search", value)}
-                />
-            </div>
+            <FilterBar
+                search={
+                    <SearchInput
+                        compact
+                        value={list.search ?? ""}
+                        placeholder={t`Назва або код ролі`}
+                        onSearch={(value) => setFilter("search", value)}
+                    />
+                }
+                filtered={filtered}
+                found={roles.data?.totalCount}
+                onReset={reset}
+            />
 
             {roles.isPending && <SkeletonTable columns={2} />}
             {roles.data && (

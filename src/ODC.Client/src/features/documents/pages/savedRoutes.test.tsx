@@ -98,7 +98,7 @@ describe("SavedRoutesPage", () => {
 
         await page.user.type(screen.getByRole("searchbox"), "ЯЯ");
         expect(await screen.findByText("Маршрутів не знайдено")).toBeInTheDocument();
-        await page.user.click(screen.getAllByRole("button", { name: "Очистити пошук" }).at(-1) as HTMLElement);
+        await page.user.click(screen.getByRole("button", { name: "Скинути фільтри" }));
         expect(await screen.findByRole("heading", { name: "Накази" })).toBeInTheDocument();
     });
 

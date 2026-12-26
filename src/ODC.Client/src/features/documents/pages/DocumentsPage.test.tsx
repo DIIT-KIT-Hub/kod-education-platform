@@ -118,6 +118,7 @@ function lastQuery(calls: RecordedRequest[]): Record<string, string> {
 
 beforeEach(() => {
     mockApi("get", "/api/v1/document-types", makeTypeOptions());
+    mockApi("get", "/api/v1/documents/filter-units", []);
 });
 
 describe("DocumentsPage", () => {
@@ -146,10 +147,10 @@ describe("DocumentsPage", () => {
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         expect(lastQuery(calls)).not.toHaveProperty("Content");
 
-        await user.click(screen.getByRole("button", { name: "Шукати в тексті документів" }));
+        await user.click(screen.getByRole("button", { name: "Шукати в тексті" }));
 
         await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Search: "відпуст", Content: "true" }));
-        expect(screen.getByRole("button", { name: "Шукати в тексті документів" })).toHaveAttribute("aria-pressed", "true");
+        expect(screen.getByRole("button", { name: "Шукати в тексті" })).toHaveAttribute("aria-pressed", "true");
         const found = screen.getByText("відпустку");
         expect(found.tagName).toBe("MARK");
         expect(found.parentElement).toHaveTextContent("У додатку № 2026/0001/1: …про відпустку <b>та</b>…");
@@ -189,19 +190,19 @@ describe("DocumentsPage", () => {
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
 
         expect(lastQuery(calls)).not.toHaveProperty("Content");
-        expect(screen.getByRole("button", { name: "Шукати в тексті документів" })).toHaveAttribute("aria-pressed", "true");
+        expect(screen.getByRole("button", { name: "Шукати в тексті" })).toHaveAttribute("aria-pressed", "true");
     });
 
     it("shows the overdue documents alone and all of them again", async () => {
         const calls = mockList();
-        const { user } = renderList({ url: "/documents?scope=Accessible" });
+        const { user } = renderList();
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         const toggle = screen.getByRole("button", { name: "Прострочені" });
         expect(toggle).toHaveAttribute("aria-pressed", "false");
 
         await user.click(toggle);
 
-        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Scope: "Accessible", Overdue: "true" }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Scope: "AwaitingMe", Overdue: "true" }));
         expect(screen.getByRole("button", { name: "Прострочені" })).toHaveAttribute("aria-pressed", "true");
 
         await user.click(screen.getByRole("button", { name: "Прострочені" }));
@@ -225,18 +226,23 @@ describe("DocumentsPage", () => {
         const { user } = renderList({ url: "/documents?scope=Accessible" });
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
 
-        await user.click(screen.getByRole("button", { name: "З моїми дорученнями" }));
+        await user.click(screen.getByRole("button", { name: "Фільтри" }));
+        await user.click(screen.getByRole("checkbox", { name: "З моїми дорученнями" }));
 
         await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Scope: "Accessible", WithMyResolutions: "true" }));
-        expect(screen.getByRole("button", { name: "З моїми дорученнями" })).toHaveAttribute("aria-pressed", "true");
+        expect(screen.getByRole("checkbox", { name: "З моїми дорученнями" })).toBeChecked();
+        expect(screen.getByRole("button", { name: "Прибрати фільтр: З моїми дорученнями" })).toBeInTheDocument();
     });
 
     it("does not offer the overdue filter in the archive", async () => {
         mockList([makeItem()]);
-        renderList({ url: "/documents?scope=Archive&overdue=true" });
+        const { user } = renderList({ url: "/documents?scope=Archive&overdue=true" });
 
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
-        expect(screen.queryByRole("button", { name: "Прострочені" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Прострочені/ })).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Фільтри" }));
+        expect(screen.getByRole("checkbox", { name: "Показувати додатки окремо" })).toBeInTheDocument();
+        expect(screen.queryByRole("checkbox", { name: "Прострочені" })).not.toBeInTheDocument();
         expect(screen.queryByRole("columnheader", { name: "Строк" })).not.toBeInTheDocument();
     });
 
@@ -389,7 +395,7 @@ describe("DocumentsPage", () => {
             SortBy: "title",
             Descending: "true",
         });
-        expect(screen.getByRole("searchbox", { name: "Назва або реєстраційний номер" })).toHaveValue("графік");
+        expect(screen.getByRole("searchbox", { name: "Назва або номер" })).toHaveValue("графік");
         expect(screen.getByRole("combobox", { name: "Статус" })).toHaveTextContent("Чернетка");
         expect(screen.getByRole("combobox", { name: "Вид документа" })).toHaveTextContent("Службова записка");
         expect(screen.getByRole("link", { name: /Створені мною/ })).toHaveAttribute("aria-current", "page");
@@ -446,7 +452,7 @@ describe("DocumentsPage", () => {
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
         expect(lastQuery(calls).Status).toBeUndefined();
         expect(screen.queryByRole("combobox", { name: "Статус" })).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Скинути все" })).not.toBeInTheDocument();
     });
 
     it("says what an empty archive is for and reminds of it when a search finds nothing elsewhere", async () => {
@@ -472,7 +478,7 @@ describe("DocumentsPage", () => {
         const { user, router } = renderList({ state: { view: "scope=Accessible&page=4" } });
 
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
-        await user.type(screen.getByRole("searchbox", { name: "Назва або реєстраційний номер" }), "  2026/0001 {Enter}");
+        await user.type(screen.getByRole("searchbox", { name: "Назва або номер" }), "  2026/0001 {Enter}");
 
         await waitFor(() => expect(lastQuery(calls).Search).toBe("2026/0001"));
         expect(lastQuery(calls)).toMatchObject({ Scope: "Accessible", Page: "1" });
@@ -484,7 +490,7 @@ describe("DocumentsPage", () => {
         const { user } = renderList();
 
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
-        await user.type(screen.getByRole("searchbox", { name: "Назва або реєстраційний номер" }), "відпусток");
+        await user.type(screen.getByRole("searchbox", { name: "Назва або номер" }), "відпусток");
 
         await waitFor(() => expect(lastQuery(calls).Search).toBe("відпусток"));
     });
@@ -493,7 +499,7 @@ describe("DocumentsPage", () => {
         const calls = mockList();
         const { user } = renderList({ state: { view: "search=графік" } });
 
-        const search = await screen.findByRole("searchbox", { name: "Назва або реєстраційний номер" });
+        const search = await screen.findByRole("searchbox", { name: "Назва або номер" });
         await user.clear(search);
         await user.keyboard("{Enter}");
 
@@ -527,13 +533,47 @@ describe("DocumentsPage", () => {
 
     it("resets the filters above the list with one button", async () => {
         const calls = mockList();
-        const { user, router } = renderList({ state: { view: `scope=Authored&status=Draft&type=${typeIds.memo}&tag=кадри&page=2` } });
+        const { user, router } = renderList({
+            state: { view: `scope=Authored&status=Draft&type=${typeIds.memo}&tag=кадри&search=графік&content=true&annexes=true&page=2` },
+        });
 
-        await user.click(await screen.findByRole("button", { name: "Скинути фільтри" }));
+        await user.click(await screen.findByRole("button", { name: "Скинути все" }));
 
         await waitFor(() => expect(lastQuery(calls)).toEqual({ Scope: "Authored", Page: "1", PageSize: "10", Descending: "false" }));
         expect(router.state.location.state).toMatchObject({ view: "scope=Authored" });
-        expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Скинути все" })).not.toBeInTheDocument();
+    });
+
+    it("keeps the section, the order and the page size when the filters are reset", async () => {
+        const calls = mockList();
+        const { user } = renderList({
+            state: { view: "scope=Accessible&status=Signed&from=2026-11-01&pageSize=50&sortBy=title&descending=true&page=3" },
+        });
+
+        await user.click(await screen.findByRole("button", { name: "Скинути все" }));
+
+        await waitFor(() =>
+            expect(lastQuery(calls)).toEqual({
+                Scope: "Accessible",
+                Page: "1",
+                PageSize: "50",
+                SortBy: "title",
+                Descending: "true",
+            }),
+        );
+    });
+
+    it("says how many documents were found only while something narrows the list", async () => {
+        mockList([makeItem()], { totalCount: 7 });
+        const { user } = renderList();
+        await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });
+        expect(screen.queryByText(/^Знайдено:/)).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Прострочені" }));
+
+        expect(await screen.findByText("Знайдено: 7")).toBeInTheDocument();
+        // A filter of the row shows its state itself.
+        expect(screen.queryByRole("list", { name: "Увімкнені фільтри" })).not.toBeInTheDocument();
     });
 
     it("filters by type", async () => {
@@ -569,7 +609,7 @@ describe("DocumentsPage", () => {
             Descending: "false",
         });
 
-        await user.click(screen.getByRole("button", { name: "Скинути фільтри" }));
+        await user.click(screen.getByRole("button", { name: "Скинути все" }));
 
         await waitFor(() => expect(lastQuery(calls)).toEqual({ Scope: "Accessible", Page: "1", PageSize: "10", Descending: "false" }));
     });
@@ -578,7 +618,7 @@ describe("DocumentsPage", () => {
         const calls = mockList();
         const { user } = renderList({ state: { view: "from=2026-11-01&to=2026-11-05&page=3" } });
 
-        await user.click(await screen.findByRole("button", { name: "Прибрати фільтр: Створено від 01.11.2026" }));
+        await user.click(await screen.findByRole("button", { name: "Прибрати фільтр: Створено від: 01.11.2026" }));
 
         await waitFor(() => expect(lastQuery(calls).CreatedFrom).toBeUndefined());
         expect(lastQuery(calls)).toMatchObject({ CreatedTo: "2026-11-05", Page: "1" });
@@ -679,7 +719,7 @@ describe("DocumentsPage", () => {
         await user.click(screen.getByRole("button", { name: "Скинути фільтри" }));
         await waitFor(() => expect(lastQuery(calls).Search).toBeUndefined());
         expect(lastQuery(calls).Scope).toBe("Accessible");
-        expect(screen.getByRole("searchbox", { name: "Назва або реєстраційний номер" })).toHaveValue("");
+        expect(screen.getByRole("searchbox", { name: "Назва або номер" })).toHaveValue("");
     });
 
     it("says what another empty section is for", async () => {
@@ -728,9 +768,12 @@ describe("DocumentsPage", () => {
         const { user } = renderList();
 
         expect(await screen.findByText("+3 додатки")).toBeInTheDocument();
-        await user.click(screen.getByRole("button", { name: "Показувати додатки окремо" }));
+        await user.click(screen.getByRole("button", { name: "Фільтри" }));
+        await user.click(screen.getByRole("checkbox", { name: "Показувати додатки окремо" }));
         await waitFor(() => expect(calls.at(-1)?.query.get("ShowAnnexes")).toBe("true"));
-        expect(screen.getByRole("button", { name: "Показувати додатки окремо" })).toHaveAttribute("aria-pressed", "true");
+        expect(screen.getByRole("checkbox", { name: "Показувати додатки окремо" })).toBeChecked();
+        await user.click(screen.getByRole("button", { name: "Прибрати фільтр: Додатки окремо" }));
+        await waitFor(() => expect(screen.getByRole("checkbox", { name: "Показувати додатки окремо" })).not.toBeChecked());
     });
 
     it("marks an imported document and offers the import only with its permission", async () => {

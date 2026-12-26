@@ -3,9 +3,12 @@ import { ticketCategoryNames, ticketStatusNames } from "@/shared/i18n/display";
 import type { TicketFilters } from "@/features/tickets/api/ticketsApi";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 
+/** The view parameters a reset keeps: which list it is, its order and its page size. */
+const keptParams: ReadonlySet<string> = new Set(["scope", "sortBy", "descending", "pageSize"]);
+
 /**
  * The search, filters, sorting and paging of a request list, read from the view state, and a setter for its filters.
- * @returns The filters and a filter setter that goes back to the first page.
+ * @returns The filters, a filter setter that goes back to the first page and a reset of the search and the filters.
  */
 export function useTicketFilters() {
     const [params, setParams] = useViewParams();
@@ -41,5 +44,12 @@ export function useTicketFilters() {
         setParams(next, { replace: true });
     }
 
-    return { filters, scope: scope ?? "", setFilter };
+    /**
+     * Clears the search and every filter; the list (the tab), the order and the page size stay.
+     */
+    function reset(): void {
+        setParams(new URLSearchParams([...params].filter(([name]) => keptParams.has(name))), { replace: true });
+    }
+
+    return { filters, scope: scope ?? "", setFilter, reset };
 }

@@ -1,5 +1,5 @@
+/* The button carries the class of a text field too (TextInput.module.css): the frame, the height and the focus are its. */
 .select {
-    composes: input from "./TextInput.module.css";
     display: flex;
     align-items: center;
     gap: var(--ds-space-2);
@@ -12,15 +12,27 @@
     cursor: not-allowed;
 }
 
-.select[aria-expanded="true"] {
+.select.select[aria-expanded="true"] {
     border-color: var(--ds-color-text);
 }
 
-/* Higher specificity than the composed input rule, whatever the order of the CSS chunks. */
+/* The size of toolbars: as high as the buttons beside it, as wide as its choice (two classes: stronger than the rule
+   of the text field, whichever stylesheet is loaded last). */
 .select.compact {
     width: auto;
-    min-width: 11rem;
+    max-width: 100%;
+    min-width: 9rem;
+    min-height: var(--ds-control-height-sm);
+    padding: 0 var(--ds-space-3) 0 var(--ds-space-4);
     border-radius: var(--ds-radius-pill);
+    font-size: var(--ds-fs-sm);
+}
+
+/* iOS zooms the page into a control with a font under 16 px. */
+@media (pointer: coarse) {
+    .select.compact {
+        font-size: max(16px, var(--ds-fs-sm));
+    }
 }
 
 .value,
@@ -32,13 +44,14 @@
     white-space: nowrap;
 }
 
-/* A field shows a long choice on two lines; the pill of a toolbar cuts it. */
+/* A field shows a long choice whole and grows with it (a phone gives a signature format three lines): a choice cut
+   after two lines could not be read anywhere. The pill of a toolbar cuts it. */
 .select:not(.compact) .value {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    padding-block: var(--ds-space-2);
+    overflow: visible;
     line-height: 1.3;
     white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .placeholder {

@@ -150,7 +150,12 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
     const page = existing ? t`Редагування справи` : t`Нова справа`;
     return (
         <>
-            <PageHeader title={page} subtitle={existing?.title} breadcrumbs={[{ text: t`Справи`, to: "/case-files" }, { text: page }]} />
+            <PageHeader
+                width="form"
+                title={page}
+                subtitle={existing?.title}
+                breadcrumbs={[{ text: t`Справи`, to: "/case-files" }, { text: page }]}
+            />
             <form className={layout.stackLg} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <Card title={t`Справа`}>
                     <div className={styles.formGrid}>

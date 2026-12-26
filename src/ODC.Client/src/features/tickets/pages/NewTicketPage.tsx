@@ -89,7 +89,11 @@ export function NewTicketPage() {
 
     return (
         <>
-            <PageHeader title={t`Нове звернення`} breadcrumbs={[{ text: t`Підтримка`, to: "/requests" }, { text: t`Нове звернення` }]} />
+            <PageHeader
+                title={t`Нове звернення`}
+                breadcrumbs={[{ text: t`Підтримка`, to: "/requests" }, { text: t`Нове звернення` }]}
+                width="form"
+            />
 
             <form className={styles.form} noValidate onSubmit={(event) => void handleSubmit(submit)(event)}>
                 <Card title={t`Про що звернення?`}>
@@ -117,15 +121,13 @@ export function NewTicketPage() {
                 </Card>
                 <Card>
                     <div className={layout.stackLg}>
-                        <Field label={t({ message: "Тема", context: "ticket" })} required error={formState.errors.subject?.message}>
-                            {(ids) => (
-                                <TextInput
-                                    {...ids}
-                                    {...register("subject")}
-                                    maxLength={200}
-                                    placeholder={t`Наприклад: не завантажується файл документа`}
-                                />
-                            )}
+                        <Field
+                            label={t({ message: "Тема", context: "ticket" })}
+                            required
+                            hint={t`Наприклад: не завантажується файл документа`}
+                            error={formState.errors.subject?.message}
+                        >
+                            {(ids) => <TextInput {...ids} {...register("subject")} maxLength={200} />}
                         </Field>
                         <Field
                             label={t`Опис`}

@@ -67,7 +67,6 @@
 }
 
 .fold {
-    composes: unfold from "../styles/unfold.module.css";
 }
 
 .line {
@@ -342,7 +341,6 @@
 
 /* The stub: the protocol to download. */
 .protocol {
-    composes: ink from "../styles/ink.module.css";
     display: flex;
     align-items: center;
     gap: var(--ds-space-3);

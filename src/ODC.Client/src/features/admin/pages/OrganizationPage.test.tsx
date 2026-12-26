@@ -407,6 +407,8 @@ describe("OrganizationPage — states and details", () => {
 
         expect(await within(card).findByText("Нікого не знайдено")).toBeInTheDocument();
         expect(within(card).getByText("Змініть пошук.")).toBeInTheDocument();
+        await page.user.click(within(card).getByRole("button", { name: "Скинути фільтри" }));
+        expect(await within(card).findByText("Входів не було")).toBeInTheDocument();
     });
 
     it("says when the organization has no people yet", async () => {

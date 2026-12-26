@@ -132,9 +132,10 @@ export function AddLinkDialog({ documentId, open, onClose }: AddLinkDialogProps)
                     <Field label={t`Документ`} hint={t`Щонайменше два символи назви або номера. Пошук — серед документів, які Ви бачите.`}>
                         {(ids) => (
                             <SearchInput
-                                id={ids.id}
+                                {...ids}
+                                labelled
                                 value={term}
-                                placeholder={t`Назва або реєстраційний номер`}
+                                placeholder={t`Назва або номер`}
                                 onSearch={(value) => {
                                     setTerm(value);
                                     setPage(1);

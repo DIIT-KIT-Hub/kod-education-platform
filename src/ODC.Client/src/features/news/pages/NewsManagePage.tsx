@@ -1,19 +1,20 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Newspaper, Pin, Plus, X } from "lucide-react";
+import { Check, Newspaper, Pin, Plus } from "lucide-react";
 import type { NewsListItemDto } from "@/shared/api/schema";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { useListParams } from "@/shared/lib/listParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
-import { Button, ButtonLink } from "@/shared/ui/Button";
+import { ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { newsListQuery } from "@/features/news/api/newsApi";
-import styles from "./news.module.css";
 
 /**
  * A day, with the time in the tooltip: two moments in full would take the room of the titles.
@@ -31,18 +32,8 @@ function Day({ moment }: { readonly moment: string | null }) {
  */
 export function NewsManagePage() {
     const { t } = useLingui();
-    const [params, setParams] = useViewParams();
-    const search = params.get("search") ?? undefined;
-    const result = useQuery(
-        newsListQuery({
-            search,
-            includeDrafts: true,
-            page: Math.max(1, Number(params.get("page")) || 1),
-            pageSize: pageSizeOf(params),
-            sortBy: params.get("sortBy") ?? undefined,
-            descending: params.get("descending") === "true",
-        }),
-    );
+    const { list, setFilter, filtered, reset } = useListParams();
+    const result = useQuery(newsListQuery({ ...list, includeDrafts: true }));
 
     const columns: GridColumn<NewsListItemDto>[] = [
         {
@@ -77,22 +68,6 @@ export function NewsManagePage() {
         { key: "author", title: t`Автор`, render: (item) => <PersonName name={item.authorName} photoId={item.authorPhotoId} /> },
     ];
 
-    /**
-     * Shows the articles a search finds, from the first page.
-     * @param value The search; empty shows every article again.
-     */
-    function searchFor(value: string): void {
-        const next = new URLSearchParams(params);
-        if (value) {
-            next.set("search", value);
-        } else {
-            next.delete("search");
-        }
-
-        next.delete("page");
-        setParams(next, { replace: true });
-    }
-
     return (
         <>
             <PageHeader
@@ -104,10 +79,21 @@ export function NewsManagePage() {
                         {t`Створити новину`}
                     </ButtonLink>
                 }
+                width="wide"
             />
-            <div className={styles.toolbar}>
-                <SearchInput value={search ?? ""} placeholder={t`Заголовок або анонс`} onSearch={searchFor} />
-            </div>
+            <FilterBar
+                search={
+                    <SearchInput
+                        compact
+                        value={list.search ?? ""}
+                        placeholder={t`Заголовок або анонс`}
+                        onSearch={(value) => setFilter("search", value)}
+                    />
+                }
+                filtered={filtered}
+                found={result.data?.totalCount}
+                onReset={reset}
+            />
             {result.isPending && <SkeletonTable rows={8} columns={3} />}
             {result.data && (
                 <DataGrid
@@ -116,12 +102,10 @@ export function NewsManagePage() {
                     rowKey={(item) => item.id}
                     caption={t`Новини`}
                     emptyIcon={Newspaper}
-                    emptyTitle={search ? t`Новин не знайдено` : t`Новин ще немає`}
+                    emptyTitle={filtered ? t`Новин не знайдено` : t`Новин ще немає`}
                     emptyAction={
-                        search ? (
-                            <Button variant="secondary" icon={X} onClick={() => searchFor("")}>
-                                {t`Скинути фільтри`}
-                            </Button>
+                        filtered ? (
+                            <ResetFilters onReset={reset} />
                         ) : (
                             <ButtonLink to="/news/manage/new" variant="secondary" icon={Plus}>
                                 {t`Створити новину`}

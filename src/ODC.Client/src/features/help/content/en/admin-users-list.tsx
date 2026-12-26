@@ -15,7 +15,9 @@ export function Content() {
             <h2>Find a person</h2>
             <Steps>
                 <li>Type a last name, first name, or email in the search field.</li>
-                <li>If there are many matches, choose a status, unit, or role in the filters.</li>
+                <li>
+                    If there are many matches, choose a status, or a unit or role under <Ui>Filters</Ui>.
+                </li>
                 <li>Click the person's name to open their card.</li>
             </Steps>
             <Figure
@@ -25,7 +27,7 @@ export function Content() {
             />
             <p>
                 The unit filter includes nested units. To see everyone in an organization, choose the organization itself.{" "}
-                <Ui>Clear filters</Ui> removes the filters together with the search.
+                <Ui>Clear all</Ui> removes the filters together with the search.
             </p>
             <p>
                 If a person works in several organizations, the “Position” column shows their position in yours. Without the “Manage users”

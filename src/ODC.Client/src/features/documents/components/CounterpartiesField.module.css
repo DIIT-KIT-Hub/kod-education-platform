@@ -21,7 +21,7 @@
     gap: var(--ds-space-2);
     max-width: 100%;
     min-height: var(--ds-control-height-sm);
-    padding: 0 var(--ds-space-3);
+    padding: var(--ds-space-1) var(--ds-space-3);
     border: 1px solid var(--ds-color-border-strong);
     border-radius: var(--ds-radius-md);
     background: var(--ds-color-surface);

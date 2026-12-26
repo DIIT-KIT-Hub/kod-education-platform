@@ -206,6 +206,7 @@ export function TypeFieldsBuilder({ fields, checked, onChange }: TypeFieldsBuild
                                             {(ids) => (
                                                 <TextInput
                                                     {...ids}
+                                                    className={styles.number}
                                                     value={field.maxLength}
                                                     inputMode="numeric"
                                                     maxLength={4}

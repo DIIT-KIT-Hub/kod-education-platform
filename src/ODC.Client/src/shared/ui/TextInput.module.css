@@ -56,3 +56,207 @@
     line-height: var(--ds-lh-normal);
     resize: vertical;
 }
+
+/*
+ * A field that holds more than its text: an icon, a button that clears, shows the password or opens the calendar. The
+ * shell draws the border and shows the focus; the input inside is bare, and every extra stands beside it in the same
+ * row. Nothing is positioned over the text, so nothing can lie on a placeholder or leave the field, whatever stylesheet
+ * the browser happens to load last (docs/UI-FILTERS-AND-SPACING.md, "Поля").
+ */
+.shell {
+    --_height: var(--ds-control-height);
+    --_slot: 2.75rem;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--_height);
+    border: 1.5px solid var(--ds-color-border-field);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text);
+    cursor: text;
+    transition: border-color var(--ds-duration-base) var(--ds-ease-out);
+}
+
+.shell:hover {
+    border-color: var(--ds-color-text-muted);
+}
+
+.shell:has(.bare[aria-invalid="true"]),
+.shell[data-rejected] {
+    border-color: var(--ds-color-danger);
+}
+
+/* As a plain field: the border alone shows the focus, after the invalid state. */
+.shell:has(.bare:focus) {
+    border-color: var(--ds-color-text);
+}
+
+.shell:has(.bare:disabled) {
+    border-color: var(--ds-color-border);
+    background: var(--ds-color-surface-3);
+    color: var(--ds-color-text-muted);
+    cursor: not-allowed;
+}
+
+.shell.compact {
+    --_height: var(--ds-control-height-sm);
+    --_slot: 2.25rem;
+    border-radius: var(--ds-radius-sm);
+    font-size: var(--ds-fs-sm);
+}
+
+/* The look of toolbars: as round as a compact select beside it. */
+.shell.pill {
+    border-radius: var(--ds-radius-pill);
+}
+
+@media (pointer: coarse) {
+    .shell.compact {
+        font-size: max(16px, var(--ds-fs-sm));
+    }
+}
+
+.bare {
+    flex: 1 1 0;
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
+    padding: 0 var(--ds-space-4);
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    font-size: inherit;
+}
+
+.bare::placeholder {
+    color: var(--ds-color-text-subtle);
+}
+
+/* The shell shows the focus; high contrast themes draw this outline. */
+.bare:focus,
+.bare:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    border-radius: inherit;
+    box-shadow: none;
+}
+
+.bare:disabled {
+    cursor: not-allowed;
+}
+
+/* What stands before or after the text brings the room at that end. */
+.shell[data-leading] .bare {
+    padding-left: 0;
+}
+
+.shell[data-trailing] .bare {
+    padding-right: var(--ds-space-1);
+}
+
+/* An icon that only shows what the field is for: a square at the start of the row. */
+.slot {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--_slot);
+    color: var(--ds-color-text-subtle);
+    pointer-events: none;
+}
+
+/* A round button inside the field, with the hover of button-like controls. */
+.action {
+    --_size: calc(var(--_height) - 0.75rem);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--_size);
+    height: var(--_size);
+    margin-right: calc((var(--_height) - var(--_size)) / 2 - 1.5px);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ds-color-text-muted);
+    cursor: pointer;
+    transition: color var(--ds-hover-duration) var(--ds-hover-ease);
+}
+
+.action::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--ds-color-inverse);
+    opacity: 0;
+    transition: opacity var(--ds-hover-duration) var(--ds-hover-ease);
+    pointer-events: none;
+}
+
+.action svg {
+    width: 1.15rem;
+    height: 1.15rem;
+}
+
+.shell.compact .action svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+/* Only where a pointer hovers: a tapped button would keep the fill. */
+@media (hover: hover) {
+    .action:hover:not(:disabled) {
+        color: var(--ds-color-on-inverse);
+    }
+
+    .action:hover:not(:disabled)::before {
+        opacity: 1;
+    }
+}
+
+.action[aria-expanded="true"],
+.action[data-on] {
+    color: var(--ds-color-on-inverse);
+}
+
+.action[aria-expanded="true"]::before,
+.action[data-on]::before {
+    opacity: 1;
+}
+
+.action:focus-visible {
+    outline: 2px solid var(--ds-color-focus);
+    outline-offset: 1px;
+    border-radius: 50%;
+}
+
+.action:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Fingers get the whole height of the field and 44 px of its width; the fill stays inside the border. */
+@media (pointer: coarse) {
+    .action {
+        align-self: stretch;
+        width: 2.75rem;
+        height: auto;
+        margin-right: 0;
+        border-radius: 0;
+        border-start-end-radius: inherit;
+        border-end-end-radius: inherit;
+    }
+
+    .action:focus-visible {
+        outline-offset: -3px;
+        border-radius: 0;
+        border-start-end-radius: inherit;
+        border-end-end-radius: inherit;
+    }
+}

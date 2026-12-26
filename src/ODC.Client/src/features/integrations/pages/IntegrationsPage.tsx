@@ -26,7 +26,11 @@ export function IntegrationsPage() {
 
     return (
         <>
-            <PageHeader title={t`Інтеграції`} subtitle={t`Зв'язок кабінету з іншими програмами Вашої організації.`} />
+            <PageHeader
+                title={t`Інтеграції`}
+                subtitle={t`Зв'язок кабінету з іншими програмами Вашої організації.`}
+                width="wide"
+            />
             {tabs.length > 1 && (
                 <Tabs label={t`Розділи інтеграцій`}>
                     {tabs.map((tab) => (

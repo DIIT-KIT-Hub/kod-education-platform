@@ -8,6 +8,22 @@ import { describe, expect, it } from "vitest";
 const root = join(process.cwd(), "src");
 
 /**
+ * Lists the CSS modules.
+ * @param folder The folder.
+ * @returns The file paths.
+ */
+function styles(folder: string): string[] {
+    return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(folder, entry.name);
+        if (entry.isDirectory()) {
+            return styles(path);
+        }
+
+        return entry.name.endsWith(".module.css") ? [path] : [];
+    });
+}
+
+/**
  * Lists the TypeScript sources (tests and generated files left out).
  * @param folder The folder.
  * @returns The file paths.
@@ -37,6 +53,28 @@ describe("client architecture", () => {
         const offenders = sources(root)
             .filter((file) => !file.includes(join("shared", "api")))
             .filter((file) => /\bfetch\(\s*["'`]\/api\//.test(readFileSync(file, "utf8")))
+            .map((file) => relative(root, file));
+
+        expect(offenders).toEqual([]);
+    });
+
+    it("never composes a class from another stylesheet: the bundler would copy that file into every stylesheet that does", () => {
+        // A copy that arrives with a later page stands after a component's own rules and overrides them from then on:
+        // the button of the calendar left its field that way. The element carries both classes instead
+        // (scripts/check-styles.mjs checks the build for copies).
+        const offenders = styles(root)
+            .filter((file) => /^\s*composes\s*:[^;]*\bfrom\b/m.test(readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")))
+            .map((file) => relative(root, file));
+
+        expect(offenders).toEqual([]);
+    });
+
+    it("draws nothing over a text field: an icon or a button of a field stands in its row (InputShell)", () => {
+        // Something laid over an input by position: absolute covers the text and leaves the field as soon as another
+        // rule wins; the shell of shared/ui/TextInput.module.css is the one place that frames a field with extras.
+        const offenders = sources(root)
+            .filter((file) => file.endsWith(".tsx") && !file.includes(join("shared", "ui", "InputShell")))
+            .filter((file) => /<InputShell\b/.test(readFileSync(file, "utf8")) && !/bareInput/.test(readFileSync(file, "utf8")))
             .map((file) => relative(root, file));
 
         expect(offenders).toEqual([]);

@@ -1,24 +1,24 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, CircleSlash, ClockAlert, Download, Hourglass, Mailbox, Repeat, TriangleAlert, Users } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { AppealReportDto, AppealReportRowDto, AppealReportSectionDto, RegisterFormat } from "@/shared/api/schema";
 import { formatNumber, kyivDay } from "@/shared/i18n/format";
 import { pageOf } from "@/shared/lib/pagedList";
 import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
+import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
 import { DatePicker } from "@/shared/ui/DatePicker";
-import { Field } from "@/shared/ui/Field";
+import { FilterRange } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
 import { toast } from "@/shared/ui/Toast";
 import { appealReportQuery, exportAppealReport } from "@/features/appeals/api/appealsApi";
-import styles from "@/features/appeals/components/appeals.module.css";
 import { isReportPeriod } from "@/features/appeals/lib/appeals";
 
 /** The formats, in the order of the buttons. */
@@ -35,6 +35,8 @@ export function AppealReportPage() {
     const from = params.get("from") ?? `${today.slice(0, 4)}-01-01`;
     const to = params.get("to") ?? today;
     const isPeriod = isReportPeriod(from, to);
+    const problem = useId();
+    const marks = isPeriod ? {} : { "aria-invalid": true, "aria-describedby": problem };
     const report = useQuery({ ...appealReportQuery(from, to), enabled: isPeriod });
 
     /**
@@ -51,22 +53,23 @@ export function AppealReportPage() {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={t`Звіт про звернення громадян`}
                 subtitle={t`Звернення, зареєстровані за період. Форму державної статистичної звітності цей звіт не замінює.`}
                 breadcrumbs={[{ text: t`Звернення громадян`, to: "/appeals" }, { text: t`Звіт` }]}
                 actions={isPeriod && <ReportExport from={from} to={to} />}
             />
             <div className={layout.stackLg}>
-                <div className={styles.period}>
-                    <Field label={t`Перший день`}>
-                        {(ids) => <DatePicker {...ids} value={from} onChange={(value) => change("from", value)} />}
-                    </Field>
-                    <Field
-                        label={t`Останній день`}
-                        error={isPeriod ? undefined : t`Оберіть період до п'яти років. Останній день не може бути раніше першого.`}
-                    >
-                        {(ids) => <DatePicker {...ids} value={to} onChange={(value) => change("to", value)} />}
-                    </Field>
+                <div className={layout.stackSm}>
+                    <FilterRange label={t`Період звіту`}>
+                        <DatePicker {...marks} aria-label={t`Перший день`} value={from} onChange={(value) => change("from", value)} />
+                        <DatePicker {...marks} aria-label={t`Останній день`} value={to} onChange={(value) => change("to", value)} />
+                    </FilterRange>
+                    {!isPeriod && (
+                        <div id={problem}>
+                            <Alert tone="danger">{t`Оберіть період до п'яти років. Останній день не може бути раніше першого.`}</Alert>
+                        </div>
+                    )}
                 </div>
                 {isPeriod && report.isPending && <SkeletonTable columns={6} />}
                 {isPeriod && report.data && (

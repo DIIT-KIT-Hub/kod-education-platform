@@ -2,8 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { Search, X } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNavigation } from "react-router";
-import { Button } from "./Button";
-import { Icon } from "./Icon";
+import { bareInput, InputShell, ShellAction } from "./InputShell";
 import styles from "./SearchInput.module.css";
 
 /**
@@ -22,6 +21,10 @@ export interface SearchInputProps {
     readonly labelled?: boolean;
     /** Focuses the field when it appears. */
     readonly autoFocus?: boolean;
+    /** The compact size of toolbars: as high as the buttons and selects beside it. */
+    readonly compact?: boolean;
+    /** An extra class of the field (its share of a row). */
+    readonly className?: string | undefined;
     /** The ids of the hint and the error (from `Field`). */
     readonly "aria-describedby"?: string | undefined;
     /** Marks an invalid choice. */
@@ -35,11 +38,12 @@ const pause = 350;
 
 /**
  * A rounded search field with a magnifier that reports the text after a short pause. A typed text gets a clear button
- * of the design system (the browser's own one is hidden); Escape clears it too.
+ * of the design system (the browser's own one is hidden); Escape clears it too. The placeholder is a prompt, never the
+ * only name of something the person must know: it has to fit the field at its narrowest in both languages.
  * @param props The props.
  * @returns The field.
  */
-export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFocus, ...aria }: SearchInputProps) {
+export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFocus, compact, className, ...aria }: SearchInputProps) {
     const { t } = useLingui();
     const input = useRef<HTMLInputElement>(null);
     const [text, setText] = useState(value);
@@ -110,14 +114,20 @@ export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFo
     }
 
     return (
-        <div className={styles.search} data-filled={text ? true : undefined}>
-            <Icon icon={Search} className={styles.icon} />
+        <InputShell
+            className={[styles.search, className].filter(Boolean).join(" ")}
+            compact={compact}
+            pill
+            leading={Search}
+            data-filled={text ? true : undefined}
+            trailing={text ? <ShellAction icon={X} label={t`Очистити пошук`} className={styles.clear} onClick={clear} /> : undefined}
+        >
             <input
                 {...aria}
                 ref={input}
                 id={id}
                 type="search"
-                className={styles.input}
+                className={bareInput}
                 value={text}
                 placeholder={placeholder}
                 aria-label={labelled ? undefined : placeholder}
@@ -135,11 +145,6 @@ export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFo
                     }
                 }}
             />
-            {text && (
-                <Button variant="ghost" size="sm" icon={X} iconOnly className={styles.clear} onClick={clear}>
-                    {t`Очистити пошук`}
-                </Button>
-            )}
-        </div>
+        </InputShell>
     );
 }

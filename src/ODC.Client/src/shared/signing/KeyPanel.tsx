@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { formatDate, formatDateTime } from "@/shared/i18n/format";
 import { saveBlob } from "@/shared/lib/download";
 import { revealTop } from "@/shared/lib/reveal";
+import ink from "@/shared/styles/ink.module.css";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
@@ -284,7 +285,7 @@ function KeyCertificates({ certificates }: KeyCertificatesProps) {
                         <li key={`${certificate.serial}-${certificate.usage}`}>
                             <button
                                 type="button"
-                                className={styles.certificate}
+                                className={`${ink.ink} ${styles.certificate}`}
                                 aria-label={t`Завантажити сертифікат ${fileName}: ${usage}`}
                                 onClick={() => saveBlob(new Blob([certificate.data], { type: "application/pkix-cert" }), fileName)}
                             >

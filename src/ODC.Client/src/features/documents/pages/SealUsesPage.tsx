@@ -1,23 +1,23 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Download, X } from "lucide-react";
+import { Award, Download } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { RegisterFormat, SealUseDto } from "@/shared/api/schema";
-import { formatDateTime } from "@/shared/i18n/format";
+import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { DatePicker } from "@/shared/ui/DatePicker";
-import { Field } from "@/shared/ui/Field";
+import { FilterBar, FilterGroup, FilterRange, type AppliedFilter } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { exportSealUses, sealUsersQuery, sealUsesQuery, type SealUseFilters } from "@/features/documents/api/sealsApi";
-import filterStyles from "@/features/documents/components/RegisterFilters.module.css";
 
 /** The formats, in the order of the buttons. */
 const formats: readonly RegisterFormat[] = ["Xlsx", "Csv"];
@@ -66,6 +66,17 @@ export function SealUsesPage() {
         setParams(next, { replace: true });
     }
 
+    const applied: AppliedFilter[] = [];
+    if (filters.from) {
+        const day = formatDay(filters.from);
+        applied.push({ key: "from", label: t`Накладено від: ${day}`, onRemove: () => filter("from", "") });
+    }
+
+    if (filters.to) {
+        const day = formatDay(filters.to);
+        applied.push({ key: "to", label: t`Накладено до: ${day}`, onRemove: () => filter("to", "") });
+    }
+
     const columns: GridColumn<SealUseDto>[] = [
         { key: "document", title: t`Документ`, primary: true, render: (use) => <UsedOn use={use} /> },
         { key: "used", title: t`Коли`, nowrap: true, render: (use) => formatDateTime(use.usedAt) },
@@ -95,35 +106,48 @@ export function SealUsesPage() {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={t`Журнал печатки`}
                 subtitle={t`Хто, коли й на який документ наклав електронну печатку організації.`}
                 breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t`Журнал печатки` }]}
-                actions={<JournalExport filters={filters} disabled={uses.data?.totalCount === 0} />}
             />
 
-            <div className={filterStyles.panel}>
-                <Field label={t`Від`}>
-                    {(ids) => (
-                        <DatePicker {...ids} value={filters.from ?? ""} max={filters.to} onChange={(value) => filter("from", value)} />
-                    )}
-                </Field>
-                <Field label={t`До`}>
-                    {(ids) => <DatePicker {...ids} value={filters.to ?? ""} min={filters.from} onChange={(value) => filter("to", value)} />}
-                </Field>
-                <Field label={t`Хто наклав печатку`}>
-                    {(ids) => (
-                        <Select
-                            {...ids}
-                            value={filters.userId ?? ""}
-                            onChange={(value) => filter("person", value)}
-                            options={[
-                                { value: "", label: t`Усі працівники` },
-                                ...(people.data ?? []).map((person) => ({ value: person.id, label: person.fullName })),
-                            ]}
+            <FilterBar
+                quick={
+                    <Select
+                        compact
+                        aria-label={t`Хто наклав печатку`}
+                        value={filters.userId ?? ""}
+                        onChange={(value) => filter("person", value)}
+                        options={[
+                            { value: "", label: t`Усі працівники` },
+                            ...(people.data ?? []).map((person) => ({ value: person.id, label: person.fullName })),
+                        ]}
+                    />
+                }
+                actions={<JournalExport filters={filters} disabled={uses.data?.totalCount === 0} />}
+                applied={applied}
+                filtered={narrowed}
+                found={uses.data?.totalCount}
+                onReset={reset}
+            >
+                <FilterGroup title={t`Дати`}>
+                    <FilterRange label={t`Печатку накладено`}>
+                        <DatePicker
+                            aria-label={t`Накладено від`}
+                            value={filters.from ?? ""}
+                            max={filters.to}
+                            onChange={(value) => filter("from", value)}
                         />
-                    )}
-                </Field>
-            </div>
+                        <DatePicker
+                            aria-label={t`Накладено до`}
+                            value={filters.to ?? ""}
+                            min={filters.from}
+                            onChange={(value) => filter("to", value)}
+                        />
+                    </FilterRange>
+                </FilterGroup>
+            </FilterBar>
 
             {uses.isPending && <SkeletonTable rows={8} columns={4} />}
             {uses.data && (
@@ -137,13 +161,7 @@ export function SealUsesPage() {
                     emptyText={
                         narrowed ? t`Змініть дні або працівника.` : t`Тут з'явиться запис про кожен документ, на який накладуть печатку.`
                     }
-                    emptyAction={
-                        narrowed ? (
-                            <Button variant="secondary" icon={X} onClick={reset}>
-                                {t`Скинути фільтри`}
-                            </Button>
-                        ) : undefined
-                    }
+                    emptyAction={narrowed && <ResetFilters onReset={reset} />}
                 />
             )}
         </>
@@ -215,6 +233,7 @@ function JournalExport({ filters, disabled }: JournalExportProps) {
                     <Button
                         key={format}
                         variant="secondary"
+                        size="sm"
                         icon={Download}
                         busy={running === format}
                         disabled={disabled || running !== null}

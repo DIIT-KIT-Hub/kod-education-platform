@@ -350,7 +350,7 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
                                     ref={nameInput}
                                     value={name}
                                     maxLength={maxRouteNameLength}
-                                    placeholder={t`Наприклад: Кадрові накази`}
+                                    placeholder={t`Кадрові накази`}
                                     onChange={(event) => {
                                         marking(setName)(event.target.value);
                                         setNameError(null);

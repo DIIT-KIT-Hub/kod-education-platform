@@ -19,11 +19,7 @@ export function CounterpartyFilter({ onCounterparty }: CounterpartyFilterProps) 
     const { t } = useLingui();
     return (
         <div className={styles.person}>
-            <CounterpartySearch
-                label={t`Контрагент`}
-                searchText={t`Контрагент: назва або код ЄДРПОУ`}
-                onPick={({ id }) => onCounterparty(id)}
-            />
+            <CounterpartySearch label={t`Контрагент`} onPick={({ id }) => onCounterparty(id)} />
         </div>
     );
 }

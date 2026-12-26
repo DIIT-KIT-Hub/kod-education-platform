@@ -11,6 +11,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Pagination } from "@/shared/ui/Pagination";
@@ -45,6 +46,22 @@ export function NewsPage() {
     // A page past the end is a narrowed view too: the way out is the same.
     const narrowed = category !== undefined || search !== undefined || page > 1;
 
+    /**
+     * Shows the news a search finds, from the first page; the category stays.
+     * @param value The search; empty shows every article of the category again.
+     */
+    function searchFor(value: string): void {
+        const next = new URLSearchParams(params);
+        if (value) {
+            next.set("search", value);
+        } else {
+            next.delete("search");
+        }
+
+        next.delete("page");
+        setParams(next, { replace: true });
+    }
+
     return (
         <>
             <PageHeader
@@ -75,23 +92,12 @@ export function NewsPage() {
                 ))}
             </Tabs>
 
-            <div className={styles.toolbar}>
-                <SearchInput
-                    value={search ?? ""}
-                    placeholder={t`Пошук у новинах`}
-                    onSearch={(value) => {
-                        const next = new URLSearchParams(params);
-                        if (value) {
-                            next.set("search", value);
-                        } else {
-                            next.delete("search");
-                        }
-
-                        next.delete("page");
-                        setParams(next, { replace: true });
-                    }}
-                />
-            </div>
+            <FilterBar
+                search={<SearchInput compact value={search ?? ""} placeholder={t`Пошук у новинах`} onSearch={searchFor} />}
+                filtered={Boolean(search)}
+                found={result.data?.totalCount}
+                onReset={() => searchFor("")}
+            />
 
             {result.isPending && <SkeletonCards />}
             {result.data &&

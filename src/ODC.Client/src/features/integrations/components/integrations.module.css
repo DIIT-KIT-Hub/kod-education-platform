@@ -34,6 +34,7 @@
 
 .intro > p {
     flex: 1 1 14rem;
+    max-width: 75ch;
     min-width: 0;
 }
 

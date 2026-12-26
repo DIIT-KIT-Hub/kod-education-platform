@@ -248,7 +248,6 @@ function TaxNumber({ profile }: ProfileCardProps) {
                                 inputMode="numeric"
                                 autoComplete="off"
                                 maxLength={10}
-                                placeholder="1234567899"
                             />
                         )}
                     </Field>

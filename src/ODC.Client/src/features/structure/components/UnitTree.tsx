@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import type { UnitTreeNodeDto } from "@/shared/api/schema";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
 import layout from "@/shared/styles/layout.module.css";
+import unfold from "@/shared/styles/unfold.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Icon } from "@/shared/ui/Icon";
 import styles from "./UnitTree.module.css";
@@ -71,7 +72,7 @@ function Branch({ node, open, expanded }: BranchProps) {
                 <span className={styles.spacer} />
                 <NodeLabel node={node} />
             </span>
-            <details className={styles.branch} open={open || expanded}>
+            <details className={`${unfold.unfold} ${styles.branch}`} open={open || expanded}>
                 <summary className={styles.toggle} aria-label={t`Підпорядковані підрозділи: ${node.name}`}>
                     <Icon icon={ChevronRight} size="sm" className={styles.chevron} />
                 </summary>

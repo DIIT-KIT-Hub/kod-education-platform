@@ -12,6 +12,8 @@ import { SearchInput } from "@/shared/ui/SearchInput";
 import { toast } from "@/shared/ui/Toast";
 import type { VerifiedSignature, VerifyResult } from "./client";
 import { protocolDocument, protocolFileName, signatureRows, type ProtocolInput, type SignatureRow } from "./signatureRows";
+import ink from "@/shared/styles/ink.module.css";
+import unfold from "@/shared/styles/unfold.module.css";
 import styles from "./SignatureReport.module.css";
 
 /** How many signatures the sheet shows at once. */
@@ -157,7 +159,7 @@ export function SignatureReport({ input, ownSerial }: SignatureReportProps) {
                     <div className={styles.tools}>
                         <SearchInput
                             value={term}
-                            placeholder={t`Прізвище, ім'я або організація`}
+                            placeholder={t`Прізвище або організація`}
                             onSearch={(next) => narrow(next, warnedOnly)}
                         />
                         {warned > 0 && warned < count && (
@@ -189,7 +191,7 @@ export function SignatureReport({ input, ownSerial }: SignatureReportProps) {
                                 <Facts rows={entry.facts} />
                             </>
                         ) : (
-                            <details className={styles.fold}>
+                            <details className={`${unfold.unfold} ${styles.fold}`}>
                                 <summary className={styles.line}>
                                     <span className={styles.number}>{entry.index + 1}</span>
                                     <SignatureLine entry={entry} own={entry.index === own} />
@@ -210,7 +212,7 @@ export function SignatureReport({ input, ownSerial }: SignatureReportProps) {
             )}
             <button
                 type="button"
-                className={styles.protocol}
+                className={`${ink.ink} ${styles.protocol}`}
                 aria-label={t`Завантажити протокол ${fileName}`}
                 aria-busy={busy}
                 disabled={busy}

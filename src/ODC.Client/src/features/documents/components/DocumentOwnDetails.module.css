@@ -8,6 +8,8 @@
 }
 
 .text {
+    display: block;
+    max-width: 70ch;
     white-space: pre-line;
     overflow-wrap: anywhere;
 }

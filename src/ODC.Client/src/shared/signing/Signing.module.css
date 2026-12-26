@@ -47,7 +47,6 @@
 
 /* A certificate to download: the ink of an inverse surface is the page's own colour. */
 .certificate {
-    composes: ink from "../styles/ink.module.css";
     --_ink: var(--ds-color-on-inverse);
     --_ink-fg: var(--ds-color-inverse);
     display: flex;

@@ -13,9 +13,11 @@ import { ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonPage, SkeletonTable } from "@/shared/ui/Skeleton";
 import { unitQuery, unitStaffQuery } from "@/features/structure/api/structureApi";
@@ -153,6 +155,22 @@ function Staff({ unitId }: { readonly unitId: string }) {
     const pageSize = pageSizeOf(params);
     const staff = useQuery(unitStaffQuery(unitId, { search, page, pageSize }));
 
+    /**
+     * Searches the staff from the first page.
+     * @param value The text; an empty one shows everybody.
+     */
+    function find(value: string): void {
+        const next = new URLSearchParams(params);
+        if (value) {
+            next.set("search", value);
+        } else {
+            next.delete("search");
+        }
+
+        next.delete("page");
+        setParams(next, { replace: true, preventScrollReset: true });
+    }
+
     const columns: GridColumn<UnitStaffItemDto>[] = [
         {
             key: "name",
@@ -217,23 +235,11 @@ function Staff({ unitId }: { readonly unitId: string }) {
         <>
             {/* Where nobody works there is nobody to search for. */}
             {(search !== undefined || staff.data?.totalCount !== 0) && (
-                <div className={styles.toolbar}>
-                    <SearchInput
-                        value={search ?? ""}
-                        placeholder={t`Пошук працівника`}
-                        onSearch={(value) => {
-                            const next = new URLSearchParams(params);
-                            if (value) {
-                                next.set("search", value);
-                            } else {
-                                next.delete("search");
-                            }
-
-                            next.delete("page");
-                            setParams(next, { replace: true, preventScrollReset: true });
-                        }}
-                    />
-                </div>
+                <FilterBar
+                    search={<SearchInput compact value={search ?? ""} placeholder={t`Пошук працівника`} onSearch={find} />}
+                    filtered={search !== undefined}
+                    found={staff.data?.totalCount}
+                />
             )}
             {staff.isPending && <SkeletonTable columns={2} avatar />}
             {staff.data && (
@@ -244,6 +250,7 @@ function Staff({ unitId }: { readonly unitId: string }) {
                     caption={t`Працівники підрозділу`}
                     emptyIcon={Users}
                     emptyTitle={search === undefined ? t`У підрозділі ще немає працівників` : t`Працівників не знайдено`}
+                    emptyAction={search !== undefined && <ResetFilters onReset={() => find("")} />}
                 />
             )}
         </>

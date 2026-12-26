@@ -1,0 +1,174 @@
+/*
+ * The toolbar of a list (docs/UI-FILTERS-AND-SPACING.md): this file alone holds its distances — 0.5rem between the
+ * controls of the row, 1rem between the fields of a group, 1.5rem between groups and between the toolbar and the list.
+ */
+.bar {
+    display: grid;
+    gap: var(--ds-space-3);
+    min-width: 0;
+    margin-bottom: var(--ds-space-4);
+    container-type: inline-size;
+}
+
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2);
+    min-width: 0;
+}
+
+/* The search: room for its prompt, never the whole of a wide row. */
+.row > :first-child[data-leading] {
+    flex: 1 1 18rem;
+    max-width: 28rem;
+}
+
+/* A row narrower than the search with a neighbour: the search takes a line of its own. */
+@container (max-width: 34rem) {
+    .row > :first-child[data-leading] {
+        flex-basis: 100%;
+        max-width: none;
+    }
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2);
+    margin-inline-start: auto;
+}
+
+/* On a phone the controls under the search fill their lines: an even stack instead of a ragged edge. */
+@container (max-width: 34rem) {
+    .row > *,
+    .actions > * {
+        flex: 1 1 auto;
+    }
+    .actions {
+        margin-inline-start: 0;
+    }
+}
+
+/* The further filters under the row: as many columns of groups as fit, each at least 17rem wide. */
+.panel,
+.sheet {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: var(--ds-space-6);
+    align-items: start;
+}
+
+.panel {
+    padding: var(--ds-space-5);
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
+    animation: var(--ds-anim-fade-in);
+}
+
+.group,
+.range {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.groupTitle {
+    margin-bottom: var(--ds-space-3);
+    padding: 0;
+    font-size: var(--ds-fs-xs);
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ds-color-text-muted);
+}
+
+.fields {
+    display: grid;
+    gap: var(--ds-space-4);
+    min-width: 0;
+}
+
+.rangeLabel {
+    margin-bottom: var(--ds-space-1);
+    padding: 0;
+    font-size: var(--ds-fs-sm);
+    font-weight: 700;
+}
+
+/* Two dates and the dash between them; one under the other where they do not fit side by side. */
+.rangeFields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2);
+}
+
+.rangeFields > * {
+    flex: 1 1 9.25rem;
+}
+
+.rangeFields > .rangeDash {
+    flex: 0 0 auto;
+    color: var(--ds-color-text-muted);
+}
+
+/* The filters that are on: how many rows they left, a chip each, and the way back to the whole list last. */
+.applied {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2);
+    min-width: 0;
+}
+
+.found {
+    margin: 0 var(--ds-space-2) 0 0;
+    font-size: var(--ds-fs-sm);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.chips {
+    display: contents;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chips > li {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+    max-width: 100%;
+    min-height: var(--ds-control-height-sm);
+    padding: 0 var(--ds-space-3);
+    border: 1px solid var(--ds-color-border-strong);
+    border-radius: var(--ds-radius-pill);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text);
+    font-size: var(--ds-fs-sm);
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    transition: background-color var(--ds-duration-fast) var(--ds-ease-out);
+}
+
+.chip:hover {
+    background: var(--ds-color-surface-3);
+}
+
+.chip svg {
+    flex: none;
+    width: 0.9rem;
+    height: 0.9rem;
+    color: var(--ds-color-text-muted);
+}

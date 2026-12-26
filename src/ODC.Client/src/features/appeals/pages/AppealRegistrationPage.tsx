@@ -60,6 +60,7 @@ export function AppealRegistrationPage() {
     return (
         <>
             <PageHeader
+                width="form"
                 title={title}
                 subtitle={t`Після реєстрації звернення отримає індекс, а кабінет стежитиме за строком.`}
                 breadcrumbs={[{ text: t`Звернення громадян`, to: "/appeals" }, { text: title }]}

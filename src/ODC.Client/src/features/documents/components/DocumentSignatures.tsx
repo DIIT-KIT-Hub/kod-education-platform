@@ -14,6 +14,8 @@ import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { FilterBar } from "@/shared/ui/FilterBar";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { ActedFor } from "@/features/documents/components/ActedFor";
 import { VerificationProtocolLink } from "@/features/documents/components/DocumentPaperLinks";
@@ -174,20 +176,27 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
             }
             actions={<VerificationProtocolLink documentId={document.id} />}
         >
-            {long && (
-                <div className={styles.toolbar}>
-                    <SearchInput value={term} onSearch={find} placeholder={t`Прізвище, ім'я або РНОКПП`} />
-                </div>
-            )}
-            <DataGrid
-                columns={columns}
-                result={pageOf(found, Number(params.get(signaturesPage)), pageSizeOf(params))}
-                rowKey={({ signature }) => signature.id}
-                caption={t`Підписи`}
-                emptyIcon={SearchX}
-                emptyTitle={t`Нікого не знайдено`}
-                pageParam={signaturesPage}
-            />
+            {/* One block of the card: the bar keeps its own distance from the grid. */}
+            <div>
+                {long && (
+                    <FilterBar
+                        search={<SearchInput compact value={term} onSearch={find} placeholder={t`Прізвище, ім'я або РНОКПП`} />}
+                        filtered={term !== ""}
+                        found={found.length}
+                        onReset={() => find("")}
+                    />
+                )}
+                <DataGrid
+                    columns={columns}
+                    result={pageOf(found, Number(params.get(signaturesPage)), pageSizeOf(params))}
+                    rowKey={({ signature }) => signature.id}
+                    caption={t`Підписи`}
+                    emptyIcon={SearchX}
+                    emptyTitle={t`Нікого не знайдено`}
+                    emptyAction={term !== "" && <ResetFilters onReset={() => find("")} />}
+                    pageParam={signaturesPage}
+                />
+            </div>
             {hasPermission(user, Permissions.signingUse) && (
                 <p className={[layout.textXs, layout.muted].join(" ")}>
                     <Trans>

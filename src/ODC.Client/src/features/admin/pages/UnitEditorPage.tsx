@@ -292,7 +292,7 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
                                                 onChange={field.onChange}
                                                 onBlur={field.onBlur}
                                                 disabled={readOnly}
-                                                placeholder={t`— оберіть тип —`}
+                                                placeholder={t`Оберіть тип`}
                                                 options={typeOptions}
                                             />
                                         )}

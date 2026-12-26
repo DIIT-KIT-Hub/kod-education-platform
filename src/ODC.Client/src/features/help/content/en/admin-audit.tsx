@@ -23,12 +23,12 @@ export function Content() {
                     If you know what the event is about, choose a category in the <Ui>All events</Ui> filter.
                 </li>
                 <li>
-                    To limit the period, fill in <Ui>From date</Ui> and <Ui>To date</Ui>.
+                    To limit the period, click <Ui>Filters</Ui> and enter the dates of the period.
                 </li>
             </Steps>
             <p>
-                Both dates are included, and times are in Kyiv time. <Ui>Clear filters</Ui> brings back the whole log. If the user is
-                “System”, the cabinet itself took the action.
+                Both dates are included, and times are in Kyiv time. <Ui>Clear all</Ui> brings back the whole log. If the user is “System”,
+                the cabinet itself took the action.
             </p>
             <h2>What exactly changed</h2>
             <p>
@@ -113,8 +113,8 @@ export function Content() {
                 its subsidiaries. Platform events, including sign-ins, blocking, and password resets, aren't in this log.
             </p>
             <p>
-                The platform administrator sees every log. The <Ui>All logs</Ui> filter narrows the list to the platform, or to one
-                organization with the platform's events about it.
+                The platform administrator sees every log. The <Ui>Log</Ui> field under <Ui>Filters</Ui> narrows the list to the platform,
+                or to one organization with the platform's events about it.
             </p>
             <h2>Signs of password guessing</h2>
             <p>

@@ -1,16 +1,20 @@
 import { useLingui } from "@lingui/react/macro";
 import { CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
-import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
 import { formattingLocale } from "@/shared/i18n/format";
 import { Button } from "./Button";
 import styles from "./DatePicker.module.css";
 import { Icon } from "./Icon";
+import { bareInput, InputShell, ShellAction } from "./InputShell";
 
-/** The distance between the field and the calendar. */
+/** The distance between the field and the calendar, in pixels. */
 const gap = 6;
 
-/** The smallest distance between the calendar and the window edge. */
+/** The smallest distance between the calendar and the window edge, in pixels. */
 const margin = 8;
+
+/** The least height the calendar keeps when the window leaves it less room (it scrolls inside then), in pixels. */
+const leastHeight = 200;
 
 /**
  * Props of {@link DatePicker}.
@@ -28,6 +32,12 @@ export interface DatePickerProps {
     readonly placeholder?: string;
     /** A small field for toolbars. */
     readonly compact?: boolean;
+    /** Whether the date cannot be changed. */
+    readonly disabled?: boolean | undefined;
+    /** The text field (react-hook-form focuses it). */
+    readonly ref?: Ref<HTMLInputElement>;
+    /** An extra class of the field (its width). */
+    readonly className?: string | undefined;
     /** The id of the text field (from `Field`). */
     readonly id?: string;
     /** The accessible name when the field has no visible label. */
@@ -137,11 +147,13 @@ function today(): Date {
 
 /**
  * A date field: typed in the day-month-year order of the interface language or picked in a calendar (weeks start on
- * Monday). The calendar is a popover in the top layer next to the field.
+ * Monday). The field is as wide as a date needs, never as wide as its column. The button of the calendar stands inside
+ * the frame of the field, beside the text; the calendar is a popover in the top layer next to the field, which follows
+ * it while the page scrolls.
  * @param props The props.
  * @returns The field.
  */
-export function DatePicker({ value, onChange, min, max, placeholder, compact, id, ...aria }: DatePickerProps) {
+export function DatePicker({ value, onChange, min, max, placeholder, compact, disabled, ref, className, id, ...aria }: DatePickerProps) {
     const { i18n, t } = useLingui();
     const locale = i18n.locale;
     const selected = fromIsoDate(value);
@@ -149,7 +161,7 @@ export function DatePicker({ value, onChange, min, max, placeholder, compact, id
     const [shown, setShown] = useState(value);
     const [open, setOpen] = useState(false);
     const [rejected, setRejected] = useState(false);
-    const root = useRef<HTMLDivElement>(null);
+    const field = useRef<HTMLDivElement>(null);
     const toggle = useRef<HTMLButtonElement>(null);
 
     // The value changed outside (another filter, a reset): show it.
@@ -203,9 +215,7 @@ export function DatePicker({ value, onChange, min, max, placeholder, compact, id
 
     return (
         <div
-            ref={root}
-            className={[styles.picker, compact ? styles.compact : undefined].filter(Boolean).join(" ")}
-            data-open={open || undefined}
+            className={[styles.picker, compact ? styles.compact : undefined, className].filter(Boolean).join(" ")}
             onBlur={(event) => {
                 // The focus went on to the next control: an open calendar would stay above the page.
                 if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
@@ -213,42 +223,50 @@ export function DatePicker({ value, onChange, min, max, placeholder, compact, id
                 }
             }}
         >
-            <input
-                {...aria}
-                id={id}
-                className={styles.input}
+            <InputShell
+                ref={field}
+                compact={compact}
+                pill={compact}
+                className={rejected ? styles.rejected : undefined}
                 data-rejected={rejected || undefined}
-                value={text}
-                placeholder={placeholder ?? (locale === "en" ? "dd/mm/yyyy" : "дд.мм.рррр")}
-                inputMode="numeric"
-                autoComplete="off"
-                onChange={(event) => setText(event.target.value)}
-                onBlur={commitTyped}
-                onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                        event.preventDefault();
-                        commitTyped();
-                    } else if (event.key === "ArrowDown" && event.altKey) {
-                        event.preventDefault();
-                        setOpen(true);
-                    }
-                }}
-            />
-            <button
-                ref={toggle}
-                type="button"
-                className={styles.toggle}
-                aria-label={t`Оберіть дату`}
-                aria-expanded={open}
-                aria-haspopup="dialog"
-                title={t`Оберіть дату`}
-                onClick={() => setOpen((current) => !current)}
+                trailing={
+                    <ShellAction
+                        ref={toggle}
+                        icon={CalendarDays}
+                        label={t`Оберіть дату`}
+                        aria-expanded={open}
+                        aria-haspopup="dialog"
+                        disabled={disabled}
+                        onClick={() => setOpen((current) => !current)}
+                    />
+                }
             >
-                <Icon icon={CalendarDays} />
-            </button>
+                <input
+                    {...aria}
+                    ref={ref}
+                    id={id}
+                    className={`${bareInput} ${styles.input}`}
+                    value={text}
+                    placeholder={placeholder ?? (locale === "en" ? "dd/mm/yyyy" : "дд.мм.рррр")}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    disabled={disabled}
+                    onChange={(event) => setText(event.target.value)}
+                    onBlur={commitTyped}
+                    onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                            event.preventDefault();
+                            commitTyped();
+                        } else if (event.key === "ArrowDown" && event.altKey) {
+                            event.preventDefault();
+                            setOpen(true);
+                        }
+                    }}
+                />
+            </InputShell>
             {open && (
                 <Calendar
-                    anchor={root}
+                    anchor={field}
                     selected={selected}
                     start={selected ?? parseTypedDate(text) ?? today()}
                     outOfRange={outOfRange}
@@ -312,7 +330,9 @@ function Calendar({ anchor, selected, start, outOfRange, onPick, onClose }: Cale
     const days = Array.from({ length: 42 }, (_, index) => new Date(month.getFullYear(), month.getMonth(), 1 - offset + index));
     const weeks = Array.from({ length: 6 }, (_, week) => days.slice(week * 7, (week + 1) * 7));
 
-    // Shows the calendar in the top layer below the field (above when there is no room), inside the window.
+    // Shows the calendar in the top layer beside the field and keeps it there: under the field from its left edge, above
+    // it when the window leaves more room there, from its right edge when the left one would push the calendar out of
+    // the window, and never higher than the room it has (it scrolls inside then).
     useEffect(() => {
         const element = panel.current;
         const field = anchor.current;
@@ -321,34 +341,62 @@ function Calendar({ anchor, selected, start, outOfRange, onPick, onClose }: Cale
         }
 
         element.showPopover();
-        const rect = field.getBoundingClientRect();
-        const width = document.documentElement.clientWidth;
-        const height = document.documentElement.clientHeight;
-        const below = height - rect.bottom - gap - margin;
-        const placeBelow = element.offsetHeight <= below || below >= rect.top - gap - margin;
-        const top = placeBelow ? rect.bottom + gap : rect.top - gap - element.offsetHeight;
-        element.style.top = `${Math.max(margin, Math.min(top, height - element.offsetHeight - margin))}px`;
-        element.style.left = `${Math.max(margin, Math.min(rect.left, width - element.offsetWidth - margin))}px`;
-        element.dataset.placement = placeBelow ? "bottom" : "top";
 
+        /**
+         * Puts the calendar beside the field as the page is now.
+         */
+        function place(): void {
+            if (!element || !field) {
+                return;
+            }
+
+            const rect = field.getBoundingClientRect();
+            const width = document.documentElement.clientWidth;
+            const height = document.documentElement.clientHeight;
+            if (rect.bottom < 0 || rect.top > height) {
+                // The field left the window: a calendar for a field nobody sees helps nobody.
+                close(false);
+                return;
+            }
+
+            element.style.maxHeight = "";
+            const natural = element.offsetHeight;
+            const below = height - rect.bottom - gap - margin;
+            const above = rect.top - gap - margin;
+            const placeBelow = natural <= below || below >= above;
+            const room = Math.max(placeBelow ? below : above, leastHeight);
+            const shown = Math.min(natural, room);
+            const top = placeBelow ? rect.bottom + gap : rect.top - gap - shown;
+            const left = rect.left + element.offsetWidth <= width - margin ? rect.left : rect.right - element.offsetWidth;
+            element.style.maxHeight = `${room}px`;
+            element.style.top = `${Math.max(margin, Math.min(top, height - shown - margin))}px`;
+            element.style.left = `${Math.max(margin, Math.min(left, width - element.offsetWidth - margin))}px`;
+            element.dataset.placement = placeBelow ? "bottom" : "top";
+        }
+
+        place();
+        let frame = 0;
+        const follow = (event: Event) => {
+            if (event.target instanceof Node && element.contains(event.target)) {
+                return;
+            }
+
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(place);
+        };
         const outside = (event: PointerEvent) => {
             if (!element.contains(event.target as Node) && !field.contains(event.target as Node)) {
                 close(false);
             }
         };
-        const scroll = (event: Event) => {
-            if (!element.contains(event.target as Node)) {
-                close(false);
-            }
-        };
-        const resize = () => close(false);
         document.addEventListener("pointerdown", outside, true);
-        document.addEventListener("scroll", scroll, true);
-        window.addEventListener("resize", resize);
+        document.addEventListener("scroll", follow, true);
+        window.addEventListener("resize", follow);
         return () => {
+            cancelAnimationFrame(frame);
             document.removeEventListener("pointerdown", outside, true);
-            document.removeEventListener("scroll", scroll, true);
-            window.removeEventListener("resize", resize);
+            document.removeEventListener("scroll", follow, true);
+            window.removeEventListener("resize", follow);
             if (element.matches(":popover-open")) {
                 element.hidePopover();
             }

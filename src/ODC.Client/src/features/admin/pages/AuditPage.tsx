@@ -4,11 +4,13 @@ import { History } from "lucide-react";
 import type { AuditEntryDto } from "@/shared/api/schema";
 import { auditEntityNames } from "@/shared/i18n/auditNames";
 import { auditActionNames, auditCategories } from "@/shared/i18n/display";
-import { formatDateTime } from "@/shared/i18n/format";
+import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { Button } from "@/shared/ui/Button";
 import layout from "@/shared/styles/layout.module.css";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
 import { DatePicker } from "@/shared/ui/DatePicker";
+import { Field } from "@/shared/ui/Field";
+import { FilterBar, FilterGroup, FilterRange, type AppliedFilter } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
@@ -17,9 +19,9 @@ import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { hasPermission, Permissions, useAuthContext, useCurrentUser } from "@/shared/session/session";
 import { auditQuery } from "@/features/admin/api/adminApi";
 import { AuditChanges } from "@/features/admin/components/AuditChanges";
-import { ResetFilters } from "@/features/admin/components/ResetFilters";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
-import { useListParams } from "@/features/admin/hooks/useListParams";
+import { useListParams } from "@/shared/lib/listParams";
 import styles from "./admin.module.css";
 
 /**
@@ -32,7 +34,7 @@ import styles from "./admin.module.css";
 export function AuditPage() {
     const { t } = useLingui();
     const hub = useAdminCrumbs();
-    const { list, get, setFilter, filtered, narrowed, reset } = useListParams();
+    const { list, get, setFilter, filtered, reset } = useListParams();
     const from = get("from");
     const to = get("to");
     const trail = get("trail");
@@ -41,6 +43,28 @@ export function AuditPage() {
     const categories = auditCategories.filter((item) => everyTrail || !item.platform);
     const category = categories.find((item) => item.prefix === get("category"))?.prefix;
     const entries = useQuery(auditQuery({ ...list, category, from, to, trail }));
+    const trails = [
+        { value: "", label: t`Усі журнали` },
+        { value: "platform", label: t`Платформа` },
+        ...organizations.map((organization) => ({ value: organization.code, label: organization.shortName ?? organization.name })),
+    ];
+
+    // The filters of the panel that are on.
+    const applied: AppliedFilter[] = [];
+    if (from) {
+        const day = formatDay(from);
+        applied.push({ key: "from", label: t`З дати: ${day}`, onRemove: () => setFilter("from", undefined) });
+    }
+
+    if (to) {
+        const day = formatDay(to);
+        applied.push({ key: "to", label: t`По дату: ${day}`, onRemove: () => setFilter("to", undefined) });
+    }
+
+    if (everyTrail && trail) {
+        const trailName = trails.find((item) => item.value === trail)?.label ?? trail;
+        applied.push({ key: "trail", label: t`Журнал: ${trailName}`, onRemove: () => setFilter("trail", undefined) });
+    }
 
     /**
      * The line under the name of an event: its details, or — for a change nobody gave a name of its own — the kinds of
@@ -101,7 +125,7 @@ export function AuditPage() {
             ? [
                   {
                       key: "organization",
-                      title: t`Журнал`,
+                      title: t({ message: "Журнал", context: "audit" }),
                       nowrap: true,
                       render: (entry: AuditEntryDto) => entry.organizationCode ?? t`Платформа`,
                   },
@@ -137,37 +161,23 @@ export function AuditPage() {
                 title={t`Журнал аудиту`}
                 subtitle={
                     everyTrail
-                        ? t`Входи до кабінету, зміни прав і облікових записів, дії з документами.`
-                        : t`Зміни посад, прав і структури та дії з документами Вашої організації.`
+                        ? t`Входи до кабінету, зміни прав і облікових записів, дії з документами. Шукати можна й за деталями події та кодом запиту.`
+                        : t`Зміни посад, прав і структури та дії з документами Вашої організації. Шукати можна й за деталями події та кодом запиту.`
                 }
                 breadcrumbs={[...hub, { text: t`Журнал аудиту` }]}
+                width="wide"
             />
 
-            <div className={[styles.toolbar, styles.rich].join(" ")}>
-                <SearchInput
-                    value={list.search ?? ""}
-                    placeholder={t`Користувач, деталі, IP або код запиту`}
-                    onSearch={(value) => setFilter("search", value)}
-                />
-                {everyTrail && (
-                    <div className={styles.filter}>
-                        <Select
-                            compact
-                            aria-label={t`Журнал`}
-                            value={trail ?? ""}
-                            onChange={(value) => setFilter("trail", value)}
-                            options={[
-                                { value: "", label: t`Усі журнали` },
-                                { value: "platform", label: t`Платформа` },
-                                ...organizations.map((organization) => ({
-                                    value: organization.code,
-                                    label: organization.shortName ?? organization.name,
-                                })),
-                            ]}
-                        />
-                    </div>
-                )}
-                <div className={styles.filter}>
+            <FilterBar
+                search={
+                    <SearchInput
+                        compact
+                        value={list.search ?? ""}
+                        placeholder={t`Користувач або IP`}
+                        onSearch={(value) => setFilter("search", value)}
+                    />
+                }
+                quick={
                     <Select
                         compact
                         aria-label={t`Категорія`}
@@ -178,35 +188,28 @@ export function AuditPage() {
                             ...categories.map((item) => ({ value: item.prefix, label: t(item.name) })),
                         ]}
                     />
-                </div>
-                <div className={styles.period}>
-                    <div className={styles.filter}>
-                        <DatePicker
-                            compact
-                            aria-label={t`З дати`}
-                            placeholder={t`З дати`}
-                            value={from ?? ""}
-                            max={to}
-                            onChange={(value) => setFilter("from", value)}
-                        />
-                    </div>
-                    <div className={styles.filter}>
-                        <DatePicker
-                            compact
-                            aria-label={t`По дату`}
-                            placeholder={t`По дату`}
-                            value={to ?? ""}
-                            min={from}
-                            onChange={(value) => setFilter("to", value)}
-                        />
-                    </div>
-                </div>
-                {narrowed && (
-                    <div className={styles.toolActions}>
-                        <ResetFilters quiet onReset={reset} />
-                    </div>
+                }
+                applied={applied}
+                filtered={filtered}
+                found={entries.data?.totalCount}
+                onReset={reset}
+            >
+                <FilterGroup title={t`Дати`}>
+                    <FilterRange label={t`Період`}>
+                        <DatePicker aria-label={t`З дати`} value={from ?? ""} max={to} onChange={(value) => setFilter("from", value)} />
+                        <DatePicker aria-label={t`По дату`} value={to ?? ""} min={from} onChange={(value) => setFilter("to", value)} />
+                    </FilterRange>
+                </FilterGroup>
+                {everyTrail && (
+                    <FilterGroup title={t`Джерело`}>
+                        <Field label={t({ message: "Журнал", context: "audit" })}>
+                            {(ids) => (
+                                <Select {...ids} value={trail ?? ""} onChange={(value) => setFilter("trail", value)} options={trails} />
+                            )}
+                        </Field>
+                    </FilterGroup>
                 )}
-            </div>
+            </FilterBar>
 
             {entries.isPending && <SkeletonTable rows={8} columns={3} />}
             {entries.data && (

@@ -34,6 +34,7 @@
 
 /* Who refused and why, as they wrote it. */
 .refusal {
+    max-width: 70ch;
     overflow-wrap: anywhere;
     white-space: pre-line;
 }
@@ -41,23 +42,6 @@
 /* What waits for the signature in the person's other organizations. */
 .elsewhere {
     margin-bottom: var(--ds-space-4);
-}
-
-/* Search and filters above the registry. */
-.toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ds-space-3);
-    align-items: center;
-    margin-bottom: var(--ds-space-4);
-}
-
-@media (max-width: 479.98px) {
-    /* The search takes a line of its own, the filters stand two in a row. */
-    .toolbar > button[aria-haspopup] {
-        flex: 1 1 calc(50% - var(--ds-space-3));
-        min-width: 0;
-    }
 }
 
 /* A file: icon, name, size and a download. */
@@ -142,13 +126,14 @@
     padding-top: var(--ds-space-4);
     border-top: 1px solid var(--ds-color-border);
     color: var(--ds-color-text-muted);
+    overflow-wrap: anywhere;
     white-space: pre-line;
 }
 
 /* Editor: form fields in two columns when the card is wide enough. */
 .formGrid {
     display: grid;
-    gap: var(--ds-space-5);
+    gap: var(--ds-space-4);
 }
 
 @container (min-width: 34rem) {

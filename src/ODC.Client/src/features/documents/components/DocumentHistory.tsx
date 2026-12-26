@@ -166,7 +166,7 @@ function HistoryItem({ event }: { readonly event: DocumentHistoryEventDto }) {
             <div className={layout.stackSm}>
                 <span className={layout.strong}>{count ? `${t(title)}: ${count}` : t(title)}</span>
                 {day && <span className={layout.textSm}>{t`Новий строк: до ${day}`}</span>}
-                {reason && <span className={layout.textSm}>{t`Причина: ${reason}`}</span>}
+                {reason && <span className={[layout.textSm, styles.text].join(" ")}>{t`Причина: ${reason}`}</span>}
                 {onBehalfOf && replacedBy && <span className={layout.textSm}>{t`Було: ${onBehalfOf}. Стало: ${replacedBy}`}</span>}
                 {actor && <PersonName name={actor.fullName} photoId={actor.photoId} meta={event.position} />}
                 {actor && onBehalfOf && !replacedBy && <ActedFor actor={actor.fullName} absent={onBehalfOf} />}

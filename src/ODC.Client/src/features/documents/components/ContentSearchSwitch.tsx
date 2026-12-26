@@ -13,15 +13,23 @@ export interface ContentSearchSwitchProps {
 }
 
 /**
- * The switch of the register that looks for the words in the texts of the documents too, not only in titles and numbers.
+ * The switch of the register that looks for the words in the texts of the documents too, not only in titles and numbers. It
+ * stands right after the search it belongs to; the tooltip says the whole of it.
  * @param props The props.
  * @returns The button.
  */
 export function ContentSearchSwitch({ on, onChange }: ContentSearchSwitchProps) {
     const { t } = useLingui();
     return (
-        <Button variant="secondary" size="sm" icon={TextSearch} pressed={on} onClick={() => onChange(!on)}>
-            {t`Шукати в тексті документів`}
+        <Button
+            variant="secondary"
+            size="sm"
+            icon={TextSearch}
+            pressed={on}
+            title={t`Шукати ще й у тексті документів, а не лише в назві та номері`}
+            onClick={() => onChange(!on)}
+        >
+            {t`Шукати в тексті`}
         </Button>
     );
 }

@@ -1,45 +1,5 @@
 /* Requests: lists, the form, the history and the reply box. */
 
-.toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ds-space-3);
-    align-items: center;
-    margin-bottom: var(--ds-space-4);
-}
-.toolbar > * {
-    flex: 0 1 auto;
-}
-.toolbar > :first-child {
-    flex: 1 1 16rem;
-}
-
-.filter {
-    width: 14rem;
-    max-width: 100%;
-}
-
-/* The compact select fills its filter, so the toolbar ends where the page header does. */
-.toolbar .filter > button {
-    width: 100%;
-    min-width: 0;
-}
-
-@media (max-width: 479.98px) {
-    .toolbar {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .toolbar > :first-child,
-    .toolbar > .filter:last-child:nth-child(2) {
-        grid-column: 1 / -1;
-    }
-    .filter {
-        width: 100%;
-        min-width: 0;
-    }
-}
-
 /* Lists */
 .subjectLink {
     display: grid;
@@ -95,7 +55,6 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-6);
-    max-width: 48rem;
 }
 
 /* The button ends the form; across the whole card on a phone. */

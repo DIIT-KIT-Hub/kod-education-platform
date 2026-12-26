@@ -12,6 +12,7 @@ import {
     makeRoleOptions,
     makeUnitOptions,
     makeUserListItem,
+    openFilters,
     optionsOf,
     userWith,
     viewOf,
@@ -77,7 +78,8 @@ describe("UsersPage", () => {
             state: { view: `search=ivan&status=Active&unit=${ids.department}&role=${ids.role}&sortBy=email&descending=true` },
         });
 
-        const field = await screen.findByRole("searchbox", { name: "РНОКПП" });
+        await openFilters(page.user);
+        const field = screen.getByRole("searchbox", { name: "РНОКПП" });
         await page.user.type(field, "12345{Enter}");
         expect(searches).toHaveLength(0);
 
@@ -111,7 +113,8 @@ describe("UsersPage", () => {
         await waitFor(() => expect(lastQuery(calls.users).Page).toBe("2"));
 
         // A part of a number filters nothing yet, so the page stays.
-        const field = await screen.findByRole("searchbox", { name: "РНОКПП" });
+        await openFilters(page.user);
+        const field = screen.getByRole("searchbox", { name: "РНОКПП" });
         await page.user.type(field, "12345{Enter}");
         expect(viewOf(page.router).get("page")).toBe("2");
 
@@ -131,7 +134,8 @@ describe("UsersPage", () => {
             state: { view: "status=Blocked" },
         });
 
-        await user.type(await screen.findByRole("searchbox", { name: "РНОКПП" }), "1234567899{Enter}");
+        await openFilters(user);
+        await user.type(screen.getByRole("searchbox", { name: "РНОКПП" }), "1234567899{Enter}");
         await screen.findByRole("link", { name: "Власник Номера" });
         await user.click(screen.getByRole("button", { name: "Експорт CSV" }));
 
@@ -146,9 +150,11 @@ describe("UsersPage", () => {
 
     it("offers no taxpayer number filter to an organization's administrator", async () => {
         mockUsers();
-        renderUsers({ user: userWith(Permissions.usersView) });
+        const { user } = renderUsers({ user: userWith(Permissions.usersView) });
 
         await screen.findByRole("link", { name: "Коваленко Марія Андріївна" });
+        await openFilters(user);
+        expect(screen.getByRole("combobox", { name: "Підрозділ" })).toBeInTheDocument();
         expect(screen.queryByRole("searchbox", { name: "РНОКПП" })).not.toBeInTheDocument();
     });
 
@@ -219,7 +225,8 @@ describe("UsersPage", () => {
             state: { view: "search=ivan&status=Blocked&sortBy=name&descending=true&pageSize=20&page=2" },
         });
 
-        const taxNumber = await screen.findByRole("searchbox", { name: "РНОКПП" });
+        await openFilters(user);
+        const taxNumber = screen.getByRole("searchbox", { name: "РНОКПП" });
         await user.type(taxNumber, "1234567899{Enter}");
         const empty = (await screen.findByText("Користувачів не знайдено")).parentElement as HTMLElement;
         await user.click(within(empty).getByRole("button", { name: "Скинути фільтри" }));
@@ -228,18 +235,21 @@ describe("UsersPage", () => {
         expect(lastQuery(calls.users)).toEqual({ Page: "1", PageSize: "20", SortBy: "name", Descending: "true", Status: "All" });
         expect(Object.fromEntries(viewOf(router))).toEqual({ sortBy: "name", descending: "true", pageSize: "20" });
         expect(taxNumber).toHaveValue("");
-        expect(screen.getByRole("searchbox", { name: "ПІБ або електронна пошта" })).toHaveValue("");
+        expect(screen.getByRole("searchbox", { name: "Прізвище або пошта" })).toHaveValue("");
         expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
     });
 
-    it("offers to clear the filters above the list only when one is chosen: the search has its own cross", async () => {
+    it("tells how many accounts a narrowed list found and clears the search and the filters above it", async () => {
         mockUsers();
-        const { user, router } = renderUsers({ state: { view: "search=ivan" } });
+        const { user, router } = renderUsers();
 
         await screen.findByRole("link", { name: "Коваленко Марія Андріївна" });
-        expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Скинути все" })).not.toBeInTheDocument();
+        expect(screen.queryByText(/^Знайдено/)).not.toBeInTheDocument();
+        await user.type(screen.getByRole("searchbox", { name: "Прізвище або пошта" }), "ivan{Enter}");
         await choose(user, screen.getByRole("combobox", { name: "Статус" }), "Активні");
-        await user.click(await screen.findByRole("button", { name: "Скинути фільтри" }));
+        expect(await screen.findByText("Знайдено: 1")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Скинути все" }));
 
         await waitFor(() => expect(viewOf(router).toString()).toBe(""));
     });
@@ -274,7 +284,7 @@ describe("UsersPage", () => {
             "Не вдалося зв'язатися з сервером. Перевірте з'єднання й спробуйте ще раз.",
         );
         expect(screen.getByRole("heading", { name: "Користувачі" })).toBeInTheDocument();
-        expect(screen.getByRole("searchbox", { name: "ПІБ або електронна пошта" })).toBeInTheDocument();
+        expect(screen.getByRole("searchbox", { name: "Прізвище або пошта" })).toBeInTheDocument();
         expect(screen.queryByRole("table")).not.toBeInTheDocument();
     });
 
@@ -299,7 +309,7 @@ describe("UsersPage", () => {
         const calls = mockUsers();
         const { user, router } = renderUsers({ state: { view: "page=3" } });
 
-        const search = await screen.findByRole("searchbox", { name: "ПІБ або електронна пошта" });
+        const search = await screen.findByRole("searchbox", { name: "Прізвище або пошта" });
         await user.type(search, "  maria {Enter}");
 
         await waitFor(() => expect(lastQuery(calls.users).Search).toBe("maria"));
@@ -336,7 +346,8 @@ describe("UsersPage", () => {
         const calls = mockUsers();
         const { user, router } = renderUsers({ state: { view: "page=2" } });
 
-        const unit = await screen.findByRole("combobox", { name: "Підрозділ" });
+        await openFilters(user);
+        const unit = screen.getByRole("combobox", { name: "Підрозділ" });
         await waitFor(async () => expect(await optionsOf(user, unit)).toEqual(["Усі підрозділи", "Університет", "Кафедра права", "Ліцей"]));
         await choose(user, unit, "Кафедра права");
         await waitFor(() => expect(lastQuery(calls.users).UnitId).toBe(ids.department));
@@ -356,9 +367,21 @@ describe("UsersPage", () => {
         expect(viewOf(router).toString()).toBe("");
     });
 
+    it("shows each filter of the panel that is on as a chip, which takes off only itself", async () => {
+        const calls = mockUsers();
+        const { user, router } = renderUsers({ state: { view: `status=Active&unit=${ids.department}&role=${ids.role}` } });
+
+        expect(await screen.findByRole("button", { name: "Фільтри (2)" })).toHaveAttribute("aria-expanded", "false");
+        expect(await screen.findByRole("button", { name: "Прибрати фільтр: Роль: Працівник" })).toBeInTheDocument();
+        await user.click(await screen.findByRole("button", { name: "Прибрати фільтр: Підрозділ: Кафедра права" }));
+
+        await waitFor(() => expect(lastQuery(calls.users).UnitId).toBeUndefined());
+        expect(Object.fromEntries(viewOf(router))).toEqual({ status: "Active", role: ids.role });
+    });
+
     it("restores the whole view from the history entry", async () => {
         const calls = mockUsers();
-        renderUsers({
+        const { user } = renderUsers({
             state: {
                 view: `search=ivan&status=Blocked&unit=${ids.organization}&role=${ids.role}&page=2&pageSize=50&sortBy=name&descending=true`,
             },
@@ -375,8 +398,9 @@ describe("UsersPage", () => {
             UnitId: ids.organization,
             RoleId: ids.role,
         });
-        expect(screen.getByRole("searchbox", { name: "ПІБ або електронна пошта" })).toHaveValue("ivan");
+        expect(screen.getByRole("searchbox", { name: "Прізвище або пошта" })).toHaveValue("ivan");
         expect(screen.getByRole("combobox", { name: "Статус" })).toHaveTextContent("Заблоковані");
+        await openFilters(user);
         await waitFor(() => expect(screen.getByRole("combobox", { name: "Підрозділ" })).toHaveTextContent("Університет"));
         expect(screen.getByRole("combobox", { name: "Роль" })).toHaveTextContent("Працівник");
     });

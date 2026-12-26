@@ -1,0 +1,95 @@
+/**
+ * Every route of the cabinet that needs no identifier, as a signed-in person opens it (the smoke test and the sweep of
+ * the layout walk them; a route with an identifier is found from the links of these pages).
+ */
+export const cabinetRoutes: readonly string[] = [
+    "/",
+    "/documents",
+    "/documents/new",
+    "/documents/routes",
+    "/documents/routes/new",
+    "/documents/groups",
+    "/documents/reassignment",
+    "/documents/overview",
+    "/documents/import",
+    "/documents/resolutions",
+    "/documents/control",
+    "/documents/journals",
+    "/documents/incoming/new",
+    "/documents/seal-uses",
+    "/contracts",
+    "/counterparties",
+    "/counterparties/new",
+    "/counterparties/import",
+    "/appeals",
+    "/appeals/new",
+    "/appeals/report",
+    "/case-files",
+    "/case-files/new",
+    "/case-files/long-term",
+    "/case-files/acts",
+    "/case-files/acts/new",
+    "/chats",
+    "/news",
+    "/news/manage",
+    "/news/manage/new",
+    "/signing",
+    "/signing/verify",
+    "/structure",
+    "/integrations",
+    "/requests",
+    "/requests/new",
+    "/notifications",
+    "/profile",
+    "/profile/notifications",
+    "/profile/security",
+    "/admin/users",
+    "/admin/users/new",
+    "/admin/users/import",
+    "/admin/organizations",
+    "/admin/sign-in-providers",
+    "/admin/backups",
+    "/admin/roles",
+    "/admin/roles/new",
+    "/admin/units",
+    "/admin/units/new",
+    "/admin/unit-types",
+    "/admin/unit-types/new",
+    "/admin/document-types",
+    "/admin/document-types/new",
+    "/admin/document-types/packs",
+    "/admin/registration-journals",
+    "/admin/registration-journals/new",
+    "/admin/appeal-topics",
+    "/admin/non-working-days",
+    "/admin/requests",
+    "/admin/audit",
+    "/help",
+    "/help/documents",
+    "/help/documents-create",
+];
+
+/**
+ * More routes without an identifier, which the sweep of the layout opens beside `cabinetRoutes`.
+ */
+export const moreCabinetRoutes: readonly string[] = [
+    "/admin",
+    "/admin/document-types/letterheads",
+    "/admin/document-types/letterheads/new",
+    "/account/change-password",
+    "/no-such-page",
+];
+
+/**
+ * The pages a visitor opens without a sign-in.
+ */
+export const publicRoutes: readonly string[] = [
+    "/account/login",
+    "/account/activate",
+    "/account/lockout",
+    "/sign",
+    "/verify",
+    "/verify/ORG-0000-0000-0000-0000-0000-0000-0000-0000",
+    "/unsubscribe",
+    "/about-emails",
+];

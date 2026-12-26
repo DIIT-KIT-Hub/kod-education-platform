@@ -112,6 +112,10 @@ describe("StructurePage", () => {
         await page.user.clear(screen.getByRole("searchbox"));
         await page.user.type(screen.getByRole("searchbox"), "zzz{Enter}");
         expect(await screen.findByText("Підрозділів не знайдено")).toBeInTheDocument();
+
+        await page.user.click(screen.getByRole("button", { name: "Скинути фільтри" }));
+        expect(await screen.findByRole("link", { name: "Університет" })).toBeInTheDocument();
+        expect(screen.getByRole("searchbox")).toHaveValue("");
     });
 
     it("says when the structure is empty and hides the search", async () => {
@@ -286,6 +290,8 @@ describe("UnitPage", () => {
 
         expect(await screen.findByText("Працівників не знайдено")).toBeInTheDocument();
         expect(screen.getByRole("searchbox")).toHaveValue("Невідомий");
+        expect(screen.getByText("Знайдено: 0")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Скинути фільтри" })).toBeInTheDocument();
     });
 
     it("offers to write to everyone but oneself", async () => {

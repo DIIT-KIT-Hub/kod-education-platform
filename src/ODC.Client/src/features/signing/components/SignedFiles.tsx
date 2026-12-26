@@ -17,8 +17,10 @@ import { Button } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
 import { Dialog } from "@/shared/ui/Dialog";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { Icon } from "@/shared/ui/Icon";
 import { List, ListItem } from "@/shared/ui/List";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { toast } from "@/shared/ui/Toast";
 import styles from "./SignedFiles.module.css";
@@ -235,20 +237,25 @@ export function SignedFiles() {
                 </div>
             </header>
 
-            <div className={styles.toolbar}>
-                <SearchInput value={search ?? ""} onSearch={find} placeholder={t`Назва підписаного файлу`} />
+            {/* One item of the section: the toolbar keeps its own distance to the grid. */}
+            <div className={styles.files}>
+                <FilterBar
+                    search={<SearchInput compact value={search ?? ""} onSearch={find} placeholder={t`Назва підписаного файлу`} />}
+                    filtered={search !== undefined}
+                    found={data.files.totalCount}
+                />
+                <DataGrid
+                    columns={columns}
+                    result={data.files}
+                    rowKey={(file) => file.id}
+                    caption={t`Мої підписані файли`}
+                    emptyIcon={FileSignature}
+                    emptyTitle={t`Нічого не знайдено`}
+                    emptyText={t`Спробуйте іншу назву.`}
+                    emptyAction={search !== undefined && <ResetFilters onReset={() => find("")} />}
+                    pageParam={pageParam}
+                />
             </div>
-
-            <DataGrid
-                columns={columns}
-                result={data.files}
-                rowKey={(file) => file.id}
-                caption={t`Мої підписані файли`}
-                emptyIcon={FileSignature}
-                emptyTitle={t`Нічого не знайдено`}
-                emptyText={t`Спробуйте іншу назву.`}
-                pageParam={pageParam}
-            />
 
             <Dialog
                 open={opened !== null}

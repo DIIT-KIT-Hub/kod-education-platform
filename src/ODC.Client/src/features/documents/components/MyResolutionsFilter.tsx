@@ -1,6 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { ClipboardList } from "lucide-react";
-import { Button } from "@/shared/ui/Button";
+import { Checkbox } from "@/shared/ui/Checkbox";
 
 /**
  * Props of {@link MyResolutionsFilter}.
@@ -15,13 +14,13 @@ export interface MyResolutionsFilterProps {
 /**
  * The switch of the register that leaves only the documents with a resolution that waits for the user's report.
  * @param props The props.
- * @returns The button.
+ * @returns The check box.
  */
 export function MyResolutionsFilter({ on, onChange }: MyResolutionsFilterProps) {
     const { t } = useLingui();
     return (
-        <Button variant="secondary" size="sm" icon={ClipboardList} pressed={on} onClick={() => onChange(!on)}>
+        <Checkbox checked={on} onChange={(event) => onChange(event.target.checked)}>
             {t`З моїми дорученнями`}
-        </Button>
+        </Checkbox>
     );
 }

@@ -8,16 +8,16 @@ import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { unitListQuery, unitOptionsQuery, unitTypesQuery } from "@/features/admin/api/adminApi";
-import { ResetFilters } from "@/features/admin/components/ResetFilters";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
-import { useListParams } from "@/features/admin/hooks/useListParams";
-import styles from "./admin.module.css";
+import { useListParams } from "@/shared/lib/listParams";
 
 /**
  * The units the user manages: search, organization and type filters, sorting and pages.
@@ -28,7 +28,7 @@ export function UnitsPage() {
     const user = useCurrentUser();
     const cabinetWide = hasPermission(user, Permissions.administrationAll);
     const hub = useAdminCrumbs();
-    const { list, get, setFilter, filtered, narrowed, reset } = useListParams();
+    const { list, get, setFilter, filtered, reset } = useListParams();
     const typeId = get("type");
     const organizationId = get("organization");
     const units = useQuery(unitListQuery({ ...list, typeId, organizationId }));
@@ -78,6 +78,7 @@ export function UnitsPage() {
                         : t`Організації, структурою яких Ви керуєте, та їхні підрозділи.`
                 }
                 breadcrumbs={[...hub, { text: t`Організації та підрозділи` }]}
+                width="wide"
                 actions={
                     <ButtonLink to="/admin/units/new" icon={Plus}>
                         {t`Новий підрозділ`}
@@ -85,40 +86,45 @@ export function UnitsPage() {
                 }
             />
 
-            <div className={styles.toolbar}>
-                <SearchInput value={list.search ?? ""} placeholder={t`Назва або код`} onSearch={(value) => setFilter("search", value)} />
-                {organizations.length > 1 && (
-                    <div className={styles.filter}>
+            <FilterBar
+                search={
+                    <SearchInput
+                        compact
+                        value={list.search ?? ""}
+                        placeholder={t`Назва або код`}
+                        onSearch={(value) => setFilter("search", value)}
+                    />
+                }
+                quick={
+                    <>
+                        {organizations.length > 1 && (
+                            <Select
+                                compact
+                                aria-label={t`Організація`}
+                                value={organizationId ?? ""}
+                                onChange={(value) => setFilter("organization", value)}
+                                options={[
+                                    { value: "", label: t`Усі організації` },
+                                    ...organizations.map((unit) => ({ value: unit.id, label: unit.name })),
+                                ]}
+                            />
+                        )}
                         <Select
                             compact
-                            aria-label={t`Організація`}
-                            value={organizationId ?? ""}
-                            onChange={(value) => setFilter("organization", value)}
+                            aria-label={t`Тип`}
+                            value={typeId ?? ""}
+                            onChange={(value) => setFilter("type", value)}
                             options={[
-                                { value: "", label: t`Усі організації` },
-                                ...organizations.map((unit) => ({ value: unit.id, label: unit.name })),
+                                { value: "", label: t`Усі типи` },
+                                ...(types.data ?? []).map((type) => ({ value: type.id, label: type.name })),
                             ]}
                         />
-                    </div>
-                )}
-                <div className={styles.filter}>
-                    <Select
-                        compact
-                        aria-label={t`Тип`}
-                        value={typeId ?? ""}
-                        onChange={(value) => setFilter("type", value)}
-                        options={[
-                            { value: "", label: t`Усі типи` },
-                            ...(types.data ?? []).map((type) => ({ value: type.id, label: type.name })),
-                        ]}
-                    />
-                </div>
-                {narrowed && (
-                    <div className={styles.toolActions}>
-                        <ResetFilters quiet onReset={reset} />
-                    </div>
-                )}
-            </div>
+                    </>
+                }
+                filtered={filtered}
+                found={units.data?.totalCount}
+                onReset={reset}
+            />
 
             {units.isPending && <SkeletonTable rows={8} columns={3} />}
             {units.data && (

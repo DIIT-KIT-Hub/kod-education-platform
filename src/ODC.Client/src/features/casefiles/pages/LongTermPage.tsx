@@ -13,15 +13,14 @@ import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Segmented } from "@/shared/ui/Segmented";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { acknowledgeIntegrityFailure, documentIntegrityQuery, integrityKey } from "@/features/casefiles/api/documentIntegrityApi";
 import { CaseSections } from "@/features/casefiles/components/CaseSections";
 import { pageNumber } from "@/features/casefiles/lib/caseFiles";
-import styles from "./casefiles.module.css";
 
 /** How far ahead the report may look, in months. */
 const horizons: readonly number[] = [6, 12, 24, 36, 60];
@@ -144,33 +143,38 @@ export function LongTermPage() {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={t`Тривале зберігання`}
                 subtitle={t`Чи цілі файли документів у справах і доки можна перевірити їхні підписи.`}
                 breadcrumbs={[{ text: t`Справи`, to: "/case-files" }, { text: t`Тривале зберігання` }]}
             />
             <CaseSections current="long-term" />
-            <div className={styles.toolbar}>
-                <Segmented
-                    label={t`Що показати`}
-                    value={damaged ? "damaged" : "signatures"}
-                    onChange={(value) => choose("view", value)}
-                    options={[
-                        { value: "signatures", label: t`Строки підписів` },
-                        { value: "damaged", label: t`Пошкоджені файли` },
-                    ]}
-                />
-                {!damaged && (
-                    <div className={styles.filter}>
+            {/* Both choices always have a value: they say what the report is of and narrow nothing, so there is nothing to reset. */}
+            <FilterBar
+                quick={
+                    <>
                         <Select
                             compact
-                            aria-label={t`На скільки місяців наперед`}
-                            value={String(months)}
-                            onChange={(value) => choose("months", value)}
-                            options={horizons.map((item) => ({ value: String(item), label: t`${item} міс. наперед` }))}
+                            aria-label={t`Що показати`}
+                            value={damaged ? "damaged" : "signatures"}
+                            onChange={(value) => choose("view", value)}
+                            options={[
+                                { value: "signatures", label: t`Строки підписів` },
+                                { value: "damaged", label: t`Пошкоджені файли` },
+                            ]}
                         />
-                    </div>
-                )}
-            </div>
+                        {!damaged && (
+                            <Select
+                                compact
+                                aria-label={t`На скільки місяців наперед`}
+                                value={String(months)}
+                                onChange={(value) => choose("months", value)}
+                                options={horizons.map((item) => ({ value: String(item), label: t`${item} міс. наперед` }))}
+                            />
+                        )}
+                    </>
+                }
+            />
             <div className={layout.stack}>
                 {report.data && !report.data.isEnabled && (
                     <Alert title={t`Регулярну перевірку файлів вимкнено`}>

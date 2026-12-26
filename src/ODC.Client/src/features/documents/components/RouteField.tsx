@@ -246,8 +246,9 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                                 {(ids) => (
                                     <SearchInput
                                         {...ids}
+                                        labelled
                                         value={term}
-                                        placeholder={t`Прізвище, ім'я або електронна пошта`}
+                                        placeholder={t`Прізвище або пошта`}
                                         onSearch={setTerm}
                                     />
                                 )}

@@ -76,6 +76,18 @@ describe("CaseFilesPage", () => {
         expect(await screen.findByText("Немає справ, строк зберігання яких минув")).toBeInTheDocument();
     });
 
+    it("tells how many cases the filters left and takes them all off", async () => {
+        const calls = mockApi("get", "/api/v1/case-files", makePage([makeCaseRow({ state: "Closed" })]));
+        const { user } = renderList("/case-files?year=all&state=Closed&search=накази");
+
+        expect(await screen.findByText("Знайдено: 1")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Скинути все" }));
+
+        await waitFor(() => expect(calls.at(-1)?.query.has("State")).toBe(false));
+        expect(calls.at(-1)?.query.has("Search")).toBe(false);
+        expect(screen.queryByText("Знайдено: 1")).not.toBeInTheDocument();
+    });
+
     it("offers a reader no change and no other section", async () => {
         mockApi("get", "/api/v1/case-files", makePage([makeCaseRow({ canKeep: false })]));
         renderList("/case-files", [Permissions.documentsView]);

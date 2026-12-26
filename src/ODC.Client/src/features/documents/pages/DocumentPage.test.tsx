@@ -927,7 +927,7 @@ describe("DocumentPage", () => {
         await user.click(screen.getByRole("button", { name: "Попередня сторінка" }));
         expect(screen.getByText("31–40 з 45")).toBeInTheDocument();
 
-        const search = screen.getByRole("searchbox", { name: "Прізвище, ім'я або посада" });
+        const search = screen.getByRole("searchbox", { name: "Прізвище або посада" });
         await user.type(search, "бухгалтер{Enter}");
         await waitFor(() => expect(orders()).toEqual(["45"]));
         await user.type(search, "ка{Enter}");

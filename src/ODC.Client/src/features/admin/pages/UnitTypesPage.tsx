@@ -15,7 +15,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { unitTypesQuery } from "@/features/admin/api/adminApi";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
-import { useListParams } from "@/features/admin/hooks/useListParams";
+import { useListParams } from "@/shared/lib/listParams";
 
 /**
  * The catalog of unit types, shared by every organization (only a cabinet-wide administrator changes it).
@@ -58,6 +58,7 @@ export function UnitTypesPage() {
                 title={t`Типи підрозділів`}
                 subtitle={t`Як називаються рівні структури у Вашій організації: департамент, управління, відділ, сектор, філія…`}
                 breadcrumbs={[...hub, { text: t`Організації та підрозділи`, to: "/admin/units" }, { text: t`Типи підрозділів` }]}
+                width="wide"
                 actions={
                     cabinetWide && (
                         <ButtonLink to="/admin/unit-types/new" icon={Plus}>

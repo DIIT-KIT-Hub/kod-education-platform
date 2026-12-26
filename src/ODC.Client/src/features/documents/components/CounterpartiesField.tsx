@@ -66,7 +66,6 @@ export function CounterpartiesField({ counterparties, onChange, className }: Cou
             ) : (
                 <CounterpartySearch
                     label={t`Контрагенти`}
-                    searchText={t`Контрагенти: назва або код ЄДРПОУ`}
                     hint={t`З ким пов'язаний документ. Їх обирають із довідника контрагентів організації.`}
                     chosenIds={counterparties.map((item) => item.id)}
                     onPick={add}

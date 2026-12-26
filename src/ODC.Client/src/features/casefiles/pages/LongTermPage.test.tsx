@@ -39,6 +39,11 @@ describe("LongTermPage", () => {
         await user.click(screen.getByRole("combobox", { name: "На скільки місяців наперед" }));
         await user.click(await screen.findByRole("option", { name: "36 міс. наперед" }));
         await waitFor(() => expect(calls.at(-1)?.query.get("Months")).toBe("36"));
+
+        await user.click(screen.getByRole("combobox", { name: "Що показати" }));
+        await user.click(await screen.findByRole("option", { name: "Пошкоджені файли" }));
+        await waitFor(() => expect(calls.at(-1)?.query.has("Months")).toBe(false));
+        expect(screen.queryByRole("combobox", { name: "На скільки місяців наперед" })).not.toBeInTheDocument();
     });
 
     it("shows the damaged files and takes one to notice", async () => {

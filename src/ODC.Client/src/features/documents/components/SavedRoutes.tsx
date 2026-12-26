@@ -187,7 +187,7 @@ export function SavedRouteChoice({ routes, compact, onApply }: SavedRouteChoiceP
                     <div className={layout.stack}>
                         {count >= searchFrom && (
                             <div className={layout.row}>
-                                <SearchInput value={term} placeholder={t`Назва маршруту або прізвище учасника`} onSearch={setTerm} />
+                                <SearchInput value={term} placeholder={t`Назва або прізвище`} onSearch={setTerm} />
                             </div>
                         )}
                         {found.length === 0 && (
@@ -400,7 +400,7 @@ function SaveRouteForm({
                         {...ids}
                         value={name}
                         maxLength={maxRouteNameLength}
-                        placeholder={t`Наприклад: Кадрові накази`}
+                        placeholder={t`Кадрові накази`}
                         data-initial-focus
                         onChange={(event) => {
                             setName(event.target.value);

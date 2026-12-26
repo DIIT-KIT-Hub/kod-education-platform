@@ -25,6 +25,7 @@
 }
 
 .note {
+    max-width: 70ch;
     white-space: pre-line;
     overflow-wrap: anywhere;
 }

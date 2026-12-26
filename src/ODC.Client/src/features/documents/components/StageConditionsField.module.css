@@ -8,6 +8,13 @@
     background: var(--ds-color-surface);
 }
 
+/* It stands inside the sheet of a stage: on a phone the width goes to the fields. */
+@media (max-width: 479.98px) {
+    .condition {
+        padding: var(--ds-space-2);
+    }
+}
+
 /* A button as wide as its words. */
 .add {
     justify-self: start;

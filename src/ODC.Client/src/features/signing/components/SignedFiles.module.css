@@ -64,9 +64,9 @@
     background: var(--ds-color-danger);
 }
 
-/* The search, in a row of its own (the field grows along the row). */
-.toolbar {
-    display: flex;
+/* The search over the grid. */
+.files {
+    min-width: 0;
 }
 
 .name,

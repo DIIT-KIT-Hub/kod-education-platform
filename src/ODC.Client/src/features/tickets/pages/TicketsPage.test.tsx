@@ -66,7 +66,7 @@ describe("TicketsPage", () => {
         renderPage(<TicketsPage />, { path: "/requests" });
 
         expect(await screen.findByText("Звернень ще немає")).toBeInTheDocument();
-        expect(screen.queryByRole("link", { name: "Скинути фільтри" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
     });
 
     it("says when the search or the state matches nothing and clears both together", async () => {
@@ -75,7 +75,7 @@ describe("TicketsPage", () => {
 
         expect(await screen.findByText("Звернень не знайдено")).toBeInTheDocument();
         expect(screen.getByText("Змініть запит або статус.")).toBeInTheDocument();
-        await user.click(screen.getByRole("link", { name: "Скинути фільтри" }));
+        await user.click(screen.getByRole("button", { name: "Скинути фільтри" }));
 
         expect(await screen.findByText("Звернень ще немає")).toBeInTheDocument();
         expect(lastQuery(calls).Search).toBeUndefined();
@@ -199,7 +199,7 @@ describe("TicketsAdminPage", () => {
             state: { view: "scope=all&search=документ&category=Bug" },
         });
 
-        await page.user.click(await screen.findByRole("link", { name: "Скинути фільтри" }));
+        await page.user.click(await screen.findByRole("button", { name: "Скинути фільтри" }));
 
         expect(await screen.findByRole("link", { name: /№ 17/ })).toBeInTheDocument();
         expect(lastQuery(calls)).toMatchObject({ OpenOnly: "false", AssignedToMe: "false" });
@@ -211,7 +211,7 @@ describe("TicketsAdminPage", () => {
         renderPage(<TicketsAdminPage />, { path: "/admin/requests" });
 
         expect(await screen.findByText("Звернень не знайдено")).toBeInTheDocument();
-        expect(screen.queryByRole("link", { name: "Скинути фільтри" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Скинути фільтри" })).not.toBeInTheDocument();
         expect(screen.queryByRole("link", { name: "Шукати в усіх" })).not.toBeInTheDocument();
     });
 });

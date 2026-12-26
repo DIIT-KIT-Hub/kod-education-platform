@@ -2,25 +2,27 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { ChartNoAxesColumn, Eye, Mailbox, Plus, X } from "lucide-react";
+import { ChartNoAxesColumn, Eye, Mailbox, Plus } from "lucide-react";
 import type { AppealListItemDto, AppealListView } from "@/shared/api/schema";
 import { appealKindNames, appealStateNames } from "@/shared/i18n/display";
 import { formatDay } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
-import { Button, ButtonLink } from "@/shared/ui/Button";
+import { ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { DatePicker } from "@/shared/ui/DatePicker";
 import { DeadlineBadge } from "@/shared/ui/DeadlineBadge";
+import { Field } from "@/shared/ui/Field";
+import { FilterBar, FilterGroup, FilterRange } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { appealListQuery, appealOptionsQuery, type AppealFilters } from "@/features/appeals/api/appealsApi";
-import styles from "@/features/appeals/components/appeals.module.css";
 import { AppealStateBadge } from "@/features/appeals/components/AppealStateBadge";
 import { ApplicantLabel } from "@/features/appeals/components/ApplicantLabel";
 import { appealKinds, appealStates } from "@/features/appeals/lib/appeals";
@@ -50,6 +52,15 @@ function oneOf<T extends string>(value: string | null, known: readonly T[]): T |
 }
 
 /**
+ * Reads a day from the view state; whatever is no day is left out, since the address may be anybody's.
+ * @param value The value.
+ * @returns The day, or undefined.
+ */
+function dayOf(value: string | null): string | undefined {
+    return value && /^\d{4}-\d{2}-\d{2}$/u.test(value) && !Number.isNaN(Date.parse(value)) ? value : undefined;
+}
+
+/**
  * The register of citizens' appeals: those in work, the overdue ones, those under control and all of them.
  * @returns The page.
  */
@@ -64,15 +75,13 @@ export function AppealsPage() {
         state: oneOf(params.get("state"), appealStates),
         topicId: params.get("topic") ?? undefined,
         unitId: params.get("unit") ?? undefined,
-        registeredFrom: params.get("from") ?? undefined,
-        registeredTo: params.get("to") ?? undefined,
+        registeredFrom: dayOf(params.get("from")),
+        registeredTo: dayOf(params.get("to")),
         search: params.get("search") ?? undefined,
     };
     const page = Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
     const result = useQuery(appealListQuery(filters, page, pageSizeOf(params)));
     const filtered = Object.entries(filters).some(([key, value]) => key !== "view" && value !== undefined);
-    // The search has its own cross.
-    const chosen = Object.entries(filters).some(([key, value]) => key !== "view" && key !== "search" && value !== undefined);
     const topics = options.data?.topics ?? [];
     const units = options.data?.units ?? [];
 
@@ -94,11 +103,26 @@ export function AppealsPage() {
     }
 
     /**
-     * Takes the search and every filter off; the tab stays.
+     * Takes the search and every filter off; the tab and the page size stay.
      */
     function reset(): void {
-        setParams(new URLSearchParams({ view }), { replace: true });
+        const next = new URLSearchParams(params);
+        ["search", "kind", "state", "topic", "unit", "from", "to", "page"].forEach((key) => next.delete(key));
+        setParams(next, { replace: true });
     }
+
+    const topicName = topics.find((topic) => topic.id === filters.topicId)?.name ?? "…";
+    const unitName = units.find((unit) => unit.id === filters.unitId)?.name ?? "…";
+    const firstDay = formatDay(filters.registeredFrom);
+    const lastDay = formatDay(filters.registeredTo);
+    const applied = [
+        filters.topicId !== undefined && { key: "topic", label: t({ message: `Тема: ${topicName}`, context: "appeal" }) },
+        filters.registeredFrom !== undefined && { key: "from", label: t`Зареєстровано від: ${firstDay}` },
+        filters.registeredTo !== undefined && { key: "to", label: t`Зареєстровано до: ${lastDay}` },
+        filters.unitId !== undefined && { key: "unit", label: t`Відповідальний підрозділ: ${unitName}` },
+    ]
+        .filter((chip) => typeof chip === "object")
+        .map((chip) => ({ ...chip, onRemove: () => filter(chip.key, "") }));
 
     const columns: GridColumn<AppealListItemDto>[] = [
         {
@@ -161,6 +185,7 @@ export function AppealsPage() {
     return (
         <>
             <PageHeader
+                width="wide"
                 title={t`Звернення громадян`}
                 subtitle={t`Пропозиції, заяви, скарги та запити на інформацію зі строками розгляду.`}
                 actions={
@@ -185,75 +210,95 @@ export function AppealsPage() {
                     </Tab>
                 ))}
             </Tabs>
-            <div className={styles.toolbar}>
-                <SearchInput
-                    value={filters.search ?? ""}
-                    placeholder={t`Індекс, короткий зміст або заявник`}
-                    onSearch={(value) => filter("search", value)}
-                />
-                <Select
-                    compact
-                    aria-label={t`Вид звернення`}
-                    value={filters.kind ?? ""}
-                    onChange={(value) => filter("kind", value)}
-                    options={[
-                        { value: "", label: t`Усі види` },
-                        ...appealKinds.map((kind) => ({ value: kind, label: t(appealKindNames[kind]) })),
-                    ]}
-                />
-                <Select
-                    compact
-                    aria-label={t`Статус звернення`}
-                    value={filters.state ?? ""}
-                    onChange={(value) => filter("state", value)}
-                    options={[
-                        { value: "", label: t`Усі статуси` },
-                        ...appealStates.map((state) => ({ value: state, label: t(appealStateNames[state]) })),
-                    ]}
-                />
+            <FilterBar
+                search={
+                    <SearchInput
+                        compact
+                        value={filters.search ?? ""}
+                        placeholder={t`Індекс, зміст, заявник`}
+                        onSearch={(value) => filter("search", value)}
+                    />
+                }
+                quick={
+                    <>
+                        <Select
+                            compact
+                            aria-label={t`Вид звернення`}
+                            value={filters.kind ?? ""}
+                            onChange={(value) => filter("kind", value)}
+                            options={[
+                                { value: "", label: t`Усі види` },
+                                ...appealKinds.map((kind) => ({ value: kind, label: t(appealKindNames[kind]) })),
+                            ]}
+                        />
+                        <Select
+                            compact
+                            aria-label={t`Статус звернення`}
+                            value={filters.state ?? ""}
+                            onChange={(value) => filter("state", value)}
+                            options={[
+                                { value: "", label: t`Усі статуси` },
+                                ...appealStates.map((state) => ({ value: state, label: t(appealStateNames[state]) })),
+                            ]}
+                        />
+                    </>
+                }
+                applied={applied}
+                filtered={filtered}
+                onReset={reset}
+                found={result.data?.totalCount}
+            >
                 {topics.length > 0 && (
-                    <Select
-                        compact
-                        aria-label={t({ message: "Тема", context: "appeal" })}
-                        value={filters.topicId ?? ""}
-                        onChange={(value) => filter("topic", value)}
-                        options={[{ value: "", label: t`Усі теми` }, ...topics.map((topic) => ({ value: topic.id, label: topic.name }))]}
-                    />
+                    <FilterGroup title={t({ message: "Звернення", context: "appeal" })}>
+                        <Field label={t({ message: "Тема", context: "appeal" })}>
+                            {(ids) => (
+                                <Select
+                                    {...ids}
+                                    value={filters.topicId ?? ""}
+                                    onChange={(value) => filter("topic", value)}
+                                    options={[
+                                        { value: "", label: t`Усі теми` },
+                                        ...topics.map((topic) => ({ value: topic.id, label: topic.name })),
+                                    ]}
+                                />
+                            )}
+                        </Field>
+                    </FilterGroup>
                 )}
+                <FilterGroup title={t`Дати`}>
+                    <FilterRange label={t`Зареєстровано`}>
+                        <DatePicker
+                            aria-label={t`Зареєстровано від`}
+                            value={filters.registeredFrom ?? ""}
+                            max={filters.registeredTo}
+                            onChange={(value) => filter("from", value)}
+                        />
+                        <DatePicker
+                            aria-label={t`Зареєстровано до`}
+                            value={filters.registeredTo ?? ""}
+                            min={filters.registeredFrom}
+                            onChange={(value) => filter("to", value)}
+                        />
+                    </FilterRange>
+                </FilterGroup>
                 {units.length > 1 && (
-                    <Select
-                        compact
-                        aria-label={t`Відповідальний підрозділ`}
-                        value={filters.unitId ?? ""}
-                        onChange={(value) => filter("unit", value)}
-                        options={[
-                            { value: "", label: t`Усі підрозділи` },
-                            ...units.map((unit) => ({ value: unit.id, label: unit.name, depth: unit.depth })),
-                        ]}
-                    />
+                    <FilterGroup title={t`Люди й підрозділи`}>
+                        <Field label={t`Відповідальний підрозділ`}>
+                            {(ids) => (
+                                <Select
+                                    {...ids}
+                                    value={filters.unitId ?? ""}
+                                    onChange={(value) => filter("unit", value)}
+                                    options={[
+                                        { value: "", label: t`Усі підрозділи` },
+                                        ...units.map((unit) => ({ value: unit.id, label: unit.name, depth: unit.depth })),
+                                    ]}
+                                />
+                            )}
+                        </Field>
+                    </FilterGroup>
                 )}
-                <DatePicker
-                    compact
-                    aria-label={t`Зареєстровано від`}
-                    placeholder={t`Від дати`}
-                    value={filters.registeredFrom ?? ""}
-                    max={filters.registeredTo}
-                    onChange={(value) => filter("from", value)}
-                />
-                <DatePicker
-                    compact
-                    aria-label={t`Зареєстровано до`}
-                    placeholder={t`До дати`}
-                    value={filters.registeredTo ?? ""}
-                    min={filters.registeredFrom}
-                    onChange={(value) => filter("to", value)}
-                />
-                {chosen && (
-                    <Button variant="ghost" size="sm" icon={X} onClick={reset}>
-                        {t`Скинути фільтри`}
-                    </Button>
-                )}
-            </div>
+            </FilterBar>
             {result.isPending && <SkeletonTable rows={8} columns={5} />}
             {result.data && (
                 <DataGrid
@@ -264,13 +309,7 @@ export function AppealsPage() {
                     emptyIcon={Mailbox}
                     emptyTitle={filtered ? t({ message: "Звернень не знайдено", context: "appeal" }) : t`Звернень немає`}
                     emptyText={filtered ? t`Змініть пошук або фільтри.` : t(views[view].empty)}
-                    emptyAction={
-                        filtered && (
-                            <Button variant="secondary" icon={X} onClick={reset}>
-                                {t`Скинути фільтри`}
-                            </Button>
-                        )
-                    }
+                    emptyAction={filtered && <ResetFilters onReset={reset} />}
                 />
             )}
         </>

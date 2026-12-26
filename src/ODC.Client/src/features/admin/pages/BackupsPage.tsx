@@ -11,15 +11,16 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import { backupsQuery, backupStatusQuery, isUnderWay, platformTarget } from "@/features/admin/api/backupsApi";
 import { BackupOutcomeBadge, BackupTargetBadge } from "@/features/admin/components/BackupState";
-import { ResetFilters } from "@/features/admin/components/ResetFilters";
+import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { useBackupRequest } from "@/features/admin/hooks/useBackupRequest";
-import { useListParams } from "@/features/admin/hooks/useListParams";
+import { useListParams } from "@/shared/lib/listParams";
 
 /** The view parameter of the page of the summary. */
 const summaryPage = "targets";
@@ -46,6 +47,7 @@ export function BackupsPage() {
                 title={t`Резервні копії`}
                 subtitle={t`Копії платформи (головна база, облікові записи, ключі) та кожної організації: коли їх створено й чи вони читаються.`}
                 breadcrumbs={[...crumbs, { text: t`Резервні копії` }]}
+                width="wide"
             />
             <div className={layout.stackLg}>
                 {status.isPending && <SkeletonTable columns={4} />}
@@ -175,6 +177,13 @@ function Runs({ targets }: RunsProps) {
     const runs = useQuery(backupsQuery({ target, page: list.page, pageSize: list.pageSize }));
     const names = new Map(targets.map((item) => [item.organizationId, item.name]));
 
+    /**
+     * Shows the backups of everything again; the page of the summary stays.
+     */
+    function reset(): void {
+        setFilter("target", undefined);
+    }
+
     const columns: GridColumn<BackupRunDto>[] = [
         {
             key: "what",
@@ -214,37 +223,42 @@ function Runs({ targets }: RunsProps) {
     ];
 
     return (
-        <Card
-            title={t`Усі копії`}
-            actions={
-                <Select
-                    compact
-                    aria-label={t`Чиї копії показати`}
-                    value={target ?? ""}
-                    onChange={(value) => setFilter("target", value)}
-                    options={[
-                        { value: "", label: t`Платформа й організації` },
-                        { value: platformTarget, label: t`Платформа` },
-                        ...targets.flatMap((item) =>
-                            item.organizationId === null ? [] : [{ value: item.organizationId, label: item.name ?? item.code }],
-                        ),
-                    ]}
+        <Card title={t`Усі копії`}>
+            <div>
+                <FilterBar
+                    quick={
+                        <Select
+                            compact
+                            aria-label={t`Чиї копії показати`}
+                            value={target ?? ""}
+                            onChange={(value) => setFilter("target", value)}
+                            options={[
+                                { value: "", label: t`Платформа й організації` },
+                                { value: platformTarget, label: t`Платформа` },
+                                ...targets.flatMap((item) =>
+                                    item.organizationId === null ? [] : [{ value: item.organizationId, label: item.name ?? item.code }],
+                                ),
+                            ]}
+                        />
+                    }
+                    filtered={target !== undefined}
+                    found={runs.data?.totalCount}
+                    onReset={reset}
                 />
-            }
-        >
-            {runs.isPending && <SkeletonTable columns={5} />}
-            {runs.data && (
-                <DataGrid
-                    columns={columns}
-                    result={runs.data}
-                    rowKey={(run) => run.id}
-                    caption={t`Усі копії`}
-                    emptyIcon={DatabaseBackup}
-                    emptyTitle={t`Копій ще немає`}
-                    emptyText={t`Тут з'являться копії за розкладом, на запит і створені командою оператора.`}
-                    emptyAction={target && <ResetFilters onReset={() => setFilter("target", undefined)} />}
-                />
-            )}
+                {runs.isPending && <SkeletonTable columns={5} />}
+                {runs.data && (
+                    <DataGrid
+                        columns={columns}
+                        result={runs.data}
+                        rowKey={(run) => run.id}
+                        caption={t`Усі копії`}
+                        emptyIcon={DatabaseBackup}
+                        emptyTitle={t`Копій ще немає`}
+                        emptyText={t`Тут з'являться копії за розкладом, на запит і створені командою оператора.`}
+                        emptyAction={target && <ResetFilters onReset={reset} />}
+                    />
+                )}
+            </div>
         </Card>
     );
 }

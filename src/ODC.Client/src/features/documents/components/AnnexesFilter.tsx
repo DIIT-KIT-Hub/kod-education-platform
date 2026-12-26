@@ -1,6 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { Paperclip } from "lucide-react";
-import { Button } from "@/shared/ui/Button";
+import { Checkbox } from "@/shared/ui/Checkbox";
 
 /**
  * Props of {@link AnnexesFilter}.
@@ -15,13 +14,13 @@ export interface AnnexesFilterProps {
 /**
  * The switch of the register that shows the annexes of documents as rows of their own.
  * @param props The props.
- * @returns The button.
+ * @returns The check box.
  */
 export function AnnexesFilter({ on, onChange }: AnnexesFilterProps) {
     const { t } = useLingui();
     return (
-        <Button variant="secondary" size="sm" icon={Paperclip} pressed={on} onClick={() => onChange(!on)}>
+        <Checkbox checked={on} onChange={(event) => onChange(event.target.checked)}>
             {t`Показувати додатки окремо`}
-        </Button>
+        </Checkbox>
     );
 }

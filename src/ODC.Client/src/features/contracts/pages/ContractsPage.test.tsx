@@ -81,7 +81,7 @@ describe("ContractsPage", () => {
         const user = makeUser({ id: "user-7", fullName: "Мельник Тарас" });
         const { calls } = renderRegister([makeItem({ state: "Expiring" })], "/contracts?state=Expiring&responsible=user-7", user);
 
-        expect(await screen.findByRole("button", { name: "Прибрати фільтр «Відповідальна особа: Мельник Тарас»" })).toBeInTheDocument();
+        expect(await screen.findByRole("button", { name: "Прибрати фільтр: Відповідальна особа: Мельник Тарас" })).toBeInTheDocument();
         expect(calls[0]?.query.get("State")).toBe("Expiring");
         expect(calls[0]?.query.get("ResponsibleId")).toBe("user-7");
     });
@@ -90,21 +90,22 @@ describe("ContractsPage", () => {
         const { calls, user } = renderRegister([makeItem()]);
         await screen.findByRole("link", { name: /Постачання паперу/ });
 
-        await chooseOption(user, "Коли закінчується", "Закінчуються протягом 30 дн.");
+        await chooseOption(user, "Коли закінчується", "Закінчуються за 30 дн.");
         await waitFor(() => expect(calls.at(-1)?.query.get("EndsWithin")).toBe("30"));
 
-        await user.click(screen.getByRole("button", { name: /Більше фільтрів/ }));
+        await user.click(screen.getByRole("button", { name: "Фільтри" }));
         await user.type(screen.getByRole("textbox", { name: "Сума від" }), "1 000,50{Enter}");
         await waitFor(() => expect(calls.at(-1)?.query.get("AmountFrom")).toBe("1000.5"));
         expect(screen.getByRole("textbox", { name: "Сума від" })).toHaveFocus();
         await chooseOption(user, "Валюта", "EUR");
         await waitFor(() => expect(calls.at(-1)?.query.get("Currency")).toBe("EUR"));
 
-        await user.click(screen.getByRole("button", { name: "Прибрати фільтр «Валюта: EUR»" }));
+        await user.click(screen.getByRole("button", { name: "Прибрати фільтр: Валюта: EUR" }));
         // The list without the currency was read a moment ago and comes from the cache: the filters in sight tell it.
-        await waitFor(() => expect(screen.queryByRole("button", { name: "Прибрати фільтр «Валюта: EUR»" })).not.toBeInTheDocument());
-        expect(screen.getByRole("button", { name: /^Прибрати фільтр «Сума від/ })).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Більше фільтрів (1)" })).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByRole("button", { name: "Прибрати фільтр: Валюта: EUR" })).not.toBeInTheDocument());
+        expect(screen.getByRole("button", { name: /^Прибрати фільтр: Сума від: / })).toBeInTheDocument();
+        // The term stands in the row and shows its value itself: the button counts only what is behind it.
+        expect(screen.getByRole("button", { name: "Фільтри (1)" })).toBeInTheDocument();
         expect(calls.every((call) => call.query.get("EndsWithin") === "30" || !call.query.has("AmountFrom"))).toBe(true);
     });
 
@@ -114,17 +115,17 @@ describe("ContractsPage", () => {
         expect(within(link.closest("tr") as HTMLElement).getByText("Є розбіжності")).toBeInTheDocument();
         expect(screen.getAllByText("Є розбіжності")).toHaveLength(1);
 
-        await user.click(screen.getByRole("button", { name: /Більше фільтрів/ }));
+        await user.click(screen.getByRole("button", { name: "Фільтри" }));
         await chooseOption(user, "Розбіжності", "Не врегульовано");
         await waitFor(() => expect(calls.at(-1)?.query.get("Disagreements")).toBe("Raised"));
-        expect(screen.getByRole("button", { name: "Прибрати фільтр «Розбіжності не врегульовано»" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Прибрати фільтр: Розбіжності не врегульовано" })).toBeInTheDocument();
     });
 
     it("finds a counterparty only for whoever reads their directory", async () => {
         const reader = makeUser({ permissions: [Permissions.documentsView] });
         const { user } = renderRegister([makeItem()], "/contracts", reader);
 
-        await user.click(await screen.findByRole("button", { name: "Більше фільтрів" }));
+        await user.click(await screen.findByRole("button", { name: "Фільтри" }));
 
         expect(screen.getByRole("textbox", { name: "Сума від" })).toBeInTheDocument();
         expect(screen.queryByText("Контрагент")).not.toBeInTheDocument();

@@ -42,8 +42,8 @@ export function Content() {
 
             <h2>Find an annex</h2>
             <p>
-                In the register, the number of annexes is shown by the title of the document. To see them as separate rows, press{" "}
-                <Ui>Show annexes separately</Ui>. The card of an annex has a link to the main document.
+                In the register, the number of annexes is shown by the title of the document. To see them as separate rows, click{" "}
+                <Ui>Filters</Ui> and tick <Ui>Show annexes separately</Ui>. The card of an annex has a link to the main document.
             </p>
             <p>
                 The signature sheet and the verification protocol list the annexes too. See <Ref to="documents-sheet" />.

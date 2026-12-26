@@ -61,17 +61,17 @@ export function Content() {
                 <li>by the current month — only on the “Signed by me” tab.</li>
             </ul>
             <p>
-                Click <Ui>More filters</Ui> to choose the dates, the author, the unit and a person on the route. Learn more:{" "}
+                Click <Ui>Filters</Ui> to choose the dates, the author, the unit and a person on the route. Learn more:{" "}
                 <Ref to="documents-filters" />.
             </p>
             <p>
-                To see the whole list again, click <Ui>Clear filters</Ui>. This button clears the search too.
+                To see the whole list again, click <Ui>Clear all</Ui>. This button clears the search too.
             </p>
 
             <h2>Search the text of documents</h2>
             <p>
-                Type some words and turn on <Ui>Search document text</Ui>. The cabinet finds the documents whose files contain all these
-                words and shows an excerpt with them under the title. Documents where the words occur more often come first.
+                Type some words and turn on <Ui>Search in text</Ui>. The cabinet finds the documents whose files contain all these words and
+                shows an excerpt with them under the title. Documents where the words occur more often come first.
             </p>
             <ul>
                 <li>You can type the beginning of a word: “contract” also finds “contracts”. Other forms of a word aren't matched.</li>

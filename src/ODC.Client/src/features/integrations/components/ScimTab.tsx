@@ -62,7 +62,7 @@ export function ScimTab() {
 
     return (
         <div className={layout.stack}>
-            <div className={layout.rowBetween}>
+            <div className={styles.intro}>
                 <p className={layout.muted}>
                     {full
                         ? t`Чинних з'єднань уже ${most} — це найбільша кількість. Щоб створити нове, відкличте зайве.`

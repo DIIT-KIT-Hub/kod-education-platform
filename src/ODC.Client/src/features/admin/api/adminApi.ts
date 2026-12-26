@@ -6,17 +6,7 @@ import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
 import { downloadAnswer, downloadFile } from "@/shared/lib/download";
 import type { RoleFormDto, SpreadsheetFormat, UnitFormDto, UnitTypeFormDto, UserFormDto, UserStatusFilter } from "@/shared/api/schema";
-
-/**
- * Sorting and paging of a list (from the address).
- */
-export interface ListParams {
-    readonly search?: string | undefined;
-    readonly page: number;
-    readonly pageSize: number;
-    readonly sortBy?: string | undefined;
-    readonly descending: boolean;
-}
+import type { ListParams } from "@/shared/lib/listParams";
 
 /**
  * The filters of the unit list.
