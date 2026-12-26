@@ -96,10 +96,8 @@
 }
 
 /* Where the rows are cards (DataGrid), the values stand on the right. */
-@container data-grid (max-width: 47.99rem) {
-    .check {
-        justify-items: end;
-    }
+:global([data-cards]) .check {
+    justify-items: end;
 }
 
 @media (max-width: 767.98px) {

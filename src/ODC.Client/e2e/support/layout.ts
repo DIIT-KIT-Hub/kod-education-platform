@@ -895,10 +895,27 @@ export async function forgetMarks(page: Page, depth?: number): Promise<void> {
 }
 
 /**
- * Waits until the page stopped loading and laid itself out: no busy region in sight, the fonts in, two frames drawn.
+ * Waits until the page stopped loading and laid itself out: the window's width in its styles, no busy region in sight,
+ * the fonts in, two frames drawn.
  * @param page The page.
  */
 export async function settle(page: Page): Promise<void> {
+    // A window that has just changed its width: on a busy machine the styles follow a moment later, and a page measured
+    // in between has the sizes of the width before (a 2560 px layout in a window of 320).
+    await page
+        .waitForFunction(
+            () => {
+                const probe = document.createElement("div");
+                probe.style.cssText = "position:fixed;top:0;left:0;width:100vw;height:0;visibility:hidden;pointer-events:none";
+                document.documentElement.append(probe);
+                const styled = probe.getBoundingClientRect().width;
+                probe.remove();
+                return Math.abs(styled - window.innerWidth) < 1 && window.matchMedia(`(width: ${window.innerWidth}px)`).matches;
+            },
+            undefined,
+            { timeout: 5000 },
+        )
+        .catch(() => undefined);
     await page
         .waitForFunction(
             () => ![...document.querySelectorAll("[aria-busy='true']")].some((busy) => busy.checkVisibility({ checkVisibilityCSS: true })),

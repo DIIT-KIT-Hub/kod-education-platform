@@ -30,8 +30,11 @@ const width = 1024;
 const height = 820;
 /** Image pixels per CSS pixel. */
 const density = 2;
-/** The window of the lists (`wide`): their tables turn into cards in a narrower one. */
-const wideWidth = 1360;
+/**
+ * The window of the lists (`wide`): their tables turn into cards in a narrower one. The widest table, the register of
+ * documents with a row that waits for the person, asks for some 63rem beside the menu and has a little to spare here.
+ */
+const wideWidth = 1500;
 /** The page beside the menu, what most screenshots show: without the row that names the organization. */
 const pageArea = "#main";
 const organizationRow = "#main > div > section:first-child";
@@ -241,7 +244,7 @@ class Page {
             clip: { x, y, width: size[0], height: size[1], scale: 1 },
         });
         mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, Buffer.from(data, "base64"));
+        writeHeld(file, Buffer.from(data, "base64"));
         return size;
     }
 
@@ -385,6 +388,9 @@ async function prepare(page, me) {
     if (!documentId) {
         const units = await page.api("GET", "/api/v1/documents/author-units");
         const colleague = (await page.api("GET", "/api/v1/documents/signers?term=" + encodeURIComponent("Бон")))[0];
+        // A document names its type by identifier: the built-in order.
+        const types = await page.api("GET", "/api/v1/document-types");
+        const order = types.find((type) => type.code === "Order") ?? types[0];
         const pdf =
             "%PDF-1.4\\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\\ntrailer<</Root 1 0 R>>\\n%%EOF";
         const created = await page.api(
@@ -393,7 +399,7 @@ async function prepare(page, me) {
             `form:(() => { const f = new FormData();
                 f.append("Title", ${literal(picturedDocument)});
                 f.append("Description", "Прошу погодити графік відпусток працівників на наступний рік.");
-                f.append("Kind", "Order");
+                f.append("TypeId", ${literal(order.id)});
                 f.append("OrganizationUnitId", ${literal(units[0].id)});
                 f.append("Stages[0].Participants[0].UserId", ${literal(me.id)});
                 f.append("Stages[0].Participants[0].Role", "Sign");
@@ -645,7 +651,28 @@ function saveSizes() {
     const lines = Object.keys(all)
         .sort()
         .map((key) => `  ${JSON.stringify(key)}: [${all[key].join(", ")}]`);
-    writeFileSync(sizesFile, `{\n${lines.join(",\n")}\n}\n`);
+    writeHeld(sizesFile, `{\n${lines.join(",\n")}\n}\n`);
+}
+
+/**
+ * Writes a file another program may hold for a moment (a build that watches the sources, a scanner): tried again for a
+ * few seconds instead of losing a picture that is already taken, or the sizes of them all.
+ * @param {string} file The file.
+ * @param {string | Buffer} content What to write.
+ */
+function writeHeld(file, content) {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            writeFileSync(file, content);
+            return;
+        } catch (error) {
+            if (attempt === 10 || !["UNKNOWN", "EBUSY", "EPERM", "EACCES"].includes(error?.code)) {
+                throw error;
+            }
+
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+        }
+    }
 }
 
 /**
@@ -697,15 +724,16 @@ async function main() {
             ],
         });
 
-        // A visitor first, then the signed-in pages, in both languages (a visitor's language is a cookie).
+        // A visitor first, then the signed-in pages, in both languages (a visitor's language is a cookie, set by the POST;
+        // the PUT is a signed-in person's, who keeps the language in the profile).
         await page.open("/account/login", "КОД");
         await page.evaluate(`localStorage.setItem("odc-theme", "light")`);
         for (const language of ["uk", "en"]) {
-            await page.api("PUT", "/api/v1/auth/language", { language });
+            await page.api("POST", "/api/v1/auth/language", { language });
             failed.push(...(await takeAll(page, language, visitorShots)));
         }
 
-        await page.api("PUT", "/api/v1/auth/language", { language: "uk" });
+        await page.api("POST", "/api/v1/auth/language", { language: "uk" });
 
         await signIn(page);
         const me = (await page.api("GET", "/api/v1/auth/context")).user;

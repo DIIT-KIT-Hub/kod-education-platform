@@ -127,157 +127,166 @@
     display: none;
 }
 
-/* A laptop's room: denser cells, so the last columns do not go under the actions that stay in sight. */
-@container data-grid (min-width: 48rem) and (max-width: 66rem) {
-    .table > thead > tr > th {
-        padding-inline: 0.625rem;
-        letter-spacing: 0.02em;
-    }
-
-    .table > tbody > tr > td {
-        padding-inline: 0.625rem;
-    }
-
-    .table > * > tr > :is(th, td):first-child {
-        padding-inline-start: var(--ds-space-4);
-    }
-
-    .table > * > tr > :is(th, td):last-child {
-        padding-inline-end: var(--ds-space-4);
-    }
-
-    .table > tbody > tr > td[data-primary] {
-        min-width: 12rem;
-    }
+/*
+ * While `TableFit` tries the layouts, a change of style is there at once: under "less motion" it would take a moment,
+ * and the table would be measured with the cells of the layout before.
+ */
+.room[data-measuring],
+.room[data-measuring] *,
+.room[data-measuring] *::before,
+.room[data-measuring] *::after {
+    transition: none !important;
 }
 
-/* A window of 1280 px beside the open sidebar. */
-@container data-grid (min-width: 48rem) and (max-width: 60rem) {
-    .table > * > tr > :is(th, td):not(:first-child, :last-child) {
-        padding-inline: 0.45rem;
-    }
+/* Denser cells where the table does not fit its room with the usual ones (`TableFit` tries them before the cards). */
+:where(.room[data-dense] > .grid) > .table > thead > tr > th {
+    padding-inline: 0.5rem;
+    letter-spacing: 0.02em;
 }
 
-/* Too narrow for a table: every row becomes a card. */
-@container data-grid (max-width: 47.99rem) {
-    .sort {
-        display: block;
-        margin-bottom: var(--ds-space-3);
-    }
-
-    .grid {
-        background: transparent;
-        border: 0;
-        overflow: visible;
-    }
-
-    .table > thead {
-        display: none;
-    }
-
-    .table,
-    .table > tbody,
-    .table > tbody > tr,
-    .table > tbody > tr > td {
-        display: block;
-        width: 100%;
-    }
-
-    .table > tbody {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--ds-space-3);
-    }
-
-    .table > tbody > tr {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        padding: var(--ds-space-4);
-        border-radius: var(--ds-radius-md);
-        background: var(--ds-color-surface);
-        border: 1px solid var(--ds-color-border);
-        animation: var(--ds-anim-fade-up);
-    }
-
-    .table > tbody > tr > td {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--ds-space-4);
-        padding: var(--ds-space-2) 0;
-        border: 0;
-        text-align: right;
-        /* A value that is a phrase wraps beside its label: kept on one line it ran over the label and out of the card. */
-        white-space: normal;
-        overflow-wrap: anywhere;
-    }
-
-    .table > tbody > tr > td::before {
-        content: attr(data-label);
-        flex: none;
-        max-width: 45%;
-        overflow-wrap: break-word;
-        color: var(--ds-color-text-muted);
-        font-weight: 600;
-        text-align: left;
-    }
-
-    /* The whole card opens the item its title names; a button or a link of another cell stays above. */
-    .primary::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: var(--ds-radius-md);
-    }
-
-    .table > tbody > tr > td :is(a, button):not(.primary) {
-        position: relative;
-        z-index: 1;
-    }
-
-    /* What the card is about stands first, whatever the order of the columns. */
-    .table > tbody > tr > td[data-primary] {
-        display: block;
-        order: -1;
-        width: 100%;
-        min-width: 0;
-        text-align: left;
-        font-size: var(--ds-fs-md);
-        padding-bottom: var(--ds-space-3);
-    }
-
-    .table > tbody > tr > td[data-primary]::before,
-    .table > tbody > tr > td.actions::before {
-        content: none;
-    }
-
-    /* The label of a button without a border ends where the values do. */
-    .table > tbody > tr > td.actions > :global([data-ghost]):last-child {
-        margin-inline-end: calc(-1 * var(--ds-space-4));
-    }
-
-    .table > tbody > tr > td:not([data-primary]) > :is(span, div) {
-        justify-content: flex-end;
-    }
-
-    /* At the bottom of the card, whose height follows its neighbour's. */
-    .table > tbody > tr > td.actions {
-        position: static;
-        justify-content: flex-end;
-        width: auto;
-        margin-top: auto;
-        padding-top: var(--ds-space-2);
-    }
-
-    /* A row without an action leaves no gap. */
-    .table > tbody > tr > td.actions:empty {
-        display: none;
-    }
+:where(.room[data-dense] > .grid) > .table > tbody > tr > td {
+    padding-inline: 0.5rem;
 }
 
-@container data-grid (min-width: 40rem) and (max-width: 47.99rem) {
-    .table > tbody {
+:where(.room[data-dense] > .grid) > .table > * > tr > :is(th, td):first-child {
+    padding-inline-start: var(--ds-space-4);
+}
+
+:where(.room[data-dense] > .grid) > .table > * > tr > :is(th, td):last-child {
+    padding-inline-end: var(--ds-space-4);
+}
+
+:where(.room[data-dense] > .grid) > .table > tbody > tr > td[data-primary] {
+    min-width: 12rem;
+}
+
+/*
+ * Every row becomes a card where the room is too narrow for a table, or for this table: `TableFit` measures both and
+ * marks the room. The selectors keep the weight they had inside a container query (`:where`) and reach only the room's
+ * own table, so a list in a dialog opened from a card keeps its own look.
+ */
+:where(.room[data-cards]) > .sort {
+    display: block;
+    margin-bottom: var(--ds-space-3);
+}
+
+:where(.room[data-cards]) > .grid {
+    background: transparent;
+    border: 0;
+    overflow: visible;
+}
+
+:where(.room[data-cards] > .grid) > .table > thead {
+    display: none;
+}
+
+:where(.room[data-cards] > .grid) > .table,
+:where(.room[data-cards] > .grid) > .table > tbody,
+:where(.room[data-cards] > .grid) > .table > tbody > tr,
+:where(.room[data-cards] > .grid) > .table > tbody > tr > td {
+    display: block;
+    width: 100%;
+}
+
+:where(.room[data-cards] > .grid) > .table > tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-3);
+}
+
+:where(.room[data-cards] > .grid) > .table > tbody > tr {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
+    border: 1px solid var(--ds-color-border);
+    animation: var(--ds-anim-fade-up);
+}
+
+:where(.room[data-cards] > .grid) > .table > tbody > tr > td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ds-space-4);
+    padding: var(--ds-space-2) 0;
+    border: 0;
+    text-align: right;
+    /* A value that is a phrase wraps beside its label: kept on one line it ran over the label and out of the card. */
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+:where(.room[data-cards] > .grid) > .table > tbody > tr > td::before {
+    content: attr(data-label);
+    flex: none;
+    max-width: 45%;
+    overflow-wrap: break-word;
+    color: var(--ds-color-text-muted);
+    font-weight: 600;
+    text-align: left;
+}
+
+/* The whole card opens the item its title names; a button or a link of another cell stays above. */
+:where(.room[data-cards] > .grid > .table > tbody > tr > td) .primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--ds-radius-md);
+}
+
+/* Not the title of a table that stands in a dialog opened from a card: its row is no card to cover. */
+:where(.room:not([data-cards]) > .grid > .table > tbody > tr > td) .primary::after {
+    content: none;
+}
+
+:where(.room[data-cards] > .grid) > .table > tbody > tr > td :is(a, button):not(.primary) {
+    position: relative;
+    z-index: 1;
+}
+
+/* What the card is about stands first, whatever the order of the columns. */
+:where(.room[data-cards] > .grid) > .table > tbody > tr > td[data-primary] {
+    display: block;
+    order: -1;
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+    font-size: var(--ds-fs-md);
+    padding-bottom: var(--ds-space-3);
+}
+
+:where(.room[data-cards] > .grid) > .table > tbody > tr > td[data-primary]::before,
+:where(.room[data-cards] > .grid) > .table > tbody > tr > td.actions::before {
+    content: none;
+}
+
+/* The label of a button without a border ends where the values do. */
+:where(.room[data-cards] > .grid) > .table > tbody > tr > td.actions > :global([data-ghost]):last-child {
+    margin-inline-end: calc(-1 * var(--ds-space-4));
+}
+
+:where(.room[data-cards] > .grid) > .table > tbody > tr > td:not([data-primary]) > :is(span, div) {
+    justify-content: flex-end;
+}
+
+/* At the bottom of the card, whose height follows its neighbour's. */
+:where(.room[data-cards] > .grid) > .table > tbody > tr > td.actions {
+    position: static;
+    justify-content: flex-end;
+    width: auto;
+    margin-top: auto;
+    padding-top: var(--ds-space-2);
+}
+
+/* A row without an action leaves no gap. */
+:where(.room[data-cards] > .grid) > .table > tbody > tr > td.actions:empty {
+    display: none;
+}
+
+@container data-grid (min-width: 40rem) {
+    :where(.room[data-cards] > .grid) > .table > tbody {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }

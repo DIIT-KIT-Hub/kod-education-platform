@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowUp, ArrowUpDown, type LucideIcon } from "lucide-react";
-import { useEffect, useEffectEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import layout from "@/shared/styles/layout.module.css";
 import styles from "./DataGrid.module.css";
@@ -8,6 +8,7 @@ import { EmptyState } from "./EmptyState";
 import { Icon } from "./Icon";
 import { Pagination } from "./Pagination";
 import { Select } from "./Select";
+import { useTableFit } from "@/shared/lib/tableFit";
 import { useViewParams } from "@/shared/lib/viewParams";
 
 /**
@@ -73,7 +74,8 @@ export interface DataGridProps<T> {
 }
 
 /**
- * A table of server-side paged rows; on phones every row becomes a card. Sorting and paging live in the view state of
+ * A table of server-side paged rows; where the table does not fit its room (a phone, or many columns beside the open
+ * menu) every row becomes a card. Sorting and paging live in the view state of
  * the page (`sortBy`, `descending`, `page`, `pageSize`; `useViewParams`), so reloads and the back button keep the view.
  * @param props The props.
  * @returns The grid.
@@ -92,6 +94,9 @@ export function DataGrid<T>({
 }: DataGridProps<T>) {
     const { t } = useLingui();
     const [params, setParams, link] = useViewParams();
+    const room = useRef<HTMLDivElement>(null);
+    const frame = useRef<HTMLDivElement>(null);
+    useTableFit(room, frame);
     const sortBy = params.get("sortBy");
     const descending = params.get("descending") === "true";
 
@@ -152,7 +157,7 @@ export function DataGrid<T>({
     }
 
     return (
-        <div className={styles.room}>
+        <div ref={room} className={styles.room}>
             {sortable.length > 0 && result.totalCount > 1 && (
                 <div className={styles.sort}>
                     <Select
@@ -168,7 +173,7 @@ export function DataGrid<T>({
                     />
                 </div>
             )}
-            <div className={styles.grid}>
+            <div ref={frame} className={styles.grid}>
                 <table className={styles.table}>
                     <caption className={layout.visuallyHidden}>{caption}</caption>
                     <thead>

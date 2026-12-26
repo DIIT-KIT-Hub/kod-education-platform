@@ -94,9 +94,9 @@ export function ChatList({ onNew, open }: ChatListProps) {
                                                 </time>
                                             </span>
                                             <span className={styles.chatBottom}>
-                                                <span className={styles.chatPreview}>
-                                                    {`${nameOf(chat.organizationCode)} · ${previewText(chat.lastMessage, chat.kind, me)}`}
-                                                </span>
+                                                <Preview
+                                                    text={`${nameOf(chat.organizationCode)} · ${previewText(chat.lastMessage, chat.kind, me)}`}
+                                                />
                                                 {chat.unreadCount > 0 && (
                                                     <span className={styles.unread} aria-label={t`Непрочитаних: ${chat.unreadCount}`}>
                                                         {chat.unreadCount > 99 ? "99+" : chat.unreadCount}
@@ -123,7 +123,7 @@ export function ChatList({ onNew, open }: ChatListProps) {
                                                 </time>
                                             </span>
                                             <span className={styles.chatBottom}>
-                                                <span className={styles.chatPreview}>{previewText(chat.lastMessage, chat.kind, me)}</span>
+                                                <Preview text={previewText(chat.lastMessage, chat.kind, me)} />
                                                 {chat.unreadCount > 0 && (
                                                     <span className={styles.unread} aria-label={t`Непрочитаних: ${chat.unreadCount}`}>
                                                         {chat.unreadCount > 99 ? "99+" : chat.unreadCount}
@@ -139,5 +139,23 @@ export function ChatList({ onNew, open }: ChatListProps) {
                 </nav>
             )}
         </aside>
+    );
+}
+
+/** What a chat's last message is shown by. */
+interface PreviewProps {
+    /** The text, which the list cuts to one line. */
+    text: string;
+}
+
+/**
+ * The last message of a chat in one line. The line is cut where the list is narrow, so the whole text is its tooltip,
+ * as the chat's name beside it has.
+ */
+function Preview({ text }: PreviewProps) {
+    return (
+        <span className={styles.chatPreview} title={text}>
+            {text}
+        </span>
     );
 }

@@ -39,8 +39,6 @@
 }
 
 /* Where the rows are cards (DataGrid), the values stand on the right; the signer is the title of the card. */
-@container data-grid (max-width: 47.99rem) {
-    td:not([data-primary]) > .cell {
-        justify-items: end;
-    }
+:global([data-cards]) td:not([data-primary]) > .cell {
+    justify-items: end;
 }
