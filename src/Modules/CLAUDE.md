@@ -51,6 +51,17 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   the dependencies; handlers and EF configurations are found in its assembly (`ModuleCatalog`), endpoints are listed by hand.
 - Reads and writes its entities with `db.Set<T>()` (the contexts keep only the platform's sets; an extension property
   cannot appear in a query's expression tree). Another module's entities cannot be named.
+- **Background work declares its place** in `AddServices`: `AddBackgroundWork<T>(WorkPlace.Worker)`, or `Web` / `Every`
+  when it keeps something of this very process (root `CLAUDE.md`, "Processes and services"; `BackgroundWorkTests`). A
+  health check of such work is registered only where it runs (`services.FindProcessRole().RunsBackgroundWork`:
+  `CaseFileServices`, `PreservationServices`), one of what the requests use only where they are answered
+  (`DocumentsModule`).
+- **A reaction may run in another process than the request that raised its event**, and later. It takes what it needs
+  from the event and the database: no singleton the request filled, no file under a temporary folder, no `HttpContext`.
+  A cache or a queue of a module that another process must notice publishes a signal after the commit (`ISignals`:
+  `WebhookSchedule`, `DocumentIndexQueue`, `DestructionSignal`), and its service still looks by itself in its own round.
+- **Strangers' bytes are not parsed by a new native library here**: such work goes to the processing service
+  (`services/processing`), like `RemoteDocumentConverter` beside `LibreOfficeConverter` (`IDocumentConverter`).
 - **A constant stands beside the only code that uses it** and goes up only when several at that level do: a limit of one use
   case in its slice (`ListChatsHandler.MaxChats`), of a feature in its `Domain` or `Services`
   (`Attachments/Services/AttachmentRules`, `DocumentFileRules`, `DeadlineRules`, `NumberTemplates`, `Oids`), the length of a column on its entity

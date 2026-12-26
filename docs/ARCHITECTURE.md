@@ -5,8 +5,8 @@ CQRS (розділ 6), запити мають детальний журнал, 
 
 ## 1. Одним абзацом
 
-Кабінет — **один процес**. Сервер поділено на **7 модулів** (бізнес-можливостей), **платформу** й **хост**, і кожен
-модуль — окрема збірка. Межі тримає компілятор:
+Кабінет — **одна програма**, що працює одним процесом або двома ролями: вебом і воркером. Сервер поділено на **7
+модулів** (бізнес-можливостей), **платформу** й **хост**, і кожен модуль — окрема збірка. Межі тримає компілятор:
 - модуль посилається лише на платформу й `Contracts` модулів, тож чужих типів, сутностей і наборів просто не бачить;
 - платформа не посилається на жоден модуль: модулі приносять свої сутності, служби, засів і кінцеві точки через
   `IModule`;
@@ -15,16 +15,22 @@ CQRS (розділ 6), запити мають детальний журнал, 
 
 База даних на організацію, REST API, SignalR і клієнт від цього не змінилися.
 
+Довкола моноліту можуть стояти служби, жодна з яких не потрібна для роботи одним процесом: брокер RabbitMQ, окрема служба
+обробки чужих файлів, Valkey для живих повідомлень, ClamAV, OpenSearch для журналів
+([ADR 0009](adr/0009-services-around-the-monolith.md); усе разом у Docker — [STACK.md](STACK.md)).
+
 ## 2. Проєкти
 
 | Проєкт | Що в ньому | На що посилається |
 | --- | --- | --- |
 | `src/ODC.SharedKernel` | `Entity`, `AuditableEntity`, `Result`/`Error`, `Guard`, доменні й інтеграційні події, маркери запитів (`IRequest`/`ICommand`/`IQuery`), атрибути й каталог дозволів (`Permissions`, `[RequirePermission]`, `[NoPermission]`), переклади `Texts`/`Languages`, моделі, сторінки, адреси зображень `MediaUrls` | ні на що свого (BCL і фреймворк ASP.NET Core — лише заради `AuthorizeAttribute`) |
 | `src/Modules/ODC.Modules.<Module>.Contracts` (7) | інтерфейси фактів, запити, записи, інтеграційні події модуля | лише ядро |
-| `src/ODC.Platform` | конвеєр (`Messaging`), правила API (`Endpoints`), безпека, контексти EF і тенантність, ідентичність і токени, файли, медіа, пошта, аудит, outbox, сутності платформи (`Shared/Domain`), спільні служби (`Shared`), `IModule`, `ModuleData`, `ModuleCatalog`, `IModuleSeed`, старт баз (`DatabaseInitializer`), переклади (`Shared/Localization/en`) | ядро |
-| `src/Modules/ODC.Modules.<Module>` (7) | реалізація модуля: слайси, сутності, конфігурації EF, реакції, засів, реєстрація (`<Module>Module`) | платформа й контракти модулів, якими він користується |
+| `src/ODC.Platform` | конвеєр (`Messaging`), правила API (`Endpoints`), безпека, контексти EF і тенантність, ідентичність і токени, файли, медіа, пошта, аудит, outbox, брокер (`Infrastructure/Broker`), сутності платформи (`Shared/Domain`), спільні служби (`Shared`), `IModule`, `ModuleData`, `ModuleCatalog`, `IModuleSeed`, старт баз (`DatabaseInitializer`), переклади (`Shared/Localization/en`) | ядро, `ODC.Processing.Core` |
+| `src/ODC.Processing.Core` | обробка чужих файлів: кодування зображень (libvips → AVIF), запуск LibreOffice, перевірка готових зображень, протокол і межі служби обробки, закріплений центр сертифікації | ні на що свого |
+| `src/Modules/ODC.Modules.<Module>` (7) | реалізація модуля: слайси, сутності, конфігурації EF, реакції, засів, реєстрація (`<Module>Module`) | платформа й контракти модулів, якими він користується; Documents — ще й `ODC.Processing.Core` |
 | `src/ODC.Web` | хост: `Program`, конвеєр ASP.NET Core і SPA (`Hosting`), SignalR (`Realtime`), склад модулів (`Composition/ApplicationModules` — у порядку залежностей), міграції обох баз, нативні модулі IIT, бібліотека підпису в `wwwroot` | платформа й усі модулі |
 | `src/ODC.Client` | React SPA, розрізана за функціями так само | — |
+| `services/processing/src/ODC.Processing` | окрема служба обробки файлів («Служба обробки файлів» нижче) | лише `ODC.Processing.Core` |
 
 Спільне для платформи й модулів (ASP.NET Core і глобальні `using` веб-SDK) — `src/ODC.Server.props`. **Простір імен —
 назва збірки й далі тек** (`ODC.Modules.Communication.Chats`, `ODC.Platform.Infrastructure.Tenancy`). **Внутрішнє будь-якої
@@ -32,8 +38,62 @@ CQRS (розділ 6), запити мають детальний журнал, 
 засів, кінцеві точки) і публічні типи платформи; те, що потрібно модулям
 чи хосту (`Catalog`, `PositionDirectory`, `MediaLibrary`, `OrganizationProvisioning`, проміжне ПЗ безпеки, обробники
 автентифікації, …), публічне. Політики обмеження частоти своїх кінцевих точок модуль додає сам (наприклад,
-`activation`, `eusign-proxy`, `user-imports`, `integration-changes`). Живі повідомлення модулі шлють через порт платформи `ILiveMessages`, який хост реалізує хабом SignalR; через `ILiveSignIns` платформа закриває з'єднання завершених входів; між кількома серверами живі повідомлення передає Redis, якщо його налаштовано (`Realtime/BackplaneExtensions`);
+`activation`, `eusign-proxy`, `user-imports`, `integration-changes`). Живі повідомлення модулі шлють через порт платформи `ILiveMessages`, який хост реалізує хабом SignalR; через `ILiveSignIns` платформа закриває з'єднання завершених входів; між кількома процесами живі повідомлення передає сервер із протоколом Redis (`Realtime/BackplaneExtensions`; у стеку — Valkey);
 хаб типів модулів не знає (сигнал «друкує» питає контракт `GetChatMemberIdsQuery`).
+
+### Монорепозиторій на два рішення
+
+- `OrganizationalDocumentsCabinet.slnx` — кабінет, `services/processing/ODC.Processing.slnx` — служба обробки файлів. Версії
+  пакетів, аналізатори й правила коду спільні, з кореня репозиторію.
+- Служба бере від кабінету лише бібліотеку `src/ODC.Processing.Core`, яка входить в обидва рішення. Ядра, платформи й модулів
+  у ній немає: процес, що розбирає чужі байти, не повинен мати навіть коду, який знає бази й ключі. Спільне ж —
+  кодування, запуск перетворювача, межі й протокол — написано один раз, тож кабінет без служби робить те саме у своєму
+  процесі, а обидва боки не розходяться в протоколі. Межу тримає
+  `ModuleArchitectureTests.A_separate_service_takes_nothing_of_the_cabinet_but_the_leaf_library`.
+
+### Ролі процесу
+
+`Hosting:Role` вирішує, що робить процес: `All` (типово) — усе, `Web` — відповідає на запити, `Worker` — виконує фонову роботу.
+Збірки, образ і міграції ті самі. Кожна фонова служба називає своє місце під час реєстрації —
+`AddBackgroundWork<T>(WorkPlace.…)`; `AddHostedService` заборонено (`src/BannedSymbols.txt`), а таблицю тримає
+`BackgroundWorkTests`.
+
+| Місце | Фонова робота |
+| --- | --- |
+| `Every` — кожен процес | `MemberRepairService`, `DeferredOrganizationsService` (їхній стан — у пам'яті саме цього процесу), `BrokerService` (лише з `Broker:Host`) |
+| `Web` — де запити | `JwtKeyMonitor`, `LiveSignInCheckService`, `UnscannedUploadsNotice`, `TrustListRefreshService`, `SigningLibraryCheckService`, `ConversionCheckService` |
+| `Worker` — платформа | `OutboxDispatcher`, `SmtpEmailSender`, `OrganizationCreationService`, `BackupService`, `AuditCheckpointService`, `MediaCleanupService`, `RefreshTokenCleanupService`, `SignInGuardCleanupService` |
+| `Worker` — Identity, Integrations | `ActivationCleanupService`; `WebhookDeliveryService`, `ApiKeyRetentionService` |
+| `Worker` — Notifications | `NotificationDeliveryService`, `NotificationDigestService`, `NotificationRetentionService`, `TelegramPollingService` |
+| `Worker` — Documents | `DeadlineReminderService`, `RouteUpkeepService`, `ExternalUpkeepService`, `DocumentIndexingService`, `DestructionService`, `CaseFileIntegrityService`, `CaseEvidenceService`, `AppealRetentionService`, `SignedFileRetentionService` |
+
+- **Воркер** не має ні API, ні входу, ні ключа підпису токенів: з адрес відповідає лише `/health`. Обидві ролі відкривають усі
+  бази й мають ключі Data Protection, бо обидві читають і пишуть зашифроване.
+- **Кількість процесів.** `Organizations:Servers` — скільки процесів відповідають на запити (на них діляться ліміти),
+  `Organizations:Processes` — скільки всього відкривають бази (бюджет з'єднань). Роль `Web` чи `Worker`, за якої
+  `Processes` дорівнює `Servers`, зупиняє запуск: решту роботи не робив би ніхто.
+- **Живі повідомлення.** Сповіщення народжується у воркері, а з'єднання браузера тримає веб, тож більш ніж один процес без
+  `Realtime:Redis:ConnectionString` не стартує (`RealtimeSettings`). Через Valkey ідуть лише живі повідомлення; там нічого не
+  зберігається. Поки він недоступний, спиняються тільки вони: дані лишаються правильними через REST.
+
+### Служба обробки файлів
+
+Зображення й .docx — чужі байти, які розбирає нативний код. З `Processing:Url` це робить `services/processing`: процес без бази,
+ключів кабінету й коду, що їх знає. Без `Processing:Url` усе відбувається в процесі кабінету, як раніше.
+
+- **До служби** кабінет сам перевіряє розмір, тип, підпис вмісту й місце, сканує файл антивірусом (якщо його налаштовано) і
+  ділить чергу між людьми (`FairImageProcessor`, `ConversionLane`).
+- **Служба** слухає лише порт 8443 (HTTP/2, TLS 1.2 або 1.3) і впускає лише клієнта з сертифікатом закріпленого центру й
+  дозволеним ім'ям (`ClientGate`, `Tls:AllowedClients`). Адрес три: зображення, .docx → PDF, `/health/live`.
+- **Відповіді кабінет не довіряє**: зображення перевіряє `RenditionCheck` (будова AVIF, розміри, обсяг; без libvips), PDF —
+  той самий суворий читач, що й свої (`ConvertedPdf`).
+- Служба, що не відповідає, — 503 `processing_unavailable` з `Retry-After: 30` для фото й перетворень; решта працює.
+
+### Журнали
+
+Процеси стеку пишуть події рядками JSON (CLEF) у власні томи, Fluent Bit читає їх, маскує й передає в OpenSearch. Кабінет не має
+до OpenSearch ні мережі, ні пароля й не помічає, що той не працює: буфер — сам файл. Подробиці —
+[OBSERVABILITY.md](OBSERVABILITY.md), «Журнали в OpenSearch».
 
 ## 3. Модулі
 
@@ -135,6 +195,19 @@ flowchart LR
   (під час обходу, щонайбільше раз на годину для бази), а рядки inbox живуть, доки живе їхнє повідомлення, і йдуть
   разом із ним (R4-W04: раніше вони зникали через 7 днів, і `outbox retry` мертвого повідомлення в ці тижні вдруге
   запускав обробників, що вже впоралися); `outbox discard` вилучає й рядки inbox повідомлення.
+- **Доставка через брокер** (`Outbox:Delivery=Broker`, потребує `Broker:Host`; типово `Inline`, як вище). Книга подій та сама —
+  `outbox_messages` у PostgreSQL, — а RabbitMQ лише каже воркерові, де дивитися. Після збереження запит кладе в пам'ять
+  **вказівник** (`OutboxPointer`: база, партія, до 200 ідентифікаторів; жодного вмісту) і йде далі (`BrokerOutbox`), а
+  `BrokerService` публікує його в `odc.outbox` з підтвердженням. Воркер бере його з кворумної черги `odc.outbox.deliver`,
+  читає рядки зі своїми правами під замком диспетчера цієї бази й віддає їх тому самому `OutboxDelivery` (`PointerDelivery`):
+  порядок партії, inbox, спроби й аудит не змінюються. Вказівнику не вірять: він лише називає рядки, а доставлені, мертві
+  й ті, що чекають паузи після невдачі, пропускаються. Те, що не є вказівником, іде в чергу `odc.dead`.
+  Вказівник, що не дійшов, — не невдала спроба: рядки лежать у базі, і їх доставить обхід `OutboxDispatcher` після хвилини
+  очікування. Веб у такому разі нічого не доставляє сам. Перевірено наживо 2026-12-26: із зупиненим RabbitMQ запити
+  працювали, а події доходили приблизно за 60 с.
+- **Сигнали** (`ISignals`, `SignalNames`, обмін `odc.signals`): підказки між процесами — розбудити роботу (пошта, outbox, вебхуки,
+  створення організації, резервна копія, індексація, знищення) або забути прочитане (реєстр, дозволи, завершені входи). Сигнал
+  можна загубити, повторити чи підробити: отримувач лише читає базу знову, а кожна робота має й власний періодичний обхід.
 - **Inbox** (`inbox_messages`: повідомлення + обробник) пам'ятає, які обробники вже отримали повідомлення, тож повтор
   (невдалий обробник, обхід після збою, `outbox retry`) не запускає вдруге того, хто вже впорався. Від двох одночасних
   доставок він не захищає (R4-T06): це робить сам обробник. Обробник отримує лише те,
@@ -226,7 +299,8 @@ flowchart LR
 Рішення — [ADR 0003](adr/0003-cqrs-layout-and-naming.md), [ADR 0004](adr/0004-audit-change-record.md) і
 [ADR 0005](adr/0005-folders-by-feature-and-kind.md); кінцеві точки у слайсах —
 [ADR 0007](adr/0007-endpoints-in-slices.md) (замінив контролери з [ADR 0006](adr/0006-controllers.md)); модуль інтеграцій —
-[ADR 0008](adr/0008-integrations-and-api-keys.md).
+[ADR 0008](adr/0008-integrations-and-api-keys.md); ролі процесу, брокер і служби довкола —
+[ADR 0009](adr/0009-services-around-the-monolith.md).
 
 ```
 ODC.Modules.<Module>/
@@ -294,11 +368,17 @@ ODC.Modules.<Module>.Contracts/
 | `ModuleArchitectureTests.Only_the_tests_see_the_internals_of_a_server_assembly` | `InternalsVisibleTo` лише для тестів |
 | `ModuleArchitectureTests.Every_module_project_is_a_registered_module_with_its_contracts` | кожен проєкт модуля зареєстровано, у кожного є контракти, простір імен і збірка відповідають назві |
 | `ModuleArchitectureTests.Every_type_lives_in_the_namespace_of_its_assembly` | простір імен типу починається з назви збірки |
+| `ModuleArchitectureTests.A_separate_service_takes_nothing_of_the_cabinet_but_the_leaf_library` | служба з `services/` посилається лише на `ODC.Processing.Core` |
 | `ModuleArchitectureTests` (решта) | обробники й кінцеві точки модулів `internal sealed`, кожен запит має дозвіл чи причину без нього, рівно один обробник і реєстрацію, а обробник беруть лише за інтерфейсом; команди з `[RequiresStepUp]` — рівно названі в тесті, а адміністративна команда без нього має причину; `Domain/` без EF, HTTP, конвеєра й інших модулів |
 | `LayerArchitectureTests` | усередині платформи: `Shared` знає з інфраструктури лише контексти, `Shared` і `Infrastructure` не знають `Endpoints` |
 | `TenancyArchitectureTests` | правила тенантності тримає компілятор (`Microsoft.CodeAnalysis.BannedApiAnalyzers`, `src/BannedSymbols.txt` і `src/BannedSymbols.Outside.txt`; виняток — `#pragma warning disable RS0030` з причиною): базу організації будує лише її адміністрування, організацію обирають лише конвеєр і scope сервера, до приватної теки веде лише сховище, модулі й хост не знають з'єднань і секретів; тест перевіряє, що кожен проєкт читає списки і що кожен запис називає наявний символ |
 | `DataPlacementTests` | кожна сутність має базу; лише аудит із ланцюжком, outbox з inbox і резерв місця в обох базах; те, що лише додається (`AppendOnly`) чи є чиєюсь роботою (`Work`), — у своїй базі |
 | `OutboxTests`, `OutboxDeliveryTests` | запис разом зі збереженням, доставка раз, повтор, мертве повідомлення, диспетчер у scope організації, допуск перед рештою партії (і на сторінці диспетчера), команди оператора для мертвих повідомлень |
+| `BackgroundWorkTests`, `ProcessRoleTests` | кожна фонова служба має одне місце, а веб і воркер разом роблять рівно те, що один процес |
+| `PointerDeliveryTests`, `BrokerMessageTests`, `SignalTests` | вказівник без даних, доставка воркером один раз, порядок партії, підроблений вказівник нічого не робить, без брокера доставляє обхід |
+| `RealBrokerTests` | те саме на справжньому RabbitMQ ([DEVELOPMENT.md](DEVELOPMENT.md)) |
+| `ProcessingConnectionTests`, `RenditionTests`, `ODC.Processing.Tests` | взаємний TLS з обох боків, відмова зміненому зображенню, межі служби |
+| `StackSamplesTests`, `LogStackSamplesTests`, `ContainerSamplesTests`, `ProcessingImageTests` | мережі, секрети, права й образи в `deploy/` |
 | `EmailTests`, `SmtpRefusalTests` | лист у збереженні зміни, `Discard`, оренда й повтор, класи відмов SMTP |
 | `AuditArchiveTests` | архів журналу оператором, тригер лише доповнюваного журналу, архів видаленої організації та перешифрування її архівів |
 | `IsolationMatrixTests`, `OrganizationLifecycleTests` | межі організацій (головна сітка безпеки, не змінювалася) |
@@ -327,10 +407,13 @@ ODC.Modules.<Module>.Contracts/
 ## 9. Чого не робимо
 
 Переглянемо, коли з'явиться конкретна потреба ([ADR 0001](adr/0001-modular-monolith.md)):
-- брокер повідомлень (RabbitMQ, Kafka): outbox у PostgreSQL дає ту саму гарантію ([ADR 0002](adr/0002-transactional-outbox.md));
+- мікрослужби за модулями й брокер як місце, де живуть події: вхід, підпис і документи змінюють дві бази в одному запиті, а
+  книга подій — outbox у PostgreSQL ([ADR 0002](adr/0002-transactional-outbox.md)); RabbitMQ несе лише вказівники на неї
+  ([ADR 0009](adr/0009-services-around-the-monolith.md));
 - окрема база на кожен модуль (бази вже окремі — на організацію);
-- винесення перевірки підписів чи обробки зображень в окремі процеси;
-- кілька копій застосунку без Redis для живих повідомлень (запуск про це попереджає; [DEPLOYMENT.md](DEPLOYMENT.md), «Кілька серверів: Redis»).
+- винесення перевірки підписів в окремий процес (обробку зображень і .docx уже можна винести: розділ 2);
+- перевірка антивірусом через чергу: з'явився б стан «збережено, але не перевірено»;
+- кілька процесів без Redis чи Valkey для живих повідомлень (запуск відмовляє; [DEPLOYMENT.md](DEPLOYMENT.md), «Кілька серверів: Redis»).
 
 ## 10. Ризики і як їх тримаємо
 
@@ -338,6 +421,8 @@ ODC.Modules.<Module>.Contracts/
 | --- | --- |
 | Модель EF змінюється непомітно | `has-pending-model-changes` у CI для обох контекстів |
 | Сповіщення приходять із затримкою | Повідомлення запиту доставляються одразу після нього; диспетчер бере лише залишки |
+| Брокер недоступний або загубив вказівник | Рядки в базі; обхід воркера доставляє їх після хвилини очікування, `/health/ready` degraded |
+| Воркер зупинився | Запити працюють, а листи, сповіщення й фонова робота чекають у базі, доки він повернеться (перевірено 2026-12-26: лист пішов за 58 с після повернення). Веб цього у своїй готовності не показує: стежте за воркером окремо |
 | Outbox росте | Прибирання опрацьованих (7 днів) і мертвих (30 днів); мертві повідомлення роблять `/health/ready` degraded |
 | Обробник, що постійно падає, блокує outbox | Обробник у власному scope, облік в окремому контексті: спроби рахуються, повідомлення стає мертвим, новіші йдуть далі |
 | Диспетчер навантажує сотні баз | План `OutboxSchedule` і хвилинний обхід одним індексованим читанням на базу |

@@ -11,6 +11,7 @@ tests; what every project shares is below, what each one tests is in its own `CL
 | `Modules/ODC.Modules.<Module>.UnitTests` | a module: its slices through the real pipeline, its domain rules and services |
 | `ODC.IntegrationTests` | the whole cabinet over HTTP; one project, since every test runs the one host with all its modules |
 | `ODC.Testing` | no tests: the support the others share |
+| `services/processing/tests/ODC.Processing.Tests` | the processing service, in its own solution (below): no filter or solution here holds it |
 
 ```bash
 # Every project but the integration tests (UnitTests.slnf), one after another: each run takes the memory of a server.
@@ -93,6 +94,31 @@ since nobody signs without it).
   signature samples fail instead of skipping when `ODC_SIGNING_SAMPLES` names their kind
   (`Required.SkipWithoutSigningSamples`: CI sets it after unpacking them).
 - Time: `FakeTimeProvider` (Microsoft.Extensions.TimeProvider.Testing) instead of hand-written clocks.
+
+## The broker, the samples of the deployment and the processing service
+
+- `RealBrokerTests` (`ODC.Platform.UnitTests/Infrastructure/Broker`) run two processes over a real RabbitMQ:
+  `ODC_TEST_BROKER` holds the AMQP address of a virtual host **of the tests alone**, since they declare and delete its
+  exchanges and queues; an address without one, or with the cabinet's `odc`, fails. Without the variable they are
+  skipped, and on the build server they fail (`Required.SkipWhen`). `PointerDeliveryTests`, `SignalTests` and
+  `BrokerMessageTests` beside them need no broker.
+- The files of `deploy/` are held by tests of `ODC.Web.UnitTests/Hosting`, which read them as text and start nothing. A
+  deliberate change of a sample changes its test in the same commit:
+  - `StackSamplesTests` (`deploy/stack`): images pinned by digest, the published ports, who shares a network with whom,
+    the web process reached only through the proxy, containers read-only, without capabilities and with limits, no
+    secret in a variable, which process holds which secret, the roles and the delivery, the broker accounts' rights, no
+    check turned off;
+  - `ContainerSamplesTests` (`deploy/container`, `deploy/nginx`): pinned versions, the database and the proxy of CI,
+    only the lines a trial changes, the proxy's own 429, no code or parameter in its log, nothing of the trial in
+    production;
+  - `LogStackSamplesTests`: Fluent Bit reads only the cabinet's files, no other container can write as the cabinet,
+    nothing is lost silently, the masks and the mapping, the rights of OpenSearch's accounts, no default password, the
+    retention;
+  - `ProcessingImageTests`: the service's image stands on the bases of the cabinet's, runs as 1654 and opens one port.
+- `WorkerHostTests` (there too) starts the host as a worker: the health alone, no signing key, each role's checks.
+- The processing service is tested in `services/processing/tests/ODC.Processing.Tests`
+  (`services/processing/CLAUDE.md`), its client in `ODC.Platform.UnitTests/Infrastructure/Processing`; both read
+  `tests/fixtures/processing`.
 
 ## Helpers
 

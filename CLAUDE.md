@@ -9,7 +9,8 @@ code.
 Every project has its own `CLAUDE.md` with its layout, rules and pitfalls — read the one of the project you touch:
 `src/ODC.Web` (the host and the guide to the server's code: vertical slices, mediator, domain events),
 `src/ODC.Platform`, `src/ODC.SharedKernel`, `src/Modules` (the modules and their contracts), `src/ODC.Client`,
-`tests/` (the guide all test projects share) and every project in it. The architecture and its decisions: `docs/ARCHITECTURE.md`,
+`tests/` (the guide all test projects share) and every project in it, `services/processing` (a process of its own with a
+solution of its own). The architecture and its decisions: `docs/ARCHITECTURE.md`,
 `docs/adr/`.
 
 Naming: the solution is `OrganizationalDocumentsCabinet.slnx` (the English expansion of the logo), projects are `ODC.*`
@@ -21,7 +22,9 @@ identifiers signs everyone out or makes stored keys unreadable — acceptable du
 
 ODC.Web is an ASP.NET Core Web API (REST under `/api/v1`, a SignalR hub, image and signing endpoints) that also serves
 the React single-page application (`src/ODC.Client`) at the root of the site. It is the host of a modular monolith: the
-platform and seven modules, each an assembly of its own, in one process. There are no server-rendered pages.
+platform and seven modules, each an assembly of its own, in one process. There are no server-rendered pages. A
+deployment may run that process twice, as a web process and a worker, with a broker, a backplane and the processing
+service around it: "Processes and services" below.
 
 ## Commands
 
@@ -38,6 +41,12 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
 # Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (several minutes)
 dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true
 dotnet test tests/ODC.IntegrationTests -c Lead --no-build
+
+# The processing service has a solution of its own, which neither build above holds; its tests need no database.
+dotnet build services/processing/ODC.Processing.slnx -c Lead
+dotnet test services/processing/tests/ODC.Processing.Tests -c Lead --no-build
+# RealBrokerTests (tests/ODC.Platform.UnitTests) need a real RabbitMQ: ODC_TEST_BROKER holds the AMQP address of a
+# virtual host of the tests alone, never the cabinet's; without it they are skipped (tests/CLAUDE.md).
 
 # Run (migrations and seeding run at startup). The user's own instance is usually on https://localhost:7180;
 # for your own verification use the launch config "odc-web-verify" (port 7181, -c Lead) in .claude/launch.json.
@@ -138,8 +147,12 @@ src/shared/signing/pdfRealSamples.test.ts`). The server job runs the unit and in
 Cobertura reports as artifacts; `.github/coverage/coverage-gate.mjs` fails a run below its minimum line coverage —
 raise the minimums in `ci.yml` when coverage grows; a report a failed run did not write fails it with exit 2; the
 coverage runs with `.github/coverage/coverage.settings.xml`, dynamic instrumentation only: the static one rewrites the
-assemblies the tests read, review R7-B02) and lists
-vulnerable NuGet packages — the integration tests, the coverage gate and the package list run after failed unit tests too,
+assemblies the tests read, review R7-B02), with a RabbitMQ service beside the database for `RealBrokerTests` (the very
+image of `deploy/stack/compose.yaml`, pinned by digest, which `workflows.test.mjs` holds equal; a user and a virtual
+host of the tests alone, named in `ODC_TEST_BROKER`), builds `services/processing/ODC.Processing.slnx` and runs its
+tests (without coverage; both lines are gates of `workflow-rules.mjs`), and lists
+vulnerable NuGet packages (of the cabinet's solution and of the processing service's) — the integration tests,
+the coverage gate and the package list run after failed unit tests too,
 on their builds' outcome, the second build after a first one that failed, and every check of the client job after one
 that failed (`!cancelled()`, review R7-X04) —; the deployment job reads `deploy/` with the pinned nginx (`nginx -t`)
 and `systemd-analyze security` (audit OPS-04, OPS-05); the client job runs
@@ -179,7 +192,8 @@ portable publish (the lock files name no runtime identifier) with a CycloneDX SB
 the publish job (environment `release`) attests, verifies and publishes; only that archive is deployed.
 `vulnerabilities.yml` compares the locked packages with the advisories every day (audit OPS-07). Process and policy: `CONTRIBUTING.md` (small pull requests
 into `develop` with CI), `SECURITY.md` (reporting, secrets), `docs/threat-model.md` (update it with a new asset, entry
-point or trust boundary), `.github/CODEOWNERS` (tenancy, identity, signing). The REST API table of `docs/API.md` is
+point or trust boundary), `.github/CODEOWNERS` (tenancy, identity, signing, `/deploy/`, `/services/processing/`). The
+REST API table of `docs/API.md` is
 generated (`ApiReferenceTests`, `ODC_UPDATE_DOCS=1`).
 
 Tooling on this machine: Windows, Git Bash + PowerShell, Node.js available (use it for scripts), `python` is only the
@@ -207,7 +221,10 @@ src/ODC.Platform        Messaging (our own mediator: IRequestHandler<,> injected
                         translations), Modules (IModule, ModuleCatalog, IModuleSeed), Infrastructure (EF Core +
                         PostgreSQL: MasterDbContext, OrganizationDbContext, DataPlacement, MemberSync, seeding; tenancy,
                         Identity + JWT, e-mail outbox, file/media storage (libvips → AVIF), sanitizer, audit, the
-                        transactional outbox). Knows no module.
+                        transactional outbox, the broker's and the processing service's clients). Knows no module.
+src/ODC.Processing.Core  The leaf library the cabinet and the processing service share: encoding (libvips), the launch
+                        of the converter, lanes, protocol, limits, the pinned authority. References nothing of the
+                        cabinet.
 src/Modules/ODC.Modules.<Module>   Organizations, People (structure, users, roles, audit log), Identity (sign-in,
                         activation, profile), Documents (documents, signatures, signing relay, trust list, home page,
                         packages, registration, resolutions, acquaintance, cases, contracts, counterparties, templates),
@@ -220,6 +237,9 @@ src/Modules/ODC.Modules.<Module>.Contracts   What other modules may use, by kind
 src/ODC.Web             The host: Program, Hosting (DI, pipeline), Logging, Spa, Realtime (SignalR hub),
                         Composition (ApplicationModules), the migrations of both databases.
 src/ODC.Client          React SPA at / (see "React client").
+services/processing     The processing service: images and .docx files in a process of its own (its own solution).
+deploy/container        The cabinet in one container for a trial (its image is the stack's too); deploy/stack: the
+                        Compose stack of web, worker, processing, PostgreSQL, RabbitMQ, Valkey, nginx, scanner and logs.
 tests/Modules/ODC.Modules.<Module>.UnitTests   A module's domain rules and slices through the real pipeline (PostgreSQL).
 tests/ODC.Platform.UnitTests, ODC.Web.UnitTests   The platform (pipeline, outbox, JWT, tenancy, files, e-mail); the host.
 tests/ODC.ArchitectureTests   The rules of the whole server: project references, module boundaries, endpoint security, API
@@ -270,6 +290,65 @@ tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a
   handler happens per message, so a failure there is one failed attempt of that message (a handler that needs an
   organization's database cannot be created in the master's round), and the master's round failing never keeps the
   organizations' messages back.
+
+### Processes and services
+
+One process that does everything is the default and stays supported; everything below is off without its settings (ADR
+0009; the operator's side: `docs/STACK.md`, `docs/DEPLOYMENT.md`). The modules stay in one code base and one image.
+
+- **Roles**: `Hosting:Role` is `All` (default), `Web` (answers requests) or `Worker` (the background work, and over HTTP
+  only `/health/live` and `/health/ready`); another value ends the start with exit 2. `IProcessRole` tells it at run
+  time, `services.FindProcessRole()` while services are registered. A worker has no API, no sign-in schemes and no
+  signing key. The operator's commands run in any role.
+- **Every background service names its place**: `AddBackgroundWork<T>(WorkPlace.…)`; `AddHostedService` is banned
+  (RS0030). The rule for a new one:
+  - `Worker`: the work belongs to the cabinet and the databases hold all it needs. The usual answer.
+  - `Web`: it keeps something the requests need in this process's memory, or watches what only they use
+    (`ConversionCheckService`, `JwtKeyMonitor`, `LiveSignInCheckService`, `SigningLibraryCheckService`,
+    `TrustListRefreshService`, `UnscannedUploadsNotice`).
+  - `Every`: it finishes what this very process remembers (`DeferredOrganizationsService`, `MemberRepairService`,
+    `BrokerService`, which is registered only with `Broker:Host`).
+
+  `BackgroundWorkTests` lists those outside the worker: a new line there is a decision. A worker may run twice for a
+  moment (a deployment), so its work still takes its advisory lock or claims its rows.
+- **`Organizations:Servers` counts the processes that answer requests, `Organizations:Processes` every process that
+  opens the databases**, the workers too (`OrganizationOptions.ProcessCount()`: without the setting, `Servers`). By
+  `Servers`: the shares of the rate limits, the need of a common signing key. By `Processes`: the `CONNECTION LIMIT` of
+  every application role, the connection budget, the warning of an unshared `BackupRoot`, the need of the backplane.
+  Where this guide says "every server" of pools, locks and connections, a worker is one. All processes get the same two
+  numbers: each start sets the roles' limits. Refused at the start: fewer processes than servers, a role other than
+  `All` with as many processes as servers, more than one process without `Realtime:Redis:ConnectionString`.
+- **The outbox and the broker** (`Infrastructure/Broker`, RabbitMQ; `Broker:*`, TLS and an account of its own per
+  process): `Outbox:Delivery` is `Inline` (default: the request delivers what it wrote) or `Broker` (needs
+  `Broker:Host`: `BrokerOutbox` hands the worker pointers and the request delivers nothing). **The rows of
+  `outbox_messages` stay the only truth**: a message of the broker names a database and rows, never the content of an
+  event, and one that is lost, repeated or forged changes nothing — `PointerDelivery` reads the rows under the lock of
+  `OutboxDispatcher` and delivers by the same rules, and while the broker is down the dispatcher's sweep delivers them
+  after a minute. Nothing fails because the broker is down: `BrokerOutgoing` drops what it cannot send and the readiness
+  is degraded.
+  - Exchange `odc.outbox` → the quorum queue `odc.outbox.deliver`, refused ones to `odc.dead`; exchange `odc.signals` →
+    a queue of its own per process, the only object the cabinet declares. The operator's definitions create the rest
+    (`deploy/stack/stack-setup.sh`); a process only checks that it is there. `odc_web` writes pointers and cannot read
+    them, `odc_worker` reads and cannot write them.
+  - **Signals** (`ISignals`, the names in `SignalNames`) wake the other processes: e-mail, webhooks, backups, a changed
+    registry or right, an ended sign-in. A signal is a hint: whoever gets one reads the database again, and every work
+    keeps its own round for the one that never came.
+  - What a handler of an integration event may assume: the change is committed, and nothing else. It may run in another
+    process, later, a second time and without the request, so what it needs is in the event or in the database.
+- **The processing service** (`services/processing`, its own guide there; `Processing:*`): with `Processing:Url` set
+  images are encoded and .docx files converted there, over HTTP/2 with mutual TLS on port 8443: `POST /v1/images`,
+  `POST /v1/conversions/docx-to-pdf`, `GET /health/live`. Its callers are `RemoteImageProcessor` (`IImageProcessor`) and
+  `RemoteDocumentConverter` (`IDocumentConverter`), through `ProcessingClient`. One that does not answer, or answers
+  what the cabinet does not accept, is 503 `processing_unavailable` and never a fall back to this process; the readiness
+  is degraded. **A new consumer of strangers' bytes goes there, not into the cabinet's process**: a parser with a bug
+  then meets no database, no key and no way out. Size, type, signature, quota and the malware scan stay in the cabinet
+  before anything is sent, and its answer is checked here (`RenditionCheck`, `ConvertedPdf`).
+- **The backplane** (Valkey or Redis, `Realtime:Redis:*`; "Real time" below) carries the live messages: what the worker
+  sends to a person reaches the browsers connected to a web process.
+- **The stack** (`deploy/stack/compose.yaml`, held by `StackSamplesTests`): the web process takes requests only on its
+  address in the proxy's network and on the loopback, the worker's health only on the loopback, so a container taken
+  over in another network cannot send requests past the proxy and its limits. A secret is a file mounted where it is
+  read, never a variable.
 
 ### Databases (master + organizations)
 
@@ -453,8 +532,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `RestoreAsync`, `RotatePasswordsAsync` with an infinite wait) and the start wait until it is free (the start says
   so in the log) — the start only `Organizations:StartLockWaitSeconds` (30 s; reviews R4-Y04, R5-Y03): then it puts the
   organization off (`OrganizationSchema.Deferred`: 503 `organization_unavailable`, a warning), prepares the others and
-  goes on, and `OrganizationCreationService` prepares it once the lock is free (`DatabaseInitializer.PrepareDeferredAsync`,
-  every round); `migrate` names it and exits 1. Every lock is a session of its own (`MasterLock`: out of the pool, TCP
+  goes on, and `DeferredOrganizationsService` prepares it once the lock is free
+  (`DatabaseInitializer.PrepareDeferredAsync`, every 30 s, in every process: each has its own mark); `migrate` names it
+  and exits 1. Every lock is a session of its own (`MasterLock`: out of the pool, TCP
   keepalive of the system every 30 s on both ends, also while it waits for the lock — not over a Unix socket —,
   `idle_session_timeout` and `idle_in_transaction_session_timeout` off for it; the start's, `MasterLocks.Start`, is one
   too, always taken in the master itself: reviews R5-Z02, R5-Z03), and an irreversible step
@@ -492,8 +572,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   whatever code the organization had (older names without one are tried with its key, which opens only its own; review
   R5-V04); the operator's `audit-archive` and the deletion take the same advisory lock of the trail
   (`MasterLocks.ArchivesOf`, `AuditArchives.LockTrailAsync`), and an archive waits for, then refuses, an organization
-  being deleted. `Organizations:BackupRoot` must be storage every server shares; the start warns when
-  `Organizations:Servers` is above 1 and `Organizations:BackupRootShared` is not set. A failed creation removes the
+  being deleted. `Organizations:BackupRoot` must be storage every process shares; the start warns when
+  the cabinet has more than one process (`Organizations:Processes`, else `Servers`) and `Organizations:BackupRootShared`
+  is not set. A failed creation removes the
   organization only while the database still says `Creating` (`RemoveFailedCreationAsync`, re-read under the
   creation's lock, which `CreateNowAsync` takes too; review R5-Q06). The operator's archive deletes the archived rows in batches of 5 000 (`DeleteBatchSize`),
   each with the long command limit; a rotation of the
@@ -526,9 +607,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   role\n" + database`, base64url — nothing stored, every server derives it), the start creates and repairs it with the
   administration account right after the master's migration and before anything opens the application's connection
   (`DatabaseInitializer.PrepareMasterRoleAsync` → `OrganizationDatabaseAdmin.EnsureMasterRoleAsync`: `LOGIN`,
-  `CONNECTION LIMIT` = `Database:MaxPoolSize` × (`Organizations:Servers` + 1) + 4 × `Organizations:Servers` + 1 +
-  `Organizations:MigrationParallelism` + 2 —
-  the pool of every server and of one operator command, four lifecycle locks of every server
+  `CONNECTION LIMIT` = `Database:MaxPoolSize` × (processes + 1) + 4 × processes + 1 +
+  `Organizations:MigrationParallelism` + 2, the processes being `Organizations:Processes`, else `Servers` —
+  the pool of every process and of one operator command, four lifecycle locks of every process
   (`DatabaseOptions.LockConnectionsPerServer`), the operator command's lifecycle lock, a start's per organization
   prepared at once and
   two more: `DatabaseOptions.ApplicationConnectionLimit`, reviews R5-V09, R5-Y05 —, the SCRAM verifier only when it does not
@@ -586,8 +667,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   an organization without its roles' passwords while `SeparateRoles` is on answers 503 and is never served as the
   master's owner (audit DB-01), unless `Organizations:DatabasesWithoutRoles` names its database;
   `OrganizationDatabases.ConnectionStringOf` builds the app role's connection once per organization and password (a
-  pool of `Organizations:MaxPoolSize`, 10, per server; the app role's `CONNECTION LIMIT` is the pools of
-  `Organizations:Servers` servers and of one operator command and two more, applied at every start; a suspension, a
+  pool of `Organizations:MaxPoolSize`, 10, per process; the app role's `CONNECTION LIMIT` is the pools of
+  every process (`Organizations:Processes`, else `Servers`) and of one operator command and two more, applied at every
+  start; a suspension, a
   restore and a deletion empty only that organization's pools — `ClearPoolsOf`, every connection string built for it,
   review R5-10 —, never the master's, the log's or another organization's),
   `OwnerConnectionStringOf` the owner's. The master's pool is `Database:MaxPoolSize` (30 per server, applied to its
@@ -886,7 +968,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   pipeline — `unauthenticated` (401), `permission_required` (a policy's 403, before any data is read),
   `antiforgery` (400), `account_setup_required` (403), `too_many_requests` (429; the rate limiter runs before
   `OrganizationMiddleware`). Every 429 and 503 names when to try again in `Retry-After` (`Error.RetryAfter`, else 10 s:
-  `Security/RetryAfter`; audit RATE-11), and a load of the client waits that long when it is at most 10 s. Strict CSP (`SecurityHeadersMiddleware`, one
+  `Security/RetryAfter`; audit RATE-11), and a load of the client waits that long when it is at most 10 s; the proxy's
+  own 429 is the same problem JSON with `Retry-After` (`deploy/nginx/odc.conf`, `ContainerSamplesTests`). Strict CSP
+  (`SecurityHeadersMiddleware`, one
   constant policy): no inline scripts, no `eval`, no inline `<style>` (`style-src 'self'`; only `style-src-attr
   'unsafe-inline'` for the sanitized news HTML — the Tiptap editors run with `injectCSS: false` and their base styles
   live in `global.module.css`), `connect-src 'self'` (covers the own WebSocket; no host from the request). The client's
@@ -895,7 +979,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `POST /csp-reports` (`Reports/CspReports`: 64 KB, else 413; no sign-in, a log line a minute per directive; audit WEB-07; the
   Reporting API's `application/reports+json` by `report-to` and `Reporting-Endpoints`, else `report-uri`). Trusted Types are
   only reported (`ReportOnlyPolicy` in `Content-Security-Policy-Report-Only`). `/api`
-  answers get `Cache-Control: no-store` unless the endpoint set one. HSTS (a year; `Security:Hsts:*`) outside
+  answers get `Cache-Control: no-store` unless the endpoint set one. A 413 over HTTP/1.x says `Connection: close`: the
+  server ends the connection of a body it did not read, and a proxy that was not told used it again, so the next request
+  got a 502. HSTS (a year; `Security:Hsts:*`) outside
   Development, no `Server` header, `AllowedHosts` is `localhost` unless configured. Request localization runs before
   `OrganizationMiddleware`, so its errors are translated.
 - **What anybody can send without a sign-in is never an error of the log** (review PIPE-02): a request outside the API that
@@ -921,7 +1007,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   then those of its /56, then of its /48 (review R4-C02); the activation's limit is there too, the policy `activation`
   only marks the endpoint. An endpoint that asks nobody who they are carries
   `WithoutSignInAttribute` (the client's page, static files, `/health`, `/csp-reports`): its cookies are not read and no
-  token is renewed. `/health/ready` is worked out once in 5 s (`ReadinessReport`). `X-Forwarded-For` from an address that
+  token is renewed. `/health/ready` is worked out once in 5 s (`ReadinessReport`). A check that cannot ask answers
+  Degraded and never throws (`SigningHealthCheck` while the master database is away, which the database's own check
+  tells). `X-Forwarded-For` from an address that
   is no trusted proxy is a warning once an hour (`UntrustedProxyMiddleware`). A request body is at most 1 MB
   (`WebServiceCollectionExtensions.MaxRequestSize`) unless its endpoint says `LimitRequestSize`; every text of an anonymous
   contract has `[MaxLength]` (audit RATE-12).
@@ -929,7 +1017,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   start they refuse exits 2, which systemd does not repeat):
   every options class must bind and keep its data annotations; outside Development `Email:SiteUrl` must be https and
   not local, `Seed:DemoData` must be off, `Seed:AdminEmail` not `.local`, `AllowedHosts` must name the hosts (never `*`), `Security:Hsts:Preload` needs `IncludeSubDomains` (in every environment),
-  `Organizations:Servers` above 1 needs `Authentication:Jwt:SigningKeyPath` or `HardwareKey` (audit OPS-09; in every environment), PostgreSQL on
+  `Organizations:Servers` above 1 needs `Authentication:Jwt:SigningKeyPath` or `HardwareKey` (audit OPS-09; in every
+  environment), the roles, the broker and the processing service have rules of their own ("Processes and services"),
+  PostgreSQL on
   another machine needs `SSL Mode=VerifyFull` in every connection string (`DatabaseTransport`, audit DB-02) and a remote mail
   server TLS. Production needs a Data Protection
   certificate on every OS. Under systemd the secrets are encrypted credentials (`ServiceCredentials`: a file per setting in
@@ -1274,7 +1364,9 @@ Central Package Management (`Directory.Packages.props`). Keep every dependency o
 packages, the dotnet tools (`dotnet-tools.json`), pnpm (`packageManager`) and the client packages — once the release
 is three days old (pnpm `minimumReleaseAge` with `trustPolicy: no-downgrade`, NuGet `minPublishAgeHours`, Dependabot
 `cooldown`). `nuget.config` clears every other source and maps all packages to nuget.org (`NuGetConfigTests`, audit
-OPS-06). Restores write `packages.lock.json` (commit
+OPS-06). Dependabot proposes the images of the Dockerfiles and the Compose files too (`deploy/container`,
+`deploy/stack`, `services/processing`); one `ci.yml` also names is changed there by hand in the same pull request, or
+the tests of the workflows fail. Restores write `packages.lock.json` (commit
 them; CI restores in locked mode) and the client keeps `pnpm-lock.yaml`. Prereleases only where no stable release exists; a major
 version that needs a newer SDK than the installed one (a .NET release candidate) waits for that SDK.
 
@@ -1372,7 +1464,10 @@ when it was never activated, else the notice of the reset with its button; its w
   a partitioned concurrency limiter —, so a burst waits behind itself and what overflows it is refused at once) → `IMediaStorage` (`App_Data/storage/media/xx/{id}.avif` +
   `.thumb.avif`). An upload is read only once it holds both places (the person's, then the server's), once, into one
   buffer of its length (`IImageProcessor` takes a stream and a length: never read it before; review R4-C01);
-  `Storage:Images` (`ImageProcessingOptions`) sets the places. An image over the pixel limit is 400 `image_too_complex`;
+  `Storage:Images` (`ImageProcessingOptions`) sets the places. The encoding itself is `ImageEncoder` of
+  `ODC.Processing.Core`: `VipsImageProcessor` runs it in this process, and with `Processing:Url` `RemoteImageProcessor`
+  has the processing service run it, behind the same `FairImageProcessor` (libvips is not loaded here then, and the
+  places of the encoding are the service's). An image over the pixel limit is 400 `image_too_complex`;
   a chat or request photo that cannot be encoded again is refused (`photo_unreadable`), never kept as it came (review
   R3-C05). Served by `GET /media/{id}` and `/media/{id}/thumb` to signed-in users, `immutable` cache: avatars
   and chat photos to everyone, a news image to its uploader until an article uses it, then to whoever may read that
@@ -1434,8 +1529,9 @@ when it was never activated, else the notice of the reset with its button; its w
   token subject) with the full `ChatMessageDto`; the members are read from the database for every change, never from
   SignalR groups. Hub JSON uses the API conventions (enums as names). With several servers `Realtime:Redis:ConnectionString`
   passes the messages between them (`BackplaneExtensions`; TLS to another machine or the start is refused, `ChannelPrefix` one
-  per cabinet; `BackplaneHealthCheck` degrades the readiness while it is not connected; without it every start of several servers
-  warns). The limits of connections and typing stay per server, and the end of a sign-in never goes through Redis.
+  per cabinet; `BackplaneHealthCheck` degrades the readiness while it is not connected; without it a cabinet of several
+  processes does not start: `RealtimeSettings`). The limits of connections and typing stay per server, and the end of a
+  sign-in never goes through Redis (the broker's signal `sign-in.ended` tells it, if there is a broker).
 - **Chats** (`ODC.Modules.Communication/Chats` slices + `ChatService`, client `features/chats`): one-to-one (`Chat.DirectKey`, unique per pair) and group chats (owner
   removes people, anyone renames/adds/leaves; the last member leaving deletes the chat with its files). Every message
   takes the next `Chat.LastSequence` (xmin concurrency; a lost race shows either as the chat's version or as the unique
@@ -1936,7 +2032,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   file git diffs, embedded as `IitManifest`; groups `browser`, `linux-x64`, `windows-x64`; the `*.ini` settings and `*.cap` caches the native library writes (the caches removed before every load)
   are left out; no settings file is shipped but an empty `ospus.ini`: the server names its own per process under
   `Signing:Iit:StorePath`; on Linux `LD_LIBRARY_PATH` names the modules' folder; `tools/SampleSigner` checks the same manifest): the server loads no native module that differs from it, `SigningLibraryIntegrity` makes readiness
-  degraded for changed browser files, and the client builds the browser group's hashes in (`__EUSIGN_LIBRARY__`):
+  degraded for changed browser files (a `.br` or `.gz` copy, which a publish writes beside each, counts as intact when
+  it unpacks to the checked file: `IitManifest`), and the client builds the browser group's hashes in
+  (`__EUSIGN_LIBRARY__`):
   the worker fetches every script, checks it and runs it only from a `blob:` URL of the checked bytes, under the
   workers' own CSP (`/assets/workers/`: `script-src blob:`, `connect-src 'self'`); the worker hands
   the library only a trust list whose SHA-256 is the entity tag the server sent with it (`shared/signing/trustList.ts`,
@@ -2221,7 +2319,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   (always a PDF, by our own writer). **Every save sets `AwaitsFile`, only the composition clears it, and `Submit` refuses while it
   stands.** The same content keeps the file and its signatures. A format of the text is in `SanitizeDocument`, the client's
   editor and the PDF writer alike. A .docx becomes a PDF only with `Documents:Conversion:Command` (LibreOffice in the operator's
-  isolating wrapper). **Packs** (`Packs`: `hr`, `education`) create ordinary types and a route from code, never change what
+  isolating wrapper) or in the processing service (`Processing:Url`; the command is not used then). Either way
+  `ConverterProcess` starts the program and takes only a real .docx: what does not begin like an archive is refused, and
+  `--infilter` names the one format LibreOffice may read it as (else a text or a page of HTML became a PDF). **Packs**
+  (`Packs`: `hr`, `education`) create ordinary types and a route from code, never change what
   exists, and are never called approved forms.
   - **Letterheads** (`Letterheads`, `documents.types`, at most 50; `/admin/document-types/letterheads`): only a text of the editor is
     printed on its type's letterhead, never an uploaded file or a .docx template. A change of one, or of the type's choice, touches no
@@ -2376,6 +2477,10 @@ Serilog (`Logging/LoggingExtensions.cs`, `LoggingOptions`): console, daily rolli
 else the master as its owner, with a pool of its own; auto-created, 90-day retention). No e-mail addresses in logs. One line per request (`UseRequestLogging`): pages and
 API at Information (a refusal by the limit of an address at Debug), static files, images and the SignalR connection at Debug, >3 s Warning, failures Error. Levels in
 `Serilog:MinimumLevel`. Use `[LoggerMessage]` partial methods for new log statements.
+With `Logs:FileFormat=Json` the file is CLEF, the template and the rendered text both (`CompactEventFormatter`); every
+event names its process in `Service` (`all`, `web`, `worker`: `ServiceNames`), and an empty `Logs:DatabaseTable` means
+no table and no connection. In the stack Fluent Bit carries those files to OpenSearch, which the cabinet itself cannot
+reach; the audit trail never goes there (`docs/OBSERVABILITY.md`, `LogStackSamplesTests`).
 The text sinks write an event on one line of its own (`SingleLineSink`, audit WEB-03: control characters of the values are escaped, the lines of
 an exception indented). A line anybody can cause without a sign-in goes through `LogThrottle` (one a minute per kind, with the count; audit RATE-06).
 Every command and query also goes through `LoggingDecorator` (category `ODC.Platform.Messaging`): a scope with
@@ -2425,7 +2530,10 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
   (`SplitReads`): one statement per collection in one repeatable-read transaction (`ModelRules.InSnapshotAsync`), so
   the parts of a graph come from one moment (inside a transaction already open it joins it). A list that projects a costly
   per-row subquery pages first (`ToPagedResultAsync(rows => rows.Select(…), request, ct)` counts and cuts the rows, then
-  projects the page's). `SqlRecorder` (unit tests) shows the SQL a test sends.
+  projects the page's). `SqlRecorder` (unit tests) shows the SQL a test sends. **`Document` includes `Addresses` and
+  `InvitedSigners` by itself** (`DocumentConfiguration`), so a plain read of documents that needs neither says
+  `.IgnoreAutoIncludes()` (`DocumentAccess`), or it joins both collections. A `Distinct()` loses the order before it:
+  its own `OrderBy` comes after it and before `Take` (`AppealFacts`, `ExternalUpkeep`), or the rows taken are any.
 - **Banned APIs** (`Microsoft.CodeAnalysis.BannedApiAnalyzers`): `src/BannedSymbols.txt` (every server project) and
   `src/BannedSymbols.Outside.txt` (modules and host) hold what the tenancy forbids — building an organization's context by
   hand, choosing the organization of a unit of work, the private folder, connections and secrets outside the platform;

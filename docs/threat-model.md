@@ -15,6 +15,12 @@ organization (structure, members, documents, chats, notifications, webhooks, its
 on disk, a key per organization. Qualified electronic signatures are made in the browser by the IIT library in a Web
 Worker; the server verifies every signature it stores.
 
+The same program runs as one process or in two roles (`Hosting:Role`): `Web` answers the requests, `Worker` does the background
+work. Around it may stand, each only when it is configured, RabbitMQ, a processing service that opens strangers' images and
+.docx files (`services/processing`, a program of its own), Valkey, ClamAV and OpenSearch
+([ADR 0009](adr/0009-services-around-the-monolith.md)). `deploy/stack` runs them all in Docker on one machine
+([STACK.md](STACK.md)); what this document says of networks and containers is of that stack.
+
 ## Assets
 
 | Asset | Why it matters |
@@ -28,7 +34,10 @@ Worker; the server verifies every signature it stores.
 | Counterparties and their contacts; the terms of contracts | business contacts, personal data (taxpayer numbers, masked in the audit trail and for everybody without `counterparties.manage`) and amounts |
 | Citizens' appeals (`appeals` and the documents linked to them) | names, addresses, contacts, social categories and complaints of people outside the cabinet; masked in the audit trail, erased by hand or after the retention period |
 | Cases, acts of destruction, legal holds, records of destroyed documents | what may be destroyed, by whose decision, and the proof of what was |
-| Secrets of identity providers, the bot's token, the VAPID key, the S3 access key, the Redis password | the first signs the cabinet in to a provider; the bot's writes to the connected chats; the VAPID key's loss ends every browser's subscription; the S3 key deletes or withholds the files, as ciphertext |
+| Secrets of identity providers, the bot's token, the VAPID key, the S3 access key, the passwords of Redis or Valkey | the first signs the cabinet in to a provider; the bot's writes to the connected chats; the VAPID key's loss ends every browser's subscription; the S3 key deletes or withholds the files, as ciphertext |
+| The broker's accounts `odc_web` and `odc_worker` | they send and take pointers to outbox messages and wake-up signals: no data, but the order in which work is done |
+| The private authority of the stack and the keys it signed | the web process's client key opens the processing service; the authority's key would make any service or client of the stack |
+| The logs in OpenSearch and the passwords of `odc_reader` and `odc_ingest` | who did what, when and from which address (`UserId`, `ClientIp`, user agents): personal data, though without the contents of documents |
 | Accounts: password hashes, authenticator keys, recovery codes, passkeys (public keys only), refresh token families | taking over an account |
 | Personal API keys (`api_keys`; the secret itself is only with its owner's program) | whoever holds one reads and changes documents in its owner's name, without a second factor, until it ends |
 | Tokens of SCIM connections (`scim_connections`; the secret itself is only with the organization's identity system) | whoever holds one creates people with the connection's role and renames or blocks the accounts it keeps, until it is revoked or ends |
@@ -86,6 +95,8 @@ Worker; the server verifies every signature it stores.
 - **Operator** — runs the server, PostgreSQL and the operator commands (`migrate`, `backup`, `restore`,
   `rotate-passwords`, `rotate-file-key`, `trust-list`, `audit-archive`, `audit-verify`, `outbox`, `email`, `platform-key`,
   `grant-administrator`, `anonymize-account`, `storage`); holds the production secrets.
+- **A taken-over service of the stack** — the processing service, the scanner, the broker, Valkey or the log store under the control
+  of an attacker, most likely through a hostile file.
 - **External attacker** — on the network, with a malicious page in the same browser, or with a stolen password.
 - **Malicious insider** — a legitimate user of one organization who tries to reach another one or more rights.
 
@@ -108,12 +119,30 @@ Worker; the server verifies every signature it stores.
    │   the identity providers of organizations and the browsers' push services (public IPs), Telegram, the time-stamp
    │   authority of the evidence records (a host the signing may contact, public IPs; http accepted)
    │ The operator's own services, when configured (private addresses expected): clamd (no TLS, no sign-in: loopback or a
-   │   closed network), Redis between the servers (TLS), an S3 storage (https; ciphertext alone), LibreOffice (a process),
+   │   closed network), Redis or Valkey between the processes (TLS), an S3 storage (https; ciphertext alone), LibreOffice (a process),
    │   the directories of organizations (LDAP, TLS always; the operator's list of hosts)
  Operator commands (owner roles, pg_dump/pg_restore, backups encrypted with the organization's key,
    the platform's for the Data Protection certificate)
  OpenTelemetry collector ◀── OTLP (traces, metrics, logs; only when OTEL_EXPORTER_OTLP_ENDPOINT is set)
 ```
+
+The stack puts a boundary between every two of its parts, a network per pair; a container stands only in the networks it needs:
+
+```
+ internet ─443─▶ proxy ──edge──▶ web ──proc (TLS, client certificate)──▶ processing     files of strangers, no secrets
+                                  │ ───scan (no TLS)──▶ clamd                           files of strangers, no secrets
+                                  │ ───bus (TLS, an account each)──▶ RabbitMQ ◀── worker     pointers and signals, no data
+                                  │ ───live (TLS, an account each)──▶ Valkey ◀─── worker     live messages, nothing stored
+                                  └ ───Unix socket──▶ PostgreSQL (no network) ◀── worker
+ log files of web, worker, processing ──read-only──▶ Fluent Bit ──logs (TLS)──▶ OpenSearch ◀── Dashboards (127.0.0.1)
+```
+
+**The secrets are split between the two processes**: the token-signing key and the client key of the processing service are the web
+process's alone, the password of the mail server and the bot's token the worker's alone; each has its own account of the broker
+and of Valkey. Both hold the accounts of the databases and the Data Protection keys. **The split therefore does not
+protect the data from a takeover of either process**: it takes away the forging of access tokens with the cabinet's key from
+one and the mail account from the other, and keeps the worker out of reach of requests. What does shrink a takeover
+is the processing service, which holds nothing.
 
 ## Threats and mitigations
 
@@ -283,7 +312,9 @@ Integration events (`documents.signing-progressed`, `documents.comment-posted`, 
 `documents.deadline-moved`, `documents.task-taken`, `documents.step-unfilled`, `documents.registered`,
 `documents.acquaintance-*`, `documents.resolution-*`, `documents.contract-*`, `communication.*`, `notifications.*`, `people.left-organization`,
 `organizations.guests-admitted`) are rows of `outbox_messages` in the database the change was saved to (the master or
-the organization's), delivered by the request and, for what is left, by `OutboxDispatcher`.
+the organization's), delivered by the request and, for what is left, by `OutboxDispatcher`. With `Outbox:Delivery=Broker` the request sends a pointer
+(the database, the batch, the identifiers) through RabbitMQ instead, and the worker reads the rows and delivers them; the outbox
+stays the only place where an event is kept.
 
 | Threat | Mitigation | Kept by |
 | --- | --- | --- |
@@ -303,12 +334,17 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | An e-mail about a notification reaches somebody else or tells too much | only an active account with a proven address gets one, checked again as it is sent, with the membership of the organization; it names the item and never quotes a message or a comment; `Off` for the chats and the news until the person chooses otherwise | `ImmediateDeliveryTests`, `NotificationDigestTests` |
 | An unsubscribe link guessed, forged or opened by a mail program's scanner | the token is protected by Data Protection, lives 90 days and can only stop e-mails; opening it (`GET`) changes nothing; an account that is gone answers like any other; limited by the address | `NotificationSettingsTests`, `UnsubscribeHeaderTests` |
 | A photo of a chat or request opens from the browser's cache after the access ended | `private, no-cache` with an entity tag: every showing asks the server, which checks the access before it answers 304 | `ChatTests`, `TicketTests` |
+| The broker's messages are read, or kept by whoever takes the broker over | they carry identifiers and names of signals, never an event's payload; TLS on its only port, 5671, in a network of its own | `BrokerMessageTests`, `StackSamplesTests` |
+| A forged or repeated pointer makes the worker do something | a pointer only names rows: the worker reads them from the database, delivers what is due, in its order, through the inbox, and skips what is delivered, dead or waiting for its pause; at most 200 identifiers and 32 KB; what is no pointer goes to the dead letters | `PointerDeliveryTests`, `BrokerMessageTests`, `RealBrokerTests` |
+| A forged signal misleads another process | a signal is a hint: its receiver reads the database again. **Residual**: a flood of them costs work, not correctness | `SignalTests` |
+| One process does with the broker what is the other's | `odc_web` writes pointers and signals and reads signals alone; `odc_worker` reads pointers, writes and reads signals; neither manages the broker. Both may declare only queues of signals | `StackSamplesTests.The_broker_gives_each_process_its_own_rights` |
+| The broker is down, full or loses messages | nothing depends on it: a request succeeds without it, a dropped pointer is counted and degrades the readiness, the worker's sweep delivers after a minute. Tried live on 2026-12-26: events came in about 60 s with RabbitMQ stopped, and it recovered by itself | `PointerDeliveryTests.With_the_broker_down_the_request_succeeds_and_the_sweep_delivers_after_the_grace` |
 | A reaction's changes escape the audit | every save of a reaction is audited as the system, naming the event | `OutboxTests`, `AuditChangesTests` |
 
 | A push service or Telegram learns what it carries | a push message is encrypted for its browser (RFC 8291) and names an item as an e-mail does; a Telegram message holds a general kind of event and a button, never a title, number, organization or name. **Residual**: both learn when a person is notified and may delay or drop messages | `PushCryptographyTests`, `TelegramTests` |
 | A browser names an address the server then calls (SSRF) | hosts of `Notifications:Push:AllowedHosts` over https, public addresses only, no redirects, checked again before every message | `PushDeliveryTests` |
 | Somebody else opens a personal link to the bot, or the bot's token is stolen | a link lives 10 minutes, works once and only under the same security stamp, the owner is e-mailed; the token writes to the chats and gives no way into the cabinet | `TelegramTests` |
-| The live messages read or forged on the way between the servers | Redis on another machine needs TLS (the start refuses otherwise), a password and a closed network; nothing is stored there. **Residual**: whoever may subscribe reads the live chats | `BackplaneTests` |
+| The live messages read or forged on the way between the processes | Redis or Valkey on another machine needs TLS (the start refuses otherwise outside Development), a password and a closed network; nothing is stored there. In the stack Valkey listens with TLS alone, its default user is off, each process has an account limited to the cabinet's channels. **Residual**: whoever takes Valkey over, or one of these accounts, reads the live chats and may forge live messages; what is stored does not change | `BackplaneTests` |
 ### Webhooks (events that leave the server)
 
 | Threat | Mitigation | Kept by |
@@ -350,9 +386,13 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | Files read from the disk directly | private files outside `wwwroot`, encrypted per organization (AES-256-GCM, a key per file by HKDF bound to its storage key) | `FileStorageTests` |
 
 | An uploaded file carries malware for whoever downloads it | with `Storage:Antivirus` every upload is scanned by clamd before it is stored, and one that is not scanned is refused by default; the allow-list, the content signatures and the downloads stay | `UploadScanTests`, `DocumentMalwareTests`, `AttachmentMalwareTests`, `ImportMalwareTests`, `PhotoMalwareTests` |
-| A stranger answers for clamd or reads the files on the way | the protocol protects nothing: loopback or a closed network only (the operator's) | — |
+| A stranger answers for clamd or reads the files on the way | the protocol protects nothing: loopback or a closed network only (the operator's); in the stack a network of the web process and clamd alone, without a way out | `StackSamplesTests` |
 | A broken or hostile scanner holds the uploads or fills the memory | one deadline per scan, a bounded lane, chunks of 64 KB, an answer of at most 1 KB, its text cut and cleaned before the log | `ClamAvScannerTests` |
-| A hostile template exploits the converter (LibreOffice) | templates only from `documents.types`; a folder and a profile per conversion, a deadline, few at once; the isolation is the operator's wrapper (docs/DEPLOYMENT.md) | — |
+| A hostile image or .docx takes over the program that opens it | with `Processing:Url` neither libvips nor LibreOffice opens a stranger's file in the cabinet's process: the processing service does. It holds only its own TLS key, no database account, key ring or file of the cabinet, and reaches nothing beyond its network. Its takeover shows the images and templates that pass through it while it is held and lets it return a wrong picture or PDF; it opens nothing else. Without `Processing:Url` both are opened in the cabinet's process or its child, and the isolation of LibreOffice is the operator's wrapper (docs/DEPLOYMENT.md) | `StackSamplesTests`, `ModuleArchitectureTests` |
+| Somebody else than the web process asks the processing service, or answers for it | mutual TLS (1.2 or 1.3) under one pinned authority: the client's name must be on the list (in the stack `odc-web` alone), checked in the handshake and again for every request; the cabinet checks the server's name and authority | `ClientCertificateTests`, `ProcessingConnectionTests` |
+| The processing service returns something else than was asked | the cabinet trusts no answer: an image must be an AVIF of exactly the expected structure and size (`RenditionCheck`, without a decoder), a PDF must pass the strict reader (`ConvertedPdf`). **Residual**: the coded picture inside the AVIF is not decoded by the cabinet, only by the browser, and a wrong but well-formed picture or text is not noticed | `RenditionTests` |
+| A file that never ends holds the processing service | limits of size, pixels, time (20 s an image, 40 s a conversion) and of work at once; the refusal is 503 `processing_unavailable` with `Retry-After`, and documents and signatures go on | `ImagesEndpointTests`, `DocxToPdfEndpointTests` |
+| A hostile template asks another site, or reads files (LibreOffice) | templates only from `documents.types`; a folder and a profile per conversion, a deadline, few at once; in the stack no way out of the network | — |
 | A hostile file exhausts the text extraction | XML without DTD, limits of unpacked size, the bounded PDF reader, two files at once per server; a failure is a state of that file | — |
 | The object storage is read, changed or emptied by whoever holds its key | every object is encrypted with AES-256-GCM bound to its name before it leaves the server. **Residual**: sizes, times and identifiers show, files may be deleted or withheld, and an older ciphertext of the same name put back | `BlobStoreTests` |
 ### Operations
@@ -368,7 +408,7 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | A file key that leaked opens everything written later (audit DB-12) | `rotate-file-key` re-encrypts every file online under a new key and removes the old one only after all read back; backups made before still open with the old key and are to be destroyed | `FileKeyRotationTests` |
 | Personal data of people who left is kept for ever (audit DB-13) | `anonymize-account`; what proves something stays (signatures, the evidence of taxpayer numbers, the trails) | `PlatformAdministratorsTests` |
 | The service's secrets read from the disk, `/proc` or a child process (audit OPS-04) | `LoadCredentialEncrypted`: encrypted with the machine's key, decrypted into memory of the service alone | `ServiceCredentialsTests` |
-| Personal data in logs | no e-mail addresses in logs; audit details without document contents; the request log keeps no text of a request (`RequestValues`); the code of a printed copy, which stands in the path, is `***` in the log, an error's line and the spans (`SecretPaths`, `IncomingAddressRedactor`) — a proxy's access log keeps it unless its format leaves it out (`docs/DEPLOYMENT.md`) | review rule (`CLAUDE.md`), `RequestLoggingTests`, `SecretPathsTests`, `SpanRedactionTests` |
+| Personal data in logs | no e-mail addresses in logs; audit details without document contents; the request log keeps no text of a request (`RequestValues`); the code of a printed copy, which stands in the path, is `***` in the log, an error's line and the spans (`SecretPaths`, `IncomingAddressRedactor`); the sample of the proxy's access log masks it too and writes no parameters (`docs/DEPLOYMENT.md`) | review rule (`CLAUDE.md`), `RequestLoggingTests`, `SecretPathsTests`, `SpanRedactionTests`, `ContainerSamplesTests` |
 | The audit trail is erased or rewritten (a bug, a compromised application role) | the trigger `audit_entries_append_only` in the master and every organization refuses updates, truncation and deletions, except deleting entries older than the moment of an `audit.archived` entry of the same transaction, and only by a member of the table owner's role (an organization's `_owner`, the master's owner `ConnectionStrings:Database`: a forged `audit.archived` row inserted by an application role opens nothing) — which only the operator's `audit-archive` does after the encrypted export was read back and compared; no application role has `UPDATE`/`DELETE`/`TRUNCATE` on a trail at all: the organizations' `_app` and, since review R5-Q05, the master's `<master>_app`, which serves every request and background service of the master (`MasterDatabase`: its password derived from the owner's, created and granted by every start, refused when it is the owner, belongs to any other role or keeps more through `PUBLIC`; no DDL, no writing of the migrations' history, nothing of the log); migrations write the trigger's SQL out instead of reading the application's constant. **Residual:** the trigger and the privileges stop the application, not the owner of a database: an organization's `_owner`, the master's owner and the administration account (a member of the organizations' roles, the creator of the master's application role) can still delete with a forged `audit.archived` entry or drop the trigger; they stay trusted — their passwords are the operator's (the master's owner's in the settings every server reads, so a host that reads its settings can derive the application role's password and also holds the owner's), used by the start, the migrations, the log and the operator's commands. `Database:SeparateRole=false` or an owner's connection string without a password brings back the old exposure (a warning at every start). **Detected since the chain** (`AuditChain`): every entry is linked in its own transaction by a keyed hash over its row and the link before, the key outside the database's reach (Data Protection), checkpoints sealed and copied outside the database; the background verification (every 15 minutes, whole once a day) and `audit-verify` find an entry changed, removed, moved or inserted past the chain, a link or checkpoint forged, a chain rewritten or cut off — audited as `audit.chain-broken`, logged as critical, `/health/ready` degraded until it verifies whole or the operator accepts it. A link takes only the next number and only the owner writes a checkpoint of an archive or an acceptance (audit DB-08: one link with a huge number stopped every audited save); the readiness reads the outcomes of the verifications by their links in the platform's chain, not by their dates (audit DB-09). What remains: entries cut off after the newest checkpoint, and a rewrite by someone holding the master and the Data Protection keys, which only the anchors outside show. | `AuditArchiveTests`, `AuditChainTests`, `MasterRoleTests`, `OrganizationLifecycleTests` |
 | An e-mail is lost in a restart, or sent twice | the message is stored in `email_outbox` before the request answers (in the same save as the change where there is one); memory only wakes the sender; each outcome is saved as the server answers, untried messages are given back at once, a batch stops before its lease runs out; an e-mail sent again keeps its `Message-ID`, and a reaction delivered again queues nothing new | `EmailTests` |
 | Secrets in the audit trail's record of changes | the entities before and after are readable by `audit.view`: secrets are left out or masked (`[AuditIgnore]`, `[AuditMask]`, Identity's hash and stamp, the tables of tokens and keys) | `AuditChangesTests` |
@@ -378,9 +418,54 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | A release somebody changed: a poisoned build machine, a swapped file on the way to the server (audit OPS-01) | only GitHub builds a release, from a commit of `develop` whose CI passed, with locked packages; the build has no right to write or sign, the job that attests and publishes runs no package of the build and waits for the owner's approval; the operator verifies the attestation (workflow, tag, hosted runner) and unpacks into a folder of root the service only reads; the SBOM names every component | `.github/workflows/release.yml`, `release-gate.test.mjs`, `sbom.test.mjs`, `docs/DEPLOYMENT.md` |
 | A package of the build reads the key of the real signing samples in CI (audit OPS-11) | the job that holds the key builds nothing: it takes the built tests from the server's job. Those tests still run the packages' code (review R7-C05), so before they start the job gives up root for good: sudo and Docker are taken away and `ptrace` is closed, which keeps the runner's memory, where the key is, out of reach; the key itself is in the environment of the one step that unpacks. **Residual:** the tests can read the unpacked samples they check, and a hole of the kernel or of the runner stays one | `workflows.test.mjs` (the order of the steps and where the secret may stand) |
 
+| Secrets and addresses leave the cabinet with its logs | Fluent Bit masks the codes of printed copies and e-mail addresses a second time in every text field (percent-encoded and in any letter case); the proxy's lines carry no query string; the proxy's error log, which cannot be masked, the database's log and the audit trail are never sent | `LogStackSamplesTests` |
+| The log store is read, changed or emptied | TLS and an account for everybody: `odc_ingest` only adds, `odc_reader` only reads, nobody has every right by a password; Dashboards listens on 127.0.0.1 alone; the cabinet has neither a path nor a password to the store. **Residual**: `odc_ingest` can overwrite an event whose identifier it knows; the logs are no evidence, the audit trail is | `LogStackSamplesTests` |
+| A container writes log events as the cabinet's process | the name of the service comes from the folder of the file, a volume per process that only Fluent Bit also reads. **Residual**: the consoles of the proxy, the broker, Valkey and clamd come through a port of 127.0.0.1, where any program of that machine can write into `odc-logs-infra-*` | `LogStackSamplesTests.Another_container_cannot_write_as_a_process_of_the_cabinet` |
+| A container of the stack taken over attacks the others | a network per pair, those without a need to go out marked internal; the database has no network at all; a read-only root, no capabilities, `no-new-privileges`, limits of memory and processes; only the proxy's master process (four capabilities) and the setup that runs once without a network are root | `StackSamplesTests` |
+| Requests reach the web process past the proxy and its limits | it listens only on its address in the proxy's network and on loopback; the worker's health answers on loopback alone | `StackSamplesTests.Requests_reach_the_web_process_only_through_the_proxy` |
+| A refused upload breaks somebody else's request | after a 413 on HTTP/1.x the answer says `Connection: close`, so the proxy never reuses a connection with an unread body | `SecurityTests.A_body_refused_for_its_size_ends_the_connection_it_came_on` |
 | The container's secrets read from the host | compose keeps them as plain files, unlike systemd's encrypted credentials: the host's own protection only (docs/CONTAINERS.md) | — |
 | A backup that nobody noticed failing | scheduled backups are recorded and read back, a failed or old one degrades the readiness; only folders the schedule named itself are ever deleted. **Residual**: copying them off the machine is the operator's | `BackupServiceTests`, `BackupHealthCheckTests` |
+### What was tried on the running stack (2026-12-26)
+
+The whole stack on one machine, probed from outside and from inside every container's network:
+
+- **Networks.** The database has no network; the processing service, clamd, RabbitMQ and Valkey reach nothing outside their own
+  port and have no route to the internet; the worker reaches neither the processing service, clamd nor the proxy; RabbitMQ
+  answers on 5671 alone; of the site only 443 is published.
+- **The processing service.** Refused: no client certificate, the worker's, the server's own, a self-made one, one of a foreign
+  authority with the right name, and TLS 1.1. An SVG, a header that promises 900 megapixels, and text, HTML or an .odt renamed to
+  .docx were refused; a document with an outside link was converted without a request leaving; a huge one was stopped after some
+  40 s and the service went on.
+- **The scan.** The EICAR test file was refused (`file_infected`) as a text, inside a .docx and as a photo; with clamd stopped
+  uploads were refused (`scanner_unavailable`).
+- **The logs.** Probe codes of printed copies were found nowhere, in no letter case; `odc_reader` could not write or delete,
+  `odc_ingest` could not read or delete, and nobody got in without a password.
+- **The application.** Some 130 checks as a stranger and as employees against each other and an administrator: addresses that
+  need a sign-in answered 401 without data, the cookies carried every flag, old and foreign antiforgery tokens were refused, nobody reached
+  another's documents, chats, saved routes or requests or an administrative address, permissions sent in a body were ignored,
+  forged host names and redirects stayed on the site, malformed input gave no 5xx.
+- **Failures.** With the broker, Valkey, the processing service, the worker, the scanner or the database stopped only what
+  depends on it stopped, and it came back without a restart of the cabinet.
+
+Two weaknesses were found and fixed; both are rows of "Operations" above: the web process listened in every network it stands in,
+so a container of the broker's, Valkey's, the scanner's or the processing network could pass the proxy and its limits; and a 413 left
+a connection the proxy used again, so the next request on it, anybody's, failed with 502.
+
+Dashboards (on the loopback alone) lets the reader in with its password and shows it the logs, and refuses a wrong one.
+
+**Not tried**: the companions (an S3 storage, an identity provider, a directory), the firewall of a real server, the
+client's real address behind the proxy (every client of the test had one address), several machines.
+
 ## Residual risks and assumptions
+
+- **Whoever takes over the web process or the worker has the data**: both hold the accounts of the databases and the Data
+  Protection keys. The roles separate load and a few secrets, not trust.
+- The stack's services share one machine and one kernel: a hole in the kernel or in Docker, or the account that runs Docker,
+  passes every boundary between the containers.
+- **The stack scans nothing until its scan profile is started** (`compose.scan.yaml`).
+- While the worker is stopped nothing is e-mailed, reminded, backed up or verified, and the readiness of the web process does not
+  say so: watch the worker's own.
 
 - After a revocation another server may answer reads for up to 5 seconds (changes are refused at once), and a live
   connection already open there receives events for up to 30 seconds (on the server that ended the sign-in it closes at
@@ -409,8 +494,8 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
   only, and its violations are reported.
 - The rate limits live in the memory of each server, which enforces its share of the cabinet's limit
   (`RateLimitShare`); a restart forgets the counts, and the requests under way at once are limited on each server apart.
-- With several servers and no Redis (`Realtime:Redis`) a user connected to another server misses live events (data stays correct
-  through REST); every start warns.
+- Several processes without Redis or Valkey (`Realtime:Redis`) do not start; while it is down a user misses live events that begin
+  in another process (data stays correct through REST), and the readiness is degraded.
 - The participations of guests are written through the outbox (`organizations.guests-admitted`): a crash
   between two saves delays an admission, never shows what should not be seen.
 - A reaction runs at least once per handler: a handler that fails after its own save runs again on the retry.

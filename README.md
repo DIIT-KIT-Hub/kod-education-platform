@@ -12,7 +12,7 @@ _English name: **ODC — Organizational Documents Cabinet**. Рішення — 
 
 | Документ | Що в ньому |
 | --- | --- |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/adr](docs/adr/) | модульний моноліт, модулі й події, дані, CQRS, журнал і аудит; прийняті рішення |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/adr](docs/adr/) | модульний моноліт, ролі процесу й служби довкола, модулі й події, дані, CQRS, журнал і аудит; прийняті рішення |
 | [docs/SECURITY-DESIGN.md](docs/SECURITY-DESIGN.md) | як захищено кабінет: вхід, сесії, дозволи, файли, заголовки, аудит |
 | [docs/JWT-CONFORMANCE.md](docs/JWT-CONFORMANCE.md) | токени входу проти стандартів, вимога за вимогою |
 | [docs/SIGNING.md](docs/SIGNING.md) | електронний підпис на кваліфікованому сертифікаті у браузері й перевірка підписів на сервері |
@@ -20,9 +20,12 @@ _English name: **ODC — Organizational Documents Cabinet**. Рішення — 
 | [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) | ключі API, вебхуки та облікові записи через SCIM: як інша програма працює з кабінетом |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | локальний запуск, демо-дані, міграції, тести, переклади, довідка, конвенції коду |
 | [docs/CLIENT.md](docs/CLIENT.md) | React-клієнт і дизайн-система |
+| [docs/UI-REVIEW.md](docs/UI-REVIEW.md) | огляд інтерфейсу |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | налаштування (`appsettings.json`) і логи |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | розгортання в продакшн: перелік, секрети, systemd, nginx, ключі |
 | [docs/CONTAINERS.md](docs/CONTAINERS.md) | кабінет у контейнері: проба на одній машині й робота на сервері |
+| [docs/STACK.md](docs/STACK.md) | увесь стек у Docker: веб і воркер, RabbitMQ, обробка файлів, Valkey, ClamAV, OpenSearch |
+| [docs/reviews/2026-12-26-stack-live-test.md](docs/reviews/2026-12-26-stack-live-test.md) | тестування стека наживо й тест на проникнення: що ламали, що знайшли й виправили |
 | [docs/OPEN-QUESTIONS.md](docs/OPEN-QUESTIONS.md) | що ще не перевірено на справжніх службах і ключах, рішення й наступні кроки |
 | [docs/ORGANIZATION-DATABASES.md](docs/ORGANIZATION-DATABASES.md) | бази організацій: ролі, створення, призупинення, міграції, резервні копії |
 | [docs/INCIDENT-RESPONSE.md](docs/INCIDENT-RESPONSE.md) | тривоги й реагування на інциденти: що зупинити, що замінити, що зберегти, кого повідомити |
@@ -63,15 +66,17 @@ _English name: **ODC — Organizational Documents Cabinet**. Рішення — 
 - **JWT** (`Microsoft.IdentityModel.JsonWebTokens`): stateless access-токени, підписані **ES256** (ECDSA P-256), і непрозорі refresh-токени з ротацією (RFC 9700) — у захищених cookie.
 - **Entity Framework Core 11 + PostgreSQL** (Npgsql, snake_case, `citext` для регістронезалежного пошуку, `xmin` як токен конкурентності).
 - ClosedXML і CsvHelper (імпорт та експорт), HtmlSanitizer і Markdig (новини), NetVips (зображення), QRCoder (QR-коди 2FA й аркуша підписів), DnsClient (перевірка записів домену пошти).
-- За потреби: сховище файлів, сумісне з **S3**, **Redis** для живих повідомлень між кількома серверами, **ClamAV** для перевірки завантажень, LibreOffice для PDF із шаблонів .docx.
+- За потреби: сховище файлів, сумісне з **S3**, **Redis** або Valkey для живих повідомлень між кількома процесами, **RabbitMQ** між вебом і воркером, **OpenSearch** для журналів, **ClamAV** для перевірки завантажень, LibreOffice для PDF із шаблонів .docx.
 - **Serilog**: консоль, файл із щоденною ротацією, таблиця `logs` у PostgreSQL; **OpenTelemetry** — трасування, метрики й логи в колектор, якщо його задано ([docs/OBSERVABILITY.md](docs/OBSERVABILITY.md)).
 - **StyleCop.Analyzers**, **Meziantou.Analyzer**, **SonarAnalyzer.CSharp**, **Roslynator** + .NET analyzers (правила — в `.editorconfig`), `TreatWarningsAsErrors`, обов'язкова XML-документація англійською.
 - xUnit v3 на Microsoft Testing Platform, NetArchTest (архітектурні правила на IL), `WebApplicationFactory` (інтеграційні тести через HTTP на PostgreSQL), Vitest + MSW для клієнта, Playwright для наскрізних тестів у браузері.
 
 ## Архітектура (модульний моноліт, вертикальні зрізи)
 
-Сервер — **модульний моноліт**: один процес, сім модулів (бізнес-можливостей), кожен в окремій збірці зі збіркою
+Сервер — **модульний моноліт**: одна програма, сім модулів (бізнес-можливостей), кожен в окремій збірці зі збіркою
 контрактів, платформа й хост ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), рішення — у [docs/adr](docs/adr/)).
+Вона працює одним процесом або двома ролями, вебом і воркером, а розбір чужих файлів можна винести в окрему ізольовану
+службу ([ADR 0009](docs/adr/0009-services-around-the-monolith.md)).
 Усередині кожного проєкту код поділено **за функціями** (vertical slice architecture) з **CQRS**, так само як і клієнт:
 кожен сценарій — тека `Commands/<Сценарій>/` (зміна) або `Queries/<Сценарій>/` (читання) з окремими файлами запиту,
 обробника й кінцевої точки REST API, а тека функції містить ще `Endpoints/` (перелік адрес функції та спільне для них),
@@ -88,6 +93,7 @@ src/
 │                       реєстр організацій, зображення, аудит), EF Core/PostgreSQL і бази організацій, Identity
 │                       (обов'язкова 2FA, ключ ES256, JWT), поштова черга, сховища файлів і зображень (AVIF), аудит,
 │                       transactional outbox. Модулів не знає.
+├─ ODC.Processing.Core  Обробка чужих файлів (зображення, .docx → PDF): спільна для кабінету й окремої служби.
 ├─ Modules/
 │  ├─ ODC.Modules.<Модуль>            Organizations (організації), People (структура, користувачі, ролі, журнал аудиту),
 │  │                                  Identity (вхід, активація, профіль), Documents (документи, перевірка підписів,
@@ -101,6 +107,7 @@ src/
 └─ ODC.Client           React-клієнт (SPA на /): shared (API, сесія, переклади, підпис, UI-компоненти, стилі)
                         → features (auth, documents, news, structure, profile, admin, help…)
                         → app (маршрути, захист сторінок, оболонка).
+services/processing     Служба обробки файлів: власне рішення ODC.Processing.slnx, без бази й ключів кабінету.
 tests/
 ├─ Modules/ODC.Modules.<Модуль>.UnitTests  Тести модуля: доменні правила, сценарії через увесь конвеєр (на PostgreSQL).
 ├─ ODC.Platform.UnitTests Платформа: конвеєр, доменні події, outbox, JWT, пошта, файли, бази організацій.
@@ -177,7 +184,9 @@ tests/
 
 **Спробувати в контейнерах.** `deploy/container` містить образ кабінету й `compose.yaml` для проби на одній машині:
 PostgreSQL, кабінет і nginx із https. П'ять кроків, відмінності від робочого кабінету, оновлення й копії —
-[docs/CONTAINERS.md](docs/CONTAINERS.md).
+[docs/CONTAINERS.md](docs/CONTAINERS.md). Увесь стек зі службами довкола (`deploy/stack`) —
+[docs/STACK.md](docs/STACK.md).
+
 ## Сторонні компоненти
 
 - IIT EUSignCP-JS (Бібліотека користувача ЦСК, `src/ODC.Web/wwwroot/lib/eusign`) і нативні модулі EUSignCP-CS (`src/ODC.Web/Native/iit`) — © АТ «ІІТ», використовуються відповідно до умов постачальника; ліцензія MIT на них не поширюється.

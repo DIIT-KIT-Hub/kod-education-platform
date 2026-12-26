@@ -44,6 +44,38 @@ Rules of this project:
   counterparties both use it.
 - **Where files lie**: `IBlobStore` (`FolderBlobStore`, `S3BlobStore`, chosen by `Storage:Provider`) under `LocalFileStorage` and the
   media storage; the encryption is above it. Nobody else opens a file of the storage, and `StorageCopy` moves them all.
+- **The place of the background work** (`Modules/`): `AddBackgroundWork<T>(WorkPlace.Worker | Web | Every)` is the only
+  way to register a hosted service (`AddHostedService` is banned: `src/BannedSymbols.txt`). Every process registers the
+  whole table and runs its part (`IProcessRole`). A service that is a singleton of its own already runs as that very
+  instance.
+- **Two ways of delivery** (`Infrastructure/Outbox`, `Outbox:Delivery`): `IIntegrationEventOutbox` is `OutboxDelivery`
+  (inline) or, in the mode `Broker` of a process that answers requests, `BrokerOutbox`: the rows are written as always,
+  then pointers to them are sent, at most 200 rows each, the first messages of a batch before the others. What a
+  reaction raises is delivered where it runs (`DeliveredMessage.Depth`). Both ways end in `OutboxDelivery.ProcessAsync`:
+  the inbox, the order, the attempts and the audit are the same, and a change of the rules is made there.
+- **The broker's client** (`Infrastructure/Broker`; registered always, connected only with `Broker:Host`):
+  `BrokerService` keeps the connection (reconnecting after 1 s, doubling to 30 s), `BrokerNames` names the objects,
+  `BrokerOutgoing` is a bounded queue per kind (2 048) that drops when it is full or nothing is connected — with a
+  throttled line, a metric and the readiness, never a failed request —, `PointerDelivery` delivers the rows a pointer
+  names under the dispatcher's advisory lock. A worker always takes pointers, a process of the role `All` only in the
+  mode `Broker`. The objects are the operator's: a process declares its own queue of signals and nothing else. A message
+  holds identifiers only: a new field with content is a wrong turn. An operator command sends nothing.
+- **Signals** (`ISignals`): `Publish(name, ids)` after the commit, `Subscribe(name, handler)` in a singleton. The
+  handler returns at once, never publishes the same signal and believes nothing: the signal may be lost, repeated or
+  forged, so it only makes the work look at the database earlier. The sending process is not told. A new name goes into
+  `SignalNames`, and its work keeps a round of its own.
+- **What lives in the memory of one process** and must not be relied on in another: `OrganizationRegistry`,
+  `AccessCache` and `SignInStandings` (caches, dropped elsewhere by a signal, else by their time), `OrganizationSchema`
+  (the marks `Failed` and `Deferred`), `MemberRepairs`, `OutboxSchedule`, `EmailQueue` and the other queues that only
+  wake a service, `SignInThrottle`, `RenewalLimiter`, the rate limits and every lane, the live connections. What another
+  process must know is a row in a database; a signal only says that it is there.
+- **The client of the processing service** (`Infrastructure/Processing`):
+  `ProcessingClient.SendAsync(route, content, length, maxAnswer, headers, …)` over `ProcessingHandler` (mutual TLS, the
+  pinned authority, the server's name checked, no proxy, redirect or cookies; made anew every ten minutes, so replaced
+  certificates are taken without a restart). It never throws for a service that is down: the answer says `Unavailable`,
+  which becomes `ProcessingErrors.Unavailable` (503 `processing_unavailable`). `RemoteImageProcessor` checks every
+  rendition (`RenditionCheck`) and logs one it refuses as critical: whoever answers so is not our service. The routes,
+  headers and limits are in `src/ODC.Processing.Core/Protocol`, one definition for both sides.
 - **The start** (`Infrastructure/Persistence/Seeding/DatabaseInitializer`): refuses a server older than
   PostgreSQL 19 (`MasterLocks.TakeAsync`, by the version it tells on connecting, before any query: review R5-A01), migrates
   the master as its owner, then prepares the master's application role (`PrepareMasterRoleAsync`; the operator's commands run it too, under the start's lock `MasterLocks.Start`, only adding what is missing: `RepairMasterRoleAsync`, reviews R4-X03, R5-Z05) before anything
@@ -58,6 +90,7 @@ Rules of this project:
   tests only. Integration events of the platform's own (`LeftOrganization`, `GuestsAdmitted`) live in `Shared/Domain`.
 - The interface translations of every project live here (`Shared/Localization/en/*.json`, embedded by
   `Directory.Build.props`).
-- References the shared kernel and the packages of the infrastructure (EF Core and Npgsql, Identity, Data Protection,
-  JWT, MailKit, HtmlSanitizer, Markdig, NetVips, OpenAPI, ClosedXML, AWSSDK.S3, DnsClient); imports `src/ODC.Server.props` (ASP.NET Core and the web
+- References the shared kernel, `src/ODC.Processing.Core` (which brings NetVips) and the packages of the infrastructure
+  (EF Core and Npgsql, Identity, Data Protection, JWT, MailKit, HtmlSanitizer, Markdig, OpenAPI, ClosedXML, AWSSDK.S3,
+  DnsClient, RabbitMQ.Client); imports `src/ODC.Server.props` (ASP.NET Core and the web
   SDK's global usings).

@@ -13,9 +13,15 @@
 - у кожному записі журналу аудиту, який запит залишив (`audit_entries.trace_id`, разом з `user_agent`);
 - у кожній відповіді API з помилкою як `traceId` (RFC 9457); клієнт після повідомлення про помилку сервера (5xx) показує
   його як «Код запиту для підтримки»;
-- у трасуванні й логах колектора OpenTelemetry, якщо його налаштовано.
+- у трасуванні й логах колектора OpenTelemetry, якщо його налаштовано;
+- у полі `trace_id` в OpenSearch, якщо журнали йдуть туди («Журнали в OpenSearch» нижче).
 
-Тож підтримка, отримавши код від людини:
+Коли кабінет працює кількома процесами, ідентифікатор той самий у всіх. Подія outbox зберігає трасування запиту
+(`outbox_messages.trace_parent`), тож доставка у воркері його продовжує; службі обробки файлів веб називає його в заголовку
+`ODC-Trace-Id`, і вона пише його в `@tr` свого рядка (лише рівно 32 шістнадцяткові цифри, інше відкидає).
+
+Тож підтримка, отримавши код від людини, шукає в таблиці `logs` (один процес без стеку; у стеку таблицю вимкнено, і той
+самий код шукають у Dashboards):
 
 ```sql
 SELECT timestamp, level, message, exception FROM logs WHERE trace_id = '4bf92f3577b34da6a3ce929d0e0e4736' ORDER BY timestamp;
@@ -51,8 +57,52 @@ SELECT timestamp, level, message, exception FROM logs WHERE trace_id = '4bf92f35
 
 Код перевірки паперової копії стоїть у самій адресі (`/verify/…`, `/api/v1/verification/…`), тому рядок запиту, рядок помилки й
 атрибути спанів (`url.path`, `http.target`, `http.url`) показують замість нього `***` (`SecretPaths`, `IncomingAddressRedactor`).
-Журнал доступу проксі цього не робить: див. [DEPLOYMENT.md](DEPLOYMENT.md). Коди, які нікуди не ведуть, лог лише рахує — рядок на
+Зразок `deploy/nginx/odc.conf` маскує код у журналі доступу так само, без огляду на регістр, і не пише параметрів запиту; журнал
+помилок nginx формату не має й пише весь рядок запиту ([DEPLOYMENT.md](DEPLOYMENT.md)). Коди, які нікуди не ведуть, лог лише рахує — рядок на
 хвилину.
+
+## Журнали в OpenSearch
+
+Так працює стек у Docker ([STACK.md](STACK.md)). Один процес без стеку (systemd, `deploy/container`) лишається з файлом і таблицею
+`logs`.
+
+```
+веб, воркер, обробка ─ файли CLEF, том на процес ─▶ Fluent Bit ─ TLS, odc_ingest ─▶ OpenSearch ◀─ odc_reader ─ Dashboards
+проксі, RabbitMQ, Valkey, clamd ─ консоль через Docker ─▶ Fluent Bit                               (лише 127.0.0.1)
+```
+
+- **Файл — це буфер.** `Logs:FileFormat=Json` пише CLEF із шаблоном (`@mt`) і готовим текстом (`@m`). Fluent Bit лише читає файли.
+  Кабінет не має до OpenSearch ні мережі, ні пароля й не помічає, що той не працює: після повернення Fluent Bit дочитує.
+  Подія пропадає, лише якщо перерва довша за життя файлів, а для консолей інших контейнерів — якщо їхня черга перевищила
+  256 МБ.
+- **Індекси**: `odc-logs-app-РРРР.ММ.ДД` — веб, воркер, обробка, 31 день; `odc-logs-infra-РРРР.ММ.ДД` — проксі (журнал доступу),
+  RabbitMQ, Valkey, clamd, 14 днів. Старі видаляє політика ISM; змінена політика діє на нові індекси.
+- **Поля**: `@timestamp`, `service`, `level`, `message`, `message_template`, `exception`, `trace_id`, `span_id`, поля рядка запиту
+  (`RequestMethod`, `RequestPath`, `StatusCode`, `Elapsed`, `Handler`, `ErrorCode`, `DbCommands`, `DbMilliseconds`, `Route`,
+  `Organization`, `UserId`, `ClientIp`), решта — у `properties` (`properties.SourceContext`). `service` — звідки прийшов
+  рядок, а не те, що каже сама подія, тож процес не може назватися іншим.
+- **Облікові записи**: `odc_ingest` (Fluent Bit) лише додає, `odc_reader` (людина) лише читає; входу без пароля немає. Десять
+  хибних паролів за п'ять хвилин закривають обліковий запис на п'ять хвилин, `odc_ingest` теж: файли тим часом чекають.
+- **Пошук.** Dashboards слухає лише `127.0.0.1:5601` сервера, тож заходять через тунель SSH як `odc_reader`. Один раз створіть
+  шаблон індексів `odc-logs-*` з полем часу `@timestamp`, далі в Discover:
+  `trace_id : "4bf92f3577b34da6a3ce929d0e0e4736"`. Інші запити: `level : "Error" and service : "worker"`,
+  `StatusCode >= 500`, `ErrorCode : "database_busy"`. Типово показано останні 15 хвилин — розширте період.
+
+**Чого там немає.** Журналу аудиту: його цінність — у ланцюжку й тригері, а копія нічого не доводить. Логів PostgreSQL: у них
+команди з даними. Журналу помилок nginx. Коди паперових копій і адреси e-mail маскуються ще до запису, а Fluent Bit
+(`odc.lua`) маскує їх удруге в кожному текстовому полі. Це друга лінія, а не дозвіл писати в лог введене людиною.
+`ClientIp`, `UserId` і user agent там **є**, і це персональні дані: пароль `odc_reader` дають лише названим людям.
+
+**За чим стежити.** Готовність кабінету про цей шлях не знає (`LogSinkHealth` стежить за файлом). Перевіряйте в Discover, що
+найновіший `@timestamp` кожного `service` — не старший за кілька хвилин. Fluent Bit відповідає в мережі `logs` на порту 2020:
+`fluentbit_output_dropped_records_total` більше нуля — OpenSearch відмовив події назавжди; ріст
+`fluentbit_output_retries_total` — він не приймає. Його `/api/v1/health` недоступного OpenSearch не показує.
+
+Перевірено наживо 2026-12-26: події всіх трьох процесів приходять у `odc-logs-app-*`, проксі, RabbitMQ і Valkey — у
+`odc-logs-infra-*`; пробні коди копій (і в іншому регістрі) та адресу пошти в шляху знайдено нуль разів; `odc_reader` не може
+писати й видаляти, `odc_ingest` — читати й видаляти, без пароля не пускає. Dashboards (лише на 127.0.0.1:5601, кореневий розділ лише
+для читання, не від root, близько 360 МБ) впускає `odc_reader` з його паролем і показує йому журнали; з хибним паролем — 401.
+Перевіряли через його API, а не очима в браузері.
 
 ## Захист журналу аудиту від підробки
 
@@ -84,7 +134,7 @@ AWS CloudTrail чи ledger SQL Server):
 
 - `Audit:CheckpointInterval` (15 хв, від 1 хв до доби) і `Audit:VerificationInterval` (доба, від години до тижня) —
   перевірка ланцюжків журналу аудиту.
-- `Logs:FileFormat` — `Text` або `Json`; `Logs:CollectorMinimumLevel` — нижній рівень логів для колектора (Information).
+- `Logs:DatabaseTable` (`logs`; порожнє — без таблиці й з'єднань до її бази), `Logs:FileFormat` — `Text` або `Json`; `Logs:CollectorMinimumLevel` — нижній рівень логів для колектора (Information).
 - `Telemetry:ServiceName` (`odc`), `Telemetry:TraceSamplingRatio` (0–1, типово 1), `Telemetry:TrustIncomingTraceContext`
   (`false`; вмикайте лише за шлюзом, який сам ставить `traceparent`).
 - Куди надсилати — стандартні змінні OpenTelemetry: `OTEL_EXPORTER_OTLP_ENDPOINT` (без неї нічого не надсилається, але
@@ -96,13 +146,34 @@ AWS CloudTrail чи ledger SQL Server):
 результатом і кодом помилки), `odc.outbox.deliveries` (доставки за подією й результатом: processed, retried, dead),
 `odc.email.sent`, `odc.email.dead`, `odc.webhook.deliveries` (спроби доставити вебхук за результатом: delivered, retried,
 dead), `odc.audit.entries` (за журналом: organization, platform), `odc.files.scanned` (перевірені на шкідливий код файли за
-результатом: clean, infected, unavailable), `odc.log.failures`. Рядки логу про вебхук називають лише
+результатом: clean, infected, unavailable), `odc.log.failures`. З брокером ще `odc.broker.published` (вказівники й сигнали за
+`odc.broker.message` і результатом: published, dropped, failed), `odc.broker.consumed` (вказівники, взяті воркером: delivered,
+nothing, unavailable, put_off, failed, unreadable) і `odc.broker.signals` (отримані сигнали за назвою). Рядки логу про вебхук називають лише
 хост його адреси, а про відхилені ключі API — їхню кількість раз на хвилину, без самих ключів. Запис аудиту дії, яку
 виконав ключ API, має на початку `user_agent` `odc-api-key/<ідентифікатор> "<назва>"`; клієнта, який сам так назвався,
 журнал позначає `(unverified)`.
 Метрики пулів Npgsql (`db.client.connection.*`) розрізняє мітка `db.client.connection.pool.name`: `odc` — майстер-база,
 `odc-org` — бази організацій (одна назва на всі: метрика не називає організації), `odc-log` — лог. Запит, на який база не
 відповіла вчасно, отримує 503 `database_busy` з `Retry-After` і лишається в лозі помилкою.
+
+Кожен рядок логу має властивість `Service`: `all`, `web` або `worker` за `Hosting:Role`, у службі обробки — `processing`.
+
+Перевірки `/health/ready`, пов'язані зі службами довкола кабінету (кожна — `Degraded`, тобто кабінет працює далі):
+
+| Перевірка | Коли є | Про що каже |
+| --- | --- | --- |
+| `broker` | задано `Broker:Host` | процес не з'єднаний із RabbitMQ або за останню хвилину не зміг передати вказівник; події доставляє обхід воркера |
+| `live-backplane` | задано `Realtime:Redis:ConnectionString` | немає з'єднання: живі повідомлення не доходять до людей інших процесів |
+| `processing` | задано `Processing:Url` | служба не відповідає: зображення й PDF із .docx отримують 503 |
+| `antivirus` | роль із запитами | налаштований clamd не відповідає: завантаження відхиляються (`WhenUnavailable=Refuse`) |
+| `signing`, `jwt-key` | роль із запитами | підпис і ключ токенів |
+| `documents-integrity`, `documents-evidence` | роль із фоновою роботою | пошкоджені файли документів (стан береться й із бази, тож переживає перезапуск); прострочене поновлення доказів |
+
+Готовність у кожного процесу своя: опитуйте і веб, і воркера. Веб не знає, що воркер зупинився.
+
+**Відомий шум, який не є збоєм**: попередження EF про `DocumentText.Content` за кожного запуску; один рядок «Failed to determine
+the https port for redirect»; `Degraded`, поки завантажений список довіри чекає схвалення (так задумано: `trust-list approve`);
+попередження про повільні команди на слабкій машині.
 
 Тривоги варто будувати на `odc.outbox.deliveries{odc.outcome="dead"}`, `odc.email.dead`, `odc.log.failures`, частці
 відповідей 5xx (`http.server.request.duration`) і p95 `odc.request.duration`. Готовий перелік сигналів безпеки з порогами
