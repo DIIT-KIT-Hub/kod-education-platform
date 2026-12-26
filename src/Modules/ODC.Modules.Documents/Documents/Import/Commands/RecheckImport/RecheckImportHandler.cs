@@ -45,7 +45,7 @@ internal sealed class RecheckImportHandler(
         }
 
         var import = found.Value;
-        var document = await db.Documents.AsNoTracking().FirstAsync(d => d.Id == import.DocumentId, cancellationToken);
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().FirstAsync(d => d.Id == import.DocumentId, cancellationToken);
         if (!await desk.MayManageAsync(document, cancellationToken))
         {
             return Error.Forbidden();

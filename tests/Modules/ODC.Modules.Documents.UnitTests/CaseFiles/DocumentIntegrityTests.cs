@@ -1,10 +1,19 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.CaseFiles.Commands.AcknowledgeIntegrityFailure;
 using ODC.Modules.Documents.CaseFiles.Domain;
+using ODC.Modules.Documents.CaseFiles.Options;
 using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.CaseFiles.Queries.ListIntegrityChecks;
 using ODC.Modules.Documents.CaseFiles.Services;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Audit;
 
 namespace ODC.Modules.Documents.UnitTests.CaseFiles;
@@ -84,6 +93,116 @@ public sealed class DocumentIntegrityTests(PostgresDatabase database) : CaseFile
         Assert.False(check.Record(null, null, DocumentWorld.Start.AddDays(2)));
         Assert.True(check.Record(IntegrityFailure.FileMissing, null, DocumentWorld.Start.AddDays(3)));
         Assert.Null(check.AcknowledgedAt);
+    }
+
+    [Fact]
+    public async Task After_a_restart_the_readiness_tells_of_the_failures_the_databases_remember()
+    {
+        var id = await DamagedAsync();
+        await using var services = Services();
+        var alerts = new IntegrityAlerts();
+
+        Assert.Equal(HealthStatus.Degraded, await StatusAsync(services, alerts));
+
+        // The answer is enough for a minute.
+        Assert.True((await Member(Keeper).SendAsync(new AcknowledgeIntegrityFailureCommand(id))).IsSuccess);
+        Assert.Equal(HealthStatus.Degraded, await StatusAsync(services, alerts));
+        Pass(IntegrityAlerts.ReadingInterval);
+        Assert.Equal(HealthStatus.Healthy, await StatusAsync(services, alerts));
+    }
+
+    [Fact]
+    public async Task An_organization_that_does_not_answer_keeps_what_the_memory_knows()
+    {
+        _ = await DamagedAsync();
+        await using var services = Services(isDown: true);
+        var alerts = new IntegrityAlerts();
+
+        Assert.Equal(HealthStatus.Healthy, await StatusAsync(services, alerts));
+
+        alerts.Set(World.World.A.Id, 1);
+        Pass(IntegrityAlerts.ReadingInterval);
+        Assert.Equal(HealthStatus.Degraded, await StatusAsync(services, alerts));
+    }
+
+    [Fact]
+    public async Task The_databases_are_not_asked_once_the_first_round_finished()
+    {
+        await using var services = Services();
+        var alerts = new IntegrityAlerts();
+        using var service = new CaseFileIntegrityService(Registry(), Scopes(services), alerts, Options.Create(new LongTermOptions { Enabled = true }), World.Clock, NullLogger<CaseFileIntegrityService>.Instance);
+        await service.RunOnceAsync(Token);
+
+        // Found by another server since: this one learns of it in its next round.
+        _ = await DamagedAsync();
+        Assert.Equal(HealthStatus.Healthy, await StatusAsync(services, alerts));
+        await service.RunOnceAsync(Token);
+        Assert.Equal(HealthStatus.Degraded, await StatusAsync(services, alerts));
+    }
+
+    [Fact]
+    public async Task Nothing_is_asked_while_the_checks_are_off()
+    {
+        _ = await DamagedAsync();
+        await using var services = Services();
+
+        Assert.Equal(HealthStatus.Healthy, await StatusAsync(services, new IntegrityAlerts(), isEnabled: false));
+    }
+
+    /// <summary>
+    /// Runs the server's work in the organizations of a process.
+    /// </summary>
+    /// <param name="services">The services of the process.</param>
+    /// <returns>The runner.</returns>
+    private static OrganizationScopes Scopes(ServiceProvider services)
+        => new(services.GetRequiredService<IServiceScopeFactory>(), new OrganizationSchema(), NullLogger<OrganizationScopes>.Instance);
+
+    /// <summary>
+    /// A filed document whose file was changed, found by a round of the check.
+    /// </summary>
+    /// <returns>The document.</returns>
+    private async Task<Guid> DamagedAsync()
+    {
+        var id = await FiledAsync();
+        World.Files.Stored[await KeyAsync(id)] = "інший вміст"u8.ToArray();
+        Assert.Equal(1, await CheckAsync());
+        return id;
+    }
+
+    /// <summary>
+    /// The services of a process that has just started: the organizations share the database of the tests.
+    /// </summary>
+    /// <param name="isDown">Whether the databases of the organizations do not answer.</param>
+    /// <returns>The services.</returns>
+    private ServiceProvider Services(bool isDown = false) => new ServiceCollection()
+        .AddScoped<OrganizationContext>()
+        .AddScoped(_ => isDown ? throw new InvalidOperationException("The database is down") : World.OpenContext())
+        .AddScoped(provider => new DocumentIntegrity(
+            provider.GetRequiredService<OrganizationDbContext>(),
+            World.Files,
+            World.Audit,
+            Options.Create(new LongTermOptions { Enabled = true }),
+            World.Clock,
+            NullLogger<DocumentIntegrity>.Instance))
+        .BuildServiceProvider();
+
+    /// <summary>
+    /// The registry of the cabinet.
+    /// </summary>
+    /// <returns>The registry.</returns>
+    private OrganizationRegistry Registry() => Member(Keeper).Get<OrganizationRegistry>();
+
+    /// <summary>
+    /// Asks the readiness as the probe does: the check is made anew each time, the alerts are the process's.
+    /// </summary>
+    /// <param name="services">The services of the process.</param>
+    /// <param name="alerts">Its alerts.</param>
+    /// <param name="isEnabled">Whether the files are checked regularly.</param>
+    /// <returns>The status.</returns>
+    private async Task<HealthStatus> StatusAsync(ServiceProvider services, IntegrityAlerts alerts, bool isEnabled = true)
+    {
+        var check = new IntegrityHealthCheck(alerts, Registry(), Scopes(services), Options.Create(new LongTermOptions { Enabled = isEnabled }), World.Clock, NullLogger<IntegrityHealthCheck>.Instance);
+        return (await check.CheckHealthAsync(new HealthCheckContext(), Token)).Status;
     }
 
     /// <summary>

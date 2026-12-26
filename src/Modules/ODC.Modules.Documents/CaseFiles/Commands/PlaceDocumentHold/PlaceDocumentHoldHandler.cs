@@ -43,7 +43,7 @@ internal sealed class PlaceDocumentHoldHandler(
         }
 
         var id = request.DocumentId;
-        var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         if (document is null || !await documents.IsVisibleAsync(id, cancellationToken))
         {
             return DocumentService.NotFound();

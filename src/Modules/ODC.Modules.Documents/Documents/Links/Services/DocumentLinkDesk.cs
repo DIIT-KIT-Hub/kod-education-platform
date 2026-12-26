@@ -41,7 +41,7 @@ internal sealed class DocumentLinkDesk(OrganizationDbContext db, ICurrentUser cu
     /// <returns>The document (not tracked), or the refusal.</returns>
     public async Task<Result<Document>> FindToChangeAsync(Guid id, CancellationToken cancellationToken)
     {
-        var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
         {
             return DocumentService.NotFound();

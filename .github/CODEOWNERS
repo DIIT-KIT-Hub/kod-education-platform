@@ -38,6 +38,10 @@
 /docs/migration-squashes.md                             @ShpurykGleb
 /docs/signing-samples.md                                @ShpurykGleb
 
+# Deployment: the images, the stack, the samples; the processing service, which parses other people's files
+/deploy/                                                @ShpurykGleb
+/services/processing/                                   @ShpurykGleb
+
 # Build, CI and security policy; the shape of the modular monolith (project references)
 /.github/                                               @ShpurykGleb
 /Directory.Build.props                                  @ShpurykGleb

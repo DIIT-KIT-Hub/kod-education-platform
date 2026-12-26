@@ -158,7 +158,7 @@ internal sealed class ExternalInvitations(
     /// <returns>A task.</returns>
     public async Task SettleAsync(Guid documentId, CancellationToken cancellationToken)
     {
-        var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().Include(static d => d.InvitedSigners).FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
         if (document is null)
         {
             return;

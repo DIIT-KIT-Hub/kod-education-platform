@@ -44,6 +44,7 @@ internal sealed class AppealAnswers(OrganizationDbContext db, AppealDesk desk, T
 
         var ids = appeals.Select(static a => a.AnswerDocumentId!.Value).Distinct().ToList();
         var completed = await documents.AsNoTracking()
+            .IgnoreAutoIncludes()
             .Where(d => ids.Contains(d.Id) && d.CompletedAt != null)
             .ToDictionaryAsync(static d => d.Id, static d => d.CompletedAt!.Value, cancellationToken);
         var moment = timeProvider.GetUtcNow();

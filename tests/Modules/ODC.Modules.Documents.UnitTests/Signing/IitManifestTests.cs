@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -195,6 +196,31 @@ public sealed class IitManifestTests : IDisposable
     }
 
     [Fact]
+    public void A_compressed_copy_of_a_browser_file_counts_only_when_it_unpacks_to_the_checked_file()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_folder.Path, "published")).FullName;
+        File.WriteAllText(Path.Combine(folder, "a.js"), "first()");
+        var files = new Dictionary<string, string> { ["a.js"] = Hash("first()") };
+        var manifest = new IitManifest(new Dictionary<string, IReadOnlyDictionary<string, string>> { [IitManifest.Browser] = files, ["linux-x64"] = files });
+        Pack(Path.Combine(folder, "a.js.br"), "first()", static file => new BrotliStream(file, CompressionLevel.Fastest));
+        Pack(Path.Combine(folder, "a.js.gz"), "first()", static file => new GZipStream(file, CompressionLevel.Fastest));
+
+        // What a publish writes beside the static files it serves compressed.
+        Assert.Empty(manifest.Compare(IitManifest.Browser, folder));
+
+        // The native modules have no copies: whatever stands beside them is one file too many.
+        Assert.Equal(["a.js.br is not part of the checked release", "a.js.gz is not part of the checked release"], manifest.Compare("linux-x64", folder));
+
+        Pack(Path.Combine(folder, "a.js.br"), "first();evil()", static file => new BrotliStream(file, CompressionLevel.Fastest));
+        File.WriteAllText(Path.Combine(folder, "a.js.gz"), "no archive");
+        File.WriteAllText(Path.Combine(folder, "b.js.br"), "of no checked file");
+
+        Assert.Equal(
+            ["a.js.br differs from the checked release", "a.js.gz differs from the checked release", "b.js.br is not part of the checked release"],
+            manifest.Compare(IitManifest.Browser, folder));
+    }
+
+    [Fact]
     public void The_browser_library_as_shipped_is_intact()
     {
         var (integrity, logger) = Integrity(CopyOfTheBrowserLibrary());
@@ -287,6 +313,19 @@ public sealed class IitManifestTests : IDisposable
     /// <param name="text">The text.</param>
     /// <returns>The hash (lower case).</returns>
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
+    /// <summary>
+    /// Writes a compressed copy of a text.
+    /// </summary>
+    /// <param name="path">The file to write.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="pack">Makes the compressing stream over the file.</param>
+    private static void Pack(string path, string text, Func<Stream, Stream> pack)
+    {
+        using var file = File.Create(path);
+        using var packed = pack(file);
+        packed.Write(Encoding.UTF8.GetBytes(text));
+    }
 
     /// <summary>
     /// Copies the repository's browser library into the web root of the temporary folder.

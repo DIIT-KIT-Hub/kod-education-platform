@@ -28,7 +28,7 @@ internal static class LetterheadFiles
             return;
         }
 
-        var document = await db.Documents.FirstAsync(d => d.Id == link.FromId, cancellationToken);
+        var document = await db.Documents.IgnoreAutoIncludes().FirstAsync(d => d.Id == link.FromId, cancellationToken);
         var requisites = await db.DocumentTypes.AsNoTracking()
             .Where(t => t.Id == document.DocumentTypeId)
             .Select(static t => t.LetterheadRequisites)

@@ -45,6 +45,7 @@ internal sealed class ExternalUpkeep(OrganizationDbContext db, ExternalInvitatio
                 && (i.PendingCode != null || !documents.Any(d => d.Id == i.DocumentId && d.Status == DocumentStatus.InSigning && d.SubmittedAt == i.SentAt)))
             .Select(static i => i.DocumentId)
             .Distinct()
+            .OrderBy(static id => id)
             .Take(BatchSize)
             .ToListAsync(cancellationToken);
         foreach (var id in behind)
@@ -81,7 +82,7 @@ internal sealed class ExternalUpkeep(OrganizationDbContext db, ExternalInvitatio
         var count = 0;
         foreach (var invitation in due)
         {
-            var document = await db.Documents.AsNoTracking().FirstAsync(d => d.Id == invitation.DocumentId, cancellationToken);
+            var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().Include(static d => d.InvitedSigners).FirstAsync(d => d.Id == invitation.DocumentId, cancellationToken);
             invitation.End(ExternalInvitationState.Expired, now);
             invitations.Record(AuditActions.ExternalInvitationExpired, document, invitation.InvitedSignerId);
             try

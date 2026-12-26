@@ -37,7 +37,7 @@ internal sealed class GetDocumentCaseFileHandler(OrganizationDbContext db, CaseF
             return new DocumentCaseFileDto(null, null, IsHeld: false, [], CanFile: false, CanHold: false);
         }
 
-        var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         if (document is null)
         {
             return DocumentService.NotFound();

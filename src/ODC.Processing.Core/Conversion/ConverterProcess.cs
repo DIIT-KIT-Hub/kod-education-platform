@@ -8,6 +8,9 @@ namespace ODC.Processing.Core.Conversion;
 /// Runs LibreOffice without a window for one file: with a profile and a folder of its own, deleted at once, a bare
 /// environment, a time limit and a limit of what it writes. The folders hold documents in the open for as long as a
 /// conversion takes, so only the service's account may read them. What it wrote is nobody's PDF yet: the caller checks it.
+/// The program is told to read the file as a .docx and nothing else (<see cref="DocxFilter"/>): left to itself it tells the
+/// format by the content and would open a text, a page of HTML or a document of any older format under that name, with
+/// every reader it has. What does not even begin as an archive is not given to it at all.
 /// </summary>
 /// <param name="settings">How it is run.</param>
 /// <param name="notDeleted">Told of a folder of a run that could not be deleted.</param>
@@ -22,6 +25,11 @@ public sealed class ConverterProcess(ConverterSettings settings, Action<Exceptio
     /// How many times the folder of a run is deleted before it is left to the next start.
     /// </summary>
     private const int DeleteAttempts = 10;
+
+    /// <summary>
+    /// LibreOffice's name of its reader of .docx files (Office Open XML), the only one a conversion may use.
+    /// </summary>
+    private const string DocxFilter = "MS Word 2007 XML";
 
     /// <summary>
     /// How old a folder a stopped server left behind must be to be deleted: a younger one may be another server's.
@@ -44,6 +52,11 @@ public sealed class ConverterProcess(ConverterSettings settings, Action<Exceptio
     private static readonly string[] Inherited = ["PATH", "SystemRoot", "LANG", "LC_ALL"];
 
     /// <summary>
+    /// Gets how a .docx file begins: the header of the first entry of its archive.
+    /// </summary>
+    private static ReadOnlySpan<byte> ArchiveStart => [0x50, 0x4B, 0x03, 0x04];
+
+    /// <summary>
     /// Makes a PDF of a .docx file.
     /// </summary>
     /// <param name="docx">The file, at its start (owned by the caller).</param>
@@ -57,9 +70,13 @@ public sealed class ConverterProcess(ConverterSettings settings, Action<Exceptio
         {
             var input = Path.Combine(folder, "document.docx");
             var output = Path.Combine(folder, "out");
-            await using (var file = new FileStream(input, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await using (var file = new FileStream(input, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
             {
                 await docx.CopyToAsync(file, cancellationToken);
+                if (!await IsArchiveAsync(file, cancellationToken))
+                {
+                    return new ConversionOutcome(ConversionVerdict.NoResult);
+                }
             }
 
             _ = Directory.CreateDirectory(output);
@@ -74,6 +91,7 @@ public sealed class ConverterProcess(ConverterSettings settings, Action<Exceptio
                 "--nofirststartwizard",
                 "--nolockcheck",
                 "--norestore",
+                $"--infilter={DocxFilter}",
                 "--convert-to",
                 "pdf:writer_pdf_Export",
                 "--outdir",
@@ -141,6 +159,20 @@ public sealed class ConverterProcess(ConverterSettings settings, Action<Exceptio
         {
             Delete(folder);
         }
+    }
+
+    /// <summary>
+    /// Whether a written file begins as an archive does.
+    /// </summary>
+    /// <param name="file">The file, readable.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether it does.</returns>
+    private static async Task<bool> IsArchiveAsync(FileStream file, CancellationToken cancellationToken)
+    {
+        var start = new byte[ArchiveStart.Length];
+        file.Position = 0;
+        var read = await file.ReadAtLeastAsync(start, start.Length, throwOnEndOfStream: false, cancellationToken);
+        return read == start.Length && start.AsSpan().SequenceEqual(ArchiveStart);
     }
 
     /// <summary>

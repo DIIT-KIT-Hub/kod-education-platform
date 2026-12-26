@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Discussion.Services;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
-using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -20,8 +19,7 @@ namespace ODC.Modules.Communication.News.Discussion.Commands.DeleteNewsComment;
 /// <param name="currentUser">The current user.</param>
 /// <param name="access">The discussion rights.</param>
 /// <param name="audit">The audit logger (moderation).</param>
-/// <param name="events">Tells that the comment is no more.</param>
-internal sealed class DeleteNewsCommentHandler(MasterDbContext db, ICurrentUser currentUser, DiscussionAccess access, IAuditLogger audit, DomainEvents events)
+internal sealed class DeleteNewsCommentHandler(MasterDbContext db, ICurrentUser currentUser, DiscussionAccess access, IAuditLogger audit)
     : IRequestHandler<DeleteNewsCommentCommand, Result>
 {
     /// <inheritdoc />
@@ -59,8 +57,7 @@ internal sealed class DeleteNewsCommentHandler(MasterDbContext db, ICurrentUser 
             db.NewsComments.Remove(comment);
         }
 
-        // What a notification quotes of the comment goes with it (audit OBJ-07).
-        events.Raise(new ContentDeleted(commentId));
+        comment.AnnounceDeletion();
         await db.SaveChangesAsync(cancellationToken);
 
         // A deleted comment kept only for this reply goes too once its branch is empty, up the thread.

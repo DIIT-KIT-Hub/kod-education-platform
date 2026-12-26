@@ -121,8 +121,10 @@ services:
     pids_limit: 1024
     ulimits: { core: 0, nofile: 65536 }
     stop_grace_period: 60s
-    # A setting the start refuses (exit code 2) stays wrong: five attempts, then the container stays stopped.
-    restart: on-failure:5
+    # After a restart of the machine or of Docker the cabinet comes back by itself, which "on-failure" never does: a
+    # process that was told to stop has ended well. A setting the start refuses (exit code 2) is tried again with pauses
+    # that grow to a minute, until it is put right: the log says which.
+    restart: unless-stopped
 
   proxy:
     <<: *hardening

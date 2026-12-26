@@ -34,6 +34,18 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U odc" --health-interval 5s --health-timeout 5s --health-retries 10
+      # The broker of RealBrokerTests: the image of deploy/stack/compose.yaml (workflows.test.mjs holds them equal), with an
+      # account and a virtual host that live as long as the job. The port answers only once the account is there; the first
+      # check comes after 10 s, so it does not meet a node that is still writing its Erlang cookie.
+      rabbitmq:
+        image: rabbitmq:4.4.2@sha256:adbc4978c0a963c7318bae4ba862473c9ed50d0383c647d27ee22de5af5e13e8
+        env:
+          RABBITMQ_DEFAULT_USER: odc-ci
+          RABBITMQ_DEFAULT_PASS: odc-ci-only
+          RABBITMQ_DEFAULT_VHOST: odc-tests
+        ports: ["5672:5672"]
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity" --health-interval 10s --health-timeout 10s --health-retries 15
     env:
       # The tests create their own databases (and the organizations' roles) on this server, as the account the step
       # "Application account without SUPERUSER" creates: CREATEDB and CREATEROLE, never SUPERUSER, like the application's
@@ -42,6 +54,9 @@ jobs:
       ODC_TEST_DATABASE: Host=localhost;Port=5432;Database=odc;Username=odc_ci;Password=odc-ci-nosuper
       # pg_dump / pg_restore 19 for the backup and restore test.
       ODC_TEST_PG_TOOLS: /usr/lib/postgresql/19/bin
+      # The tests of the broker declare and delete the cabinet's exchanges and queues, so they get a virtual host of their
+      # own and refuse the cabinet's. CI=true makes them fail instead of skipping without this address.
+      ODC_TEST_BROKER: amqp://odc-ci:odc-ci-only@localhost:5672/odc-tests
       # A run of a protected branch's own code (the same condition as in the job "samples").
       ODC_TRUSTED_RUN: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/KOD/full-refactoring') && 'true' || 'false' }}
     steps:
@@ -104,6 +119,10 @@ jobs:
       - id: build_integration
         if: ${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}
         run: dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true
+      # The processing service has a solution of its own (services/processing), which neither build above holds.
+      - id: build_processing
+        if: ${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}
+        run: dotnet build services/processing/ODC.Processing.slnx -c Release
       # The built document tests for the job "samples", which builds nothing beside its secret.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ !cancelled() && steps.build_unit.outcome == 'success' && env.ODC_TRUSTED_RUN == 'true' }}
@@ -143,10 +162,15 @@ jobs:
         run: dotnet test tests/ODC.IntegrationTests -c Release --no-build --results-directory TestResults/integration --report-trx --coverage --coverage-settings "$GITHUB_WORKSPACE/.github/coverage/coverage.settings.xml" --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/tests/ODC.IntegrationTests/bin/Release/net11.0/iit
+      # The real service on a free port with certificates made in memory; libvips comes with its package and a script stands
+      # for LibreOffice, so the runner needs no tool. No coverage: the gates below measure the cabinet alone.
+      - name: Tests of the processing service (TRX)
+        if: ${{ !cancelled() && steps.build_processing.outcome == 'success' }}
+        run: dotnet test services/processing/tests/ODC.Processing.Tests -c Release --no-build --results-directory TestResults/processing --report-trx
       # The failed tests as annotations of the run (readable without signing in, unlike the job's log).
       - name: Failed tests (annotations)
         if: failure()
-        run: node .github/tests/trx-annotations.mjs TestResults/unit/*/*.trx TestResults/integration/*.trx
+        run: node .github/tests/trx-annotations.mjs TestResults/unit/*/*.trx TestResults/integration/*.trx TestResults/processing/*.trx
       # Every run merged line by line (a line counts when any run covered it); generated code and migrations are left
       # out. The minimums only catch a fall; the gate writes what it measured into the run's summary. It runs whenever
       # both builds succeeded, also after failed tests (review R7-Y01): a failed test still writes its run's report, so the

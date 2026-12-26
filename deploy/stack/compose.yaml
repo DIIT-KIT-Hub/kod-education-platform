@@ -46,6 +46,8 @@ x-odc-environment: &odc-environment
   # One process answers requests; two open the databases.
   Organizations__Servers: "1"
   Organizations__Processes: "2"
+  # Both processes and the operator's commands have the one volume of the backups and the audit archives.
+  Organizations__BackupRootShared: "true"
   Realtime__Redis__ChannelPrefix: odc
   # The files Fluent Bit reads, a volume per process; the table of the master is off.
   Logs__FileFormat: Json
@@ -73,8 +75,10 @@ x-odc-process: &odc-process
   pids_limit: 1024
   ulimits: { core: 0, nofile: 65536 }
   stop_grace_period: 60s
-  # A setting the start refuses (exit code 2) stays wrong: five attempts, then the container stays stopped.
-  restart: on-failure:5
+  # After a restart of the machine or of Docker the cabinet comes back by itself, which "on-failure" never does: a process
+  # that was told to stop has ended well. A setting the start refuses (exit code 2) is tried again with pauses that grow to
+  # a minute, until it is put right: the log says which.
+  restart: unless-stopped
 
 x-odc-volumes:
   - &odc-data odc-data:/var/lib/odc
@@ -550,7 +554,8 @@ services:
       - source: opensearch_admin_certificate
         target: /run/tls/admin.crt
     healthcheck: { disable: true }
-    tmpfs: ["/tmp:mode=1777,size=64m"]
+    # "exec": the security tool unpacks a library of its cryptography here and loads it.
+    tmpfs: ["/tmp:mode=1777,size=64m,exec"]
     volumes:
       - ./opensearch:/odc:ro
     networks: [logs]

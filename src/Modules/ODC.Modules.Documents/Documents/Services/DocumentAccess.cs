@@ -32,7 +32,8 @@ internal sealed class DocumentAccess(OrganizationDbContext db, ICurrentUser curr
             return null;
         }
 
-        var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        // Read around every document, so the row alone: nobody who gets the reading looks at the route.
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         if (document is null)
         {
             return null;

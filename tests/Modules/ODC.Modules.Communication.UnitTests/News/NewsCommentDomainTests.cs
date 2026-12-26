@@ -1,5 +1,6 @@
 using ODC.Modules.Communication.Contracts.Events;
 using ODC.Modules.Communication.News.Domain;
+using ODC.Modules.Notifications.Contracts.Events;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Communication.UnitTests.News;
@@ -65,6 +66,17 @@ public sealed class NewsCommentDomainTests
 
         comment.Edit("Стало", DateTimeOffset.UnixEpoch);
         Assert.Equal(new NewsCommentEdited(Article, comment.Id), Assert.Single(comment.TakeIntegrationEvents()));
+    }
+
+    [Fact]
+    public void A_deletion_is_announced_by_the_comment_itself()
+    {
+        var comment = new NewsComment(Article, Author, null, "Текст");
+        comment.TakeIntegrationEvents();
+
+        comment.AnnounceDeletion();
+
+        Assert.Equal(new ContentDeleted(comment.Id), Assert.Single(comment.TakeIntegrationEvents()));
     }
 
     [Fact]

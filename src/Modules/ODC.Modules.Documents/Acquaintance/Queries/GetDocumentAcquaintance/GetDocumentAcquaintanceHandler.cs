@@ -32,7 +32,7 @@ internal sealed class GetDocumentAcquaintanceHandler(OrganizationDbContext db, I
             return DocumentService.NotFound();
         }
 
-        var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == request.DocumentId, cancellationToken);
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().FirstOrDefaultAsync(d => d.Id == request.DocumentId, cancellationToken);
         if (document is null)
         {
             return DocumentService.NotFound();

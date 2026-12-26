@@ -118,11 +118,15 @@ internal sealed class ResolutionDesk(
             return new ResolutionView(reading.Document, new ResolutionTree([]), new HashSet<Guid>(), me, new HashSet<Guid>(), Manages: false, moment);
         }
 
-        var resolutions = await db.Resolutions
-            .Include(static r => r.Assignees)
-            .ThenInclude(static a => a.Answers)
-            .Where(r => r.DocumentId == documentId)
-            .ToListAsync(cancellationToken);
+        var resolutions = await ModelRules.InSnapshotAsync(
+            db,
+            ct => db.Resolutions
+                .Include(static r => r.Assignees)
+                .ThenInclude(static a => a.Answers)
+                .AsSplitQuery()
+                .Where(r => r.DocumentId == documentId)
+                .ToListAsync(ct),
+            cancellationToken);
         var tree = new ResolutionTree(resolutions);
         var absent = await ActiveAbsences.On(db, DeadlineRules.DayOf(moment))
             .Where(a => a.SubstituteId == me)

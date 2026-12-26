@@ -460,9 +460,9 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
   blocked in the cabinet too: open sessions, passwords and passkeys do not depend on the provider.
 - The same holds for a directory's administrator. While the directory is down, or taken off the operator's list, its people do not sign
   in: there is no way around it by the cabinet's password.
-- The code of a printed copy is a bearer secret on paper: whoever sees the sheet, or an access log that keeps the path of
-  `/verify/…` (the sample `deploy/nginx/odc.conf` does), reads the public page until the code is revoked. It shows no title and
-  no content. A renamed organization or a changed `Email:SiteUrl` breaks the printed codes. A forged sheet can lead to a look-alike site:
+- The code of a printed copy is a bearer secret on paper: whoever sees the sheet, or a log that keeps the path of
+  `/verify/…` (the access log of the sample `deploy/nginx/odc.conf` masks the code, the error log of nginx cannot), reads the
+  public page until the code is revoked. It shows no title and no content. A renamed organization or a changed `Email:SiteUrl` breaks the printed codes. A forged sheet can lead to a look-alike site:
   the address is printed beside the QR code for that reason. The 503 of an organization that is not ready tells a visitor who
   names its code that it exists; accepted, since a 404 would call a genuine copy a forgery.
 - An API key is a bearer secret: whoever copies it works with it, without a second factor, until it is revoked or ends. Its

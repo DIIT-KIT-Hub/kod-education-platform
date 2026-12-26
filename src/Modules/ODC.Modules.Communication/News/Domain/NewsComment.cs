@@ -1,4 +1,5 @@
 using ODC.Modules.Communication.Contracts.Events;
+using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
@@ -141,4 +142,12 @@ public sealed class NewsComment : AuditableEntity
         IsDeleted = true;
         Body = string.Empty;
     }
+
+    /// <summary>
+    /// Tells that the comment is no more, right before the save that deletes it or leaves its placeholder: what a
+    /// notification quotes of it goes too (audit OBJ-07). The comment itself raises the event, so it is written into the
+    /// master's outbox with that save and reaches the notifications of every organization, whatever organization the
+    /// request is in.
+    /// </summary>
+    public void AnnounceDeletion() => Raise(new ContentDeleted(Id));
 }

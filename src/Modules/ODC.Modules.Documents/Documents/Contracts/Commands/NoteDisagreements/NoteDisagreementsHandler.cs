@@ -45,6 +45,7 @@ internal sealed class NoteDisagreementsHandler(
 
         var id = request.Id;
         var document = await db.Documents.AsNoTracking()
+            .IgnoreAutoIncludes()
             .Include(static d => d.DocumentType)
             .Include(static d => d.SentVersion)
             .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);

@@ -54,16 +54,9 @@ internal sealed class UpdateDocumentTemplateHandler(
             return taken;
         }
 
-        IReadOnlyList<string> placeholders = [];
-        if (request.File is { } checkedFile)
+        if (request.File is { } offered && await DocumentTemplateService.CheckFileAsync(offered, cancellationToken) is { } unfit)
         {
-            var inspected = await templates.InspectAsync(checkedFile, cancellationToken);
-            if (!inspected.IsSuccess)
-            {
-                return inspected.Error;
-            }
-
-            placeholders = inspected.Value;
+            return unfit;
         }
 
         var reserved = await files.ReserveAsync(me, request.File, cancellationToken);
@@ -74,12 +67,22 @@ internal sealed class UpdateDocumentTemplateHandler(
 
         await using var space = reserved.Value;
         StoredFile? newFile = null;
+        IReadOnlyList<string> placeholders = [];
         if (request.File is { } upload)
         {
             if (await scan.RefuseAsync(upload, "document template", AuditTrail.Organization, cancellationToken) is { } refused)
             {
                 return refused;
             }
+
+            // Only a scanned file is unpacked and parsed.
+            var inspected = await templates.InspectAsync(upload, cancellationToken);
+            if (!inspected.IsSuccess)
+            {
+                return inspected.Error;
+            }
+
+            placeholders = inspected.Value;
 
             var blob = await storage.SaveAsync(upload.Content, DocumentTemplateService.Category, DocumentTemplateService.MaxFileSize, cancellationToken);
             newFile = new StoredFile(upload.FileName, DocumentFileRules.DocumentTypes[DocumentTemplateService.Extension], blob.Size, blob.Sha256, blob.StorageKey);

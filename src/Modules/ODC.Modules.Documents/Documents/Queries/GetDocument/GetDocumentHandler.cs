@@ -445,7 +445,7 @@ internal sealed class GetDocumentHandler(
             return null;
         }
 
-        var main = await db.Documents.AsNoTracking().Include(static d => d.SentVersion).FirstAsync(d => d.Id == mainId, cancellationToken);
+        var main = await db.Documents.AsNoTracking().IgnoreAutoIncludes().Include(static d => d.SentVersion).FirstAsync(d => d.Id == mainId, cancellationToken);
         var sent = await visibility.FindShownVersionAsync(main, cancellationToken);
         return new MainDocumentDto(main.Id, main.RegistrationNumber, sent?.Title ?? main.Title);
     }

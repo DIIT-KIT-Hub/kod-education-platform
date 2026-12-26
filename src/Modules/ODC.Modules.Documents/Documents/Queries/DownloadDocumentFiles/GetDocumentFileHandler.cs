@@ -28,7 +28,7 @@ internal sealed class GetDocumentFileHandler(OrganizationDbContext db, DocumentS
             return DocumentService.NotFound();
         }
 
-        var document = await db.Documents.AsNoTracking().Include(static d => d.SentVersion).FirstAsync(d => d.Id == request.Id, cancellationToken);
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().Include(static d => d.SentVersion).FirstAsync(d => d.Id == request.Id, cancellationToken);
         var file = (await visibility.FindShownVersionAsync(document, cancellationToken))?.File ?? document.File;
         var stream = await fileStorage.OpenReadAsync(file.StorageKey, cancellationToken);
         await activity.RecordDownloadAsync(request.Id, DocumentFileKind.Document);

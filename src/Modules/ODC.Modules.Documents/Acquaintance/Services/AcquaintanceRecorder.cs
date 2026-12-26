@@ -108,7 +108,7 @@ internal sealed class AcquaintanceRecorder(
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM acquaintance_rounds WHERE id = {roundId} FOR UPDATE", cancellationToken);
         var round = await db.AcquaintanceRounds.FirstOrDefaultAsync(r => r.Id == roundId && r.DocumentId == documentId, cancellationToken);
         var entry = await db.AcquaintanceEntries.FirstOrDefaultAsync(e => e.RoundId == roundId && e.MemberId == userId, cancellationToken);
-        var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
         if (round is null || entry is null || document is null)
         {
             return DocumentService.NotFound();

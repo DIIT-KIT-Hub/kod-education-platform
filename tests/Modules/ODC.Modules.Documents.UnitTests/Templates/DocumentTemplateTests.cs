@@ -131,6 +131,26 @@ public sealed class DocumentTemplateTests(PostgresDatabase database) : DocumentC
     }
 
     [Fact]
+    public async Task A_file_is_scanned_before_anything_unpacks_it()
+    {
+        var id = (await AddAsync("Готовий", "{{title}}")).Ok();
+        var kept = Assert.Single(World.Files.In(DocumentTemplateService.Category));
+
+        // An archive by its first bytes only: whatever opens it refuses it for its own reason.
+        var unread = (await Keeper().SendAsync(new CreateDocumentTemplateCommand(BuiltInDocumentTypes.Order, "Шаблон", Broken()))).Error;
+        Assert.Equal(ErrorType.Validation, unread?.Type);
+        Assert.NotEqual(UploadScan.InfectedCode, unread?.Code);
+
+        World.Scanner.IsConfigured = true;
+        World.Scanner.Answer = ScanResult.Infected("Eicar-Signature");
+        Assert.Equal(UploadScan.InfectedCode, (await Keeper().SendAsync(new CreateDocumentTemplateCommand(BuiltInDocumentTypes.Order, "Шаблон", Broken()))).Error?.Code);
+        Assert.Equal(UploadScan.InfectedCode, (await Keeper().SendAsync(new UpdateDocumentTemplateCommand(id, "Готовий", true, Broken()))).Error?.Code);
+
+        Assert.Equal(kept, Assert.Single(World.Files.In(DocumentTemplateService.Category)));
+        Assert.False(await World.Db.Set<StorageReservation>().AnyAsync(Token));
+    }
+
+    [Fact]
     public async Task A_template_documents_were_made_from_is_kept()
     {
         var id = (await AddAsync("Шаблон", "{{title}}")).Ok();
@@ -159,6 +179,16 @@ public sealed class DocumentTemplateTests(PostgresDatabase database) : DocumentC
     private static FileUpload Docx(string text)
     {
         var content = DocxFixture.Build(DocxFixture.Paragraph(text));
+        return new FileUpload(new MemoryStream(content), "template.docx", "application/octet-stream", content.Length);
+    }
+
+    /// <summary>
+    /// The upload of a file that begins like a .docx and is none.
+    /// </summary>
+    /// <returns>The upload.</returns>
+    private static FileUpload Broken()
+    {
+        byte[] content = [0x50, 0x4B, 0x03, 0x04, .. "not an archive at all"u8];
         return new FileUpload(new MemoryStream(content), "template.docx", "application/octet-stream", content.Length);
     }
 

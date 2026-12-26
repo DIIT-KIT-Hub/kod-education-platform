@@ -38,8 +38,18 @@ internal sealed class RouteUpkeep(OrganizationDbContext db, DomainEvents domainE
         => await AnnounceAsync(cancellationToken) + await FillAsync(cancellationToken);
 
     /// <summary>
+    /// Locks an absence until the end of the transaction: whoever changes what was told of it — a round of any server, the
+    /// person who ends it — does so one after another, and reads the absence only once it is locked.
+    /// </summary>
+    /// <param name="id">The absence.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when the absence is locked.</returns>
+    public Task LockAsync(Guid id, CancellationToken cancellationToken)
+        => db.Database.ExecuteSqlAsync($"SELECT 1 FROM member_absences WHERE id = {id} FOR NO KEY UPDATE", cancellationToken);
+
+    /// <summary>
     /// Announces the documents that wait for the person of an absence, so that their substitute is told of them, or no
-    /// longer asked. The caller saves.
+    /// longer asked. The caller saves; it holds the lock of an absence that exists already (<see cref="LockAsync"/>).
     /// </summary>
     /// <param name="absence">The absence, begun or over.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -87,7 +97,7 @@ internal sealed class RouteUpkeep(OrganizationDbContext db, DomainEvents domainE
     /// Announces the absences that began or ended since the last round.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>How many.</returns>
+    /// <returns>How many this round announced.</returns>
     private async Task<int> AnnounceAsync(CancellationToken cancellationToken)
     {
         var today = DeadlineRules.DayOf(timeProvider.GetUtcNow());
@@ -98,15 +108,44 @@ internal sealed class RouteUpkeep(OrganizationDbContext db, DomainEvents domainE
             .Select(static a => a.Id)
             .Take(BatchSize)
             .ToListAsync(cancellationToken);
+        var announced = 0;
         foreach (var id in due)
         {
-            var absence = await db.MemberAbsences.FirstAsync(a => a.Id == id, cancellationToken);
-            await MarkAsync(absence, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
+            if (await AnnounceOneAsync(id, cancellationToken))
+            {
+                announced++;
+            }
         }
 
-        return due.Count;
+        return announced;
     }
+
+    /// <summary>
+    /// Announces one absence. Safe on several servers: an absence has no row version, so its row is locked first and read
+    /// again under the lock. A round that waited for another one finds the absence marked and tells nobody again, and the
+    /// events are written into the outbox by the transaction that marks it.
+    /// </summary>
+    /// <param name="id">The absence.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether this round changed it.</returns>
+    private Task<bool> AnnounceOneAsync(Guid id, CancellationToken cancellationToken)
+        => ModelRules.InTransactionAsync(
+            db,
+            async ct =>
+            {
+                // The strategy may run the body again after a failure of the connection: nothing of the time before counts.
+                db.DiscardChanges();
+                await LockAsync(id, ct);
+                var absence = await db.MemberAbsences.FirstOrDefaultAsync(a => a.Id == id && a.SettledAt == null, ct);
+                if (absence is null)
+                {
+                    return false;
+                }
+
+                await MarkAsync(absence, ct);
+                return await db.SaveChangesAsync(ct) > 0;
+            },
+            cancellationToken);
 
     /// <summary>
     /// Looks again for the people of the steps that wait for them.

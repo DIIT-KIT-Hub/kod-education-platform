@@ -87,6 +87,12 @@ const dangerous = [
     { what: "a download saved and never checked", file: "ci.yml", from: "      - run: shellcheck deploy/odc-command\n", to: "      - run: shellcheck deploy/odc-command\n      - run: curl -fsSLo tool https://example.org/tool && chmod +x tool && ./tool\n", problem: /downloads what nothing checks/ },
     { what: "a machine of one's own", file: "ci.yml", from: "    name: CodeQL\n    runs-on: ubuntu-latest\n", to: "    name: CodeQL\n    runs-on: [self-hosted, linux]\n", problem: /codeql: runs on/ },
     { what: "a service's image by its tag", file: "ci.yml", first: true, from: "postgres:19.0-bookworm@sha256:4883da92f5782327992f60b6ce96c4f20040c73bad8486cf8c40f9ed4c0b578b", to: "postgres:19.0-bookworm", problem: /not pinned by its digest/ },
+    { what: "the broker's image by its tag", file: "ci.yml", from: "rabbitmq:4.4.2@sha256:adbc4978c0a963c7318bae4ba862473c9ed50d0383c647d27ee22de5af5e13e8", to: "rabbitmq:4.4.2", problem: /server: runs the image rabbitmq:4\.4\.2, not pinned by its digest/ },
+    { what: "the broker's image without its version", file: "ci.yml", from: "rabbitmq:4.4.2@", to: "rabbitmq:latest@", problem: /a RabbitMQ of their own/ },
+    { what: "the tests of the broker without an address", file: "ci.yml", from: "      ODC_TEST_BROKER: amqp://odc-ci:odc-ci-only@localhost:5672/odc-tests\n", to: "", problem: /a RabbitMQ of their own/ },
+    { what: "the tests of the broker in the cabinet's virtual host", file: "ci.yml", from: "          RABBITMQ_DEFAULT_VHOST: odc-tests\n", to: "          RABBITMQ_DEFAULT_VHOST: odc\n", problem: /a RabbitMQ of their own/ },
+    { what: "the tests of the processing service taken away", file: "ci.yml", from: "        run: dotnet test services/processing/tests/ODC.Processing.Tests ", to: "        run: echo ", problem: /the gate is gone: dotnet test services\/processing/ },
+    { what: "the tests of the processing service only after green ones", file: "ci.yml", from: "        if: ${{ !cancelled() && steps.build_processing.outcome == 'success' }}\n", to: "", problem: /the gate runs on another condition/ },
     { what: "another image by its tag", file: "ci.yml", from: "      - run: shellcheck deploy/odc-command\n", to: "      - run: docker run --rm koalaman/shellcheck:stable deploy/odc-command\n", problem: /not pinned by its digest/ },
     { what: "a job inside an image", file: "ci.yml", from: "    name: CodeQL\n", to: "    name: CodeQL\n    container: node:24\n", problem: /codeql: has container/ },
     { what: "a workflow of another repository with every secret", file: "vulnerabilities.yml", from: "\n  npm:\n", to: "\n  other:\n    uses: somebody/workflows/.github/workflows/build.yml@main\n    secrets: inherit\n\n  npm:\n", problem: /other: has uses[^]*other: has secrets/ },
@@ -175,8 +181,8 @@ test("only the step that unpacks the signing samples gets their key", () => {
 
 test("images are pinned by digest, and PostgreSQL is a version with the fixes", () => {
     const oldest = { 16: 16, 17: 12, 18: 7, 19: 0 };
-    const images = [...workflows.values()].flatMap(text => [...text.matchAll(/\b((?:postgres|nginx):\S+)/g)].map(match => match[1]));
-    assert.ok(images.length >= 3);
+    const images = [...workflows.values()].flatMap(text => [...text.matchAll(/\b((?:postgres|nginx|rabbitmq):\S+)/g)].map(match => match[1]));
+    assert.ok(images.length >= 4);
     for (const image of images) {
         assert.match(image, /^[\w.-]+:\d+\.\d+[\w.-]*@sha256:[0-9a-f]{64}$/, image);
         const [, major, minor] = /:(\d+)\.(\d+)/.exec(image).map(Number);
@@ -185,6 +191,14 @@ test("images are pinned by digest, and PostgreSQL is a version with the fixes", 
             assert.ok(workflows.get("ci.yml").includes(`postgresql-client-${major}`), `no pg_dump of version ${major}`);
         }
     }
+});
+
+test("the tests of the broker run on the RabbitMQ of the stack", () => {
+    // An update of one (Dependabot proposes the stack's) comes with the other, or the tests say nothing about what runs.
+    const imagesOf = text => [...text.matchAll(/^\s*image: (rabbitmq:\S+)/gm)].map(match => match[1]);
+    const stack = imagesOf(read("deploy/stack/compose.yaml"));
+    assert.equal(stack.length, 1);
+    assert.deepEqual(imagesOf(workflows.get("ci.yml")), stack);
 });
 
 test("the packages are compared with the advisories every day", () => {

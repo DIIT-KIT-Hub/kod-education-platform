@@ -71,7 +71,7 @@ internal sealed class AcquaintanceDesk(OrganizationDbContext db, DocumentService
             return DocumentService.NotFound();
         }
 
-        var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
         if (document is null)
         {
             return DocumentService.NotFound();

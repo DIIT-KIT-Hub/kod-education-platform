@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
 using ODC.Modules.Communication.News.Commands.CreateNewsArticle;
 using ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
@@ -14,7 +15,15 @@ using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Communication.News.Queries.GetNewsArticle;
 using ODC.Modules.Communication.Reactions.Domain;
+using ODC.Modules.Notifications.Contracts.Events;
+using ODC.Platform.Infrastructure.Outbox;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Files;
+using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel.Events;
 using ODC.SharedKernel.Media;
 using ODC.SharedKernel.Results;
 
@@ -22,6 +31,11 @@ namespace ODC.Modules.Communication.UnitTests.News;
 
 public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisposable
 {
+    /// <summary>
+    /// The test databases of the class.
+    /// </summary>
+    private readonly PostgresDatabase _database;
+
     /// <summary>
     /// The cabinet with organizations A (with subsidiary S) and B.
     /// </summary>
@@ -35,6 +49,7 @@ public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisp
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
+        _database = database;
         _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
     }
 
@@ -119,6 +134,36 @@ public sealed class NewsDiscussionTests : IClassFixture<PostgresDatabase>, IDisp
         Assert.True((await other.SendAsync(new DeleteNewsCommentCommand(article.Id, reply))).IsSuccess);
         Assert.Empty(_world.Master.NewsComments);
         Assert.Empty((await other.SendAsync(new GetNewsDiscussionQuery(article.Id, 1, 10, CommentSort.Best))).Ok().Comments);
+    }
+
+    [Fact]
+    public async Task A_deletion_is_written_into_the_outbox_of_the_master_with_its_save_whatever_organization_the_request_is_in()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var article = _world.News("Новина");
+        var author = _world.As(_world.EmployeeB);
+        var root = (await author.SendAsync(new CommentOnNewsCommand(article.Id, null, "Перший"))).Ok();
+        var reply = (await author.SendAsync(new CommentOnNewsCommand(article.Id, root, "Відповідь"))).Ok();
+
+        // The contexts of a request at the address of organization B, with the outbox of production.
+        var organization = new OrganizationContext();
+        organization.Enter(new Organization(_world.B.Id, _world.B.Code, _world.B.Name, "odc_tests_org_b"), OrganizationAccess.Member);
+        var ledger = new OutboxLedger();
+        var outbox = new OutboxInterceptor(new DomainEvents(), ledger, organization, TimeProvider.System, new OutboxSchedule());
+        await using var db = new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(_database.MasterOptions).AddInterceptors(outbox).Options);
+        var user = author.Get<ICurrentUser>();
+        var handler = new DeleteNewsCommentHandler(db, user, new DiscussionAccess(db, user), new RecordingAudit());
+
+        // The first leaves a placeholder; the second is removed and takes the placeholder along, which is told of no more.
+        Assert.True((await handler.HandleAsync(new DeleteNewsCommentCommand(article.Id, root), token)).IsSuccess);
+        Assert.True((await handler.HandleAsync(new DeleteNewsCommentCommand(article.Id, reply), token)).IsSuccess);
+
+        var written = ledger.Take();
+        Assert.Equal<IIntegrationEvent>([new ContentDeleted(root), new ContentDeleted(reply)], written.Select(static w => w.Event));
+        Assert.All(written, w => Assert.Same(db, w.Database));
+        var stored = await _world.Master.Set<OutboxMessage>().AsNoTracking().Select(static m => m.Id).ToListAsync(token);
+        Assert.Equal(written.Select(static w => w.Message.Id).Order(), stored.Order());
+        Assert.Empty(await _world.Master.NewsComments.AsNoTracking().ToListAsync(token));
     }
 
     [Fact]

@@ -37,7 +37,7 @@ internal sealed partial class CaseFileIntegrityService(
             var (isDone, open) = await scopes.TryRunAsync(organization, services => services.GetRequiredService<DocumentIntegrity>().RunAsync(cancellationToken), cancellationToken);
             if (isDone)
             {
-                alerts.Set(organization.Id, open);
+                alerts.SetChecked(organization.Id, open);
             }
         }
     }

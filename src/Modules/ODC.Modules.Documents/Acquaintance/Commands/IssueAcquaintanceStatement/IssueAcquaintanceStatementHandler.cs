@@ -55,7 +55,7 @@ internal sealed class IssueAcquaintanceStatementHandler(
             return Error.Conflict(Texts.T("Ви вже ознайомилися з цим документом."));
         }
 
-        var document = await db.Documents.AsNoTracking().FirstAsync(d => d.Id == request.DocumentId, cancellationToken);
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().FirstAsync(d => d.Id == request.DocumentId, cancellationToken);
         if (!document.IsFile(request.FileSha256))
         {
             return AcquaintanceRecorder.DocumentChanged();
@@ -68,6 +68,7 @@ internal sealed class IssueAcquaintanceStatementHandler(
         }
 
         var annexes = await db.Documents.AsNoTracking()
+            .IgnoreAutoIncludes()
             .Where(d => d.PackageId == request.DocumentId)
             .OrderBy(static d => d.PackageOrder)
             .ToListAsync(cancellationToken);

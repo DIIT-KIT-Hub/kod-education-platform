@@ -36,6 +36,17 @@ const tokenJobs = ["release.yml/gate", "release.yml/publish"];
 /** The jobs that run on a condition; every other job always runs. */
 const jobConditions = { "ci.yml/samples": "${{ !cancelled() }}" };
 
+/**
+ * The broker of the server's tests: a virtual host of theirs alone, on the job's own service (without the address the tests
+ * fail, and at another one they would delete somebody's queues). The words are no secret: the service ends with the job.
+ */
+const testBroker = {
+    job: "ci.yml/server",
+    address: "amqp://odc-ci:odc-ci-only@localhost:5672/odc-tests",
+    image: /^rabbitmq:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/,
+    variables: { RABBITMQ_DEFAULT_USER: "odc-ci", RABBITMQ_DEFAULT_PASS: "odc-ci-only", RABBITMQ_DEFAULT_VHOST: "odc-tests" },
+};
+
 /** Variables that change what a program of a later command runs. */
 const refusedVariables = ["BASH_ENV", "ENV", "PATH", "LD_PRELOAD", "NODE_OPTIONS", "DOTNET_STARTUP_HOOKS", "GIT_SSH_COMMAND"];
 
@@ -56,6 +67,8 @@ export const gates = [
     { job: "ci.yml/server", line: "dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context OrganizationDbContext || status=1", condition: "${{ !cancelled() && (steps.build_unit.outcome == 'success' || steps.build_integration.outcome == 'success') }}" },
     { job: "ci.yml/server", line: `LD_LIBRARY_PATH="$GITHUB_WORKSPACE/$folder/bin/Release/net11.0/iit" dotnet test "$folder" -c Release --no-build --results-directory "TestResults/unit/$(basename "$folder")" --report-trx ${coverage} || status=1`, condition: built },
     { job: "ci.yml/server", line: `dotnet test tests/ODC.IntegrationTests -c Release --no-build --results-directory TestResults/integration --report-trx ${coverage}`, condition: "${{ !cancelled() && steps.build_integration.outcome == 'success' }}" },
+    { job: "ci.yml/server", line: "dotnet build services/processing/ODC.Processing.slnx -c Release", condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}" },
+    { job: "ci.yml/server", line: "dotnet test services/processing/tests/ODC.Processing.Tests -c Release --no-build --results-directory TestResults/processing --report-trx", condition: "${{ !cancelled() && steps.build_processing.outcome == 'success' }}" },
     { job: "ci.yml/server", line: "node .github/coverage/coverage-gate.mjs --label server --lines 90 --branches 80 --exclude \"$GENERATED\" $REPORTS || status=1", condition: "${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}" },
     { job: "ci.yml/server", line: "node .github/coverage/coverage-gate.mjs --label domain --lines 96 --branches 90 --include \"/Modules/**/Domain/\" $REPORTS || status=1", condition: "${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}" },
     { job: "ci.yml/server", line: "! grep -q \"has the following vulnerable packages\" vulnerable.txt", condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' && steps.build_integration.outcome != 'skipped' }}" },
@@ -414,6 +427,13 @@ function jobProblems(name, job) {
     for (const service of Object.values(job.services ?? {})) {
         if (!/^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$/.test(service?.image ?? "")) {
             problems.push(`runs the image ${service?.image}, not pinned by its digest`);
+        }
+    }
+
+    if (name === testBroker.job) {
+        const broker = job.services?.rabbitmq;
+        if (!testBroker.image.test(broker?.image ?? "") || !same(broker.env, testBroker.variables) || job.env?.ODC_TEST_BROKER !== testBroker.address) {
+            problems.push("does not give the tests of the broker a RabbitMQ of their own (the service, its account and virtual host, ODC_TEST_BROKER)");
         }
     }
 

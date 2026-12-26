@@ -29,7 +29,7 @@ internal sealed class GetDocumentImportHandler(OrganizationDbContext db, Documen
         }
 
         var import = found.Value;
-        var document = await db.Documents.AsNoTracking().FirstAsync(d => d.Id == import.DocumentId, cancellationToken);
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().FirstAsync(d => d.Id == import.DocumentId, cancellationToken);
         return new DocumentImportDto(
             new UserRefDto(import.ImportedById, import.ImportedBy!.FullName, import.ImportedBy.PhotoId),
             import.ImportedAt,

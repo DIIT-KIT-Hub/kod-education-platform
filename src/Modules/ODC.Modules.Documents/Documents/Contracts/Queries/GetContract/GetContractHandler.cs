@@ -58,7 +58,7 @@ internal sealed class GetContractHandler(
             return DocumentService.NotFound();
         }
 
-        var document = await db.Documents.AsNoTracking().Include(static d => d.DocumentType).Include(static d => d.SentVersion).FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().Include(static d => d.DocumentType).Include(static d => d.SentVersion).FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         if (document is null || visibility.IsGuest || !ContractDesk.HasCard(document) || await visibility.FindShownVersionAsync(document, cancellationToken) is not null)
         {
             return ContractDesk.NoCard();

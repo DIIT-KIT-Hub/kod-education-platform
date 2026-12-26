@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -13,7 +14,8 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// and the native modules of EUSignCP-CS per platform (<see cref="NativeGroup"/>), checked before the library is loaded.
 /// A folder matches only with exactly the listed files: none missing, none changed and none added (a module the library
 /// would load from its folder); the files the native library writes into its folder itself (<see cref="IsWrittenByLibrary"/>)
-/// aside.
+/// aside, and the compressed copies a publish writes beside the browser's files (<c>.br</c>, <c>.gz</c>), each of which
+/// must unpack to its checked file.
 /// </summary>
 internal sealed class IitManifest
 {
@@ -26,6 +28,11 @@ internal sealed class IitManifest
     /// The name of the embedded manifest.
     /// </summary>
     private const string ResourceName = "ODC.Modules.Documents.IitManifest.json";
+
+    /// <summary>
+    /// The most a compressed copy of a file may unpack to: several times the largest file of the library.
+    /// </summary>
+    private const long MaxUnpacked = 256L << 20;
 
     /// <summary>
     /// The manifest built into the assembly.
@@ -166,8 +173,68 @@ internal sealed class IitManifest
             }
         }
 
+        // Publishing writes a compressed copy beside every static file, which the host serves to a browser that takes it
+        // (MapStaticAssets): one is the checked file only when it unpacks to it.
+        foreach (var copy in present.Order(StringComparer.Ordinal).ToList())
+        {
+            if (group != Browser || OriginalOf(copy) is not { } original || !expected.TryGetValue(original, out var hash))
+            {
+                continue;
+            }
+
+            present.Remove(copy);
+            if (!string.Equals(UnpackedHashOf(Path.Combine(folder, copy)), hash, StringComparison.Ordinal))
+            {
+                problems.Add($"{copy} differs from the checked release");
+            }
+        }
+
         problems.AddRange(present.Order(StringComparer.Ordinal).Select(static f => $"{f} is not part of the checked release"));
         return problems;
+    }
+
+    /// <summary>
+    /// The file a compressed copy stands for: its name without <c>.br</c> or <c>.gz</c>.
+    /// </summary>
+    /// <param name="file">The file's path.</param>
+    /// <returns>The path of the original, or null when the file is no compressed copy.</returns>
+    private static string? OriginalOf(string file)
+        => file.EndsWith(".br", StringComparison.Ordinal) || file.EndsWith(".gz", StringComparison.Ordinal) ? file[..^3] : null;
+
+    /// <summary>
+    /// The SHA-256 of what a compressed copy unpacks to.
+    /// </summary>
+    /// <param name="path">The compressed file.</param>
+    /// <returns>The hash (lower-case hexadecimal), or null when it does not unpack or unpacks to more than <see cref="MaxUnpacked"/>.</returns>
+    private static string? UnpackedHashOf(string path)
+    {
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
+            using Stream unpacked = path.EndsWith(".br", StringComparison.Ordinal)
+                ? new BrotliStream(file, CompressionMode.Decompress)
+                : new GZipStream(file, CompressionMode.Decompress);
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var buffer = new byte[1 << 16];
+            long total = 0;
+            int read;
+            while ((read = unpacked.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                total += read;
+                if (total > MaxUnpacked)
+                {
+                    return null;
+                }
+
+                hash.AppendData(buffer, 0, read);
+            }
+
+            return Convert.ToHexStringLower(hash.GetHashAndReset());
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

@@ -61,10 +61,9 @@ internal sealed class CreateDocumentTemplateHandler(
             return taken;
         }
 
-        var inspected = await templates.InspectAsync(request.File, cancellationToken);
-        if (!inspected.IsSuccess)
+        if (await DocumentTemplateService.CheckFileAsync(request.File, cancellationToken) is { } unfit)
         {
-            return inspected.Error;
+            return unfit;
         }
 
         var reserved = await files.ReserveAsync(me, request.File, cancellationToken);
@@ -77,6 +76,13 @@ internal sealed class CreateDocumentTemplateHandler(
         if (await scan.RefuseAsync(request.File, "document template", AuditTrail.Organization, cancellationToken) is { } refused)
         {
             return refused;
+        }
+
+        // Only a scanned file is unpacked and parsed.
+        var inspected = await templates.InspectAsync(request.File, cancellationToken);
+        if (!inspected.IsSuccess)
+        {
+            return inspected.Error;
         }
 
         var blob = await storage.SaveAsync(request.File.Content, DocumentTemplateService.Category, DocumentTemplateService.MaxFileSize, cancellationToken);

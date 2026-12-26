@@ -69,6 +69,7 @@ internal sealed class AnnulmentOutcome(OrganizationDbContext db, DocumentPackage
         var isArchived = original.Main.Status == DocumentStatus.Archived;
         var id = original.Main.Id;
         var acts = await db.Documents
+            .IgnoreAutoIncludes()
             .Where(d => d.AnnulsDocumentId == id && d.Status != DocumentStatus.InSigning && (d.Status == DocumentStatus.Archived) != isArchived)
             .ToListAsync(cancellationToken);
         foreach (var act in acts)

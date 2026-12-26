@@ -27,3 +27,26 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
+  # The images the Dockerfiles stand on. The cabinet's and the processing service's share their bases (ProcessingImageTests),
+  # so both change in one pull request; the .NET ones also follow global.json.
+  - package-ecosystem: docker
+    directories:
+      - /deploy/container
+      - /services/processing
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      dockerfiles:
+        patterns: ["*"]
+  # The images of the compose files. PostgreSQL, nginx and RabbitMQ stand in ci.yml too, which Dependabot does not change:
+  # the tests fail until the same image is written there (workflows.test.mjs, ContainerSamplesTests).
+  - package-ecosystem: docker-compose
+    directories:
+      - /deploy/container
+      - /deploy/stack
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3

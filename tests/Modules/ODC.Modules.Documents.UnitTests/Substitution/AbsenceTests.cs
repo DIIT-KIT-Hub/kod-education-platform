@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Contracts.Dtos;
+using ODC.Modules.Documents.Contracts.Events;
 using ODC.Modules.Documents.Substitution.Commands.EndAbsence;
 using ODC.Modules.Documents.Substitution.Commands.RecordAbsence;
 using ODC.Modules.Documents.Substitution.Domain;
@@ -7,6 +9,7 @@ using ODC.Modules.Documents.Substitution.Queries.SearchSubstitutes;
 using ODC.Modules.Documents.Substitution.Services;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -120,6 +123,45 @@ public sealed class AbsenceTests(PostgresDatabase database) : DocumentTestBase(d
         Assert.Null(notes[own]);
         Assert.Null(notes[stoodIn]);
     }
+
+    [Fact]
+    public async Task Two_servers_announce_an_absence_that_begins_once()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var id = (await RecordAsync(World.SignerA, World.SignerA, World.SignerA2, 1, 5)).Ok();
+        var document = await CreateAsync(submit: true, signers: [World.SignerA]);
+        World.Clock.Now = World.Clock.Now.AddDays(1);
+
+        await using var firstDb = World.OpenContext();
+        await using var secondDb = World.OpenContext();
+        DocumentWorld.Session[] servers = [World.As(World.RegistrarA, firstDb), World.As(World.RegistrarA, secondDb)];
+
+        // Somebody holds the absence until both rounds have found it due and wait for it.
+        await using var holder = World.OpenContext();
+        await using var held = await holder.Database.BeginTransactionAsync(token);
+        await holder.Database.ExecuteSqlAsync($"SELECT 1 FROM member_absences WHERE id = {id} FOR UPDATE", token);
+        var rounds = servers.Select(server => server.Get<RouteUpkeep>().RunAsync(token)).ToList();
+        await Eventually.UntilAsync(async () => await CountWaitingAsync(token) == servers.Length, TimeSpan.FromSeconds(20), "Both rounds wait for the absence");
+        await held.CommitAsync(token);
+
+        Assert.Equal(1, (await Task.WhenAll(rounds)).Sum());
+        var told = Assert.Single(servers.SelectMany(static server => server.Get<DomainEvents>().TakeIntegrationEvents()).OfType<DocumentSigningProgressed>());
+        Assert.Equal((document, DocumentProgressStep.HandedOver), (told.DocumentId, told.Step));
+
+        // The next round has nothing to tell.
+        Assert.Equal(0, await servers[0].Get<RouteUpkeep>().RunAsync(token));
+        Assert.Empty(servers[0].Get<DomainEvents>().TakeIntegrationEvents());
+    }
+
+    /// <summary>
+    /// Counts the sessions of the test database that wait for a lock.
+    /// </summary>
+    /// <param name="token">The token of the test.</param>
+    /// <returns>The number.</returns>
+    private Task<int> CountWaitingAsync(CancellationToken token)
+        => World.Db.Database
+            .SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock'")
+            .SingleAsync(token);
 
     private User Administrator()
     {

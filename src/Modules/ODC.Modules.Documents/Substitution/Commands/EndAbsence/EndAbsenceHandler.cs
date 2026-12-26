@@ -13,7 +13,8 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Substitution.Commands.EndAbsence;
 
 /// <summary>
-/// Ends the absence and takes the requests back from the substitute.
+/// Ends the absence and takes the requests back from the substitute, under the lock of the absence: a round of the upkeep
+/// that announces it at the same moment goes before or after, never in between.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="desk">The rules of the absences.</param>
@@ -33,20 +34,30 @@ internal sealed class EndAbsenceHandler(OrganizationDbContext db, AbsenceDesk de
         }
 
         var today = desk.Today;
-        var absence = await db.MemberAbsences.FirstOrDefaultAsync(a => a.Id == request.Id && a.MemberId == request.MemberId && a.EndedAt == null && a.EndsOn >= today, cancellationToken);
-        if (absence is null)
-        {
-            return Error.NotFound(Texts.T("Цю відсутність уже завершено або скасовано."));
-        }
+        return await ModelRules.InTransactionAsync<Result>(
+            db,
+            async ct =>
+            {
+                // The strategy may run the body again after a failure of the connection: nothing of the time before counts.
+                db.DiscardChanges();
+                audit.Discard();
+                await upkeep.LockAsync(request.Id, ct);
+                var absence = await db.MemberAbsences.FirstOrDefaultAsync(a => a.Id == request.Id && a.MemberId == request.MemberId && a.EndedAt == null && a.EndsOn >= today, ct);
+                if (absence is null)
+                {
+                    return Error.NotFound(Texts.T("Цю відсутність уже завершено або скасовано."));
+                }
 
-        absence.End(timeProvider.GetUtcNow());
-        await upkeep.MarkAsync(absence, cancellationToken);
-        audit.Add(
-            AuditActions.AbsenceEnded,
-            nameof(MemberAbsence),
-            absence.Id.ToString(),
-            string.Create(CultureInfo.InvariantCulture, $"{absence.StartsOn:yyyy-MM-dd} – {absence.EndsOn:yyyy-MM-dd}"));
-        await db.SaveChangesAsync(cancellationToken);
-        return Result.Success();
+                absence.End(timeProvider.GetUtcNow());
+                await upkeep.MarkAsync(absence, ct);
+                audit.Add(
+                    AuditActions.AbsenceEnded,
+                    nameof(MemberAbsence),
+                    absence.Id.ToString(),
+                    string.Create(CultureInfo.InvariantCulture, $"{absence.StartsOn:yyyy-MM-dd} – {absence.EndsOn:yyyy-MM-dd}"));
+                await db.SaveChangesAsync(ct);
+                return Result.Success();
+            },
+            cancellationToken);
     }
 }

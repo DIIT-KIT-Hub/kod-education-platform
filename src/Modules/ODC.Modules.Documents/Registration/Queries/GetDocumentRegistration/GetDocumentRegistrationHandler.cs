@@ -27,7 +27,7 @@ internal sealed class GetDocumentRegistrationHandler(OrganizationDbContext db, D
     {
         ArgumentNullException.ThrowIfNull(request);
         if (!await documents.IsVisibleAsync(request.DocumentId, cancellationToken)
-            || await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == request.DocumentId, cancellationToken) is not { } document)
+            || await db.Documents.AsNoTracking().IgnoreAutoIncludes().FirstOrDefaultAsync(d => d.Id == request.DocumentId, cancellationToken) is not { } document)
         {
             return DocumentService.NotFound();
         }

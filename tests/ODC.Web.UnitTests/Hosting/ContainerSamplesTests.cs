@@ -64,6 +64,24 @@ public sealed class ContainerSamplesTests
         Assert.Contains("    ssl_certificate_key /etc/ssl/odc/privkey.pem;", sample);
     }
 
+    [Fact]
+    public void The_proxys_sample_logs_neither_the_code_of_a_printed_copy_nor_the_parameters_of_a_request()
+    {
+        var sample = Read("deploy/nginx/odc.conf");
+        var format = Assert.Single(Lines(sample), static line => line.StartsWith("log_format ", StringComparison.Ordinal));
+
+        // The rule itself is tried on addresses in LogStackSamplesTests: both proxies have the same one.
+        Assert.Equal(MapOfLoggedAddresses(Read("deploy/stack/nginx/log-format.conf")), MapOfLoggedAddresses(sample));
+        Assert.StartsWith("log_format odc ", format, StringComparison.Ordinal);
+        Assert.Contains("\"$request_method $odc_logged_uri $server_protocol\"", format, StringComparison.Ordinal);
+        Assert.All(
+            ["$request ", "$request\"", "$request_uri", "$uri", "$document_uri", "$args", "$query_string", "$http_referer", "$http_cookie"],
+            variable => Assert.DoesNotContain(variable, format, StringComparison.Ordinal));
+        Assert.All(
+            Lines(sample).Select(static line => line.Trim()).Where(static line => line.StartsWith("access_log ", StringComparison.Ordinal) && line != "access_log off;"),
+            static line => Assert.EndsWith(" odc;", line, StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("deploy/container/Dockerfile")]
     [InlineData("deploy/container/compose.yaml")]
@@ -93,6 +111,21 @@ public sealed class ContainerSamplesTests
     /// <param name="path">Its path from the root.</param>
     /// <returns>The text.</returns>
     private static string Read(string path) => File.ReadAllText(Path.Combine(ServerAssemblies.RepositoryRoot(), path));
+
+    /// <summary>
+    /// The map that masks the addresses of a proxy's log.
+    /// </summary>
+    /// <param name="configuration">The configuration of the proxy.</param>
+    /// <returns>The lines of the map.</returns>
+    private static List<string> MapOfLoggedAddresses(string configuration)
+    {
+        var map = Lines(configuration)
+            .SkipWhile(static line => line != "map $uri $odc_logged_uri {")
+            .TakeWhile(static line => line != "}")
+            .ToList();
+        Assert.Equal(3, map.Count);
+        return map;
+    }
 
     /// <summary>
     /// The lines of a text.

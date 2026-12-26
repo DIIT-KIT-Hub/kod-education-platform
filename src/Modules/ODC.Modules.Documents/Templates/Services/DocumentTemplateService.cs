@@ -66,12 +66,13 @@ internal sealed class DocumentTemplateService(OrganizationDbContext db, IFileSto
     public static Error InUse() => Error.Conflict(Texts.T("За цим шаблоном уже створено документи, тому його не можна видалити. Зробіть його неактивним, щоб автори його не обирали."), InUseErrorCode);
 
     /// <summary>
-    /// Checks an uploaded file and lists its places. The stream is back at its beginning afterwards.
+    /// The cheap checks of an uploaded file, made before the malware scan: its type, size and first bytes. Nothing in it is
+    /// unpacked or parsed.
     /// </summary>
     /// <param name="file">The file.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The places, or the refusal.</returns>
-    public async Task<Result<List<string>>> InspectAsync(FileUpload file, CancellationToken cancellationToken)
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    public static async Task<Error?> CheckFileAsync(FileUpload file, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (!file.FileName.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
@@ -84,11 +85,19 @@ internal sealed class DocumentTemplateService(OrganizationDbContext db, IFileSto
             return Error.Validation(Texts.T("Розмір файлу не може перевищувати {0} МБ.", MaxFileSize / 1024 / 1024));
         }
 
-        if (!await FileSignatures.MatchesAsync(file.Content, file.FileName, cancellationToken))
-        {
-            return FileSignatures.Mismatch(file.FileName);
-        }
+        return await FileSignatures.MatchesAsync(file.Content, file.FileName, cancellationToken) ? null : FileSignatures.Mismatch(file.FileName);
+    }
 
+    /// <summary>
+    /// Unpacks an uploaded file and lists its places, only once <see cref="CheckFileAsync"/> passed it and the scanner found
+    /// no malware in it. The stream is back at its beginning afterwards.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The places, or the refusal.</returns>
+    public async Task<Result<List<string>>> InspectAsync(FileUpload file, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(file);
         using var turn = await lane.EnterAsync(cancellationToken);
         if (turn is null)
         {

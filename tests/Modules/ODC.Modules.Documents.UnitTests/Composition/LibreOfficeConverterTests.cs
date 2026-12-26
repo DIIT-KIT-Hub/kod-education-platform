@@ -20,6 +20,11 @@ public sealed class LibreOfficeConverterTests : IDisposable
     /// </summary>
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    /// <summary>
+    /// Gets a file that begins as a .docx does, which is all the converter itself looks at.
+    /// </summary>
+    private static byte[] Docx => [0x50, 0x4B, 0x03, 0x04, 0x14, 0x00];
+
     /// <inheritdoc />
     public void Dispose() => _folder.Dispose();
 
@@ -29,7 +34,24 @@ public sealed class LibreOfficeConverterTests : IDisposable
         var pdf = TextDocumentPdf.Write(new TextDocument("Назва", "1", null, "Організація", "<p>Текст</p>"), PdfFonts.Embedded);
         var converter = FakeConverter.Create(_folder, FakeConverter.Write(_folder.Path, pdf));
 
-        Assert.Equal(pdf, (await converter.ToPdfAsync([1], Token)).Ok());
+        Assert.Equal(pdf, (await converter.ToPdfAsync(Docx, Token)).Ok());
+
+        AssertClean();
+    }
+
+    [Fact]
+    public async Task What_does_not_begin_as_an_archive_never_reaches_the_program()
+    {
+        var pdf = TextDocumentPdf.Write(new TextDocument("Назва", "1", null, "Організація", "<p>Текст</p>"), PdfFonts.Embedded);
+        var converter = FakeConverter.Create(_folder, FakeConverter.Write(_folder.Path, pdf));
+
+        // The program here would answer with a good PDF whatever it is given.
+        foreach (var content in (byte[][])[[], [0x50, 0x4B], "<html><body>text</body></html>"u8.ToArray(), [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]])
+        {
+            var result = await converter.ToPdfAsync(content, Token);
+
+            Assert.Equal((LibreOfficeConverter.FailedCode, ErrorType.Unavailable), (result.Error?.Code, result.Error?.Type));
+        }
 
         AssertClean();
     }
@@ -90,7 +112,7 @@ public sealed class LibreOfficeConverterTests : IDisposable
     /// <returns>A task.</returns>
     private async Task AssertFailsAsync(string command, int timeoutSeconds = 30)
     {
-        var result = await FakeConverter.Create(_folder, command, timeoutSeconds).ToPdfAsync([1], Token);
+        var result = await FakeConverter.Create(_folder, command, timeoutSeconds).ToPdfAsync(Docx, Token);
 
         Assert.Equal((LibreOfficeConverter.FailedCode, ErrorType.Unavailable), (result.Error?.Code, result.Error?.Type));
         AssertClean();

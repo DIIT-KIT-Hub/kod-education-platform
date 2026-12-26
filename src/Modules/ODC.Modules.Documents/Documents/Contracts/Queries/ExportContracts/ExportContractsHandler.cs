@@ -1,5 +1,4 @@
 using System.Globalization;
-using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
 using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Register.Dtos;
@@ -37,14 +36,15 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
             return found.Error;
         }
 
-        if (await found.Value.Take(ExportDocumentsHandler.MaxRows + 1).CountAsync(cancellationToken) > ExportDocumentsHandler.MaxRows)
+        // One row more than the file takes tells that there are too many, without counting them all.
+        var contracts = await register.ReadRowsAsync(ContractRegister.Sort(found.Value, request.Filter).Take(ExportDocumentsHandler.MaxRows + 1), cancellationToken);
+        if (contracts.Count > ExportDocumentsHandler.MaxRows)
         {
             return Error.Validation(
                 Texts.T("Знайдено понад {0} документів. Звузьте відбір, щоб експортувати їх частинами.", ExportDocumentsHandler.MaxRows),
                 ExportDocumentsHandler.TooLargeErrorCode);
         }
 
-        var contracts = await register.ReadRowsAsync(ContractRegister.Sort(found.Value, request.Filter), cancellationToken);
         string[] headers =
         [
             Texts.T("Реєстраційний номер"),

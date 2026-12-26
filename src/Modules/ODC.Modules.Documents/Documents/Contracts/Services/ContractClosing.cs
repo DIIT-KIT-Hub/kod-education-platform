@@ -47,7 +47,7 @@ internal sealed class ContractClosing(
             return Error.Unauthorized();
         }
 
-        var document = await db.Documents.AsNoTracking().Include(static d => d.DocumentType).FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().Include(static d => d.DocumentType).FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
         {
             return DocumentService.NotFound();

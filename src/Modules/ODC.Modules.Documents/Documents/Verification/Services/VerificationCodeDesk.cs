@@ -40,7 +40,7 @@ internal sealed class VerificationCodeDesk(OrganizationDbContext db, DocumentSer
     /// <returns>The document with its signatures, or <see langword="null"/>.</returns>
     public async Task<Document?> FindDocumentAsync(Guid id, CancellationToken cancellationToken)
         => await desk.IsVisibleAsync(id, cancellationToken)
-            ? await db.Documents.AsNoTracking().Include(static d => d.Signatures).FirstOrDefaultAsync(d => d.Id == id, cancellationToken)
+            ? await db.Documents.AsNoTracking().IgnoreAutoIncludes().Include(static d => d.Signatures).FirstOrDefaultAsync(d => d.Id == id, cancellationToken)
             : null;
 
     /// <summary>
@@ -66,7 +66,7 @@ internal sealed class VerificationCodeDesk(OrganizationDbContext db, DocumentSer
             return [];
         }
 
-        var numbers = await db.Documents.AsNoTracking().Where(d => d.PackageId == main.Id).ToDictionaryAsync(static d => d.Id, static d => d.RegistrationNumber, cancellationToken);
+        var numbers = await db.Documents.AsNoTracking().IgnoreAutoIncludes().Where(d => d.PackageId == main.Id).ToDictionaryAsync(static d => d.Id, static d => d.RegistrationNumber, cancellationToken);
         var ids = numbers.Keys.ToList();
         var found = await db.DocumentVerificationCodes.Where(c => ids.Contains(c.DocumentId) && c.RevokedAt == null).ToListAsync(cancellationToken);
         return found.ConvertAll(c => (c.DocumentId, numbers[c.DocumentId], c));

@@ -211,8 +211,9 @@ public sealed partial class StackSamplesTests
         Assert.Contains("  Organizations__Processes: \"2\"", shared);
         Assert.Contains("  Seed__DemoData: \"false\"", shared);
 
-        // Exit code 2, a setting the start refuses, must not loop for ever.
-        Assert.Contains("  restart: on-failure:5", Block(Lines(Main), "x-odc-process: &odc-process"));
+        // The cabinet comes back after a restart of the machine: "on-failure" leaves a process that was stopped well down.
+        Assert.Contains("  restart: unless-stopped", Block(Lines(Main), "x-odc-process: &odc-process"));
+        Assert.Contains("  Organizations__BackupRootShared: \"true\"", shared);
         Assert.All(["web", "worker"], name => Assert.Contains("    <<: [*hardening, *odc-image, *odc-process]", services[name]));
         Assert.All(["web", "worker"], name => Assert.DoesNotContain(services[name], static line => line.StartsWith("    restart:", StringComparison.Ordinal)));
         Assert.Contains("      migrate: { condition: service_completed_successfully }", services["web"]);
