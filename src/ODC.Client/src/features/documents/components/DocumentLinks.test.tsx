@@ -106,13 +106,9 @@ describe("DocumentLinks", () => {
         await waitFor(() => expect(screen.queryByText("Пов'язані документи")).not.toBeInTheDocument());
     });
 
-    it("finds a document by two letters, never the document itself, and links it", async () => {
+    it("finds a document by two letters, asks the server to leave out the document itself, and links it", async () => {
         mockApi("get", "/api/v1/documents/{id}/links", { items: [], destroyed: [], canEdit: true });
-        const searched = mockApi(
-            "get",
-            "/api/v1/documents",
-            makePage([makeFound("doc-1", "Цей наказ"), makeFound("doc-2", "Торішній наказ")]),
-        );
+        const searched = mockApi("get", "/api/v1/documents", makePage([makeFound("doc-2", "Торішній наказ")]));
         const added = mockApi("post", "/api/v1/documents/{id}/links", 204);
         const { user } = renderPage(<DocumentLinks documentId="doc-1" />);
 
@@ -125,7 +121,7 @@ describe("DocumentLinks", () => {
         await chooseOption(user, "Цей документ", "Замінює");
         await user.type(screen.getByRole("searchbox"), "на{Enter}");
         await user.click(await screen.findByRole("button", { name: /Торішній наказ/ }));
-        expect(screen.queryByRole("button", { name: /Цей наказ/ })).not.toBeInTheDocument();
+        expect(searched.every((call) => call.query.getAll("Exclude").join() === "doc-1")).toBe(true);
         expect(searched.at(-1)?.query.get("Scope")).toBe("Accessible");
         expect(searched.every((call) => (call.query.get("Search") ?? "").length >= 2)).toBe(true);
         await user.click(screen.getByRole("button", { name: "Пов'язати" }));

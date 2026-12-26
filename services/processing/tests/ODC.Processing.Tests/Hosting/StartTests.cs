@@ -25,6 +25,8 @@ public sealed class StartTests : IDisposable
     [InlineData("--Tls:ClientAuthorityPath=")]
     [InlineData("--Images:Concurrent=0")]
     [InlineData("--Conversion:TimeoutSeconds=many")]
+    [InlineData("--Recognition:MaxPages=0")]
+    [InlineData("--Recognition:Languages=ukr --user-words")]
     public void A_setting_that_is_missing_or_wrong_stops_the_start(string setting)
         => Assert.Throws<ValidationException>(() => Build(setting));
 

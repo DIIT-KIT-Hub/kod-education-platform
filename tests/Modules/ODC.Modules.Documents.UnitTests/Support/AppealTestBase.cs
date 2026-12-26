@@ -135,7 +135,7 @@ public abstract class AppealTestBase : RegistrationTestBase
     /// <param name="executor">The executor.</param>
     /// <returns>The result.</returns>
     private protected async Task<Result> AssignAsync(User actor, Guid id, OrganizationUnit unit, User? executor)
-        => await Member(actor).SendAsync(new AssignAppealCommand(id, unit.Id, executor?.Id, false, null, await RevisionAsync(id)));
+        => await Member(actor).SendAsync(new AssignAppealCommand(id, unit.Id, executor?.Id, false, null, await AppealRevisionAsync(id)));
 
     /// <summary>
     /// Closes an appeal answered without a document.
@@ -145,14 +145,14 @@ public abstract class AppealTestBase : RegistrationTestBase
     /// <param name="answeredOn">The day of the answer.</param>
     /// <returns>The result.</returns>
     private protected async Task<Result> CloseAsync(User actor, Guid id, DateOnly? answeredOn)
-        => await Member(actor).SendAsync(new CloseAppealCommand(id, AppealOutcome.Satisfied, answeredOn, "Відповідь надіслано поштою", await RevisionAsync(id)));
+        => await Member(actor).SendAsync(new CloseAppealCommand(id, AppealOutcome.Satisfied, answeredOn, "Відповідь надіслано поштою", await AppealRevisionAsync(id)));
 
     /// <summary>
     /// The revision of an appeal.
     /// </summary>
     /// <param name="id">The appeal.</param>
     /// <returns>The revision.</returns>
-    private protected async Task<int> RevisionAsync(Guid id)
+    private protected async Task<int> AppealRevisionAsync(Guid id)
     {
         await using var db = World.OpenContext();
         return await db.Appeals.AsNoTracking().Where(a => a.Id == id).Select(static a => a.Revision).SingleAsync(Token);

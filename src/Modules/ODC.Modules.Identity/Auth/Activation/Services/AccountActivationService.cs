@@ -205,7 +205,9 @@ public sealed partial class AccountActivationService(
     }
 
     /// <summary>
-    /// Gets the state of an activation (after a reload of the page).
+    /// Gets the state of an activation (after a reload of the page). The password step, and with it the account's
+    /// address, is told only to the browser that entered the right code, and only while that step is really open; every
+    /// other state repeats what this browser typed itself, so an address without an account answers alike.
     /// </summary>
     /// <param name="flow">The activation.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -221,13 +223,18 @@ public sealed partial class AccountActivationService(
         }
 
         var stage = ActivationStage.Expired;
+        var email = flow.Email;
         if (challenge.IsUsable(now, Limits.MaxFailedAttempts))
         {
             if (challenge.VerifiedAt is not null)
             {
-                // Entered in this browser: the password step stays open (a newer code changes nothing); in another
-                // browser: this one has nothing left to do.
-                stage = challenge.IsVerifiedBy(BrowserOf(flow)) ? ActivationStage.Password : ActivationStage.Expired;
+                // Entered in this browser: the password step stays open (a newer code changes nothing) while the account
+                // still waits for it at that address; in another browser: this one has nothing left to do.
+                if (await FindPasswordStepAsync(flow, cancellationToken) is { } user)
+                {
+                    stage = ActivationStage.Password;
+                    email = user.Email ?? flow.Email;
+                }
             }
             else if (challenge.ForOtherBrowser || !await IsReplacedAsync(challenge, cancellationToken))
             {
@@ -237,7 +244,7 @@ public sealed partial class AccountActivationService(
             }
         }
 
-        return new ActivationStatus(stage, flow.Email, ResendAfter(challenge.CreatedAt, now));
+        return new ActivationStatus(stage, email, ResendAfter(challenge.CreatedAt, now));
     }
 
     /// <summary>
@@ -378,7 +385,8 @@ public sealed partial class AccountActivationService(
     /// </summary>
     /// <param name="user">The user.</param>
     /// <returns>The account.</returns>
-    private static ActivatedAccount Activated(User user) => new(user.FirstName, user.TwoFactorEnabled, user.PhotoId is not null);
+    private static ActivatedAccount Activated(User user)
+        => new(user.Email ?? string.Empty, user.FirstName, user.TwoFactorEnabled, user.PhotoId is not null);
 
     /// <summary>
     /// Logs a code request for an address without an account waiting for activation (the address is not logged).

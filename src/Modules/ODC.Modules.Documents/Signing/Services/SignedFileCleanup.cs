@@ -19,6 +19,11 @@ namespace ODC.Modules.Documents.Signing.Services;
 internal sealed partial class SignedFileCleanup(OrganizationDbContext db, SignedFileQuota quota, IFileStorage storage, ILogger<SignedFileCleanup> logger)
 {
     /// <summary>
+    /// The storage folder of the signing tool's files, and of nothing else (<see cref="SignedFileOrphans"/> relies on it).
+    /// </summary>
+    internal const string Category = "signed";
+
+    /// <summary>
     /// Takes a save back that did not succeed as far as its request can tell: gives its space back and removes its files, unless
     /// the row was written after all (the connection or an interceptor failed after the commit). The save removes its
     /// reservation in the transaction that writes the row, so the reservation decides: whoever removes it here knows that the
@@ -63,21 +68,25 @@ internal sealed partial class SignedFileCleanup(OrganizationDbContext db, Signed
     /// decided about the row stands.
     /// </summary>
     /// <param name="keys">The files.</param>
-    /// <returns>A task.</returns>
-    public async Task DeleteAsync(IReadOnlyCollection<string> keys)
+    /// <returns>How many were removed.</returns>
+    public async Task<int> DeleteAsync(IReadOnlyCollection<string> keys)
     {
         ArgumentNullException.ThrowIfNull(keys);
+        var removed = 0;
         foreach (var key in keys)
         {
             try
             {
                 await storage.DeleteAsync(key, CancellationToken.None);
+                removed++;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 LogNotDeleted(logger, exception, key);
             }
         }
+
+        return removed;
     }
 
     /// <summary>

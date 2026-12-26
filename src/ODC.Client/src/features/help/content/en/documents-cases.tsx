@@ -8,55 +8,55 @@ export function Content() {
     return (
         <>
             <p>
-                A case gathers the completed documents of one matter and sets how long they are kept. The list of an organization's cases
-                for a year is called the nomenclature. A records clerk or the head of the organization keeps it.
+                A file gathers the completed documents of one matter and sets how long they are kept. The list of an organization's files
+                for a year is called the file plan. A records clerk or the head of the organization keeps it.
             </p>
 
-            <h2>Draw up the nomenclature</h2>
+            <h2>Draw up the file plan</h2>
             <Steps>
                 <li>
-                    On the “Cases” page, click <Ui>New case</Ui>.
+                    On the “Files” page, click <Ui>New file</Ui>.
                 </li>
                 <li>Enter the year, the index, the title and the unit.</li>
                 <li>Choose how long to keep the documents and name the article of the schedule.</li>
                 <li>
-                    Click <Ui>Save the case</Ui>.
+                    Click <Ui>Save the file</Ui>.
                 </li>
             </Steps>
             <p>
-                Next year, there's no need to enter everything again. The <Ui>Copy to the next year</Ui> button copies the open cases that
-                you keep. The documents stay in their cases.
+                Next year, there's no need to enter everything again. The <Ui>Copy to the next year</Ui> button copies the open files that
+                you keep. The documents stay in their files.
             </p>
 
-            <h2>Put a document into a case</h2>
-            <p>Only signed and approved documents go into a case. Annexes move together with their main document.</p>
+            <h2>Add a document to a file</h2>
+            <p>Only signed and approved documents go into a file. Annexes move together with their main document.</p>
             <Steps>
                 <li>
-                    Open the document and click <Ui>Put into a case</Ui> in the “Case” section.
+                    Open the document and click <Ui>Add to a file</Ui> in the “File” section.
                 </li>
-                <li>Find the case by its index or title and choose it.</li>
+                <li>Find the file by its index or title and choose it.</li>
                 <li>
-                    Click <Ui>Put into a case</Ui>.
+                    Click <Ui>Add to a file</Ui>.
                 </li>
             </Steps>
             <p>
-                To file several documents, open the <Ui>All accessible</Ui> or <Ui>Archive</Ui> tab of the list. Click{" "}
-                <Ui>File into cases</Ui> and tick up to 50 documents.
+                To add several documents at once, open the <Ui>All accessible</Ui> or <Ui>Archive</Ui> tab of the list. Click{" "}
+                <Ui>Sort into files</Ui> and tick up to 50 documents.
             </p>
 
-            <h2>Close a case</h2>
+            <h2>Close a file</h2>
             <p>
-                When the year is over, open the case and click <Ui>Close the case</Ui>. The retention period is counted from 1 January of
+                When the year is over, open the file and click <Ui>Close the file</Ui>. The retention period is counted from 1 January of
                 the next year.
             </p>
-            <Warning>A closed case can't be opened again, and its documents can't be moved.</Warning>
+            <Warning>A closed file can't be opened again, and its documents can't be moved.</Warning>
 
-            <h2>Transfer a case to the archive</h2>
+            <h2>Transfer a file to the archive</h2>
             <p>
-                In a closed case, click <Ui>Download the archive package</Ui>. It holds the inventory, the files and the signatures of all
-                the documents. After the handover, click <Ui>Transferred to the archive</Ui>.
+                In a closed file, click <Ui>Download the archive package</Ui>. It holds the inventory, the contents and the signatures of
+                all the documents. After the handover, click <Ui>Transferred to the archive</Ui>.
             </p>
-            <Note>A transferred case can't be added to an act of destruction. Its documents stay in the cabinet.</Note>
+            <Note>A transferred file can't be added to an act of destruction. Its documents stay in the cabinet.</Note>
 
             <h2>Watch over long-term storage</h2>
             <Table caption="What the “Long-term storage” page shows" columns={["Tab", "What is on it"]}>
@@ -66,24 +66,24 @@ export function Content() {
                 </tr>
                 <tr>
                     <th scope="row">Damaged files</th>
-                    <td>Documents whose file or signature has changed or can't be read.</td>
+                    <td>Documents whose content or signature has changed or can't be read.</td>
                 </tr>
             </Table>
             <p>
-                The dates of the signatures are estimates: the cabinet neither changes nor renews the signatures themselves. If a file is
-                damaged, tell the server administrator: they may have a backup.
+                The dates of the signatures are estimates: the cabinet neither changes nor renews the signatures themselves. If a document
+                is damaged, tell the server administrator: they may have a backup.
             </p>
 
             <h2>Verify the evidence of preservation</h2>
             <p>
-                If the server administrator turned time-stamps on, the cabinet creates evidence for every closed case by itself. It proves
-                that the files of the case existed and haven't changed since the first time-stamp. The cabinet renews the evidence in
+                If the server administrator turned time-stamps on, the cabinet creates evidence for every closed file by itself. It proves
+                that the documents in the file existed and haven't changed since the first time-stamp. The cabinet renews the evidence in
                 advance, while the certificate of the time-stamping service is in force.
             </p>
             <Steps>
-                <li>Open a closed case and find the “Evidence of preservation” section.</li>
+                <li>Open a closed file and find the “Evidence of preservation” section.</li>
                 <li>
-                    Click <Ui>Verify the evidence</Ui>. The cabinet reads every file of the case, so a large case takes longer.
+                    Click <Ui>Verify the evidence</Ui>. The cabinet reads every document in the file, so a large file takes longer.
                 </li>
             </Steps>
             <Note>

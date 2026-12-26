@@ -22,6 +22,11 @@ internal sealed record ExtractedText(DocumentTextState State, string? Text = nul
     public static ExtractedText Unsupported { get; } = new(DocumentTextState.Unsupported);
 
     /// <summary>
+    /// Gets a value indicating whether a PDF has so little text for its pages that they are probably pictures.
+    /// </summary>
+    public bool IsSparse { get; init; }
+
+    /// <summary>
     /// The answer about a file that could not be read.
     /// </summary>
     /// <param name="code">The reason (<see cref="TextFailureCodes"/>).</param>

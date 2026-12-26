@@ -70,7 +70,7 @@ export function TicketPage() {
         // reload that failed keeps the request already shown.
         return (
             <>
-                <PageHeader title={t`Звернення`} breadcrumbs={[{ text: t`Підтримка`, to: "/requests" }]} />
+                <PageHeader title={t`Звернення до підтримки`} breadcrumbs={[{ text: t`Підтримка`, to: "/requests" }]} />
                 {isRefusal(ticket.error) && (
                     <Card>
                         <EmptyState

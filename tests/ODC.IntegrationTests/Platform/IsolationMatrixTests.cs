@@ -1075,7 +1075,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         return (method, route) switch
         {
             ("PUT", "/api/v1/documents/{id}") => Form(
-                [("Title", Taken), ("TypeId", BuiltInDocumentTypes.Order.ToString()), ("OrganizationUnitId", fund.UnitId.ToString()), ("Stages[0].Participants[0].UserId", fund.EmployeeId.ToString()), ("Stages[0].Participants[0].Role", nameof(ParticipantRole.Sign)), ("Submit", "true")],
+                [("Revision", "1"), ("Title", Taken), ("TypeId", BuiltInDocumentTypes.Order.ToString()), ("OrganizationUnitId", fund.UnitId.ToString()), ("Stages[0].Participants[0].UserId", fund.EmployeeId.ToString()), ("Stages[0].Participants[0].Role", nameof(ParticipantRole.Sign)), ("Submit", "true")],
                 new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
             ("PUT", "/api/v1/documents/{id}/status") => Json(new DocumentStatusRequestDto(DocumentStatus.Archived)),
             ("POST", "/api/v1/documents/{id}/rejections") => Json(new RejectionRequestDto(Taken)),
@@ -1100,7 +1100,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/documents/{id}/links") => Json(new DocumentLinkRequestDto(fund.DocumentId, DocumentLinkKind.Related)),
             ("POST", "/api/v1/documents/{id}/annexes") => Form([("Title", Taken)], new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
             ("PUT", "/api/v1/documents/{id}/annexes/order") => Json(new AnnexOrderRequestDto([fund.AnnexId])),
-            ("PUT", "/api/v1/documents/{id}/annexes/{annexId}") => Form([("Title", Taken), ("TypeId", BuiltInDocumentTypes.Order.ToString())], new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
+            ("PUT", "/api/v1/documents/{id}/annexes/{annexId}") => Form([("Revision", "1"), ("Title", Taken), ("TypeId", BuiltInDocumentTypes.Order.ToString())], new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
             ("POST", "/api/v1/documents/{id}/acquaintance") => Json(new ConfirmAcquaintanceRequestDto(Guid.NewGuid(), new string('0', 64))),
             ("POST", "/api/v1/documents/{id}/acquaintance/statement") => Json(new ConfirmAcquaintanceRequestDto(Guid.NewGuid(), new string('0', 64))),
             ("POST", "/api/v1/documents/{id}/acquaintance/signature") => Json(new SignAcquaintanceRequestDto(Guid.NewGuid(), Taken, "MAMCAQA=")),

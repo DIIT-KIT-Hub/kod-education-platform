@@ -6,6 +6,7 @@ using Microsoft.Extensions.Time.Testing;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Web.Realtime;
@@ -98,6 +99,7 @@ public sealed class LiveSignInsTests(PostgresDatabase database) : IClassFixture<
             new EphemeralDataProtectionProvider(),
             Options.Create(new SessionLifetimeOptions()),
             Options.Create(new JwtOptions()),
+            Options.Create(new OrganizationOptions()),
             new SignInStandings(clock),
             clock,
             NullLogger<RefreshTokenStore>.Instance);

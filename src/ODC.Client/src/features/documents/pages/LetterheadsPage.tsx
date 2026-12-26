@@ -40,7 +40,7 @@ export function LetterheadsPage() {
         },
         {
             key: "state",
-            title: t`Стан`,
+            title: t`Статус`,
             render: (letterhead) => (letterhead.isActive ? <Badge>{t`Активний`}</Badge> : <Badge tone="dashed">{t`Неактивний`}</Badge>),
         },
     ];

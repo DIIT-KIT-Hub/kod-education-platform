@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225224135_DirectoryProvidersAndProvisioning";
+    public override string LastMigrationId => "20261226090035_MemberRepairQueueAndSettingsRevision";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1275,6 +1275,11 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("email_enabled");
 
+                b.Property<int>("Revision")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
                 b.HasKey("UserId")
                     .HasName("pk_notification_settings");
 
@@ -2096,6 +2101,63 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("processed_at IS NOT NULL");
 
                 b.ToTable("outbox_messages");
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Tenancy.Members.MemberRepair", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("LeasedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("leased_until");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at");
+
+                b.Property<Guid?>("OrganizationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_id")
+                    .HasComment("Null: every organization of the account");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("revision");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_member_repairs");
+
+                b.HasIndex("NextAttemptAt")
+                    .HasDatabaseName("ix_member_repairs_next_attempt_at");
+
+                b.HasIndex("OrganizationId")
+                    .HasDatabaseName("ix_member_repairs_organization_id");
+
+                var index = b.HasIndex("UserId", "OrganizationId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_member_repairs_user_id_organization_id");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("member_repairs");
 
                 b
                     .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
@@ -3305,6 +3367,22 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_refresh_token_families_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Tenancy.Members.MemberRepair", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Tenancy.Organization", null)
+                    .WithMany()
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_member_repairs_organizations_organization_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_member_repairs_users_user_id");
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.RolePermission", b =>

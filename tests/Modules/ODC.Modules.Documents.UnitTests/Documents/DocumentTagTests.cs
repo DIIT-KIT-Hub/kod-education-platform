@@ -35,7 +35,7 @@ public sealed class DocumentTagTests(PostgresDatabase database) : DocumentCardTe
         var id = await TaggedAsync(submit: false, World.SignerA, "оренда", "Акт");
         Assert.Equal(["Акт", "оренда"], (await Member(World.AuthorA).SendAsync(new GetDocumentQuery(id))).Ok().Tags);
 
-        Assert.True((await Member(World.AuthorA).SendAsync(DocumentChange.Of(id, World, BuiltInDocumentTypes.Order) with { Tags = ["ОРЕНДА", "склад"] })).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync((await DocumentChange.OfAsync(id, World, BuiltInDocumentTypes.Order)) with { Tags = ["ОРЕНДА", "склад"] })).IsSuccess);
         Assert.Equal(["оренда", "склад"], (await Member(World.AuthorA).SendAsync(new GetDocumentQuery(id))).Ok().Tags);
     }
 
@@ -83,7 +83,7 @@ public sealed class DocumentTagTests(PostgresDatabase database) : DocumentCardTe
     {
         var id = await TaggedAsync(submit: true, World.SignerA, "оренда");
         await RefuseAsync(id, World.SignerA);
-        Assert.True((await Member(World.AuthorA).SendAsync(DocumentChange.Of(id, World, BuiltInDocumentTypes.Order) with { Tags = ["таємний"] })).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync((await DocumentChange.OfAsync(id, World, BuiltInDocumentTypes.Order)) with { Tags = ["таємний"] })).IsSuccess);
 
         Assert.Empty(await SuggestAsync(World.SignerA, "та"));
         Assert.Empty(await FindAsync(World.SignerA, "таємний"));

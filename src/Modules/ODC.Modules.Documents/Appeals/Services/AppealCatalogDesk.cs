@@ -42,7 +42,7 @@ internal sealed class AppealCatalogDesk(OrganizationDbContext db, DocumentVisibi
     /// The error of a topic that does not exist in this organization's database.
     /// </summary>
     /// <returns>The error.</returns>
-    public static Error TopicNotFound() => Error.NotFound(Texts.T("Тематику звернень не знайдено."));
+    public static Error TopicNotFound() => Error.NotFound(Texts.T("Тему звернень не знайдено."));
 
     /// <summary>
     /// The error of a day that is not in this organization's calendar.
@@ -54,7 +54,7 @@ internal sealed class AppealCatalogDesk(OrganizationDbContext db, DocumentVisibi
     /// The error of a deletion of a topic appeals have.
     /// </summary>
     /// <returns>The error.</returns>
-    public static Error TopicInUse() => Error.Conflict(Texts.T("Цю тематику вже мають звернення, тому її не можна видалити. Зробіть її неактивною."), TopicInUseErrorCode);
+    public static Error TopicInUse() => Error.Conflict(Texts.T("Цю тему вже мають звернення, тому її не можна видалити. Зробіть її неактивною."), TopicInUseErrorCode);
 
     /// <summary>
     /// Changes a topic and saves it.
@@ -109,7 +109,7 @@ internal sealed class AppealCatalogDesk(OrganizationDbContext db, DocumentVisibi
             }
             catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception, AppealConfiguration.TopicNameIndex))
             {
-                return Error.Conflict(Texts.T("Тематика з такою назвою вже є."), TopicTakenErrorCode);
+                return Error.Conflict(Texts.T("Тема з такою назвою вже є."), TopicTakenErrorCode);
             }
             catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception, AppealConfiguration.DayIndex))
             {

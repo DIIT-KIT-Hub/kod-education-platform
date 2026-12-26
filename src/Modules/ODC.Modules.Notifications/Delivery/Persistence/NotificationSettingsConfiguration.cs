@@ -16,6 +16,7 @@ internal sealed class NotificationSettingsConfiguration : IEntityTypeConfigurati
         builder.ToTable("notification_settings", static table => table.HasCheckConstraint("ck_notification_settings_digest_hour", "digest_hour BETWEEN 0 AND 23"));
         builder.HasKey(static s => s.UserId);
         builder.Property(static s => s.UserId).ValueGeneratedNever();
+        builder.Property(static s => s.Revision).IsConcurrencyToken();
         builder.HasOne<User>().WithOne().HasForeignKey<NotificationSettings>(static s => s.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }

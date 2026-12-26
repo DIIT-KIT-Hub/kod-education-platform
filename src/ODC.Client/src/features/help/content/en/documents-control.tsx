@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                The <Ui>Execution control</Ui> page shows the <Ref to="documents-resolutions">assignments</Ref> put under control on the
-                documents you can view. In the menu it is <Ui>Control</Ui> in the documents section.
+                The <Ui>Assignment tracking</Ui> page shows the tracked <Ref to="documents-resolutions">assignments</Ref> on the documents
+                you can view. In the menu it is <Ui>Tracking</Ui> in the documents section.
             </p>
 
             <h2>What you see now</h2>
@@ -39,9 +39,9 @@ export function Content() {
                 <Ui>Not done by the due date</Ui> — the last day fell within the period and has passed, and there is still no report.
             </p>
 
-            <h2>What was taken off control</h2>
+            <h2>What is no longer tracked</h2>
             <p>
-                The <Ui>Taken off control</Ui> table shows who took an assignment off control in the period, when and why.
+                The <Ui>No longer tracked</Ui> table shows who stopped tracking an assignment in the period, when and why.
             </p>
 
             <h2>Units and people</h2>

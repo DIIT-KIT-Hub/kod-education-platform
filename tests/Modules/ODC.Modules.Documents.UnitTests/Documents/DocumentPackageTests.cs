@@ -84,7 +84,7 @@ public sealed class DocumentPackageTests(PostgresDatabase database) : DocumentCa
         var second = (await AddAsync(main)).Ok();
         var third = (await AddAsync(main)).Ok();
 
-        Assert.True((await Author().SendAsync(new UpdateAnnexCommand(main, second, "Графік", null, BuiltInDocumentTypes.Memo, []))).IsSuccess);
+        Assert.True((await Author().SendAsync(new UpdateAnnexCommand(main, second, await RevisionAsync(second), "Графік", null, BuiltInDocumentTypes.Memo, []))).IsSuccess);
         Assert.True((await Author().SendAsync(new ReorderAnnexesCommand(main, [third, second, first]))).IsSuccess);
         var numbers = (await AnnexesAsync(World.AuthorA, main)).ToDictionary(static a => a.Id, static a => a.RegistrationNumber);
         Assert.True((await Author().SendAsync(new RemoveAnnexCommand(main, first))).IsSuccess);
@@ -101,6 +101,28 @@ public sealed class DocumentPackageTests(PostgresDatabase database) : DocumentCa
 
         Assert.Equal(ErrorType.Conflict, (await Author().SendAsync(new ReorderAnnexesCommand(main, [third, second]))).Failure());
         Assert.Equal(ErrorType.NotFound, (await Author().SendAsync(new RemoveAnnexCommand(main, first))).Failure());
+    }
+
+    [Fact]
+    public async Task A_change_of_an_annex_made_from_an_earlier_revision_is_refused_and_leaves_the_revision_of_the_document()
+    {
+        var main = await RegisterAsync(submit: false);
+        var annex = (await AddAsync(main)).Ok();
+        var opened = Assert.Single(await AnnexesAsync(World.AuthorA, main)).Revision!.Value;
+        UpdateAnnexCommand Change(string title) => new(main, annex, opened, title, null, BuiltInDocumentTypes.Order, []);
+
+        Assert.True((await Author().SendAsync(Change("Перше вікно"))).IsSuccess);
+        var stale = await Author().SendAsync(Change("Друге вікно"));
+
+        Assert.Equal((ErrorType.Conflict, "concurrency"), (stale.Failure(), stale.Error?.Code));
+        var kept = Assert.Single(await AnnexesAsync(World.AuthorA, main));
+        Assert.Equal(("Перше вікно", (int?)(opened + 1)), (kept.Title, kept.Revision));
+
+        // The open form of the document stays in step while its annexes change, and nobody else is told a revision.
+        Assert.Equal(1, await RevisionAsync(main));
+        Assert.True((await MoveAsync(main, DocumentStatus.InSigning)).IsSuccess);
+        Assert.Null(Assert.Single(await AnnexesAsync(World.AuthorA, main)).Revision);
+        Assert.Null(Assert.Single(await AnnexesAsync(World.SignerA, main)).Revision);
     }
 
     [Fact]
@@ -246,7 +268,7 @@ public sealed class DocumentPackageTests(PostgresDatabase database) : DocumentCa
         await RefuseAsync(main, World.SignerA);
         Pass(TimeSpan.FromMinutes(1));
 
-        Assert.True((await Author().SendAsync(new UpdateAnnexCommand(main, annex, "Інший кошторис", null, BuiltInDocumentTypes.Order, [], Upload("new.pdf", "%PDF-1.4 new")))).IsSuccess);
+        Assert.True((await Author().SendAsync(new UpdateAnnexCommand(main, annex, await RevisionAsync(annex), "Інший кошторис", null, BuiltInDocumentTypes.Order, [], Upload("new.pdf", "%PDF-1.4 new")))).IsSuccess);
         (await AddAsync(main, "Ще один")).Ok();
 
         Assert.Equal("Кошторис", Assert.Single(await AnnexesAsync(World.SignerA, main)).Title);

@@ -25,7 +25,7 @@ internal static class Refusals
     }
 
     /// <summary>
-    /// The lane is full.
+    /// The lane is full, or the work cannot be done now.
     /// </summary>
     /// <param name="response">The answer.</param>
     public static void Busy(HttpResponse response)

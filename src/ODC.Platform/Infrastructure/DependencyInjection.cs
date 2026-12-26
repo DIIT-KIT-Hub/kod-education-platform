@@ -97,7 +97,7 @@ public static class DependencyInjection
             services.AddSingleton<AccessCache>();
             services.AddSingleton<MemberRepairs>();
             services.AddSingleton<MemberCopies>();
-            services.AddBackgroundWork<MemberRepairService>(WorkPlace.Every);
+            services.AddBackgroundWork<MemberRepairService>(WorkPlace.Worker);
             services.AddSingleton<IAccountPermissions, AccountPermissions>();
             services.AddSingleton<PlatformAdministrators>();
             services.AddSingleton<AdministratorGrants>();
@@ -159,11 +159,8 @@ public static class DependencyInjection
             services.AddSingleton<OutboxSchedule>();
             services.AddSingleton<OutboxAdministration>();
             services.AddBackgroundWork<OutboxDispatcher>(WorkPlace.Worker);
-            services.AddScoped(static provider =>
-            {
-                var copies = provider.GetRequiredService<MemberCopies>();
-                return new MemberSync(copies.CopyAsync, copies.Later);
-            });
+            services.AddScoped(static provider => new MemberSync(provider.GetRequiredService<MemberCopies>().CopyAsync, provider.GetRequiredService<MemberRepairs>()));
+            services.AddScoped<MemberQueueInterceptor>();
             services.AddDbContext<MasterDbContext>((provider, options) => options
                 .UseNpgsql(EF.IsDesignTime ? connectionString : master.ApplicationConnectionString, npgsql => npgsql
                     .MigrationsAssembly(ModelRules.MigrationsAssembly)
@@ -172,6 +169,7 @@ public static class DependencyInjection
                 .AddInterceptors(
                     provider.GetRequiredService<AuditableEntityInterceptor>(),
                     provider.GetRequiredService<PendingAuditInterceptor>(),
+                    provider.GetRequiredService<MemberQueueInterceptor>(),
                     provider.GetRequiredService<AuditChainInterceptor>(),
                     provider.GetRequiredService<OutboxInterceptor>(),
                     provider.GetRequiredService<MemberSync>(),

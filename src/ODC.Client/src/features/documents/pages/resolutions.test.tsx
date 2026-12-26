@@ -107,7 +107,7 @@ describe("ResolutionsPage", () => {
         const { user } = renderLists("/documents/resolutions?scope=Issued");
         await screen.findByRole("table", { name: "Видані мною" });
 
-        await chooseOption(user, "Стан доручення", "Звіт на розгляді");
+        await chooseOption(user, "Статус доручення", "Звіт на розгляді");
 
         await waitFor(() => expect(calls.at(-1)?.query.get("State")).toBe("Reported"));
         expect(calls.at(-1)?.query.get("Scope")).toBe("Issued");

@@ -5,15 +5,16 @@ import { documentStatusNames } from "@/shared/i18n/display";
 import { Badge, type BadgeTone } from "@/shared/ui/Badge";
 
 /**
- * The look of each state.
+ * The look of each state: a finished document is quiet, what was declined or annulled warns. The filled look is left to
+ * what waits for the person.
  */
 const looks: Record<DocumentStatus, { readonly tone: BadgeTone; readonly icon: LucideIcon }> = {
     Draft: { tone: "dashed", icon: Pencil },
     InSigning: { tone: "outline", icon: Hourglass },
-    Signed: { tone: "inverse", icon: BadgeCheck },
+    Signed: { tone: "success", icon: BadgeCheck },
     Rejected: { tone: "danger", icon: CircleX },
     Archived: { tone: "neutral", icon: Archive },
-    Approved: { tone: "inverse", icon: Stamp },
+    Approved: { tone: "success", icon: Stamp },
     Annulled: { tone: "danger", icon: FileX2 },
 };
 

@@ -40,7 +40,7 @@ export function Content() {
                 <tr>
                     <th scope="row">The person stayed signed in on someone else's device</th>
                     <td>
-                        <Ui>Sign out all sessions</Ui>
+                        <Ui>End all sessions</Ui>
                     </td>
                 </tr>
                 <tr>

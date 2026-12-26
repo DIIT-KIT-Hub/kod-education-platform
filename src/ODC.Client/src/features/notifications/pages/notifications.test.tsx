@@ -52,9 +52,9 @@ describe("notificationTitle", () => {
         ["DocumentToSign", "Документ очікує Вашого підпису"],
         ["DocumentSigned", "Документ підписали всі підписанти"],
         ["DocumentRejected", "Документ відхилено"],
-        ["TicketCreated", "Нове звернення"],
-        ["TicketReply", "Нова відповідь у зверненні"],
-        ["TicketAssigned", "Вам призначено звернення"],
+        ["TicketCreated", "Нове звернення до підтримки"],
+        ["TicketReply", "Нова відповідь у зверненні до підтримки"],
+        ["TicketAssigned", "Вам призначено звернення до підтримки"],
     ] as const)("names a %s notification", (kind, title) => {
         expect(notificationTitle(makeNotification({ kind }), i18n)).toBe(title);
     });
@@ -66,12 +66,14 @@ describe("notificationTitle", () => {
 
     it("names the new state of a request and falls back for an unknown one", () => {
         expect(notificationTitle(makeNotification({ kind: "TicketStatusChanged", code: "Resolved" }), i18n)).toBe(
-            "Статус звернення: Вирішено",
+            "Статус звернення до підтримки: Вирішено",
         );
         expect(notificationTitle(makeNotification({ kind: "TicketStatusChanged", code: "constructor" }), i18n)).toBe(
-            "Статус звернення змінено",
+            "Статус звернення до підтримки змінено",
         );
-        expect(notificationTitle(makeNotification({ kind: "TicketStatusChanged", code: null }), i18n)).toBe("Статус звернення змінено");
+        expect(notificationTitle(makeNotification({ kind: "TicketStatusChanged", code: null }), i18n)).toBe(
+            "Статус звернення до підтримки змінено",
+        );
     });
 });
 
@@ -253,7 +255,7 @@ describe("NotificationSync", () => {
         expect(queryClient.getQueryState(notificationKeys.unread)?.isInvalidated).toBe(true);
         expect(queryClient.getQueryState(["tickets", "mine"])?.isInvalidated).toBe(true);
         expect(queryClient.getQueryState(list)?.isInvalidated).toBe(true);
-        expect(await screen.findByText("Нова відповідь у зверненні: Запит № 5")).toBeInTheDocument();
+        expect(await screen.findByText("Нова відповідь у зверненні до підтримки: Запит № 5")).toBeInTheDocument();
     });
 
     it("refreshes the documents and the dashboard for a document notification", () => {

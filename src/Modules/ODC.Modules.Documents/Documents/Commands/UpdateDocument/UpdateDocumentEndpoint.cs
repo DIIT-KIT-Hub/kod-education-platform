@@ -24,7 +24,8 @@ internal sealed class UpdateDocumentEndpoint : IEndpoint
 
     /// <summary>
     /// Changes a draft or rejected document (author only). Sending a new file removes every signature; removing a
-    /// signer from the route removes that signer's signature.
+    /// signer from the route removes that signer's signature. A change made from an earlier revision than the document has
+    /// is refused (409 `concurrency`).
     /// </summary>
     /// <param name="id">The document.</param>
     /// <param name="form">The document fields.</param>
@@ -42,7 +43,7 @@ internal sealed class UpdateDocumentEndpoint : IEndpoint
         await using var content = file?.OpenReadStream();
         var upload = file is null ? null : new FileUpload(content!, file.FileName, file.ContentType, file.Length);
         return (await handler.HandleAsync(
-            new UpdateDocumentCommand(id, form.Title, form.Description, form.TypeId, form.OrganizationUnitId, RouteStageInputDto.Read(form.Stages), new SignatureChoiceDto(form.SignatureFormat, form.SignaturePackaging, form.SignatureLevel, form.SignatureInternational), form.Submit, upload, DocumentFieldInputDto.Read(form.Fields), form.Tags, form.CounterpartyIds, new DocumentSource(form.TemplateId, form.BodyHtml)),
+            new UpdateDocumentCommand(id, form.Revision!.Value, form.Title, form.Description, form.TypeId, form.OrganizationUnitId, RouteStageInputDto.Read(form.Stages), new SignatureChoiceDto(form.SignatureFormat, form.SignaturePackaging, form.SignatureLevel, form.SignatureInternational), form.Submit, upload, DocumentFieldInputDto.Read(form.Fields), form.Tags, form.CounterpartyIds, new DocumentSource(form.TemplateId, form.BodyHtml)),
             cancellationToken)).ToNoContent();
     }
 }

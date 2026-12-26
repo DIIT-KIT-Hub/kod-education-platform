@@ -20,6 +20,7 @@ public sealed class StartRefusalTests : IDisposable
     [InlineData("ConnectionStrings:Database")]
     [InlineData("Hosting:Role", "--ConnectionStrings:Database=Host=localhost;Database=odc_t_refused;Username=nobody", "--Hosting:Role=Server")]
     [InlineData("Email:SiteUrl", "--ConnectionStrings:Database=Host=localhost;Database=odc_t_refused;Username=nobody", "--Email:SiteUrl=http://localhost")]
+    [InlineData("OTEL_EXPORTER_OTLP_ENDPOINT", "--ConnectionStrings:Database=Host=localhost;Database=odc_t_refused;Username=nobody", "--OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317")]
     public async Task A_start_with_wrong_settings_names_them_and_exits_2(string named, params string[] settings)
     {
         // An old runtime is refused before the settings, with the same exit code.

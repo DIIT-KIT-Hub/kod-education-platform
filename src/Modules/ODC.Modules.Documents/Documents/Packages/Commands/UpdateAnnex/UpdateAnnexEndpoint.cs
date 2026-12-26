@@ -24,7 +24,8 @@ internal sealed class UpdateAnnexEndpoint : IEndpoint
 
     /// <summary>
     /// Changes the title, the description, the type, the fields or the file of an annex (author only). A new file removes
-    /// the signatures of this annex.
+    /// the signatures of this annex. A change made from an earlier revision than the annex has is refused (409
+    /// `concurrency`).
     /// </summary>
     /// <param name="id">The main document.</param>
     /// <param name="annexId">The annex.</param>
@@ -44,7 +45,7 @@ internal sealed class UpdateAnnexEndpoint : IEndpoint
         await using var content = file?.OpenReadStream();
         var upload = file is null ? null : new FileUpload(content!, file.FileName, file.ContentType, file.Length);
         return (await handler.HandleAsync(
-            new UpdateAnnexCommand(id, annexId, form.Title, form.Description, form.TypeId, DocumentFieldInputDto.Read(form.Fields), upload),
+            new UpdateAnnexCommand(id, annexId, form.Revision!.Value, form.Title, form.Description, form.TypeId, DocumentFieldInputDto.Read(form.Fields), upload),
             cancellationToken)).ToNoContent();
     }
 }

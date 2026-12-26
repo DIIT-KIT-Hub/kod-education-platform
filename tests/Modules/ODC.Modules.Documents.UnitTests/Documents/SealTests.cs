@@ -1,5 +1,8 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Annulment.Commands.StartAnnulment;
+using ODC.Modules.Documents.Documents.Annulment.Services;
+using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Documents.Domain;
@@ -81,6 +84,24 @@ public sealed class SealTests(PostgresDatabase database) : DocumentCardTestBase(
         (await SignAsync(keeper, id)).Ok();
 
         Assert.Equal(DocumentStatus.Signed, (await GetAsync(World.AuthorA, id)).Status);
+    }
+
+    [Fact]
+    public async Task A_document_approved_and_sealed_has_no_party_to_annul_it()
+    {
+        SetCode(Code);
+        var keeper = Keeper();
+        var id = await SendAsync(RouteOf.Stage((World.SignerA.Id, ParticipantRole.Approve)), RouteOf.Stage((keeper.Id, ParticipantRole.Seal)));
+        var submitted = (await GetAsync(World.SignerA, id)).SubmittedAt!.Value;
+        Assert.True((await Member(World.SignerA).SendAsync(new ApproveDocumentCommand(id, submitted, null))).IsSuccess);
+        (await SignAsync(keeper, id)).Ok();
+
+        // The status promises a signature, and nobody signed as themselves: the card names no approver the server would refuse.
+        var card = await GetAsync(World.AuthorA, id);
+        Assert.Equal((DocumentStatus.Signed, true), (card.Status, card.Actions.CanAnnul));
+        Assert.Empty(card.AnnulmentParties);
+        var refused = await Member(World.AuthorA).SendAsync(new StartAnnulmentCommand(id, "Помилка в реквізитах."));
+        Assert.Equal(AnnulmentRules.PartiesUnavailableCode, refused.Error?.Code);
     }
 
     [Fact]

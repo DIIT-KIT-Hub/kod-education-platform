@@ -107,6 +107,8 @@ public sealed class ExternalSigningTests(PostgresDatabase database) : DocumentCa
         await EnterAsync(LetterCode());
         await ProveAsync();
         await SignAsInvitedAsync();
+        var card = (await Member(World.AuthorA).SendAsync(new GetDocumentQuery(id))).Ok();
+        Assert.Contains(card.AnnulmentParties, static p => p is { Role: ParticipantRole.Sign, Position: null, PhotoId: null, FullName.Length: > 0 });
 
         var act = (await Member(World.AuthorA).SendAsync(new StartAnnulmentCommand(id, "Сторони домовилися інакше."))).Ok();
         await SettleAsync(act);
@@ -258,7 +260,7 @@ public sealed class ExternalSigningTests(PostgresDatabase database) : DocumentCa
             case "changed":
                 Assert.True((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft))).IsSuccess);
                 Pass(TimeSpan.FromMinutes(1));
-                var saved = await Member(World.AuthorA).SendAsync(new UpdateDocumentCommand(id, "Інша назва", null, BuiltInDocumentTypes.Memo, World.World.AHr.Id, [Invited()], Cades, true, null));
+                var saved = await Member(World.AuthorA).SendAsync(new UpdateDocumentCommand(id, await RevisionAsync(id), "Інша назва", null, BuiltInDocumentTypes.Memo, World.World.AHr.Id, [Invited()], Cades, true, null));
                 Assert.True(saved.IsSuccess, saved.Error?.Message);
                 break;
             case "expired":

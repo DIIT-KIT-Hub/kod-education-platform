@@ -32,6 +32,7 @@ export function TelegramCard({ settings }: { readonly settings: NotificationSett
     const [busy, setBusy] = useState(false);
     const telegram = useQuery({
         ...telegramQuery,
+        meta: { loadErrors: "quiet" },
         refetchInterval: (query) => (invitation && !query.state.data?.linkedAt ? waitingInterval : false),
     });
 

@@ -62,7 +62,7 @@ export function OrganizationBackupCard({ organization }: OrganizationBackupCardP
             {target && (
                 <DescriptionList
                     items={[
-                        [t`Стан`, <BackupTargetBadge target={target} />],
+                        [t`Статус`, <BackupTargetBadge target={target} />],
                         [t`Остання вдала копія`, good ? formatDateTime(good.startedAt) : "—"],
                         [t`Розмір`, typeof good?.sizeBytes === "number" ? formatFileSize(good.sizeBytes) : "—"],
                         [t`Перевірено читанням`, good?.verifiedAt ? formatDateTime(good.verifiedAt) : t`Ні`],

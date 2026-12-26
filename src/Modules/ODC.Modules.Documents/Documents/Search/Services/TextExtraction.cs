@@ -19,6 +19,12 @@ internal sealed partial class TextExtraction(PdfLimits limits, int maxTextBytes,
     public const int Concurrency = 2;
 
     /// <summary>
+    /// How many letters a page has on the average when a PDF counts as read: a scan often carries a stamp, a number or the
+    /// name of the program that made it as its only text.
+    /// </summary>
+    internal const int UsualLetters = 50;
+
+    /// <summary>
     /// How the text of each type of file is read, by its extension.
     /// </summary>
     private static readonly Dictionary<string, Action<byte[], TextCollector>> Readers = new(StringComparer.OrdinalIgnoreCase)
@@ -114,16 +120,23 @@ internal sealed partial class TextExtraction(PdfLimits limits, int maxTextBytes,
         {
             var text = new TextCollector(maxTextBytes);
             var isWhole = true;
+            var pages = 0;
             if (isPdf)
             {
-                isWhole = PdfTextReader.Read(content, text, limits);
+                isWhole = PdfTextReader.Read(content, text, limits, out pages);
             }
             else
             {
                 reader?.Invoke(content, text);
             }
 
-            return text.IsEmpty ? ExtractedText.NoText : new ExtractedText(DocumentTextState.Indexed, text.Finish(), text.IsFull || !isWhole);
+            if (text.IsEmpty)
+            {
+                return ExtractedText.NoText;
+            }
+
+            var words = text.Finish();
+            return new ExtractedText(DocumentTextState.Indexed, words, text.IsFull || !isWhole) { IsSparse = isPdf && words.Count(char.IsLetter) < (long)UsualLetters * pages };
         }
         catch (TextExtractionException exception)
         {

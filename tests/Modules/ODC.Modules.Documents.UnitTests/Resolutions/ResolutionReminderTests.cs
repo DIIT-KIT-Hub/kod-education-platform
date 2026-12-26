@@ -48,7 +48,7 @@ public sealed class ResolutionReminderTests(PostgresDatabase database) : Resolut
         var id = await GiveAsync(1);
         At(23, 9);
         Assert.Equal([(id, 0, 1)], Shape(await RemindAsync()));
-        Assert.True((await Member(Head).SendAsync(new MoveResolutionDueCommand(id, new DateOnly(2026, 10, 27), "Причина", await RevisionAsync(id)))).IsSuccess);
+        Assert.True((await Member(Head).SendAsync(new MoveResolutionDueCommand(id, new DateOnly(2026, 10, 27), "Причина", await ResolutionRevisionAsync(id)))).IsSuccess);
 
         At(24, 9);
         Assert.Empty(await RemindAsync());

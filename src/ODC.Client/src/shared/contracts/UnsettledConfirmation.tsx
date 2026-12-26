@@ -34,7 +34,7 @@ export function UnsettledConfirmation({ agreed, missing, onAgree }: UnsettledCon
                     aria-describedby={missing ? problem : undefined}
                     onChange={(event) => onAgree(event.target.checked)}
                 >
-                    {t`Закрити договір попри розбіжності`}
+                    {t`Позначити договір попри розбіжності`}
                 </Checkbox>
                 {missing && (
                     <p id={problem} role="alert">

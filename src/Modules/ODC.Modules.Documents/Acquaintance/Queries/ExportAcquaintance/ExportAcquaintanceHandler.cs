@@ -59,7 +59,7 @@ internal sealed class ExportAcquaintanceHandler(OrganizationDbContext db, Acquai
             Texts.T("Працівник"),
             Texts.T("Посада"),
             Texts.T("Підрозділ"),
-            Texts.T("Стан"),
+            Texts.T("Статус"),
             Texts.T("Час ознайомлення"),
             Texts.T("SHA-256 файлу"),
             Texts.T("Серійний номер сертифіката"),

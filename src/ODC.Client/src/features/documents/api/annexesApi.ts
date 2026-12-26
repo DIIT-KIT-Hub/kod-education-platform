@@ -27,6 +27,8 @@ export function annexesQuery(documentId: string) {
  * The fields of a changed annex.
  */
 export interface AnnexForm {
+    /** The revision of the annex the form was opened with: the server refuses an earlier one than it has now. */
+    readonly revision: number;
     /** The title. */
     readonly title: string;
     /** The description, sent back as it was: the annex loses one that is left out. */
@@ -58,6 +60,7 @@ export const annexesApi = {
             api.PUT("/api/v1/documents/{id}/annexes/{annexId}", {
                 params: { path: { id: documentId, annexId } },
                 body: {
+                    revision: form.revision,
                     title: form.title,
                     description: form.description,
                     typeId: form.typeId,

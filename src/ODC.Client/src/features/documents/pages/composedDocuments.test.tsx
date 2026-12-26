@@ -61,6 +61,7 @@ function draft(changes: Partial<Schemas["DocumentEditModelDto"]> = {}): Schemas[
         templateId: "t-1",
         bodyHtml: null,
         awaitsFile: false,
+        revision: 1,
         ...changes,
     };
 }
@@ -220,6 +221,50 @@ describe("a document written in the cabinet", () => {
         expect(form.get("bodyHtml")).toContain("Прошу");
         expect(form.has("templateId")).toBe(false);
         expect(composed).toHaveLength(1);
+    });
+
+    it("saves what was typed right before the press and asks before it is left behind", async () => {
+        const updated = mockApi("put", "/api/v1/documents/{id}", 204);
+        const composed = mockApi("post", "/api/v1/documents/{id}/composition", draft().file);
+        const sent = mockApi("put", "/api/v1/documents/{id}/status", 204);
+        const { user } = renderExisting(() => draft({ templateId: null, bodyHtml: "<p>Прошу</p>" }));
+        const text = await screen.findByRole("textbox", { name: "Текст документа" });
+        // Opening the text is no change, although the editor may write its HTML in its own way.
+        const send = screen.getByRole("button", { name: "Надіслати на підпис" });
+
+        await user.click(text);
+        await user.keyboard("абв");
+        await waitFor(() => expect(text).toHaveTextContent(/абв/));
+        // The form knows of the change at once, before the typing rests: the file no longer holds the text.
+        expect(send).not.toBeInTheDocument();
+        await user.click(screen.getByRole("link", { name: "Скасувати" }));
+        await answerQuestion(user, "Скасувати");
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+        await user.click(text);
+        await user.keyboard("где");
+        await waitFor(() => expect(text).toHaveTextContent(/где/));
+        await user.click(screen.getByRole("button", { name: "Сформувати документ" }));
+
+        await waitFor(() => expect(composed).toHaveLength(1));
+        const html = String((updated[0]?.body as FormData).get("bodyHtml"));
+        expect(html).toContain("абв");
+        expect(html).toContain("где");
+        expect(sent).toHaveLength(0);
+    });
+
+    it("keeps the text while another way to get the file is tried", async () => {
+        const { user } = renderNew();
+        await user.click(await screen.findByRole("radio", { name: "Написати текст" }));
+        await user.click(screen.getByRole("textbox", { name: "Текст документа" }));
+        await user.keyboard("Прошу");
+        await waitFor(() => expect(screen.getByRole("textbox", { name: "Текст документа" })).toHaveTextContent("Прошу"));
+
+        await user.click(screen.getByRole("radio", { name: "Завантажити файл" }));
+        expect(screen.queryByRole("textbox", { name: "Текст документа" })).not.toBeInTheDocument();
+        await user.click(screen.getByRole("radio", { name: "Написати текст" }));
+
+        expect(await screen.findByRole("textbox", { name: "Текст документа" })).toHaveTextContent("Прошу");
     });
 
     it("opens with its text and offers no picture, link or colour", async () => {

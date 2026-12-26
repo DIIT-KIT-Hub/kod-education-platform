@@ -5,7 +5,6 @@ import type { DocumentDetailsDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
-import { isApprovedOnly } from "@/features/documents/lib/annulment";
 import styles from "./annulment.module.css";
 
 /**
@@ -37,6 +36,8 @@ function AnnulmentNote({
 }) {
     const { t } = useLingui();
     const { annulledAt, actId, actNumber, reason, agreed, parties } = annulment;
+    // A document nobody had to sign is approved, and its parties approve the act too.
+    const approved = (document.archivedFrom ?? document.status) === "Approved";
     const facts = (
         <>
             {reason && <p className={styles.reason}>{t`Причина: ${reason}`}</p>}
@@ -65,9 +66,7 @@ function AnnulmentNote({
             tone="outline"
             icon={Hourglass}
             title={
-                isApprovedOnly(document)
-                    ? t`Триває анулювання: погодили ${agreed} з ${parties}`
-                    : t`Триває анулювання: підписали ${agreed} з ${parties}`
+                approved ? t`Триває анулювання: погодили ${agreed} з ${parties}` : t`Триває анулювання: підписали ${agreed} з ${parties}`
             }
         >
             <p>{t`Документ залишається чинним, доки згоду не дадуть усі сторони.`}</p>

@@ -36,10 +36,11 @@ export function Content() {
 
             <h2>Find a contract</h2>
             <p>
-                Open <Ui>Contracts</Ui> in the menu. You can narrow the list by state, end date, counterparty, person responsible, unit,
-                amount, currency and disagreements. Under the filters the cabinet shows the total of the contracts in each currency separately.
+                Open <Ui>Contracts</Ui> in the menu. You can narrow the list by status, end date, counterparty, person responsible, unit,
+                amount, currency and disagreements. Under the filters the cabinet shows the total of the contracts in each currency
+                separately.
             </p>
-            <Table caption="Contract states" columns={["State", "What it means"]}>
+            <Table caption="Contract statuses" columns={["Status", "What it means"]}>
                 <tr>
                     <th scope="row">Not concluded yet</th>
                     <td>The document is not completed yet</td>
@@ -96,8 +97,8 @@ export function Content() {
             </Steps>
             <p>
                 You can also link an existing protocol yourself: the links <Ui>Protocol of disagreements to</Ui> and{" "}
-                <Ui>Protocol settling disagreements on</Ui>. A declined protocol leaves the disagreements unsettled, an annulled one does not
-                count.
+                <Ui>Protocol settling disagreements on</Ui>. A declined protocol leaves the disagreements unsettled, an annulled one does
+                not count.
             </p>
             <p>
                 The card and the register mark the contract <Ui>Disagreements</Ui> or <Ui>Disagreements settled</Ui>. Whoever keeps the
@@ -112,11 +113,11 @@ export function Content() {
                 changes of terms show it. If disagreements are unsettled, the reminder says so to those who can see the protocol.
             </p>
 
-            <h2>Close a contract</h2>
+            <h2>Mark a contract as completed or terminated</h2>
             <p>
                 When the obligations are fulfilled or the contract is terminated, whoever manages the document presses{" "}
-                <Ui>Mark as completed</Ui> or <Ui>Mark as terminated</Ui> on the card. The reminders stop. If there are
-                unsettled disagreements, the cabinet asks you to confirm.
+                <Ui>Mark as completed</Ui> or <Ui>Mark as terminated</Ui> on the card. The reminders stop. If there are unsettled
+                disagreements, the cabinet asks you to confirm.
             </p>
             <Warning>This cannot be undone, and the terms can no longer be changed afterwards.</Warning>
 

@@ -4,17 +4,17 @@ import type { Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { makeCompletedDocument } from "@/features/documents/testing/acquaintance";
-import { makeFinishedRoute, makeParty } from "@/features/documents/testing/annulment";
+import { makeAnnulmentParty, makeFinishedRoute, makeParty } from "@/features/documents/testing/annulment";
 import { AnnulDocument } from "./AnnulDocument";
 
-/** A document two people signed, a third only acknowledged and a fourth sealed. */
+/** A document the server names two parties of; the route also has somebody who only sealed it. */
 const signed = makeCompletedDocument({
     stages: makeFinishedRoute(
         makeParty(),
         makeParty({ userId: "user-3", fullName: "Бондар Олег Іванович" }),
-        makeParty({ userId: "user-4", fullName: "Мельник Ірина Павлівна", role: "Acknowledge", status: "Acknowledged" }),
         makeParty({ userId: "user-5", fullName: "Савченко Олена Петрівна", role: "Seal" }),
     ),
+    annulmentParties: [makeAnnulmentParty(), makeAnnulmentParty({ id: "user-3", fullName: "Бондар Олег Іванович" })],
 });
 
 /**
@@ -46,13 +46,29 @@ describe("AnnulDocument", () => {
             makeCompletedDocument({
                 status: "Approved",
                 annexCount: 2,
-                stages: makeFinishedRoute(makeParty({ role: "Approve", status: "Approved" })),
+                annulmentParties: [makeAnnulmentParty({ role: "Approve" })],
             }),
         );
 
         expect(dialog.getByText("Акт мають погодити:")).toBeInTheDocument();
         expect(dialog.getAllByRole("listitem")).toHaveLength(1);
         expect(dialog.getByText("Разом із документом буде анульовано всі його додатки.")).toBeInTheDocument();
+    });
+
+    it("explains a document that was approved and sealed: nobody is a party, so nothing is asked", async () => {
+        const stages = makeFinishedRoute(
+            makeParty({ role: "Approve", status: "Approved" }),
+            makeParty({ userId: "user-5", fullName: "Савченко Олена Петрівна", role: "Seal" }),
+        );
+        const { user } = renderPage(<AnnulDocument document={makeCompletedDocument({ stages, annulmentParties: [] })} disabled={false} />);
+        await user.click(screen.getByRole("button", { name: "Анулювати за згодою сторін" }));
+
+        const dialog = within(await screen.findByRole("dialog", { name: "Документ не можна анулювати за згодою сторін" }));
+        expect(dialog.getByText(/печатка організації стороною не вважається/)).toBeInTheDocument();
+        expect(dialog.queryByText("Коваленко Марія Андріївна")).not.toBeInTheDocument();
+        expect(dialog.queryByRole("textbox")).not.toBeInTheDocument();
+        await user.click(dialog.getByRole("button", { name: "Зрозуміло" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     });
 
     it("sends nothing without a reason", async () => {

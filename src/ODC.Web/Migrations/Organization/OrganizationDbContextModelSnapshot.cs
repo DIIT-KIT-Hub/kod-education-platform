@@ -18,7 +18,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225223023_EvidenceLetterheadsResolutionsAndDisagreements";
+    public override string LastMigrationId => "20261226090352_DocumentRevisionsAndRecognizedTexts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3197,6 +3197,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("registration_number");
 
+                b.Property<int>("Revision")
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
                 b.Property<string>("SignatureFormat")
                     .IsRequired()
                     .HasMaxLength(32)
@@ -4732,6 +4736,28 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("next_attempt_at");
 
+                b.Property<int>("RecognitionAttempts")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("recognition_attempts");
+
+                b.Property<DateTimeOffset?>("RecognizeAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recognize_at");
+
+                b.Property<DateTimeOffset?>("RecognizedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recognized_at");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("Extracted")
+                    .HasColumnName("source");
+
                 b.Property<string>("State")
                     .IsRequired()
                     .HasMaxLength(16)
@@ -4745,6 +4771,14 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("DocumentId", "FileSha256")
                     .HasName("pk_document_texts");
 
+                b.HasIndex("RecognizeAt")
+                    .HasDatabaseName("ix_document_texts_recognize_at")
+                    .HasFilter("recognize_at IS NOT NULL");
+
+                b.HasIndex("RecognizedAt")
+                    .HasDatabaseName("ix_document_texts_recognized_at")
+                    .HasFilter("recognized_at IS NOT NULL");
+
                 var index = b.HasIndex(new[] { "Content" }, "ix_document_texts_content")
                     .HasDatabaseName("ix_document_texts_content");
 
@@ -4752,6 +4786,8 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("document_texts", t =>
                     {
+                        t.HasCheckConstraint("ck_document_texts_source", "\"source\" IN ('Extracted', 'Recognized')");
+
                         t.HasCheckConstraint("ck_document_texts_state", "\"state\" IN ('Indexed', 'NoText', 'Unsupported', 'Failed')");
                     });
             });

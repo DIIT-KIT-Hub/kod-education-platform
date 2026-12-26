@@ -1,12 +1,14 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, CirclePause, CirclePlay, Info, Plus, Users } from "lucide-react";
+import { Building2, CircleAlert, CirclePause, CirclePlay, Info, Plus, Users } from "lucide-react";
+import { Link } from "react-router";
 import type { OrganizationListItemDto } from "@/shared/api/schema";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/i18n/format";
 import { pageOf } from "@/shared/lib/pagedList";
 import layout from "@/shared/styles/layout.module.css";
 import styles from "./admin.module.css";
 import { Alert } from "@/shared/ui/Alert";
+import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -48,12 +50,24 @@ export function OrganizationsPage() {
             key: "state",
             title: t`Статус`,
             render: (organization) => (
-                <OrganizationStateBadge
-                    state={organization.state}
-                    isCurrent={organization.isCurrent}
-                    step={organization.creationStep}
-                    deleteAfter={organization.deleteAfter}
-                />
+                <span className={layout.row}>
+                    <OrganizationStateBadge
+                        state={organization.state}
+                        isCurrent={organization.isCurrent}
+                        step={organization.creationStep}
+                        deleteAfter={organization.deleteAfter}
+                    />
+                    {organization.state === "Deleting" && organization.deletionFailedAt && (
+                        <Link
+                            to={`/admin/organizations/${organization.code}`}
+                            title={t`Остання спроба видалення не вдалася ${formatDateTime(organization.deletionFailedAt)}. Причина — на сторінці організації.`}
+                        >
+                            <Badge tone="danger" icon={CircleAlert}>
+                                {t`Видалення не вдається`}
+                            </Badge>
+                        </Link>
+                    )}
+                </span>
             ),
         },
         { key: "members", title: t`Працівники`, end: true, render: (organization) => formatNumber(organization.memberCount) },

@@ -50,6 +50,19 @@ internal sealed class RealtimeSettings(IHostEnvironment environment, IOptions<Or
             return ValidateOptionsResult.Fail($"{RealtimeOptions.RedisConnectionStringKey} names no server.");
         }
 
+        if (!string.IsNullOrWhiteSpace(options.Redis.CertificateAuthorityPath))
+        {
+            if (!redis.Ssl)
+            {
+                return ValidateOptionsResult.Fail("Realtime:Redis:CertificateAuthorityPath is set while the connection string has no ssl=true: without TLS no certificate is checked.");
+            }
+
+            if (!File.Exists(options.Redis.CertificateAuthorityPath))
+            {
+                return ValidateOptionsResult.Fail("Realtime:Redis:CertificateAuthorityPath names a file that does not exist.");
+            }
+        }
+
         return environment.IsDevelopment() || redis.Ssl || redis.EndPoints.All(IsLocal)
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail($"{RealtimeOptions.RedisConnectionStringKey} names Redis on another machine without TLS: the messages of the chats and the password would travel in the clear. Add ssl=true.");

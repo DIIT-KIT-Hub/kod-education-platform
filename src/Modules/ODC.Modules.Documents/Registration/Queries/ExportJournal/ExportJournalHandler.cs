@@ -67,7 +67,7 @@ internal sealed class ExportJournalHandler(OrganizationDbContext db, Registratio
             Texts.T("Дата кореспондента"),
             Texts.T("Короткий зміст"),
             Texts.T("Спосіб надходження або надсилання"),
-            Texts.T("Стан"),
+            Texts.T("Статус"),
             Texts.T("Зареєстрував"),
         ];
         var entries = await book.ReadAsync(lines, cancellationToken);

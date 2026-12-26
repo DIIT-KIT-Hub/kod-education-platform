@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { z } from "zod";
 import { ApiError, describeError } from "@/shared/api/problem";
-import type { DocumentDetailsDto, DocumentParticipantDto } from "@/shared/api/schema";
+import type { DocumentDetailsDto } from "@/shared/api/schema";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Dialog, DialogActions } from "@/shared/ui/Dialog";
@@ -17,7 +17,6 @@ import { Textarea } from "@/shared/ui/Textarea";
 import { toast } from "@/shared/ui/Toast";
 import { annulmentApi } from "@/features/documents/api/annulmentApi";
 import { refreshDocuments } from "@/features/documents/api/documentsApi";
-import { isApprovedOnly } from "@/features/documents/lib/annulment";
 import styles from "./annulment.module.css";
 
 /** The longest reason (matches Document.AnnulmentGroundsMaxLength). */
@@ -46,22 +45,34 @@ export function AnnulDocument({ document, disabled }: AnnulDocumentProps) {
             <Button variant="dangerQuiet" icon={FileX2} disabled={disabled} onClick={() => setOpen(true)}>
                 {t`Анулювати за згодою сторін`}
             </Button>
-            <AnnulDialog document={document} open={open} onClose={() => setOpen(false)} />
+            {document.annulmentParties.length > 0 ? (
+                <AnnulDialog document={document} open={open} onClose={() => setOpen(false)} />
+            ) : (
+                <NoPartiesDialog open={open} onClose={() => setOpen(false)} />
+            )}
         </>
     );
 }
 
 /**
- * Whose agreement the annulment needs: everybody who signed the document, or approved one that nobody signed. Whoever put
- * the seal of the organization on it is no party (matches Document.FindParties).
- * @param document The document.
- * @returns The people in the order of the route.
+ * Says why a document nobody signed as a party cannot be annulled by agreement.
+ * @param props The state of the dialog.
+ * @returns The dialog.
  */
-function partiesOf(document: DocumentDetailsDto): readonly DocumentParticipantDto[] {
-    const [role, decided] = isApprovedOnly(document) ? (["Approve", "Approved"] as const) : (["Sign", "Signed"] as const);
-    return document.stages
-        .flatMap((stage) => stage.participants)
-        .filter((participant) => participant.role === role && participant.status === decided);
+function NoPartiesDialog({ open, onClose }: { readonly open: boolean; readonly onClose: () => void }) {
+    const { t } = useLingui();
+    return (
+        <Dialog
+            open={open}
+            onClose={onClose}
+            title={t`Документ не можна анулювати за згодою сторін`}
+            actions={<Button onClick={onClose}>{t`Зрозуміло`}</Button>}
+        >
+            <p>
+                {t`Згоду дають ті, хто підписав документ, а якщо його лише погоджували — ті, хто погодив. У цьому документі таких сторін немає: печатка організації стороною не вважається.`}
+            </p>
+        </Dialog>
+    );
 }
 
 /**
@@ -81,7 +92,8 @@ function AnnulDialog({
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const approved = isApprovedOnly(document);
+    const parties = document.annulmentParties;
+    const approved = parties.every((party) => party.role === "Approve");
     const schema = z.object({
         reason: z
             .string()
@@ -131,8 +143,8 @@ function AnnulDialog({
                 <div className={layout.stackSm}>
                     <p className={layout.strong}>{approved ? t`Акт мають погодити:` : t`Акт мають підписати:`}</p>
                     <ul className={styles.parties}>
-                        {partiesOf(document).map((party) => (
-                            <li key={party.userId}>
+                        {parties.map((party) => (
+                            <li key={party.id}>
                                 <PersonName name={party.fullName} photoId={party.photoId} meta={party.position} />
                             </li>
                         ))}

@@ -36,7 +36,7 @@ export function Content() {
                     <td>You can download the file. The document can be moved to the archive.</td>
                 </tr>
                 <tr>
-                    <th scope="row">Rejected</th>
+                    <th scope="row">Declined</th>
                     <td>Someone declined to sign or approve and gave a reason. The route has stopped.</td>
                     <td>The author corrects the document and sends it again, or moves it to the archive.</td>
                 </tr>
@@ -61,7 +61,7 @@ export function Content() {
                 <li>the last participant did their part — “Signed” or, if the route has no signers, “Approved”;</li>
                 <li>
                     someone <Ref to="documents-reject">declined to sign</Ref> or <Ref to="documents-decide">declined to approve</Ref> —
-                    “Rejected”;
+                    “Declined”;
                 </li>
                 <li>the author withdrew the document — “Draft” again;</li>
                 <li>

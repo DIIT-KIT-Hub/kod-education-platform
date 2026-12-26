@@ -64,8 +64,8 @@ export function Content() {
             </p>
             <h2>Permissions for the whole cabinet</h2>
             <p>
-                The “Manage news”, “Handling requests” and “Manage roles” permissions apply in all organizations at once. Only someone who
-                has “Manage roles” can grant them.
+                The “Manage news”, “Handling support requests” and “Manage roles” permissions apply in all organizations at once. Only
+                someone who has “Manage roles” can grant them.
             </p>
             <Related topics={["admin-hierarchy", "admin-users-edit", "structure-organizations"]} />
         </>

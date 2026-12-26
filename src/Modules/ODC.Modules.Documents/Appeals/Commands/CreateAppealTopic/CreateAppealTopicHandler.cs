@@ -26,7 +26,7 @@ internal sealed class CreateAppealTopicHandler(OrganizationDbContext db, AppealC
         {
             if (await db.AppealTopics.CountAsync(cancellationToken) >= AppealTopic.MaxTopics)
             {
-                return Error.Validation(Texts.T("В організації вже {0} тематик звернень. Видаліть непотрібні, щоб додати нову.", AppealTopic.MaxTopics), AppealCatalogDesk.TopicLimitErrorCode);
+                return Error.Validation(Texts.T("В організації вже {0} тем звернень. Видаліть непотрібні, щоб додати нову.", AppealTopic.MaxTopics), AppealCatalogDesk.TopicLimitErrorCode);
             }
 
             var topic = new AppealTopic(request.Name, request.SortOrder);

@@ -101,14 +101,14 @@ public sealed class AppealAccessTests(PostgresDatabase database) : AppealTestBas
         var id = await TakeAsync(Manager, Received(World.World.A, World.ReaderA));
         Assert.Equal(ErrorType.NotFound, (await Member(World.ReaderA).SendAsync(new GetDocumentQuery(letter))).Failure());
 
-        Assert.True((await Member(Manager).SendAsync(new LinkAppealFileCommand(id, letter, await RevisionAsync(id)))).IsSuccess);
+        Assert.True((await Member(Manager).SendAsync(new LinkAppealFileCommand(id, letter, await AppealRevisionAsync(id)))).IsSuccess);
         Assert.True((await Member(World.ReaderA).SendAsync(new GetDocumentQuery(letter))).IsSuccess);
         Assert.True(Assert.Single((await CardAsync(World.ReaderA, id)).Files).CanOpen);
         Assert.Equal(ErrorType.NotFound, (await Member(World.SignerS).SendAsync(new GetDocumentQuery(letter))).Failure());
 
         // A document of the organization's own is no received one.
         var own = await RegisterAsync(submit: true, World.SignerA);
-        Assert.Equal(ErrorType.Validation, (await Member(Manager).SendAsync(new LinkAppealFileCommand(id, own, await RevisionAsync(id)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await Member(Manager).SendAsync(new LinkAppealFileCommand(id, own, await AppealRevisionAsync(id)))).Failure());
 
         Assert.True((await CloseAsync(Manager, id, Today)).IsSuccess);
         Assert.True((await EraseAsync(id)).IsSuccess);
@@ -168,7 +168,7 @@ public sealed class AppealAccessTests(PostgresDatabase database) : AppealTestBas
         Assert.Equal(Applicant, names[open]);
     }
 
-    private async Task<Result> EraseAsync(Guid id) => await Member(Manager).SendAsync(new EraseAppealApplicantCommand(id, await RevisionAsync(id)));
+    private async Task<Result> EraseAsync(Guid id) => await Member(Manager).SendAsync(new EraseAppealApplicantCommand(id, await AppealRevisionAsync(id)));
 
     private async Task<int> SweepAsync()
     {

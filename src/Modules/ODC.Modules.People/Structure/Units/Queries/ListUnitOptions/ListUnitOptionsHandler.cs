@@ -1,4 +1,3 @@
-using ODC.Modules.People.Contracts.Queries;
 using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Modules.People.Structure.Units.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;

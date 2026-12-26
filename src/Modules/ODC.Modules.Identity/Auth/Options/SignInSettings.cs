@@ -4,8 +4,8 @@ namespace ODC.Modules.Identity.Auth.Options;
 
 /// <summary>
 /// The rules of <see cref="SignInThrottleOptions"/> that span several values (each value's range is a data annotation): the
-/// first wait no longer than the longest, and a lock shorter than the window it is counted in — otherwise the window
-/// would end with the lock and a guesser would get a fresh allowance after every lock.
+/// first wait no longer than the longest, a source that waits before its address locks, and a lock shorter than the window
+/// it is counted in — otherwise the window would end with the lock and a guesser would get a fresh allowance after every lock.
 /// </summary>
 internal sealed class SignInSettings : IValidateOptions<SignInThrottleOptions>
 {
@@ -17,6 +17,11 @@ internal sealed class SignInSettings : IValidateOptions<SignInThrottleOptions>
         if (options.FirstDelay > options.MaxDelay)
         {
             failures.Add("Authentication:SignIn:FirstDelay must not be longer than MaxDelay.");
+        }
+
+        if (options.FreeFailures > options.AccountLockThreshold)
+        {
+            failures.Add("Authentication:SignIn:FreeFailures must not be above AccountLockThreshold: one guessing source would lock the address for every new device before it ever waited itself.");
         }
 
         if (options.AccountLockout >= options.AccountWindow)

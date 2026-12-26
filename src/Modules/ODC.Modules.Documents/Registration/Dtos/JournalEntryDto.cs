@@ -7,6 +7,7 @@ namespace ODC.Modules.Documents.Registration.Dtos;
 /// A line of a book. Every index is there, so nothing looks missing; of a document the reader does not see there is only its
 /// index and day.
 /// </summary>
+/// <param name="Id">The identifier of the line, unique within its journal; it tells no more of a withheld document than its index.</param>
 /// <param name="Index">The registration index.</param>
 /// <param name="RegisteredOn">The day of the registration.</param>
 /// <param name="IsWithheld">Whether the reader does not see the document.</param>
@@ -21,6 +22,7 @@ namespace ODC.Modules.Documents.Registration.Dtos;
 /// <param name="Registrar">Who registered it, or <see langword="null"/> when the cabinet did as its route ended.</param>
 /// <param name="DestructionAct">The number of the act the document was destroyed by, or <see langword="null"/> for one that exists.</param>
 public sealed record JournalEntryDto(
+    string Id,
     string Index,
     DateOnly RegisteredOn,
     bool IsWithheld,

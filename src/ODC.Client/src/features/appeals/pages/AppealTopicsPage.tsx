@@ -50,27 +50,32 @@ export function AppealTopicsPage() {
     }
 
     const columns: GridColumn<AppealTopicDto>[] = [
-        { key: "name", title: t`Тематика`, primary: true, render: (topic) => <span className={layout.strong}>{topic.name}</span> },
+        {
+            key: "name",
+            title: t({ message: "Тема", context: "appeal" }),
+            primary: true,
+            render: (topic) => <span className={layout.strong}>{topic.name}</span>,
+        },
         { key: "order", title: t`Порядок`, end: true, render: (topic) => topic.sortOrder },
         {
             key: "state",
-            title: t`Стан`,
+            title: t`Статус`,
             render: (topic) => (topic.isActive ? <Badge>{t`Активна`}</Badge> : <Badge tone="dashed">{t`Неактивна`}</Badge>),
         },
         { key: "actions", title: t`Дії`, actions: true, render: (topic) => <TopicTools topic={topic} onEdit={() => edit(topic)} /> },
     ];
     const create = (
         <Button icon={Plus} onClick={() => edit(null)}>
-            {t`Нова тематика`}
+            {t`Нова тема`}
         </Button>
     );
 
     return (
         <>
             <PageHeader
-                title={t`Тематики звернень`}
+                title={t`Теми звернень`}
                 subtitle={t`За ними групують звернення громадян у реєстрі та звіті.`}
-                breadcrumbs={[...hub, { text: t`Тематики звернень` }]}
+                breadcrumbs={[...hub, { text: t`Теми звернень` }]}
                 actions={topics.data && topics.data.length > 0 && create}
             />
             {topics.isPending && <SkeletonTable columns={4} />}
@@ -79,10 +84,10 @@ export function AppealTopicsPage() {
                     columns={columns}
                     result={pageOf(topics.data, Number(params.get("page")), pageSizeOf(params, 20))}
                     rowKey={(topic) => topic.id}
-                    caption={t`Тематики звернень`}
+                    caption={t`Теми звернень`}
                     emptyIcon={Tags}
-                    emptyTitle={t`Тематик ще немає`}
-                    emptyText={t`Додайте тематики, з якими до організації звертаються найчастіше.`}
+                    emptyTitle={t`Тем ще немає`}
+                    emptyText={t`Додайте теми, з якими до організації звертаються найчастіше.`}
                     emptyAction={create}
                 />
             )}
@@ -106,9 +111,9 @@ function TopicTools({ topic, onEdit }: { readonly topic: AppealTopicDto; readonl
             // The pressed button goes with its row.
             document.querySelector<HTMLElement>("h1")?.focus();
             await refreshAppeals(queryClient);
-            toast(t`Тематику видалено`);
+            toast(t`Тему видалено`);
         },
-        onError: (failure) => toast(describeError(failure, t`Не вдалося видалити тематику. Спробуйте ще раз.`), { tone: "error" }),
+        onError: (failure) => toast(describeError(failure, t`Не вдалося видалити тему. Спробуйте ще раз.`), { tone: "error" }),
     });
 
     /**
@@ -116,9 +121,9 @@ function TopicTools({ topic, onEdit }: { readonly topic: AppealTopicDto; readonl
      */
     async function askToRemove(): Promise<void> {
         const confirmed = await confirm({
-            title: t`Видалити тематику?`,
-            text: t`Тематику «${name}» буде видалено. Якщо її вже має якесь звернення, кабінет її не видалить: зробіть її неактивною.`,
-            confirmText: t`Видалити тематику`,
+            title: t`Видалити тему?`,
+            text: t`Тему «${name}» буде видалено. Якщо її вже має якесь звернення, кабінет її не видалить: зробіть її неактивною.`,
+            confirmText: t`Видалити тему`,
             danger: true,
         });
         if (confirmed) {
@@ -129,10 +134,10 @@ function TopicTools({ topic, onEdit }: { readonly topic: AppealTopicDto; readonl
     return (
         <>
             <Button variant="ghost" size="sm" iconOnly icon={Pencil} onClick={onEdit}>
-                {t`Редагувати тематику «${name}»`}
+                {t`Редагувати тему «${name}»`}
             </Button>
             <Button variant="ghost" size="sm" iconOnly icon={Trash2} busy={remove.isPending} onClick={() => void askToRemove()}>
-                {t`Видалити тематику «${name}»`}
+                {t`Видалити тему «${name}»`}
             </Button>
         </>
     );

@@ -14,7 +14,7 @@ namespace ODC.Modules.Notifications.Delivery.Services;
 internal sealed class DeliveryPreferenceStore(MasterDbContext master)
 {
     /// <summary>
-    /// How often a change that lost a race (the first rows of an account written twice at once) is made.
+    /// How often a change that lost a race (another change of the same account at once) is made.
     /// </summary>
     private const int Attempts = 3;
 
@@ -35,15 +35,24 @@ internal sealed class DeliveryPreferenceStore(MasterDbContext master)
     }
 
     /// <summary>
-    /// Changes the preferences of an account and saves them with whatever else the master's unit of work holds.
+    /// Changes the preferences of an account and saves them with whatever else the master's unit of work holds. Every change
+    /// takes the next revision, whichever of the account's rows it touches, so changes made at once meet in one row.
     /// </summary>
     /// <param name="userId">The account.</param>
     /// <param name="change">Gives the new preferences from the current ones; asked again after a lost race.</param>
     /// <param name="beforeSave">Adds what goes with the save (the audit entry); called only when something changes, once per
     /// attempt.</param>
+    /// <param name="shownRevision">The revision the new preferences were chosen on; <see langword="null"/> for a change that
+    /// holds whatever the others are (a link of an e-mail that only stops e-mails).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Whether anything changed.</returns>
-    public async Task<bool> ChangeAsync(Guid userId, Func<DeliveryPreferences, DeliveryPreferences> change, Action beforeSave, CancellationToken cancellationToken)
+    /// <returns>What became of the change. One that asks for what is saved already is never outdated: a request whose answer was
+    /// lost may be sent again.</returns>
+    public async Task<PreferenceChange> ChangeAsync(
+        Guid userId,
+        Func<DeliveryPreferences, DeliveryPreferences> change,
+        Action beforeSave,
+        int? shownRevision,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(change);
         ArgumentNullException.ThrowIfNull(beforeSave);
@@ -52,20 +61,27 @@ internal sealed class DeliveryPreferenceStore(MasterDbContext master)
             var settings = await master.NotificationSettings.FirstOrDefaultAsync(s => s.UserId == userId, cancellationToken);
             var rows = await master.NotificationPreferences.Where(p => p.UserId == userId).ToListAsync(cancellationToken);
             var current = Of(settings, rows);
-            if (!Apply(userId, settings, rows, current, change(current)))
+            var wanted = change(current);
+            if (IsSame(current, wanted))
             {
-                return false;
+                return PreferenceChange.Nothing;
             }
 
+            if (shownRevision is { } shown && shown != current.Revision)
+            {
+                return PreferenceChange.Outdated;
+            }
+
+            Apply(userId, settings, rows, current, wanted);
             beforeSave();
             try
             {
                 await master.SaveChangesAsync(cancellationToken);
-                return true;
+                return PreferenceChange.Saved;
             }
             catch (DbUpdateException exception) when (attempt < Attempts && DatabaseErrors.IsRace(exception))
             {
-                // A parallel request wrote the account's first rows: decided again on what it left.
+                // A parallel request changed the account's choices: decided again on what it left.
                 master.DiscardChanges();
             }
         }
@@ -82,6 +98,7 @@ internal sealed class DeliveryPreferenceStore(MasterDbContext master)
         var rows = modes.ToList();
         return new DeliveryPreferences
         {
+            Revision = settings?.Revision ?? 0,
             EmailEnabled = settings?.EmailEnabled ?? DeliveryPreferences.Default.EmailEnabled,
             DigestHour = settings?.DigestHour ?? DeliveryPreferences.DefaultDigestHour,
             Email = rows.ToDictionary(static p => p.Category, static p => p.Email),
@@ -91,37 +108,47 @@ internal sealed class DeliveryPreferenceStore(MasterDbContext master)
     }
 
     /// <summary>
-    /// Writes what differs into the tracked rows; a category that keeps its mode gets no row.
+    /// Whether two preferences tell the person the same way, whether a mode was chosen or is the default.
+    /// </summary>
+    /// <param name="current">The current preferences.</param>
+    /// <param name="wanted">The new ones.</param>
+    /// <returns>True when nothing differs.</returns>
+    private static bool IsSame(DeliveryPreferences current, DeliveryPreferences wanted)
+        => wanted.EmailEnabled == current.EmailEnabled
+            && wanted.DigestHour == current.DigestHour
+            && Enum.GetValues<NotificationCategory>().All(category => ModesOf(wanted, category) == ModesOf(current, category));
+
+    /// <summary>
+    /// The modes of a category in every channel.
+    /// </summary>
+    /// <param name="preferences">The preferences.</param>
+    /// <param name="category">The category.</param>
+    /// <returns>The modes.</returns>
+    private static (DeliveryMode Email, DeliveryMode Push, DeliveryMode Telegram) ModesOf(DeliveryPreferences preferences, NotificationCategory category)
+        => (preferences.EmailModeOf(category), preferences.PushModeOf(category), preferences.TelegramModeOf(category));
+
+    /// <summary>
+    /// Writes what differs into the tracked rows with the next revision; a category that keeps its mode gets no row.
     /// </summary>
     /// <param name="userId">The account.</param>
     /// <param name="settings">The settings, or <see langword="null"/> without a row.</param>
     /// <param name="rows">The modes chosen.</param>
     /// <param name="current">The current preferences.</param>
     /// <param name="wanted">The new ones.</param>
-    /// <returns>Whether anything differs.</returns>
-    private bool Apply(Guid userId, NotificationSettings? settings, List<NotificationPreference> rows, DeliveryPreferences current, DeliveryPreferences wanted)
+    private void Apply(Guid userId, NotificationSettings? settings, List<NotificationPreference> rows, DeliveryPreferences current, DeliveryPreferences wanted)
     {
-        var changed = false;
-        if (wanted.EmailEnabled != current.EmailEnabled || wanted.DigestHour != current.DigestHour)
+        if (settings is null)
         {
-            if (settings is null)
-            {
-                settings = new NotificationSettings(userId);
-                master.NotificationSettings.Add(settings);
-            }
-
-            settings.Set(wanted.EmailEnabled, wanted.DigestHour);
-            changed = true;
+            settings = new NotificationSettings(userId);
+            master.NotificationSettings.Add(settings);
         }
 
-        foreach (var category in Enum.GetValues<NotificationCategory>())
-        {
-            var (email, push, telegram) = (wanted.EmailModeOf(category), wanted.PushModeOf(category), wanted.TelegramModeOf(category));
-            if (email == current.EmailModeOf(category) && push == current.PushModeOf(category) && telegram == current.TelegramModeOf(category))
-            {
-                continue;
-            }
+        settings.Set(wanted.EmailEnabled, wanted.DigestHour);
+        settings.Advance();
 
+        foreach (var category in Enum.GetValues<NotificationCategory>().Where(category => ModesOf(wanted, category) != ModesOf(current, category)))
+        {
+            var (email, push, telegram) = ModesOf(wanted, category);
             var row = rows.Find(p => p.Category == category);
             if (row is null)
             {
@@ -140,10 +167,6 @@ internal sealed class DeliveryPreferenceStore(MasterDbContext master)
             {
                 row.SetTelegram(telegram);
             }
-
-            changed = true;
         }
-
-        return changed;
     }
 }

@@ -20,7 +20,7 @@ export function Content() {
                     <Code>XXXX-XXXX-XXXXX</Code>.
                 </li>
             </Steps>
-            <p>This sign-in ends when you close the browser, even if you asked to be remembered on the device.</p>
+            <p>This session ends when you close the browser, even if you asked to be remembered on the device.</p>
             <h2>What to do after signing in</h2>
             <p>It depends on what happened to your phone:</p>
             <ul>

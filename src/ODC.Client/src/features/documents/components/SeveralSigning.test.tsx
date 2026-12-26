@@ -90,6 +90,8 @@ async function makeCard(id: string): Promise<Schemas["DocumentDetailsDto"]> {
         completedAt: null,
         stages: [],
         skippedStages: [],
+        revision: null,
+        annulmentParties: [],
         signatures: [],
         actions: {
             canEdit: false,
@@ -313,6 +315,35 @@ describe("SeveralSigning", () => {
         expect(sent.filter((request) => request === "signature d3")).toHaveLength(1);
         await waitFor(() => expect(signingCommands().at(-1)).toBe("reset"));
         expect(signingCommands().filter((command) => command === "readKey")).toHaveLength(1);
+    });
+
+    it("stops after the document being signed and keeps the key for the rest", async () => {
+        let finish = () => {};
+        const held = new Promise<void>((resolve) => {
+            finish = resolve;
+        });
+        const { user, onDone } = show("d1", "d2", "d3");
+        await readKey(user);
+        const before = signingCommands().filter((command) => command === "reset").length;
+        mockApi("post", "/api/v1/documents/{id}/signatures", async (_, { id = "" }) => {
+            sent.push(`signature ${id}`);
+            await held;
+            return json({});
+        });
+        await user.click(screen.getByRole("button", { name: "Підписати" }));
+        await waitFor(() => expect(sent).toContain("signature d1"));
+
+        await user.click(screen.getByRole("button", { name: "Зупинити" }));
+        finish();
+
+        const heading = await screen.findByRole("heading", {
+            name: "Зупинено: підписано 1 з 3. Залишилися 2 документи, їх не змінено.",
+        });
+        await waitFor(() => expect(heading).toHaveFocus());
+        expect(onDone).toHaveBeenLastCalledWith(["d1"]);
+        expect(sent).not.toContain("turn d2");
+        expect(signingCommands().filter((command) => command === "reset")).toHaveLength(before);
+        expect(screen.getByRole("button", { name: "Підписати решту" })).toBeInTheDocument();
     });
 
     it("signs nothing whose format the author changed after the review", async () => {

@@ -31,7 +31,7 @@ export function Content() {
 
             <h2>Decline a document</h2>
             <p>
-                If the document needs correcting, click <Ui>Decline</Ui> and give the reason. The document becomes “Rejected” and goes back
+                If the document needs correcting, click <Ui>Decline</Ui> and give the reason. The document becomes “Declined” and goes back
                 to its author, and the other participants can no longer act.
             </p>
             <p>

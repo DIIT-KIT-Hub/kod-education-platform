@@ -6,6 +6,7 @@ import { describeError } from "@/shared/api/problem";
 import type { TicketMessageDto } from "@/shared/api/schema";
 import { ticketStatusNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
+import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
@@ -125,6 +126,7 @@ export function ReplyBox({ ticketId, placeholder }: ReplyBoxProps) {
     const [files, setFiles] = useState<readonly File[]>([]);
     const [sending, setSending] = useState(false);
     const empty = body.trim().length === 0 && files.length === 0;
+    useUnsavedChanges(() => !empty);
 
     /**
      * Sends the message.

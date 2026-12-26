@@ -436,7 +436,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
 
         const activate = !existing.isActive;
         const question = activate ? t`Розблокувати обліковий запис?` : t`Заблокувати обліковий запис?`;
-        const text = activate ? undefined : t`Усі сесії буде завершено.`;
+        const text = activate ? undefined : t`Усі сеанси буде завершено.`;
         if (!(await confirm({ title: question, text, confirmText: activate ? t`Розблокувати` : t`Заблокувати`, danger: !activate }))) {
             return;
         }
@@ -452,7 +452,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
      * Resets the password after a confirmation: the owner chooses a new one through the activation.
      */
     async function resetPassword(): Promise<void> {
-        const text = t`Поточний пароль перестане діяти, усі сесії буде завершено. Користувач отримає лист і задасть новий пароль через активацію. Автентифікатор залишиться, ключі доступу буде видалено.`;
+        const text = t`Поточний пароль перестане діяти, усі сеанси буде завершено. Користувач отримає лист і задасть новий пароль через активацію. Автентифікатор залишиться, ключі доступу буде видалено.`;
         if (!existing || !(await confirm({ title: t`Скинути пароль?`, text, confirmText: t`Скинути пароль`, danger: true }))) {
             return;
         }
@@ -498,14 +498,14 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
      * Ends every session of the user after a confirmation.
      */
     async function revokeSessions(): Promise<void> {
-        if (!existing || !(await confirm({ title: t`Завершити всі сесії користувача?`, confirmText: t`Завершити всі сесії` }))) {
+        if (!existing || !(await confirm({ title: t`Завершити всі сеанси користувача?`, confirmText: t`Завершити всі сеанси` }))) {
             return;
         }
 
         await run(async () => {
             await adminApi.revokeSessions(existing.id);
             await reload();
-            return t`Сесії завершено`;
+            return t`Сеанси завершено`;
         });
     }
 
@@ -902,7 +902,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                                 disabled={busy}
                                                 onClick={() => void revokeSessions()}
                                             >
-                                                {t`Завершити всі сесії`}
+                                                {t`Завершити всі сеанси`}
                                             </Button>
                                             {(existing.lockedOutUntil !== null || existing.newDevicesLockedUntil !== null) && (
                                                 <Button
@@ -928,7 +928,12 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                     items={[
                                         [t`Створено`, formatDateTime(existing.createdAt)],
                                         ...(existing.provisionedBy
-                                            ? [[t`Створено системою організації`, <ProvisionedBy source={existing.provisionedBy} />] as const]
+                                            ? [
+                                                  [
+                                                      t`Створено системою організації`,
+                                                      <ProvisionedBy source={existing.provisionedBy} />,
+                                                  ] as const,
+                                              ]
                                             : []),
                                         [t`Останній вхід`, formatDateTime(existing.lastSignInAt)],
                                         ...(!existing.emailConfirmed && !existing.awaitsActivation

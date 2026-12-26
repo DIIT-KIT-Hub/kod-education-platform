@@ -16,6 +16,7 @@ describe("AboutEmailsPage", () => {
         expect(await screen.findByText("https://odc.example")).toBeInTheDocument();
         expect(screen.getByText("@mail.odc.example")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Ввести код запрошення" })).toHaveAttribute("href", "/sign");
+        expect(screen.getByRole("button", { name: "English" })).toBeInTheDocument();
     });
 
     it("keeps the advice when the addresses do not load", async () => {

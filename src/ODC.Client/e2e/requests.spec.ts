@@ -74,7 +74,7 @@ test.describe("requests", () => {
             await expect(page.getByText("Підтримка").first()).toBeVisible();
 
             await page.goto("/notifications");
-            await expect(page.getByText("Нова відповідь у зверненні").first()).toBeVisible();
+            await expect(page.getByText("Нова відповідь у зверненні до підтримки").first()).toBeVisible();
         });
 
         await test.step("the author answers and the request returns to work", async () => {

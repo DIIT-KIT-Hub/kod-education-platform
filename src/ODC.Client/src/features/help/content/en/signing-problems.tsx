@@ -178,7 +178,7 @@ export function Content() {
                 </tr>
                 <tr>
                     <th scope="row">“The document is not awaiting your signature now.”</th>
-                    <td>Reload the document's page. It may have been withdrawn or rejected, or your turn in the route hasn't come yet.</td>
+                    <td>Reload the document's page. It may have been withdrawn or declined, or your turn in the route hasn't come yet.</td>
                 </tr>
                 <tr>
                     <th scope="row">“Another signer signed the document while you were signing. …”</th>

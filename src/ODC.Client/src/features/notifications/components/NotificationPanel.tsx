@@ -131,7 +131,7 @@ export function NotificationPanel() {
                     <EmptyState
                         icon={Bell}
                         title={t`Сповіщень немає`}
-                        text={t`Тут з'являться відповіді, документи на підпис, повідомлення й звернення.`}
+                        text={t`Тут з'являться відповіді, документи на підпис, повідомлення й звернення до підтримки.`}
                     />
                 )}
                 {list.data && list.data.items.length > 0 && (

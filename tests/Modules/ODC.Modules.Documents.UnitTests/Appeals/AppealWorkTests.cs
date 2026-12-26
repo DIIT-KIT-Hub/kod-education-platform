@@ -144,7 +144,7 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
     {
         var id = await TakeAsync(Manager, Received(World.World.A, World.AuthorA));
         var document = await RegisterAsync(submit: true, World.SignerA);
-        Assert.True((await Member(World.AuthorA).SendAsync(new LinkAppealAnswerCommand(id, document, await RevisionAsync(id)))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(new LinkAppealAnswerCommand(id, document, await AppealRevisionAsync(id)))).IsSuccess);
         Assert.Equal(ErrorType.Validation, (await CloseAsync(Manager, id, Today)).Failure());
 
         Assert.True((await SignAsync(World.SignerA, document)).IsSuccess);
@@ -164,8 +164,8 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
         var id = await TakeAsync(Manager, Received(World.World.A));
         var letter = await ReceiveAsync("12");
 
-        Assert.Equal(ErrorType.Validation, (await Member(Manager).SendAsync(new LinkAppealAnswerCommand(id, letter, await RevisionAsync(id)))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await Member(Manager).SendAsync(new LinkAppealAnswerCommand(id, Guid.NewGuid(), await RevisionAsync(id)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await Member(Manager).SendAsync(new LinkAppealAnswerCommand(id, letter, await AppealRevisionAsync(id)))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await Member(Manager).SendAsync(new LinkAppealAnswerCommand(id, Guid.NewGuid(), await AppealRevisionAsync(id)))).Failure());
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
         Assert.True((await CloseAsync(Manager, id, Today)).IsSuccess);
         Assert.Equal(ErrorType.Validation, (await AssignAsync(Manager, id, World.World.A, null)).Failure());
 
-        Assert.True((await Member(Manager).SendAsync(new ReopenAppealCommand(id, "Заявник надіслав уточнення", await RevisionAsync(id)))).IsSuccess);
+        Assert.True((await Member(Manager).SendAsync(new ReopenAppealCommand(id, "Заявник надіслав уточнення", await AppealRevisionAsync(id)))).IsSuccess);
         var card = await CardAsync(Manager, id);
         Assert.Equal((AppealState.InWork, new DateOnly(2026, 11, 21)), (card.State, card.DueOn));
         Assert.Null(card.AnsweredOn);
@@ -189,7 +189,7 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
     public async Task A_change_of_what_another_person_changed_meanwhile_is_refused()
     {
         var id = await TakeAsync(Manager, Received(World.World.A));
-        var shown = await RevisionAsync(id);
+        var shown = await AppealRevisionAsync(id);
         Assert.True((await AssignAsync(Manager, id, World.World.A, World.ReaderA)).IsSuccess);
 
         var stale = await Member(Manager).SendAsync(new CloseAppealCommand(id, AppealOutcome.Refused, Today, "Поштою", shown));
@@ -213,8 +213,8 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
     }
 
     private async Task<Result> ExtendAsync(Guid id, DateOnly dueOn, DateOnly informedOn)
-        => await Member(Manager).SendAsync(new ExtendAppealCommand(id, dueOn, "Потрібне обстеження", informedOn, await RevisionAsync(id)));
+        => await Member(Manager).SendAsync(new ExtendAppealCommand(id, dueOn, "Потрібне обстеження", informedOn, await AppealRevisionAsync(id)));
 
     private async Task<Result> RedirectAsync(Guid id, DateOnly day)
-        => await Member(Manager).SendAsync(new RedirectAppealCommand(id, "Міська рада", day, null, await RevisionAsync(id)));
+        => await Member(Manager).SendAsync(new RedirectAppealCommand(id, "Міська рада", day, null, await AppealRevisionAsync(id)));
 }

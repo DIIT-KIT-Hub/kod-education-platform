@@ -116,6 +116,13 @@ public sealed class ExternalSigningTests(OdcApplication app)
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
+        // The language of the page is the browser's: it changes with the token of an anonymous visitor, needs nothing of the
+        // invitation, and the visit goes on.
+        await browser.RefreshContextAsync();
+        await ApiClient.ExpectAsync(await browser.PostAsync("/api/v1/auth/language", new { language = "en" }), HttpStatusCode.NoContent);
+        Assert.Equal("en", (await browser.RefreshContextAsync()).Language);
+        Assert.Contains("\"Identification\"", await browser.Http.GetStringAsync($"{Root}/session", TestContext.Current.CancellationToken), StringComparison.Ordinal);
+
         // Nor does a sign-in of the cabinet in the same browser open what an invitation opens.
         using (var member = await author.GetAsync($"{Root}/document"))
         {

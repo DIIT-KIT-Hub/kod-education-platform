@@ -97,7 +97,7 @@ export function Content() {
                 </tr>
                 <tr>
                     <th scope="row">“The document is not awaiting your signature now.”</th>
-                    <td>Refresh the page. The document may have been withdrawn or rejected.</td>
+                    <td>Refresh the page. The document may have been withdrawn or declined.</td>
                 </tr>
                 <tr>
                     <th scope="row">“The file's checksum does not match the registered one…”</th>

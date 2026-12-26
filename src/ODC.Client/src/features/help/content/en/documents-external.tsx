@@ -39,12 +39,12 @@ export function Content() {
             <p>
                 When their turn comes, the cabinet sends an e-mail with a code. The e-mail names you, the organization and the number of the
                 document, but not its title, and the file isn't attached. The person opens the signing page, enters the code and signs a
-                short statement with their key. Only then do they see the document and can sign it or refuse.
+                short statement with their key. Only then do they see the document and can sign it or decline.
             </p>
 
             <h2>Follow the invitation</h2>
             <p>
-                The document page shows the state of the invitation and how long it is valid beside the person's name. There the author can{" "}
+                The document page shows the status of the invitation and how long it is valid beside the person's name. There the author can{" "}
                 <Ui>Send again</Ui> or <Ui>Revoke the invitation</Ui>.
             </p>
             <ul>

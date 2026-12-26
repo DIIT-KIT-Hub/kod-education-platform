@@ -4,6 +4,7 @@ using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Guards;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Identity.UnitTests.Auth;
@@ -209,6 +210,57 @@ public sealed class SignInThrottleTests
         Assert.Equal(91, throttle.Count);
     }
 
+    [Theory]
+    [InlineData(1, 5, 15, 50)]
+    [InlineData(2, 3, 8, 25)]
+    [InlineData(3, 2, 5, 17)]
+    [InlineData(64, 2, 2, 2)]
+    public void A_server_allows_its_share_of_the_free_failures_of_every_network(int servers, int own, int wide, int widest)
+    {
+        // Every server allowed the whole number, so a source guessing on all of them had as many times more.
+        var throttle = Create(servers: servers);
+        var user = Key("user@example.com");
+
+        Assert.Equal(own, Enumerable.Range(0, 100).Count(_ => throttle.TryReserve(user, "10.0.0.1", out TimeSpan _)));
+
+        // A new /64 for every attempt: the /56 allows its share, and across the /48 its own.
+        var passed = Enumerable.Range(0, 100).Count(i => throttle.TryReserve(user, $"2001:db8:1:{i:x}::1", out TimeSpan _));
+        Assert.Equal(wide, passed);
+        passed += Enumerable.Range(1, 200).Count(i => throttle.TryReserve(user, $"2001:db8:1:{i * 256:x}::1", out TimeSpan _));
+        Assert.Equal(widest, passed);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(64)]
+    public void One_mistyped_password_never_waits_however_many_servers_there_are(int servers)
+    {
+        var throttle = Create(servers: servers);
+        var user = Key("owner@example.com");
+
+        Assert.True(throttle.TryReserve(user, "10.0.0.1", out _));
+        Assert.True(throttle.TryReserve(user, "10.0.0.1", out _));
+        throttle.Release(user, "10.0.0.1");
+        Assert.Equal(0, throttle.Count);
+
+        // A setting stricter than that stands as it is.
+        var strict = Create(static options => options.FreeFailures = 1, servers);
+        Assert.True(strict.TryReserve(user, "10.0.0.1", out _));
+        Assert.False(strict.TryReserve(user, "10.0.0.1", out _));
+    }
+
+    [Fact]
+    public void Settings_under_which_a_source_never_waits_are_refused()
+    {
+        var settings = new SignInSettings();
+        Assert.True(settings.Validate(null, _limits).Succeeded);
+        Assert.True(settings.Validate(null, new SignInThrottleOptions { FreeFailures = _limits.AccountLockThreshold }).Succeeded);
+
+        var refused = settings.Validate(null, new SignInThrottleOptions { FreeFailures = _limits.AccountLockThreshold + 1 });
+        Assert.Contains("FreeFailures", Assert.Single(refused.Failures!), StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// Normalizes an address like the cabinet's Identity does.
     /// </summary>
@@ -227,11 +279,12 @@ public sealed class SignInThrottleTests
     /// Creates a throttle with the default limits, changed by the test.
     /// </summary>
     /// <param name="change">The change of the limits.</param>
+    /// <param name="servers">The servers of the cabinet.</param>
     /// <returns>The throttle.</returns>
-    private SignInThrottle Create(Action<SignInThrottleOptions>? change = null)
+    private SignInThrottle Create(Action<SignInThrottleOptions>? change = null, int servers = 1)
     {
         var options = new SignInThrottleOptions();
         change?.Invoke(options);
-        return new SignInThrottle(Options.Create(options), _clock);
+        return new SignInThrottle(Options.Create(options), Options.Create(new OrganizationOptions { Servers = servers }), _clock);
     }
 }

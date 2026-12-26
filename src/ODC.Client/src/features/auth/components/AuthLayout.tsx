@@ -1,12 +1,13 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Outlet } from "react-router";
+import { LanguageSwitch } from "@/shared/session/LanguageSwitch";
 import { BrandMark } from "@/shared/ui/Brand";
 import hero1200 from "@/features/auth/assets/hero-1200.avif";
 import hero800 from "@/features/auth/assets/hero-800.avif";
 import styles from "./AuthLayout.module.css";
 
 /**
- * The layout of the sign-in pages: a photo panel with the product name on wide screens and the form card.
+ * The layout of the sign-in pages: a photo panel with the product name on wide screens, the language and the form card.
  * @returns The layout.
  */
 export function AuthLayout() {
@@ -43,8 +44,11 @@ export function AuthLayout() {
                 </div>
             </section>
             <main className={styles.main}>
-                <div className={styles.mobileBrand}>
-                    <BrandMark compact /> {t`КОД`}
+                <div className={styles.top}>
+                    <div className={styles.mobileBrand}>
+                        <BrandMark compact /> {t`КОД`}
+                    </div>
+                    <LanguageSwitch />
                 </div>
                 <div className={styles.card}>
                     <Outlet />

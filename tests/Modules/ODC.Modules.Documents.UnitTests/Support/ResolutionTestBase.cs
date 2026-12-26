@@ -96,7 +96,7 @@ public abstract class ResolutionTestBase : DocumentCardTestBase
     /// <param name="answers">The documents that answer it.</param>
     /// <returns>The outcome.</returns>
     private protected async Task<Result> ReportAsync(User actor, Guid resolutionId, User? assignee = null, params Guid[] answers)
-        => await Member(actor).SendAsync(new ReportResolutionCommand(resolutionId, (assignee ?? actor).Id, "Відповідь надіслано", answers, await RevisionAsync(resolutionId)));
+        => await Member(actor).SendAsync(new ReportResolutionCommand(resolutionId, (assignee ?? actor).Id, "Відповідь надіслано", answers, await ResolutionRevisionAsync(resolutionId)));
 
     /// <summary>
     /// Tries to accept a report.
@@ -106,7 +106,7 @@ public abstract class ResolutionTestBase : DocumentCardTestBase
     /// <param name="assignee">Whose report it is.</param>
     /// <returns>The outcome.</returns>
     private protected async Task<Result> AcceptAsync(User actor, Guid resolutionId, User assignee)
-        => await Member(actor).SendAsync(new AcceptReportCommand(resolutionId, assignee.Id, await RevisionAsync(resolutionId)));
+        => await Member(actor).SendAsync(new AcceptReportCommand(resolutionId, assignee.Id, await ResolutionRevisionAsync(resolutionId)));
 
     /// <summary>
     /// The resolutions of a document as a person reads them.
@@ -122,7 +122,7 @@ public abstract class ResolutionTestBase : DocumentCardTestBase
     /// </summary>
     /// <param name="resolutionId">The resolution.</param>
     /// <returns>The number.</returns>
-    private protected async Task<int> RevisionAsync(Guid resolutionId)
+    private protected async Task<int> ResolutionRevisionAsync(Guid resolutionId)
     {
         await using var db = World.OpenContext();
         return await db.Resolutions.AsNoTracking().Where(r => r.Id == resolutionId).Select(static r => r.Revision).SingleAsync(Token);

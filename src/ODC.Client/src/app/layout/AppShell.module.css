@@ -441,7 +441,7 @@
      * is laid out at every width on the way, so its right side never leaves its place.
      */
     .shell {
-        --_sidebar-width: 17.5rem;
+        --_sidebar-width: 18.75rem; /* «Звернення громадян» stays whole. */
         --_rail-width: 5.25rem;
         --_sidebar-current: var(--_sidebar-width);
         --_sidebar-move: 300ms cubic-bezier(0.32, 0.72, 0, 1);

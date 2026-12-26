@@ -94,7 +94,7 @@ function Summary({ status }: SummaryProps) {
                     </GridPrimary>
                 ),
         },
-        { key: "state", title: t`Стан`, render: (target) => <BackupTargetBadge target={target} /> },
+        { key: "state", title: t`Статус`, render: (target) => <BackupTargetBadge target={target} /> },
         {
             key: "good",
             title: t`Остання вдала копія`,

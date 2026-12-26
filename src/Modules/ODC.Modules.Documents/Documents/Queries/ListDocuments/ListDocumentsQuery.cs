@@ -16,6 +16,11 @@ namespace ODC.Modules.Documents.Documents.Queries.ListDocuments;
 public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult<DocumentListItemDto>>>
 {
     /// <summary>
+    /// How many documents a list may leave out.
+    /// </summary>
+    public const int MaxExcluded = 50;
+
+    /// <summary>
     /// Gets the list scope (every visible document when not given).
     /// </summary>
     public DocumentScope? Scope { get; init; }
@@ -103,4 +108,11 @@ public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult
     /// Gets the origin filter: the documents made in the cabinet or those signed elsewhere and brought in.
     /// </summary>
     public DocumentOrigin? Origin { get; init; }
+
+    /// <summary>
+    /// Gets the documents to leave out, such as the one a picker is opened from.
+    /// </summary>
+    [Display(Name = "Вилучені документи")]
+    [MaxLength(MaxExcluded)]
+    public Guid[]? Exclude { get; init; }
 }

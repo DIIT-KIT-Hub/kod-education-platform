@@ -67,7 +67,7 @@ export function DestructionActsPage() {
         },
         {
             key: "state",
-            title: t`Стан`,
+            title: t`Статус`,
             render: (item) => <Badge tone={destructionActStateTones[item.state]}>{t(destructionActStateNames[item.state])}</Badge>,
         },
     ];

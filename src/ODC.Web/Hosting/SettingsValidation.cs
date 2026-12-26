@@ -23,6 +23,7 @@ using ODC.Platform.Shared.Text;
 using ODC.Web.Logging;
 using ODC.Web.Realtime;
 using ODC.Web.Spa;
+using ODC.Web.Telemetry;
 
 namespace ODC.Web.Hosting;
 
@@ -31,8 +32,8 @@ namespace ODC.Web.Hosting;
 /// the databases or an operator command), not when a request first needs them: a value that does not bind or breaks a
 /// data annotation stops the start, and outside Development so do the settings that would run the system with a
 /// developer's defaults — a site address on the local machine (it goes into the links of e-mails), demo data, a first
-/// administrator at a <c>.local</c> address —, or let somebody on the way read what it sends: PostgreSQL or a mail server
-/// on another machine without TLS (audit finding DB-02). The relaxations of a developer's machine live in
+/// administrator at a <c>.local</c> address —, or let somebody on the way read what it sends: PostgreSQL, a mail server
+/// or an OpenTelemetry collector on another machine without TLS (audit finding DB-02). The relaxations of a developer's machine live in
 /// <c>appsettings.Development.json</c> only.
 /// </summary>
 public static class SettingsValidation
@@ -56,6 +57,7 @@ public static class SettingsValidation
         services.AddSingleton<IValidateOptions<AntivirusOptions>, AntivirusSettings>();
         services.AddSingleton<IValidateOptions<StorageOptions>, ObjectStorageSettings>();
         services.AddSingleton<IValidateOptions<RealtimeOptions>, RealtimeSettings>();
+        services.AddSingleton<IValidateOptions<TelemetryOptions>, TelemetrySettings>();
         services.AddSingleton<IValidateOptions<BrokerOptions>, BrokerSettings>();
         services.AddSingleton<IValidateOptions<OutboxOptions>, OutboxSettings>();
 

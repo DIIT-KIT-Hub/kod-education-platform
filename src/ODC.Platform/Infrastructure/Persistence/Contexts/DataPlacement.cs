@@ -7,6 +7,7 @@ using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Outbox;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
@@ -57,6 +58,7 @@ public static class DataPlacement
         typeof(PlatformSecret),
         typeof(BackupRun),
         typeof(OutboxEmail),
+        typeof(MemberRepair),
         typeof(OutboxMessage),
         typeof(InboxMessage),
         typeof(StorageReservation));

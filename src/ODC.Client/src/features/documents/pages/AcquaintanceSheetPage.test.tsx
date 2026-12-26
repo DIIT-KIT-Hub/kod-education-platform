@@ -106,7 +106,7 @@ describe("AcquaintanceSheetPage", () => {
         const { user, lists } = show();
         await screen.findByRole("cell", { name: "Коваленко Марія Андріївна" });
 
-        await chooseOption(user, "Стан", "Ще не ознайомилися");
+        await chooseOption(user, "Статус", "Ще не ознайомилися");
         await waitFor(() => expect(lists.at(-1)?.query.get("state")).toBe("Pending"));
         await user.click(screen.getByRole("button", { name: "Експорт XLSX" }));
 

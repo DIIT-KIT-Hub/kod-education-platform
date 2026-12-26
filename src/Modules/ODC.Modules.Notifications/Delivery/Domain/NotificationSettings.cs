@@ -37,6 +37,13 @@ public sealed class NotificationSettings
     public int DigestHour { get; private set; }
 
     /// <summary>
+    /// Gets the number of the last change of anything the person chose, the modes of the categories
+    /// (<see cref="NotificationPreference"/>) included: 0 before the first one. A page names the revision it showed, so two of
+    /// them never write over each other; as a concurrency token it also puts the changes of one account in a line.
+    /// </summary>
+    public int Revision { get; private set; }
+
+    /// <summary>
     /// Sets the settings.
     /// </summary>
     /// <param name="emailEnabled">Whether e-mails about notifications are sent.</param>
@@ -52,4 +59,9 @@ public sealed class NotificationSettings
         EmailEnabled = emailEnabled;
         DigestHour = digestHour;
     }
+
+    /// <summary>
+    /// Counts a change of the account's choices.
+    /// </summary>
+    public void Advance() => Revision++;
 }

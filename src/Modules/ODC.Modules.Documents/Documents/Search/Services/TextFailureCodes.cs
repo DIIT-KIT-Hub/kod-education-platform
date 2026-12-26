@@ -20,6 +20,9 @@ internal static class TextFailureCodes
     /// <summary>The storage did not give the file; it is tried again.</summary>
     public const string Storage = "storage";
 
+    /// <summary>The words of a scan could not be recognized, and it is not tried again.</summary>
+    public const string Unrecognized = "unrecognized";
+
     /// <summary>Anything else; the log tells more.</summary>
     public const string Unexpected = "unexpected";
 }

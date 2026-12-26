@@ -218,6 +218,31 @@ public sealed class AnnulmentTests(PostgresDatabase database) : DocumentCardTest
     }
 
     [Fact]
+    public async Task The_card_names_the_parties_only_to_whoever_may_begin_an_annulment()
+    {
+        var signed = await RegisterAsync(submit: true, World.SignerA2, World.SignerA);
+        Assert.Empty((await CardAsync(World.AuthorA, signed)).AnnulmentParties);
+        await AgreeAsync(World.SignerA2, signed);
+        await AgreeAsync(World.SignerA, signed);
+
+        var parties = (await CardAsync(World.RegistrarA, signed)).AnnulmentParties;
+        Assert.Equal(
+            [(World.SignerA2.Id, World.SignerA2.FullName, ParticipantRole.Sign), (World.SignerA.Id, World.SignerA.FullName, ParticipantRole.Sign)],
+            parties.Select(static p => (p.Id, p.FullName, p.Role)));
+        Assert.All(parties, static p => Assert.NotNull(p.Position));
+        Assert.Empty((await CardAsync(World.SignerA, signed)).AnnulmentParties);
+
+        // Once the act is on its way nobody begins another one.
+        (await StartAsync(World.AuthorA, signed)).Ok();
+        Assert.Empty((await CardAsync(World.AuthorA, signed)).AnnulmentParties);
+
+        var approved = (await Member(World.AuthorA).SendAsync(Create([], submit: true) with { Stages = [RouteOf.Stage((World.SignerA.Id, ParticipantRole.Approve))] })).Ok();
+        await ApproveAsync(World.SignerA, approved);
+        var approver = Assert.Single((await CardAsync(World.AuthorA, approved)).AnnulmentParties);
+        Assert.Equal((World.SignerA.Id, ParticipantRole.Approve), (approver.Id, approver.Role));
+    }
+
+    [Fact]
     public async Task Every_reader_tells_that_the_document_is_annulled()
     {
         var id = await SignedAsync();

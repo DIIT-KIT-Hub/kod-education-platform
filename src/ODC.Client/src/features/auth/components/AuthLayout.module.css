@@ -20,8 +20,9 @@
     display: none;
 }
 
-/* The brand of small screens is the first row, so a tall card never slides under it. */
+/* The brand of small screens and the language are the first row, so a tall card never slides under them. */
 .main {
+    position: relative;
     display: grid;
     grid-template-rows: auto 1fr;
     place-items: center;
@@ -48,10 +49,15 @@
     }
 }
 
-.mobileBrand {
+.top {
     grid-row: 1;
     justify-self: stretch;
     align-self: start;
+    display: flex;
+    align-items: center;
+}
+
+.mobileBrand {
     display: flex;
     align-items: center;
     gap: var(--ds-space-3);
@@ -136,6 +142,18 @@
     .heroText p {
         font-size: var(--ds-fs-lg);
         color: rgb(255 255 255 / 0.82);
+    }
+}
+
+/* From here the corner beside the card (at most 28rem in half the screen) has room for the language: it takes no height, so
+   the steps still fit a laptop. */
+@media (min-width: 1340px) {
+    .top {
+        position: absolute;
+        inset-block-start: var(--ds-space-3);
+        inset-inline-end: var(--ds-space-2);
+        grid-row: auto;
+        z-index: 1;
     }
 }
 

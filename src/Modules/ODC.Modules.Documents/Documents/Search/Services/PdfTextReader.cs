@@ -5,8 +5,9 @@ namespace ODC.Modules.Documents.Documents.Search.Services;
 
 /// <summary>
 /// Reads the text a PDF shows, page by page in the order it is drawn, with the bounded reader the signatures are checked with
-/// (<see cref="PdfFile"/>: depth, values, inflated bytes, memory and a deadline). A scan has no text, and there is no
-/// recognition of images; a font that does not tell what its codes stand for gives none either.
+/// (<see cref="PdfFile"/>: depth, values, inflated bytes, memory and a deadline). A scan has no text here: its
+/// words are recognized by the processing service (<see cref="ScanIndexer"/>). A font that does not tell what its codes stand
+/// for gives none either.
 /// </summary>
 internal sealed class PdfTextReader
 {
@@ -61,6 +62,11 @@ internal sealed class PdfTextReader
     private readonly Dictionary<int, byte[]> _forms = [];
 
     /// <summary>
+    /// How many pages were met.
+    /// </summary>
+    private int _pages;
+
+    /// <summary>
     /// Where the last character ended on the page, or <see langword="null"/> before the first one.
     /// </summary>
     private Vector2? _pen;
@@ -84,13 +90,16 @@ internal sealed class PdfTextReader
     /// <param name="content">The file.</param>
     /// <param name="text">Where the text goes.</param>
     /// <param name="limits">The limits of the reader.</param>
+    /// <param name="pages">How many pages were met.</param>
     /// <returns>Whether the whole file was read; <see langword="false"/> when it went beyond the limits after some text.</returns>
     /// <exception cref="TextExtractionException">Nothing of the file can be read.</exception>
-    public static bool Read(byte[] content, TextCollector text, PdfLimits limits)
+    public static bool Read(byte[] content, TextCollector text, PdfLimits limits, out int pages)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(limits);
+        pages = 0;
+        PdfTextReader? reader = null;
         try
         {
             var budget = new PdfBudget(limits);
@@ -100,8 +109,10 @@ internal sealed class PdfTextReader
                 throw new TextExtractionException("The file is encrypted.") { Code = TextFailureCodes.Encrypted };
             }
 
-            var reader = new PdfTextReader(file, budget, text);
-            if (reader.ReadPages() is var broken and > 0 && text.IsEmpty)
+            reader = new PdfTextReader(file, budget, text);
+            var broken = reader.ReadPages();
+            pages = reader._pages;
+            if (broken > 0 && text.IsEmpty)
             {
                 throw new TextExtractionException($"{broken} pages cannot be read.");
             }
@@ -110,6 +121,7 @@ internal sealed class PdfTextReader
         }
         catch (PdfStructureException exception) when (exception.TooComplex && !text.IsEmpty)
         {
+            pages = reader?._pages ?? 0;
             return false;
         }
         catch (PdfStructureException exception)
@@ -181,6 +193,7 @@ internal sealed class PdfTextReader
                 }
                 else
                 {
+                    _pages++;
                     ReadPage(node, resources);
                 }
             }

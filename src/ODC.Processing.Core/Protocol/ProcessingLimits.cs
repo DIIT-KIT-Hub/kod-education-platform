@@ -23,6 +23,16 @@ public static class ProcessingLimits
     public const long MaxPdfBytes = 25L * 1024 * 1024;
 
     /// <summary>
+    /// The largest scan whose words are read: a document's file.
+    /// </summary>
+    public const long MaxScanBytes = 25L * 1024 * 1024;
+
+    /// <summary>
+    /// The most bytes of text (UTF-8) read of one scan: as much as the search keeps of a file.
+    /// </summary>
+    public const int MaxRecognizedBytes = 1024 * 1024;
+
+    /// <summary>
     /// The largest answer with renditions of a kind.
     /// </summary>
     /// <param name="kind">What the image is for.</param>

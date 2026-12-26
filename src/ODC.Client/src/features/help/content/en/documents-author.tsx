@@ -47,7 +47,7 @@ export function Content() {
                 correct the document.
             </p>
 
-            <h2>Send a rejected document</h2>
+            <h2>Send a declined document</h2>
             <p>
                 The reason for declining is at the top of the document's page. If the remark is right,{" "}
                 <Ref to="documents-edit">correct the document</Ref> and send it. If no changes are needed, click the button that sends it

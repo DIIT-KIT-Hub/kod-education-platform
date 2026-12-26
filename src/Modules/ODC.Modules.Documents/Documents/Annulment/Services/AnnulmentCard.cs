@@ -15,6 +15,19 @@ namespace ODC.Modules.Documents.Documents.Annulment.Services;
 internal sealed class AnnulmentCard(OrganizationDbContext db, DocumentService desk)
 {
     /// <summary>
+    /// Names everybody an annulment of a completed document would be sent to (<see cref="Document.FindParties"/>).
+    /// </summary>
+    /// <param name="document">The document with its route and its people.</param>
+    /// <param name="positions">The positions of the participants.</param>
+    /// <returns>The parties in the order of the route; none when nobody signed or approved it.</returns>
+    public static IReadOnlyList<AnnulmentPartyDto> DescribeParties(Document document, IReadOnlyDictionary<Guid, string> positions)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(positions);
+        return [.. document.FindParties().Select(party => Describe(document, party, positions))];
+    }
+
+    /// <summary>
     /// Describes the annulment of a document; an annex tells that of its main document.
     /// </summary>
     /// <param name="document">A document the user sees.</param>
@@ -85,5 +98,24 @@ internal sealed class AnnulmentCard(OrganizationDbContext db, DocumentService de
             await desk.IsVisibleAsync(originalId, cancellationToken) ? originalId : null,
             original.RegistrationNumber,
             original.AnnulledAt is not null && original.AnnulmentActId == document.Id);
+    }
+
+    /// <summary>
+    /// Names one party.
+    /// </summary>
+    /// <param name="document">The document with its route and its people.</param>
+    /// <param name="party">The party.</param>
+    /// <param name="positions">The positions of the participants.</param>
+    /// <returns>What the card tells of it.</returns>
+    private static AnnulmentPartyDto Describe(Document document, RouteParticipant party, IReadOnlyDictionary<Guid, string> positions)
+    {
+        if (party.Invitee is { } invitee)
+        {
+            var invited = document.InvitedSigners.First(i => i.Invitee == invitee);
+            return new AnnulmentPartyDto(invited.Id, invited.Name, null, party.Role, null);
+        }
+
+        var person = document.Signers.First(s => s.UserId == party.UserId).User!;
+        return new AnnulmentPartyDto(person.Id, person.FullName, positions.GetValueOrDefault(person.Id), party.Role, person.PhotoId);
     }
 }

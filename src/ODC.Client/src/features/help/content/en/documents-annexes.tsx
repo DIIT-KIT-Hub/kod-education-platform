@@ -33,7 +33,9 @@ export function Content() {
                 Open the main document and press <Ui>Sign</Ui>. The window already holds the document and all its annexes. The key is read
                 only once.
             </p>
-            <p>An approval, an acknowledgement and a refusal also apply to all the files. You cannot decide on one annex alone.</p>
+            <p>
+                An approval, an acknowledgement and a decision to decline also apply to all the files. You cannot decide on one annex alone.
+            </p>
             <Note title="If not everything is signed">
                 The route does not go on until you have signed every file. Open the document and press <Ui>Sign the rest</Ui>.
             </Note>

@@ -25,6 +25,15 @@ export function makeParty(changes: Partial<Schemas["DocumentParticipantDto"]> = 
 }
 
 /**
+ * A party of an annulment as the server names it: signed the document unless told otherwise.
+ * @param changes What differs.
+ * @returns The party.
+ */
+export function makeAnnulmentParty(changes: Partial<Schemas["AnnulmentPartyDto"]> = {}): Schemas["AnnulmentPartyDto"] {
+    return { id: "user-2", fullName: "Коваленко Марія Андріївна", position: "Директорка", role: "Sign", photoId: null, ...changes };
+}
+
+/**
  * A finished route of one stage.
  * @param participants Its people.
  * @returns The stages.

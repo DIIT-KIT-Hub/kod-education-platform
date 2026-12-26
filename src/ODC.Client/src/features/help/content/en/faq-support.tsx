@@ -23,7 +23,7 @@ export function Content() {
                     <td>Your organization's administrator</td>
                 </tr>
                 <tr>
-                    <th scope="row">A document's content, its route, the reason it was rejected</th>
+                    <th scope="row">A document's content, its route, the reason it was declined</th>
                     <td>The document's author</td>
                 </tr>
                 <tr>

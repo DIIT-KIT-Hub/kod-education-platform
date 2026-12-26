@@ -67,6 +67,8 @@ function makeDocument(current: Partial<Schemas["DocumentStageDto"]> = {}, canMov
         submittedAt: "2027-01-08T09:00:00Z",
         completedAt: null,
         skippedStages: [],
+        revision: null,
+        annulmentParties: [],
         stages: [
             {
                 number: 1,

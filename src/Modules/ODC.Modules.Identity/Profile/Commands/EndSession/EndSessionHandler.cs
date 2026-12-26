@@ -38,7 +38,7 @@ internal sealed class EndSessionHandler(MasterDbContext db, ICurrentUser current
 
         if (request.Id == request.CurrentId)
         {
-            return Error.Validation(Texts.T("Це вхід, у якому Ви працюєте зараз. Щоб завершити його, натисніть «Вийти» біля свого імені."), CurrentSessionCode);
+            return Error.Validation(Texts.T("Це сеанс, у якому Ви працюєте зараз. Щоб завершити його, натисніть «Вийти» біля свого імені."), CurrentSessionCode);
         }
 
         // Not the request's token: a closed tab must not leave the sign-in alive.

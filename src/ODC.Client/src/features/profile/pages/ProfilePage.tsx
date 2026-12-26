@@ -16,6 +16,7 @@ import { isFullEmailAddress } from "@/shared/lib/emailAddress";
 import { isEmailCode, normalizeEmailCode } from "@/shared/lib/emailCode";
 import { setTheme, useTheme, type Theme } from "@/shared/lib/preferences";
 import { hasTaxNumberCheckDigit } from "@/shared/lib/taxNumber";
+import { changeLanguage } from "@/shared/session/language";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
 import { hasPermission, Permissions, reloadAuthContext, useCurrentUser } from "@/shared/session/session";
 import { TaxNumberBadge, taxNumberState } from "@/shared/signing/TaxNumberStatus";
@@ -346,7 +347,7 @@ function EmailConfirmation({ profile }: ProfileCardProps) {
     return (
         <Card title={t`Підтвердьте адресу`} actions={<Badge tone="dashed">{t`Не підтверджено`}</Badge>}>
             <p className={[layout.textSm, layout.muted].join(" ")}>
-                {t`Адресу ${profile.email} ще не підтверджено. Поки що листи кабінету надходять на неї без Вашого імені, а листи про звернення не надходять зовсім.`}
+                {t`Адресу ${profile.email} ще не підтверджено. Поки що листи кабінету надходять на неї без Вашого імені, а листи про звернення до підтримки не надходять зовсім.`}
             </p>
             {token !== null && (
                 <form className={layout.stack} noValidate onSubmit={handleSubmit(confirm)}>
@@ -552,10 +553,7 @@ function Language() {
     async function change(language: Locale): Promise<void> {
         setBusy(true);
         try {
-            await profileApi.language(language);
-            await reloadAuthContext(queryClient);
-            // Some data comes translated by the server (permission titles, role and unit type names): load it again.
-            await queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== "auth" });
+            await changeLanguage(queryClient, language);
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося змінити мову.`), { tone: "error" });
         } finally {

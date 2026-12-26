@@ -55,7 +55,7 @@ internal sealed class ExportSealUsesHandler(OrganizationDbContext db, SealJourna
             Texts.T("Назва"),
             Texts.T("Серійний номер сертифіката"),
             Texts.T("Видавець сертифіката"),
-            Texts.T("Стан"),
+            Texts.T("Статус"),
         ];
         var rows = uses.Select(IReadOnlyList<string?> (u) =>
         [

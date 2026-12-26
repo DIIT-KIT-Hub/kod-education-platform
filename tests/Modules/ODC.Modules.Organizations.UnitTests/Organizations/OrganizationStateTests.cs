@@ -11,6 +11,7 @@ using ODC.Modules.Organizations.Organizations.Commands.DeleteOrganization;
 using ODC.Modules.Organizations.Organizations.Commands.ResumeOrganization;
 using ODC.Modules.Organizations.Organizations.Commands.RotateOrganizationPasswords;
 using ODC.Modules.Organizations.Organizations.Commands.SuspendOrganization;
+using ODC.Modules.Organizations.Organizations.Queries.ListOrganizations;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -299,6 +300,11 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         Assert.Matches("^[A-Za-z]+Exception: .+", failed.DeletionError);
         Assert.DoesNotContain("Password=none", failed.DeletionError, StringComparison.Ordinal);
         Assert.InRange(DateTimeOffset.UtcNow - failed.DeletionFailedAt!.Value, TimeSpan.Zero, TimeSpan.FromMinutes(5));
+
+        // The register tells when it failed, so nobody has to open every card to find the one that is stuck.
+        var register = (await As(_world.Admin).SendAsync(new ListOrganizationsQuery())).Ok();
+        Assert.Equal(failed.DeletionFailedAt, Assert.Single(register, o => o.Id == b.Id).DeletionFailedAt);
+        Assert.Null(Assert.Single(register, o => o.Id == _world.A.Id).DeletionFailedAt);
 
         // Within the pause nothing is tried: the count stays.
         time.Advance(OrganizationCreationService.Period - TimeSpan.FromSeconds(1));

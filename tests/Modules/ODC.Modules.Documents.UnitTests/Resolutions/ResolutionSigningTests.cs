@@ -125,7 +125,7 @@ public sealed class ResolutionSigningTests(PostgresDatabase database) : Resoluti
         var id = (await WriteAsync(Head, document, Today, Leads(World.ReaderA))).Ok();
         Assert.True((await SignAsync(Head, id, (await IssueAsync(Head, id)).Ok().Token)).IsSuccess);
 
-        Assert.True((await Member(Head).SendAsync(new MoveResolutionDueCommand(id, Today.AddDays(2), "Чекаємо на лист", await RevisionAsync(id)))).IsSuccess);
+        Assert.True((await Member(Head).SendAsync(new MoveResolutionDueCommand(id, Today.AddDays(2), "Чекаємо на лист", await ResolutionRevisionAsync(id)))).IsSuccess);
         var changed = Assert.Single((await SectionAsync(Head, document)).Items);
         Assert.False(Assert.Single(changed.Signatures).IsCurrent);
         Assert.Equal((ResolutionState.Active, true), (changed.State, changed.CanSign));
@@ -190,7 +190,7 @@ public sealed class ResolutionSigningTests(PostgresDatabase database) : Resoluti
     }
 
     private async Task<Result<ResolutionStatementDto>> IssueAsync(User user, Guid id)
-        => await Member(user).SendAsync(new IssueResolutionStatementCommand(id, await RevisionAsync(id)));
+        => await Member(user).SendAsync(new IssueResolutionStatementCommand(id, await ResolutionRevisionAsync(id)));
 
     private Task<Result> SignAsync(User user, Guid id, string token)
         => Member(user).SendAsync(new SignResolutionCommand(id, token, Convert.ToBase64String(DocumentWorld.ScriptedSignatureVerifier.File("serial-1"))));

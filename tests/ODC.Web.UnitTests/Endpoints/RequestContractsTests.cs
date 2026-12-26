@@ -146,7 +146,8 @@ public sealed class RequestContractsTests
         Assert.Null(Refusal(new NewsRequestDto("a", "b", "c", "feature", false, true, false)));
         Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new CreateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid() }));
         Assert.Equal("Поле «Роль учасника» є обов'язковим.", Refusal(new CreateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), TypeId = Guid.NewGuid(), Stages = [new() { Participants = [new() { UserId = Guid.NewGuid() }] }] }));
-        Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new UpdateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid() }));
+        Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new UpdateDocumentFormDto { Revision = 1, Title = "a", OrganizationUnitId = Guid.NewGuid() }));
+        Assert.Equal("Поле «Версія документа» є обов'язковим.", Refusal(new UpdateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), TypeId = Guid.NewGuid() }));
         Assert.Equal("Поле «Статус» є обов'язковим.", Refusal(new DocumentStatusRequestDto(null)));
         Assert.Equal("Поле «Формат підпису» є обов'язковим.", Refusal(new SignatureUploadFormDto { Packaging = SignaturePackaging.Detached, KeyMedia = KeyMediaType.File }));
         Assert.Equal("Поле «Розміщення підпису» є обов'язковим.", Refusal(new SignedFileFormDto { Format = SignatureFormat.CAdES }));

@@ -104,6 +104,7 @@ public sealed partial class Document : AuditableEntity
         AuthorId = authorId;
         OrganizationUnitId = organizationUnitId;
         File = file ?? throw new ArgumentNullException(nameof(file));
+        Revision = 1;
         Status = DocumentStatus.Draft;
         Raise(new DocumentFileStored(Id));
     }
@@ -128,6 +129,12 @@ public sealed partial class Document : AuditableEntity
     /// Gets the number as the audit trail names it, also of a document without one.
     /// </summary>
     public string NumberInTrail => RegistrationNumber ?? NoNumber;
+
+    /// <summary>
+    /// Gets which revision of what its author writes this is: every saved change of the document's form makes the next one
+    /// (<see cref="Revise"/>), and a change made from an earlier one is refused.
+    /// </summary>
+    public int Revision { get; private set; }
 
     /// <summary>
     /// Gets the title.

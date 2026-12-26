@@ -244,7 +244,7 @@ const ukrainianGroups: readonly SynonymGroup[] = [
     },
     { typed: ["реєстрація", "зареєструватися", "запрошення", "перший вхід"], used: ["активація", "запрошення"] },
     { typed: ["акаунт", "аккаунт", "обліковка"], used: ["обліковий запис"] },
-    { typed: ["сесія", "сеанс"], used: ["сесія", "тривалість входу"] },
+    { typed: ["сесія", "сеанс"], used: ["сеанс"] },
     // Documents and signatures.
     {
         typed: ["кеп", "уеп", "ецп", "електронний підпис", "цифровий підпис"],
@@ -270,6 +270,8 @@ const ukrainianGroups: readonly SynonymGroup[] = [
     { typed: ["надіслати", "надсилання", "відправити", "відіслати", "послати"], used: ["надіслати", "надсилання"] },
     { typed: ["скачати", "зберегти файл"], used: ["завантажити"] },
     { typed: ["проєкт", "проект"], used: ["чернетка"] },
+    { typed: ["резолюція", "вказівка", "завдання"], used: ["доручення"] },
+    { typed: ["тематика"], used: ["тема"] },
     // People and the structure.
     { typed: ["начальник", "керівник", "директор", "шеф", "завідувач"], used: ["керівник"] },
     { typed: ["співробітник", "працівник", "колега", "персонал"], used: ["працівник", "користувач"] },
@@ -289,7 +291,10 @@ const ukrainianGroups: readonly SynonymGroup[] = [
         typed: ["збій", "помилка", "баг", "проблема", "не працює", "не вдається", "не відкривається"],
         used: ["помилка", "не вдалося"],
     },
-    { typed: ["техпідтримка", "саппорт", "support", "допомога", "тікет", "заявка", "скарга"], used: ["звернення", "підтримка"] },
+    {
+        typed: ["техпідтримка", "саппорт", "support", "допомога", "тікет", "заявка", "скарга"],
+        used: ["звернення до підтримки", "підтримка"],
+    },
     // The profile and the look.
     { typed: ["аватар", "аватарка", "фотографія", "світлина", "картинка"], used: ["фото"] },
     { typed: ["тема", "темна", "колір", "кольори", "дизайн", "нічний режим"], used: ["тема", "кольори", "оформлення"] },
@@ -319,7 +324,7 @@ const englishGroups: readonly SynonymGroup[] = [
     },
     { typed: ["passkey", "passwordless", "biometrics", "fingerprint", "windows hello", "face id", "touch id"], used: ["passkey"] },
     { typed: ["register", "registration", "sign up", "invite", "first sign in"], used: ["activation", "invitation"] },
-    { typed: ["session"], used: ["session", "sign in"] },
+    { typed: ["session"], used: ["session"] },
     // Documents and signatures.
     { typed: ["qes", "aes", "electronic signature", "digital signature", "e signature"], used: ["electronic signature", "qes", "signing"] },
     { typed: ["tin", "tax number", "tax code", "taxpayer number", "rnokpp"], used: ["taxpayer id"] },
@@ -332,6 +337,10 @@ const englishGroups: readonly SynonymGroup[] = [
     { typed: ["reject", "refuse", "refusal", "decline"], used: ["decline", "reject", "refusal"] },
     { typed: ["submit", "send"], used: ["send", "submit"] },
     { typed: ["save file"], used: ["download"] },
+    { typed: ["resolution", "task", "instruction"], used: ["assignment"] },
+    { typed: ["control", "follow up"], used: ["tracking"] },
+    { typed: ["nomenclature", "case", "records schedule"], used: ["file plan", "file"] },
+    { typed: ["acquaintance", "familiarization"], used: ["acknowledgement"] },
     // People and the structure.
     { typed: ["boss", "manager", "head", "director", "supervisor", "chief"], used: ["head", "manager"] },
     { typed: ["staff", "employee", "colleague", "worker", "person"], used: ["employee", "user"] },

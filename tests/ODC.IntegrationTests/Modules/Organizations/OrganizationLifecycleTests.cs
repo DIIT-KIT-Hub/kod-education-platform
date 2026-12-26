@@ -825,6 +825,77 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task An_organization_repaired_elsewhere_loses_the_failed_mark_of_this_process()
+    {
+        // The mark lives in the memory of each process: a repair made by another one left this one answering 503 until its
+        // restart.
+        app.RequireServer();
+        using var admin = await app.Accounts.AdminAsync();
+        var (id, code) = await CreateOrganizationAsync(admin);
+        var schema = app.Services.GetRequiredService<OrganizationSchema>();
+        var service = app.Services.GetRequiredService<DeferredOrganizationsService>();
+        var connectionString = app.Services.GetRequiredService<MasterDatabase>().ApplicationConnectionString;
+
+        schema.Failed(id);
+        using (var unavailable = await admin.GetAsync($"/o/{code}/api/v1/organization-units"))
+        {
+            Assert.Equal("organization_unavailable", await ApiClient.ProblemCodeAsync(unavailable));
+        }
+
+        // Another operation is at work on it: it waits for the lock like an organization a start put off.
+        await using (var held = await MasterLocks.TakeAsync(connectionString, MasterLocks.LifecycleOf(id), wait: true, TestContext.Current.CancellationToken))
+        {
+            Assert.NotNull(held);
+            service.EndPauses();
+            await service.RecheckFailedAsync(TestContext.Current.CancellationToken);
+            Assert.Contains(id, schema.GetDeferredOrganizations());
+        }
+
+        // The database works: the check alone takes the mark off.
+        schema.Failed(id);
+        service.EndPauses();
+        await service.RecheckFailedAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(id, schema.GetFailedOrganizations());
+        Assert.Contains(code, (await admin.GetAsync<JsonElement>($"/o/{code}/api/v1/organization-units")).GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_failed_organization_whose_role_was_broken_is_prepared_as_a_start_would_and_a_suspended_one_is_left_alone()
+    {
+        app.RequireServer();
+        using var admin = await app.Accounts.AdminAsync();
+        var (id, code) = await CreateOrganizationAsync(admin);
+        var registry = app.Services.GetRequiredService<OrganizationRegistry>();
+        var schema = app.Services.GetRequiredService<OrganizationSchema>();
+        var service = app.Services.GetRequiredService<DeferredOrganizationsService>();
+        var organization = (await registry.FindAsync(id, TestContext.Current.CancellationToken))!;
+
+        // The application role may no longer sign in: the check fails, the preparation repairs the role.
+        await using (var connection = new NpgsqlConnection(app.AdministrationConnectionString))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            var sql = $"ALTER ROLE \"{OrganizationDatabases.AppRole(organization.DatabaseName)}\" NOLOGIN";
+            await using var command = new NpgsqlCommand(sql, connection);
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        schema.Failed(id);
+        service.EndPauses();
+        await service.RecheckFailedAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(id, schema.GetFailedOrganizations());
+        Assert.Contains(code, (await admin.GetAsync<JsonElement>($"/o/{code}/api/v1/organization-units")).GetRawText(), StringComparison.Ordinal);
+
+        // A suspended one serves nobody: its mark stays until it is resumed, and its role stays locked.
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
+        schema.Failed(id);
+        service.EndPauses();
+        await service.RecheckFailedAsync(TestContext.Current.CancellationToken);
+        Assert.Contains(id, schema.GetFailedOrganizations());
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/resume", null));
+        Assert.DoesNotContain(id, schema.GetFailedOrganizations());
+    }
+
+    [Fact]
     public async Task A_restore_cut_off_between_its_database_and_its_files_is_finished_before_the_organization_resumes()
     {
         // Review R5-N08: a signal or a crash between the swap of the database and that of the files left an organization

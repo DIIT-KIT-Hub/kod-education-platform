@@ -45,7 +45,7 @@ export function Content() {
             </Steps>
             <p>
                 The documents are signed one after another, and each shows its result. If you don't want to sign the next ones, click{" "}
-                <Ui>Stop</Ui>: the current document will be finished.
+                <Ui>Stop</Ui>: the current document will be finished, and the rest stay unchanged.
             </p>
             <Note title="The key doesn't stay in the browser">
                 The cabinet releases the key once the last document is signed or the window is closed. The same happens after 5 minutes
@@ -56,6 +56,10 @@ export function Content() {
             <p>
                 You don't need a key for this. The window lists the documents, and you can add one comment for all approvals. You can't take
                 a decision back, so read the documents first.
+            </p>
+            <p>
+                <Ui>Stop</Ui> works here too. The cabinet finishes the current document and says how many are approved and how many are left
+                unchanged. Those stay selected, so you can go on later.
             </p>
 
             <h2>If some documents weren't completed</h2>

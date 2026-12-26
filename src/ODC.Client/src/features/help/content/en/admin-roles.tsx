@@ -47,7 +47,7 @@ export function Content() {
             </p>
             <p>
                 If you take away a permission that applies to the whole cabinet, these people's sessions end and they sign in again. These
-                permissions are administering all organizations, managing roles or news, and handling requests.
+                permissions are administering all organizations, managing roles or news, and handling support requests.
             </p>
             <h2>System and custom roles</h2>
             <p>The list shows the code and type of each role, and the number of its permissions and users:</p>

@@ -21,6 +21,7 @@ namespace ODC.Modules.Documents.Documents.Packages.Dtos;
 /// <param name="CanSign">Whether it waits now for the signature of the current user.</param>
 /// <param name="CombinedSignatureId">The signature whose file holds the annex with every signature, if there is one.</param>
 /// <param name="CanBeDeleted">Whether removing it deletes it: one that keeps signatures becomes a document of its own.</param>
+/// <param name="Revision">The revision of the annex, which its change names: told only to its author while they may change it.</param>
 /// <param name="CanSeal">Whether it waits now for the seal of the organization from the current user.</param>
 public sealed record AnnexDto(
     Guid Id,
@@ -37,4 +38,5 @@ public sealed record AnnexDto(
     bool CanSign,
     Guid? CombinedSignatureId,
     bool CanBeDeleted,
+    int? Revision,
     bool CanSeal = false);

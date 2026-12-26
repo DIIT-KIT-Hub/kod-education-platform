@@ -21,4 +21,12 @@ public sealed class RedisBackplaneOptions
     /// cabinet the same.
     /// </summary>
     public string ChannelPrefix { get; set; } = "odc";
+
+    /// <summary>
+    /// Gets or sets the PEM file of the authority that issued the certificate of Redis, when it is not one the system
+    /// trusts (an authority of the organization's own). With it the cabinet accepts only a certificate that authority
+    /// issued, whatever the system's store holds, and asks nobody about revocation (such an authority publishes no list).
+    /// Empty: the system's authorities.
+    /// </summary>
+    public string? CertificateAuthorityPath { get; set; }
 }

@@ -75,9 +75,9 @@ describe("NotificationItem", () => {
         ["DocumentForInformation", "Документ надіслано Вам до відома"],
         ["DocumentApproved", "Документ погоджено"],
         ["DocumentAnnulled", "Документ анульовано"],
-        ["TicketCreated", "Нове звернення"],
-        ["TicketReply", "Нова відповідь у зверненні"],
-        ["TicketAssigned", "Вам призначено звернення"],
+        ["TicketCreated", "Нове звернення до підтримки"],
+        ["TicketReply", "Нова відповідь у зверненні до підтримки"],
+        ["TicketAssigned", "Вам призначено звернення до підтримки"],
     ] as const)("shows the title of a %s notification", (kind, title) => {
         renderItem(makeNotification({ kind }));
 
@@ -89,7 +89,7 @@ describe("NotificationItem", () => {
         renderItem(makeNotification({ id: "n-2", kind: "TicketStatusChanged", code: "Resolved" }));
 
         expect(screen.getByText("Нові повідомлення: 3")).toBeInTheDocument();
-        expect(screen.getByText("Статус звернення: Вирішено")).toBeInTheDocument();
+        expect(screen.getByText("Статус звернення до підтримки: Вирішено")).toBeInTheDocument();
     });
 
     it("titles the comments of a document by their count", () => {

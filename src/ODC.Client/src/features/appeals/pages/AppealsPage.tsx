@@ -128,7 +128,7 @@ export function AppealsPage() {
         },
         {
             key: "state",
-            title: t`Стан`,
+            title: t`Статус`,
             render: (item) => (
                 <span className={layout.cluster}>
                     <AppealStateBadge state={item.state} />
@@ -188,7 +188,7 @@ export function AppealsPage() {
             <div className={styles.toolbar}>
                 <SearchInput
                     value={filters.search ?? ""}
-                    placeholder={t`Індекс, тема або заявник`}
+                    placeholder={t`Індекс, короткий зміст або заявник`}
                     onSearch={(value) => filter("search", value)}
                 />
                 <Select
@@ -203,24 +203,21 @@ export function AppealsPage() {
                 />
                 <Select
                     compact
-                    aria-label={t`Стан звернення`}
+                    aria-label={t`Статус звернення`}
                     value={filters.state ?? ""}
                     onChange={(value) => filter("state", value)}
                     options={[
-                        { value: "", label: t`Усі стани` },
+                        { value: "", label: t`Усі статуси` },
                         ...appealStates.map((state) => ({ value: state, label: t(appealStateNames[state]) })),
                     ]}
                 />
                 {topics.length > 0 && (
                     <Select
                         compact
-                        aria-label={t`Тематика`}
+                        aria-label={t({ message: "Тема", context: "appeal" })}
                         value={filters.topicId ?? ""}
                         onChange={(value) => filter("topic", value)}
-                        options={[
-                            { value: "", label: t`Усі тематики` },
-                            ...topics.map((topic) => ({ value: topic.id, label: topic.name })),
-                        ]}
+                        options={[{ value: "", label: t`Усі теми` }, ...topics.map((topic) => ({ value: topic.id, label: topic.name }))]}
                     />
                 )}
                 {units.length > 1 && (

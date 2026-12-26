@@ -48,7 +48,7 @@ export function DocumentTypesPage() {
         { key: "documents", title: t`Документів`, end: true, render: (type) => type.documentsCount },
         {
             key: "state",
-            title: t`Стан`,
+            title: t`Статус`,
             render: (type) => (type.isActive ? <Badge>{t`Активний`}</Badge> : <Badge tone="dashed">{t`Неактивний`}</Badge>),
         },
     ];

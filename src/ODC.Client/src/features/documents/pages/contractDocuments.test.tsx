@@ -39,6 +39,7 @@ function draft(): Schemas["DocumentEditModelDto"] {
         templateId: null,
         bodyHtml: null,
         awaitsFile: false,
+        revision: 1,
     };
 }
 

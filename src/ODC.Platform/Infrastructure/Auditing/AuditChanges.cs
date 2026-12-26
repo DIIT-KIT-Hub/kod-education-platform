@@ -13,6 +13,7 @@ using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Outbox;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Auditing;
@@ -59,6 +60,7 @@ internal static class AuditChanges
         typeof(SignInGuard),
         typeof(DataProtectionKey),
         typeof(OutboxEmail),
+        typeof(MemberRepair),
         typeof(PlatformSecret));
 
     /// <summary>

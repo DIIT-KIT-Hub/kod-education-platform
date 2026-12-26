@@ -161,7 +161,7 @@ public sealed class ConditionalStageTests(PostgresDatabase database) : DocumentC
         Assert.Equal(2, edited.Stages.Count);
         Assert.Single(edited.Stages[0].Conditions);
 
-        Assert.True((await Member(World.AuthorA).SendAsync(Change(id, type, "200000", submit: false))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(await ChangeAsync(id, type, "200000", submit: false))).IsSuccess);
         Assert.Single((await Member(World.SignerA2).SendAsync(new GetDocumentQuery(id))).Ok().SkippedStages);
 
         Assert.True((await SendAsync(id)).IsSuccess);
@@ -170,7 +170,7 @@ public sealed class ConditionalStageTests(PostgresDatabase database) : DocumentC
         Assert.Empty(card.SkippedStages);
 
         Assert.True((await Member(World.SignerA).SendAsync(new DeclineApprovalCommand(id, card.SubmittedAt!.Value, "Невірна сума"))).IsSuccess);
-        Assert.True((await Member(World.AuthorA).SendAsync(Change(id, type, "7", submit: true))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(await ChangeAsync(id, type, "7", submit: true))).IsSuccess);
         Assert.Equal("7", Assert.Single(Assert.Single((await ReadAsync(id)).SkippedStages).Reasons).Seen);
     }
 
@@ -249,8 +249,8 @@ public sealed class ConditionalStageTests(PostgresDatabase database) : DocumentC
     /// <param name="sum">The sum.</param>
     /// <param name="submit">Whether to send it at once.</param>
     /// <returns>The command.</returns>
-    private UpdateDocumentCommand Change(Guid id, Guid type, string sum, bool submit)
-        => DocumentChange.Of(id, World, type) with { Stages = Route(), Fields = Fields(sum), Submit = submit };
+    private async Task<UpdateDocumentCommand> ChangeAsync(Guid id, Guid type, string sum, bool submit)
+        => (await DocumentChange.OfAsync(id, World, type)) with { Stages = Route(), Fields = Fields(sum), Submit = submit };
 
     /// <summary>
     /// Sends a document from its card.

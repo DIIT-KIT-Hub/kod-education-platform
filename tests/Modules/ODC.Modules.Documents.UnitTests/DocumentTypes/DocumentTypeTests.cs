@@ -122,7 +122,7 @@ public sealed class DocumentTypeTests(PostgresDatabase database) : DocumentCardT
 
         Assert.Equal(ErrorType.Validation, (await Member(World.AuthorA).SendAsync(Create([World.SignerA]))).Failure());
         Assert.Equal(ErrorType.Validation, (await Member(World.AuthorA).SendAsync(Create([World.SignerA]) with { DocumentTypeId = Guid.NewGuid() })).Failure());
-        Assert.True((await Member(World.AuthorA).SendAsync(DocumentChange.Of(id, World, BuiltInDocumentTypes.Order))).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync(await DocumentChange.OfAsync(id, World, BuiltInDocumentTypes.Order))).IsSuccess);
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public sealed class DocumentTypeTests(PostgresDatabase database) : DocumentCardT
         var type = (await CreateTypeAsync("invoice", "Рахунок", Plain with { Fields = [Partner] })).Ok();
         var id = (await Member(World.AuthorA).SendAsync(Create([World.SignerA], submit: true) with { DocumentTypeId = type, Fields = [new("partner", "Перший")], Tags = ["оренда"] })).Ok();
         await RefuseAsync(id, World.SignerA);
-        Assert.True((await Member(World.AuthorA).SendAsync(DocumentChange.Of(id, World, type) with { Fields = [new("partner", "Другий")], Tags = ["таємний"] })).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync((await DocumentChange.OfAsync(id, World, type)) with { Fields = [new("partner", "Другий")], Tags = ["таємний"] })).IsSuccess);
 
         var sent = (await Member(World.SignerA).SendAsync(new GetDocumentQuery(id))).Ok();
         var current = (await Member(World.AuthorA).SendAsync(new GetDocumentQuery(id))).Ok();

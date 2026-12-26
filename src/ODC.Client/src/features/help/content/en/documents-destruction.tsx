@@ -14,13 +14,13 @@ export function Content() {
             <Table caption="Who does what" columns={["Person", "What they do", "Permission needed"]}>
                 <tr>
                     <th scope="row">Preparer</th>
-                    <td>Chooses the cases and draws up the act.</td>
-                    <td>Case nomenclature</td>
+                    <td>Chooses the files and draws up the act.</td>
+                    <td>File plan</td>
                 </tr>
                 <tr>
                     <th scope="row">Expert</th>
                     <td>Checks that the documents are no longer needed.</td>
-                    <td>Case nomenclature</td>
+                    <td>File plan</td>
                 </tr>
                 <tr>
                     <th scope="row">Head</th>
@@ -32,18 +32,18 @@ export function Content() {
             <h2>Draw up an act</h2>
             <Steps>
                 <li>
-                    On the “Cases” page, open <Ui>Retention period over</Ui> and click <Ui>Draw up an act of destruction</Ui>.
+                    On the “Files” page, open <Ui>Retention period over</Ui> and click <Ui>Draw up an act of destruction</Ui>.
                 </li>
-                <li>Tick the cases and review the act.</li>
+                <li>Tick the files and review the act.</li>
                 <li>
                     Click <Ui>Send for approval</Ui>.
                 </li>
             </Steps>
 
-            <h2>Approve or refuse an act</h2>
+            <h2>Approve or decline an act</h2>
             <p>
                 The acts that wait for you are on the “Acts of destruction” page under the <Ui>Waiting for me</Ui> button. The cabinet sends
-                no separate notification. Open the act, look through every case, then approve the act or refuse it with a reason. To
+                no separate notification. Open the act, look through every file, then approve the act or decline it with a reason. To
                 approve, you may be asked for a code or a passkey.
             </p>
 
@@ -69,12 +69,12 @@ export function Content() {
 
             <h2>Forbid destruction</h2>
             <p>
-                If documents are needed for a dispute, an inspection or a request, open the case or the document and click{" "}
-                <Ui>Forbid destruction</Ui>. Enter the reason. A hold on one document protects the whole case. People with the “Destruction
+                If documents are needed for a dispute, an inspection or a request, open the file or the document and click{" "}
+                <Ui>Forbid destruction</Ui>. Enter the reason. A hold on one document protects the whole file. People with the “Destruction
                 of documents” permission place and lift holds.
             </p>
 
-            <h2>Why a case is not in the list</h2>
+            <h2>Why a file is not in the list</h2>
             <ul>
                 <li>It isn't closed yet, or its retention period isn't over.</li>
                 <li>It's kept permanently or has been transferred to the archive.</li>

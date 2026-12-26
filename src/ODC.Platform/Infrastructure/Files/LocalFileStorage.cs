@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Collections.Frozen;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
@@ -150,6 +151,18 @@ internal sealed partial class LocalFileStorage : IFileStorage
     public Task DeleteAsync(string storageKey, CancellationToken cancellationToken)
         => _stores.Current.DeleteAsync(Resolve(storageKey).Name, cancellationToken);
 
+    /// <inheritdoc />
+    public IAsyncEnumerable<string> ListWrittenBeforeAsync(string category, DateTimeOffset before, CancellationToken cancellationToken)
+    {
+        if (!CategoryPattern().IsMatch(category))
+        {
+            throw new ArgumentException("Invalid storage category.", nameof(category));
+        }
+
+        var owner = BlobNames.PrefixOf(PlatformCategories.Contains(category) ? null : _organization.Require().Id);
+        return ListAsync(_stores.Current, owner, category, before, cancellationToken);
+    }
+
     /// <summary>
     /// Matches storage categories.
     /// </summary>
@@ -163,6 +176,28 @@ internal sealed partial class LocalFileStorage : IFileStorage
     /// <returns>The regular expression.</returns>
     [GeneratedRegex("^(?<category>[a-z]{1,32})/[0-9]{4}/[0-9]{2}/[0-9a-f]{32}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex KeyPattern();
+
+    /// <summary>
+    /// Lists the files of a category by their keys. Only names <see cref="SaveAsync"/> gives are told: a file that is not
+    /// whole yet, or its copy with a new key, is none.
+    /// </summary>
+    /// <param name="store">Where the files are.</param>
+    /// <param name="owner">What the names of the owner's files begin with.</param>
+    /// <param name="category">The category.</param>
+    /// <param name="before">Only files last written before this time.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The storage keys.</returns>
+    private static async IAsyncEnumerable<string> ListAsync(IBlobStore store, string owner, string category, DateTimeOffset before, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (var file in store.ListAsync($"{owner}{category}/", cancellationToken))
+        {
+            var key = file.Name[owner.Length..];
+            if (file.ModifiedAt < before && KeyPattern().IsMatch(key))
+            {
+                yield return key;
+            }
+        }
+    }
 
     /// <summary>
     /// Converts a validated key into the name of the file among those of its owner.

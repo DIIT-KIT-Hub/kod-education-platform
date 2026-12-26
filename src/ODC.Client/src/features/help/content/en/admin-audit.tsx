@@ -119,7 +119,7 @@ export function Content() {
             <h2>Signs of password guessing</h2>
             <p>
                 Watch for a series of “Failed sign-in attempt” events for one account from different addresses. The event “Suspicious use of
-                a sign-in” is a warning sign too. Contact the person and, if it wasn't them,{" "}
+                a session” is a warning sign too. Contact the person and, if it wasn't them,{" "}
                 <Ref to="admin-users-security">reset the password or block the account</Ref>.
             </p>
             <Related topics={["admin-users-security", "admin-scope", "roles-permissions"]} />

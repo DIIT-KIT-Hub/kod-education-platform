@@ -8,4 +8,5 @@ namespace ODC.Processing.Core.Conversion;
 /// <param name="ExitCode">Its exit code (<see cref="ConversionVerdict.EndedWithError"/> only).</param>
 /// <param name="Said">The beginning of what it wrote on its error stream.</param>
 /// <param name="Cause">Why it could not be run.</param>
-public sealed record ConversionOutcome(ConversionVerdict Verdict, byte[]? Result = null, int ExitCode = 0, string Said = "", Exception? Cause = null);
+/// <param name="Output">What it printed, when that was asked for (<see cref="ConversionVerdict.Done"/> only).</param>
+public sealed record ConversionOutcome(ConversionVerdict Verdict, byte[]? Result = null, int ExitCode = 0, string Said = "", Exception? Cause = null, string Output = "");

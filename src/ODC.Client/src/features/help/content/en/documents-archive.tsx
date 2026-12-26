@@ -14,7 +14,7 @@ export function Content() {
             <Table caption="Differences between archiving and deleting" columns={["Action", "For which documents", "Can it be undone"]}>
                 <tr>
                     <th scope="row">Archiving</th>
-                    <td>Signed, approved and rejected documents, and drafts with annulled signatures.</td>
+                    <td>Signed, approved and declined documents, and drafts with annulled signatures.</td>
                     <td>Yes, at any time. The files and signatures are kept.</td>
                 </tr>
                 <tr>

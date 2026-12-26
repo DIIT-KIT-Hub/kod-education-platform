@@ -47,6 +47,8 @@ export interface DocumentFilters {
     readonly showAnnexes?: true | undefined;
     /** Whether the documents were made in the cabinet or signed elsewhere and brought in. */
     readonly origin?: DocumentOrigin | undefined;
+    /** The documents to leave out, such as the one a picker is opened from (at most 50). */
+    readonly exclude?: readonly string[] | undefined;
     readonly search?: string | undefined;
     /** Whether the words are looked for in the texts of the files too. */
     readonly content?: true | undefined;
@@ -127,6 +129,7 @@ export function documentListQuery(filters: DocumentFilters) {
                             WithMyResolutions: filters.withMyResolutions,
                             ShowAnnexes: filters.showAnnexes,
                             Origin: filters.origin,
+                            Exclude: filters.exclude && [...filters.exclude],
                             Search: filters.search,
                             Content: filters.content,
                             Page: filters.page,
@@ -312,11 +315,12 @@ export const documentsApi = {
         const created = await unwrap(api.POST("/api/v1/documents", { body, bodySerializer: toFormData }));
         return created.id;
     },
-    update: (id: string, form: DocumentForm) =>
+    /** Changes a document from the revision the form was opened with: the server refuses an earlier one than it has now. */
+    update: (id: string, revision: number, form: DocumentForm) =>
         unwrap(
             api.PUT("/api/v1/documents/{id}", {
                 params: { path: { id } },
-                body: { ...documentFields(form), file: form.file ?? undefined },
+                body: { revision, ...documentFields(form), file: form.file ?? undefined },
                 bodySerializer: toFormData,
             }),
         ),

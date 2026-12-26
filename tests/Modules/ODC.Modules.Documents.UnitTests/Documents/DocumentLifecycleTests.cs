@@ -12,6 +12,7 @@ using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Modules.Notifications.Notifications.Queries.ListNotifications;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.UnitTests.Documents;
@@ -147,7 +148,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var oldKey = World.Files.In("documents").Single();
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ (нова редакція)", "Нова редакція", BuiltInDocumentTypes.Memo, World.World.AHr.Id, RouteOf.Parallel(World.SignerA2.Id), Cades, false, Upload("order.docx", "PK\u0003\u0004new")));
+            id, await RevisionAsync(id), "Наказ (нова редакція)", "Нова редакція", BuiltInDocumentTypes.Memo, World.World.AHr.Id, RouteOf.Parallel(World.SignerA2.Id), Cades, false, Upload("order.docx", "PK\u0003\u0004new")));
 
         Assert.True(result.IsSuccess);
         var document = await GetAsync(World.AuthorA, id);
@@ -167,7 +168,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var id = await CreateAsync(submit: false);
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, true, null));
+            id, await RevisionAsync(id), "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, true, null));
 
         Assert.True(result.IsSuccess);
         var document = await GetAsync(World.AuthorA, id);
@@ -183,7 +184,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var id = await CreateAsync(submit: false);
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, [], Cades, true, null));
+            id, await RevisionAsync(id), "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, [], Cades, true, null));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
     }
@@ -194,7 +195,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var id = await CreateAsync(submit: true);
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Інша назва", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, false, Upload("other.pdf", "%PDF-1.4 other")));
+            id, await RevisionAsync(id), "Інша назва", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, false, Upload("other.pdf", "%PDF-1.4 other")));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
         Assert.Single(World.Files.In("documents"));
@@ -205,11 +206,45 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
     public async Task Only_the_author_changes_a_document_and_others_do_not_even_see_it()
     {
         var id = await CreateAsync(submit: false);
-        var update = new UpdateDocumentCommand(id, "Чужа правка", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, false, null);
+        var update = new UpdateDocumentCommand(id, await RevisionAsync(id), "Чужа правка", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, false, null);
 
         Assert.Equal(ErrorType.Forbidden, (await World.As(World.RegistrarA).SendAsync(update)).Failure());
         Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(update)).Failure());
         Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(update with { Id = Guid.NewGuid() })).Failure());
+    }
+
+    [Fact]
+    public async Task A_change_made_from_an_earlier_revision_is_refused_and_overwrites_nothing()
+    {
+        var id = await CreateAsync(submit: false);
+        var author = World.As(World.AuthorA);
+        var opened = (await author.SendAsync(new GetDocumentForEditQuery(id))).Ok().Revision;
+        UpdateDocumentCommand Change(int revision, string title, FileUpload? file = null) => new(
+            id, revision, title, null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, false, file);
+
+        Assert.True((await author.SendAsync(Change(opened, "Перше вікно"))).IsSuccess);
+        var stale = await author.SendAsync(Change(opened, "Друге вікно", Upload("other.pdf", "%PDF-1.4 other")));
+
+        Assert.Equal((ErrorType.Conflict, "concurrency"), (stale.Failure(), stale.Error?.Code));
+        Assert.Single(World.Files.In("documents"));
+        var now = (await author.SendAsync(new GetDocumentForEditQuery(id))).Ok();
+
+        // One save makes exactly one new revision, so a form that saved the document goes on with the next number.
+        Assert.Equal(("Перше вікно", opened + 1), (now.Title, now.Revision));
+        Assert.True((await author.SendAsync(Change(opened + 1, "Друге вікно"))).IsSuccess);
+        Assert.Equal("Друге вікно", (await GetAsync(World.AuthorA, id)).Title);
+    }
+
+    [Fact]
+    public async Task The_card_tells_the_revision_only_to_the_author_while_they_may_change_the_document()
+    {
+        var draft = await CreateAsync(submit: false);
+        var sent = await CreateAsync(submit: true);
+
+        Assert.Equal(1, (await GetAsync(World.AuthorA, draft)).Revision);
+        Assert.Null((await GetAsync(World.RegistrarA, draft)).Revision);
+        Assert.Null((await GetAsync(World.AuthorA, sent)).Revision);
+        Assert.Null((await GetAsync(World.SignerA, sent)).Revision);
     }
 
     [Fact]
@@ -218,7 +253,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var id = await CreateAsync(submit: false);
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ", null, BuiltInDocumentTypes.Order, World.World.BProj.Id, RouteOf.Sequence(World.SignerA.Id), Cades, false, null));
+            id, await RevisionAsync(id), "Наказ", null, BuiltInDocumentTypes.Order, World.World.BProj.Id, RouteOf.Sequence(World.SignerA.Id), Cades, false, null));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
     }

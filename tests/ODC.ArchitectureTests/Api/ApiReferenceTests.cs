@@ -33,7 +33,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
     /// </summary>
     private static readonly (string Tag, string Title)[] Sections =
     [
-        ("Auth", "Вхід і сесія"),
+        ("Auth", "Вхід і сеанс"),
         ("AccountActivation", "Активація облікового запису"),
         ("SignInProviders", "Постачальники входу"),
         ("Dashboard", "Головна"),
@@ -50,7 +50,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         ("Contracts", "Договори"),
         ("Seals", "Печатка організації"),
         ("Acquaintance", "Ознайомлення з документами"),
-        ("Resolutions", "Резолюції та доручення"),
+        ("Resolutions", "Доручення"),
         ("RegistrationJournals", "Журнали реєстрації"),
         ("IncomingDocuments", "Вхідні документи"),
         ("CaseFiles", "Справи та номенклатура"),

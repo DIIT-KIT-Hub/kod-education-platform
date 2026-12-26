@@ -116,8 +116,8 @@ const sections: readonly AdminSection[] = [
     },
     {
         to: "/admin/appeal-topics",
-        title: msg`Тематики звернень`,
-        description: msg`Тематики, за якими групують звернення громадян у реєстрі та звіті.`,
+        title: msg`Теми звернень`,
+        description: msg`Теми, за якими групують звернення громадян у реєстрі та звіті.`,
         icon: Tags,
         permissions: [Permissions.appealsManage],
     },

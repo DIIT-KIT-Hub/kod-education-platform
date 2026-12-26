@@ -52,7 +52,7 @@ public sealed class StoredAddressesTests : IClassFixture<PostgresDatabase>, IAsy
         services.AddScoped<IAuditLogger, AuditLogger>();
         services.AddDbContext<MasterDbContext>((provider, options) => database.UseMaster(options).AddInterceptors(
             provider.GetRequiredService<PendingAuditInterceptor>(),
-            new MemberSync((profiles, cancellationToken) => MemberSync.CopyAsync(_organization, profiles, cancellationToken), static _ => { })));
+            new MemberSync((profiles, _, cancellationToken) => MemberSync.CopyAsync(_organization, profiles, cancellationToken), null)));
         _services = services.BuildServiceProvider();
     }
 

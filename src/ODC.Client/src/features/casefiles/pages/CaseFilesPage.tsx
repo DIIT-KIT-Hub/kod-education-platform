@@ -144,7 +144,7 @@ export function CaseFilesPage() {
         { key: "documents", title: t`Документів`, end: true, render: (item) => item.documentCount },
         {
             key: "state",
-            title: t`Стан`,
+            title: t`Статус`,
             render: (item) => (
                 <div className={layout.cluster}>
                     <Badge tone={caseFileStateTones[item.state]}>{t(caseFileStateNames[item.state])}</Badge>
@@ -167,7 +167,7 @@ export function CaseFilesPage() {
      */
     function emptyWords(): { readonly title: string; readonly text: string } {
         if (narrowed) {
-            return { title: t`Справ не знайдено`, text: t`Змініть пошук, стан або рік.` };
+            return { title: t`Справ не знайдено`, text: t`Змініть пошук, статус або рік.` };
         }
 
         if (expired) {
@@ -223,11 +223,11 @@ export function CaseFilesPage() {
                     <div className={styles.filter}>
                         <Select
                             compact
-                            aria-label={t`Стан справи`}
+                            aria-label={t`Статус справи`}
                             value={state ?? ""}
                             onChange={(value) => filter("state", value)}
                             options={[
-                                { value: "", label: t({ message: "Усі стани", context: "case-file" }) },
+                                { value: "", label: t({ message: "Усі статуси", context: "case-file" }) },
                                 ...caseFileStates.map((item) => ({ value: item, label: t(caseFileStateNames[item]) })),
                             ]}
                         />

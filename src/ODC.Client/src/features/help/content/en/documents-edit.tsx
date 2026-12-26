@@ -8,7 +8,7 @@ export function Content() {
     return (
         <>
             <p>
-                Only the author can edit a document, and only while its status is “Draft” or “Rejected”. If the document is in progress,{" "}
+                Only the author can edit a document, and only while its status is “Draft” or “Declined”. If the document is in progress,{" "}
                 <Ref to="documents-author">withdraw it</Ref> first.
             </p>
             <Steps>
@@ -25,6 +25,10 @@ export function Content() {
             <p>
                 The participants of the route get the corrected document. If it's too early to send it, click <Ui>Save changes</Ui>: the
                 document's status stays the same.
+            </p>
+            <p>
+                If the document was changed meanwhile in another tab or on another device, the cabinet doesn't save your changes but keeps
+                them in the form. Copy what you need, click <Ui>Load the current version</Ui> and make the changes again.
             </p>
 
             <h2>What happens to the signatures</h2>

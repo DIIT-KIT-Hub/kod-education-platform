@@ -13,7 +13,8 @@ namespace ODC.Web.Hosting;
 /// The readiness of the cabinet (<c>/health/ready</c>): unhealthy without the master database (nobody can sign in),
 /// degraded while an active organization is unavailable (its migration or preparation failed: it answers 503, the others
 /// work), while the outbox holds dead messages (reactions that failed ten times: notifications, mails, participations
-/// that never came) or while an e-mail died within the last <see cref="EmailAdministration.AlertWindow"/> (refused for
+/// that never came), for a day after this process could not write the events of a change to the outbox at all
+/// (<see cref="OutboxStatus.AlertWindow"/>) or while an e-mail died within the last <see cref="EmailAdministration.AlertWindow"/> (refused for
 /// good or failed every attempt: invitations, codes, notices that never went; review R4-W02 — the operator's
 /// <c>email dead</c> lists them, <c>email retry</c> or <c>email discard</c> clears them, else they go after
 /// <see cref="ODC.Platform.Shared.Email.EmailOptions.DeadRetentionDays"/>; review R4-Y05: a single mistyped address formerly kept the cabinet degraded for
@@ -50,6 +51,12 @@ internal sealed class DatabaseHealthCheck(IServiceScopeFactory scopeFactory, Org
         if (outbox.Dead > 0)
         {
             return HealthCheckResult.Degraded($"{outbox.Dead} outbox messages are dead.");
+        }
+
+        var lost = outbox.CountLost(time.GetUtcNow());
+        if (lost > 0)
+        {
+            return HealthCheckResult.Degraded($"{lost} integration events were lost within the last day.");
         }
 
         var brokenTrails = await trails.CountBrokenAsync(master, cancellationToken);

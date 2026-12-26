@@ -56,7 +56,7 @@
   "У профілі Вашого облікового запису змінено пароль. Входи на інших пристроях завершено.": "The password was changed in the profile of your account. The sign-ins on other devices were ended.",
   "До облікового запису КОД підключено новий автентифікатор": "A new authenticator was connected to your ODC account",
   "Підключено новий автентифікатор": "New authenticator connected",
-  "У профілі Вашого облікового запису замінено застосунок-автентифікатор. Коди попереднього більше не діють, видано нові резервні коди, а входи на інших пристроях завершено.": "The authenticator app was replaced in the profile of your account. The codes of the former one no longer work, new recovery codes were issued and the sign-ins on other devices were ended.",
+  "У профілі Вашого облікового запису замінено застосунок-автентифікатор. Коди попереднього більше не діють, видано нові резервні коди, а сеанси на інших пристроях завершено.": "The authenticator app was replaced in the profile of your account. The codes of the former one no longer work, new recovery codes were issued and the sessions on other devices were ended.",
   "Під час входу до Вашого облікового запису підключено застосунок-автентифікатор і видано нові резервні коди.": "An authenticator app was connected during a sign-in to your account and new recovery codes were issued.",
   "Резервні коди КОД створено наново": "Your ODC recovery codes were replaced",
   "Створено нові резервні коди": "New recovery codes created",

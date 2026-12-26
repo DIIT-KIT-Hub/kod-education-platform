@@ -16,6 +16,11 @@ public static class ProcessingRoutes
     public const string DocxToPdf = "/v1/conversions/docx-to-pdf";
 
     /// <summary>
+    /// Reads the words of a scan: the body is a PDF or an image with its declared length, the answer the text (<see cref="RecognitionFrame"/>).
+    /// </summary>
+    public const string Recognitions = "/v1/recognitions";
+
+    /// <summary>
     /// Says that the service answers.
     /// </summary>
     public const string Health = "/health/live";

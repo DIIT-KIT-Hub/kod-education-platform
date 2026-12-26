@@ -9,8 +9,9 @@ namespace ODC.Processing.Hosting;
 /// <param name="Tls">The mutual TLS.</param>
 /// <param name="Images">The encoding of images.</param>
 /// <param name="Conversion">The conversion of documents.</param>
+/// <param name="Recognition">The reading of scans.</param>
 /// <param name="Logs">The log.</param>
-internal sealed record ServiceSettings(TlsOptions Tls, ImageOptions Images, ConversionOptions Conversion, LogOptions Logs)
+internal sealed record ServiceSettings(TlsOptions Tls, ImageOptions Images, ConversionOptions Conversion, RecognitionOptions Recognition, LogOptions Logs)
 {
     /// <summary>
     /// Reads the settings.
@@ -23,6 +24,7 @@ internal sealed record ServiceSettings(TlsOptions Tls, ImageOptions Images, Conv
             Read<TlsOptions>(configuration, TlsOptions.SectionName),
             Read<ImageOptions>(configuration, ImageOptions.SectionName),
             Read<ConversionOptions>(configuration, ConversionOptions.SectionName),
+            Read<RecognitionOptions>(configuration, RecognitionOptions.SectionName),
             Read<LogOptions>(configuration, LogOptions.SectionName));
 
     /// <summary>

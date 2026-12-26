@@ -53,7 +53,7 @@ public sealed partial class StackSamplesTests
         ["db"] = [],
         ["migrate"] = [],
         ["web"] = ["edge", "bus", "live", "proc", "scan", "egress-web"],
-        ["worker"] = ["bus", "live", "egress-worker"],
+        ["worker"] = ["bus", "live", "proc", "egress-worker"],
         ["processing"] = ["proc"],
         ["rabbitmq"] = ["bus"],
         ["valkey"] = ["live"],
@@ -239,12 +239,21 @@ public sealed partial class StackSamplesTests
     }
 
     [Fact]
-    public void Only_the_web_process_may_ask_the_processing_service()
+    public void Only_the_two_processes_of_the_cabinet_may_ask_the_processing_service()
     {
-        // The service keeps its own default at every place of the list that no setting takes.
-        var clients = Services(Main)["processing"].Where(static line => line.Contains("Tls__AllowedClients__", StringComparison.Ordinal));
+        // The service keeps its own default at every place of the list that no setting takes. The web process sends images
+        // and .docx files, the worker the scans it indexes, each with a certificate of its own.
+        var services = Services(Main);
+        var clients = services["processing"].Where(static line => line.Contains("Tls__AllowedClients__", StringComparison.Ordinal));
 
-        Assert.Equal(["      Tls__AllowedClients__0: odc-web", "      Tls__AllowedClients__1: odc-web"], clients);
+        Assert.Equal(["      Tls__AllowedClients__0: odc-web", "      Tls__AllowedClients__1: odc-worker"], clients);
+        Assert.Contains("      - source: web_client_key", services["web"]);
+        Assert.Contains("      - source: worker_client_key", services["worker"]);
+        Assert.Contains("  worker_client_key: { file: \"${ODC_STATE:-./state}/tls/worker.key\" }", Lines(Main));
+
+        // The recognition of scans is asked for, never on by itself.
+        Assert.Contains("      Documents__Search__Recognition__Enabled: ${ODC_RECOGNITION:-false}", services["worker"]);
+        Assert.Contains("ODC_RECOGNITION=false", Lines("env.example"));
     }
 
     [Fact]

@@ -82,16 +82,16 @@ internal sealed class DocumentTextSearch(OrganizationDbContext db)
             var digests = part.Select(static m => m.FileSha256).ToList();
             var texts = await db.DocumentTexts.AsNoTracking()
                 .Where(t => ids.Contains(t.DocumentId) && digests.Contains(t.FileSha256))
-                .Select(static t => new { t.DocumentId, t.FileSha256, t.Text })
+                .Select(static t => new { t.DocumentId, t.FileSha256, t.Text, t.Source })
                 .ToListAsync(cancellationToken);
             foreach (var match in part)
             {
                 // Two documents may have one file: the text is taken by the document and the digest together.
-                var text = texts.Find(t => t.DocumentId == match.DocumentId && t.FileSha256 == match.FileSha256)?.Text;
-                if (text is not null && SnippetText.Cut(text, terms) is { } snippet)
+                var kept = texts.Find(t => t.DocumentId == match.DocumentId && t.FileSha256 == match.FileSha256);
+                if (kept?.Text is { } text && SnippetText.Cut(text, terms) is { } snippet)
                 {
                     var isAnnex = match.DocumentId != match.RowId;
-                    snippets[match.RowId] = new DocumentSnippetDto(snippet, isAnnex ? match.DocumentId : null, isAnnex ? match.Number : null);
+                    snippets[match.RowId] = new DocumentSnippetDto(snippet, isAnnex ? match.DocumentId : null, isAnnex ? match.Number : null, kept.Source == DocumentTextSource.Recognized);
                 }
             }
         }

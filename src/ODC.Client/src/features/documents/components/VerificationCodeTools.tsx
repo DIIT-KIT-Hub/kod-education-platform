@@ -85,7 +85,7 @@ export function VerificationCodeTools({ documentId, code }: VerificationCodeTool
         return (
             <Card
                 title={t`Код перевірки`}
-                subtitle={t`QR-код на аркуші відкриває сторінку, де будь-хто без входу в кабінет побачить номер документа, його стан і підписи.`}
+                subtitle={t`QR-код на аркуші відкриває сторінку, де будь-хто без входу в кабінет побачить номер документа, його статус і підписи.`}
             >
                 <div className={layout.cluster}>
                     <CopyButton value={code.address}>{t`Скопіювати адресу`}</CopyButton>
@@ -117,7 +117,7 @@ export function VerificationCodeTools({ documentId, code }: VerificationCodeTool
     return (
         <Card
             title={t`Додайте QR-код для перевірки`}
-            subtitle={t`Будь-хто з паперовою копією зможе без входу в кабінет побачити номер документа, його стан, імена підписантів і дані їхніх сертифікатів. Назву й вміст документа сторінка не показує.`}
+            subtitle={t`Будь-хто з паперовою копією зможе без входу в кабінет побачити номер документа, його статус, імена підписантів і дані їхніх сертифікатів. Назву й вміст документа сторінка не показує.`}
         >
             <div className={layout.cluster}>
                 <Button

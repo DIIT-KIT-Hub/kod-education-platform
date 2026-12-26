@@ -204,9 +204,9 @@ public sealed class DocumentCompositionTests(PostgresDatabase database) : Docume
     /// <param name="submit">Whether to send it.</param>
     /// <param name="file">A new file.</param>
     /// <returns>The result.</returns>
-    private Task<Result> SaveAsync(Guid id, DocumentSource? source, bool submit = false, FileUpload? file = null)
-        => Member(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ про відпустки", "Опис", BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, submit, file, Source: source));
+    private async Task<Result> SaveAsync(Guid id, DocumentSource? source, bool submit = false, FileUpload? file = null)
+        => await Member(World.AuthorA).SendAsync(new UpdateDocumentCommand(
+            id, await RevisionAsync(id), "Наказ про відпустки", "Опис", BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, submit, file, Source: source));
 
     /// <summary>
     /// Reads a document as the database holds it.

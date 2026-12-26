@@ -44,7 +44,7 @@ export function Content() {
                     <td>To the document</td>
                 </tr>
                 <tr>
-                    <th scope="row">Document rejected</th>
+                    <th scope="row">Document declined</th>
                     <td>The author of the document. The notification gives the reason.</td>
                     <td>To the document</td>
                 </tr>
@@ -90,7 +90,7 @@ export function Content() {
                 </tr>
                 <tr>
                     <th scope="row">Due date of an assignment: near, passed or changed</th>
-                    <td>The assignee whose report is awaited. The author is told too when an assignment under control is overdue.</td>
+                    <td>The assignee whose report is awaited. The author is told too when a tracked assignment is overdue.</td>
                     <td>To the assignment</td>
                 </tr>
                 <tr>
@@ -119,29 +119,29 @@ export function Content() {
                     <td>To the reply</td>
                 </tr>
                 <tr>
-                    <th scope="row">New reply in a request</th>
+                    <th scope="row">New reply in a support request</th>
                     <td>The author of the request or, when the author writes, the assignee</td>
-                    <td>To the request</td>
+                    <td>To the support request</td>
                 </tr>
                 <tr>
-                    <th scope="row">Request status</th>
+                    <th scope="row">Support request status</th>
                     <td>The author of the request or, when the author closes it, the assignee</td>
-                    <td>To the request</td>
+                    <td>To the support request</td>
                 </tr>
                 <tr>
-                    <th scope="row">New request</th>
+                    <th scope="row">New support request</th>
                     <td>
                         Everyone who <Ref to="admin-requests">handles requests</Ref>
                     </td>
-                    <td>To the request</td>
+                    <td>To the support request</td>
                 </tr>
                 <tr>
-                    <th scope="row">A request is assigned to you</th>
+                    <th scope="row">A support request is assigned to you</th>
                     <td>The person assigned</td>
-                    <td>To the request</td>
+                    <td>To the support request</td>
                 </tr>
             </Table>
-            <p>If a request has no assignee yet, everyone who handles requests is told what its author does.</p>
+            <p>If a support request has no assignee yet, everyone who handles requests is told what its author does.</p>
             <h2>How many notifications come</h2>
             <ul>
                 <li>

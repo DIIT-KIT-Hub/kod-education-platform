@@ -47,7 +47,39 @@ function makeSettings(overrides: Partial<Schemas["NotificationSettingsDto"]> = {
         emailAvailable: true,
         push: makeChannel(),
         telegram: makeChannel(),
+        revision: 1,
         ...overrides,
+    };
+}
+
+/**
+ * A server that keeps the settings: it refuses a choice made on a former revision, as the real one does.
+ * @param initial The settings.
+ * @returns The saves it was asked for and a way to change the settings as another tab would.
+ */
+function serveSettings(initial: Schemas["NotificationSettingsDto"]) {
+    let current = initial;
+    mockApi("get", "/api/v1/notifications/settings", () => json(current));
+    const saves = mockApi("put", "/api/v1/notifications/settings", ({ body }) => {
+        const { revision, push, telegram, ...emails } = body as Schemas["NotificationSettingsDto"];
+        if (revision !== current.revision) {
+            return problem(409, "concurrency", "Налаштування сповіщень щойно змінили.");
+        }
+
+        current = {
+            ...current,
+            ...emails,
+            push: { ...current.push, ...push },
+            telegram: { ...current.telegram, ...telegram },
+            revision: revision + 1,
+        };
+        return new Response(null, { status: 204 });
+    });
+    return {
+        saves,
+        changeElsewhere: (changes: Partial<Schemas["NotificationSettingsDto"]>) => {
+            current = { ...current, ...changes, revision: current.revision + 1 };
+        },
     };
 }
 
@@ -119,7 +151,7 @@ describe("NotificationSettingsPage", () => {
 
     it("saves the whole choice and says so", async () => {
         const { user } = renderSettings();
-        const saves = mockApi("put", "/api/v1/notifications/settings");
+        const { saves } = serveSettings(makeSettings());
 
         await user.click(await screen.findByRole("radio", { name: "Чати: У зведенні" }));
         await user.click(screen.getByRole("combobox", { name: "Година зведення" }));
@@ -136,10 +168,64 @@ describe("NotificationSettingsPage", () => {
                 chats: "Digest",
                 news: "Off",
                 requests: "Immediately",
+                revision: 1,
             },
         ]);
         await waitFor(() => expect(screen.getByRole("button", { name: "Зберегти" })).toBeDisabled());
         expect(screen.getByRole("radio", { name: "Чати: У зведенні" })).toBeChecked();
+
+        // The next choice stands on the settings this one made.
+        await user.click(screen.getByRole("radio", { name: "Чати: Одразу" }));
+        await user.click(screen.getByRole("button", { name: "Зберегти" }));
+        await waitFor(() => expect(saves[1]?.body).toMatchObject({ chats: "Immediately", digestHour: 18, revision: 2 }));
+    });
+
+    it("shows what another tab saved and lets the person apply their choice on it", async () => {
+        const { user } = renderSettings();
+        const { saves, changeElsewhere } = serveSettings(makeSettings());
+        await user.click(await screen.findByRole("radio", { name: "Чати: У зведенні" }));
+        changeElsewhere({ news: "Digest", digestHour: 7 });
+        await user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await screen.findByText("Налаштування змінили в іншій вкладці або на іншому пристрої")).toBeInTheDocument();
+        expect(screen.getByText("Чати: У зведенні", { selector: "li" })).toBeInTheDocument();
+        expect(screen.getByRole("radio", { name: "Чати: Не надсилати" })).toBeChecked();
+        expect(screen.getByRole("radio", { name: "Відповіді в новинах: У зведенні" })).toBeChecked();
+        expect(screen.getByRole("combobox", { name: "Година зведення" })).toHaveTextContent("07:00");
+        expect(screen.getByRole("button", { name: "Зберегти" })).toBeDisabled();
+        expect(saves).toHaveLength(1);
+
+        await user.click(screen.getByRole("button", { name: "Застосувати мій вибір" }));
+        expect(await screen.findByText("Налаштування сповіщень збережено")).toBeInTheDocument();
+        // Only what the person changed is put on top of the other tab's choice.
+        expect(saves[1]?.body).toMatchObject({ chats: "Digest", news: "Digest", digestHour: 7, revision: 2 });
+        expect(screen.getByRole("radio", { name: "Чати: У зведенні" })).toBeChecked();
+        expect(screen.queryByRole("button", { name: "Застосувати мій вибір" })).not.toBeInTheDocument();
+    });
+
+    it("leaves the settings of another tab as they are when the person says so", async () => {
+        const { user } = renderSettings();
+        const { saves, changeElsewhere } = serveSettings(makeSettings());
+        await user.click(await screen.findByRole("radio", { name: "Чати: У зведенні" }));
+        changeElsewhere({ chats: "Immediately" });
+        await user.click(screen.getByRole("button", { name: "Зберегти" }));
+        await user.click(await screen.findByRole("button", { name: "Залишити поточні" }));
+
+        expect(screen.getByRole("radio", { name: "Чати: Одразу" })).toBeChecked();
+        expect(screen.queryByRole("button", { name: "Скасувати" })).not.toBeInTheDocument();
+        expect(saves).toHaveLength(1);
+    });
+
+    it("saves without a question when only another channel changed elsewhere", async () => {
+        const { user } = renderSettings();
+        const { saves, changeElsewhere } = serveSettings(makeSettings());
+        await user.click(await screen.findByRole("radio", { name: "Чати: У зведенні" }));
+        changeElsewhere({ telegram: makeChannel({ chats: true }) });
+        await user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await screen.findByText("Налаштування сповіщень збережено")).toBeInTheDocument();
+        expect(saves.map((call) => (call.body as { revision: number }).revision)).toEqual([1, 2]);
+        expect(screen.queryByRole("button", { name: "Застосувати мій вибір" })).not.toBeInTheDocument();
     });
 
     it("keeps the choices but blocks them while the e-mails are off", async () => {
@@ -258,7 +344,7 @@ describe("notifications in the browser", () => {
         const { user } = renderSettings(makeSettings({ push: makeChannel({ available: true, connected: true }) }));
         mockChannels([makeDevice()]);
         const tests = mockApi("post", "/api/v1/notifications/push/test", { sent: 1, failed: 0 });
-        const saves = mockApi("put", "/api/v1/notifications/settings");
+        const { saves } = serveSettings(makeSettings({ push: makeChannel({ available: true, connected: true }) }));
 
         await user.click(await screen.findByRole("button", { name: "Надіслати пробне сповіщення" }));
         expect(await screen.findByText(/Пробне сповіщення надіслано/)).toBeInTheDocument();
@@ -278,8 +364,24 @@ describe("notifications in the browser", () => {
             news: "Off",
             requests: "Immediately",
             push: { documentsAction: true, documentsProgress: false, chats: true, news: false, requests: false },
+            revision: 2,
         });
         expect(group.getByRole("checkbox", { name: "Чати" })).toBeChecked();
+    });
+
+    it("are chosen on top of what another tab saved, and the person is told", async () => {
+        const settings = makeSettings({ push: makeChannel({ available: true, connected: true }) });
+        const { user } = renderSettings(settings);
+        mockChannels([makeDevice()]);
+        const { saves, changeElsewhere } = serveSettings(settings);
+        const group = within(await screen.findByRole("group", { name: "Про що сповіщати в браузері" }));
+        changeElsewhere({ push: { ...settings.push, news: true } });
+        await user.click(group.getByRole("checkbox", { name: "Чати" }));
+
+        expect(await screen.findByText(/Ваш вибір збережено, решту показано/)).toBeInTheDocument();
+        expect(saves[1]?.body).toMatchObject({ push: { chats: true, news: true }, revision: 2 });
+        expect(group.getByRole("checkbox", { name: "Чати" })).toBeChecked();
+        expect(group.getByRole("checkbox", { name: "Відповіді в новинах" })).toBeChecked();
     });
 
     it("take a choice back that was not saved", async () => {

@@ -228,7 +228,9 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
 
         var verified = (await activation.VerifyAsync(flow, $"{code[..3]} {code[3..]}", TestContext.Current.CancellationToken)).Ok();
         Assert.False(verified.HasAuthenticator);
-        Assert.Equal(ActivationStage.Password, (await activation.GetStatusAsync(flow, TestContext.Current.CancellationToken)).Stage);
+        Assert.Equal("new.user@example.com", verified.Email);
+        var status = await activation.GetStatusAsync(flow, TestContext.Current.CancellationToken);
+        Assert.Equal((ActivationStage.Password, "new.user@example.com"), (status.Stage, status.Email));
 
         var activated = (await activation.CompleteAsync(flow, Password, TestContext.Current.CancellationToken)).Ok();
         Assert.Equal(user.Id, activated.Id);
@@ -262,6 +264,45 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         // No code can open the password step of an address without an eligible account.
         var flow = activation.ReadTicket(unknown.Ticket)!;
         Assert.Equal(AccountActivationService.InvalidCode, (await activation.VerifyAsync(flow, "123456", TestContext.Current.CancellationToken)).Error?.Code);
+    }
+
+    [Fact]
+    public async Task The_account_is_named_only_to_the_browser_that_entered_the_code()
+    {
+        // The address of the password step is the account's. A cookie that claims another one shows which of the two is told.
+        await CreateUserAsync("named@example.com");
+        var ticket = (await InScopeAsync(a => a.StartAsync("named@example.com", null, null, TestContext.Current.CancellationToken))).Ok().Ticket;
+        var owner = await InScopeAsync(a => Task.FromResult(a.ReadTicket(ticket)! with { Email = "typed@example.com" }));
+        var stranger = owner with { Nonce = "another-browser" };
+
+        // Nothing of the account before the code, in either browser: only what the browser itself carries.
+        foreach (var flow in new[] { owner, stranger })
+        {
+            var before = await InScopeAsync(a => a.GetStatusAsync(flow, TestContext.Current.CancellationToken));
+            Assert.Equal((ActivationStage.Code, "typed@example.com"), (before.Stage, before.Email));
+        }
+
+        Assert.True((await InScopeAsync(a => a.VerifyAsync(owner, CodeIn(Assert.Single(_emails.Sent)), TestContext.Current.CancellationToken))).IsSuccess);
+
+        var told = await InScopeAsync(a => a.GetStatusAsync(owner, TestContext.Current.CancellationToken));
+        Assert.Equal((ActivationStage.Password, "named@example.com"), (told.Stage, told.Email));
+        var untold = await InScopeAsync(a => a.GetStatusAsync(stranger, TestContext.Current.CancellationToken));
+        Assert.Equal((ActivationStage.Expired, "typed@example.com"), (untold.Stage, untold.Email));
+    }
+
+    [Fact]
+    public async Task The_password_step_closes_and_names_nobody_once_the_account_moved_to_another_address()
+    {
+        // The requests are left open here on purpose: the step itself checks that the account still holds the address.
+        var user = await CreateUserAsync("before@example.com");
+        var ticket = (await InScopeAsync(a => a.StartAsync("before@example.com", null, null, TestContext.Current.CancellationToken))).Ok().Ticket;
+        var flow = await InScopeAsync(a => Task.FromResult(a.ReadTicket(ticket)!));
+        Assert.True((await InScopeAsync(a => a.VerifyAsync(flow, CodeIn(Assert.Single(_emails.Sent)), TestContext.Current.CancellationToken))).IsSuccess);
+
+        await MoveAsync(user.Id, "after@example.com", close: false);
+
+        var status = await InScopeAsync(a => a.GetStatusAsync(flow, TestContext.Current.CancellationToken));
+        Assert.Equal((ActivationStage.Expired, "before@example.com"), (status.Stage, status.Email));
     }
 
     [Fact]

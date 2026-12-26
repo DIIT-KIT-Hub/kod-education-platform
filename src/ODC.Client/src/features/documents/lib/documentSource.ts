@@ -30,6 +30,17 @@ export function sourceOf(existing: Pick<DocumentEditModelDto, "templateId" | "bo
 }
 
 /**
+ * The source with what was typed in the editor and not told to the form yet.
+ * @param source The source as the form holds it.
+ * @param text The editor, or null while there is none.
+ * @returns The source as it is on the screen.
+ */
+export function withUntold(source: DocumentSource, text: { readonly untold: () => string | null } | null): DocumentSource {
+    const bodyHtml = text?.untold() ?? null;
+    return bodyHtml === null ? source : { ...source, bodyHtml };
+}
+
+/**
  * Whether two sources would make the same file: what was entered for a kind that is not chosen does not count.
  * @param one A source.
  * @param other Another one.

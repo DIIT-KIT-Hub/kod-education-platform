@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
@@ -97,6 +98,11 @@ public sealed class MasterDbContext(DbContextOptions<MasterDbContext> options)
     /// Gets the e-mails waiting to be sent (encrypted), with their attempts.
     /// </summary>
     public DbSet<OutboxEmail> OutboxEmails => Set<OutboxEmail>();
+
+    /// <summary>
+    /// Gets the copies of accounts waiting to be written to the organizations' databases.
+    /// </summary>
+    public DbSet<MemberRepair> MemberRepairs => Set<MemberRepair>();
 
     /// <summary>
     /// Stops tracking every loaded entity and discards their pending changes (e.g. to reload after a concurrency conflict).

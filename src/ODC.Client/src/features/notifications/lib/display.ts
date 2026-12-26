@@ -78,9 +78,9 @@ const titles = {
     DocumentToSign: msg`Документ очікує Вашого підпису`,
     DocumentSigned: msg`Документ підписали всі підписанти`,
     DocumentRejected: msg`Документ відхилено`,
-    TicketCreated: msg`Нове звернення`,
-    TicketReply: msg`Нова відповідь у зверненні`,
-    TicketAssigned: msg`Вам призначено звернення`,
+    TicketCreated: msg`Нове звернення до підтримки`,
+    TicketReply: msg`Нова відповідь у зверненні до підтримки`,
+    TicketAssigned: msg`Вам призначено звернення до підтримки`,
     DocumentToApprove: msg`Документ очікує Вашого погодження`,
     DocumentToAcknowledge: msg`Ознайомтеся з документом`,
     DocumentForInformation: msg`Документ надіслано Вам до відома`,
@@ -146,7 +146,9 @@ function contractTitle({ kind, code }: Pick<NotificationDto, "kind" | "code">, i
         }
 
         return disputed
-            ? i18n._(msg`Договір продовжиться автоматично, а розбіжності не врегульовано. Повідомити іншу сторону, що Ви його не продовжуєте, можна до ${day}`)
+            ? i18n._(
+                  msg`Договір продовжиться автоматично, а розбіжності не врегульовано. Повідомити іншу сторону, що Ви його не продовжуєте, можна до ${day}`,
+              )
             : i18n._(msg`Договір продовжиться автоматично. Повідомити іншу сторону, що Ви його не продовжуєте, можна до ${day}`);
     }
 
@@ -190,9 +192,7 @@ export function notificationTitle(notification: NotificationDto, i18n: I18n): st
         }
         case "ResolutionOverdue": {
             const late = workingDaysOf(notification.code);
-            return late
-                ? i18n._(msg`Ваше доручення прострочено. Робочих днів після строку: ${late}`)
-                : i18n._(titles.ResolutionOverdue);
+            return late ? i18n._(msg`Ваше доручення прострочено. Робочих днів після строку: ${late}`) : i18n._(titles.ResolutionOverdue);
         }
         case "ResolutionOverdueForAuthor": {
             const late = workingDaysOf(notification.code);
@@ -218,7 +218,9 @@ export function notificationTitle(notification: NotificationDto, i18n: I18n): st
             // Own keys only: a code such as "constructor" must not pick up a member of Object.prototype.
             const code = notification.code;
             const status = code && Object.hasOwn(ticketStatusNames, code) ? ticketStatusNames[code as TicketStatus] : undefined;
-            return status ? i18n._(msg`Статус звернення: ${i18n._(status)}`) : i18n._(msg`Статус звернення змінено`);
+            return status
+                ? i18n._(msg`Статус звернення до підтримки: ${i18n._(status)}`)
+                : i18n._(msg`Статус звернення до підтримки змінено`);
         }
         default:
             return i18n._(titles[notification.kind]);

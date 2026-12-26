@@ -35,6 +35,7 @@ namespace ODC.Platform.Infrastructure.Outbox;
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="metrics">The cabinet's metrics (none in a container without them).</param>
+/// <param name="status">What the readiness tells of the outbox (none in a container without it).</param>
 internal sealed partial class OutboxDelivery(
     IServiceProvider provider,
     OutboxLedger ledger,
@@ -44,13 +45,24 @@ internal sealed partial class OutboxDelivery(
     OutboxSchedule schedule,
     TimeProvider time,
     ILogger<OutboxDelivery> logger,
-    OdcMetrics? metrics = null) : IIntegrationEventOutbox
+    OdcMetrics? metrics = null,
+    OutboxStatus? status = null) : IIntegrationEventOutbox
 {
     /// <summary>
     /// How deep reactions to reactions are delivered at once; the messages of deeper ones wait for the dispatcher (a
     /// guard against a cycle of reactions).
     /// </summary>
     public const int MaxDepth = 3;
+
+    /// <summary>
+    /// The longest a request waits for the events raised after its last save to be written, every attempt included.
+    /// </summary>
+    private static readonly TimeSpan WriteLimit = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// The pauses between the attempts to write them (the execution strategy tries a broken connection again besides).
+    /// </summary>
+    private static readonly TimeSpan[] WritePauses = [TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)];
 
     /// <summary>
     /// The handler method of each event type.
@@ -63,6 +75,16 @@ internal sealed partial class OutboxDelivery(
     private IServiceScopeFactory Scopes => provider.GetRequiredService<IServiceScopeFactory>();
 
     /// <inheritdoc />
+    /// <remarks>
+    /// The change that raised them is committed already, so a failure here has nothing to take back. The slices raise
+    /// their events before the save, which writes both at once; what comes here are events raised by the reactions to
+    /// local events, after it. They are written in a context of its own (whatever the request left in its own is not
+    /// saved with them) and tried again within <see cref="WriteLimit"/>, whatever became of the request's time. What
+    /// still cannot be written, a reaction to another message answers with a failure: that message is delivered again
+    /// and raises them anew. A request cannot be failed — a person who sent it again would repeat a change that was made —,
+    /// so its loss is told to the operator: a critical line naming the events, <c>odc.outbox.lost</c> and a readiness
+    /// degraded for a day.
+    /// </remarks>
     public async Task WriteAsync(IReadOnlyList<IIntegrationEvent> events, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(events);
@@ -71,37 +93,32 @@ internal sealed partial class OutboxDelivery(
             return;
         }
 
-        // Raised after the request's last save: written on their own, into the database of the request's organization.
-        DbContext database = organization.Current is null ? provider.GetRequiredService<MasterDbContext>() : provider.GetRequiredService<OrganizationDbContext>();
         var now = time.GetUtcNow();
         var messages = IntegrationEventOrder.Sort(events).Select(e => (Message: IntegrationEvents.ToMessage(e, now, ledger.Batch), Event: e)).ToList();
-        foreach (var (message, _) in messages)
+        if (await StoreAsync([.. messages.Select(static m => m.Message)]) is { } failure)
         {
-            database.Add(message);
-        }
-
-        try
-        {
-            await database.SaveChangesAsync(cancellationToken);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            // The change itself is saved: its reactions are lost, the request is not failed for them.
-            LogWriteFailed(logger, string.Join(", ", messages.Select(static m => m.Message.Type).Distinct()), exception);
-            foreach (var (message, _) in messages)
+            var types = string.Join(", ", messages.Select(static m => m.Message.Type).Distinct(StringComparer.Ordinal));
+            if (delivered.Depth > 0)
             {
-                database.Entry(message).State = EntityState.Detached;
+                throw new InvalidOperationException($"The integration events {types} a reaction raised could not be written to the outbox.", failure);
             }
 
+            foreach (var (message, _) in messages)
+            {
+                metrics?.RecordEventLost(message.Type);
+            }
+
+            status?.RecordLost(now, messages.Count);
+            LogLost(logger, types, organization.Current?.Code ?? "platform", failure);
             return;
         }
 
+        // Only which database it is matters from here on: the request's context never tracked them.
+        DbContext database = organization.Current is null ? provider.GetRequiredService<MasterDbContext>() : provider.GetRequiredService<OrganizationDbContext>();
         foreach (var (message, integrationEvent) in messages)
         {
             ledger.Add(database, message, integrationEvent);
         }
-
-        schedule.Announce(organization.Current?.Id ?? OutboxSchedule.Master, now + OutboxMessage.Grace);
     }
 
     /// <inheritdoc />
@@ -347,13 +364,23 @@ internal sealed partial class OutboxDelivery(
     private static partial void LogFailed(ILogger logger, string type, Guid id, int attempts, string error);
 
     /// <summary>
-    /// Logs integration events that could not be written (raised after the request's last save).
+    /// Logs integration events that are lost: raised after the request's last save, they could not be written.
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="events">The event names.</param>
+    /// <param name="trail">The organization's code, or <c>platform</c>.</param>
+    /// <param name="exception">The last failure.</param>
+    [LoggerMessage(Level = LogLevel.Critical, Message = "The integration events {Events} of a saved change in {Trail} could not be written to the outbox and are lost: what reacts to them (notifications, webhooks, admissions) will not happen")]
+    private static partial void LogLost(ILogger logger, string events, string trail, Exception exception);
+
+    /// <summary>
+    /// Logs an attempt to write integration events that is made again.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="attempt">The failed attempt.</param>
     /// <param name="exception">The failure.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The integration events {Events} could not be written to the outbox")]
-    private static partial void LogWriteFailed(ILogger logger, string events, Exception exception);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Writing the integration events raised after a save failed (attempt {Attempt}); trying again")]
+    private static partial void LogWriteAgain(ILogger logger, int attempt, Exception exception);
 
     /// <summary>
     /// Logs a delivery right after a request that failed as a whole (the dispatcher delivers its messages later).
@@ -381,6 +408,48 @@ internal sealed partial class OutboxDelivery(
     /// <param name="error">What failed last.</param>
     [LoggerMessage(Level = LogLevel.Critical, Message = "Outbox message {Type} {Id} is dead after {Attempts} attempts: {Error}")]
     private static partial void LogDead(ILogger logger, string type, Guid id, int attempts, string error);
+
+    /// <summary>
+    /// Writes messages into the database of the scope's organization, or the master, each attempt in a scope of its own.
+    /// </summary>
+    /// <param name="messages">The messages.</param>
+    /// <returns>The failure of the last attempt, or <see langword="null"/> once they are stored.</returns>
+    private async Task<Exception?> StoreAsync(IReadOnlyList<OutboxMessage> messages)
+    {
+        var here = organization.Current;
+        using var limit = new CancellationTokenSource(WriteLimit);
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await OrganizationScopes.RunAsServerAsync(Scopes, here, async services =>
+                {
+                    DbContext database = here is null ? services.GetRequiredService<MasterDbContext>() : services.GetRequiredService<OrganizationDbContext>();
+
+                    // An attempt whose connection broke at its commit may have written them all the same.
+                    var ids = messages.Select(static m => m.Id).ToList();
+                    var stored = attempt == 0
+                        ? []
+                        : await database.Set<OutboxMessage>().AsNoTracking().Where(m => ids.Contains(m.Id)).Select(static m => m.Id).ToListAsync(limit.Token);
+                    database.AddRange(messages.Where(m => !stored.Contains(m.Id)));
+
+                    // The save tells the dispatcher when to look (OutboxInterceptor).
+                    await database.SaveChangesAsync(limit.Token);
+                });
+                return null;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                if (attempt >= WritePauses.Length || limit.IsCancellationRequested)
+                {
+                    return exception;
+                }
+
+                LogWriteAgain(logger, attempt + 1, exception);
+                await Task.Delay(WritePauses[attempt], time, CancellationToken.None);
+            }
+        }
+    }
 
     /// <summary>
     /// Postpones the messages that wait for the first one of their batch (an admission of guests still due) to the moment

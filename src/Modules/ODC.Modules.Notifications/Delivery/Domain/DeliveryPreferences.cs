@@ -17,6 +17,11 @@ internal sealed record DeliveryPreferences
     public static DeliveryPreferences Default { get; } = new();
 
     /// <summary>
+    /// Gets the number of the last change (<see cref="NotificationSettings.Revision"/>).
+    /// </summary>
+    public int Revision { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether e-mails about notifications are sent at all (the master switch).
     /// </summary>
     public bool EmailEnabled { get; init; } = true;

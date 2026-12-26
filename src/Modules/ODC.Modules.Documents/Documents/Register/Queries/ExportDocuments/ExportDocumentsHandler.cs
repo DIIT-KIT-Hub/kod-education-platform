@@ -142,7 +142,7 @@ internal sealed class ExportDocumentsHandler(
             Texts.T("Номер"),
             Texts.T("Назва"),
             Texts.T("Вид документа"),
-            Texts.T("Стан"),
+            Texts.T("Статус"),
             Texts.T("Автор"),
             Texts.T("Підрозділ"),
             Texts.T("Створено"),

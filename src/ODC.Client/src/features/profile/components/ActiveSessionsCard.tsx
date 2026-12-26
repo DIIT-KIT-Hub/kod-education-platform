@@ -18,22 +18,22 @@ import { describeDevice } from "@/features/profile/lib/device";
 import styles from "./ActiveSessionsCard.module.css";
 
 /**
- * The person's active sign-ins, the one active last first, with a button that ends each of the other ones.
+ * The person's active sessions (sign-ins that stand), the one active last first, with a button that ends each of the other ones.
  * @returns The card.
  */
 export function ActiveSessionsCard() {
     const { t } = useLingui();
-    const sessions = useQuery(sessionsQuery);
+    const sessions = useQuery({ ...sessionsQuery, meta: { loadErrors: "quiet" } });
 
     return (
         <Card
             className={styles.card}
-            title={t`Активні входи`}
-            subtitle={t`Браузери, у яких відкрито Ваш кабінет. Якщо не впізнаєте вхід, завершіть його й змініть пароль.`}
+            title={t`Активні сеанси`}
+            subtitle={t`Браузери, у яких відкрито Ваш кабінет. Якщо не впізнаєте сеанс, завершіть його й змініть пароль.`}
         >
             {sessions.isError && (
                 <p className={[layout.textSm, layout.muted].join(" ")}>
-                    {describeError(sessions.error, t`Не вдалося завантажити активні входи.`)}
+                    {describeError(sessions.error, t`Не вдалося завантажити активні сеанси.`)}
                 </p>
             )}
             {sessions.data && sessions.data.length > 0 && (
@@ -48,8 +48,8 @@ export function ActiveSessionsCard() {
 }
 
 /**
- * A sign-in of the list.
- * @param props The sign-in.
+ * A session of the list.
+ * @param props The session.
  * @returns The row.
  */
 function SessionRow({ session }: { readonly session: ActiveSessionDto }) {
@@ -70,13 +70,13 @@ function SessionRow({ session }: { readonly session: ActiveSessionDto }) {
     }
 
     /**
-     * Ends the sign-in after a confirmation (the server also asks for a fresh second factor: `fetchWithStepUp`).
+     * Ends the session after a confirmation (the server also asks for a fresh second factor: `fetchWithStepUp`).
      */
     async function end(): Promise<void> {
         const confirmed = await confirm({
-            title: t`Завершити вхід «${device}»?`,
+            title: t`Завершити сеанс «${device}»?`,
             text: t`Щоб працювати в тому браузері далі, доведеться ввійти знову.`,
-            confirmText: t`Завершити вхід`,
+            confirmText: t`Завершити сеанс`,
             danger: true,
         });
         if (!confirmed) {
@@ -86,11 +86,11 @@ function SessionRow({ session }: { readonly session: ActiveSessionDto }) {
         setBusy(true);
         try {
             await profileApi.endSession(session.id);
-            toast(t`Вхід завершено`);
+            toast(t({ message: "Сеанс завершено", context: "session" }));
             // The pressed button goes with its row.
             document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
         } catch (failure) {
-            toast(describeError(failure, t`Не вдалося завершити вхід. Спробуйте ще раз.`), { tone: "error" });
+            toast(describeError(failure, t`Не вдалося завершити сеанс. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setBusy(false);
             await queryClient.invalidateQueries({ queryKey: sessionsQuery.queryKey });
@@ -106,7 +106,13 @@ function SessionRow({ session }: { readonly session: ActiveSessionDto }) {
                 session.isCurrent ? (
                     <Badge>{t`Цей пристрій`}</Badge>
                 ) : (
-                    <Button variant="secondary" size="sm" busy={busy} aria-label={t`Завершити вхід «${device}»`} onClick={() => void end()}>
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        busy={busy}
+                        aria-label={t`Завершити сеанс «${device}»`}
+                        onClick={() => void end()}
+                    >
                         {t`Завершити`}
                     </Button>
                 )

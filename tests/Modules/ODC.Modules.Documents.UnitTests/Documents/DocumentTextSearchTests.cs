@@ -279,7 +279,7 @@ public sealed class DocumentTextSearchTests(PostgresDatabase database) : Documen
     private async Task CorrectAsync(Guid id, string text)
     {
         var saved = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Документ", null, BuiltInDocumentTypes.Memo, World.World.AHr.Id, RouteOf.Parallel(World.SignerA.Id), Cades, false, Upload("text.txt", text)));
+            id, await RevisionAsync(id), "Документ", null, BuiltInDocumentTypes.Memo, World.World.AHr.Id, RouteOf.Parallel(World.SignerA.Id), Cades, false, Upload("text.txt", text)));
         Assert.True(saved.IsSuccess, saved.Error?.Message);
     }
 

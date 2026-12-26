@@ -133,7 +133,14 @@ describe("DocumentsPage", () => {
 
     it("searches the texts of the documents and marks the found words without reading them as markup", async () => {
         const calls = mockList([
-            makeItem({ snippet: { text: "…про \uE000відпустку\uE001 <b>та</b>…", annexId: "doc-7", annexNumber: "2026/0001/1" } }),
+            makeItem({
+                snippet: {
+                    text: "…про \uE000відпустку\uE001 <b>та</b>…",
+                    annexId: "doc-7",
+                    annexNumber: "2026/0001/1",
+                    isRecognized: false,
+                },
+            }),
         ]);
         const { user } = renderList({ url: "/documents?scope=Accessible&search=відпуст" });
         await screen.findByRole("link", { name: "Про затвердження графіка відпусток" });

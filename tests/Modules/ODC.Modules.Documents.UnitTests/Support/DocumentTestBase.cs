@@ -1,8 +1,10 @@
 using System.Text;
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Commands.AddSignature;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Shared.Domain.Users;
@@ -140,4 +142,12 @@ public abstract class DocumentTestBase : IDisposable
     /// <returns>The details.</returns>
     internal async Task<DocumentDetailsDto> GetAsync(User user, Guid documentId)
         => (await World.As(user).SendAsync(new GetDocumentQuery(documentId))).Ok();
+
+    /// <summary>
+    /// Reads the revision a change of a document or an annex has to name now.
+    /// </summary>
+    /// <param name="documentId">The document or the annex.</param>
+    /// <returns>The revision.</returns>
+    internal Task<int> RevisionAsync(Guid documentId)
+        => World.Db.Documents.IgnoreAutoIncludes().Where(d => d.Id == documentId).Select(static d => d.Revision).SingleAsync(TestContext.Current.CancellationToken);
 }

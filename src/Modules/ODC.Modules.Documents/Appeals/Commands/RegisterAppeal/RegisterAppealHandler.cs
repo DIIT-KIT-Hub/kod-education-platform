@@ -52,7 +52,7 @@ internal sealed class RegisterAppealHandler(OrganizationDbContext db, AppealDesk
 
         if (appeal.TopicId is { } topic && !await db.AppealTopics.AnyAsync(t => t.Id == topic && t.IsActive, cancellationToken))
         {
-            return Error.Validation(Texts.T("Оберіть тематику зі списку."));
+            return Error.Validation(Texts.T("Оберіть тему зі списку."));
         }
 
         return await DomainErrors.RunGuardedAsync(() => RegisterAsync(appeal, unit, responsible, reader.UserId, cancellationToken));

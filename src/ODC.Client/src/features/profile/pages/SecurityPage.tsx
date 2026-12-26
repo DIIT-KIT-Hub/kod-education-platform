@@ -223,7 +223,7 @@ function OtherDevices() {
         setBusy(true);
         try {
             await profileApi.signOutEverywhere();
-            toast(t`Входи на інших пристроях завершено`);
+            toast(t`Сеанси на інших пристроях завершено`);
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося виконати дію. Спробуйте ще раз.`), { tone: "error" });
         } finally {

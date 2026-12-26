@@ -346,11 +346,13 @@ public sealed class OrganizationDatabaseTests
         Assert.True(schema.IsReady(organization));
         Assert.Empty(schema.GetDeferredOrganizations());
 
-        // A preparation that then fails is a failure: unavailable, but no longer tried by the background work.
+        // A preparation that then fails is a failure: unavailable, no longer put off, and looked at again as a failed one.
         schema.Deferred(organization.Id);
+        Assert.Empty(schema.GetFailedOrganizations());
         schema.Failed(organization.Id);
         Assert.False(schema.IsReady(organization));
         Assert.Empty(schema.GetDeferredOrganizations());
+        Assert.Equal([organization.Id], schema.GetFailedOrganizations());
     }
 
     [Fact]

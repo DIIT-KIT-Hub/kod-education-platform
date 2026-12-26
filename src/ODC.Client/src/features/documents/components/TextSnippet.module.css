@@ -10,6 +10,10 @@
     -webkit-line-clamp: 3;
 }
 
+.origin {
+    font-style: italic;
+}
+
 .snippet mark {
     padding-inline: 0.1em;
     border-radius: 0.2em;

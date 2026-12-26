@@ -35,7 +35,7 @@ import styles from "./auth.module.css";
 type Stage =
     | { readonly kind: "email" }
     | { readonly kind: "code"; readonly email: string; readonly resendAt: number; readonly expired: boolean }
-    | { readonly kind: "password"; readonly account: ActivationVerifiedResponseDto | null }
+    | { readonly kind: "password"; readonly email: string; readonly account: ActivationVerifiedResponseDto | null }
     | { readonly kind: "authenticator"; readonly enroll: boolean; readonly account: ActivationVerifiedResponseDto | null }
     | { readonly kind: "recovery"; readonly codes: readonly string[]; readonly account: ActivationVerifiedResponseDto | null }
     | { readonly kind: "photo" };
@@ -102,7 +102,7 @@ function stageOf(resumed: Resumed | undefined, receivedAt: number): Stage {
     }
 
     if (status.stage === "Password") {
-        return { kind: "password", account: null };
+        return { kind: "password", email: status.email, account: null };
     }
 
     return {
@@ -199,13 +199,14 @@ export function ActivationPage() {
                     onResent={(sent, at) =>
                         setChosen({ kind: "code", email: sent.email, resendAt: at + sent.resendAfterSeconds * 1000, expired: false })
                     }
-                    onVerified={(account) => setChosen({ kind: "password", account })}
+                    onVerified={(account) => setChosen({ kind: "password", email: account.email, account })}
                     onRestart={restart}
                 />
             )}
 
             {stage.kind === "password" && (
                 <PasswordStep
+                    email={stage.email}
                     account={stage.account}
                     onSaved={(next) => setChosen({ kind: "authenticator", enroll: next === "Setup", account: stage.account })}
                     onExpired={restart}
@@ -586,6 +587,8 @@ function LongCodeForm({ onCheck, onShortCode }: LongCodeFormProps) {
  * Props of {@link PasswordStep}.
  */
 interface PasswordStepProps {
+    /** The account's address: whose password is being set. */
+    readonly email: string;
     /** The account whose code was entered (null after a reload). */
     readonly account: ActivationVerifiedResponseDto | null;
     /** Called with the next sign-in step once the password was saved. */
@@ -599,7 +602,7 @@ interface PasswordStepProps {
  * @param props The props.
  * @returns The step.
  */
-function PasswordStep({ account, onSaved, onExpired }: PasswordStepProps) {
+function PasswordStep({ email, account, onSaved, onExpired }: PasswordStepProps) {
     const { t, i18n } = useLingui();
     const queryClient = useQueryClient();
     const schema = z
@@ -645,9 +648,16 @@ function PasswordStep({ account, onSaved, onExpired }: PasswordStepProps) {
                 icon={KeyRound}
                 title={addressed ? t`Вітаємо, ${addressed}!` : t`Придумайте пароль`}
                 pageTitle={t`Активація облікового запису`}
-                text={t`Пошту підтверджено. Пароль знатимете лише Ви: адміністратори його не бачать.`}
+                text={
+                    <Trans>
+                        Пошту <strong>{email}</strong> підтверджено. Пароль до цього облікового запису знатимете лише Ви: адміністратори
+                        його не бачать.
+                    </Trans>
+                }
             />
             <form className={styles.form} noValidate onSubmit={handleSubmit(save)}>
+                {/* Tells a password manager whose password it saves; the person reads the address above. */}
+                <input type="text" autoComplete="username" value={email} readOnly hidden />
                 <Field
                     label={t`Новий пароль`}
                     hint={t`Щонайменше 12 символів. Найкраще — фраза з кількох слів, будь-якими літерами. Поширені паролі й паролі з відомих витоків не приймаються.`}

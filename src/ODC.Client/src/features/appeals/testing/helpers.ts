@@ -29,7 +29,7 @@ export function makeAppealOptions(changes: Partial<Schemas["AppealOptionsDto"]> 
         units: appealUnits,
         topics: [
             { id: "topic-1", name: "Благоустрій", sortOrder: 10, isActive: true },
-            { id: "topic-2", name: "Стара тематика", sortOrder: 20, isActive: false },
+            { id: "topic-2", name: "Стара тема", sortOrder: 20, isActive: false },
         ],
         ...changes,
     };

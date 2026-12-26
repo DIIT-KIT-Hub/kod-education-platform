@@ -40,7 +40,7 @@ const maxNameLength = 64;
  */
 export function PasskeysCard({ twoFactorEnabled }: { readonly twoFactorEnabled: boolean }) {
     const { t } = useLingui();
-    const passkeys = useQuery(passkeysQuery);
+    const passkeys = useQuery({ ...passkeysQuery, meta: { loadErrors: "quiet" } });
     const full = (passkeys.data?.length ?? 0) >= maxPasskeys;
     // "closed": the form was open, so the button that opened it takes the focus back.
     const [form, setForm] = useState<"untouched" | "open" | "closed">("untouched");

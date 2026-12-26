@@ -162,7 +162,7 @@ public sealed class LetterheadTests(PostgresDatabase database) : RegistrationTes
         Assert.Equal((false, key), ((await FindAsync(id)).AwaitsFile, (await FindAsync(id)).File.StorageKey));
 
         Assert.True((await Keeper().SendAsync(new UpdateDocumentCommand(
-            id, "Про постачання", null, BuiltInDocumentTypes.Letter, World.World.A.Id, RouteOf.Sequence(World.SignerA.Id), Cades, false, null))).IsSuccess);
+            id, await RevisionAsync(id), "Про постачання", null, BuiltInDocumentTypes.Letter, World.World.A.Id, RouteOf.Sequence(World.SignerA.Id), Cades, false, null))).IsSuccess);
         Assert.Contains("Нова назва", await TextsAsync(id));
         Assert.NotEqual(key, (await FindAsync(id)).File.StorageKey);
     }

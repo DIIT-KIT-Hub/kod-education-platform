@@ -39,7 +39,7 @@ internal sealed class VerifyActivationCodeEndpoint : IEndpoint
 
         var result = await handler.HandleAsync(new VerifyActivationCodeCommand(flow, code.Code), cancellationToken);
         return result.IsSuccess
-            ? TypedResults.Ok(new ActivationVerifiedResponseDto(result.Value.FirstName, result.Value.HasAuthenticator, result.Value.HasPhoto))
+            ? TypedResults.Ok(new ActivationVerifiedResponseDto(result.Value.Email, result.Value.FirstName, result.Value.HasAuthenticator, result.Value.HasPhoto))
             : result.Error.ToProblem();
     }
 }

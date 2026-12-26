@@ -104,7 +104,8 @@ internal sealed class GetDocumentForEditHandler(
             CounterpartyRefDto.Of(document.Counterparties.Select(static c => c.Counterparty!)),
             document.TemplateId,
             document.BodyHtml,
-            document.AwaitsFile);
+            document.AwaitsFile,
+            document.Revision);
     }
 
     /// <summary>

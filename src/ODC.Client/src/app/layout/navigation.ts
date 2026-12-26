@@ -100,7 +100,7 @@ const profile: NavigationItem = { to: "/profile", text: msg`Профіль`, ico
 /**
  * The sections of the main menu in their order. The last one holds the manual alone, so it shows as a plain link.
  *
- * A label stays on one line of the panel, where a name of more than 16 characters is cut: the long names of pages are
+ * A label stays on one line of the panel, where a name of more than 18 characters is cut: the long names of pages are
  * shortened here (the context "menu" keeps their translations apart) and the pages keep theirs.
  */
 const groups: readonly NavigationGroup[] = [
@@ -155,7 +155,7 @@ const groups: readonly NavigationGroup[] = [
             },
             {
                 to: "/appeals",
-                text: msg({ message: "Звернення", context: "menu" }),
+                text: msg({ message: "Звернення громадян", context: "menu" }),
                 icon: Mailbox,
                 permissions: [Permissions.appealsView, Permissions.appealsManage],
                 tabBar: false,

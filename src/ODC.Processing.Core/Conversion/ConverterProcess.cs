@@ -1,6 +1,5 @@
 using System.ComponentModel;
-using System.Diagnostics;
-using System.Text;
+using ODC.Processing.Core.Programs;
 
 namespace ODC.Processing.Core.Conversion;
 
@@ -17,39 +16,14 @@ namespace ODC.Processing.Core.Conversion;
 public sealed class ConverterProcess(ConverterSettings settings, Action<Exception> notDeleted)
 {
     /// <summary>
-    /// How much of what the program says of an error is logged.
-    /// </summary>
-    private const int MessageLength = 500;
-
-    /// <summary>
-    /// How many times the folder of a run is deleted before it is left to the next start.
-    /// </summary>
-    private const int DeleteAttempts = 10;
-
-    /// <summary>
     /// LibreOffice's name of its reader of .docx files (Office Open XML), the only one a conversion may use.
     /// </summary>
     private const string DocxFilter = "MS Word 2007 XML";
 
     /// <summary>
-    /// How old a folder a stopped server left behind must be to be deleted: a younger one may be another server's.
+    /// The folders of the runs.
     /// </summary>
-    private static readonly TimeSpan StaleAge = TimeSpan.FromHours(1);
-
-    /// <summary>
-    /// How often the size of the result is looked at.
-    /// </summary>
-    private static readonly TimeSpan WatchPeriod = TimeSpan.FromMilliseconds(250);
-
-    /// <summary>
-    /// How long a refused deletion of a run's folder waits before the next one.
-    /// </summary>
-    private static readonly TimeSpan DeletePause = TimeSpan.FromMilliseconds(200);
-
-    /// <summary>
-    /// The only variables of the server's environment the program gets: the others may hold secrets.
-    /// </summary>
-    private static readonly string[] Inherited = ["PATH", "SystemRoot", "LANG", "LC_ALL"];
+    private readonly RunFolders _folders = new(settings.WorkFolder, notDeleted);
 
     /// <summary>
     /// Gets how a .docx file begins: the header of the first entry of its archive.
@@ -65,7 +39,7 @@ public sealed class ConverterProcess(ConverterSettings settings, Action<Exceptio
     public async Task<ConversionOutcome> ToPdfAsync(Stream docx, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(docx);
-        var folder = CreateFolder();
+        var folder = _folders.Create();
         try
         {
             var input = Path.Combine(folder, "document.docx");
@@ -115,7 +89,7 @@ public sealed class ConverterProcess(ConverterSettings settings, Action<Exceptio
         }
         finally
         {
-            await DeleteRunAsync(folder);
+            await _folders.DeleteAsync(folder);
         }
     }
 
@@ -129,7 +103,7 @@ public sealed class ConverterProcess(ConverterSettings settings, Action<Exceptio
         string? folder = null;
         try
         {
-            folder = CreateFolder();
+            folder = _folders.Create();
             return await RunAsync([ProfileOf(folder), "--headless", "--version"], folder, null, cancellationToken);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Win32Exception)
@@ -140,7 +114,7 @@ public sealed class ConverterProcess(ConverterSettings settings, Action<Exceptio
         {
             if (folder is not null)
             {
-                await DeleteRunAsync(folder);
+                await _folders.DeleteAsync(folder);
             }
         }
     }
@@ -148,18 +122,7 @@ public sealed class ConverterProcess(ConverterSettings settings, Action<Exceptio
     /// <summary>
     /// Deletes the folders a process that was stopped during a conversion left behind.
     /// </summary>
-    public void DeleteStale()
-    {
-        if (!Directory.Exists(settings.WorkFolder))
-        {
-            return;
-        }
-
-        foreach (var folder in Directory.EnumerateDirectories(settings.WorkFolder).Where(static f => DateTime.UtcNow - Directory.GetCreationTimeUtc(f) > StaleAge))
-        {
-            Delete(folder);
-        }
-    }
+    public void DeleteStale() => _folders.DeleteStale();
 
     /// <summary>
     /// Whether a written file begins as an archive does.
@@ -183,184 +146,13 @@ public sealed class ConverterProcess(ConverterSettings settings, Action<Exceptio
     private static string ProfileOf(string folder) => $"-env:UserInstallation={new Uri(Path.Combine(folder, "profile")).AbsoluteUri}";
 
     /// <summary>
-    /// Creates a folder only the service's account may read.
-    /// </summary>
-    /// <param name="path">The folder.</param>
-    private static void CreatePrivate(string path)
-        => _ = OperatingSystem.IsWindows()
-            ? Directory.CreateDirectory(path)
-            : Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-
-    /// <summary>
-    /// Ends the program with everything it started.
-    /// </summary>
-    /// <param name="process">The program.</param>
-    private static void Kill(Process process)
-    {
-        try
-        {
-            process.Kill(entireProcessTree: true);
-
-            // Its files can be deleted only once it is gone.
-            _ = process.WaitForExit(TimeSpan.FromSeconds(5));
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
-        {
-            // It ended by itself meanwhile.
-        }
-    }
-
-    /// <summary>
-    /// Creates the folder of one run.
-    /// </summary>
-    /// <returns>The path.</returns>
-    private string CreateFolder()
-    {
-        CreatePrivate(settings.WorkFolder);
-        var folder = Path.Combine(settings.WorkFolder, Guid.CreateVersion7().ToString("N"));
-        CreatePrivate(folder);
-        return folder;
-    }
-
-    /// <summary>
     /// Runs the program within its time.
     /// </summary>
     /// <param name="arguments">The arguments.</param>
-    /// <param name="folder">The folder of the run: its home, its temporary files and where it works.</param>
+    /// <param name="folder">The folder of the run.</param>
     /// <param name="result">The file it writes, which may not outgrow its limit.</param>
     /// <param name="cancellationToken">Stops the program.</param>
     /// <returns>How it ended; the result itself is not read.</returns>
-    private async Task<ConversionOutcome> RunAsync(string[] arguments, string folder, string? result, CancellationToken cancellationToken)
-    {
-        var start = new ProcessStartInfo(settings.Command)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = folder,
-        };
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        start.Environment.Clear();
-        foreach (var name in Inherited)
-        {
-            if (Environment.GetEnvironmentVariable(name) is { } value)
-            {
-                start.Environment[name] = value;
-            }
-        }
-
-        foreach (var name in (string[])["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMPDIR", "TEMP", "TMP"])
-        {
-            start.Environment[name] = folder;
-        }
-
-        using var process = new Process { StartInfo = start };
-        var message = new StringBuilder();
-        process.OutputDataReceived += static (_, _) => { };
-        process.ErrorDataReceived += (sender, line) =>
-        {
-            lock (message)
-            {
-                if (line.Data is { } text && message.Length < MessageLength)
-                {
-                    _ = message.Append(text).Append(' ');
-                }
-            }
-        };
-        _ = process.Start();
-        process.StandardInput.Close();
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(settings.TimeLimit);
-        try
-        {
-            var ended = process.WaitForExitAsync(limit.Token);
-            while (await Task.WhenAny(ended, Task.Delay(WatchPeriod, limit.Token)) != ended)
-            {
-                limit.Token.ThrowIfCancellationRequested();
-                if (result is not null && new FileInfo(result) is { Exists: true } written && written.Length > settings.MaxResultBytes)
-                {
-                    return new ConversionOutcome(ConversionVerdict.TooLarge);
-                }
-            }
-
-            await ended;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return new ConversionOutcome(ConversionVerdict.TimedOut);
-        }
-        finally
-        {
-            Kill(process);
-        }
-
-        if (process.ExitCode == 0)
-        {
-            return new ConversionOutcome(ConversionVerdict.Done);
-        }
-
-        string said;
-        lock (message)
-        {
-            said = message.ToString();
-        }
-
-        return new ConversionOutcome(ConversionVerdict.EndedWithError, ExitCode: process.ExitCode, Said: said);
-    }
-
-    /// <summary>
-    /// Deletes the folder of a run that has just ended. The system may hold the folder of a program for a moment after it
-    /// is gone (Windows, a scanner reading what it wrote), so a refusal is tried again for a couple of seconds: a document
-    /// must not lie there until the next start. Never cancelled with the request.
-    /// </summary>
-    /// <param name="folder">The path to delete.</param>
-    /// <returns>A task.</returns>
-    private async Task DeleteRunAsync(string folder)
-    {
-        for (var attempt = 1; attempt < DeleteAttempts; attempt++)
-        {
-            try
-            {
-                Directory.Delete(folder, recursive: true);
-                return;
-            }
-            catch (DirectoryNotFoundException)
-            {
-                return;
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // Tried again below.
-            }
-
-            await Task.Delay(DeletePause, CancellationToken.None);
-        }
-
-        Delete(folder);
-    }
-
-    /// <summary>
-    /// Deletes a folder of a run; one that stays is deleted by the next start.
-    /// </summary>
-    /// <param name="folder">The path to delete.</param>
-    private void Delete(string folder)
-    {
-        try
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            notDeleted(exception);
-        }
-    }
+    private Task<ConversionOutcome> RunAsync(string[] arguments, string folder, string? result, CancellationToken cancellationToken)
+        => ProgramRunner.RunAsync(new ProgramCall(settings.Command, arguments, folder, settings.TimeLimit) { Result = result, MaxResultBytes = settings.MaxResultBytes }, cancellationToken);
 }

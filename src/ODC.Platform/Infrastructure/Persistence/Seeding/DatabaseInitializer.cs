@@ -353,9 +353,7 @@ public sealed partial class DatabaseInitializer(
             return 0;
         }
 
-        var typeId = await db.UnitTypes.AsNoTracking().Where(static t => t.IsOrganization).OrderBy(static t => t.SortOrder).Select(static t => t.Id).FirstOrDefaultAsync(cancellationToken);
-        registry.Invalidate();
-        var all = (await registry.GetAllAsync(cancellationToken)).ToList();
+        var (typeId, all) = await ReadForPreparationAsync(cancellationToken);
         var prepared = 0;
         foreach (var id in deferred)
         {
@@ -363,10 +361,10 @@ public sealed partial class DatabaseInitializer(
             var code = order >= 0 ? all[order].Code : id.ToString();
             try
             {
-                if (await PrepareAsync(id, typeId, Math.Max(order, 0), TimeSpan.Zero, reportDeferral: false, cancellationToken))
+                if (await PrepareAsync(id, typeId, Math.Max(order, 0), TimeSpan.Zero, reportDeferral: false, recheck: false, cancellationToken))
                 {
                     prepared++;
-                    LogDeferredPrepared(logger, code);
+                    LogPreparedAgain(logger, code);
                 }
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -376,8 +374,54 @@ public sealed partial class DatabaseInitializer(
             }
         }
 
-        registry.Invalidate();
+        AnnouncePrepared(prepared);
         return prepared;
+    }
+
+    /// <summary>
+    /// Looks again at organizations this process marked failed: somebody may have repaired them since — a resume another
+    /// server answered, the operator's <c>migrate</c> or <c>restore</c>, a repair in PostgreSQL —, and only this process can
+    /// take its own mark off. Each under its lifecycle lock, taken without waiting (one that is held is put off:
+    /// <see cref="PrepareDeferredAsync"/> goes on once it is free): a database that serves with the latest schema is only
+    /// checked, any other is prepared as a start would. One that is not active is left as it is — nothing serves it, and
+    /// its resumption or its next check settles it.
+    /// </summary>
+    /// <param name="ids">The organizations to look at now.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Those whose preparation failed again.</returns>
+    public async Task<IReadOnlyCollection<Guid>> RecheckFailedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var (typeId, all) = await ReadForPreparationAsync(cancellationToken);
+        var failed = new List<Guid>();
+        var prepared = 0;
+        foreach (var id in ids)
+        {
+            var order = all.FindIndex(o => o.Id == id);
+            if (order >= 0 && !all[order].IsActive)
+            {
+                continue;
+            }
+
+            var code = order >= 0 ? all[order].Code : id.ToString();
+            try
+            {
+                if (await PrepareAsync(id, typeId, Math.Max(order, 0), TimeSpan.Zero, reportDeferral: false, recheck: true, cancellationToken) && !schema.GetFailedOrganizations().Contains(id))
+                {
+                    prepared++;
+                    LogPreparedAgain(logger, code);
+                }
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                schema.Failed(id);
+                failed.Add(id);
+                LogStillFailing(logger, code, exception);
+            }
+        }
+
+        AnnouncePrepared(prepared);
+        return failed;
     }
 
     /// <summary>
@@ -389,12 +433,30 @@ public sealed partial class DatabaseInitializer(
     private static partial void LogMasterCreated(ILogger logger, string database);
 
     /// <summary>
-    /// Logs that an organization whose preparation a start put off was prepared (review R4-Y04).
+    /// Logs that an organization whose preparation was put off (review R4-Y04) or failed is prepared.
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="code">The organization's code.</param>
-    [LoggerMessage(Level = LogLevel.Information, Message = "The organization {Code}, whose preparation the start put off, is prepared and available again")]
-    private static partial void LogDeferredPrepared(ILogger logger, string code);
+    [LoggerMessage(Level = LogLevel.Information, Message = "The organization {Code}, whose preparation was put off or failed, is prepared and available again")]
+    private static partial void LogPreparedAgain(ILogger logger, string code);
+
+    /// <summary>
+    /// Logs that an organization this process marked failed cannot be prepared yet.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The database of the organization {Code} still cannot be prepared; it stays unavailable and is tried again later")]
+    private static partial void LogStillFailing(ILogger logger, string code, Exception exception);
+
+    /// <summary>
+    /// Logs why a check of an organization marked failed goes on to its whole preparation.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="exception">What the check met.</param>
+    [LoggerMessage(Level = LogLevel.Debug, Message = "The database of the organization {Code} does not serve as it is; preparing it")]
+    private static partial void LogCheckFailed(ILogger logger, string code, Exception exception);
 
     /// <summary>
     /// Logs that every account of the server may connect to the master (audit DB-05) and the start could not change it.
@@ -505,12 +567,12 @@ public sealed partial class DatabaseInitializer(
     private static partial void LogRootRestored(ILogger logger, string code);
 
     /// <summary>
-    /// Logs that an organization could not be prepared (it stays unavailable until the next start or a resume).
+    /// Logs that an organization could not be prepared (it stays unavailable until a later attempt succeeds).
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="code">The organization's code.</param>
     /// <param name="exception">The failure.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The database of the organization {Code} could not be prepared; the organization is unavailable until the next start or a resume")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "The database of the organization {Code} could not be prepared; the organization is unavailable and is tried again in the background")]
     private static partial void LogPrepareFailed(ILogger logger, string code, Exception exception);
 
     /// <summary>
@@ -922,7 +984,7 @@ public sealed partial class DatabaseInitializer(
         {
             try
             {
-                await PrepareAsync(item.Id, typeId, item.Order, wait, reportDeferral: true, token);
+                await PrepareAsync(item.Id, typeId, item.Order, wait, reportDeferral: true, recheck: false, token);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -934,6 +996,80 @@ public sealed partial class DatabaseInitializer(
     }
 
     /// <summary>
+    /// Reads what a preparation outside the start needs, the registry as it is now. The other processes are not told:
+    /// nothing changed yet, and two processes looking at a failed organization would wake each other for ever.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The unit type of a root to restore and every organization, oldest first.</returns>
+    private async Task<(Guid TypeId, List<Organization> All)> ReadForPreparationAsync(CancellationToken cancellationToken)
+    {
+        var typeId = await db.UnitTypes.AsNoTracking().Where(static t => t.IsOrganization).OrderBy(static t => t.SortOrder).Select(static t => t.Id).FirstOrDefaultAsync(cancellationToken);
+        registry.InvalidateHere();
+        return (typeId, [.. await registry.GetAllAsync(cancellationToken)]);
+    }
+
+    /// <summary>
+    /// Has the registry read again after preparations in the background, here and in the other processes, which look at
+    /// their own marks again then.
+    /// </summary>
+    /// <param name="prepared">How many organizations were prepared.</param>
+    private void AnnouncePrepared(int prepared)
+    {
+        if (prepared > 0)
+        {
+            registry.Invalidate();
+        }
+        else
+        {
+            registry.InvalidateHere();
+        }
+    }
+
+    /// <summary>
+    /// Whether an organization's database serves as it is: the registry names the latest schema and no rotation of its
+    /// passwords is under way, and its application role signs in, finds exactly the migrations of this version and the
+    /// root unit. The pools of this process go first — they hold connections to a database a restore may have replaced —,
+    /// and the types are read again, since the extension types of a restored database have other identifiers.
+    /// </summary>
+    /// <param name="organization">The organization, active, under its lifecycle lock.</param>
+    /// <param name="databases">The organizations' databases.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether nothing has to be prepared.</returns>
+    private async Task<bool> ServesAsync(Organization organization, OrganizationDatabases databases, CancellationToken cancellationToken)
+    {
+        if (!string.Equals(organization.SchemaVersion, schema.Latest, StringComparison.Ordinal)
+            || organization.PendingOwnerPassword is not null
+            || organization.PendingAppPassword is not null)
+        {
+            return false;
+        }
+
+        try
+        {
+            databases.ClearPoolsOf(organization);
+            await using (var connection = new NpgsqlConnection(databases.ConnectionStringOf(organization)))
+            {
+                await connection.OpenAsync(cancellationToken);
+                await connection.ReloadTypesAsync(cancellationToken);
+            }
+
+            return await scopes.RunAsync(organization, async services =>
+            {
+                var target = services.GetRequiredService<OrganizationDbContext>();
+                var applied = await target.Database.GetAppliedMigrationsAsync(cancellationToken);
+                return applied.SequenceEqual(target.Database.GetMigrations(), StringComparer.Ordinal)
+                    && await target.OrganizationUnits.AnyAsync(u => u.Id == organization.Id, cancellationToken);
+            });
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The whole preparation repairs it, or fails with the reason.
+            LogCheckFailed(logger, organization.Code, exception);
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Prepares one organization in a scope of its own (the work runs in parallel).
     /// </summary>
     /// <param name="id">The organization.</param>
@@ -942,10 +1078,12 @@ public sealed partial class DatabaseInitializer(
     /// <param name="wait">How long to wait for the organization's lifecycle lock another operation holds.</param>
     /// <param name="reportDeferral">Whether a preparation put off is logged (the start; the background work's later
     /// attempts stay quiet).</param>
+    /// <param name="recheck">Whether the organization was marked failed here and may have been repaired since: one that
+    /// serves is only checked, and one that is being created, suspended or deleted is left alone.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns><see langword="false"/> when the preparation was put off (another operation held the lock all the
     /// while: the organization stays unavailable, <see cref="OrganizationSchema.Deferred"/>), else <see langword="true"/>.</returns>
-    private async Task<bool> PrepareAsync(Guid id, Guid typeId, int order, TimeSpan wait, bool reportDeferral, CancellationToken cancellationToken)
+    private async Task<bool> PrepareAsync(Guid id, Guid typeId, int order, TimeSpan wait, bool reportDeferral, bool recheck, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var registered = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
@@ -955,6 +1093,11 @@ public sealed partial class DatabaseInitializer(
         {
             // Gone meanwhile (a deferred one the background work tries again).
             schema.Prepared(id);
+            return true;
+        }
+
+        if (recheck && !organization.IsActive)
+        {
             return true;
         }
 
@@ -1016,10 +1159,27 @@ public sealed partial class DatabaseInitializer(
             return true;
         }
 
+        if (recheck && !organization.IsActive)
+        {
+            // Suspended while the lock was waited for: its resumption prepares it.
+            return true;
+        }
+
         // A restore the process did not finish (review R5-N08: a signal or a crash between the marker and the end of the
         // replacement) is finished first; one that cannot be finished fails the preparation with the reason, and the
         // organization stays unavailable.
         await scope.ServiceProvider.GetRequiredService<OrganizationBackups>().SettleInterruptedRestoreAsync(organization, held, cancellationToken);
+
+        if (recheck)
+        {
+            // Read before anything is said to work: a lost key keeps the organization unavailable.
+            scope.ServiceProvider.GetRequiredService<FileKeys>().Of(organization);
+            if (await ServesAsync(organization, scope.ServiceProvider.GetRequiredService<OrganizationDatabases>(), cancellationToken))
+            {
+                schema.Prepared(id);
+                return true;
+            }
+        }
 
         // A rotation of the passwords that was interrupted, then the roles and the privileges (a suspended database stays
         // locked). A missing database is not created again empty: the organization stays unavailable until it is
@@ -1042,6 +1202,16 @@ public sealed partial class DatabaseInitializer(
         }
 
         await registered.SaveChangesAsync(cancellationToken);
+        if (recheck)
+        {
+            // The database may be another one than this process opened before (ServesAsync says why).
+            var served = scope.ServiceProvider.GetRequiredService<OrganizationDatabases>();
+            served.ClearPoolsOf(organization);
+            await using var connection = new NpgsqlConnection(served.ConnectionStringOf(organization));
+            await connection.OpenAsync(cancellationToken);
+            await connection.ReloadTypesAsync(cancellationToken);
+        }
+
         schema.Prepared(id);
         if (!organization.IsActive)
         {

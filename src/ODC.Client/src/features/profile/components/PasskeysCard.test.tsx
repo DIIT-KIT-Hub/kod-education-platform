@@ -43,6 +43,14 @@ describe("PasskeysCard", () => {
         expect(screen.queryByRole("button", { name: "Додати ключ доступу" })).not.toBeInTheDocument();
     });
 
+    it("tells of a failed load once: in the card, not in a toast too", async () => {
+        mockApi("get", "/api/v1/profile/passkeys", () => problem(400, "validation", "Спробуйте пізніше."));
+        renderPage(<PasskeysCard twoFactorEnabled />, { path: "/profile/security" });
+
+        expect(await screen.findByText("Спробуйте пізніше.")).toBeInTheDocument();
+        expect(screen.getAllByText("Спробуйте пізніше.")).toHaveLength(1);
+    });
+
     it("opens the form on request and closes it without adding anything", async () => {
         mockPasskeys();
         const { user } = renderCard([]);

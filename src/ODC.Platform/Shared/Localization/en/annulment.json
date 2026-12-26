@@ -9,7 +9,7 @@
   "Документ в архіві. Щоб анулювати його, спершу поверніть його з архіву.": "The document is in the archive. Restore it from the archive before annulling it.",
   "Документ підписали поза кабінетом, тому анулювати його тут не можна: кабінет не може звернутися до його сторін.": "The document was signed outside the cabinet, so it cannot be annulled here: the cabinet cannot ask its parties.",
   "Документ щойно змінили. Спробуйте ще раз.": "The document has just been changed. Try again.",
-  "Справу з цим документом внесено до акта про знищення, тому анулювати документ не можна.": "The case with this document is listed in a destruction act, so the document cannot be annulled.",
+  "Справу з цим документом внесено до акта про знищення, тому анулювати документ не можна.": "The file with this document is listed in a destruction act, so the document cannot be annulled.",
   "Сторони вже розглядають акт про анулювання цього документа.": "The parties are already considering an act of annulment of this document.",
   "Сторони вже розглянули найбільшу дозволену кількість актів про анулювання цього документа: {0}.": "The parties have already considered the largest allowed number of acts of annulment of this document: {0}.",
   "Цей документ ніхто не підписував і не погоджував, тому анулювати його за згодою сторін не можна.": "Nobody signed or approved this document, so it cannot be annulled by agreement of the parties.",

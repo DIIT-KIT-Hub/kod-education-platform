@@ -17,7 +17,7 @@ export function Content() {
                 <tr>
                     <th scope="row">Assignments to do</th>
                     <td>Assignments that wait for your report.</td>
-                    <td>The “My assignments” tab with the state “Waiting for a report”.</td>
+                    <td>The “My assignments” tab with the status “Waiting for a report”.</td>
                 </tr>
                 <tr>
                     <th scope="row">My drafts</th>

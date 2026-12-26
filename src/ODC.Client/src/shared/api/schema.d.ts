@@ -2553,7 +2553,28 @@ export interface paths {
                 };
             };
         };
-        post?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LanguageRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -5465,6 +5486,8 @@ export interface paths {
                     Content?: boolean;
                     /** @description Gets the origin filter: the documents made in the cabinet or those signed elsewhere and brought in. */
                     Origin?: components["schemas"]["DocumentOrigin"];
+                    /** @description Gets the documents to leave out, such as the one a picker is opened from. */
+                    Exclude?: string[];
                     /** @description Gets the 1-based page number. */
                     Page?: number;
                     /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
@@ -16196,7 +16219,10 @@ export interface components {
         ActivationStatusResponseDto: {
             /** @description The stage: enter the code, choose the password, or request a new code. */
             stage: components["schemas"]["ActivationStage"];
-            /** @description The e-mail typed at the first step. */
+            /**
+             * @description The account's e-mail at the password step; before it the e-mail this browser typed at the first
+             *                 step, whether or not an account has it.
+             */
             email: string;
             /**
              * Format: int32
@@ -16206,6 +16232,8 @@ export interface components {
         };
         /** @description The account whose activation code was entered correctly. */
         ActivationVerifiedResponseDto: {
+            /** @description The account's e-mail: whose password is being set. */
+            email: string;
             /** @description The first name, for the greeting. */
             firstName: string;
             /** @description Whether an authenticator is enrolled (then its code is asked for instead of enrolling one). */
@@ -16320,6 +16348,11 @@ export interface components {
             /** @description Whether removing it deletes it: one that keeps signatures becomes a document of its own. */
             canBeDeleted: boolean;
             /**
+             * Format: int32
+             * @description The revision of the annex, which its change names: told only to its author while they may change it.
+             */
+            revision: null | number;
+            /**
              * @description Whether it waits now for the seal of the organization from the current user.
              * @default false
              */
@@ -16391,6 +16424,25 @@ export interface components {
             organizationCode?: null | string;
             /** @description The organization's name in the certificate of the seal. */
             organizationName?: null | string;
+        };
+        /** @description Somebody whose consent annuls a completed document. */
+        AnnulmentPartyDto: {
+            /**
+             * Format: uuid
+             * @description The person, or the invitation of somebody without an account.
+             */
+            id: string;
+            /** @description The name. */
+            fullName: string;
+            /** @description The position. */
+            position: null | string;
+            /** @description How they agree: whoever signed the document signs the act, whoever approved it approves the act. */
+            role: components["schemas"]["ParticipantRole"];
+            /**
+             * Format: uuid
+             * @description The photo.
+             */
+            photoId: null | string;
         };
         /**
          * @description Why a signature of a document no longer counts.
@@ -19610,6 +19662,16 @@ export interface components {
              *                 none.
              */
             skippedStages: components["schemas"]["SkippedStageDto"][];
+            /**
+             * Format: int32
+             * @description The revision of the document, which its change names: told only to its author while they may change it.
+             */
+            revision: null | number;
+            /**
+             * @description Who would be asked to agree to the annulment of the document: told only to whoever may begin one. None
+             *                 when nobody signed or approved it, so nobody can agree.
+             */
+            annulmentParties: components["schemas"]["AnnulmentPartyDto"][];
         };
         /** @description The current data of a document opened in the editor. */
         DocumentEditModelDto: {
@@ -19656,6 +19718,11 @@ export interface components {
             bodyHtml: null | string;
             /** @description Whether the file is to be made anew before the document may be sent. */
             awaitsFile: boolean;
+            /**
+             * Format: int32
+             * @description The revision of the document, which its change names.
+             */
+            revision: number;
         };
         /** @description Body of `POST /api/v1/document-exports`: the file format with the filters and the sorting of the register. */
         DocumentExportRequestDto: {
@@ -20291,6 +20358,11 @@ export interface components {
             annexId?: null | string;
             /** @description The registration number of that annex. */
             annexNumber?: null | string;
+            /**
+             * @description Whether the text was recognized in a scan, so it may hold mistakes.
+             * @default false
+             */
+            isRecognized: boolean;
         };
         /** @description How the documents of a manager's organizations move along their routes. */
         DocumentsOverviewDto: {
@@ -21218,6 +21290,8 @@ export interface components {
          *     index and day.
          */
         JournalEntryDto: {
+            /** @description The identifier of the line, unique within its journal; it tells no more of a withheld document than its index. */
+            id: string;
             /** @description The registration index. */
             index: string;
             /**
@@ -21847,6 +21921,11 @@ export interface components {
             push: components["schemas"]["ChannelSettingsDto"];
             /** @description The messages of the cabinet's bot in Telegram. */
             telegram: components["schemas"]["ChannelSettingsDto"];
+            /**
+             * Format: int32
+             * @description The number of the last change, which a new choice names.
+             */
+            revision: number;
         };
         /** @description The new settings of the e-mails, all of them, and of the other channels, which stay as they are when left out. */
         NotificationSettingsRequestDto: {
@@ -21862,6 +21941,11 @@ export interface components {
             chats: null | components["schemas"]["DeliveryMode"];
             news: null | components["schemas"]["DeliveryMode"];
             requests: null | components["schemas"]["DeliveryMode"];
+            /**
+             * Format: int32
+             * @description The revision of the settings that were shown.
+             */
+            revision: null | number;
             push?: null | components["schemas"]["ChannelCategoriesRequestDto"];
             telegram?: null | components["schemas"]["ChannelCategoriesRequestDto"];
         };
@@ -22042,6 +22126,12 @@ export interface components {
              * @description When its decided deletion is carried out; nothing while it is not being deleted.
              */
             deleteAfter: null | string;
+            /**
+             * Format: date-time
+             * @description When the last attempt to finish its deletion failed (the server tries again on its own);
+             *                 nothing while none did. Why it failed is told on the organization's card alone.
+             */
+            deletionFailedAt: null | string;
             /** @description The name of its database. */
             databaseName: string;
             /** @description The last migration of its database. */
@@ -25935,6 +26025,11 @@ export interface components {
         };
         /** @description Multipart form of `PUT /api/v1/documents/{id}/annexes/{annexId}`. Without a file the current one is kept. */
         UpdateAnnexFormDto: {
+            /**
+             * Format: int32
+             * @description Gets or sets the revision of the annex the change was made from.
+             */
+            revision: null | number;
             /** @description Gets or sets the title. */
             title: string;
             /** @description Gets or sets the description. */
@@ -25949,6 +26044,11 @@ export interface components {
         };
         /** @description Multipart form that changes a draft or rejected document. Without File the current file is kept. */
         UpdateDocumentFormDto: {
+            /**
+             * Format: int32
+             * @description Gets or sets the revision of the document the change was made from.
+             */
+            revision: null | number;
             /** @description Gets or sets the title. */
             title: string;
             /** @description Gets or sets the description. */
@@ -26607,6 +26707,7 @@ export type AnnexDto = components['schemas']['AnnexDto'];
 export type AnnexOrderRequestDto = components['schemas']['AnnexOrderRequestDto'];
 export type AnnulledByActDto = components['schemas']['AnnulledByActDto'];
 export type AnnulledSignatureItemDto = components['schemas']['AnnulledSignatureItemDto'];
+export type AnnulmentPartyDto = components['schemas']['AnnulmentPartyDto'];
 export type AnnulmentReason = components['schemas']['AnnulmentReason'];
 export type ApiKeyDto = components['schemas']['ApiKeyDto'];
 export type ApiKeyEnd = components['schemas']['ApiKeyEnd'];

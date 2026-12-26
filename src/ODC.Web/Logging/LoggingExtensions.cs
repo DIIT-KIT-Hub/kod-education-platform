@@ -52,7 +52,7 @@ internal static partial class LoggingExtensions
             var filePath = Path.GetFullPath(options.FilePath, builder.Environment.ContentRootPath);
             var connectionString = ConnectionStringOf(builder.Configuration);
             var telemetry = builder.Configuration.GetSection(TelemetryOptions.SectionName).Get<TelemetryOptions>() ?? new TelemetryOptions();
-            var collector = OtlpSettings.Read(builder.Configuration);
+            var collector = OtlpSettings.Read(builder.Configuration, builder.Environment.IsDevelopment());
             var environment = builder.Environment.EnvironmentName;
             builder.Services.AddSingleton(LogSinkReports.Shared);
             builder.Services.AddHealthChecks().AddCheck<LogSinkHealth>("log", tags: [HealthCheckTags.Ready]);
@@ -77,21 +77,24 @@ internal static partial class LoggingExtensions
 
                 if (collector is not null)
                 {
+                    // The sink reads no variable itself (ignoreEnvironment): it would look at the process's environment alone,
+                    // past the encrypted credentials and the settings files, and add whatever headers and addresses stand
+                    // there to those given here. OtlpSettings and TelemetryResource read the same variables from the
+                    // configuration, as the SDK does for the other two signals.
                     logger.WriteTo.OpenTelemetry(
                         sink =>
                         {
                             sink.Endpoint = collector.Endpoint.ToString();
+                            if (collector.LogsEndpoint is { } logs)
+                            {
+                                sink.LogsEndpoint = logs.ToString();
+                            }
+
                             sink.Protocol = collector.HttpProtobuf ? OtlpProtocol.HttpProtobuf : OtlpProtocol.Grpc;
                             sink.Headers = collector.Headers.ToDictionary(StringComparer.OrdinalIgnoreCase);
                             sink.RestrictedToMinimumLevel = options.CollectorMinimumLevel;
                             sink.FormatProvider = CultureInfo.InvariantCulture;
-                            sink.ResourceAttributes = new Dictionary<string, object>(StringComparer.Ordinal)
-                            {
-                                ["service.name"] = TelemetryExtensions.ServiceNameOf(builder.Configuration, telemetry),
-                                ["service.version"] = OdcTelemetry.Version,
-                                ["service.instance.id"] = Environment.MachineName,
-                                ["deployment.environment.name"] = environment,
-                            };
+                            sink.ResourceAttributes = TelemetryResource.Of(builder.Configuration, telemetry.ServiceName, ServiceNames.Of(builder.Configuration), environment, OdcTelemetry.Version);
                         },
                         ignoreEnvironment: true);
                 }

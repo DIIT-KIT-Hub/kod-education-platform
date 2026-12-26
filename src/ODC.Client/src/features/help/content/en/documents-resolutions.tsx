@@ -9,7 +9,8 @@ export function Content() {
         <>
             <p>
                 An assignment on a document says what needs to be done, by whom and by which day. All of them are on the{" "}
-                <Ref to="documents-card">document's page</Ref>, in the <Ui>Resolutions</Ui> card.
+                <Ref to="documents-card">document's page</Ref>, in the <Ui>Assignments</Ui> card. In paper records management, such an
+                instruction of the head is called a resolution.
             </p>
 
             <h2>Give an assignment</h2>
@@ -19,7 +20,7 @@ export function Content() {
                 </li>
                 <li>Write what needs to be done.</li>
                 <li>Add people. The first one becomes responsible, and you can change everyone's role.</li>
-                <li>If you need to, set a due date and tick “Put under control”.</li>
+                <li>If you need to, set a due date and tick “Track”.</li>
                 <li>
                     Press <Ui>Give an assignment</Ui>. The assignees are notified and get access to the document.
                 </li>
@@ -38,7 +39,7 @@ export function Content() {
                     <td>Sees the assignment and doesn't need to report.</td>
                 </tr>
             </Table>
-            <p>People with the “Assignments on documents” permission can give assignments, only on the documents of their own units.</p>
+            <p>People with the “Give assignments” permission can give assignments, only on the documents of their own units.</p>
 
             <p>
                 A due date can be a day or a number of working days. Working days are counted from the next day, without weekends and the
@@ -95,8 +96,9 @@ export function Content() {
 
             <h2>Change an assignment</h2>
             <p>
-                Until an assignment is closed, its author can change the due date and the assignees, put it under control, take it off control with a reason, or cancel it. So
-                can a person who manages the documents. The text can't be changed: cancel the assignment and give a new one.
+                Until an assignment is closed, its author can change the due date and the assignees, start tracking it, stop tracking it
+                with a reason, or cancel it. So can a person who manages the documents. The text can't be changed: cancel the assignment and
+                give a new one.
             </p>
 
             <Related topics={["documents-control", "documents-card", "notifications-kinds"]} />

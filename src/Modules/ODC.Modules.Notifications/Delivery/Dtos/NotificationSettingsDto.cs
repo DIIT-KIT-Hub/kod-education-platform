@@ -16,6 +16,7 @@ namespace ODC.Modules.Notifications.Delivery.Dtos;
 /// <param name="EmailAvailable">Whether the server sends e-mails.</param>
 /// <param name="Push">The notifications of the person's browsers.</param>
 /// <param name="Telegram">The messages of the cabinet's bot in Telegram.</param>
+/// <param name="Revision">The number of the last change, which a new choice names.</param>
 public sealed record NotificationSettingsDto(
     bool EmailEnabled,
     int DigestHour,
@@ -27,4 +28,5 @@ public sealed record NotificationSettingsDto(
     bool EmailConfirmed,
     bool EmailAvailable,
     ChannelSettingsDto Push,
-    ChannelSettingsDto Telegram);
+    ChannelSettingsDto Telegram,
+    int Revision);

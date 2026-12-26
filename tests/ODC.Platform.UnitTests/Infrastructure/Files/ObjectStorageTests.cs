@@ -307,6 +307,36 @@ public sealed class ObjectStorageTests : IDisposable
         Assert.Equal([1, 2], await ReadAsync(_local, "documents/1", new FileKeyRing(key)));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_whole_files_of_a_category_are_listed_by_their_age_and_nothing_else(bool inObjects)
+    {
+        // Every page of the bucket holds one object, so the listing has to go on.
+        _storage.PageSize = 1;
+        var files = Files(new BlobStores(_local, inObjects ? _objects : null));
+        var stored = new List<string>();
+        for (var i = 0; i < 3; i++)
+        {
+            stored.Add((await files.SaveAsync(new MemoryStream([1]), "signed", 10, Token)).StorageKey);
+        }
+
+        // Another category, a name that only begins alike, another organization and a copy not in its place yet.
+        await files.SaveAsync(new MemoryStream([1]), "documents", 10, Token);
+        await files.SaveAsync(new MemoryStream([1]), "signedx", 10, Token);
+        IBlobStore store = inObjects ? _objects : _local;
+        foreach (var name in new[] { BlobNames.PrefixOf(Guid.CreateVersion7()) + stored[0], Prefix + stored[0] + BlobNames.RekeySuffix })
+        {
+            await store.WriteAsync(name, replace: false, static (target, token) => target.WriteAsync(new byte[1], token).AsTask(), Token);
+        }
+
+        var later = TimeProvider.System.GetUtcNow().AddDays(1);
+        Assert.Equal(stored.Order(StringComparer.Ordinal), (await files.ListWrittenBeforeAsync("signed", later, Token).ToListAsync(Token)).Order(StringComparer.Ordinal));
+        Assert.Empty(await files.ListWrittenBeforeAsync("signed", DateTimeOffset.UnixEpoch, Token).ToListAsync(Token));
+        Assert.Empty(await files.ListWrittenBeforeAsync("templates", later, Token).ToListAsync(Token));
+        Assert.Throws<ArgumentException>(() => files.ListWrittenBeforeAsync("../signed", later, Token));
+    }
+
     [Fact]
     public async Task Nothing_is_copied_while_a_restore_is_unfinished()
     {
@@ -359,13 +389,14 @@ public sealed class ObjectStorageTests : IDisposable
     }
 
     /// <summary>
-    /// The file storage of the organization on the object storage.
+    /// The file storage of the organization.
     /// </summary>
+    /// <param name="stores">Where the files are (the object storage by default).</param>
     /// <returns>The storage.</returns>
-    private LocalFileStorage Files()
+    private LocalFileStorage Files(BlobStores? stores = null)
     {
         var context = new OrganizationContext();
         context.Enter(_organization, OrganizationAccess.Member);
-        return new(Options.Create(new StorageOptions()), _folder.Environment, TimeProvider.System, context, _keys, Stores);
+        return new(Options.Create(new StorageOptions()), _folder.Environment, TimeProvider.System, context, _keys, stores ?? Stores);
     }
 }

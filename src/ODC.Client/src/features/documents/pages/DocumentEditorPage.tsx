@@ -37,7 +37,7 @@ import { numberLabel } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
 import { finallyDo } from "@/shared/lib/finallyDo";
 import { insideQuotes } from "@/shared/lib/quotes";
-import { revealTop } from "@/shared/lib/reveal";
+import { revealTop, useReveal } from "@/shared/lib/reveal";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { useViewParams } from "@/shared/lib/viewParams";
 import type { SignFormat, SignLevel, SignPackaging } from "@/shared/signing/client";
@@ -95,12 +95,21 @@ import { AppliedRoute, SavedRouteChoice, SaveRouteDialog } from "@/features/docu
 import { CounterpartiesField } from "@/features/documents/components/CounterpartiesField";
 import { StageConditionState } from "@/features/documents/components/StageConditionState";
 import { StagedAnnexes } from "@/features/documents/components/StagedAnnexes";
+import { StaleChange } from "@/features/documents/components/StaleChange";
 import { TagsField } from "@/features/documents/components/TagsField";
+import type { DeferredTextHandle } from "@/features/documents/hooks/useDeferredText";
 import { useProtocolStart, type ProtocolStart } from "@/features/documents/hooks/useProtocolStart";
 import type { StagedAnnex } from "@/features/documents/lib/annexes";
 import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
 import { accept, fileProblem } from "@/features/documents/lib/documentFiles";
-import { sameSource, sourceOf, sourceToSend, templateOptions } from "@/features/documents/lib/documentSource";
+import {
+    sameSource,
+    sourceOf,
+    sourceToSend,
+    templateOptions,
+    withUntold,
+    type DocumentSource,
+} from "@/features/documents/lib/documentSource";
 import { memoTypeId } from "@/features/documents/lib/documentTypes";
 import {
     asksSomebody,
@@ -117,6 +126,7 @@ import {
     type RouteStages,
 } from "@/features/documents/lib/route";
 import { followsRoute, signatureToSave, stagesOf } from "@/features/documents/lib/savedRoutes";
+import { isStaleChange } from "@/features/documents/lib/staleChange";
 import { describeConditions, outlookOf, skippedOf, unitPathOf, type DocumentFacts } from "@/features/documents/lib/stageConditions";
 import styles from "./documents.module.css";
 
@@ -293,6 +303,14 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     const [chosenFile, setFile] = useState<File | null>(null);
     const [startSource] = useState(() => sourceOf(existing));
     const [source, setSource] = useState(startSource);
+    // The text is told to the form when the typing rests; a save and the question before leaving read the rest themselves.
+    const text = useRef<DeferredTextHandle>(null);
+    // The revision a save names: the one the form was opened with, and the next one after each save of its own. A document
+    // read again meanwhile never moves it, so nothing changed elsewhere is overwritten unseen.
+    const revision = useRef(existing?.revision ?? 0);
+    // Counts the refusals of a change made from an earlier revision, so each one brings the explanation into view.
+    const [stale, setStale] = useState(0);
+    const staleNotice = useReveal(stale);
     // The cabinet makes the file from a template or a text; one chosen before that counts no more.
     const composing = source.kind !== "file";
     const file = composing ? null : chosenFile;
@@ -437,10 +455,9 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     // annuls the whole chain (the server's Document.SetRoute); XAdES and ASiC-S keep the signatures of the others.
     const chainBroken = existing !== null && offRoute > 0 && isCumulative(existing.signature.format);
 
-    const dirty =
+    const dirtyBesides =
         formState.isDirty ||
         file !== null ||
-        !sameSource(source, startSource) ||
         staged.length > 0 ||
         !sameStages(stages, start.stages) ||
         chosenFormat !== start.format ||
@@ -450,8 +467,11 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         fieldValues !== start.fields ||
         tags !== start.tags ||
         counterparties !== start.counterparties;
+    const dirty = dirtyBesides || !sameSource(source, startSource);
     // The terms are kept beside the file, so a change of them alone asks for no new one.
-    useUnsavedChanges(() => (dirty || typedTerms !== null) && !saved.current);
+    useUnsavedChanges(
+        () => (dirtyBesides || typedTerms !== null || !sameSource(withUntold(source, text.current), startSource)) && !saved.current,
+    );
 
     // The file the cabinet made holds what the form holds: only then the document may be sent.
     const composedNow = composing && existing !== null && !existing.awaitsFile && !dirty;
@@ -604,14 +624,15 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
 
     /**
      * Tells what is missing for the file of the document.
+     * @param current The source as it is on the screen.
      * @returns The notification, or null when nothing is.
      */
-    function missingFile(): string | null {
-        switch (source.kind) {
+    function missingFile(current: DocumentSource): string | null {
+        switch (current.kind) {
             case "template":
-                return offeredTemplates.some(({ value }) => value === source.templateId) ? null : t`Оберіть шаблон документа.`;
+                return offeredTemplates.some(({ value }) => value === current.templateId) ? null : t`Оберіть шаблон документа.`;
             case "text":
-                return source.bodyHtml ? null : t`Напишіть текст документа.`;
+                return current.bodyHtml ? null : t`Напишіть текст документа.`;
             default:
                 // A document made in the cabinet keeps its template or text until it gets a file.
                 return file || (existing && startSource.kind === "file") ? null : t`Оберіть файл документа.`;
@@ -656,7 +677,8 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
      * @param intent What the person asked for.
      */
     async function save(values: z.infer<typeof schema>, intent: SaveIntent): Promise<void> {
-        const missing = missingFile();
+        const current = withUntold(source, text.current);
+        const missing = missingFile(current);
         if (missing) {
             toast(missing, { tone: "warning" });
             revealTop(fileCard.current);
@@ -696,14 +718,16 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             signature,
             submit: intent === "submit" && canSubmit,
             file,
-            ...sourceToSend(source),
+            ...sourceToSend(current),
         };
+        // What was typed a moment ago is in no file yet, whatever the button still said.
+        const fileHoldsForm = composedNow && sameSource(current, startSource);
         /**
          * Saves the document by the way its form asks for.
          */
         async function store(): Promise<void> {
             if (composing) {
-                await saveComposed(form, intent, changedTerms);
+                await saveComposed(form, intent, changedTerms, fileHoldsForm);
                 return;
             }
 
@@ -717,7 +741,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                 return;
             }
 
-            const documentId = existing ? (await documentsApi.update(existing.id, form), existing.id) : await documentsApi.create(form);
+            const documentId = existing ? (await update(existing.id, form), existing.id) : await documentsApi.create(form);
             saved.current = true;
             await refreshDocuments(queryClient);
             toast(savedText(form.submit));
@@ -727,8 +751,51 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         try {
             await finallyDo(store, () => setSubmitting(null));
         } catch (failure) {
+            if (isStaleChange(failure)) {
+                setStale((count) => count + 1);
+                return;
+            }
+
             toast(describeError(failure, t`Не вдалося зберегти документ. Спробуйте ще раз.`), { tone: "error" });
         }
+    }
+
+    /**
+     * Changes the document from the revision the form knows; its next save goes on from the new one.
+     * @param documentId The document.
+     * @param form The document's new content.
+     */
+    async function update(documentId: string, form: Parameters<typeof documentsApi.create>[0]): Promise<void> {
+        await documentsApi.update(documentId, revision.current, form);
+        revision.current += 1;
+    }
+
+    /**
+     * Opens the form anew with the document as the server has it now. One that can no longer be changed opens as a card.
+     * @param documentId The document.
+     */
+    async function loadCurrent(documentId: string): Promise<void> {
+        try {
+            await queryClient.fetchQuery({
+                ...documentEditQuery(documentId),
+                staleTime: 0,
+                meta: { loadErrors: "refusal-is-content" },
+            });
+        } catch (failure) {
+            // Any other failure is told by the query itself, and the form stays with what was entered.
+            if (isRefusal(failure)) {
+                saved.current = true;
+                toast(describeError(failure, t`Документ не можна змінити`), { tone: "error" });
+                await refreshDocuments(queryClient);
+                await navigate(`/documents/${documentId}`, { replace: true });
+            }
+
+            return;
+        }
+
+        await refreshDocuments(queryClient);
+        const state: ComposedState = { composition: crypto.randomUUID(), made: false };
+        await navigate(`/documents/${documentId}/edit`, { replace: true, state });
     }
 
     /**
@@ -743,7 +810,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         form: Parameters<typeof documentsApi.create>[0],
         terms: ContractTermsRequestDto,
     ): Promise<void> {
-        await documentsApi.update(documentId, { ...form, submit: false });
+        await update(documentId, { ...form, submit: false });
         let termsSaved = false;
         try {
             await contractsApi.setTerms(documentId, terms);
@@ -850,13 +917,15 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
      * @param form The document.
      * @param intent What the person asked for.
      * @param terms The changed terms of the contract, or null.
+     * @param fileHoldsForm Whether the file the cabinet made already holds all of the form.
      */
     async function saveComposed(
         form: Parameters<typeof documentsApi.create>[0],
         intent: SaveIntent,
         terms: ContractTermsRequestDto | null,
+        fileHoldsForm: boolean,
     ): Promise<void> {
-        if (existing && composedNow && intent === "submit") {
+        if (existing && fileHoldsForm && intent === "submit") {
             if (terms) {
                 await contractsApi.setTerms(existing.id, terms);
                 // Saved whatever the sending answers: a second try begins from them.
@@ -873,7 +942,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         }
 
         const draft = { ...form, submit: false };
-        const documentId = existing ? (await documentsApi.update(existing.id, draft), existing.id) : await documentsApi.create(draft);
+        const documentId = existing ? (await update(existing.id, draft), existing.id) : await documentsApi.create(draft);
         saved.current = true;
         if (!existing) {
             await linkToContract(documentId);
@@ -993,6 +1062,12 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
 
             <form className={layout.split} noValidate onSubmit={(event) => event.preventDefault()}>
                 <div className={layout.stackLg}>
+                    {existing && stale > 0 && (
+                        <div ref={staleNotice}>
+                            <StaleChange title={t`Документ змінено в іншому місці`} onLoad={() => loadCurrent(existing.id)} />
+                        </div>
+                    )}
+
                     {existing?.status === "Rejected" && (
                         <Alert tone="outline" icon={Info} title={t`Документ відхилено`}>
                             {signed
@@ -1022,7 +1097,13 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                         {existing && composing && startSource.kind !== "file" && !existing.awaitsFile && (
                             <ComposedFile documentId={existing.id} file={existing.file} outdated={dirty} showAtOnce={showComposed} />
                         )}
-                        <DocumentSourceField source={source} templates={offeredTemplates} checked={checked} onChange={setSource}>
+                        <DocumentSourceField
+                            source={source}
+                            templates={offeredTemplates}
+                            checked={checked}
+                            textRef={text}
+                            onChange={setSource}
+                        >
                             <FileDrop
                                 icon={FileUp}
                                 accept={accept}

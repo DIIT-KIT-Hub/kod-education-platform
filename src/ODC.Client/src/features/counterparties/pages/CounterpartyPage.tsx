@@ -95,7 +95,7 @@ function CounterpartyView({ counterparty }: CounterpartyProps) {
             await refreshCounterparties(queryClient);
             toast(isActive ? t`Контрагент тепер неактивний` : t`Контрагент знову активний`);
         } catch (failure) {
-            toast(describeError(failure, t`Не вдалося змінити стан контрагента. Спробуйте ще раз.`), { tone: "error" });
+            toast(describeError(failure, t`Не вдалося змінити статус контрагента. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setRunning(null);
         }

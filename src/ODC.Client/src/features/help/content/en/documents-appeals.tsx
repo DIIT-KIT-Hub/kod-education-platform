@@ -15,7 +15,7 @@ export function Content() {
             <h2>Register an appeal</h2>
             <Steps>
                 <li>
-                    Open <Ui>Appeals</Ui> in the menu and press <Ui>Register an appeal</Ui>.
+                    Open <Ui>Citizens' appeals</Ui> in the menu and press <Ui>Register an appeal</Ui>.
                 </li>
                 <li>Choose the kind and the way of receipt. The form shows only the fields you need.</li>
                 <li>Enter the day of receipt. The cabinet tells you at once when the answer is due.</li>
@@ -80,7 +80,7 @@ export function Content() {
             <h2>Who sees the applicant</h2>
             <p>
                 The assignee, the registrar and the responsible unit see the name, the contacts and the content. Other people with access to
-                the section see the subject, the state and the deadline.
+                the section see the subject, the status and the deadline.
             </p>
             <p>
                 Once an appeal is closed, you can press <Ui>Erase personal data</Ui> and confirm it with a code. The cabinet also does it by

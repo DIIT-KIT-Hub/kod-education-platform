@@ -1,3 +1,4 @@
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, KeyRound, Signature, Square } from "lucide-react";
@@ -172,6 +173,13 @@ export function SeveralSigning({ items, fixed, seal = false, onBusyChange, onDon
             revealTop(heading.current);
         }
     }, [signing]);
+
+    // Stopping and its button end with the round: the focus goes to the outcome.
+    useEffect(() => {
+        if (signing && !running) {
+            heading.current?.focus({ preventScroll: true });
+        }
+    }, [signing, running]);
 
     // The owner's card takes the place of the longer key form.
     const ownerShown = owner !== null;
@@ -349,7 +357,18 @@ export function SeveralSigning({ items, fixed, seal = false, onBusyChange, onDon
 
     const position = current + 1;
     const currentTitle = documents[current]?.title ?? "";
-    const summary = seal ? t`Печатку накладено: ${doneCount} з ${total}` : t`Підписано: ${doneCount} з ${total}`;
+    const leftCount = rest.length;
+    // Asked during the last document, a stop left nothing out.
+    const stopped = !running && stopAsked && documents.some((item) => progress[item.id] === undefined);
+    const stoppedText = seal ? t`Зупинено: печатку накладено на ${doneCount} з ${total}.` : t`Зупинено: підписано ${doneCount} з ${total}.`;
+    const leftText = t`${plural(leftCount, {
+        one: "Залишився # документ, його не змінено.",
+        few: "Залишилися # документи, їх не змінено.",
+        many: "Залишилося # документів, їх не змінено.",
+        other: "Залишилося # документа, їх не змінено.",
+    })}`;
+    const doneText = seal ? t`Печатку накладено: ${doneCount} з ${total}` : t`Підписано: ${doneCount} з ${total}`;
+    const summary = stopped ? `${stoppedText} ${leftText}` : doneText;
     const step = seal
         ? t`Накладаємо печатку на документ ${position} з ${total}: ${currentTitle}`
         : t`Підписуємо документ ${position} з ${total}: ${currentTitle}`;
@@ -375,7 +394,7 @@ export function SeveralSigning({ items, fixed, seal = false, onBusyChange, onDon
                     />
                     <DialogActions>
                         {running && (
-                            <Button variant="secondary" icon={Square} disabled={stopAsked} onClick={stop}>
+                            <Button variant="secondary" icon={Square} busy={stopAsked} onClick={stop}>
                                 {stopAsked ? t`Зупиняємо після цього документа…` : t`Зупинити`}
                             </Button>
                         )}

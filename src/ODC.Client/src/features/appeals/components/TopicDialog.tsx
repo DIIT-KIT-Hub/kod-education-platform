@@ -46,7 +46,7 @@ export function TopicDialog({ topic, open, onClose }: TopicDialogProps) {
         name: z
             .string()
             .trim()
-            .min(1, t`Вкажіть назву тематики.`)
+            .min(1, t`Вкажіть назву теми.`)
             .max(maxName),
         sortOrder: z
             .string()
@@ -69,7 +69,7 @@ export function TopicDialog({ topic, open, onClose }: TopicDialogProps) {
             // A new topic is always active.
             await (topic ? appealTopicsApi.update(topic.id, { ...body, isActive: form.isActive }) : appealTopicsApi.create(body));
         } catch (failure) {
-            const message = describeError(failure, t`Не вдалося зберегти тематику. Спробуйте ще раз.`);
+            const message = describeError(failure, t`Не вдалося зберегти тему. Спробуйте ще раз.`);
             if (failure instanceof ApiError && failure.code === "appeal_topic_taken") {
                 setError("name", { message }, { shouldFocus: true });
                 return;
@@ -79,13 +79,13 @@ export function TopicDialog({ topic, open, onClose }: TopicDialogProps) {
             return;
         }
 
-        toast(t`Тематику збережено`);
+        toast(t`Тему збережено`);
         await refreshAppeals(queryClient);
         onClose();
     }
 
     return (
-        <Dialog open={open} onClose={onClose} locked={formState.isSubmitting} title={topic ? t`Редагування тематики` : t`Нова тематика`}>
+        <Dialog open={open} onClose={onClose} locked={formState.isSubmitting} title={topic ? t`Редагування теми` : t`Нова тема`}>
             <form className={layout.stack} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <Field label={t`Назва`} required error={formState.errors.name?.message}>
                     {(ids) => <TextInput {...ids} {...register("name")} maxLength={maxName} autoComplete="off" />}
@@ -94,7 +94,7 @@ export function TopicDialog({ topic, open, onClose }: TopicDialogProps) {
                     {(ids) => <TextInput {...ids} {...register("sortOrder")} inputMode="numeric" maxLength={5} />}
                 </Field>
                 {topic && (
-                    <Checkbox {...register("isActive")} hint={t`Неактивну тематику не можна обрати для нового звернення.`}>
+                    <Checkbox {...register("isActive")} hint={t`Неактивну тему не можна обрати для нового звернення.`}>
                         {t`Активна`}
                     </Checkbox>
                 )}
@@ -103,7 +103,7 @@ export function TopicDialog({ topic, open, onClose }: TopicDialogProps) {
                         {t`Скасувати`}
                     </Button>
                     <Button type="submit" icon={Save} busy={formState.isSubmitting}>
-                        {t`Зберегти тематику`}
+                        {t`Зберегти тему`}
                     </Button>
                 </DialogActions>
             </form>

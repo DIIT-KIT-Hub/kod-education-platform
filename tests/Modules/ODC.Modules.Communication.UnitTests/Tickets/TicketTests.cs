@@ -116,9 +116,9 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Equal(new[] { _world.Admin.Email, _world.HelpDeskB.Email }.Order(), emails.Keys.Order());
         var english = emails[_world.HelpDeskB.Email!];
         var ukrainian = emails[_world.Admin.Email!];
-        Assert.StartsWith("New request No.", english.Subject, StringComparison.Ordinal);
+        Assert.StartsWith("New support request No.", english.Subject, StringComparison.Ordinal);
         Assert.Contains("Open the request", english.Html, StringComparison.Ordinal);
-        Assert.StartsWith("Нове звернення №", ukrainian.Subject, StringComparison.Ordinal);
+        Assert.StartsWith("Нове звернення до підтримки №", ukrainian.Subject, StringComparison.Ordinal);
         Assert.EndsWith("Не відкривається документ", ukrainian.Subject, StringComparison.Ordinal);
 
         // A link to the request and the beginning of its description, in both bodies.

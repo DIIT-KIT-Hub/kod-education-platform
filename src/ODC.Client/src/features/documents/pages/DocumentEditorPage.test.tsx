@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+    answerQuestion,
     inTurn,
     makeField,
     makeRoute,
@@ -54,6 +55,7 @@ const rejected: Schemas["DocumentEditModelDto"] = {
     templateId: null,
     bodyHtml: null,
     awaitsFile: false,
+    revision: 3,
 };
 
 /** The levels of CAdES, highest first. */
@@ -709,6 +711,64 @@ describe("DocumentEditorPage", () => {
         expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
         await waitFor(() => expect((updated[0]?.body as FormData).get("submit")).toBe("false"));
         expect(((updated[0]?.body as FormData).get("file") as File).name).toBe("nakaz-2.pdf");
+    });
+
+    it("names the revision it was opened with, even when the document was read again since", async () => {
+        const updated = mockApi("put", "/api/v1/documents/{id}", 204);
+        const page = renderExisting(rejected);
+        await page.user.type(await screen.findByRole("textbox", { name: /Назва/ }), " 2027");
+        const again = mockApi("get", "/api/v1/documents/{id}/edit", { ...rejected, title: "Інша назва", revision: 4 });
+        await act(() => page.queryClient.invalidateQueries({ queryKey: ["documents", "edit"] }));
+        expect(again).toHaveLength(1);
+
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+
+        await waitFor(() => expect(updated).toHaveLength(1));
+        expect((updated[0]?.body as FormData).get("revision")).toBe("3");
+    });
+
+    it("keeps what was entered when the document was changed elsewhere, and loads the newer version only once agreed", async () => {
+        const answers = [problem(409, "concurrency", "Дані щойно змінив інший користувач."), new Response(null, { status: 204 })];
+        const updated = mockApi("put", "/api/v1/documents/{id}", () => answers.shift() as Response);
+        const page = renderExisting(rejected);
+        await page.user.type(await screen.findByRole("textbox", { name: /Назва/ }), " 2027");
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+
+        expect(await screen.findByText("Документ змінено в іншому місці")).toBeInTheDocument();
+        // The explanation with the way on stands in the form: a toast of the same would only repeat it.
+        expect(screen.queryByText("Дані щойно змінив інший користувач.")).not.toBeInTheDocument();
+        expect(screen.getByRole("textbox", { name: /Назва/ })).toHaveValue("Наказ про відпустки 2027");
+
+        const read = mockApi("get", "/api/v1/documents/{id}/edit", { ...rejected, title: "Наказ із телефона", revision: 4 });
+        await page.user.click(screen.getByRole("button", { name: "Завантажити актуальну версію" }));
+        await answerQuestion(page.user, "Скасувати");
+        expect(read).toHaveLength(0);
+        expect(screen.getByRole("textbox", { name: /Назва/ })).toHaveValue("Наказ про відпустки 2027");
+
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        await page.user.click(screen.getByRole("button", { name: "Завантажити актуальну версію" }));
+        await answerQuestion(page.user, "Завантажити актуальну версію");
+        await waitFor(() => expect(screen.getByRole("textbox", { name: /Назва/ })).toHaveValue("Наказ із телефона"));
+        expect(screen.queryByText("Документ змінено в іншому місці")).not.toBeInTheDocument();
+
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+        expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
+        expect(updated.map(({ body }) => (body as FormData).get("revision"))).toEqual(["3", "4"]);
+    });
+
+    it("opens the card when the newer version can no longer be changed", async () => {
+        mockApi("put", "/api/v1/documents/{id}", problem(409, "concurrency"));
+        const page = renderExisting(rejected);
+        await page.user.type(await screen.findByRole("textbox", { name: /Назва/ }), " 2027");
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+        const load = await screen.findByRole("button", { name: "Завантажити актуальну версію" });
+
+        mockApi("get", "/api/v1/documents/{id}/edit", () => problem(409, "conflict", "Документ уже надіслано."));
+        await page.user.click(load);
+        await answerQuestion(page.user, "Завантажити актуальну версію");
+
+        expect(await screen.findByText("Документ уже надіслано.")).toBeInTheDocument();
+        expect(await navigatedTo()).toBe("/documents/doc-1");
     });
 
     it("keeps the open form when the document, read again, can no longer be changed", async () => {

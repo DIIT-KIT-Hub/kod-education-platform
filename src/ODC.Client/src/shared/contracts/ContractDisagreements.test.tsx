@@ -70,7 +70,11 @@ describe("the disagreements on a contract", () => {
     });
 
     it("close the note and read the card again when it changed meanwhile", async () => {
-        mockApi("put", "/api/v1/documents/{id}/contract/disagreement-note", problem(409, "contract_changed", "Умови договору щойно змінено."));
+        mockApi(
+            "put",
+            "/api/v1/documents/{id}/contract/disagreement-note",
+            problem(409, "contract_changed", "Умови договору щойно змінено."),
+        );
         const { read, user } = renderCard(makeContract({ disagreements: { ...raised, canNote: true, note: "Стара" } }));
 
         await user.click(await screen.findByRole("button", { name: "Змінити нотатку" }));
@@ -91,7 +95,7 @@ describe("the disagreements on a contract", () => {
         expect(dialog.getByText("Підтвердьте, що договір треба закрити.")).toBeInTheDocument();
         expect(closed).toHaveLength(0);
 
-        await user.click(dialog.getByRole("checkbox", { name: "Закрити договір попри розбіжності" }));
+        await user.click(dialog.getByRole("checkbox", { name: "Позначити договір попри розбіжності" }));
         await user.click(dialog.getByRole("button", { name: "Позначити виконаним" }));
         expect(await screen.findByText("Договір позначено виконаним")).toBeInTheDocument();
         expect(closed).toHaveLength(1);

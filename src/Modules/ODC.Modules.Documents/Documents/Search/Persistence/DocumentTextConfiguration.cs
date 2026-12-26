@@ -44,6 +44,11 @@ internal sealed class DocumentTextConfiguration : IEntityTypeConfiguration<Docum
         builder.Property(static t => t.FileSha256).HasMaxLength(64).IsFixedLength();
         builder.Property(static t => t.FailureCode).HasMaxLength(DocumentText.FailureCodeMaxLength);
 
+        builder.Property(static t => t.Source).HasDefaultValue(DocumentTextSource.Extracted);
+        builder.Property(static t => t.RecognitionAttempts).HasDefaultValue(0);
+        builder.HasIndex(static t => t.RecognizeAt).HasFilter("recognize_at IS NOT NULL");
+        builder.HasIndex(static t => t.RecognizedAt).HasFilter("recognized_at IS NOT NULL");
+
         builder.Property<NpgsqlTsVector>(ContentProperty).HasColumnName("content").HasColumnType("tsvector").HasComputedColumnSql(ContentSql, stored: true);
         builder.HasIndex([ContentProperty], "ix_document_texts_content").HasDatabaseName("ix_document_texts_content").HasMethod("gin");
 

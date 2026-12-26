@@ -2,7 +2,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
-import { MailCheck, Save } from "lucide-react";
+import { MailCheck, RefreshCw, Save } from "lucide-react";
 import { useId, useState, type SyntheticEvent } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { DeliveryMode, NotificationCategory, NotificationSettingsDto } from "@/shared/api/schema";
@@ -16,14 +16,19 @@ import { Checkbox } from "@/shared/ui/Checkbox";
 import { Field } from "@/shared/ui/Field";
 import { Select } from "@/shared/ui/Select";
 import { toast } from "@/shared/ui/Toast";
-import { notificationSettingsQuery, profileApi } from "@/features/profile/api/profileApi";
+import { saveNotificationSettings, type EmailChoice } from "@/features/profile/api/profileApi";
 import styles from "./NotificationSettingsCard.module.css";
 
 /**
- * What the person chooses about the e-mails: the settings without what the server says about the address and without the
- * other channels, which cards of their own change.
+ * A choice that is not saved yet, with the settings it was made on: it is asked about again when these are no longer the
+ * saved ones.
  */
-type Choice = Omit<NotificationSettingsDto, "emailConfirmed" | "emailAvailable" | "push" | "telegram">;
+interface Draft {
+    /** The choice. */
+    readonly choice: EmailChoice;
+    /** The settings on the page when the person began to change them. */
+    readonly base: EmailChoice;
+}
 
 /**
  * A row of the table: a category, the field of the settings that keeps its choice and what belongs to it.
@@ -75,7 +80,7 @@ function choiceOf({
     chats,
     news,
     requests,
-}: NotificationSettingsDto): Choice {
+}: NotificationSettingsDto): EmailChoice {
     return { emailEnabled, digestHour, documentsAction, documentsProgress, chats, news, requests };
 }
 
@@ -85,7 +90,7 @@ function choiceOf({
  * @param other Another choice.
  * @returns True when nothing differs.
  */
-function isSame(one: Choice, other: Choice): boolean {
+function isSame(one: EmailChoice, other: EmailChoice): boolean {
     return (
         one.emailEnabled === other.emailEnabled &&
         one.digestHour === other.digestHour &&
@@ -94,8 +99,34 @@ function isSame(one: Choice, other: Choice): boolean {
 }
 
 /**
+ * Puts what the person changed on top of the saved settings: a field they left alone keeps its saved value.
+ * @param draft The choice with the settings it was made on.
+ * @param saved The saved settings.
+ * @returns The choice on the saved settings.
+ */
+function rebase({ choice, base }: Draft, saved: EmailChoice): EmailChoice {
+    const next = { ...saved };
+    if (choice.emailEnabled !== base.emailEnabled) {
+        next.emailEnabled = choice.emailEnabled;
+    }
+
+    if (choice.digestHour !== base.digestHour) {
+        next.digestHour = choice.digestHour;
+    }
+
+    for (const { field } of rows) {
+        if (choice[field] !== base[field]) {
+            next[field] = choice[field];
+        }
+    }
+
+    return next;
+}
+
+/**
  * The e-mails about notifications: the main switch, a choice for every category and the hour of the digest. A choice made
- * while the switch is off, the address is not proven or the server sends no e-mails is kept for later.
+ * while the switch is off, the address is not proven or the server sends no e-mails is kept for later. When the settings
+ * change elsewhere under an unsaved choice, the form shows the current ones and the person decides about their choice.
  * @param props The settings as the server keeps them.
  * @returns The card.
  */
@@ -103,34 +134,67 @@ export function NotificationSettingsCard({ settings }: { readonly settings: Noti
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const group = useId();
-    const [draft, setDraft] = useState<Choice | null>(null);
+    const [draft, setDraft] = useState<Draft | null>(null);
     const [busy, setBusy] = useState(false);
 
     const saved = choiceOf(settings);
-    const choice = draft ?? saved;
-    const isChanged = draft !== null && !isSame(draft, saved);
-    const isBlocked = busy || !choice.emailEnabled;
+    const wanted = draft ? rebase(draft, saved) : saved;
+    const isChanged = !isSame(wanted, saved);
+    const isOutdated = !busy && isChanged && draft !== null && !isSame(draft.base, saved);
+    const choice = isOutdated ? saved : wanted;
+    const isLocked = busy || isOutdated;
+    const isBlocked = isLocked || !choice.emailEnabled;
     useUnsavedChanges(() => isChanged);
 
     /**
-     * Saves the choice.
-     * @param event The submit event.
+     * Changes the choice on the page.
+     * @param next The new choice.
      */
-    async function save(event: SyntheticEvent): Promise<void> {
-        event.preventDefault();
+    function change(next: EmailChoice): void {
+        setDraft({ choice: next, base: saved });
+    }
+
+    /**
+     * Describes what the person chose otherwise than the settings are now.
+     * @returns A line for every difference.
+     */
+    function describeWanted(): string[] {
+        const lines = rows
+            .filter(({ field }) => wanted[field] !== saved[field])
+            .map(({ category, field }) => {
+                const title = t(notificationCategoryNames[category]);
+                const mode = modes.find(([value]) => value === wanted[field]);
+                return `${title}: ${mode ? t(mode[1]) : ""}`;
+            });
+        if (wanted.digestHour !== saved.digestHour) {
+            lines.push(`${t`Година зведення`}: ${hours[wanted.digestHour]?.label ?? ""}`);
+        }
+
+        if (wanted.emailEnabled !== saved.emailEnabled) {
+            lines.unshift(`${t`Надсилати листи про сповіщення`}: ${wanted.emailEnabled ? t`Так` : t`Ні`}`);
+        }
+
+        return lines;
+    }
+
+    /**
+     * Saves the choice on the settings the page shows, unless they changed meanwhile: then the page tells so.
+     */
+    async function save(): Promise<void> {
         if (busy || !isChanged) {
             return;
         }
 
         setBusy(true);
         try {
-            await profileApi.notifications(choice);
-            // A read under way would bring the former settings back.
-            await queryClient.cancelQueries({ queryKey: notificationSettingsQuery.queryKey });
-            // The other channels may have been changed meanwhile.
-            queryClient.setQueryData(notificationSettingsQuery.queryKey, (current) => ({ ...settings, ...current, ...choice }));
-            setDraft(null);
-            toast(t`Налаштування сповіщень збережено`);
+            const isSaved = await saveNotificationSettings(queryClient, settings, (current) =>
+                // The other channels may have been changed meanwhile: they are no part of this choice.
+                isSame(choiceOf(current), saved) ? wanted : null,
+            );
+            if (isSaved) {
+                setDraft(null);
+                toast(t`Налаштування сповіщень збережено`);
+            }
         } catch (failure) {
             toast(describeError(failure, t`Не вдалося зберегти налаштування сповіщень.`), { tone: "error" });
         } finally {
@@ -158,12 +222,41 @@ export function NotificationSettingsCard({ settings }: { readonly settings: Noti
                 </Alert>
             )}
             <Card title={t`Листи про сповіщення`} subtitle={t`Усі сповіщення й далі з'являтимуться в кабінеті, хоч би що Ви обрали тут.`}>
-                <form className={layout.stackLg} noValidate onSubmit={(event) => void save(event)}>
+                <form
+                    className={layout.stackLg}
+                    noValidate
+                    onSubmit={(event: SyntheticEvent) => {
+                        event.preventDefault();
+                        if (!isOutdated) {
+                            void save();
+                        }
+                    }}
+                >
+                    {isOutdated && (
+                        <Alert icon={RefreshCw} title={t`Налаштування змінили в іншій вкладці або на іншому пристрої`}>
+                            <div className={layout.stackSm}>
+                                <p>{t`Нижче — поточні налаштування. Ваш вибір ще не збережено:`}</p>
+                                <ul>
+                                    {describeWanted().map((line) => (
+                                        <li key={line}>{line}</li>
+                                    ))}
+                                </ul>
+                                <div className={layout.cluster}>
+                                    <Button variant="secondary" onClick={() => void save()}>
+                                        {t`Застосувати мій вибір`}
+                                    </Button>
+                                    <Button variant="ghost" onClick={() => setDraft(null)}>
+                                        {t`Залишити поточні`}
+                                    </Button>
+                                </div>
+                            </div>
+                        </Alert>
+                    )}
                     <Checkbox
                         checked={choice.emailEnabled}
-                        disabled={busy}
+                        disabled={isLocked}
                         hint={t`Вимкніть, щоб не отримувати жодного листа про сповіщення.`}
-                        onChange={(event) => setDraft({ ...choice, emailEnabled: event.target.checked })}
+                        onChange={(event) => change({ ...choice, emailEnabled: event.target.checked })}
                     >
                         {t`Надсилати листи про сповіщення`}
                     </Checkbox>
@@ -197,7 +290,7 @@ export function NotificationSettingsCard({ settings }: { readonly settings: Noti
                                                     value={mode}
                                                     checked={choice[field] === mode}
                                                     disabled={isBlocked}
-                                                    onChange={() => setDraft({ ...choice, [field]: mode })}
+                                                    onChange={() => change({ ...choice, [field]: mode })}
                                                 >
                                                     <span className={layout.visuallyHidden}>{`${title}: ${t(name)}`}</span>
                                                 </Checkbox>
@@ -219,15 +312,15 @@ export function NotificationSettingsCard({ settings }: { readonly settings: Noti
                                 options={hours}
                                 value={String(choice.digestHour)}
                                 disabled={isBlocked}
-                                onChange={(hour) => setDraft({ ...choice, digestHour: Number(hour) })}
+                                onChange={(hour) => change({ ...choice, digestHour: Number(hour) })}
                             />
                         )}
                     </Field>
                     <div className={layout.cluster}>
-                        <Button type="submit" icon={Save} busy={busy} disabled={!isChanged}>
+                        <Button type="submit" icon={Save} busy={busy} disabled={!isChanged || isOutdated}>
                             {t`Зберегти`}
                         </Button>
-                        {isChanged && (
+                        {isChanged && !isOutdated && (
                             <Button variant="ghost" disabled={busy} onClick={() => setDraft(null)}>
                                 {t`Скасувати`}
                             </Button>

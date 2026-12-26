@@ -19,7 +19,8 @@ public sealed class SignInThrottleOptions
     public const string SectionName = "Authentication:SignIn";
 
     /// <summary>
-    /// Gets or sets the wrong passwords of one source answered without a wait.
+    /// Gets or sets the wrong passwords of one source answered without a wait, by the servers of the cabinet together: each
+    /// allows its share (<c>Organizations:Servers</c>), two at least.
     /// </summary>
     [Range(1, 1000)]
     public int FreeFailures { get; set; } = 5;

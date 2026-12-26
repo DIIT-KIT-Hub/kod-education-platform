@@ -47,6 +47,7 @@ internal sealed class UnsubscribeHandler(UnsubscribeTokens tokens, DeliveryPrefe
                     audit.Discard();
                     audit.Add(AuditActions.NotificationsUnsubscribed, nameof(User), target.UserId.ToString(), DetailsOf(target.Category), AuditTrail.Platform);
                 },
+                shownRevision: null,
                 cancellationToken);
         }
 

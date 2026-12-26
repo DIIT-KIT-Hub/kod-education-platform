@@ -26,8 +26,10 @@ import {
     Undo2,
     type LucideIcon,
 } from "lucide-react";
+import type { Ref } from "react";
 import { Button } from "@/shared/ui/Button";
 import { Icon } from "@/shared/ui/Icon";
+import { useDeferredText, type DeferredTextHandle } from "@/features/documents/hooks/useDeferredText";
 import styles from "./DocumentTextEditor.module.css";
 
 /** The maximum number of text characters (the server limits the markup to 200 KB). */
@@ -78,8 +80,10 @@ function Tool({ icon, name, run, pressed, disabled }: ToolProps) {
 export interface DocumentTextEditorProps {
     /** The starting HTML. */
     readonly initialHtml: string;
-    /** Called with the HTML after every change ("" when empty). */
+    /** Called with the HTML ("" when empty): at once as a change begins, then when the typing rests or the focus leaves. */
     readonly onChange: (html: string) => void;
+    /** Gives the form what was typed and not told yet. */
+    readonly textRef?: Ref<DeferredTextHandle>;
     /** The accessible name of the text area. */
     readonly label: string;
     /** The placeholder of an empty text. */
@@ -95,8 +99,9 @@ export interface DocumentTextEditorProps {
  * @param props The props.
  * @returns The editor.
  */
-export function DocumentTextEditor({ initialHtml, onChange, label, placeholder, invalid }: DocumentTextEditorProps) {
+export function DocumentTextEditor({ initialHtml, onChange, textRef, label, placeholder, invalid }: DocumentTextEditorProps) {
     const { t } = useLingui();
+    const text = useDeferredText(onChange, textRef);
     const editor = useEditor({
         content: initialHtml,
         immediatelyRender: true,
@@ -126,7 +131,8 @@ export function DocumentTextEditor({ initialHtml, onChange, label, placeholder, 
                 "aria-multiline": "true",
             },
         },
-        onUpdate: ({ editor: current }) => onChange(current.isEmpty ? "" : current.getHTML()),
+        onUpdate: ({ editor: current }) => text.changed(() => (current.isEmpty ? "" : current.getHTML())),
+        onBlur: () => text.settle(),
     });
 
     const state = useEditorState({

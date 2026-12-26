@@ -30,6 +30,7 @@ internal sealed class ListOrganizationsHandler(MasterDbContext db, OrganizationS
                 o.State,
                 o.CreationStep,
                 o.DeleteAfter,
+                o.DeletionFailedAt,
                 o.DatabaseName,
                 o.SchemaVersion,
                 schema.IsCurrent(o),

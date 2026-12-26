@@ -190,7 +190,9 @@ internal sealed class GetDocumentHandler(
             sent is null && !visibility.IsGuest && ContractDesk.HasCard(document),
             await annulment.DescribeAsync(document, cancellationToken),
             await annulment.FindOriginalAsync(document, cancellationToken),
-            await DescribeSkippedAsync(conditional, cancellationToken));
+            await DescribeSkippedAsync(conditional, cancellationToken),
+            actions.CanEdit ? document.Revision : null,
+            actions.CanAnnul ? AnnulmentCard.DescribeParties(document, positions) : []);
     }
 
     /// <summary>

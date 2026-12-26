@@ -26,12 +26,17 @@ internal static class SearchServices
     public static void AddDocumentSearch(this IServiceCollection services)
     {
         services.AddOptions<SearchOptions>().BindConfiguration(SearchOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<RecognitionOptions>().BindConfiguration(RecognitionOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<RecognitionOptions>, RecognitionSettings>();
         services.AddSingleton<DocumentIndexQueue>();
         services.AddSingleton(static provider => new TextExtraction(PdfLimits.Default, DocumentText.MaxTextBytes, provider.GetRequiredService<ILogger<TextExtraction>>()));
         services.AddScoped<DocumentTextSearch>();
         services.AddScoped<ManagedTexts>();
         services.AddScoped<DocumentIndexer>();
         services.AddBackgroundWork<DocumentIndexingService>(WorkPlace.Worker);
+        services.AddSingleton<ITextRecognizer, RemoteTextRecognizer>();
+        services.AddScoped<ScanIndexer>();
+        services.AddBackgroundWork<ScanIndexingService>(WorkPlace.Worker);
 
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
         {

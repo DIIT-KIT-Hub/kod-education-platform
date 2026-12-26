@@ -21,7 +21,8 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
     private const string PublicFiles = "/lib/eusign/";
 
     /// <summary>
-    /// The endpoints open to anonymous visitors: the sign-in and the account activation, the client's page and its
+    /// The endpoints open to anonymous visitors: the sign-in and the account activation, the language of the public pages (a
+    /// cookie of the browser and nothing else), the client's page and its
     /// former addresses, the renewal of a sign-in bound to its device (its access cookie is over; the refresh cookie and a
     /// signature with the device's key say who it is), the public facts of a document for whoever holds a copy with its code (160 random bits,
     /// the same 404 for whatever leads nowhere), the 404 of unknown API addresses and of any other address nothing answers at, the health status words and, in Development, the OpenAPI
@@ -63,7 +64,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "POST /api/v1/auth/sso/{id:guid}/start",
         "GET /api/v1/auth/sso/callback",
         "POST /api/v1/auth/session/renewal",
-        "PUT /api/v1/auth/language",
+        "POST /api/v1/auth/language",
         "GET /api/v1/auth/activation",
         "POST /api/v1/auth/activation",
         "DELETE /api/v1/auth/activation",

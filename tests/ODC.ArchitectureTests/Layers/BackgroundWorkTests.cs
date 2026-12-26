@@ -20,7 +20,6 @@ public sealed class BackgroundWorkTests
         ["DeferredOrganizationsService"] = WorkPlace.Every,
         ["JwtKeyMonitor"] = WorkPlace.Web,
         ["LiveSignInCheckService"] = WorkPlace.Web,
-        ["MemberRepairService"] = WorkPlace.Every,
         ["SigningLibraryCheckService"] = WorkPlace.Web,
         ["TrustListRefreshService"] = WorkPlace.Web,
         ["UnscannedUploadsNotice"] = WorkPlace.Web,

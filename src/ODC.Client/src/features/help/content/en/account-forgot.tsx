@@ -22,7 +22,7 @@ export function Content() {
                 <li>Enter a code from the authenticator app: it stays connected.</li>
             </Steps>
             <p>
-                A reset ends all your sign-ins and removes your passkeys. <Ref to="profile-security">Add them again</Ref> after you sign in.
+                A reset ends all your sessions and removes your passkeys. <Ref to="profile-security">Add them again</Ref> after you sign in.
             </p>
             <p>
                 If you sign in with the password of your organization's directory, recover it where you always do: ODC neither keeps nor
@@ -42,7 +42,7 @@ export function Content() {
                 </li>
                 <li>Remove the passkey of the lost phone if there was one.</li>
             </Steps>
-            <p>Once you connect the new authenticator, sign-ins on other devices end.</p>
+            <p>Once you connect the new authenticator, sessions on other devices end.</p>
             <h2>If you have neither the phone nor recovery codes</h2>
             <p>
                 Ask an administrator to reset the authenticator. At the next sign-in you enter your password, then a code from an email, and

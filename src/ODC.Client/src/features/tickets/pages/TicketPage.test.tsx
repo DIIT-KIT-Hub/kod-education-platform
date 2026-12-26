@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makeUser, makeUserRef, type Schemas } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { TicketPage } from "./TicketPage";
 
@@ -165,6 +165,23 @@ describe("TicketPage", () => {
         await waitFor(() => expect(box).toHaveValue(""));
     });
 
+    it("asks before a reply that was not sent is lost, and not once it was sent", async () => {
+        mockApi("post", "/api/v1/tickets/{id}/messages", { id: "m-4" });
+        const page = renderTicket();
+        const box = await screen.findByRole("textbox", { name: "Повідомлення" });
+        await page.user.type(box, "Перевіряємо");
+
+        await page.user.click(screen.getByRole("link", { name: "Адміністрування" }));
+        const heading = await screen.findByRole("heading", { name: "Вийти без збереження?" });
+        await page.user.click(within(heading.closest("dialog") as HTMLElement).getByRole("button", { name: "Скасувати" }));
+        expect(box).toHaveValue("Перевіряємо");
+
+        await page.user.click(screen.getByRole("button", { name: "Надіслати" }));
+        await waitFor(() => expect(box).toHaveValue(""));
+        await page.user.click(screen.getByRole("link", { name: "Адміністрування" }));
+        expect(await navigatedTo()).toBe("/admin");
+    });
+
     it("sends a reply with Ctrl+Enter", async () => {
         const calls = mockApi("post", "/api/v1/tickets/{id}/messages", { id: "m-4" });
         const page = renderTicket();
@@ -282,7 +299,7 @@ describe("TicketPage", () => {
         expect(await screen.findByText("Звернення не знайдено")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "До звернень" })).toHaveAttribute("href", "/requests");
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-        expect(screen.getByRole("heading", { level: 1, name: "Звернення" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { level: 1, name: "Звернення до підтримки" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Підтримка" })).toHaveAttribute("href", "/requests");
     });
 

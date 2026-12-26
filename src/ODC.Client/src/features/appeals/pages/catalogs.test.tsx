@@ -8,18 +8,18 @@ import { NonWorkingDaysPage } from "./NonWorkingDaysPage";
 describe("AppealTopicsPage", () => {
     it("adds a topic and says at the field that the name is taken", async () => {
         mockApi("get", "/api/v1/appeal-topics", []);
-        mockApi("post", "/api/v1/appeal-topics", () => problem(409, "appeal_topic_taken", "Така тематика вже є."));
+        mockApi("post", "/api/v1/appeal-topics", () => problem(409, "appeal_topic_taken", "Така тема вже є."));
         const { user } = renderPage(<AppealTopicsPage />, { path: "/admin/appeal-topics" });
-        await user.click(await screen.findByRole("button", { name: "Нова тематика" }));
+        await user.click(await screen.findByRole("button", { name: "Нова тема" }));
         const dialog = within(await screen.findByRole("dialog"));
         await user.type(dialog.getByLabelText(/Назва/), "Благоустрій");
-        await user.click(dialog.getByRole("button", { name: "Зберегти тематику" }));
+        await user.click(dialog.getByRole("button", { name: "Зберегти тему" }));
 
-        expect(await dialog.findByText("Така тематика вже є.")).toBeInTheDocument();
+        expect(await dialog.findByText("Така тема вже є.")).toBeInTheDocument();
         expect(dialog.getByLabelText(/Назва/)).toHaveFocus();
 
         const created = mockApi("post", "/api/v1/appeal-topics", () => json({ id: "topic-9" }, 201));
-        await user.click(dialog.getByRole("button", { name: "Зберегти тематику" }));
+        await user.click(dialog.getByRole("button", { name: "Зберегти тему" }));
         await waitFor(() => expect(created[0]?.body).toEqual({ name: "Благоустрій", sortOrder: 0 }));
     });
 
@@ -27,11 +27,11 @@ describe("AppealTopicsPage", () => {
         mockApi("get", "/api/v1/appeal-topics", [{ id: "topic-1", name: "Благоустрій", sortOrder: 10, isActive: true }]);
         const removed = mockApi("delete", "/api/v1/appeal-topics/{id}");
         const { user } = renderPage(<AppealTopicsPage />, { path: "/admin/appeal-topics" });
-        await user.click(await screen.findByRole("button", { name: "Видалити тематику «Благоустрій»" }));
-        const dialog = within(await screen.findByRole("dialog", { name: "Видалити тематику?" }));
+        await user.click(await screen.findByRole("button", { name: "Видалити тему «Благоустрій»" }));
+        const dialog = within(await screen.findByRole("dialog", { name: "Видалити тему?" }));
         expect(removed).toHaveLength(0);
 
-        await user.click(dialog.getByRole("button", { name: "Видалити тематику" }));
+        await user.click(dialog.getByRole("button", { name: "Видалити тему" }));
 
         await waitFor(() => expect(removed[0]?.path).toBe("/api/v1/appeal-topics/topic-1"));
     });

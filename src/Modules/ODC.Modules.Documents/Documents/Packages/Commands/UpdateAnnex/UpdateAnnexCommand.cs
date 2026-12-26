@@ -12,6 +12,7 @@ namespace ODC.Modules.Documents.Documents.Packages.Commands.UpdateAnnex;
 /// </summary>
 /// <param name="DocumentId">The main document.</param>
 /// <param name="AnnexId">The annex.</param>
+/// <param name="Revision">The revision of the annex the change was made from.</param>
 /// <param name="Title">The title.</param>
 /// <param name="Description">The description.</param>
 /// <param name="DocumentTypeId">The type.</param>
@@ -21,6 +22,7 @@ namespace ODC.Modules.Documents.Documents.Packages.Commands.UpdateAnnex;
 public sealed record UpdateAnnexCommand(
     Guid DocumentId,
     Guid AnnexId,
+    int Revision,
     string Title,
     string? Description,
     Guid DocumentTypeId,

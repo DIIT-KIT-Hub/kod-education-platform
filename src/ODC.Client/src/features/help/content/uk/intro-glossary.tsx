@@ -43,7 +43,7 @@ export function Content() {
                     </td>
                 </tr>
                 <tr>
-                    <th scope="row">Звернення</th>
+                    <th scope="row">Звернення до підтримки</th>
                     <td>
                         Запитання, помилка або пропозиція, які Ви <Ref to="requests-new">надсилаєте підтримці</Ref>.
                     </td>

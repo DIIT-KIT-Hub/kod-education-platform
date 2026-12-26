@@ -12,6 +12,13 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 public sealed class UpdateDocumentFormDto
 {
     /// <summary>
+    /// Gets or sets the revision of the document the change was made from.
+    /// </summary>
+    [Display(Name = "Версія документа")]
+    [Required]
+    public int? Revision { get; set; }
+
+    /// <summary>
     /// Gets or sets the title.
     /// </summary>
     [Display(Name = "Назва")]

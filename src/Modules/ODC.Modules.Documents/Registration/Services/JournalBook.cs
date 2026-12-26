@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Persistence;
@@ -90,8 +91,16 @@ internal sealed class JournalBook(OrganizationDbContext db, DocumentVisibility v
             .Join(acts, static d => d.ActId, static a => a.Id, static (d, a) => new { d.Id, a.Year, a.Number })
             .ToDictionaryAsync(static d => d.Id, static d => DestructionAct.NameOf(d.Year, d.Number), cancellationToken);
         var entries = lines.Select(r => documents.TryGetValue(r.DocumentId, out var document)
-            ? new JournalEntryDto(r.Index, r.RegisteredOn, IsWithheld: false, r.DocumentId, document.Title, r.Summary, r.CorrespondentName, r.CorrespondentNumber, r.CorrespondentDate, r.Way, document.Status, r.RegisteredById is { } id ? names.GetValueOrDefault(id) : null, DestructionAct: null)
-            : new JournalEntryDto(r.Index, r.RegisteredOn, IsWithheld: true, null, null, null, null, null, null, null, null, null, destroyed.GetValueOrDefault(r.DocumentId)));
+            ? new JournalEntryDto(IdOf(r), r.Index, r.RegisteredOn, IsWithheld: false, r.DocumentId, document.Title, r.Summary, r.CorrespondentName, r.CorrespondentNumber, r.CorrespondentDate, r.Way, document.Status, r.RegisteredById is { } id ? names.GetValueOrDefault(id) : null, DestructionAct: null)
+            : new JournalEntryDto(IdOf(r), r.Index, r.RegisteredOn, IsWithheld: true, null, null, null, null, null, null, null, null, null, destroyed.GetValueOrDefault(r.DocumentId)));
         return [.. entries];
     }
+
+    /// <summary>
+    /// Identifies a line within its journal by the year and the number of its counter, which never repeat there. An index may
+    /// read the same as another one when its template changes, and the identifier of a withheld document is not told.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <returns>The identifier.</returns>
+    private static string IdOf(DocumentRegistration line) => string.Create(CultureInfo.InvariantCulture, $"{line.Year}-{line.Number}");
 }

@@ -91,6 +91,12 @@ internal sealed class DocumentRegister(
             documents = documents.Where(static d => d.PackageId == null);
         }
 
+        // Only leaves out what the person sees anyway, so the answer tells nothing of a document they do not see.
+        if (request.Exclude is { Length: > 0 } excluded)
+        {
+            documents = documents.Where(d => !excluded.Contains(d.Id));
+        }
+
         documents = InScope(documents, request, me);
         documents = CreatedWithin(documents, request.CreatedFrom, request.CreatedTo);
         if (request.TypeId is { } type)

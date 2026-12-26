@@ -1,12 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, type ReactNode } from "react";
+import { LanguageSwitch } from "@/shared/session/LanguageSwitch";
 import layout from "@/shared/styles/layout.module.css";
 import { BrandMark } from "@/shared/ui/Brand";
 import { DocumentTitle } from "@/shared/ui/DocumentTitle";
 import styles from "./PublicPage.module.css";
 
 /**
- * The frame of a page anybody may open: the name of the cabinet and one column.
+ * The frame of a page anybody may open: the name of the cabinet, the language and one column.
  * @param props The content.
  * @returns The page.
  */
@@ -16,6 +17,7 @@ export function PublicPage({ children }: { readonly children: ReactNode }) {
         <div className={styles.page}>
             <header className={styles.brand}>
                 <BrandMark compact /> {t`КОД`}
+                <LanguageSwitch />
             </header>
             <main className={styles.main}>{children}</main>
         </div>

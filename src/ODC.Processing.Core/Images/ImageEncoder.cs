@@ -82,13 +82,7 @@ public sealed class ImageEncoder : IDisposable
         _images = images;
         _photos = photos;
 
-        // Loaders libvips marks as untrusted (e.g. through ImageMagick) are never used for uploads.
-        global::NetVips.NetVips.BlockUntrusted = true;
-
-        // Uploads are never processed twice: the operation cache would only hold memory.
-        Cache.Max = 0;
-        Cache.MaxMem = 0;
-        Cache.MaxFiles = 0;
+        Restrict();
     }
 
     /// <summary>
@@ -141,6 +135,38 @@ public sealed class ImageEncoder : IDisposable
     }
 
     /// <summary>
+    /// Holds libvips to what uploads need; asked before the first of them, whoever reads it.
+    /// </summary>
+    internal static void Restrict()
+    {
+        // Loaders libvips marks as untrusted (e.g. through ImageMagick) are never used for uploads.
+        global::NetVips.NetVips.BlockUntrusted = true;
+
+        // Uploads are never processed twice: the operation cache would only hold memory.
+        Cache.Max = 0;
+        Cache.MaxMem = 0;
+        Cache.MaxFiles = 0;
+    }
+
+    /// <summary>
+    /// Judges an upload by its header, before anything of it is decoded.
+    /// </summary>
+    /// <param name="data">The upload.</param>
+    /// <returns>Why it is refused, or <see langword="null"/> when it may be decoded.</returns>
+    internal static ImageVerdict? RefusalOf(byte[] data)
+    {
+        var loader = Image.FindLoadBuffer(data);
+        if (loader is null || !AllowedLoaders.Contains(loader))
+        {
+            return ImageVerdict.NotAnImage;
+        }
+
+        // Too many pixels is not "no image": the person can shrink it, and nobody may keep it as it is (review R3-C05).
+        using var header = Image.NewFromBuffer(data, access: Enums.Access.Sequential);
+        return (long)header.Width * header.Height > (ShrinkableLoaders.Contains(loader) ? MaxShrinkablePixels : MaxDecodedPixels) ? ImageVerdict.TooManyPixels : null;
+    }
+
+    /// <summary>
     /// Reads an upload once, into a buffer of its length.
     /// </summary>
     /// <param name="source">The upload.</param>
@@ -173,19 +199,9 @@ public sealed class ImageEncoder : IDisposable
     /// <returns>What became of the image.</returns>
     private static ImageOutcome Process(byte[] data, ImagePreset preset, ImageArea? crop, CancellationToken deadline)
     {
-        var loader = Image.FindLoadBuffer(data);
-        if (loader is null || !AllowedLoaders.Contains(loader))
+        if (RefusalOf(data) is { } refusal)
         {
-            return new ImageOutcome(ImageVerdict.NotAnImage);
-        }
-
-        using (var header = Image.NewFromBuffer(data, access: Enums.Access.Sequential))
-        {
-            if ((long)header.Width * header.Height > (ShrinkableLoaders.Contains(loader) ? MaxShrinkablePixels : MaxDecodedPixels))
-            {
-                // Not "no image": the person can shrink it, and nobody may keep it as it is (review R3-C05).
-                return new ImageOutcome(ImageVerdict.TooManyPixels);
-            }
+            return new ImageOutcome(refusal);
         }
 
         deadline.ThrowIfCancellationRequested();

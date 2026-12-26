@@ -31,7 +31,18 @@ const states: readonly ContractState[] = ["Draft", "Active", "Expiring", "Expire
 const periods: readonly number[] = [7, 30, 60, 90, 180, 365];
 
 /** The parameters of the view that narrow the register. */
-const narrowing: readonly string[] = ["search", "state", "within", "counterparty", "responsible", "unit", "from", "to", "currency", "disagreements"];
+const narrowing: readonly string[] = [
+    "search",
+    "state",
+    "within",
+    "counterparty",
+    "responsible",
+    "unit",
+    "from",
+    "to",
+    "currency",
+    "disagreements",
+];
 
 /**
  * Reads the filters from the view of the page. Whatever is no filter is left out: the address may be anybody's.
@@ -146,7 +157,7 @@ export function ContractsPage() {
         },
         {
             key: "state",
-            title: t`Стан`,
+            title: t`Статус`,
             nowrap: true,
             render: (item) => (
                 <span className={layout.cluster}>
@@ -187,11 +198,11 @@ export function ContractsPage() {
                 <div className={styles.filter}>
                     <Select
                         compact
-                        aria-label={t`Стан договору`}
+                        aria-label={t`Статус договору`}
                         value={filters.state ?? ""}
                         onChange={(value) => filter("state", value)}
                         options={[
-                            { value: "", label: t`Усі стани` },
+                            { value: "", label: t`Усі статуси` },
                             ...states.map((state) => ({ value: state, label: t(contractStateNames[state]) })),
                         ]}
                     />

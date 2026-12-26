@@ -7,19 +7,20 @@ namespace ODC.Platform.Infrastructure.Tenancy.Registry;
 
 /// <summary>
 /// The schema every organization's database must have to answer requests: the latest migration of
-/// <see cref="Persistence.Contexts.OrganizationDbContext"/>. An organization whose migration failed answers 503 until a start
-/// of this server brings it up to date, and so does one whose preparation at this start failed otherwise (a missing
-/// database, a refused role) although the registry names the latest schema. The failure mark lives in the memory of the
-/// running server: only a start of that server or a resume of the organization (<see cref="Prepared"/>) clears it. The
-/// operator's <c>migrate</c> is a process of its own — it brings the database up to date but cannot clear the mark of a
-/// server that is running, which has to be restarted or told to resume the organization. An organization whose lifecycle
+/// <see cref="Persistence.Contexts.OrganizationDbContext"/>. An organization whose migration failed answers 503, and so
+/// does one whose preparation at this start failed otherwise (a missing database, a refused role) although the registry
+/// names the latest schema. The failure mark lives in the memory of the running process, while the repair may be made by
+/// another one — a resume a different server answered, the operator's <c>migrate</c> or <c>restore</c>, a repair in
+/// PostgreSQL itself —, so every process looks again at what it marked
+/// (<see cref="Lifecycle.DeferredOrganizationsService"/>) and takes the mark off (<see cref="Prepared"/>) once the database
+/// serves. An organization whose lifecycle
 /// lock the start could not take in time (<see cref="Deferred"/>, review R4-Y04) is unavailable too, but its preparation is
 /// only put off: the background work prepares it once the lock is free, which clears both marks.
 /// </summary>
 public sealed class OrganizationSchema
 {
     /// <summary>
-    /// The organizations whose preparation failed at this start.
+    /// The organizations this process could not prepare (those put off included).
     /// </summary>
     private readonly ConcurrentDictionary<Guid, bool> _failed = new();
 
@@ -46,8 +47,15 @@ public sealed class OrganizationSchema
     public IReadOnlyCollection<Guid> GetDeferredOrganizations() => [.. _deferred.Keys];
 
     /// <summary>
-    /// Records that an organization's database could not be prepared: it answers 503 until it is prepared again (a start
-    /// or a resumption; the background work does not try a failure again).
+    /// Lists the organizations whose preparation failed here and is not merely put off, for the background work to look at
+    /// again.
+    /// </summary>
+    /// <returns>Their identifiers, as they are now.</returns>
+    public IReadOnlyCollection<Guid> GetFailedOrganizations() => [.. _failed.Keys.Where(id => !_deferred.ContainsKey(id))];
+
+    /// <summary>
+    /// Records that an organization's database could not be prepared: it answers 503 until it is prepared again (a start,
+    /// a resumption, or the background work, which tries again with growing pauses).
     /// </summary>
     /// <param name="id">The organization.</param>
     public void Failed(Guid id)

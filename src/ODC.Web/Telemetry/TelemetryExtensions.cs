@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using ODC.Platform.Infrastructure.Telemetry;
+using ODC.Web.Logging;
 using ODC.Web.Realtime;
 using OpenTelemetry;
 using OpenTelemetry.Context.Propagation;
@@ -35,9 +36,12 @@ internal static class TelemetryExtensions
             ClosePropagation(builder.Services, options.TrustIncomingTraceContext);
 
             var telemetry = builder.Services.AddOpenTelemetry()
-                .ConfigureResource(resource => resource
-                    .AddService(ServiceNameOf(builder.Configuration, options), serviceVersion: OdcTelemetry.Version, serviceInstanceId: Environment.MachineName)
-                    .AddAttributes([new KeyValuePair<string, object>("deployment.environment.name", builder.Environment.EnvironmentName)]))
+                .ConfigureResource(resource => resource.AddAttributes(TelemetryResource.Of(
+                    builder.Configuration,
+                    options.ServiceName,
+                    ServiceNames.Of(builder.Configuration),
+                    builder.Environment.EnvironmentName,
+                    OdcTelemetry.Version)))
                 .WithTracing(tracing => tracing
                     .SetSampler(new ScopedSampler(Math.Clamp(options.TraceSamplingRatio, 0d, 1d)))
                     .AddSource(OdcTelemetry.Name)
@@ -48,7 +52,7 @@ internal static class TelemetryExtensions
                     .AddProcessor(new OutgoingAddressRedactor())
                     .AddProcessor(new IncomingAddressRedactor()));
 
-            if (OtlpSettings.Read(builder.Configuration) is not null)
+            if (OtlpSettings.Read(builder.Configuration, builder.Environment.IsDevelopment()) is not null)
             {
                 telemetry
                     .WithMetrics(static metrics => metrics
@@ -63,15 +67,6 @@ internal static class TelemetryExtensions
             return builder;
         }
     }
-
-    /// <summary>
-    /// The service name of the resource: <c>OTEL_SERVICE_NAME</c>, else the setting.
-    /// </summary>
-    /// <param name="configuration">The configuration.</param>
-    /// <param name="options">The settings.</param>
-    /// <returns>The name.</returns>
-    internal static string ServiceNameOf(IConfiguration configuration, TelemetryOptions options)
-        => configuration["OTEL_SERVICE_NAME"] is { Length: > 0 } name ? name : options.ServiceName;
 
     /// <summary>
     /// Whether a request is traced: the API (at an organization's address too), not the real-time connection that stays

@@ -1,6 +1,6 @@
-// Writes the files of this folder: what the encoder and the converter are tried with, in the cabinet and in the
-// processing service alike (services/processing/CLAUDE.md). Every byte is made here, so nothing comes from a camera or a
-// person. Run it from anywhere: node tests/fixtures/processing/generate.mjs
+// Writes the files of this folder: what the encoder, the converter and the recognition are tried with, in the cabinet
+// and in the processing service alike (services/processing/CLAUDE.md). Every byte is made here, so nothing comes from a
+// camera or a person. Run it from anywhere: node tests/fixtures/processing/generate.mjs
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -208,6 +208,32 @@ const document = zip([
     ["word/document.xml", `${xml}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Наказ № 1: ґанок, їжак, єдність.</w:t></w:r></w:p></w:body></w:document>`],
 ]);
 
+// ---- PDF --------------------------------------------------------------------------------------------------------------
+
+/** A PDF whose pages show large words in Helvetica, which the program that draws them has to bring along. */
+const pdf = (...pages) => {
+    const objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, at) => `${4 + at * 2} 0 R`).join(" ")}] >>`,
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        ...pages.flatMap((lines, at) => {
+            const content = `BT /F1 28 Tf 72 720 Td 40 TL ${lines.map((line) => `(${line}) Tj T*`).join(" ")} ET`;
+            return [
+                `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + at * 2} 0 R >>`,
+                `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+            ];
+        }),
+    ];
+    let text = "%PDF-1.4\n";
+    const offsets = objects.map((body, at) => {
+        const offset = text.length;
+        text += `${at + 1} 0 obj\n${body}\nendobj\n`;
+        return offset;
+    });
+    const rows = offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
+    return Buffer.from(`${text}xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${rows}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${text.length}\n%%EOF\n`, "latin1");
+};
+
 // ---- The files --------------------------------------------------------------------------------------------------------
 
 save("plain.png", png(120, 80));
@@ -228,3 +254,5 @@ save("polyglot.jpg", Buffer.concat([
 ]));
 save("page.png", Buffer.from("<html><script>alert(1)</script></html>"));
 save("order.docx", document);
+save("stamp.pdf", pdf(["Stamp"]));
+save("two-pages.pdf", pdf(["Order about the holiday", "of the whole department"], ["The second page", "has other words"]));

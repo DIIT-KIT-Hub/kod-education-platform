@@ -99,6 +99,7 @@ internal static class WebApplicationExtensions
             app.UseAuthorization();
             app.UseMiddleware<AccountSetupMiddleware>();
             app.UseMiddleware<LiveConnectionLimitMiddleware>();
+            app.UseMiddleware<LiveBackplaneMiddleware>();
 
             app.MapStaticAssets().AllowAnonymous().WithMetadata(new WithoutSignInAttribute());
             app.MapModules(ModuleCatalog.All);

@@ -31,7 +31,7 @@ export function DuplicateNotice({ applicantName, subject }: DuplicateNoticeProps
 
     return (
         <Alert title={t`Схоже на повторне звернення`}>
-            <p>{t`Цей заявник уже звертався з такою темою протягом року. Перевірте та, якщо це так, позначте звернення повторним.`}</p>
+            <p>{t`Цей заявник уже звертався з таким самим питанням протягом року. Перевірте та, якщо це так, позначте звернення повторним.`}</p>
             <ul>
                 {found.data.map((item) => {
                     const day = formatDay(item.registeredOn);
@@ -41,7 +41,7 @@ export function DuplicateNotice({ applicantName, subject }: DuplicateNoticeProps
                             <Link className={layout.link} to={`/appeals/${item.id}`} target="_blank" rel="noreferrer">
                                 {item.index}
                             </Link>{" "}
-                            {t`від ${day}, стан: ${state}`}
+                            {t`від ${day}, статус: ${state}`}
                         </li>
                     );
                 })}

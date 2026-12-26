@@ -7,6 +7,7 @@ using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.SharedKernel.Domain;
 using ODC.Web.Hosting;
+using StackExchange.Redis;
 
 namespace ODC.Web.UnitTests.Hosting;
 
@@ -62,6 +63,33 @@ public sealed class ApiExceptionHandlerTests
         {
             Assert.Contains("Назва обов'язкова.", JsonElement.Parse(body).GetProperty("detail").GetString(), StringComparison.Ordinal);
         }
+    }
+
+    [Theory]
+    [InlineData("/api/v1/live", true, 503, "realtime_unavailable", 1)]
+    [InlineData("/api/v1/live/negotiate", false, 503, "realtime_unavailable", 1)]
+    [InlineData("/api/v1/documents", true, 500, "internal_error", 2)]
+    public async Task A_backplane_that_does_not_answer_refuses_the_live_connection_alone(string path, bool timeout, int status, string code, int lines)
+    {
+        Exception redis = timeout
+            ? new RedisTimeoutException("secret", CommandStatus.Unknown)
+            : new RedisConnectionException(ConnectionFailureType.UnableToConnect, "secret");
+        var logger = new RecordingLogger<ApiExceptionHandler>();
+        var throttle = new LogThrottle(new FakeTimeProvider());
+        for (var i = 0; i < 2; i++)
+        {
+            var context = Request(path);
+            Assert.True(await new ApiExceptionHandler(context.RequestServices.GetRequiredService<IProblemDetailsService>(), throttle, logger)
+                .TryHandleAsync(context, new InvalidOperationException("the hub", redis), TestContext.Current.CancellationToken));
+
+            Assert.Equal(status, context.Response.StatusCode);
+            context.Response.Body.Position = 0;
+            using var body = await JsonDocument.ParseAsync(context.Response.Body, default, TestContext.Current.CancellationToken);
+            Assert.Equal(code, body.RootElement.GetProperty("code").GetString());
+        }
+
+        // One warning a minute for the live connections, an error for every other failure.
+        Assert.Equal(lines, logger.Messages.Count);
     }
 
     [Fact]

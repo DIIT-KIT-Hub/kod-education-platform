@@ -76,6 +76,26 @@ public sealed class DatabaseHealthCheckTests(PostgresDatabase database) : IClass
     }
 
     [Fact]
+    public async Task Events_that_could_not_be_written_make_the_cabinet_degraded_for_a_day()
+    {
+        database.Reset();
+        await RequireCurrentServerAsync();
+        await using var services = Services();
+        using var registry = new OrganizationRegistry(services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System);
+        var outbox = new OutboxStatus();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        using var keys = Keys(clock);
+        var check = Check(services, registry, outbox, keys, clock);
+
+        outbox.RecordLost(clock.GetUtcNow(), 2);
+        var degraded = await check.CheckHealthAsync(new HealthCheckContext(), Token);
+        Assert.Equal((HealthStatus.Degraded, "2 integration events were lost within the last day."), (degraded.Status, degraded.Description));
+
+        clock.Advance(OutboxStatus.AlertWindow);
+        Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(new HealthCheckContext(), Token)).Status);
+    }
+
+    [Fact]
     public async Task A_dead_e_mail_makes_the_cabinet_degraded_only_for_a_day_after_it_died()
     {
         // Review R4-Y05: one mistyped address kept the readiness check degraded for the 30 days a dead e-mail is kept, so

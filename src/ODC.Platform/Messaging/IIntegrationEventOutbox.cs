@@ -9,7 +9,8 @@ namespace ODC.Platform.Messaging;
 public interface IIntegrationEventOutbox
 {
     /// <summary>
-    /// Writes integration events raised after the request's last save.
+    /// Writes integration events raised after the request's last save. Inside a reaction to another event a failure is
+    /// thrown, so that the reaction is run again.
     /// </summary>
     /// <param name="events">The events.</param>
     /// <param name="cancellationToken">The cancellation token.</param>

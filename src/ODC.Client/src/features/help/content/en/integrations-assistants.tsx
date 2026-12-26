@@ -36,7 +36,8 @@ export function Content() {
             </ul>
             <h2>What it cannot do</h2>
             <p>
-                The assistant creates, changes, approves and signs nothing. It gets no files, comments, reasons of refusals, chats or news.
+                The assistant creates, changes, approves and signs nothing. It gets no files, comments, reasons for declining, chats or
+                news.
             </p>
             <p>
                 Another person may have written the title of a document, and it may hold an instruction for the assistant. Check in the

@@ -363,7 +363,7 @@ function ActCases({ act }: ActProps) {
         { key: "documents", title: t`Документів`, end: true, render: (item) => item.documentCount },
         {
             key: "state",
-            title: t`Стан`,
+            title: t`Статус`,
             render: (item) => {
                 const day = formatDay(item.destroyedAt);
                 if (item.destroyedAt) {

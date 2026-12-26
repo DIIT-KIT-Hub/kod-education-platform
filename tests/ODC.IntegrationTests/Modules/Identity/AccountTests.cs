@@ -65,9 +65,21 @@ public sealed class AccountTests(OdcApplication app)
     {
         using var visitor = app.CreateApiClient();
         Assert.Equal("uk", (await visitor.RefreshContextAsync()).Language);
-        using var unsupported = await visitor.PutAsync("/api/v1/auth/language", new LanguageRequestDto("xx"));
+        using var unsupported = await visitor.PostAsync("/api/v1/auth/language", new LanguageRequestDto("xx"));
         Assert.Equal(HttpStatusCode.BadRequest, unsupported.StatusCode);
-        await ApiClient.ExpectAsync(await visitor.PutAsync("/api/v1/auth/language", new LanguageRequestDto("en")), HttpStatusCode.NoContent);
+        Assert.False(unsupported.Headers.Contains("Set-Cookie"));
+        using (var remembered = await visitor.PostAsync("/api/v1/auth/language", new LanguageRequestDto("en")))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, remembered.StatusCode);
+            var cookie = Assert.Single(remembered.Headers.GetValues("Set-Cookie"));
+            Assert.StartsWith("__Host-Http-odc.lang=en;", cookie, StringComparison.Ordinal);
+            Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Equal("en", (await visitor.RefreshContextAsync()).Language);
+
+        // The profile is a signed-in person's alone.
+        await ApiClient.ExpectAsync(await visitor.PutAsync("/api/v1/auth/language", new LanguageRequestDto("uk")), HttpStatusCode.Unauthorized);
         Assert.Equal("en", (await visitor.RefreshContextAsync()).Language);
 
         const string email = "language.choice@odc.local";
@@ -75,6 +87,10 @@ public sealed class AccountTests(OdcApplication app)
         using (var user = await app.Accounts.ActivateAsync(email, "Language-Lantern-Harbour-26"))
         {
             await ApiClient.ExpectAsync(await user.PutAsync("/api/v1/auth/language", new LanguageRequestDto("EN")), HttpStatusCode.NoContent);
+            Assert.Equal("en", (await user.RefreshContextAsync()).Language);
+
+            // What a public page remembers in the browser changes nothing of an account.
+            await ApiClient.ExpectAsync(await user.PostAsync("/api/v1/auth/language", new LanguageRequestDto("uk")), HttpStatusCode.NoContent);
             Assert.Equal("en", (await user.RefreshContextAsync()).Language);
         }
 

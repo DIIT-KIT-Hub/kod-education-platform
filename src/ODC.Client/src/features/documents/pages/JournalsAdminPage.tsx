@@ -51,7 +51,7 @@ export function JournalsAdminPage() {
         { key: "count", title: t`Записів`, end: true, render: (journal) => journal.entryCount },
         {
             key: "state",
-            title: t`Стан`,
+            title: t`Статус`,
             render: (journal) => (journal.isActive ? <Badge>{t`Активний`}</Badge> : <Badge tone="dashed">{t`Неактивний`}</Badge>),
         },
     ];

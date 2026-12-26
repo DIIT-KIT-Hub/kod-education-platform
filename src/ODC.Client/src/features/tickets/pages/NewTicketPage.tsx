@@ -2,13 +2,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bug, CircleHelp, KeyRound, Lightbulb, MoreHorizontal, Send, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { z } from "zod";
 import { describeError } from "@/shared/api/problem";
 import type { TicketCategory, TicketPriority } from "@/shared/api/schema";
 import { ticketCategoryNames, ticketPriorityNames } from "@/shared/i18n/display";
+import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
@@ -61,10 +62,14 @@ export function NewTicketPage() {
             .max(10_000, t`Опис задовгий.`),
     });
 
-    const { register, control, handleSubmit, formState } = useForm({
+    const { register, control, handleSubmit, formState, getValues } = useForm({
         resolver: zodResolver(schema),
         defaultValues: { category: "Bug" as TicketCategory, priority: "Normal" as TicketPriority, subject: "", description: "" },
     });
+
+    // What was written or attached is lost on leaving, unless it was sent; a chosen category alone is not worth a question.
+    const sent = useRef(false);
+    useUnsavedChanges(() => !sent.current && (files.length > 0 || getValues(["subject", "description"]).join("").trim().length > 0));
 
     /**
      * Sends the request and opens it.
@@ -73,6 +78,7 @@ export function NewTicketPage() {
     async function submit(values: z.infer<typeof schema>): Promise<void> {
         try {
             const { id } = await ticketApi.submit({ ...values, files });
+            sent.current = true;
             await queryClient.invalidateQueries({ queryKey: ticketKeys.all });
             toast(t`Звернення надіслано`);
             await navigate(`/requests/${id}`, { replace: true });
@@ -85,7 +91,7 @@ export function NewTicketPage() {
         <>
             <PageHeader title={t`Нове звернення`} breadcrumbs={[{ text: t`Підтримка`, to: "/requests" }, { text: t`Нове звернення` }]} />
 
-            <form className={styles.form} noValidate onSubmit={handleSubmit(submit)}>
+            <form className={styles.form} noValidate onSubmit={(event) => void handleSubmit(submit)(event)}>
                 <Card title={t`Про що звернення?`}>
                     <Controller
                         control={control}

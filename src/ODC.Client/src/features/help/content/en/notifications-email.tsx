@@ -77,8 +77,8 @@ export function Content() {
                 <li>If the tab says that the cabinet sends no e-mails, contact your administrator.</li>
             </ul>
             <p>
-                E-mails about the security of your account always come. So do e-mails about new requests to everyone who handles them: these
-                settings do not change them.
+                E-mails about the security of your account always come. So do e-mails about new support requests to everyone who handles
+                them: these settings do not change them.
             </p>
             <Related topics={["notifications-devices", "notifications-kinds", "notifications-panel"]} />
         </>

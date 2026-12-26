@@ -10,6 +10,7 @@ using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Documents.Packages.Queries.ListAnnexes;
@@ -60,7 +61,8 @@ internal sealed class ListAnnexesHandler(OrganizationDbContext db, ICurrentUser 
         foreach (var annex in annexes)
         {
             var sent = await visibility.FindShownVersionAsync(annex, cancellationToken);
-            rows.Add(Describe(annex, sent, await steps.FindAsync(annex, me, cancellationToken)));
+            var mayChange = annex.AuthorId == me && annex.IsEditable && currentUser.Has(Permissions.Documents.Create);
+            rows.Add(Describe(annex, sent, await steps.FindAsync(annex, me, cancellationToken), mayChange));
         }
 
         return Result<IReadOnlyList<AnnexDto>>.Success(rows);
@@ -72,8 +74,9 @@ internal sealed class ListAnnexesHandler(OrganizationDbContext db, ICurrentUser 
     /// <param name="annex">The annex.</param>
     /// <param name="sent">The version it is shown from, or <see langword="null"/> for the document as it is.</param>
     /// <param name="step">What it waits for from the current user, their own step or another's, if anything.</param>
+    /// <param name="mayChange">Whether the current user may change it now.</param>
     /// <returns>The description.</returns>
-    private static AnnexDto Describe(Document annex, SentVersion? sent, SigningStep? step)
+    private static AnnexDto Describe(Document annex, SentVersion? sent, SigningStep? step, bool mayChange)
     {
         var file = sent?.File ?? annex.File;
         var type = sent?.DocumentType ?? annex.DocumentType!;
@@ -98,6 +101,7 @@ internal sealed class ListAnnexesHandler(OrganizationDbContext db, ICurrentUser 
             step is { IsSeal: false },
             combined,
             annex.CanBeDeleted,
+            mayChange ? annex.Revision : null,
             step is { IsSeal: true });
     }
 }

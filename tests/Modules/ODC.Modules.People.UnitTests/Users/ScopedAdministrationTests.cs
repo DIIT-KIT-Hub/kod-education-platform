@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Modules.People.Contracts.Queries;
 using ODC.Modules.People.Structure.Units.Commands.CreateUnit;
 using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
 using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Modules.People.Structure.Units.Queries.GetUnit;
+using ODC.Modules.People.Structure.Units.Queries.ListUnitOptions;
 using ODC.Modules.People.Structure.Units.Queries.ListUnits;
 using ODC.Modules.People.Users.Commands.CreateUser;
 using ODC.Modules.People.Users.Commands.ImportUsers;

@@ -86,7 +86,7 @@ export function Content() {
                     <td>The number the cabinet gives a document. You can find the document by it in the registry.</td>
                 </tr>
                 <tr>
-                    <th scope="row">Request</th>
+                    <th scope="row">Request to support</th>
                     <td>
                         A question, problem or suggestion you <Ref to="requests-new">send to support</Ref>.
                     </td>

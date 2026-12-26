@@ -1,10 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import layout from "@/shared/styles/layout.module.css";
 import { Field } from "@/shared/ui/Field";
 import { Segmented } from "@/shared/ui/Segmented";
 import { Select } from "@/shared/ui/Select";
-import type { DocumentSource } from "@/features/documents/lib/documentSource";
+import type { DeferredTextHandle } from "@/features/documents/hooks/useDeferredText";
+import { withUntold, type DocumentSource } from "@/features/documents/lib/documentSource";
 import { DocumentTextEditor } from "./DocumentTextEditor";
 
 /**
@@ -17,6 +18,8 @@ export interface DocumentSourceFieldProps {
     readonly templates: readonly { readonly value: string; readonly label: string }[];
     /** Whether the person tried to save already: what is missing is marked then. */
     readonly checked: boolean;
+    /** Gives the form what was typed in the editor and is not in the source yet. */
+    readonly textRef: RefObject<DeferredTextHandle | null>;
     /** Called with the source after a change. */
     readonly onChange: (source: DocumentSource) => void;
     /** The field of an uploaded file. */
@@ -29,7 +32,7 @@ export interface DocumentSourceFieldProps {
  * @param props The props.
  * @returns The fields.
  */
-export function DocumentSourceField({ source, templates, checked, onChange, children }: DocumentSourceFieldProps) {
+export function DocumentSourceField({ source, templates, checked, textRef, onChange, children }: DocumentSourceFieldProps) {
     const { t } = useLingui();
     const { kind } = source;
     const hasTemplates = templates.length > 0;
@@ -40,7 +43,7 @@ export function DocumentSourceField({ source, templates, checked, onChange, chil
             <Segmented
                 label={t`Звідки взяти файл`}
                 value={kind}
-                onChange={(next) => onChange({ ...source, kind: next })}
+                onChange={(next) => onChange({ ...withUntold(source, textRef.current), kind: next })}
                 options={[
                     { value: "file", label: t`Завантажити файл` },
                     ...(hasTemplates || kind === "template" ? [{ value: "template" as const, label: t`Створити з шаблону` }] : []),
@@ -76,6 +79,7 @@ export function DocumentSourceField({ source, templates, checked, onChange, chil
             {kind === "text" && (
                 <>
                     <DocumentTextEditor
+                        textRef={textRef}
                         initialHtml={source.bodyHtml}
                         label={t`Текст документа`}
                         placeholder={t`Почніть писати текст документа`}

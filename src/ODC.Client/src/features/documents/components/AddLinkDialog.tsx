@@ -56,10 +56,10 @@ export function AddLinkDialog({ documentId, open, onClose }: AddLinkDialogProps)
     const [saving, setSaving] = useState(false);
     const searching = open && chosen === null && term.length >= minTermLength;
     const found = useQuery({
-        ...documentListQuery({ scope: "Accessible", search: term, page, pageSize, descending: false }),
+        ...documentListQuery({ scope: "Accessible", search: term, exclude: [documentId], page, pageSize, descending: false }),
         enabled: searching,
     });
-    const candidates = (found.data?.items ?? []).filter((item) => item.id !== documentId);
+    const candidates = found.data?.items ?? [];
 
     /**
      * Closes the window and forgets what was chosen in it.

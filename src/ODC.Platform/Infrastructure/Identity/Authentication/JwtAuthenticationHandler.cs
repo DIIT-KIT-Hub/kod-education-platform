@@ -159,7 +159,7 @@ public sealed partial class JwtAuthenticationHandler(
         {
             RetryAfter.Write(Response, SkippedPause);
             await TypedResults.Problem(
-                detail: Texts.T("Браузер не зміг продовжити Ваш вхід. Спробуйте ще раз за кілька секунд."),
+                detail: Texts.T("Браузер не зміг продовжити Ваш сеанс. Спробуйте ще раз за кілька секунд."),
                 statusCode: StatusCodes.Status503ServiceUnavailable,
                 extensions: new Dictionary<string, object?> { ["code"] = "session_renewal_skipped" }).ExecuteAsync(Context);
             return true;

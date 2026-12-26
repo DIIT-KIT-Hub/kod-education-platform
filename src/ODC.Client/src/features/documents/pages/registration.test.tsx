@@ -18,6 +18,7 @@ import { JournalEditorPage } from "./JournalEditorPage";
  */
 function makeEntry(changes: Partial<Schemas["JournalEntryDto"]> = {}): Schemas["JournalEntryDto"] {
     return {
+        id: "2026-2",
         index: "ВХ-2026/000002",
         registeredOn: "2026-11-05",
         isWithheld: false,
@@ -37,6 +38,7 @@ function makeEntry(changes: Partial<Schemas["JournalEntryDto"]> = {}): Schemas["
 
 /** A line of a document the reader does not see. */
 const withheld = makeEntry({
+    id: "2026-1",
     index: "ВХ-2026/000001",
     isWithheld: true,
     documentId: null,

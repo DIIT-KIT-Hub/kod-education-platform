@@ -113,7 +113,7 @@
   "Сертифікат ключа видано іншій особі: РНОКПП у сертифікаті не збігається з указаним у картці працівника.": "The key certificate was issued to another person: the taxpayer ID in the certificate does not match the one on the employee's card.",
   "Увійдіть, щоб продовжити.": "Sign in to continue.",
   "Сервер зараз не може підтвердити вхід. Спробуйте ще раз за кілька секунд.": "The server cannot confirm the sign-in right now. Try again in a few seconds.",
-  "Браузер не зміг продовжити Ваш вхід. Спробуйте ще раз за кілька секунд.": "Your browser could not renew your sign-in. Try again in a few seconds.",
+  "Браузер не зміг продовжити Ваш сеанс. Спробуйте ще раз за кілька секунд.": "Your browser could not renew your session. Try again in a few seconds.",
   "Доказ ключа пристрою не прийнято.": "The proof of the device's key was not accepted.",
   "Забагато запитів. Спробуйте трохи пізніше.": "Too many requests. Try again a little later.",
   "У сертифікаті ключа немає РНОКПП, тому підпис не можна пов'язати з Вашим обліковим записом. Підпишіть ключем, у сертифікаті якого є Ваш РНОКПП.": "The key certificate carries no taxpayer ID, so the signature cannot be tied to your account. Sign with a key whose certificate carries your taxpayer ID.",
@@ -128,5 +128,5 @@
   "Перед першим підписанням підтвердьте РНОКПП: підпишіть своїм ключем заяву про РНОКПП. Після цього кабінет пов'яже номер із Вашим обліковим записом.": "Confirm your taxpayer ID before you sign for the first time: sign the taxpayer ID statement with your key. The cabinet then ties the number to your account.",
   "Заява про РНОКПП недійсна або застаріла. Підтвердьте РНОКПП ще раз.": "The taxpayer ID statement is invalid or has expired. Confirm your taxpayer ID again.",
   "РНОКПП у Вашу картку працівника вносить адміністратор.": "An administrator enters the taxpayer ID on your employee card.",
-  "Це вхід, у якому Ви працюєте зараз. Щоб завершити його, натисніть «Вийти» біля свого імені.": "This is the sign-in you are using now. To end it, click “Sign out” next to your name."
+  "Це сеанс, у якому Ви працюєте зараз. Щоб завершити його, натисніть «Вийти» біля свого імені.": "This is the session you are using now. To end it, click “Sign out” next to your name."
 }

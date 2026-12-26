@@ -111,7 +111,7 @@ function CaseView({ caseFile }: CaseProps) {
             toast(t`Справу позначено переданою до архіву`);
             await refreshCaseFiles(queryClient);
         } catch (failure) {
-            toast(describeError(failure, t`Не вдалося змінити стан справи. Спробуйте ще раз.`), { tone: "error" });
+            toast(describeError(failure, t`Не вдалося змінити статус справи. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setRunning(null);
         }

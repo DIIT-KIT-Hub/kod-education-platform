@@ -38,7 +38,8 @@ internal sealed class GetNotificationSettingsHandler(DeliveryRecipients accounts
             account.EmailConfirmed,
             emails.IsEnabled,
             Describe(NotificationChannel.Push, chosen.PushConnected, chosen.PushModeOf),
-            Describe(NotificationChannel.Telegram, chosen.TelegramConnected, chosen.TelegramModeOf));
+            Describe(NotificationChannel.Telegram, chosen.TelegramConnected, chosen.TelegramModeOf),
+            chosen.Revision);
     }
 
     /// <summary>

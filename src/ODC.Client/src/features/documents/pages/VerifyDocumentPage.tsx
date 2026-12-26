@@ -7,6 +7,7 @@ import { ApiError } from "@/shared/api/problem";
 import type { PublicSignatureDto, VerifiedAnnexDto, VerifiedDocumentDto } from "@/shared/api/schema";
 import { participantRoleNames, signatureCheckNames } from "@/shared/i18n/display";
 import { formatDate, formatDateTime, formatFileSize } from "@/shared/i18n/format";
+import { LanguageSwitch } from "@/shared/session/LanguageSwitch";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
@@ -47,6 +48,7 @@ export function VerifyDocumentPage() {
         <div className={styles.page}>
             <header className={styles.brand}>
                 <BrandMark compact /> {t`КОД`}
+                <LanguageSwitch />
             </header>
             <main className={styles.main}>
                 {code ? (

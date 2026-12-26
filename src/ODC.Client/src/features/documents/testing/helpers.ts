@@ -259,6 +259,7 @@ export function makeAnnex(id: string, changes: Partial<Schemas["AnnexDto"]> = {}
         canSeal: false,
         combinedSignatureId: null,
         canBeDeleted: true,
+        revision: null,
         ...changes,
     };
 }

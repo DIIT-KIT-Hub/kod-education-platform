@@ -49,6 +49,9 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="Annuls">The document this one is an act of annulment of, if it is one.</param>
 /// <param name="SkippedStages">The stages left out as the document was last sent, since it did not meet their conditions; a guest is told
 /// none.</param>
+/// <param name="Revision">The revision of the document, which its change names: told only to its author while they may change it.</param>
+/// <param name="AnnulmentParties">Who would be asked to agree to the annulment of the document: told only to whoever may begin one. None
+/// when nobody signed or approved it, so nobody can agree.</param>
 public sealed record DocumentDetailsDto(
     Guid Id,
     string? RegistrationNumber,
@@ -81,4 +84,6 @@ public sealed record DocumentDetailsDto(
     bool IsContract,
     DocumentAnnulmentDto? Annulment,
     AnnulledByActDto? Annuls,
-    IReadOnlyList<SkippedStageDto> SkippedStages);
+    IReadOnlyList<SkippedStageDto> SkippedStages,
+    int? Revision,
+    IReadOnlyList<AnnulmentPartyDto> AnnulmentParties);

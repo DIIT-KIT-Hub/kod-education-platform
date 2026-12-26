@@ -29,6 +29,20 @@ async function startWith(page: ReturnType<typeof renderFresh>, resendAfterSecond
     return calls;
 }
 
+/**
+ * Expects the password step to name the account: in its text for the person and in the form for a password manager.
+ * @param page The rendered page.
+ * @param email The account's address.
+ */
+function expectPasswordOf(page: ReturnType<typeof renderFresh>, email: string): void {
+    expect(screen.getByText(email)).toBeInTheDocument();
+    const username = page.container.querySelector<HTMLInputElement>('form input[autocomplete="username"]');
+    expect(username).toHaveValue(email);
+    expect(username).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Новий пароль")).toHaveAttribute("autocomplete", "new-password");
+    expect(screen.getByLabelText("Повторіть пароль")).toHaveAttribute("autocomplete", "new-password");
+}
+
 describe("ActivationPage", () => {
     it("starts with the e-mail step and asks for a valid address", async () => {
         const page = renderFresh();
@@ -122,7 +136,12 @@ describe("ActivationPage", () => {
     it("takes the long code sent after many wrong codes, with any spacing and case", async () => {
         const page = renderFresh();
         await startWith(page);
-        const verified = mockApi("post", "/api/v1/auth/activation/code", { firstName: "Іван", hasAuthenticator: false, hasPhoto: false });
+        const verified = mockApi("post", "/api/v1/auth/activation/code", {
+            email: "ivan@example.com",
+            firstName: "Іван",
+            hasAuthenticator: false,
+            hasPhoto: false,
+        });
 
         await page.user.click(screen.getByRole("button", { name: "У листі код із 12 символів" }));
         const field = await screen.findByRole("textbox", { name: "Код із листа (12 символів)" });
@@ -159,12 +178,18 @@ describe("ActivationPage", () => {
     it("greets the user after the right code and checks the new password", async () => {
         const page = renderFresh();
         await startWith(page);
-        const verified = mockApi("post", "/api/v1/auth/activation/code", { firstName: "Іван", hasAuthenticator: false, hasPhoto: false });
+        const verified = mockApi("post", "/api/v1/auth/activation/code", {
+            email: "ivan@example.com",
+            firstName: "Іван",
+            hasAuthenticator: false,
+            hasPhoto: false,
+        });
         const saved = mockApi("post", "/api/v1/auth/activation/password", { next: "Setup" });
 
         await page.user.type(screen.getByRole("textbox", { name: "Код із листа" }), "482913");
         expect(await screen.findByRole("heading", { name: "Вітаємо, Іване!" })).toBeInTheDocument();
         expect(verified[0]?.body).toEqual({ code: "482913" });
+        expectPasswordOf(page, "ivan@example.com");
 
         await page.user.type(screen.getByLabelText("Новий пароль"), "Short-1");
         await page.user.type(screen.getByLabelText("Повторіть пароль"), "Short-2");
@@ -185,6 +210,8 @@ describe("ActivationPage", () => {
         const page = renderPage(<ActivationPage />, { path: "/account/activate", user: null });
 
         expect(await screen.findByRole("heading", { name: "Придумайте пароль" })).toBeInTheDocument();
+        // After a reload nothing but the server knows whose password it is.
+        expectPasswordOf(page, "ivan@example.com");
         await page.user.type(screen.getByLabelText("Новий пароль"), "New-Password-2026");
         await page.user.type(screen.getByLabelText("Повторіть пароль"), "New-Password-2026");
         await page.user.click(screen.getByRole("button", { name: "Зберегти пароль" }));

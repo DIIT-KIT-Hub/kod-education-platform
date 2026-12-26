@@ -14,8 +14,9 @@ namespace ODC.Modules.Documents.Documents.Search.Services;
 /// <summary>
 /// Brings the texts of one organization in line with its documents (scoped): the text of a file no version shown to anybody
 /// has goes away, and the files without a text are read, the newest documents first. What is to be done is found by comparing
-/// the digests, so nothing has to be told to it: a restored database or an imported one heals by itself. One server works on
-/// an organization at a time (an advisory lock of its database).
+/// the digests, so nothing has to be told to it: a restored database or an imported one heals by itself. A file that looks
+/// like a scan is marked for the recognition of its words, which is work of its own (<see cref="ScanIndexer"/>). One server
+/// works on an organization at a time (an advisory lock of its database).
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="storage">The private files.</param>
@@ -199,7 +200,8 @@ internal sealed partial class DocumentIndexer(
     }
 
     /// <summary>
-    /// Writes the text of a file in place of what was kept of it.
+    /// Writes the text of a file in place of what was kept of it. Words recognized before stay until the scan is read again:
+    /// the row is of the very same file, whose own text is no better than it was.
     /// </summary>
     /// <param name="file">The file.</param>
     /// <param name="extracted">What was read.</param>
@@ -209,13 +211,21 @@ internal sealed partial class DocumentIndexer(
     {
         var state = extracted.State.ToString();
         var now = time.GetUtcNow();
+        var source = nameof(DocumentTextSource.Extracted);
+        var recognized = nameof(DocumentTextSource.Recognized);
+        DateTimeOffset? recognizeAt = Scans.IsScan(file.FileName, extracted) ? now : null;
         return db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO document_texts (document_id, file_sha256, state, failure_code, text, is_truncated, extracted_at, extractor_version, attempts, next_attempt_at)
-            VALUES ({file.DocumentId}, {file.Sha256}, {state}, {extracted.FailureCode}, {extracted.Text}, {extracted.IsTruncated}, {now}, {DocumentText.CurrentVersion}, 0, NULL)
+            INSERT INTO document_texts AS kept (document_id, file_sha256, state, failure_code, text, is_truncated, extracted_at, extractor_version, attempts, next_attempt_at, source, recognize_at, recognition_attempts)
+            VALUES ({file.DocumentId}, {file.Sha256}, {state}, {extracted.FailureCode}, {extracted.Text}, {extracted.IsTruncated}, {now}, {DocumentText.CurrentVersion}, 0, NULL, {source}, {recognizeAt}, 0)
             ON CONFLICT (document_id, file_sha256) DO UPDATE
-            SET state = EXCLUDED.state, failure_code = EXCLUDED.failure_code, text = EXCLUDED.text, is_truncated = EXCLUDED.is_truncated,
-                extracted_at = EXCLUDED.extracted_at, extractor_version = EXCLUDED.extractor_version, attempts = 0, next_attempt_at = NULL
+            SET state = CASE WHEN kept.source = {recognized} AND EXCLUDED.recognize_at IS NOT NULL THEN kept.state ELSE EXCLUDED.state END,
+                failure_code = CASE WHEN kept.source = {recognized} AND EXCLUDED.recognize_at IS NOT NULL THEN kept.failure_code ELSE EXCLUDED.failure_code END,
+                text = CASE WHEN kept.source = {recognized} AND EXCLUDED.recognize_at IS NOT NULL THEN kept.text ELSE EXCLUDED.text END,
+                is_truncated = CASE WHEN kept.source = {recognized} AND EXCLUDED.recognize_at IS NOT NULL THEN kept.is_truncated ELSE EXCLUDED.is_truncated END,
+                source = CASE WHEN kept.source = {recognized} AND EXCLUDED.recognize_at IS NOT NULL THEN kept.source ELSE EXCLUDED.source END,
+                extracted_at = EXCLUDED.extracted_at, extractor_version = EXCLUDED.extractor_version, attempts = 0, next_attempt_at = NULL,
+                recognize_at = EXCLUDED.recognize_at, recognition_attempts = 0
             """,
             cancellationToken);
     }

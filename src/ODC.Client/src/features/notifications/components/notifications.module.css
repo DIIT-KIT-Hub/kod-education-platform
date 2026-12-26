@@ -49,7 +49,7 @@
 
 @media (min-width: 1024px) {
     .panel {
-        inset: var(--ds-space-4) auto auto calc(var(--_sidebar-current, 17.5rem) + var(--ds-space-3));
+        inset: var(--ds-space-4) auto auto calc(var(--_sidebar-current, 18.75rem) + var(--ds-space-3));
         /* A width of its own: with an automatic one the panel would shrink to the skeletons while it loads. */
         width: 26rem;
         max-height: calc(100dvh - 2rem);

@@ -134,12 +134,18 @@ function AnswerDocuments({ documentId, open, answers, onChange }: AnswerDocument
     const [page, setPage] = useState(1);
     const searching = open && term.length >= minTermLength && answers.length < maxAnswers;
     const found = useQuery({
-        ...documentListQuery({ scope: "Accessible", search: term, page, pageSize, descending: false }),
+        ...documentListQuery({
+            scope: "Accessible",
+            search: term,
+            exclude: [documentId, ...answers.map((answer) => answer.documentId)],
+            page,
+            pageSize,
+            descending: false,
+        }),
         enabled: searching,
     });
-    const candidates = (found.data?.items ?? []).filter(
-        (item) => item.id !== documentId && !answers.some((answer) => answer.documentId === item.id),
-    );
+    // While the next page loads the former one stays in sight, and it may still hold a document chosen since.
+    const candidates = (found.data?.items ?? []).filter((item) => !answers.some((answer) => answer.documentId === item.id));
 
     return (
         <>

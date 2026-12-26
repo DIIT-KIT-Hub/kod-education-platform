@@ -57,11 +57,6 @@ internal sealed class SaveSignedFileHandler(
     TimeProvider timeProvider) : IRequestHandler<SaveSignedFileCommand, Result<Guid>>
 {
     /// <summary>
-    /// The storage folder of the signed files.
-    /// </summary>
-    private const string Category = "signed";
-
-    /// <summary>
     /// How far the signing time in the signature may be from the upload (the browser signed right before it).
     /// </summary>
     private static readonly TimeSpan AllowedClockSkew = TimeSpan.FromMinutes(10);
@@ -286,7 +281,7 @@ internal sealed class SaveSignedFileHandler(
     private async Task<StoredBlob> SaveAsync(byte[] bytes, List<string> stored, CancellationToken cancellationToken)
     {
         await using var content = new MemoryStream(bytes, writable: false);
-        var blob = await fileStorage.SaveAsync(content, Category, Math.Max(bytes.LongLength, 1), cancellationToken);
+        var blob = await fileStorage.SaveAsync(content, SignedFileCleanup.Category, Math.Max(bytes.LongLength, 1), cancellationToken);
         stored.Add(blob.StorageKey);
         return blob;
     }

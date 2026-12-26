@@ -13,4 +13,4 @@ namespace ODC.Modules.Documents.Acquaintance.Queries.ExportAcquaintance;
 public sealed record AcquaintanceExportRequestDto(
     [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
     [Display(Name = "Підрозділ")] Guid? UnitId = null,
-    [Display(Name = "Стан")] AcquaintanceEntryState? State = null);
+    [Display(Name = "Статус")] AcquaintanceEntryState? State = null);

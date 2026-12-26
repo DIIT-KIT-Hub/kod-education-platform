@@ -17,7 +17,7 @@ public sealed class DocumentText(Guid documentId, string fileSha256)
     /// <summary>
     /// The version of the extraction: a greater one reads every file again.
     /// </summary>
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
     /// <summary>
     /// The version of a row whose file is to be read again; its text is searched until then.
@@ -50,7 +50,7 @@ public sealed class DocumentText(Guid documentId, string fileSha256)
     public DocumentTextState State { get; init; }
 
     /// <summary>
-    /// Gets why the text could not be read (a short code), else <see langword="null"/>.
+    /// Gets why the text could not be read, or the words of a scan recognized (a short code), else <see langword="null"/>.
     /// </summary>
     public string? FailureCode { get; init; }
 
@@ -58,6 +58,11 @@ public sealed class DocumentText(Guid documentId, string fileSha256)
     /// Gets the text, or <see langword="null"/> without one.
     /// </summary>
     public string? Text { get; init; }
+
+    /// <summary>
+    /// Gets where the text comes from.
+    /// </summary>
+    public DocumentTextSource Source { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether the file holds more text than is kept.
@@ -83,4 +88,21 @@ public sealed class DocumentText(Guid documentId, string fileSha256)
     /// Gets the moment the file is tried again, or <see langword="null"/> when nothing is left to try.
     /// </summary>
     public DateTimeOffset? NextAttemptAt { get; init; }
+
+    /// <summary>
+    /// Gets the moment from which the words of the file may be recognized, or <see langword="null"/> when it is no scan or
+    /// was dealt with. It is set whether or not the recognition is on, so turning it on finds the scans of before; while one
+    /// is being read, it is the moment another process may take it over.
+    /// </summary>
+    public DateTimeOffset? RecognizeAt { get; init; }
+
+    /// <summary>
+    /// Gets how many times in a row the recognition gave no answer about the file.
+    /// </summary>
+    public int RecognitionAttempts { get; init; }
+
+    /// <summary>
+    /// Gets the moment the file was last given to the recognition: the files of a day are counted by it.
+    /// </summary>
+    public DateTimeOffset? RecognizedAt { get; init; }
 }

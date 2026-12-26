@@ -118,7 +118,7 @@ public sealed class Appeal : AuditableEntity
             ForwardedNumber = Guard.OptionalText(facts.ForwardedNumber, NumberMaxLength, "Номер супровідного листа");
         }
 
-        Subject = Guard.Text(facts.Subject, SubjectMaxLength, "Тема звернення");
+        Subject = Guard.Text(facts.Subject, SubjectMaxLength, "Короткий зміст звернення");
         Summary = Guard.OptionalText(facts.Summary, SummaryMaxLength, "Зміст звернення");
         TopicId = facts.TopicId;
         Identify(facts.Applicant);

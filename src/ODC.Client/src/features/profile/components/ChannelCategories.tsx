@@ -8,23 +8,15 @@ import type { NotificationCategory, NotificationSettingsDto } from "@/shared/api
 import { notificationCategoryNames } from "@/shared/i18n/display";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { toast } from "@/shared/ui/Toast";
-import { notificationSettingsQuery, profileApi } from "@/features/profile/api/profileApi";
+import { saveNotificationSettings, type ChannelChoice } from "@/features/profile/api/profileApi";
 import styles from "./ChannelCategories.module.css";
 
 /**
- * What a channel tells of at once: a flag for every category.
+ * A change of one category that is not saved yet. The object itself tells it from a later change of the same category.
  */
-interface ChannelChoice {
-    /** Documents waiting for the person. */
-    readonly documentsAction: boolean;
-    /** The progress of the person's own documents. */
-    readonly documentsProgress: boolean;
-    /** Chats. */
-    readonly chats: boolean;
-    /** Replies in the news. */
-    readonly news: boolean;
-    /** Requests to the support. */
-    readonly requests: boolean;
+interface PendingChange {
+    /** Whether the channel is to tell of the category. */
+    readonly isOn: boolean;
 }
 
 /**
@@ -57,50 +49,64 @@ export interface ChannelCategoriesProps {
 }
 
 /**
+ * Takes what a channel tells of out of its settings.
+ * @param settings The settings of the channel.
+ * @returns The choice.
+ */
+function choiceOf({ documentsAction, documentsProgress, chats, news, requests }: ChannelChoice): ChannelChoice {
+    return { documentsAction, documentsProgress, chats, news, requests };
+}
+
+/**
  * What a channel tells of: a check box for every category, each saved as it is changed. There is no digest here, so
- * there is nothing else to choose.
+ * there is nothing else to choose. A change is of one category alone: when the settings changed elsewhere meanwhile, it is
+ * saved on top of them and the person is told that the others are different now.
  * @param props The props.
  * @returns The check boxes.
  */
 export function ChannelCategories({ channel, settings }: ChannelCategoriesProps) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
-    const [draft, setDraft] = useState<ChannelChoice | null>(null);
+    const [draft, setDraft] = useState<Partial<Record<keyof ChannelChoice, PendingChange>>>({});
     // One save after another: the last change is the one that stays.
     const saves = useRef(Promise.resolve());
-    const { documentsAction, documentsProgress, chats, news, requests } = settings[channel];
-    const choice: ChannelChoice = draft ?? { documentsAction, documentsProgress, chats, news, requests };
+    const saved = choiceOf(settings[channel]);
 
     /**
-     * Saves the choice; the e-mails stay as they are saved.
-     * @param next The choice.
+     * Saves a change of one category; everything else stays as it is saved.
+     * @param field The category.
+     * @param pending The change.
      */
-    async function save(next: ChannelChoice): Promise<void> {
-        const change = channel === "push" ? { push: next } : { telegram: next };
-        // Saves wait for one another: the e-mail's settings may have changed since the click.
-        const latest = queryClient.getQueryData(notificationSettingsQuery.queryKey) ?? settings;
+    async function save(field: keyof ChannelChoice, pending: PendingChange): Promise<void> {
+        const seen: ChannelChoice[] = [];
         try {
-            await profileApi.notifications({
-                emailEnabled: latest.emailEnabled,
-                digestHour: latest.digestHour,
-                documentsAction: latest.documentsAction,
-                documentsProgress: latest.documentsProgress,
-                chats: latest.chats,
-                news: latest.news,
-                requests: latest.requests,
-                ...change,
+            await saveNotificationSettings(queryClient, settings, (current) => {
+                const latest = choiceOf(current[channel]);
+                seen.push(latest);
+                const next = { ...latest, [field]: pending.isOn };
+                return {
+                    emailEnabled: current.emailEnabled,
+                    digestHour: current.digestHour,
+                    documentsAction: current.documentsAction,
+                    documentsProgress: current.documentsProgress,
+                    chats: current.chats,
+                    news: current.news,
+                    requests: current.requests,
+                    ...(channel === "push" ? { push: next } : { telegram: next }),
+                };
             });
-            // A read under way would bring the former settings back.
-            await queryClient.cancelQueries({ queryKey: notificationSettingsQuery.queryKey });
-            queryClient.setQueryData(
-                notificationSettingsQuery.queryKey,
-                (saved) => saved && { ...saved, [channel]: { ...saved[channel], ...next } },
-            );
-            setDraft((current) => (current === next ? null : current));
+            const [first, last] = [seen[0], seen.at(-1)];
+            if (first && last && rows.some(([other]) => first[other] !== last[other])) {
+                toast(
+                    t`Ці налаштування щойно змінили в іншій вкладці або на іншому пристрої. Ваш вибір збережено, решту показано як є зараз.`,
+                );
+            }
         } catch (failure) {
-            setDraft(null);
             toast(describeError(failure, t`Не вдалося зберегти налаштування сповіщень.`), { tone: "error" });
         }
+
+        // Saved, it is in the settings; not saved, the box shows what is. A later change of the same category stays.
+        setDraft((current) => (current[field] === pending ? { ...current, [field]: undefined } : current));
     }
 
     /**
@@ -109,16 +115,20 @@ export function ChannelCategories({ channel, settings }: ChannelCategoriesProps)
      * @param isOn Whether the channel tells of it.
      */
     function change(field: keyof ChannelChoice, isOn: boolean): void {
-        const next = { ...choice, [field]: isOn };
-        setDraft(next);
-        saves.current = saves.current.then(() => save(next));
+        const pending: PendingChange = { isOn };
+        setDraft((current) => ({ ...current, [field]: pending }));
+        saves.current = saves.current.then(() => save(field, pending));
     }
 
     return (
         <fieldset className={styles.group}>
             <legend className={styles.legend}>{t(legends[channel])}</legend>
             {rows.map(([field, category]) => (
-                <Checkbox key={field} checked={choice[field]} onChange={(event) => change(field, event.target.checked)}>
+                <Checkbox
+                    key={field}
+                    checked={draft[field]?.isOn ?? saved[field]}
+                    onChange={(event) => change(field, event.target.checked)}
+                >
                     {t(notificationCategoryNames[category])}
                 </Checkbox>
             ))}

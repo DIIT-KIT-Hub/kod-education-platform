@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                Requests come from users of all organizations. People with the “Handling requests” permission work on them and get a
-                notification about every new request.
+                Support requests come from users of all organizations. People with the “Handling support requests” permission work on them
+                and get a notification about every new request.
             </p>
             <h2>Answer a request</h2>
             <Steps>

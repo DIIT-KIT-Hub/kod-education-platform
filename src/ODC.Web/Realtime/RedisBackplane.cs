@@ -1,5 +1,8 @@
 using System.Net;
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Options;
+using ODC.Processing.Core.Security;
 using StackExchange.Redis;
 
 namespace ODC.Web.Realtime;
@@ -28,6 +31,11 @@ internal sealed class RedisBackplane(IOptions<RealtimeOptions> options) : IBackp
     private Task<IConnectionMultiplexer>? _connection;
 
     /// <summary>
+    /// The authority of Redis' certificate, when the settings name one: read once, with the first connection.
+    /// </summary>
+    private PinnedAuthority? _authority;
+
+    /// <summary>
     /// Gets the servers of the connection string, host and port only (the rest holds the password).
     /// </summary>
     public string Servers => string.Join(", ", Read(options.Value.Redis).EndPoints.Select(Describe));
@@ -42,7 +50,15 @@ internal sealed class RedisBackplane(IOptions<RealtimeOptions> options) : IBackp
         {
             if (_connection is null or { IsFaulted: true } or { IsCanceled: true })
             {
-                _connection = OpenAsync(Read(options.Value.Redis));
+                var configuration = Read(options.Value.Redis);
+                if (!string.IsNullOrWhiteSpace(options.Value.Redis.CertificateAuthorityPath))
+                {
+                    _authority ??= PinnedAuthority.Load(options.Value.Redis.CertificateAuthorityPath);
+                    configuration.CheckCertificateRevocation = false;
+                    configuration.CertificateValidation += TrustOnly(_authority);
+                }
+
+                _connection = OpenAsync(configuration);
             }
 
             return _connection;
@@ -69,7 +85,28 @@ internal sealed class RedisBackplane(IOptions<RealtimeOptions> options) : IBackp
         {
             await (await connection).DisposeAsync();
         }
+
+        _authority?.Dispose();
     }
+
+    /// <summary>
+    /// The check of Redis' certificate when the settings name its authority: the name must match, and the chain must end
+    /// in that authority alone. What the system's store holds decides nothing, so an authority added to it (or missing
+    /// from it) changes no answer.
+    /// </summary>
+    /// <param name="authority">The authority.</param>
+    /// <returns>The check.</returns>
+    internal static RemoteCertificateValidationCallback TrustOnly(PinnedAuthority authority)
+        => (_, certificate, _, errors) =>
+        {
+            if (certificate is null || (errors & ~SslPolicyErrors.RemoteCertificateChainErrors) != SslPolicyErrors.None)
+            {
+                return false;
+            }
+
+            using var presented = X509CertificateLoader.LoadCertificate(certificate.GetRawCertData());
+            return authority.HasIssued(presented, PinnedAuthority.ServerUsage);
+        };
 
     /// <summary>
     /// Reads the settings of the connection.

@@ -9,12 +9,12 @@ export function Content() {
         <>
             <p>
                 The <Ui>Administration</Ui> → <Ui>Backups</Ui> page shows whether the platform and every organization have a fresh backup.
-                The platform's backup holds the accounts, news, requests, and keys. An organization's backup holds its documents, chats, and
-                files.
+                The platform's backup holds the accounts, news, support requests, and keys. An organization's backup holds its documents,
+                chats, and files.
             </p>
             <h2>Whether everything is in order</h2>
             <p>
-                In the <Ui>Newest backups</Ui> table, those that need attention come first. The <Ui>State</Ui> column says why:
+                In the <Ui>Newest backups</Ui> table, those that need attention come first. The <Ui>Status</Ui> column says why:
             </p>
             <ul>
                 <li>the last attempt failed;</li>

@@ -18,7 +18,7 @@ export function Content() {
             />
 
             <h2>Cards on the page</h2>
-            <p>Signatures, annulled signatures and refusals have cards only when there are any.</p>
+            <p>Signatures, annulled signatures and earlier declines have cards only when there are any.</p>
             <Table caption="Cards on a document's page" columns={["Card", "What it holds"]}>
                 <tr>
                     <th scope="row">Document file</th>
@@ -44,8 +44,8 @@ export function Content() {
                     <td>Signatures that no longer count, the reason, and the version of the document they signed.</td>
                 </tr>
                 <tr>
-                    <th scope="row">Earlier refusals</th>
-                    <td>Refusals after which the author changed the document or sent it again.</td>
+                    <th scope="row">Declined earlier</th>
+                    <td>Decisions to decline after which the author changed the document or sent it again.</td>
                 </tr>
                 <tr>
                     <th scope="row">Linked documents</th>

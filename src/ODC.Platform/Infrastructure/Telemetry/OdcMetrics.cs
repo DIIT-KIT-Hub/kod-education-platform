@@ -28,6 +28,11 @@ public sealed class OdcMetrics
     private readonly Counter<long> _deliveries;
 
     /// <summary>
+    /// The integration events that could not be written to the outbox.
+    /// </summary>
+    private readonly Counter<long> _eventsLost;
+
+    /// <summary>
     /// The e-mails handed to the mail server.
     /// </summary>
     private readonly Counter<long> _emailsSent;
@@ -58,6 +63,16 @@ public sealed class OdcMetrics
     private readonly Counter<long> _filesScanned;
 
     /// <summary>
+    /// The scans given to the recognition of words by what became of them.
+    /// </summary>
+    private readonly Counter<long> _filesRecognized;
+
+    /// <summary>
+    /// The stored files no row named that a cleanup deleted.
+    /// </summary>
+    private readonly Counter<long> _filesOrphaned;
+
+    /// <summary>
     /// The messages given to the broker by their kind and outcome.
     /// </summary>
     private readonly Counter<long> _brokerPublished;
@@ -86,12 +101,15 @@ public sealed class OdcMetrics
             description: "The duration of the commands and queries of the cabinet's pipeline.",
             advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = DurationBuckets });
         _deliveries = meter.CreateCounter<long>("odc.outbox.deliveries", unit: "{delivery}", description: "The deliveries of integration events by their outcome.");
+        _eventsLost = meter.CreateCounter<long>("odc.outbox.lost", unit: "{event}", description: "The integration events of a saved change that could not be written to the outbox.");
         _emailsSent = meter.CreateCounter<long>("odc.email.sent", unit: "{email}", description: "The e-mails the mail server accepted.");
         _emailsDead = meter.CreateCounter<long>("odc.email.dead", unit: "{email}", description: "The e-mails that cannot be sent and wait for the operator.");
         _webhooks = meter.CreateCounter<long>("odc.webhook.deliveries", unit: "{delivery}", description: "The attempts to deliver a webhook by their outcome.");
         _auditEntries = meter.CreateCounter<long>("odc.audit.entries", unit: "{entry}", description: "The audit entries written, by trail.");
         _logFailures = meter.CreateCounter<long>("odc.log.failures", unit: "{failure}", description: "The failures of the log's own sinks (a database or a collector that does not answer).");
         _filesScanned = meter.CreateCounter<long>("odc.files.scanned", unit: "{file}", description: "The uploads given to the malware scanner by its answer.");
+        _filesRecognized = meter.CreateCounter<long>("odc.files.recognized", unit: "{file}", description: "The scans given to the recognition of words by what became of them.");
+        _filesOrphaned = meter.CreateCounter<long>("odc.files.orphans", unit: "{file}", description: "The stored files no row named that a cleanup deleted, by their kind.");
         _brokerPublished = meter.CreateCounter<long>("odc.broker.published", unit: "{message}", description: "The messages given to the broker by their kind and outcome.");
         _brokerConsumed = meter.CreateCounter<long>("odc.broker.consumed", unit: "{message}", description: "The pointers to the outbox taken from the broker by what became of them.");
         _brokerSignals = meter.CreateCounter<long>("odc.broker.signals", unit: "{signal}", description: "The signals received from other processes by their name.");
@@ -128,6 +146,12 @@ public sealed class OdcMetrics
     /// <param name="outcome"><c>processed</c>, <c>retried</c> or <c>dead</c>.</param>
     public void RecordDelivery(string eventType, string outcome)
         => _deliveries.Add(1, new KeyValuePair<string, object?>("messaging.destination.name", eventType), new KeyValuePair<string, object?>(OdcTelemetry.Outcome, outcome));
+
+    /// <summary>
+    /// Records an integration event that could not be written to the outbox.
+    /// </summary>
+    /// <param name="eventType">The event's stable name.</param>
+    public void RecordEventLost(string eventType) => _eventsLost.Add(1, new KeyValuePair<string, object?>("messaging.destination.name", eventType));
 
     /// <summary>
     /// Records e-mails the mail server accepted.
@@ -175,6 +199,25 @@ public sealed class OdcMetrics
     /// </summary>
     /// <param name="outcome"><c>clean</c>, <c>infected</c> or <c>unavailable</c>.</param>
     public void RecordScan(string outcome) => _filesScanned.Add(1, new KeyValuePair<string, object?>(OdcTelemetry.Outcome, outcome));
+
+    /// <summary>
+    /// Records a scan given to the recognition of words.
+    /// </summary>
+    /// <param name="outcome"><c>recognized</c>, <c>empty</c>, <c>refused</c>, <c>busy</c> or <c>unavailable</c>.</param>
+    public void RecordRecognition(string outcome) => _filesRecognized.Add(1, new KeyValuePair<string, object?>(OdcTelemetry.Outcome, outcome));
+
+    /// <summary>
+    /// Records stored files no row named that a cleanup deleted.
+    /// </summary>
+    /// <param name="kind">The storage category, one of the cabinet's own (<c>signed</c>).</param>
+    /// <param name="count">How many.</param>
+    public void RecordOrphans(string kind, int count)
+    {
+        if (count > 0)
+        {
+            _filesOrphaned.Add(count, new KeyValuePair<string, object?>("odc.file.kind", kind));
+        }
+    }
 
     /// <summary>
     /// Records a message given to the broker, or one that could not be.

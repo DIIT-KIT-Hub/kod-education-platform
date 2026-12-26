@@ -34,8 +34,8 @@ const other: Schemas["ActiveSessionDto"] = {
  */
 async function askToEnd() {
     const page = renderPage(<ActiveSessionsCard />, { path: "/profile/security" });
-    await page.user.click(await screen.findByRole("button", { name: "Завершити вхід «Firefox, Linux»" }));
-    const heading = await screen.findByRole("heading", { name: "Завершити вхід «Firefox, Linux»?" });
+    await page.user.click(await screen.findByRole("button", { name: "Завершити сеанс «Firefox, Linux»" }));
+    const heading = await screen.findByRole("heading", { name: "Завершити сеанс «Firefox, Linux»?" });
     return { ...page, dialog: heading.closest("dialog") as HTMLElement };
 }
 
@@ -49,7 +49,15 @@ describe("ActiveSessionsCard", () => {
         expect(within(mine).getByText(/192\.0\.2\.10/)).toBeInTheDocument();
         expect(within(mine).queryByRole("button")).not.toBeInTheDocument();
         expect(screen.getByText(/198\.51\.100\.7/)).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Завершити вхід «Невідомий браузер»" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Завершити сеанс «Невідомий браузер»" })).toBeInTheDocument();
+    });
+
+    it("tells of a failed load once: in the card, not in a toast too", async () => {
+        mockApi("get", "/api/v1/profile/sessions", () => problem(400, "validation", "Спробуйте пізніше."));
+        renderPage(<ActiveSessionsCard />, { path: "/profile/security" });
+
+        expect(await screen.findByText("Спробуйте пізніше.")).toBeInTheDocument();
+        expect(screen.getAllByText("Спробуйте пізніше.")).toHaveLength(1);
     });
 
     it("tells which sign-in only its own device renews", async () => {
@@ -80,10 +88,10 @@ describe("ActiveSessionsCard", () => {
         });
         const { user, dialog } = await askToEnd();
 
-        await user.click(within(dialog).getByRole("button", { name: "Завершити вхід" }));
+        await user.click(within(dialog).getByRole("button", { name: "Завершити сеанс" }));
         await user.type(await screen.findByRole("textbox", { name: "Код із застосунку-автентифікатора" }), "123456");
 
-        expect(await screen.findByText("Вхід завершено")).toBeInTheDocument();
+        expect(await screen.findByText("Сеанс завершено")).toBeInTheDocument();
         expect(calls.map((call) => call.path)).toEqual(["/api/v1/profile/sessions/s-2", "/api/v1/profile/sessions/s-2"]);
         await waitFor(() => expect(screen.queryByText("Firefox, Linux")).not.toBeInTheDocument());
     });

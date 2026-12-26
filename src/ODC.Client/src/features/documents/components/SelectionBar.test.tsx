@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
@@ -113,6 +113,42 @@ describe("SelectionBar", () => {
         expect(await dialog.findByText("Погоджено: 3 з 3")).toBeInTheDocument();
         expect(calls).toHaveLength(4);
         await waitFor(() => expect(dialog.queryByRole("button", { name: "Погодити решту" })).not.toBeInTheDocument());
+    });
+
+    it("stops after the document under way and leaves the others chosen", async () => {
+        const rows = ["a", "b", "c"].map((id) => makeAwaitingRow(id, { awaitedRole: "Approve" }));
+        let finish = () => {};
+        const held = new Promise<Response>((resolve) => {
+            finish = () => resolve(new Response(null, { status: 204 }));
+        });
+        const calls = mockApi("post", "/api/v1/documents/{id}/approval", () => held);
+        const { user } = renderPage(<Register rows={rows} />);
+        await user.click(await screen.findByRole("checkbox", { name: "Вибрати всі на сторінці" }));
+        await user.click(screen.getByRole("button", { name: "Погодити вибрані" }));
+        const heading = await screen.findByRole("heading", { name: "Погодити вибрані документи?" });
+        const modal = heading.closest("dialog") as HTMLElement;
+        const dialog = within(modal);
+        expect(dialog.queryByRole("button", { name: "Зупинити" })).not.toBeInTheDocument();
+        await user.click(dialog.getByRole("button", { name: "Погодити" }));
+        await waitFor(() => expect(calls).toHaveLength(1));
+
+        // Escape neither closes the window nor stops anything.
+        fireEvent(modal, new Event("cancel", { cancelable: true }));
+        expect(dialog.getByRole("button", { name: "Зупинити" })).toBeEnabled();
+
+        await user.click(dialog.getByRole("button", { name: "Зупинити" }));
+        expect(dialog.getByRole("button", { name: "Зупиняємо після цього документа…" })).toHaveAttribute("aria-disabled", "true");
+        finish();
+
+        const outcome = await dialog.findByText("Зупинено: погоджено 1 з 3. Залишилися 2 документи, їх не змінено.");
+        expect(outcome).toHaveAttribute("role", "status");
+        await waitFor(() => expect(outcome).toHaveFocus());
+        expect(calls).toHaveLength(1);
+        expect(dialog.getAllByText("Не розпочато")).toHaveLength(2);
+        await user.click(dialog.getByRole("button", { name: "Готово" }));
+        expect(box("a")).not.toBeChecked();
+        expect(box("b")).toBeChecked();
+        expect(box("c")).toBeChecked();
     });
 
     it("acknowledges the chosen documents without asking for words", async () => {

@@ -22,14 +22,14 @@ export function Content() {
                     Click <Ui>Decline</Ui> in the window.
                 </li>
             </Steps>
-            <p>The document becomes “Rejected”, and everyone who has access to it can see the reason.</p>
+            <p>The document becomes “Declined”, and everyone who has access to it can see the reason.</p>
             <Figure
                 name="documents-reject"
                 alt="The “Decline to sign?” window with a field for the reason and the “Cancel” and “Decline” buttons."
             />
 
             <h2>What happens after you decline</h2>
-            <p>One refusal stops the route for everyone:</p>
+            <p>One decision to decline stops the route for everyone:</p>
             <ul>
                 <li>the author is notified and sees the reason at the top of the document's page;</li>
                 <li>the other participants can no longer sign or approve this document;</li>
@@ -37,12 +37,12 @@ export function Content() {
             </ul>
             <p>
                 The author can correct the document or send it again unchanged. It will then await your signature again if you're still on
-                the route. Your earlier refusal is kept in the “Earlier refusals” card.
+                the route. Your earlier decision is kept in the “Declined earlier” card.
             </p>
 
             <h2>If you declined by mistake</h2>
             <p>
-                You can't take a refusal back. Ask the author to send the document for signing again, and sign it when you get the
+                You can't take this decision back. Ask the author to send the document for signing again, and sign it when you get the
                 notification.
             </p>
 

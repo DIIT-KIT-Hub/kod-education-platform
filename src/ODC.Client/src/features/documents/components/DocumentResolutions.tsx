@@ -48,7 +48,7 @@ export function DocumentResolutions({ documentId }: { readonly documentId: strin
 
     if (resolutions.isPending) {
         return (
-            <Card title={t`Резолюції`}>
+            <Card title={t`Доручення`}>
                 <SkeletonList rows={2} />
             </Card>
         );
@@ -74,7 +74,7 @@ export function DocumentResolutions({ documentId }: { readonly documentId: strin
 
     return (
         <Card
-            title={t`Резолюції`}
+            title={t`Доручення`}
             subtitle={items.length > 0 ? t`Доручення за цим документом і їх виконання.` : undefined}
             actions={
                 canCreate && (

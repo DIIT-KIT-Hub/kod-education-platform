@@ -1,0 +1,10 @@
+/* At the end of the brand's row, whose heavy letters it does not take. */
+.switch {
+    margin-inline-start: auto;
+    font-weight: 400;
+    letter-spacing: normal;
+}
+
+.switch .button {
+    padding-inline: var(--ds-space-2);
+}

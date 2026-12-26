@@ -9,7 +9,7 @@ export function Content() {
         <>
             <p>
                 Once its route is complete, a document can be given to employees to read: to a unit, the whole organization or a few people.
-                The cabinet remembers who read it and when, and makes an acquaintance sheet.
+                The cabinet remembers who read it and when, and makes an acknowledgement sheet.
             </p>
 
             <h2>If you are asked to read a document</h2>
@@ -21,7 +21,7 @@ export function Content() {
                     Press <Ui>View</Ui> or <Ui>Download</Ui> and read the file. Until then the confirmation button is not active.
                 </li>
                 <li>
-                    Press <Ui>Read</Ui> and confirm.
+                    Press <Ui>Acknowledge</Ui> and confirm.
                 </li>
             </Steps>
             <p>
@@ -39,12 +39,12 @@ export function Content() {
 
             <h2>Send a document to be read</h2>
             <p>
-                The author, whoever manages the documents, and whoever may acquaint the employees of the unit can do this. The document must
-                be signed or approved.
+                The author, whoever manages the documents, and whoever may ask the employees of the unit to acknowledge documents can do
+                this. The document must be signed or approved.
             </p>
             <Steps>
                 <li>
-                    In the card <Ui>Acquaintance of employees</Ui> press <Ui>Send to read</Ui>.
+                    In the card <Ui>Employee acknowledgement</Ui> press <Ui>Send for acknowledgement</Ui>.
                 </li>
                 <li>
                     Find units, positions, groups or people. For a unit, decide whether to add the units under it. The cabinet shows at once
@@ -52,7 +52,7 @@ export function Content() {
                 </li>
                 <li>If you need to, set the last day, a note and whether a signature is required.</li>
                 <li>
-                    Press <Ui>Send to be read</Ui>.
+                    Press <Ui>Send for acknowledgement</Ui>.
                 </li>
             </Steps>
             <p>
@@ -60,9 +60,9 @@ export function Content() {
                 cabinet does not ask again those who have already read this very file.
             </p>
 
-            <h2>Follow the acquaintance</h2>
+            <h2>Follow the acknowledgement</h2>
             <p>
-                Press <Ui>Acquaintance sheet</Ui>. You can filter it by unit and state, print it, or save it as XLSX or CSV. On the same
+                Press <Ui>Acknowledgement sheet</Ui>. You can filter it by unit and status, print it, or save it as XLSX or CSV. On the same
                 page you can:
             </p>
             <ul>
@@ -73,12 +73,12 @@ export function Content() {
                     <Ui>Add new employees</Ui> who joined the chosen units later;
                 </li>
                 <li>
-                    <Ui>Close the acquaintance</Ui> when it is no longer needed.
+                    <Ui>Close the acknowledgement round</Ui> when it is no longer needed.
                 </li>
             </ul>
             <Warning>
-                A closed acquaintance cannot be opened again. Those who did not read the document in time lose the access it gave. Those who
-                did will still see it.
+                A closed acknowledgement round cannot be opened again. Those who did not read the document in time lose the access it gave.
+                Those who did will still see it.
             </Warning>
 
             <Related topics={["documents-decide", "documents-several", "documents-sheet"]} />

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using ODC.Modules.Identity.Auth.Options;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Security;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
@@ -23,8 +24,17 @@ namespace ODC.Modules.Identity.Auth.Services;
 /// The right password takes the source's failures back (<see cref="Release"/>).
 /// </para>
 /// <para>
-/// The counters live in the memory of this server (a guess spread over several servers is still counted by the shared
-/// guard), at most <see cref="SignInThrottleOptions.MaxSources"/> of them (review R1-N03): a full map drops the forgotten ones
+/// The counters live in the memory of this server, so each server allows its share of the free failures
+/// (<see cref="RateLimitShare"/>: 5 are 3 on each of two servers and 2 on each of three; <see cref="ShareOf"/>), or a source
+/// had all of them on every server. What the share costs: a person the balancer keeps on one server waits after its share,
+/// not after the whole number. The share is therefore never below <see cref="LeastFree"/>, since the wait begins with the
+/// failure that reaches it: with one, the first mistyped password would already wait. So many servers together allow
+/// somewhat more than the setting (two each), and a source that waits on one of them may still try another. The shared
+/// guard of the address in the database bounds both: it counts the failures of every server together and is not divided. A
+/// known device never meets this wait.
+/// </para>
+/// <para>
+/// There are at most <see cref="SignInThrottleOptions.MaxSources"/> of them (review R1-N03): a full map drops the forgotten ones
 /// and, when that leaves less than a tenth of the bound free, the counters whose wait ends first until a tenth is free
 /// (review R1-Q05) — never more than the bound, whatever the load. A clean-up (a pass over the map and a sort) runs only
 /// when the map is full and always leaves a tenth of the bound for the insertions after it, so each insertion costs
@@ -32,13 +42,20 @@ namespace ODC.Modules.Identity.Auth.Services;
 /// </para>
 /// </remarks>
 /// <param name="options">The limits.</param>
+/// <param name="organizations">How many servers share them.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class SignInThrottle(IOptions<SignInThrottleOptions> options, TimeProvider timeProvider)
+internal sealed class SignInThrottle(IOptions<SignInThrottleOptions> options, IOptions<OrganizationOptions> organizations, TimeProvider timeProvider)
 {
     /// <summary>
     /// The error code of a source that has to wait.
     /// </summary>
     public const string WaitCode = "sign_in_delayed";
+
+    /// <summary>
+    /// The fewest free failures a server's share leaves a source (fewer only when the setting itself asks for fewer): one
+    /// mistyped password and a second try without a wait.
+    /// </summary>
+    internal const int LeastFree = 2;
 
     /// <summary>
     /// Guards the counters.
@@ -102,7 +119,7 @@ internal sealed class SignInThrottle(IOptions<SignInThrottleOptions> options, Ti
                     wait = counter.Until - now;
                 }
 
-                counted.Add((key, limits.FreeFailures * factor, (known ? counter.Failures : 0) + 1));
+                counted.Add((key, ShareOf(limits.FreeFailures, factor, organizations.Value.Servers), (known ? counter.Failures : 0) + 1));
             }
 
             // One network that waits refuses the attempt, and then none of them counts it.
@@ -162,6 +179,17 @@ internal sealed class SignInThrottle(IOptions<SignInThrottleOptions> options, Ti
             }
         }
     }
+
+    /// <summary>
+    /// The free failures one server allows a source. The share is taken of the network's own number, after its multiple, so
+    /// the rounding adds at most one failure a server to a wide network too.
+    /// </summary>
+    /// <param name="freeFailures">The free failures of the cabinet.</param>
+    /// <param name="factor">How many times as many the network has (<see cref="ClientAddress.Keys"/>).</param>
+    /// <param name="servers">The servers of the cabinet.</param>
+    /// <returns>The free failures, at least 1.</returns>
+    internal static int ShareOf(int freeFailures, int factor, int servers)
+        => Math.Max(RateLimitShare.Of(freeFailures * factor, servers), Math.Min(LeastFree, freeFailures));
 
     /// <summary>
     /// Builds the key of a source.

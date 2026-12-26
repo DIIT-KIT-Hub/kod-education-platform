@@ -54,7 +54,12 @@ describe("activationApi", () => {
 
     it("sends the e-mail, the code and the password", async () => {
         const start = mockApi("post", "/api/v1/auth/activation", { stage: "Code", email: "a@odc.local", resendAfterSeconds: 60 });
-        const verify = mockApi("post", "/api/v1/auth/activation/code", { firstName: "Олена", hasAuthenticator: false, hasPhoto: false });
+        const verify = mockApi("post", "/api/v1/auth/activation/code", {
+            email: "olena@example.com",
+            firstName: "Олена",
+            hasAuthenticator: false,
+            hasPhoto: false,
+        });
         const password = mockApi("post", "/api/v1/auth/activation/password", { next: "Setup" });
 
         await activationApi.start("a@odc.local");

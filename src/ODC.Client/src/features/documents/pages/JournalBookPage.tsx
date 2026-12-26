@@ -238,7 +238,7 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
                 <DataGrid
                     columns={columns}
                     result={entries.data}
-                    rowKey={(entry) => entry.index}
+                    rowKey={(entry) => entry.id}
                     caption={journal.name}
                     emptyIcon={BookMarked}
                     emptyTitle={narrowed ? t`Записів не знайдено` : t`Записів ще немає`}

@@ -32,7 +32,7 @@ export function Content() {
             </Question>
             <Question title="Why does the cabinet ask me to sign in again?">
                 <p>
-                    A sign-in ends after an hour without activity, and after 12 hours at the latest. The same happens if you closed the
+                    A session ends after an hour without activity, and after 12 hours at the latest. The same happens if you closed the
                     browser without ticking <Ui>Remember me on this device</Ui>, or changed the password on another device. Learn more:{" "}
                     <Ref to="account-sessions" />.
                 </p>
@@ -49,7 +49,7 @@ export function Content() {
                     organization takes a separate permission. Learn more: <Ref to="documents-visibility" />.
                 </p>
             </Question>
-            <Question title="My document was rejected. What now?">
+            <Question title="My document was declined. What now?">
                 <p>
                     Read the reason on the document's page, correct the document and send it again. If the file stays the same, those who
                     have already signed don't sign twice, but approvals and acknowledgements have to be given again. Learn more:{" "}

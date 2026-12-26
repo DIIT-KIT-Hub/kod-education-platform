@@ -1,14 +1,14 @@
 namespace ODC.Platform.Infrastructure.Tenancy.Members;
 
 /// <summary>
-/// Writes the member copies that are due (<see cref="MemberRepairs"/>) every <see cref="Interval"/>: the deferred last
-/// sign-ins and the copies an organization's database refused.
+/// Writes the member copies that are due (<see cref="MemberRepairs"/>) every <see cref="Interval"/>: the last sign-ins,
+/// the copies an organization's database refused and those of a request cut off after its commit. All it needs is in the
+/// databases, so it is the worker's; two processes at once take different rows.
 /// </summary>
 /// <param name="copies">Writes the copies.</param>
-/// <param name="repairs">What is due.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class MemberRepairService(MemberCopies copies, MemberRepairs repairs, TimeProvider time, ILogger<MemberRepairService> logger) : BackgroundService
+internal sealed partial class MemberRepairService(MemberCopies copies, TimeProvider time, ILogger<MemberRepairService> logger) : BackgroundService
 {
     /// <summary>
     /// How often the due copies are written.
@@ -21,16 +21,11 @@ internal sealed partial class MemberRepairService(MemberCopies copies, MemberRep
         using var timer = new PeriodicTimer(Interval, time);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            if (!repairs.Any)
-            {
-                continue;
-            }
-
             try
             {
                 await copies.RepairAsync(stoppingToken);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (exception is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 LogFailed(logger, exception);
             }

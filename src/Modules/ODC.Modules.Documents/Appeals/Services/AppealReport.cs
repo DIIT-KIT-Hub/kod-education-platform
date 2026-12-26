@@ -92,7 +92,7 @@ internal sealed class AppealReport(OrganizationDbContext db, AppealDesk desk, Ap
             groups.Where(static g => g.IsRepeated).Sum(static g => g.Count),
             [
                 Section(AppealReportDimension.Kind, groups, static g => (int)g.Kind, static g => AppealTexts.Of(g.Kind)),
-                Section(AppealReportDimension.Topic, groups, static g => g.TopicId ?? Guid.Empty, g => g.TopicId is { } topic ? topicNames.GetValueOrDefault(topic)?.Name ?? string.Empty : Texts.In("appeal", "Без тематики")),
+                Section(AppealReportDimension.Topic, groups, static g => g.TopicId ?? Guid.Empty, g => g.TopicId is { } topic ? topicNames.GetValueOrDefault(topic)?.Name ?? string.Empty : Texts.In("appeal", "Без теми")),
                 Section(AppealReportDimension.Way, groups, static g => (int)g.Way, static g => AppealTexts.Of(g.Way)),
                 Section(AppealReportDimension.Outcome, groups.FindAll(static g => g.IsConsidered), static g => g.Outcome is { } outcome ? (int)outcome : int.MaxValue, static g => AppealTexts.Of(g.Outcome)),
                 Section(AppealReportDimension.Unit, groups, static g => g.UnitId, g => unitNames.GetValueOrDefault(g.UnitId)?.Name ?? string.Empty),

@@ -29,7 +29,7 @@ public sealed class CounterpartyDocumentTests(PostgresDatabase database) : Count
         var id = await NamingAsync(submit: false, first, second);
         Assert.Equal(["АТ «Банк»", "ТОВ «Приклад»"], await ShownAsync(Member(World.AuthorA), id));
 
-        Assert.True((await Member(World.AuthorA).SendAsync(DocumentChange.Of(id, World, BuiltInDocumentTypes.Order) with { CounterpartyIds = [second] })).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync((await DocumentChange.OfAsync(id, World, BuiltInDocumentTypes.Order)) with { CounterpartyIds = [second] })).IsSuccess);
         Assert.Equal(second, Assert.Single((await Member(World.AuthorA).SendAsync(new GetDocumentForEditQuery(id))).Ok().Counterparties).Id);
         Assert.Equal(["АТ «Банк»"], await ShownAsync(Member(World.AuthorA), id));
     }
@@ -41,7 +41,7 @@ public sealed class CounterpartyDocumentTests(PostgresDatabase database) : Count
         var id = await NamingAsync(submit: false, kept);
         Assert.True((await Keeper().SendAsync(new SetCounterpartyStatusCommand(kept, false))).IsSuccess);
 
-        Assert.True((await Member(World.AuthorA).SendAsync(DocumentChange.Of(id, World, BuiltInDocumentTypes.Order) with { CounterpartyIds = [kept] })).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync((await DocumentChange.OfAsync(id, World, BuiltInDocumentTypes.Order)) with { CounterpartyIds = [kept] })).IsSuccess);
         Assert.Equal(ErrorType.Validation, (await Member(World.AuthorA).SendAsync(Create([World.SignerA]) with { CounterpartyIds = [kept] })).Failure());
         Assert.Equal(ErrorType.Validation, (await Member(World.AuthorA).SendAsync(Create([World.SignerA]) with { CounterpartyIds = [Guid.NewGuid()] })).Failure());
         var many = Enumerable.Range(0, DocumentCounterparty.MaxPerDocument + 1).Select(static _ => Guid.NewGuid()).ToList();
@@ -94,7 +94,7 @@ public sealed class CounterpartyDocumentTests(PostgresDatabase database) : Count
         var secret = (await AddAsync(Entity("Таємний контрагент", OtherEdrpou))).Ok();
         var id = await NamingAsync(submit: true, sent);
         await RefuseAsync(id, World.SignerA);
-        Assert.True((await Member(World.AuthorA).SendAsync(DocumentChange.Of(id, World, BuiltInDocumentTypes.Order) with { CounterpartyIds = [secret] })).IsSuccess);
+        Assert.True((await Member(World.AuthorA).SendAsync((await DocumentChange.OfAsync(id, World, BuiltInDocumentTypes.Order)) with { CounterpartyIds = [secret] })).IsSuccess);
 
         Assert.Equal(["ТОВ «Приклад»"], await ShownAsync(Member(World.SignerA), id));
         Assert.Equal([id], await HistoryAsync(World.SignerA, sent));

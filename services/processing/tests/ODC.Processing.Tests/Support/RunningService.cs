@@ -101,6 +101,7 @@ internal sealed class RunningService : IAsyncDisposable
             "--Tls:AllowedClients:0=odc-web",
             "--Tls:AllowedClients:1=odc-worker",
             $"--Conversion:WorkFolder={Path.Combine(folder, "work")}",
+            $"--Recognition:WorkFolder={Path.Combine(folder, "work")}",
             $"--Logs:FilePath={Path.Combine(folder, "logs", "processing-.log")}",
         ];
     }

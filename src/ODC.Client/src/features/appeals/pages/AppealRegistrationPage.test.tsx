@@ -52,9 +52,9 @@ describe("AppealRegistrationPage", () => {
 
     it("registers the appeal and opens it", async () => {
         const { user, registered, duplicates } = renderForm();
-        await user.type(await screen.findByRole("textbox", { name: "Тема" }), "Ремонт тротуару");
+        await user.type(await screen.findByRole("textbox", { name: "Короткий зміст" }), "Ремонт тротуару");
         await user.type(screen.getByLabelText(/ПІБ заявника/), "Заявник Перший");
-        await chooseOption(user, "Тематика", "Благоустрій");
+        await chooseOption(user, "Тема", "Благоустрій");
 
         await user.click(screen.getByRole("button", { name: "Зареєструвати звернення" }));
 
@@ -75,7 +75,7 @@ describe("AppealRegistrationPage", () => {
 
     it("asks nothing about the applicant of an unsigned appeal", async () => {
         const { user, registered } = renderForm();
-        await user.type(await screen.findByRole("textbox", { name: "Тема" }), "Лист без підпису");
+        await user.type(await screen.findByRole("textbox", { name: "Короткий зміст" }), "Лист без підпису");
         await user.click(screen.getByRole("checkbox", { name: /Звернення без підпису/ }));
 
         expect(await screen.findByText("Звернення не розглядатиметься")).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe("AppealRegistrationPage", () => {
         const { user, registered } = renderForm();
         await user.click(await screen.findByRole("button", { name: "Зареєструвати звернення" }));
 
-        expect(await screen.findByText("Вкажіть тему звернення.")).toBeInTheDocument();
+        expect(await screen.findByText("Вкажіть короткий зміст звернення.")).toBeInTheDocument();
         expect(registered).toHaveLength(0);
     });
 
@@ -98,7 +98,7 @@ describe("AppealRegistrationPage", () => {
         mockApi("post", "/api/v1/appeals/duplicate-searches", [
             { id: "appeal-2", index: "ЗА-2026/2", registeredOn: "2026-11-01", state: "Closed" },
         ]);
-        await user.type(await screen.findByRole("textbox", { name: "Тема" }), "Ремонт тротуару");
+        await user.type(await screen.findByRole("textbox", { name: "Короткий зміст" }), "Ремонт тротуару");
         await user.type(screen.getByLabelText(/ПІБ заявника/), "Заявник Перший");
         await user.tab();
 
@@ -109,11 +109,11 @@ describe("AppealRegistrationPage", () => {
     it("says why the server refused and keeps the form", async () => {
         const { user } = renderForm();
         mockApi("post", "/api/v1/appeals", () => problem(400, "appeal_executor", "Ця людина не може бути виконавцем."));
-        await user.type(await screen.findByRole("textbox", { name: "Тема" }), "Ремонт тротуару");
+        await user.type(await screen.findByRole("textbox", { name: "Короткий зміст" }), "Ремонт тротуару");
         await user.type(screen.getByLabelText(/ПІБ заявника/), "Заявник Перший");
         await user.click(screen.getByRole("button", { name: "Зареєструвати звернення" }));
 
         expect(await screen.findByText("Ця людина не може бути виконавцем.")).toBeInTheDocument();
-        expect(screen.getByRole("textbox", { name: "Тема" })).toHaveValue("Ремонт тротуару");
+        expect(screen.getByRole("textbox", { name: "Короткий зміст" })).toHaveValue("Ремонт тротуару");
     });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sameSource, sourceOf, sourceToSend, templateOptions, type DocumentSource } from "./documentSource";
+import { sameSource, sourceOf, sourceToSend, templateOptions, withUntold, type DocumentSource } from "./documentSource";
 
 /** A source with something entered for every kind. */
 const everything: DocumentSource = { kind: "file", templateId: "t-1", bodyHtml: "<p>Текст</p>" };
@@ -21,6 +21,13 @@ describe("documentSource", () => {
         expect(sourceToSend(everything)).toEqual({ templateId: null, bodyHtml: null });
         expect(sourceToSend({ ...everything, kind: "template" })).toEqual({ templateId: "t-1", bodyHtml: null });
         expect(sourceToSend({ ...everything, kind: "text" })).toEqual({ templateId: null, bodyHtml: "<p>Текст</p>" });
+    });
+
+    it("takes what was typed and not told yet, an emptied text too", () => {
+        expect(withUntold(everything, null)).toBe(everything);
+        expect(withUntold(everything, { untold: () => null })).toBe(everything);
+        expect(withUntold(everything, { untold: () => "<p>Новий</p>" })).toEqual({ ...everything, bodyHtml: "<p>Новий</p>" });
+        expect(withUntold(everything, { untold: () => "" }).bodyHtml).toBe("");
     });
 
     it("keeps the template of the document on offer, but only for its own type", () => {

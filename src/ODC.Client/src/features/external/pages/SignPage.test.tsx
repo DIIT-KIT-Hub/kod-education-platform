@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256 } from "@/shared/signing/formats";
-import type { Schemas } from "@/test/factories";
+import { activateLocale } from "@/shared/i18n/i18n";
+import { makeAuthContext, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { file, json, mockApi, problem } from "@/test/server";
 import { resetSigning, signing, signingCommands } from "@/test/signing";
@@ -65,6 +66,8 @@ beforeEach(async () => {
     mockApi("get", "/api/v1/external-signing/document", () => json(document));
 });
 
+afterEach(() => activateLocale("uk"));
+
 /**
  * Opens the page.
  * @param url The address.
@@ -101,6 +104,26 @@ describe("SignPage", () => {
         expect(codes[0]?.headers.get("X-CSRF-TOKEN")).toBe("first-token");
         // Nothing of the document is known before the proof.
         expect(screen.queryByText("Договір оренди")).not.toBeInTheDocument();
+    });
+
+    it("tells a person who never heard of it what the cabinet is", async () => {
+        open();
+        expect(await screen.findByText(/^КОД — це кабінет організаційних документів/)).toBeInTheDocument();
+    });
+
+    it("keeps the code of the letter when the person changes the language, and sends it nowhere", async () => {
+        const remembered = mockApi("post", "/api/v1/auth/language");
+        mockApi("get", "/api/v1/auth/context", makeAuthContext(null, "en"));
+        const { user, router } = open("/sign#ORG-ABCDE-12345");
+        expect(await screen.findByRole("textbox", { name: "Код запрошення" })).toHaveValue("ORG-ABCDE-12345");
+
+        await user.click(screen.getByRole("button", { name: "English" }));
+
+        expect(await screen.findByRole("button", { name: "Українська" })).toBeInTheDocument();
+        expect(screen.getByRole("textbox")).toHaveValue("ORG-ABCDE-12345");
+        expect(remembered[0]?.body).toEqual({ language: "en" });
+        expect(remembered[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+        expect(router.state.location.hash).toBe("");
     });
 
     it("tells that a code opens nothing", async () => {

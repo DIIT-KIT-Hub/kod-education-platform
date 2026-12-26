@@ -6,22 +6,22 @@ namespace ODC.Processing.Core.Protocol;
 public static class ProcessingOutcomes
 {
     /// <summary>
-    /// The upload is no image of an accepted format (422).
+    /// The upload is no image of an accepted format, or no readable PDF where one may be sent (422).
     /// </summary>
     public const string NotAnImage = "not-an-image";
 
     /// <summary>
-    /// The image has too many pixels or took too long (422).
+    /// The image has too many pixels, or the upload took too long (422).
     /// </summary>
     public const string TooComplex = "too-complex";
 
     /// <summary>
-    /// The converter gave no result (422).
+    /// The program gave no result (422).
     /// </summary>
     public const string Failed = "failed";
 
     /// <summary>
-    /// The lane is full (503 with <c>Retry-After</c>).
+    /// The lane is full, or the program is not ready (503 with <c>Retry-After</c>): the same upload may be sent later.
     /// </summary>
     public const string Busy = "busy";
 }

@@ -39,10 +39,10 @@ public sealed class ResolutionWorkTests(PostgresDatabase database) : ResolutionT
         Assert.Empty(await WithMyResolutionsAsync(World.SignerA2));
         Assert.Contains((World.ReaderA.Id, NotificationKind.ResolutionAssigned), Notified());
 
-        Assert.True((await Member(Head).SendAsync(new ChangeAssigneesCommand(id, [Leads(World.ReaderA)], await RevisionAsync(id)))).IsSuccess);
+        Assert.True((await Member(Head).SendAsync(new ChangeAssigneesCommand(id, [Leads(World.ReaderA)], await ResolutionRevisionAsync(id)))).IsSuccess);
         Assert.False(await SeesAsync(World.SignerA2, document));
 
-        Assert.True((await Member(Head).SendAsync(new CancelResolutionCommand(id, "Уже не потрібно", await RevisionAsync(id)))).IsSuccess);
+        Assert.True((await Member(Head).SendAsync(new CancelResolutionCommand(id, "Уже не потрібно", await ResolutionRevisionAsync(id)))).IsSuccess);
         Assert.False(await SeesAsync(World.ReaderA, document));
         Assert.Contains(AuditActions.ResolutionCancelled, World.Audit.Actions());
     }
@@ -55,7 +55,7 @@ public sealed class ResolutionWorkTests(PostgresDatabase database) : ResolutionT
 
         Assert.True((await ReportAsync(World.ReaderA, id)).IsSuccess);
         Assert.Contains((Head.Id, NotificationKind.ResolutionReported), Notified());
-        Assert.True((await Member(Head).SendAsync(new ReturnReportCommand(id, World.ReaderA.Id, "Додайте копію", await RevisionAsync(id)))).IsSuccess);
+        Assert.True((await Member(Head).SendAsync(new ReturnReportCommand(id, World.ReaderA.Id, "Додайте копію", await ResolutionRevisionAsync(id)))).IsSuccess);
         Assert.Contains((World.ReaderA.Id, NotificationKind.ResolutionReturned), Notified());
 
         var returned = Assert.Single((await SectionAsync(World.ReaderA, document)).Items);
@@ -86,7 +86,7 @@ public sealed class ResolutionWorkTests(PostgresDatabase database) : ResolutionT
 
         Assert.True((await ReportAsync(World.ReaderA, id)).IsSuccess);
         Assert.Equal(ResolutionDesk.OpenBelowErrorCode, (await AcceptAsync(Head, id, World.ReaderA)).Error?.Code);
-        Assert.Equal(ResolutionDesk.OpenBelowErrorCode, (await Member(Head).SendAsync(new CancelResolutionCommand(id, null, await RevisionAsync(id)))).Error?.Code);
+        Assert.Equal(ResolutionDesk.OpenBelowErrorCode, (await Member(Head).SendAsync(new CancelResolutionCommand(id, null, await ResolutionRevisionAsync(id)))).Error?.Code);
 
         // Whoever was given only the part reads only it, though its author answers for the whole.
         var theirs = Assert.Single((await SectionAsync(World.SignerA2, document)).Items);
@@ -122,7 +122,7 @@ public sealed class ResolutionWorkTests(PostgresDatabase database) : ResolutionT
     {
         var document = await RegisterAsync(submit: true, World.SignerA);
         var id = (await WriteAsync(Head, document, Today, Leads(World.SignerA))).Ok();
-        var revision = await RevisionAsync(id);
+        var revision = await ResolutionRevisionAsync(id);
 
         var section = (await Guest(World.SignerA).SendAsync(new GetDocumentResolutionsQuery(document))).Ok();
         Assert.Empty(section.Items);
@@ -142,7 +142,7 @@ public sealed class ResolutionWorkTests(PostgresDatabase database) : ResolutionT
     {
         var document = await RegisterAsync(submit: true, World.SignerA);
         var id = (await WriteAsync(Head, document, Today, Leads(World.ReaderA))).Ok();
-        var seen = await RevisionAsync(id);
+        var seen = await ResolutionRevisionAsync(id);
         Assert.True((await Member(Head).SendAsync(new MoveResolutionDueCommand(id, Today.AddDays(2), "Чекаємо на лист", seen))).IsSuccess);
 
         Assert.Equal("concurrency", (await Member(Head).SendAsync(new ChangeControlCommand(id, false, seen))).Error?.Code);
@@ -163,7 +163,7 @@ public sealed class ResolutionWorkTests(PostgresDatabase database) : ResolutionT
     {
         var document = await RegisterAsync(submit: true, World.SignerA);
         var id = (await WriteAsync(Head, document, Today, Leads(World.ReaderA))).Ok();
-        var revision = await RevisionAsync(id);
+        var revision = await ResolutionRevisionAsync(id);
 
         Assert.Equal(ErrorType.Forbidden, (await Member(World.ReaderA).SendAsync(new CancelResolutionCommand(id, null, revision))).Failure());
         Assert.Equal(ErrorType.Forbidden, (await Member(World.ReaderA).SendAsync(new MoveResolutionDueCommand(id, Today.AddDays(1), "Причина", revision))).Failure());
@@ -216,7 +216,7 @@ public sealed class ResolutionWorkTests(PostgresDatabase database) : ResolutionT
         var document = await RegisterAsync(submit: true, World.SignerA);
         var id = (await WriteAsync(Head, document, null, Leads(World.ReaderA))).Ok();
         await ReportAsync(World.ReaderA, id);
-        await Member(Head).SendAsync(new ReturnReportCommand(id, World.ReaderA.Id, "Ірино, додайте копію", await RevisionAsync(id)));
+        await Member(Head).SendAsync(new ReturnReportCommand(id, World.ReaderA.Id, "Ірино, додайте копію", await ResolutionRevisionAsync(id)));
 
         await using var db = World.OpenContext();
         await new ResolutionTraces().ForgetAsync(db, [World.ReaderA.Id], Token);

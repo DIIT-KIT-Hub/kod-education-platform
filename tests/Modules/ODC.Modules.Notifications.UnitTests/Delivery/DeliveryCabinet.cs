@@ -137,6 +137,7 @@ internal sealed class DeliveryCabinet : IDisposable
             Person.Id,
             current => current with { Email = new Dictionary<NotificationCategory, DeliveryMode>(current.Email) { [category] = mode } },
             static () => { },
+            shownRevision: null,
             TestContext.Current.CancellationToken);
 
     /// <summary>
@@ -220,7 +221,13 @@ internal sealed class DeliveryCabinet : IDisposable
         public List<(string Action, string? EntityId, string? Details)> Entries { get; } = [];
 
         public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either)
-            => Entries.Add((action, entityId, details));
+        {
+            // Two requests at once share the record.
+            lock (Entries)
+            {
+                Entries.Add((action, entityId, details));
+            }
+        }
 
         public void AddFor(string action, Guid userId, string? userName, string? details = null) => Entries.Add((action, userId.ToString(), details));
 

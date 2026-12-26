@@ -4,6 +4,7 @@ import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { AnnexDto, DocumentTypeOptionDto } from "@/shared/api/schema";
 import { formatFileSize } from "@/shared/i18n/format";
+import { useReveal } from "@/shared/lib/reveal";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
@@ -16,7 +17,9 @@ import { toast } from "@/shared/ui/Toast";
 import { annexesApi, maxAnnexTitle } from "@/features/documents/api/annexesApi";
 import { fittingFiles } from "@/features/documents/lib/annexes";
 import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
+import { isStaleChange } from "@/features/documents/lib/staleChange";
 import { DocumentTypeFields } from "./DocumentTypeFields";
+import { StaleChange } from "./StaleChange";
 
 /**
  * Props of {@link AnnexDialog}.
@@ -34,6 +37,8 @@ export interface AnnexDialogProps {
     readonly open: boolean;
     /** Reads the annexes again after the change. */
     readonly onSaved: () => Promise<void>;
+    /** Opens the window anew with the annex as the server has it now. */
+    readonly onReload: () => Promise<void>;
     /** Closes the window. */
     readonly onClose: () => void;
 }
@@ -43,7 +48,7 @@ export interface AnnexDialogProps {
  * @param props The props.
  * @returns The window.
  */
-export function AnnexDialog({ documentId, annex, types, accept, open, onSaved, onClose }: AnnexDialogProps) {
+export function AnnexDialog({ documentId, annex, types, accept, open, onSaved, onReload, onClose }: AnnexDialogProps) {
     const { t } = useLingui();
     const [title, setTitle] = useState(annex.title);
     const [typeId, setTypeId] = useState(annex.type.id);
@@ -51,6 +56,9 @@ export function AnnexDialog({ documentId, annex, types, accept, open, onSaved, o
     const [file, setFile] = useState<File | null>(null);
     const [checked, setChecked] = useState(false);
     const [saving, setSaving] = useState(false);
+    // Counts the refusals of a change made from an earlier revision, so each one brings the explanation into view.
+    const [stale, setStale] = useState(0);
+    const staleNotice = useReveal(stale);
     const fields = types.find((type) => type.id === typeId)?.fields ?? [];
     const options = types
         .filter((type) => type.isActive || type.id === annex.type.id)
@@ -84,6 +92,7 @@ export function AnnexDialog({ documentId, annex, types, accept, open, onSaved, o
         setSaving(true);
         try {
             await annexesApi.update(documentId, annex.id, {
+                revision: annex.revision ?? 0,
                 title: title.trim(),
                 description: annex.description,
                 typeId,
@@ -94,6 +103,11 @@ export function AnnexDialog({ documentId, annex, types, accept, open, onSaved, o
             await onSaved();
             onClose();
         } catch (failure) {
+            if (isStaleChange(failure)) {
+                setStale((count) => count + 1);
+                return;
+            }
+
             toast(describeError(failure, t`Не вдалося змінити додаток. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setSaving(false);
@@ -118,6 +132,11 @@ export function AnnexDialog({ documentId, annex, types, accept, open, onSaved, o
             }
         >
             <div className={layout.stack}>
+                {stale > 0 && (
+                    <div ref={staleNotice}>
+                        <StaleChange title={t`Додаток змінено в іншому місці`} onLoad={onReload} />
+                    </div>
+                )}
                 <Field label={t`Назва додатка`} required error={checked && !title.trim() ? t`Вкажіть назву додатка.` : undefined}>
                     {(ids) => (
                         <TextInput

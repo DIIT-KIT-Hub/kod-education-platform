@@ -79,10 +79,10 @@ internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across
         foreach (var recipient in recipients)
         {
             messages.Add(EmailLayout.InLanguage(recipient.Language, () => EmailLayout.Render(recipient.Email, recipient.Name, EmailPriority.Notice, new EmailContent(
-                Texts.T("Нове звернення № {0}: {1}", ticket.Number, ticket.Subject),
-                Texts.T("Нове звернення"),
+                Texts.T("Нове звернення до підтримки № {0}: {1}", ticket.Number, ticket.Subject),
+                Texts.T("Нове звернення до підтримки"),
                 ticket.Subject,
-                Texts.T("{0} створює звернення. Відкрийте його в кабінеті, щоб відповісти або взяти в роботу.", author.Name),
+                Texts.T("{0} створює звернення до підтримки. Відкрийте його в кабінеті, щоб відповісти або взяти в роботу.", author.Name),
                 [
                     new(Texts.T("Номер"), $"№{ticket.Number}"),
                     new(Texts.T("Категорія"), CategoryName(ticket.Category)),
@@ -93,7 +93,7 @@ internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across
                 quote,
                 Texts.T("Відкрити звернення"),
                 url,
-                Texts.T("Ви отримали цей лист, бо опрацьовуєте звернення в КОД. Лист надіслано автоматично, відповідати на нього не потрібно.")))));
+                Texts.T("Ви отримали цей лист, бо опрацьовуєте звернення до підтримки в КОД. Лист надіслано автоматично, відповідати на нього не потрібно.")))));
         }
 
         // Stored before the reaction counts as done: a failure is a failed attempt the outbox tries again.

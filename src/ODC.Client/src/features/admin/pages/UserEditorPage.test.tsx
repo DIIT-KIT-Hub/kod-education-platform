@@ -222,7 +222,7 @@ describe("UserEditorPage — an existing account", () => {
 
         // The heaviest action stands after the others.
         const block = await screen.findByRole("button", { name: "Заблокувати" });
-        const sessions = screen.getByRole("button", { name: "Завершити всі сесії" });
+        const sessions = screen.getByRole("button", { name: "Завершити всі сеанси" });
         expect(sessions.compareDocumentPosition(block)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
         await page.user.click(block);
         expect(await answerConfirm(page.user, "Заблокувати")).toBe("Заблокувати обліковий запис?");
@@ -281,9 +281,9 @@ describe("UserEditorPage — an existing account", () => {
         await answerConfirm(page.user, "Скинути автентифікатор");
         await findToast("Автентифікатор скинуто");
 
-        await page.user.click(screen.getByRole("button", { name: "Завершити всі сесії" }));
-        await answerConfirm(page.user, "Завершити всі сесії");
-        await findToast("Сесії завершено");
+        await page.user.click(screen.getByRole("button", { name: "Завершити всі сеанси" }));
+        await answerConfirm(page.user, "Завершити всі сеанси");
+        await findToast("Сеанси завершено");
 
         expect([reset.length, authenticator.length, sessions.length]).toEqual([1, 1, 1]);
     });
@@ -299,7 +299,7 @@ describe("UserEditorPage — an existing account", () => {
         expect(screen.getByRole("textbox", { name: /Електронна пошта/ })).toHaveAttribute("readonly");
         expect(screen.queryByRole("button", { name: "Скинути пароль" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Скинути автентифікатор" })).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Завершити всі сесії" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Завершити всі сеанси" })).toBeInTheDocument();
     });
 
     it("does nothing when a security action is cancelled", async () => {
@@ -479,7 +479,7 @@ describe("UserEditorPage — an existing account", () => {
 
         expect(await screen.findByRole("button", { name: "Заблокувати" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Скинути пароль" })).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Завершити всі сесії" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Завершити всі сеанси" })).not.toBeInTheDocument();
     });
 
     it("reports a refused save", async () => {
@@ -650,7 +650,7 @@ describe("UserEditorPage — what the viewer may change", () => {
     it("offers no unlock for an account nothing locks", async () => {
         renderExisting();
 
-        expect(await screen.findByRole("button", { name: "Завершити всі сесії" })).toBeInTheDocument();
+        expect(await screen.findByRole("button", { name: "Завершити всі сеанси" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Зняти блокування входу" })).not.toBeInTheDocument();
     });
 

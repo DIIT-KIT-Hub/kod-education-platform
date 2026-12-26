@@ -20,11 +20,11 @@ export function Content() {
             <Table caption="Who sees what in the history" columns={["Who you are", "Events you see"]}>
                 <tr>
                     <th scope="row">The author, or an employee who can see the documents of the unit or organization</th>
-                    <td>All: creation, changes of the details, file and route, sending, signatures, refusals, archiving.</td>
+                    <td>All: creation, changes of the details, file and route, sending, signatures, declines, archiving.</td>
                 </tr>
                 <tr>
                     <th scope="row">A person on the route</th>
-                    <td>Sending, signatures, refusals and completion since you were added to the route.</td>
+                    <td>Sending, signatures, declines and completion since you were added to the route.</td>
                 </tr>
             </Table>
 

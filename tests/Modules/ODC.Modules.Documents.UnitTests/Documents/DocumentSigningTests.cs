@@ -281,15 +281,15 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         var id = await CreateAsync(submit: true);
         (await SignAsync(World.SignerA, id)).Ok();
         await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Інший рівень"));
-        UpdateDocumentCommand Update(SignatureChoiceDto profile)
-            => new(id, "Наказ про відпустки", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id, World.SignerA2.Id), profile, false, null);
+        async Task<UpdateDocumentCommand> UpdateAsync(SignatureChoiceDto profile)
+            => new(id, await RevisionAsync(id), "Наказ про відпустки", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id, World.SignerA2.Id), profile, false, null);
 
-        Assert.True((await World.As(World.AuthorA).SendAsync(Update(Cades with { Level = "T" }))).IsSuccess);
+        Assert.True((await World.As(World.AuthorA).SendAsync(await UpdateAsync(Cades with { Level = "T" }))).IsSuccess);
         var kept = await GetAsync(World.AuthorA, id);
         Assert.Single(kept.Signatures);
         Assert.Equal("T", kept.Signature.Level);
 
-        Assert.True((await World.As(World.AuthorA).SendAsync(Update(Profile(SignatureFormat.PAdES)))).IsSuccess);
+        Assert.True((await World.As(World.AuthorA).SendAsync(await UpdateAsync(Profile(SignatureFormat.PAdES)))).IsSuccess);
         var changed = await GetAsync(World.AuthorA, id);
         Assert.Empty(changed.Signatures);
         Assert.Equal(AnnulmentReason.FormatChanged, Assert.Single(changed.AnnulledSignatures).Reason);
@@ -596,7 +596,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Додайте додаток"));
 
         var resend = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ про відпустки", "З додатком", BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id, World.SignerA2.Id), Cades, true, null));
+            id, await RevisionAsync(id), "Наказ про відпустки", "З додатком", BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id, World.SignerA2.Id), Cades, true, null));
 
         Assert.True(resend.IsSuccess);
         var document = await GetAsync(World.AuthorA, id);
@@ -615,7 +615,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Новий файл"));
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ про відпустки", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id, World.SignerA2.Id), Cades, false, Upload("v2.pdf", "%PDF-1.4 v2")));
+            id, await RevisionAsync(id), "Наказ про відпустки", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id, World.SignerA2.Id), Cades, false, Upload("v2.pdf", "%PDF-1.4 v2")));
 
         Assert.True(result.IsSuccess);
         var document = await GetAsync(World.AuthorA, id);
@@ -647,7 +647,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Без підписанта A"));
 
         Assert.True((await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ про відпустки", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Parallel(World.SignerA2.Id), Cades, false, null))).IsSuccess);
+            id, await RevisionAsync(id), "Наказ про відпустки", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Parallel(World.SignerA2.Id), Cades, false, null))).IsSuccess);
 
         var annulled = Assert.Single((await GetAsync(World.AuthorA, id)).AnnulledSignatures);
         Assert.Equal(AnnulmentReason.RouteChanged, annulled.Reason);
@@ -672,7 +672,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         await World.As(World.SignerA).SendAsync(new RejectDocumentCommand(id, "Невірні дати"));
 
         Assert.True((await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ про відпустки", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA2.Id), Cades, true, null))).IsSuccess);
+            id, await RevisionAsync(id), "Наказ про відпустки", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA2.Id), Cades, true, null))).IsSuccess);
         (await SignAsync(World.SignerA2, id)).Ok();
 
         var document = await GetAsync(World.SignerA2, id);
@@ -700,7 +700,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         Assert.Equal(told, World.NotificationEvents.Received.Count);
 
         // The edit form counts alike, saving the draft and another document go on.
-        var update = new UpdateDocumentCommand(id, "Наказ про відпустки", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, true, null);
+        var update = new UpdateDocumentCommand(id, await RevisionAsync(id), "Наказ про відпустки", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, true, null);
         Assert.Equal(ErrorType.TooManyRequests, (await author.SendAsync(update)).Failure());
         Assert.True((await author.SendAsync(update with { Submit = false })).IsSuccess);
         Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(await CreateAsync(submit: false), DocumentStatus.InSigning))).IsSuccess);

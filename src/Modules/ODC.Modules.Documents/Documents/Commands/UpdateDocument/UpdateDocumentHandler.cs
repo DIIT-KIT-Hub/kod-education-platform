@@ -89,6 +89,12 @@ internal sealed class UpdateDocumentHandler(
             return Error.Forbidden(Texts.T("Змінювати документ може лише його автор."));
         }
 
+        // A form opened before somebody saved the document in another window would write the former text and route back.
+        if (document.Revision != command.Revision)
+        {
+            return Error.Concurrency();
+        }
+
         // A signer is shown the file they sign: it is not replaced while one of them holds the turn.
         if (command.File is not null && await desk.CheckNobodySignsAsync(document, me, timeProvider.GetUtcNow(), cancellationToken) is { } signing)
         {
@@ -211,6 +217,7 @@ internal sealed class UpdateDocumentHandler(
             {
                 // Signatures that stop counting are kept as annulled with the file they were made on.
                 var now = timeProvider.GetUtcNow();
+                document.Revise();
                 document.UpdateDetails(command.Title, command.Description, command.DocumentTypeId, command.OrganizationUnitId);
                 document.FillIn(DocumentFields.Read(type.Value.Fields, command.Fields ?? []), command.Tags ?? []);
                 document.SetCounterparties(command.CounterpartyIds ?? []);

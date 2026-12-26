@@ -94,6 +94,7 @@ internal sealed class DocumentWorld : IDisposable
     public DocumentWorld(DbContextOptions<MasterDbContext> master, DbContextOptions<OrganizationDbContext> organization)
     {
         _masterOptions = master;
+        Files = new HashingFileStorage(Clock);
         World = new TwoOrganizations(master, organization);
         Clerk = Role("clerk", Permissions.Documents.View, Permissions.Documents.Create, Permissions.Documents.Sign);
         Registrar = Role("registrar", Permissions.Documents.View, Permissions.Documents.ViewOrganization, Permissions.Documents.Create, Permissions.Documents.Sign, Permissions.Documents.Manage, Permissions.Documents.ManageRoutes, Permissions.Documents.ManageTypes, Permissions.Documents.Register, Permissions.Documents.ManageJournals, Permissions.Counterparties.Manage, Permissions.Documents.Import);
@@ -204,7 +205,7 @@ internal sealed class DocumentWorld : IDisposable
     public ManualClock Clock { get; } = new(Start);
 
     /// <summary>Gets the private file storage.</summary>
-    public HashingFileStorage Files { get; } = new();
+    public HashingFileStorage Files { get; }
 
     /// <summary>Gets the malware scanner (none configured until a test turns it on).</summary>
     public ScriptedFileScanner Scanner { get; } = new() { IsConfigured = false };
@@ -463,7 +464,7 @@ internal sealed class DocumentWorld : IDisposable
     private MasterDbContext OpenMaster(OrganizationDbContext db)
     {
         var master = new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(_masterOptions)
-            .AddInterceptors(new MemberSync((profiles, cancellationToken) => MemberSync.CopyAsync(db, profiles, cancellationToken), static _ => { }))
+            .AddInterceptors(new MemberSync((profiles, _, cancellationToken) => MemberSync.CopyAsync(db, profiles, cancellationToken), null))
             .Options);
         lock (_ownMasters)
         {
@@ -540,8 +541,14 @@ internal sealed class DocumentWorld : IDisposable
     /// <summary>
     /// Keeps files in memory with their real SHA-256 digests and records deletions.
     /// </summary>
-    internal sealed class HashingFileStorage : IFileStorage
+    /// <param name="clock">Tells when a file is written (the system's by default).</param>
+    internal sealed class HashingFileStorage(TimeProvider? clock = null) : IFileStorage
     {
+        /// <summary>
+        /// When each file was written; one a test put there by hand counts as written long ago.
+        /// </summary>
+        private readonly Dictionary<string, DateTimeOffset> _written = [];
+
         /// <summary>Gets the stored files by key.</summary>
         public Dictionary<string, byte[]> Stored { get; } = [];
 
@@ -560,6 +567,7 @@ internal sealed class DocumentWorld : IDisposable
             lock (Stored)
             {
                 Stored[key] = buffer.ToArray();
+                _written[key] = (clock ?? TimeProvider.System).GetUtcNow();
             }
 
             return new StoredBlob(key, buffer.Length, Convert.ToHexStringLower(SHA256.HashData(buffer.ToArray())));
@@ -592,6 +600,16 @@ internal sealed class DocumentWorld : IDisposable
             }
 
             return Task.CompletedTask;
+        }
+
+        /// <inheritdoc />
+        public IAsyncEnumerable<string> ListWrittenBeforeAsync(string category, DateTimeOffset before, CancellationToken cancellationToken)
+        {
+            lock (Stored)
+            {
+                string[] keys = [.. In(category).Where(key => _written.GetValueOrDefault(key) < before)];
+                return keys.ToAsyncEnumerable();
+            }
         }
 
         /// <summary>

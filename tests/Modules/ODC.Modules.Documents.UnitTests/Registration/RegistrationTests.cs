@@ -153,6 +153,9 @@ public sealed class RegistrationTests(PostgresDatabase database) : RegistrationT
         Assert.All([hidden.Title, hidden.Summary, hidden.Correspondent, hidden.CorrespondentNumber, hidden.Registrar], static text => Assert.Null(text));
         Assert.Equal(own, book.Items[1].DocumentId);
 
+        // Every line has an identifier of its own, which tells nothing but the place in the book.
+        Assert.Equal(["2026-1", "2026-2"], book.Items.Select(static e => e.Id));
+
         // Neither the search nor the correspondent finds a hidden line by what it withholds.
         Assert.Empty((await ReadAsync(desk, BuiltInRegistrationJournals.Incoming, new JournalFilterDto { Search = "55-А" })).Items);
         Assert.Equal(own, Assert.Single((await ReadAsync(desk, BuiltInRegistrationJournals.Incoming, new JournalFilterDto { Correspondent = "промінь" })).Items).DocumentId);

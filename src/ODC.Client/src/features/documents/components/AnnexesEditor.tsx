@@ -110,6 +110,27 @@ export function AnnexesEditor({ documentId, types, accept, disabled, onBusyChang
     }
 
     /**
+     * Opens the window of an annex anew with what the server has now; one that is gone closes it.
+     * @param id The annex.
+     */
+    async function reopen(id: string): Promise<void> {
+        await refreshDocuments(queryClient);
+        // A reading that failed is told by the query itself, and the window stays with what was entered.
+        const state = queryClient.getQueryState(annexesQuery(documentId).queryKey);
+        if (state?.status !== "success" || state.isInvalidated) {
+            return;
+        }
+
+        const annex = state.data?.find((item) => item.id === id);
+        if (annex) {
+            setOpened((previous) => ({ annex, shown: true, round: (previous?.round ?? 0) + 1 }));
+        } else {
+            toast(t`Цього додатка вже немає в документі.`, { tone: "warning" });
+            setOpened((previous) => previous && { ...previous, shown: false });
+        }
+    }
+
+    /**
      * Takes an annex off after a confirmation.
      * @param annex The annex.
      */
@@ -208,6 +229,7 @@ export function AnnexesEditor({ documentId, types, accept, disabled, onBusyChang
                     accept={accept}
                     open={opened.shown}
                     onSaved={() => refreshDocuments(queryClient)}
+                    onReload={() => reopen(opened.annex.id)}
                     onClose={() => setOpened((previous) => previous && { ...previous, shown: false })}
                 />
             )}

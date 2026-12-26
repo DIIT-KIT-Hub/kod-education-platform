@@ -82,7 +82,7 @@ internal sealed class TwoOrganizations : IDisposable
         // The organization's copies of the accounts follow the accounts, as MemberSync does in production (a change of
         // only the last sign-in, written later there, is not copied here).
         Master = new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(master)
-            .AddInterceptors(new MemberSync((profiles, cancellationToken) => MemberSync.CopyAsync(Db, profiles, cancellationToken), static _ => { }), _deleted)
+            .AddInterceptors(new MemberSync((profiles, _, cancellationToken) => MemberSync.CopyAsync(Db, profiles, cancellationToken), null), _deleted)
             .Options);
 
         OrganizationType = new UnitType("ORGANIZATION", "Організація", isOrganization: true);
@@ -539,6 +539,10 @@ internal sealed class TwoOrganizations : IDisposable
             Stored.Remove(storageKey);
             return Task.CompletedTask;
         }
+
+        /// <inheritdoc />
+        public IAsyncEnumerable<string> ListWrittenBeforeAsync(string category, DateTimeOffset before, CancellationToken cancellationToken)
+            => Stored.Keys.Where(key => key.StartsWith(category + "/", StringComparison.Ordinal)).ToAsyncEnumerable();
     }
 
     /// <summary>

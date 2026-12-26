@@ -19,8 +19,8 @@ using ODC.Platform.Shared.Domain.Users;
 namespace ODC.Platform.UnitTests.Infrastructure.Tenancy;
 
 /// <summary>
-/// What keeps working when a part does not: e-mails tried again with growing pauses, member copies remembered for a
-/// repair, only real profile changes copied at once (a sign-in later), a registry read that raced a change done again,
+/// What keeps working when a part does not: e-mails tried again with growing pauses, only real profile changes copied at
+/// once (a sign-in waits in the queue: <see cref="MemberRepairTests"/>), a registry read that raced a change done again,
 /// and work across organizations that leaves out an organization which is behind or fails, except for decisions that
 /// need every organization.
 /// </summary>
@@ -85,39 +85,21 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
     }
 
     [Fact]
-    public void Member_copies_due_are_merged_per_organization_and_taken_once()
-    {
-        var repairs = new MemberRepairs();
-        var organization = Guid.NewGuid();
-        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
-
-        repairs.Add(organization, [first]);
-        repairs.Add(organization, [first, second]);
-        repairs.Add(MemberRepairs.Everywhere, [second]);
-
-        var taken = repairs.Take().OrderBy(static t => t.OrganizationId == MemberRepairs.Everywhere).ToList();
-        Assert.Equal(2, taken.Count);
-        Assert.Equal(organization, taken[0].OrganizationId);
-        Assert.Equal(new[] { first, second }.Order(), taken[0].UserIds.Order());
-        Assert.Equal([second], taken[1].UserIds);
-        Assert.Empty(repairs.Take());
-        Assert.False(repairs.Any);
-    }
-
-    [Fact]
-    public async Task Only_real_profile_changes_are_copied_at_once_and_a_sign_in_later()
+    public async Task Only_real_profile_changes_are_copied_at_once_and_a_sign_in_waits_in_the_queue()
     {
         database.Reset();
         var copied = new List<MemberProfile>();
-        var later = new List<MemberProfile>();
+        var sync = new MemberSync(
+            (profiles, _, _) =>
+            {
+                copied.AddRange(profiles);
+                return Task.CompletedTask;
+            },
+            new MemberRepairs(null!, TimeProvider.System));
+
+        // The rows of the queue are written as the transaction commits, by the interceptor that stands before the copies.
         await using var master = new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions)
-            .AddInterceptors(new MemberSync(
-                (profiles, _) =>
-                {
-                    copied.AddRange(profiles);
-                    return Task.CompletedTask;
-                },
-                later.AddRange))
+            .AddInterceptors(new MemberQueueInterceptor(sync), sync)
             .Options);
         var user = new User("petrenko@odc.test", "Петренко", "Іван", null);
         master.Users.Add(user);
@@ -129,13 +111,13 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
         user.SecurityStamp = Guid.NewGuid().ToString();
         await master.SaveChangesAsync(Token);
         Assert.Single(copied);
-        Assert.Empty(later);
+        Assert.Equal(1, await RevisionAsync());
 
         // Signing in never waits for the organizations' databases.
         user.RecordSignIn(Now);
         await master.SaveChangesAsync(Token);
         Assert.Single(copied);
-        Assert.Equal(Now, Assert.Single(later).LastSignInAt);
+        Assert.Equal(2, await RevisionAsync());
 
         user.UpdatePersonalData("Петренко-Коваль", "Іван", null, null);
         await master.SaveChangesAsync(Token);
@@ -159,7 +141,14 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
         master.Update(user);
         await master.SaveChangesAsync(Token);
         Assert.Equal(3, copied.Count);
-        Assert.Single(later);
+        Assert.Equal(4, await RevisionAsync());
+
+        // How many of the changes asked for the copies.
+        async Task<long> RevisionAsync()
+        {
+            await using var check = new MasterDbContext(database.MasterOptions);
+            return (await check.MemberRepairs.AsNoTracking().SingleAsync(Token)).Revision;
+        }
     }
 
     [Fact]

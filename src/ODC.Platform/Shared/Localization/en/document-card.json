@@ -5,7 +5,6 @@
   "Пошук": "Search",
   "Сортування": "Sorting",
   "Знайдено понад {0} документів. Звузьте відбір, щоб експортувати їх частинами.": "More than {0} documents were found. Narrow the filters to export them in parts.",
-  "Стан": "Status",
   "Створено": "Created",
   "Надіслано на підписання": "Sent for signing",
   "Завершено": "Completed",
@@ -26,12 +25,12 @@
   "document-status|На розгляді": "Under review",
   "document-status|Погоджено": "Approved",
   "document-status|Підписано": "Signed",
-  "document-status|Відхилено": "Rejected",
+  "document-status|Відхилено": "Declined",
   "document-status|В архіві": "Archived",
   "signer-status|підписано": "signed",
   "signer-status|погоджено": "approved",
   "signer-status|ознайомлено": "acknowledged",
   "signer-status|копію надіслано": "copy sent",
-  "signer-status|відмова": "refused",
+  "signer-status|відмова": "declined",
   "signer-status|очікується": "awaited"
 }

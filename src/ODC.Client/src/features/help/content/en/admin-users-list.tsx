@@ -46,7 +46,7 @@ export function Content() {
                 <tr>
                     <th scope="row">Temporarily locked</th>
                     <td>Too many wrong codes or passwords in a row.</td>
-                    <td>Wait: the lock ends by itself. If the person needs to sign in now, sign out all their sessions.</td>
+                    <td>Wait: the lock ends by itself. If the person needs to sign in now, lift the lock on the person's card.</td>
                 </tr>
                 <tr>
                     <th scope="row">Blocked</th>

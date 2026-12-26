@@ -14,6 +14,8 @@ using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 using ODC.Web.Logging;
+using ODC.Web.Realtime;
+using StackExchange.Redis;
 
 namespace ODC.Web.Hosting;
 
@@ -28,7 +30,9 @@ namespace ODC.Web.Hosting;
 /// slices answer it themselves, this covers every other path that ends a pending sign-in), a change of one's own account by
 /// a sign-in that was ended meanwhile 401 <c>unauthenticated</c> like any request of it (review R1-A02), and a database
 /// that did not answer in time, refused the connection or gave up a statement 503 <c>database_busy</c> with
-/// <c>Retry-After</c> (logged as an error all the same). Every answer carries a <c>code</c>.
+/// <c>Retry-After</c> (logged as an error all the same). A live connection that cannot begin because the backplane does not
+/// answer is 503 <c>realtime_unavailable</c>, with one warning a minute: every open page asks again until it is back, and the
+/// readiness tells of it (<see cref="BackplaneHealthCheck"/>). Every answer carries a <c>code</c>.
 /// </summary>
 /// <param name="problemDetails">The problem details service.</param>
 /// <param name="throttle">Keeps what anybody can cause from filling the log.</param>
@@ -55,6 +59,7 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
         }
 
         var invalidText = IsInvalidText(exception);
+        var withoutBackplane = httpContext.Request.Path.StartsWithSegments(LiveHub.Route, StringComparison.OrdinalIgnoreCase) && IsBackplaneAway(exception);
 
         // Every answer names a machine code the client can rely on, as the answers of the slices do.
         var (status, detail, code) = exception switch
@@ -71,11 +76,19 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
             SigningKeyUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Сервер зараз не може підтвердити вхід. Спробуйте ще раз за кілька секунд."), "signing_unavailable"),
             OrganizationUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Одна з організацій зараз недоступна, тож зміну не перевірено в усіх. Спробуйте пізніше."), "organization_unavailable"),
             StorageUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Сховище файлів зараз недоступне. Спробуйте ще раз за хвилину."), "storage_unavailable"),
+            _ when withoutBackplane => (StatusCodes.Status503ServiceUnavailable, LiveBackplaneMiddleware.Refusal(), LiveBackplaneMiddleware.Code),
             _ when IsDatabaseBusy(exception) => (StatusCodes.Status503ServiceUnavailable, Texts.T("База даних зараз перевантажена або недоступна. Спробуйте ще раз за кілька секунд."), "database_busy"),
             _ => (StatusCodes.Status500InternalServerError, Texts.T("Сталася помилка на сервері. Спробуйте пізніше."), "internal_error"),
         };
 
-        if (status >= StatusCodes.Status500InternalServerError && exception is not OrganizationUnavailableException)
+        if (withoutBackplane)
+        {
+            if (throttle.Count("backplane-away") is { } refused)
+            {
+                LogBackplaneAway(logger, refused, exception);
+            }
+        }
+        else if (status >= StatusCodes.Status500InternalServerError && exception is not OrganizationUnavailableException)
         {
             var path = SecretPaths.Hide(httpContext.Request.Path.Value ?? string.Empty);
             LogUnhandled(logger, path, exception);
@@ -138,6 +151,33 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
 
         return false;
     }
+
+    /// <summary>
+    /// Whether Redis, the backplane of the live connections, did not answer, at any depth.
+    /// </summary>
+    /// <param name="exception">The exception.</param>
+    /// <returns>The result.</returns>
+    private static bool IsBackplaneAway(Exception exception)
+    {
+        for (Exception? current = exception; current is not null and not OperationCanceledException; current = current.InnerException)
+        {
+            if (current is RedisConnectionException or RedisTimeoutException)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Logs live connections refused while the backplane does not answer.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">The refused ones since the last line.</param>
+    /// <param name="exception">The newest failure.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The backplane (Realtime:Redis) does not answer: {Count} live connections were refused with 503 since the last line")]
+    private static partial void LogBackplaneAway(ILogger logger, int count, Exception exception);
 
     /// <summary>
     /// Logs requests outside the API that could not be read.

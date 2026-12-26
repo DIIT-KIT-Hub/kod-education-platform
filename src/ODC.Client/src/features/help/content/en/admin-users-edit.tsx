@@ -60,7 +60,7 @@ export function Content() {
             </p>
             <p>
                 If the person loses a permission that applies to the whole cabinet, their sessions end and they sign in again. These
-                permissions are administering all organizations, managing roles or news, and handling requests.
+                permissions are administering all organizations, managing roles or news, and handling support requests.
             </p>
             <h2>Badges on the card</h2>
             <Table caption="Badges at the top of an employee's card" columns={["Badge", "What it means"]}>

@@ -258,8 +258,10 @@ public sealed partial class Document
         _signers.First(s => s.UserId == fromId && s.Status is SignerStatus.Pending or SignerStatus.Superseded).Reassign(toId, moment);
         Withhold([fromId]);
 
-        // Touching the root makes the replacement collide with a decision made at the same moment.
+        // Touching the root makes the replacement collide with a decision made at the same moment, and a form of the author
+        // opened before it names a route the document no longer has.
         UpdatedAt = moment;
+        Revise();
     }
 
     /// <summary>
@@ -304,6 +306,12 @@ public sealed partial class Document
     /// </summary>
     /// <param name="moment">The current moment.</param>
     internal void Touch(DateTimeOffset moment) => UpdatedAt = moment;
+
+    /// <summary>
+    /// Counts a saved change of what the author writes in the document's form: once per save, so whoever saved it knows the
+    /// revision they left behind.
+    /// </summary>
+    internal void Revise() => Revision++;
 
     /// <summary>
     /// Tells of a step of the whole package, once, by its main document.

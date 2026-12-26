@@ -23,7 +23,8 @@ internal sealed class UpdateNotificationSettingsEndpoint : IEndpoint
     /// <param name="settings">The new settings, all of them.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>204; 400 for a field left out or an hour that is none.</returns>
+    /// <returns>204; 400 for a field left out or an hour that is none; 409 <c>concurrency</c> when the settings changed since they
+    /// were shown.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         NotificationSettingsRequestDto settings,
         IRequestHandler<UpdateNotificationSettingsCommand, Result> handler,

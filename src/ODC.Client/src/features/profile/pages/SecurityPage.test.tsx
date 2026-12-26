@@ -261,7 +261,7 @@ describe("SecurityPage", () => {
         await confirmDialog(page, "Вийти на всіх інших пристроях?", "Вийти на інших пристроях");
 
         await waitFor(() => expect(calls).toHaveLength(1));
-        expect(await screen.findByText("Входи на інших пристроях завершено")).toBeInTheDocument();
+        expect(await screen.findByText("Сеанси на інших пристроях завершено")).toBeInTheDocument();
     });
 
     it("does nothing when signing out elsewhere is cancelled", async () => {

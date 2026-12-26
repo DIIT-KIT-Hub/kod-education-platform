@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Identity.DeviceBinding;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.Platform.Infrastructure.Identity.Tokens;
@@ -20,6 +21,7 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// <param name="dataProtection">Protects the family keys at rest.</param>
 /// <param name="lifetime">The sign-in lifetime.</param>
 /// <param name="jwt">The token options (reuse interval).</param>
+/// <param name="organizations">How many servers share the limits of the renewals.</param>
 /// <param name="standings">The sign-ins that stood a moment ago (reads).</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
@@ -28,6 +30,7 @@ public sealed partial class RefreshTokenStore(
     IDataProtectionProvider dataProtection,
     IOptions<SessionLifetimeOptions> lifetime,
     IOptions<JwtOptions> jwt,
+    IOptions<OrganizationOptions> organizations,
     SignInStandings standings,
     TimeProvider timeProvider,
     ILogger<RefreshTokenStore> logger)
@@ -51,7 +54,7 @@ public sealed partial class RefreshTokenStore(
     /// <summary>
     /// Bounds the renewals of one sign-in.
     /// </summary>
-    private readonly RenewalLimiter _renewals = new(timeProvider);
+    private readonly RenewalLimiter _renewals = new(timeProvider, organizations.Value.Servers);
 
     /// <summary>
     /// Starts a refresh token family for a completed sign-in, only while the account still has the security stamp the
@@ -230,7 +233,7 @@ public sealed partial class RefreshTokenStore(
 
     /// <summary>
     /// Tells how long a sign-in whose proofs of the device's key were refused too often
-    /// (<see cref="RenewalLimiter.MaxRefusedProofs"/> a minute, per server) waits before another one is read.
+    /// (<see cref="RenewalLimiter.MaxRefusedProofs"/> a minute, each server its share) waits before another one is read.
     /// </summary>
     /// <param name="signInId">The sign-in.</param>
     /// <returns>The pause, or <see langword="null"/> when a proof may be read.</returns>

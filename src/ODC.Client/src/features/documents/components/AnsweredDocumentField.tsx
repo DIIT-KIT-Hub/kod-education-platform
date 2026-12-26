@@ -21,6 +21,8 @@ const offeredCount = 8;
  * Props of {@link AnsweredDocumentField}.
  */
 export interface AnsweredDocumentFieldProps {
+    /** The outgoing document: it is no answer to itself. */
+    readonly documentId: string;
     /** The document chosen, if any. */
     readonly document: DocumentListItemDto | null;
     /** Called with the document, or null to take it off. */
@@ -32,12 +34,19 @@ export interface AnsweredDocumentFieldProps {
  * @param props The props.
  * @returns The field, or the chosen document.
  */
-export function AnsweredDocumentField({ document, onChange }: AnsweredDocumentFieldProps) {
+export function AnsweredDocumentField({ documentId, document, onChange }: AnsweredDocumentFieldProps) {
     const { t } = useLingui();
     const [term, setTerm] = useState("");
     const searching = document === null && term.length >= minTermLength;
     const found = useQuery({
-        ...documentListQuery({ scope: "Accessible", search: term, page: 1, pageSize: offeredCount, descending: false }),
+        ...documentListQuery({
+            scope: "Accessible",
+            search: term,
+            exclude: [documentId],
+            page: 1,
+            pageSize: offeredCount,
+            descending: false,
+        }),
         enabled: searching,
     });
 

@@ -61,7 +61,7 @@ internal static class AppealTexts
     {
         AppealReportDimension.Total => Texts.In("appeal", "Усього"),
         AppealReportDimension.Kind => Texts.In("appeal", "Вид звернення"),
-        AppealReportDimension.Topic => Texts.In("appeal", "Тематика"),
+        AppealReportDimension.Topic => Texts.In("appeal", "Тема"),
         AppealReportDimension.Way => Texts.In("appeal", "Спосіб надходження"),
         AppealReportDimension.Outcome => Texts.In("appeal", "Підсумок розгляду"),
         _ => Texts.In("appeal", "Відповідальний підрозділ"),

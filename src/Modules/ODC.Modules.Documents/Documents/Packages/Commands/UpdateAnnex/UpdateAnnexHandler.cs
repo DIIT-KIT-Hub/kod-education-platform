@@ -51,6 +51,11 @@ internal sealed class UpdateAnnexHandler(
             return DocumentAnnexes.NotFound();
         }
 
+        if (annex.Revision != request.Revision)
+        {
+            return Error.Concurrency();
+        }
+
         // The type the annex has stays allowed even if it is offered no more.
         var type = await types.FindForDocumentAsync(request.DocumentTypeId, annex.DocumentTypeId, cancellationToken);
         if (!type.IsSuccess)
@@ -118,6 +123,7 @@ internal sealed class UpdateAnnexHandler(
         {
             var now = timeProvider.GetUtcNow();
             var signatures = annex.Signatures.Count;
+            annex.Revise();
             annex.UpdateDetails(request.Title, request.Description, type.Id, package.Main.OrganizationUnitId);
             annex.FillIn(DocumentFields.Read(type.Fields, request.Fields), [.. annex.Tags.Select(static t => t.Tag)]);
             if (newFile is not null)

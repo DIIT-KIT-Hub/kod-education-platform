@@ -123,6 +123,7 @@ public sealed class DocumentsModule : IModule
             builder.Properties<DocumentFlow>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<CorrespondenceWay>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<DocumentNumbering>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<DocumentTextSource>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<DocumentTextState>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<AcquaintanceRoundState>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<AcquaintanceEntryState>().HaveConversion<string>().HaveMaxLength(16);
@@ -218,6 +219,8 @@ public sealed class DocumentsModule : IModule
         });
         services.AddScoped<SignedFileRetention>();
         services.AddBackgroundWork<SignedFileRetentionService>(WorkPlace.Worker);
+        services.AddScoped<SignedFileOrphans>();
+        services.AddBackgroundWork<SignedFileOrphanService>(WorkPlace.Worker);
 
         services.AddOptions<SigningOptions>().BindConfiguration(SigningOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<SigningOptions>, SigningSettings>();

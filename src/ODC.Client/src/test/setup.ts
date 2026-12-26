@@ -41,6 +41,15 @@ if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.sho
     });
 }
 
+// ProseMirror puts the caret beside the place of a click and moves it back to the boundary of the line with
+// Selection.modify, which happy-dom lacks. Nothing is laid out here, so a text node is one line.
+Selection.prototype.modify ??= function modify(this: Selection, _alter?: string, direction?: string, granularity?: string): void {
+    const node = this.focusNode;
+    if (granularity === "lineboundary" && node?.nodeType === Node.TEXT_NODE) {
+        this.collapse(node, direction === "backward" ? 0 : (node.nodeValue ?? "").length);
+    }
+};
+
 // Scrolling into view is a no-op in tests.
 Element.prototype.scrollIntoView ??= vi.fn();
 

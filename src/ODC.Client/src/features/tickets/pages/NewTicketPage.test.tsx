@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
@@ -20,7 +20,33 @@ function fileInput(): HTMLInputElement {
     return document.querySelector('input[type="file"]') as HTMLInputElement;
 }
 
+/**
+ * Asks the page like a browser whose tab is being closed.
+ * @returns Whether the page wants the person to be asked first.
+ */
+function asksBeforeLeaving(): boolean {
+    const event = new Event("beforeunload", { cancelable: true });
+    act(() => void window.dispatchEvent(event));
+    return event.defaultPrevented;
+}
+
 describe("NewTicketPage", () => {
+    it("warns before a written text or an added file is lost, not before anything is written", async () => {
+        const page = renderForm();
+        expect(asksBeforeLeaving()).toBe(false);
+
+        const subject = screen.getByRole("textbox", { name: /Тема/ });
+        await page.user.type(subject, "  ");
+        expect(asksBeforeLeaving()).toBe(false);
+        await page.user.type(subject, "Немає доступу");
+        expect(asksBeforeLeaving()).toBe(true);
+        await page.user.clear(subject);
+        expect(asksBeforeLeaving()).toBe(false);
+
+        await page.user.upload(fileInput(), new File(["x"], "log.txt", { type: "text/plain" }));
+        expect(asksBeforeLeaving()).toBe(true);
+    });
+
     it("sends the chosen category, priority, texts and files and opens the new request", async () => {
         const calls = mockApi("post", "/api/v1/tickets", { id: "ticket-7" });
         const page = renderForm();
@@ -35,6 +61,7 @@ describe("NewTicketPage", () => {
 
         expect(await screen.findByText("Звернення надіслано")).toBeInTheDocument();
         expect(await navigatedTo()).toBe("/requests/ticket-7");
+        expect(screen.queryByRole("heading", { name: "Вийти без збереження?" })).not.toBeInTheDocument();
         const form = calls[0]?.body as FormData;
         expect(form.get("category")).toBe("Access");
         expect(form.get("priority")).toBe("High");

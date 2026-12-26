@@ -2,7 +2,8 @@ namespace ODC.Web.UnitTests.Hosting;
 
 /// <summary>
 /// The samples of <c>deploy/</c>: an operator's command (<c>odc-command</c>) runs as isolated as the service
-/// (<c>odc.service</c>, whose exposure CI measures with systemd-analyze, which cannot read the script; review OPS-N1).
+/// (<c>odc.service</c>, whose exposure CI measures with systemd-analyze, which cannot read the script; review OPS-N1), and so does
+/// the worker (<c>odc-worker.service</c>), which has a role, a port, a log and an account of the broker of its own.
 /// </summary>
 public sealed class DeploymentSamplesTests
 {
@@ -27,18 +28,23 @@ public sealed class DeploymentSamplesTests
         ["MemoryMax"] = "a restore ended half way is worse than a slow machine",
     };
 
+    /// <summary>
+    /// The directives of the service the worker has with other values, with the reason.
+    /// </summary>
+    private static readonly Dictionary<string, string> DifferentInWorker = new(StringComparer.Ordinal)
+    {
+        ["ExecStart"] = "a port of its own",
+        ["Environment"] = "a role, a log and a broker's account of its own",
+        ["LoadCredentialEncrypted"] = "secrets of its own",
+        ["MemoryHigh"] = "it answers no requests",
+        ["MemoryMax"] = "it answers no requests",
+    };
+
     [Fact]
     public void A_command_of_the_operator_runs_as_isolated_as_the_service()
     {
-        var folder = Path.Combine(ServerAssemblies.RepositoryRoot(), "deploy");
-        var command = File.ReadAllText(Path.Combine(folder, "odc-command"));
-        var directives = File.ReadAllLines(Path.Combine(folder, "odc.service"))
-            .SkipWhile(static line => line != "[Service]")
-            .Skip(1)
-            .TakeWhile(static line => !line.StartsWith('['))
-            .Where(static line => line.Length > 0 && !line.StartsWith('#'))
-            .Where(static line => !Different.ContainsKey(line.Split('=', 2)[0]))
-            .ToList();
+        var command = File.ReadAllText(PathOf("odc-command"));
+        var directives = ServiceDirectives("odc.service").Where(static line => !Different.ContainsKey(line.Split('=', 2)[0])).ToList();
 
         Assert.Contains("RestrictNamespaces=true", directives);
         Assert.All(directives, directive => Assert.True(
@@ -46,4 +52,86 @@ public sealed class DeploymentSamplesTests
             $"odc-command lacks {directive}"));
         Assert.Contains("--property=ProtectHome=read-only ", command, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void The_worker_runs_as_isolated_as_the_service()
+    {
+        var worker = ServiceDirectives("odc-worker.service");
+        var service = ServiceDirectives("odc.service");
+
+        var shared = service.Where(static line => !DifferentInWorker.ContainsKey(line.Split('=', 2)[0])).ToList();
+        Assert.Contains("RestrictNamespaces=true", shared);
+        Assert.All(shared, directive => Assert.Contains(directive, worker));
+
+        // Nothing is loosened beside them: the only directive of the worker alone hides the key of the access tokens.
+        Assert.Equal(
+            ["InaccessiblePaths=-/etc/odc/jwt-signing-key.pem"],
+            worker.Where(line => !DifferentInWorker.ContainsKey(line.Split('=', 2)[0]) && !shared.Contains(line, StringComparer.Ordinal)));
+
+        // The variables both need (the environment, the folder of the IIT modules, no debugger) are the same.
+        Assert.All(service.Where(static line => line.StartsWith("Environment=", StringComparison.Ordinal)), variable => Assert.Contains(variable, worker));
+        Assert.Single(worker, static line => line.StartsWith("MemoryHigh=", StringComparison.Ordinal));
+        Assert.Single(worker, static line => line.StartsWith("MemoryMax=", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_worker_has_a_role_a_log_and_an_account_of_its_own_and_answers_only_this_machine()
+    {
+        var worker = ServiceDirectives("odc-worker.service");
+
+        Assert.Contains("Environment=Hosting__Role=Worker", worker);
+        Assert.Contains("Environment=Outbox__Delivery=Inline", worker);
+        Assert.Contains("Environment=Broker__UserName=odc_worker", worker);
+        Assert.Contains("Environment=Logs__FilePath=/var/log/odc/odc-worker-.log", worker);
+        Assert.Equal(
+            "ExecStart=/usr/bin/dotnet /opt/odc/current/ODC.Web.dll --urls http://127.0.0.1:8081",
+            Assert.Single(worker, static line => line.StartsWith("ExecStart=", StringComparison.Ordinal)));
+        Assert.DoesNotContain(worker, static line => line.Contains("Authentication__Jwt", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_workers_own_secrets_are_out_of_the_folder_the_commands_take_whole()
+    {
+        const string Common = "/etc/odc/credentials/";
+        const string Own = "/etc/odc/credentials-worker/";
+        var secrets = ServiceDirectives("odc-worker.service")
+            .Where(static line => line.StartsWith("LoadCredentialEncrypted=", StringComparison.Ordinal))
+            .Select(static line => line.Split('=', 2)[1].Split(':', 2))
+            .ToDictionary(static parts => parts[0], static parts => parts[1], StringComparer.Ordinal);
+
+        // systemd refuses a credential whose name is not the one it was encrypted under, and the name is the setting.
+        Assert.All(secrets, static secret => Assert.Contains(secret.Value, new[] { Common + secret.Key, Own + secret.Key }));
+        Assert.Equal(
+            ["Broker__Password", "Realtime__Redis__ConnectionString"],
+            secrets.Where(static secret => secret.Value.StartsWith(Own, StringComparison.Ordinal)).Select(static secret => secret.Key).Order(StringComparer.Ordinal));
+
+        // The accounts of the databases and the certificate's password are those of the service.
+        var service = ServiceDirectives("odc.service").Where(static line => line.StartsWith("LoadCredentialEncrypted=", StringComparison.Ordinal));
+        Assert.All(service, directive => Assert.Contains(directive, ServiceDirectives("odc-worker.service")));
+
+        var command = File.ReadAllText(PathOf("odc-command"));
+        Assert.Contains("for file in /etc/odc/credentials/*; do", command, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The directives of the section <c>[Service]</c> of a unit, without the comments.
+    /// </summary>
+    /// <param name="unit">The file's name.</param>
+    /// <returns>The lines.</returns>
+    private static List<string> ServiceDirectives(string unit)
+        =>
+        [
+            .. File.ReadAllLines(PathOf(unit))
+                .SkipWhile(static line => line != "[Service]")
+                .Skip(1)
+                .TakeWhile(static line => !line.StartsWith('['))
+                .Where(static line => line.Length > 0 && !line.StartsWith('#')),
+        ];
+
+    /// <summary>
+    /// Where a sample lies.
+    /// </summary>
+    /// <param name="name">The file's name in <c>deploy/</c>.</param>
+    /// <returns>The path.</returns>
+    private static string PathOf(string name) => Path.Combine(ServerAssemblies.RepositoryRoot(), "deploy", name);
 }

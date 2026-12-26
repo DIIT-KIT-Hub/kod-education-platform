@@ -10,6 +10,7 @@ using ODC.Platform.Infrastructure.Identity.DeviceBinding;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Identity;
@@ -39,6 +40,11 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
     /// Runs something right before a family is deleted.
     /// </summary>
     private readonly DeletionHook _deletion = new();
+
+    /// <summary>
+    /// The keys the servers share.
+    /// </summary>
+    private readonly EphemeralDataProtectionProvider _keys = new();
 
     /// <summary>
     /// The store under test.
@@ -75,18 +81,8 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
             _userId = user.Id;
         }
 
-        var keys = new EphemeralDataProtectionProvider();
         _store = Server();
         _otherServer = Server();
-
-        RefreshTokenStore Server() => new(
-            _services.GetRequiredService<IServiceScopeFactory>(),
-            keys,
-            Options.Create(new SessionLifetimeOptions { IdleTimeout = TimeSpan.FromHours(1), AbsoluteLifetime = TimeSpan.FromHours(12) }),
-            Options.Create(new JwtOptions { RefreshTokenReuseInterval = TimeSpan.FromSeconds(30) }),
-            new SignInStandings(_clock),
-            _clock,
-            NullLogger<RefreshTokenStore>.Instance);
     }
 
     /// <inheritdoc />
@@ -242,6 +238,35 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
 
         Assert.Equal(RefreshStatus.Limited, (await RefreshAsync(token)).Status);
         Assert.Equal(RefreshStatus.Reused, (await RefreshAsync(first.Token!)).Status);
+        Assert.Equal(0, await FamiliesAsync());
+    }
+
+    [Fact]
+    public async Task Several_servers_share_the_renewals_of_a_sign_in_and_a_reuse_still_revokes_it()
+    {
+        // Each server counted to the whole limit, so three of them let a sign-in renew three times as often.
+        var servers = Enumerable.Range(0, 3).Select(_ => Server(servers: 3)).ToList();
+        var first = await SignInAsync();
+        var token = first.Token!;
+        var rotated = 0;
+        foreach (var server in servers)
+        {
+            for (var i = 0; i <= RenewalLimiter.MaxRotations; i++)
+            {
+                var refreshed = await server.RefreshAsync(token, provenGeneration: null, "127.0.0.1", "tests", CancellationToken.None);
+                if (refreshed.Status == RefreshStatus.Limited)
+                {
+                    break;
+                }
+
+                Assert.Equal(RefreshStatus.Refreshed, refreshed.Status);
+                token = refreshed.Token!;
+                rotated++;
+            }
+        }
+
+        Assert.Equal(RenewalLimiter.MaxRotations, rotated);
+        Assert.Equal(RefreshStatus.Reused, (await servers[0].RefreshAsync(first.Token!, provenGeneration: null, "127.0.0.1", "tests", CancellationToken.None)).Status);
         Assert.Equal(0, await FamiliesAsync());
     }
 
@@ -615,6 +640,21 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
         });
         Assert.Empty(await _store.FindStandingIdsAsync(all, TestContext.Current.CancellationToken));
     }
+
+    /// <summary>
+    /// Opens the store of a server: the same database and keys, a memory of its own.
+    /// </summary>
+    /// <param name="servers">The servers of the cabinet.</param>
+    /// <returns>The store.</returns>
+    private RefreshTokenStore Server(int servers = 1) => new(
+        _services.GetRequiredService<IServiceScopeFactory>(),
+        _keys,
+        Options.Create(new SessionLifetimeOptions { IdleTimeout = TimeSpan.FromHours(1), AbsoluteLifetime = TimeSpan.FromHours(12) }),
+        Options.Create(new JwtOptions { RefreshTokenReuseInterval = TimeSpan.FromSeconds(30) }),
+        Options.Create(new OrganizationOptions { Servers = servers }),
+        new SignInStandings(_clock),
+        _clock,
+        NullLogger<RefreshTokenStore>.Instance);
 
     /// <summary>
     /// Signs the test user in under the first stamp.

@@ -88,7 +88,10 @@ const events: Record<DocumentHistoryEventType, { readonly title: MessageDescript
     Registered: { title: msg({ message: "Зареєстровано в журналі", context: "document-history" }), icon: BookMarked },
     ContractTermsChanged: { title: msg({ message: "Умови договору змінено", context: "document-history" }), icon: ScrollText },
     StageSkipped: { title: msg({ message: "Етап пропущено", context: "document-history" }), icon: SkipForward },
-    ContractClosed: { title: msg({ message: "Договір завершено або розірвано", context: "document-history" }), icon: FileCheck2 },
+    ContractClosed: {
+        title: msg({ message: "Договір позначено виконаним або розірваним", context: "document-history" }),
+        icon: FileCheck2,
+    },
 };
 
 /**

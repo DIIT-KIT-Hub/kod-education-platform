@@ -102,7 +102,7 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
             subject: z
                 .string()
                 .trim()
-                .min(1, t`Вкажіть тему звернення.`)
+                .min(1, t`Вкажіть короткий зміст звернення.`)
                 .max(longest.subject),
             summary: z.string().trim().max(longest.summary),
             topicId: z.string(),
@@ -298,9 +298,9 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
                         </Field>
                     )}
                     <Field
-                        label={t`Тема`}
+                        label={t({ message: "Короткий зміст", context: "appeal" })}
                         required
-                        hint={t`Не пишіть тут персональних даних: тема залишиться у звітах і після їх видалення.`}
+                        hint={t`Не пишіть тут персональних даних: короткий зміст залишиться у звітах і після їх видалення.`}
                         error={errors.subject?.message}
                         className={styles.full}
                     >
@@ -316,7 +316,7 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
                     <Field label={t`Зміст звернення`} error={errors.summary?.message} className={styles.full}>
                         {(ids) => <Textarea {...ids} {...register("summary")} maxLength={longest.summary} rows={4} />}
                     </Field>
-                    <Field label={t`Тематика`}>
+                    <Field label={t({ message: "Тема", context: "appeal" })}>
                         {(ids) => (
                             <Controller
                                 control={control}
@@ -329,7 +329,7 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
                                         onChange={field.onChange}
                                         onBlur={field.onBlur}
                                         options={[
-                                            { value: "", label: t`Без тематики` },
+                                            { value: "", label: t`Без теми` },
                                             ...options.topics
                                                 .filter((topic) => topic.isActive)
                                                 .map((topic) => ({ value: topic.id, label: topic.name })),
@@ -364,7 +364,7 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
                     <div className={styles.full}>
                         {isAnonymous ? (
                             <Alert title={t`Звернення не розглядатиметься`}>
-                                {t`Після реєстрації воно одразу отримає стан «Не розглядається», виконавця не призначають.`}
+                                {t`Після реєстрації воно одразу отримає статус «Не розглядається», виконавця не призначають.`}
                             </Alert>
                         ) : (
                             <DeadlinePreview terms={termsOf({ kind, receivedOn, receivedTime, isSimple, isUrgent }, today)} />

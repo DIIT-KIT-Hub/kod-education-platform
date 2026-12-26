@@ -109,7 +109,7 @@ export function ResolutionsPage() {
         },
         {
             key: "state",
-            title: t`Стан`,
+            title: t`Статус`,
             render: (item) => (
                 <span className={layout.cluster}>
                     <ResolutionStateBadge state={item.state} hasReports={item.hasReports} />
@@ -182,11 +182,11 @@ export function ResolutionsPage() {
                 />
                 <Select
                     compact
-                    aria-label={t`Стан доручення`}
+                    aria-label={t`Статус доручення`}
                     value={filters.state ?? ""}
                     onChange={(value) => filter("state", value)}
                     options={[
-                        { value: "", label: t`Усі стани` },
+                        { value: "", label: t`Усі статуси` },
                         ...(Object.keys(states) as ResolutionListState[]).map((state) => ({ value: state, label: t(states[state]) })),
                     ]}
                 />
@@ -200,7 +200,7 @@ export function ResolutionsPage() {
                     caption={t(scopes[scope].tab)}
                     emptyIcon={ClipboardList}
                     emptyTitle={filtered ? t`Доручень не знайдено` : t`Доручень ще немає`}
-                    emptyText={filtered ? t`Змініть пошук або стан.` : t(scopes[scope].empty)}
+                    emptyText={filtered ? t`Змініть пошук або статус.` : t(scopes[scope].empty)}
                     emptyAction={
                         filtered && (
                             <Button

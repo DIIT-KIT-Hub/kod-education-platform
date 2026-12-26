@@ -142,8 +142,8 @@ export const helpChapters: readonly HelpChapter[] = [
             },
             {
                 id: "account-sessions",
-                title: msg({ message: "Тривалість входу та вихід із кабінету", context: "help" }),
-                summary: msg({ message: "Скільки триває вхід, коли кабінет завершує його сам і як вийти.", context: "help" }),
+                title: msg({ message: "Тривалість сеансу та вихід із кабінету", context: "help" }),
+                summary: msg({ message: "Скільки триває сеанс, коли кабінет завершує його сам і як вийти.", context: "help" }),
                 permissions: [],
             },
             {
@@ -310,8 +310,8 @@ export const helpChapters: readonly HelpChapter[] = [
             },
             {
                 id: "documents-resolutions",
-                title: msg({ message: "Резолюції та доручення", context: "help" }),
-                summary: msg({ message: "Як дати доручення за документом, відзвітувати про нього та прийняти звіт.", context: "help" }),
+                title: msg({ message: "Доручення", context: "help" }),
+                summary: msg({ message: "Як поставити завдання за документом, відзвітувати про нього та прийняти звіт.", context: "help" }),
                 permissions: ["documents.view"],
             },
             {
@@ -601,14 +601,14 @@ export const helpChapters: readonly HelpChapter[] = [
         topics: [
             {
                 id: "requests-new",
-                title: msg({ message: "Нове звернення", context: "help" }),
+                title: msg({ message: "Нове звернення до підтримки", context: "help" }),
                 summary: msg({ message: "Як повідомити про помилку, поставити запитання або щось запропонувати.", context: "help" }),
                 permissions: [],
             },
             {
                 id: "requests-follow",
                 title: msg({ message: "Відповіді, статуси та закриття", context: "help" }),
-                summary: msg({ message: "Де читати відповіді, що означають статуси та як закрити звернення.", context: "help" }),
+                summary: msg({ message: "Де читати відповіді підтримки, що означають статуси та як закрити звернення.", context: "help" }),
                 permissions: [],
             },
         ],
@@ -722,7 +722,7 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "profile-sessions",
                 title: msg({ message: "Вихід на інших пристроях", context: "help" }),
-                summary: msg({ message: "Як завершити вхід на всіх інших пристроях.", context: "help" }),
+                summary: msg({ message: "Як завершити сеанси на всіх інших пристроях.", context: "help" }),
                 permissions: [],
             },
         ],
@@ -767,7 +767,7 @@ export const helpChapters: readonly HelpChapter[] = [
         id: "admin",
         title: msg({ message: "Адміністрування", context: "help" }),
         icon: Shield,
-        summary: msg({ message: "Користувачі, ролі, організації, звернення та журнал аудиту.", context: "help" }),
+        summary: msg({ message: "Користувачі, ролі, організації, звернення до підтримки та журнал аудиту.", context: "help" }),
         permissions: [
             "users.view",
             "users.import",
@@ -851,9 +851,9 @@ export const helpChapters: readonly HelpChapter[] = [
             },
             {
                 id: "admin-organizations",
-                title: msg({ message: "Організації: створення, стан, видалення", context: "help" }),
+                title: msg({ message: "Організації: створення, статус, видалення", context: "help" }),
                 summary: msg({
-                    message: "Як створити організацію, перевірити її стан, призупинити, відновити або видалити.",
+                    message: "Як створити організацію, перевірити її статус, призупинити, відновити або видалити.",
                     context: "help",
                 }),
                 permissions: ["administration.all"],
@@ -900,13 +900,13 @@ export const helpChapters: readonly HelpChapter[] = [
             {
                 id: "admin-appeals",
                 title: msg({ message: "Довідники для звернень громадян", context: "help" }),
-                summary: msg({ message: "Як підготувати тематики, неробочі дні та дозволи.", context: "help" }),
+                summary: msg({ message: "Як підготувати теми, неробочі дні та дозволи.", context: "help" }),
                 permissions: ["appeals.manage"],
             },
             {
                 id: "admin-requests",
-                title: msg({ message: "Опрацювання звернень", context: "help" }),
-                summary: msg({ message: "Як відповідати на звернення, призначати їх і змінювати статус.", context: "help" }),
+                title: msg({ message: "Опрацювання звернень до підтримки", context: "help" }),
+                summary: msg({ message: "Як відповідати на звернення до підтримки, призначати їх і змінювати статус.", context: "help" }),
                 permissions: ["tickets.manage"],
             },
             {

@@ -17,11 +17,11 @@ function renderLayout() {
 }
 
 describe("AuthLayout", () => {
-    it("shows the product beside the form; the language and the theme are chosen in the profile", () => {
+    it("shows the product beside the form and offers the other language; the theme is chosen in the profile", () => {
         renderLayout();
 
         expect(screen.getByText("Форма входу")).toBeInTheDocument();
         expect(screen.getByRole("main")).toHaveTextContent("КОД");
-        expect(screen.queryByRole("button")).not.toBeInTheDocument();
+        expect(screen.getAllByRole("button")).toEqual([screen.getByRole("button", { name: "English" })]);
     });
 });

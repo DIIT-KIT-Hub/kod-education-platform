@@ -29,6 +29,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 /// <param name="TemplateId">The template the cabinet makes the file from.</param>
 /// <param name="BodyHtml">The text the cabinet makes the file of.</param>
 /// <param name="AwaitsFile">Whether the file is to be made anew before the document may be sent.</param>
+/// <param name="Revision">The revision of the document, which its change names.</param>
 public sealed record DocumentEditModelDto(
     Guid Id,
     string? RegistrationNumber,
@@ -46,4 +47,5 @@ public sealed record DocumentEditModelDto(
     IReadOnlyList<CounterpartyRefDto> Counterparties,
     Guid? TemplateId,
     string? BodyHtml,
-    bool AwaitsFile);
+    bool AwaitsFile,
+    int Revision);

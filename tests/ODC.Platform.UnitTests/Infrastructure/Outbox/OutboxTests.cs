@@ -1,5 +1,6 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -74,6 +75,8 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         .AddSingleton<ICurrentUser, SomeoneSignedIn>()
         .AddSingleton<Journal>()
         .AddSingleton<OutboxSchedule>()
+        .AddSingleton<OutboxStatus>()
+        .AddSingleton<UnwritableOutbox>()
         .AddScoped<OrganizationContext>()
         .AddScoped<OutboxLedger>()
         .AddScoped<OutboxInterceptor>()
@@ -83,7 +86,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         .AddScoped<PendingAuditInterceptor>()
         .AddScoped<IIntegrationEventOutbox>(static provider => provider.GetRequiredService<OutboxDelivery>())
         .AddScoped(provider => new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions)
-            .AddInterceptors(provider.GetRequiredService<PendingAuditInterceptor>(), provider.GetRequiredService<OutboxInterceptor>(), _sql)
+            .AddInterceptors(provider.GetRequiredService<PendingAuditInterceptor>(), provider.GetRequiredService<OutboxInterceptor>(), provider.GetRequiredService<UnwritableOutbox>(), _sql)
             .Options))
         .AddScoped<IDomainEventSource>(static provider => provider.GetRequiredService<MasterDbContext>())
         .AddSingleton<IStepUp, ScriptedStepUp>()
@@ -150,6 +153,61 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
 
         Assert.Equal([$"recorded {person}", $"flaky {person}"], Log.Entries);
         Assert.NotNull(Assert.Single(await MessagesAsync()).ProcessedAt);
+    }
+
+    [Fact]
+    public async Task An_event_raised_after_the_last_save_is_written_again_after_a_failure()
+    {
+        database.Reset();
+        var person = Guid.NewGuid();
+        (Log.UnwritableType, Log.WriteFailures) = ("people.left-organization", 3);
+
+        Assert.True((await WithTimePassingAsync(SendAsync(new Leave(person, RaiseAfterSave: true)))).IsSuccess);
+
+        Assert.Equal(0, Log.WriteFailures);
+        Assert.Equal([$"recorded {person}", $"flaky {person}"], Log.Entries);
+        Assert.NotNull(Assert.Single(await MessagesAsync()).ProcessedAt);
+        Assert.Equal(0, Provider.GetRequiredService<OutboxStatus>().CountLost(_time.GetUtcNow()));
+    }
+
+    [Fact]
+    public async Task An_event_that_cannot_be_written_at_all_is_told_to_the_operator_for_a_day()
+    {
+        database.Reset();
+        (Log.UnwritableType, Log.WriteFailures) = ("people.left-organization", int.MaxValue);
+
+        // The change is made: failing the request would invite the person to make it again.
+        Assert.True((await WithTimePassingAsync(SendAsync(new Leave(Guid.NewGuid(), RaiseAfterSave: true)))).IsSuccess);
+
+        Assert.Empty(Log.Entries);
+        Assert.Empty(await MessagesAsync());
+        var status = Provider.GetRequiredService<OutboxStatus>();
+        Assert.Equal(1, status.CountLost(_time.GetUtcNow()));
+        Assert.Equal(0, status.CountLost(_time.GetUtcNow() + OutboxStatus.AlertWindow));
+    }
+
+    [Fact]
+    public async Task A_reaction_whose_own_events_cannot_be_written_fails_and_raises_them_again()
+    {
+        database.Reset();
+        var person = Guid.NewGuid();
+        Log.RaiseFor = person;
+        (Log.UnwritableType, Log.WriteFailures) = ("organizations.guests-admitted", int.MaxValue);
+
+        Assert.True((await WithTimePassingAsync(SendAsync(new Leave(person)))).IsSuccess);
+
+        // Nothing is lost: the message whose reaction it was is delivered again.
+        var failed = Assert.Single(await MessagesAsync());
+        Assert.Equal((1, (DateTimeOffset?)null), (failed.Attempts, failed.ProcessedAt));
+        Assert.Contains(nameof(Writer), failed.Error, StringComparison.Ordinal);
+        Assert.Equal(0, Provider.GetRequiredService<OutboxStatus>().CountLost(_time.GetUtcNow()));
+
+        Log.WriteFailures = 0;
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await RoundAsync();
+
+        Assert.Contains($"admitted {person}", Log.Entries);
+        Assert.All(await MessagesAsync(), static m => Assert.NotNull(m.ProcessedAt));
     }
 
     [Fact]
@@ -869,6 +927,23 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     }
 
     /// <summary>
+    /// Lets the clock go on while work waits for its pauses.
+    /// </summary>
+    /// <typeparam name="T">The result type.</typeparam>
+    /// <param name="work">The work.</param>
+    /// <returns>Its result.</returns>
+    private async Task<T> WithTimePassingAsync<T>(Task<T> work)
+    {
+        while (!work.IsCompleted)
+        {
+            _time.Advance(TimeSpan.FromMilliseconds(100));
+            await Task.Delay(TimeSpan.FromMilliseconds(5), Token);
+        }
+
+        return await work;
+    }
+
+    /// <summary>
     /// Runs one dispatcher round over the master database in a scope of its own.
     /// </summary>
     /// <param name="sweep">Whether the round is a sweep (reads the counts first).</param>
@@ -964,6 +1039,21 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         /// Gets or sets the person whose departure <see cref="Writer"/> records as a unit type in the master database.
         /// </summary>
         public Guid? WriteFor { get; set; }
+
+        /// <summary>
+        /// Gets or sets the person whose departure makes <see cref="Writer"/> raise an event it does not save.
+        /// </summary>
+        public Guid? RaiseFor { get; set; }
+
+        /// <summary>
+        /// Gets or sets the event whose messages <see cref="UnwritableOutbox"/> refuses.
+        /// </summary>
+        public string? UnwritableType { get; set; }
+
+        /// <summary>
+        /// Gets or sets how many more saves of such messages fail.
+        /// </summary>
+        public int WriteFailures { get; set; }
     }
 
     /// <summary>
@@ -1146,11 +1236,13 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     }
 
     /// <summary>
-    /// A reaction that saves a unit type named after one person (a change of data the audit records).
+    /// A reaction that saves a unit type named after one person (a change of data the audit records), or raises an event
+    /// of its own without a save.
     /// </summary>
     /// <param name="journal">The journal.</param>
     /// <param name="db">The master database of the reaction's scope.</param>
-    internal sealed class Writer(Journal journal, MasterDbContext db) : IDomainEventHandler<LeftOrganization>
+    /// <param name="domainEvents">The events of the reaction.</param>
+    internal sealed class Writer(Journal journal, MasterDbContext db, DomainEvents domainEvents) : IDomainEventHandler<LeftOrganization>
     {
         /// <inheritdoc />
         public async Task HandleAsync(LeftOrganization domainEvent, CancellationToken cancellationToken)
@@ -1161,6 +1253,32 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
                 db.UnitTypes.Add(new UnitType($"r{Guid.NewGuid():N}"[..20], domainEvent.UserId.ToString(), isOrganization: false));
                 await db.SaveChangesAsync(cancellationToken);
             }
+
+            if (journal.RaiseFor == domainEvent.UserId)
+            {
+                domainEvents.Raise(new GuestsAdmitted(Guid.NewGuid(), [domainEvent.UserId]));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Refuses the saves of the messages of one event while <see cref="Journal.WriteFailures"/> says so.
+    /// </summary>
+    /// <param name="journal">The journal.</param>
+    private sealed class UnwritableOutbox(Journal journal) : SaveChangesInterceptor
+    {
+        /// <inheritdoc />
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(eventData);
+            if (journal.WriteFailures > 0
+                && eventData.Context!.ChangeTracker.Entries<OutboxMessage>().Any(e => e.State == EntityState.Added && string.Equals(e.Entity.Type, journal.UnwritableType, StringComparison.Ordinal)))
+            {
+                journal.WriteFailures--;
+                throw new InvalidOperationException("The outbox cannot be written.");
+            }
+
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
         }
     }
 

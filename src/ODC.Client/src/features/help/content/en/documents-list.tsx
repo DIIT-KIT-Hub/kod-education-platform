@@ -78,8 +78,12 @@ export function Content() {
                 <li>The search uses up to ten words and ignores letter case.</li>
                 <li>A word in an annex finds the main document, and the excerpt says which annex it is in.</li>
                 <li>
-                    Text is read from PDF, DOCX, XLSX, ODT, ODS and TXT files. A scan without a text layer is an image, so the cabinet can't
-                    find words in it.
+                    Text is read from PDF, DOCX, XLSX, ODT, ODS and TXT files. A scan is an image, so the cabinet finds words in it only if
+                    text recognition is turned on on the server.
+                </li>
+                <li>
+                    An excerpt from a scan is marked “Recognized from a scan”. Recognized text may contain mistakes, so check it against the
+                    document itself.
                 </li>
                 <li>A new file becomes searchable within a few minutes. Only the beginning of a very long document is used.</li>
             </ul>

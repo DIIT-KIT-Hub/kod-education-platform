@@ -68,7 +68,7 @@ export function CloseContractDialog({ documentId, closure, unsettled, shownChang
                 ? contractsApi.terminate(documentId, { day, reason: text.trim(), shownChangedAt })
                 : contractsApi.complete(documentId, { day, note: text.trim() || null, shownChangedAt }));
         } catch (failure) {
-            toast(describeError(failure, t`Не вдалося закрити договір. Спробуйте ще раз.`), { tone: "error" });
+            toast(describeError(failure, t`Не вдалося позначити договір. Спробуйте ще раз.`), { tone: "error" });
             setSaving(false);
             if (failure instanceof ApiError && failure.status === 409) {
                 onClose();

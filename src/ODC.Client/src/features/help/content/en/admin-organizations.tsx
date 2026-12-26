@@ -72,7 +72,7 @@ export function Content() {
             </p>
             <Figure
                 name="admin-organization"
-                alt="The page of an organization: the state and the action buttons at the top, the figures and the administrators"
+                alt="The page of an organization: the status and the action buttons at the top, the figures and the administrators"
                 caption="For a suspended organization, positions and figures are hidden until you resume it."
             />
             <h2>How to delete</h2>

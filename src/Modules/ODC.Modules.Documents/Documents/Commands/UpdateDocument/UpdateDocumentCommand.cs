@@ -13,6 +13,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 /// Changes a draft or a rejected document: details, route and, optionally, the file.
 /// </summary>
 /// <param name="Id">The document identifier.</param>
+/// <param name="Revision">The revision the change was made from.</param>
 /// <param name="Title">The title.</param>
 /// <param name="Description">The description.</param>
 /// <param name="DocumentTypeId">The type.</param>
@@ -28,6 +29,7 @@ namespace ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 [RequirePermission(Permissions.Documents.Create)]
 public sealed record UpdateDocumentCommand(
     Guid Id,
+    int Revision,
     string Title,
     string? Description,
     Guid DocumentTypeId,

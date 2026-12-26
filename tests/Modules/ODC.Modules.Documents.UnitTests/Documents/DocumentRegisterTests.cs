@@ -82,6 +82,21 @@ public sealed class DocumentRegisterTests(PostgresDatabase database) : DocumentC
     }
 
     [Fact]
+    public async Task The_documents_left_out_are_neither_listed_nor_counted_and_the_page_stays_full()
+    {
+        var first = await RegisterAsync();
+        var second = await RegisterAsync();
+        var third = await RegisterAsync();
+
+        Assert.Equal(Sorted(first, third), await FindAsync(new ListDocumentsQuery { Exclude = [second] }));
+        Assert.Empty(await FindAsync(new ListDocumentsQuery { Exclude = [first, second, third, Guid.NewGuid()] }));
+        Assert.Equal(Sorted(first, second, third), await FindAsync(new ListDocumentsQuery { Exclude = [] }));
+        var page = (await Member(World.AuthorA).SendAsync(new ListDocumentsQuery { Exclude = [third], PageSize = 1 })).Ok();
+        Assert.Equal((1, 2), (page.Items.Count, page.TotalCount));
+        Assert.DoesNotContain(third, page.Items.Select(static d => d.Id));
+    }
+
+    [Fact]
     public async Task A_filter_never_shows_a_document_the_person_does_not_see()
     {
         var mine = await RegisterAsync(submit: true, World.SignerA);

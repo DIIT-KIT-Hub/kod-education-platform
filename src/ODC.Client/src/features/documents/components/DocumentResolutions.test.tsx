@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { makeUserRef, type Schemas } from "@/test/factories";
+import { makePage, makeUserRef, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
-import { answerQuestion } from "@/features/documents/testing/helpers";
+import { answerQuestion, makeAwaitingRow } from "@/features/documents/testing/helpers";
 import { makeAssignee, makeResolution, userId } from "@/features/documents/testing/resolutions";
 import { DocumentResolutions } from "./DocumentResolutions";
 
@@ -34,7 +34,29 @@ describe("DocumentResolutions", () => {
         const { calls } = renderSection([]);
 
         await waitFor(() => expect(calls).toHaveLength(1));
-        await waitFor(() => expect(screen.queryByText("Резолюції")).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByText("Доручення")).not.toBeInTheDocument());
+    });
+
+    it("asks the server to leave out of the search the document itself and what the report already names", async () => {
+        const rows = [makeAwaitingRow("doc-2", { title: "Кошторис" }), makeAwaitingRow("doc-3", { title: "Кошторис на зиму" })];
+        const searched = mockApi("get", "/api/v1/documents", ({ query }) =>
+            Response.json(makePage(rows.filter(({ id }) => !query.getAll("Exclude").includes(id)))),
+        );
+        const { user } = renderSection([
+            makeResolution({
+                assignees: [makeAssignee({ person: makeUserRef({ id: userId, fullName: "Шевченко Тарас" }), canReport: true })],
+            }),
+        ]);
+
+        await user.click(await screen.findByRole("button", { name: "Відзвітувати" }));
+        await user.type(screen.getByRole("searchbox"), "Кошторис{Enter}");
+        await user.click(within(await screen.findByRole("list", { name: "Знайдені документи" })).getAllByRole("button")[0] as HTMLElement);
+        expect(searched.at(-1)?.query.getAll("Exclude")).toEqual(["doc-1"]);
+
+        await user.type(screen.getByRole("searchbox"), "Кошторис{Enter}");
+        await waitFor(() => expect(searched.at(-1)?.query.getAll("Exclude")).toEqual(["doc-1", "doc-2"]));
+        const left = await screen.findByRole("list", { name: "Знайдені документи" });
+        await waitFor(() => expect(within(left).getAllByRole("button")).toHaveLength(1));
     });
 
     it("shows the tree with its people, reports, days and no actions for a reader", async () => {

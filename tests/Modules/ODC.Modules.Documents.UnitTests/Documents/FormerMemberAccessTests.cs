@@ -244,7 +244,7 @@ public sealed class FormerMemberAccessTests(PostgresDatabase database) : Documen
     /// <param name="signers">The signers in route order.</param>
     /// <param name="submit">Whether to send it for signing after saving.</param>
     /// <returns>The result.</returns>
-    private Task<Result> Save(Guid draft, IReadOnlyList<ODC.Platform.Shared.Domain.Users.User> signers, bool submit)
-        => World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            draft, "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence([.. signers.Select(static s => s.Id)]), Cades, submit, null));
+    private async Task<Result> Save(Guid draft, IReadOnlyList<ODC.Platform.Shared.Domain.Users.User> signers, bool submit)
+        => await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
+            draft, await RevisionAsync(draft), "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence([.. signers.Select(static s => s.Id)]), Cades, submit, null));
 }

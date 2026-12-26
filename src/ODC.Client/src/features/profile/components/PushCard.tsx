@@ -26,7 +26,7 @@ import { ChannelCategories } from "./ChannelCategories";
  */
 export function PushCard({ settings }: { readonly settings: NotificationSettingsDto }) {
     const { t } = useLingui();
-    const push = useQuery(pushSettingsQuery);
+    const push = useQuery({ ...pushSettingsQuery, meta: { loadErrors: "quiet" } });
     const browser = useQuery(browserPushQuery);
     const queryClient = useQueryClient();
     const [busy, setBusy] = useState<"on" | "test" | null>(null);
@@ -80,7 +80,7 @@ export function PushCard({ settings }: { readonly settings: NotificationSettings
     return (
         <Card
             title={t`Сповіщення в браузері`}
-            subtitle={t`З'являються на екрані пристрою, навіть коли кабінет закрито. Містять назву документа чи звернення, але не текст повідомлень.`}
+            subtitle={t`З'являються на екрані пристрою, навіть коли кабінет закрито. Містять назву документа чи звернення до підтримки, але не текст повідомлень.`}
         >
             <div className={layout.stackLg}>
                 {push.isError && (

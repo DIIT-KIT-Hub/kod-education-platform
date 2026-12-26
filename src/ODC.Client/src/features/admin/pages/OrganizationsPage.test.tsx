@@ -20,6 +20,7 @@ function makeOrganization(overrides: Partial<Schemas["OrganizationListItemDto"]>
         state: "Active",
         creationStep: null,
         deleteAfter: null,
+        deletionFailedAt: null,
         databaseName: "odc_org_org",
         schemaVersion: "20261111213522_InitialCreate",
         isCurrent: true,
@@ -83,6 +84,20 @@ describe("OrganizationsPage", () => {
         await new Promise((resolve) => setTimeout(resolve, 2500));
         expect(asked).toHaveLength(answered);
     }, 20_000);
+
+    it("marks an organization whose deletion keeps failing and leads to its page for the reason", async () => {
+        const deleting = { state: "Deleting", isCurrent: false } as const;
+        mockApi("get", "/api/v1/organizations", [
+            makeOrganization({ ...deleting, deletionFailedAt: "2026-12-20T10:30:00Z" }),
+            makeOrganization({ ...deleting, id: "o-2", code: "FUND", name: "Фонд" }),
+        ]);
+        renderPage(<OrganizationsPage />, { path: "/admin/organizations" });
+
+        const mark = within(await rowOf("Перша організація")).getByRole("link", { name: "Видалення не вдається" });
+        expect(mark).toHaveAttribute("href", "/admin/organizations/ORG");
+        expect(mark.title).toContain(formatDateTime("2026-12-20T10:30:00Z"));
+        expect(within(await rowOf("Фонд")).queryByText("Видалення не вдається")).not.toBeInTheDocument();
+    });
 
     it("sums up the registry", async () => {
         mockApi("get", "/api/v1/organizations", [makeOrganization(), fund]);

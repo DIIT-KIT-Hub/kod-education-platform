@@ -243,6 +243,8 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         completedAt: null,
         stages: [],
         skippedStages: [],
+        revision: null,
+        annulmentParties: [],
         signatures: [],
         actions: noActions,
         combinedSignatureId: null,

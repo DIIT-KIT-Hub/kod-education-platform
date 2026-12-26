@@ -101,7 +101,7 @@ test.describe("sign-in", () => {
             .getByRole("dialog", { name: "Вийти на всіх інших пристроях?" })
             .getByRole("button", { name: "Вийти на інших пристроях" })
             .click();
-        await expect(page.getByText("Входи на інших пристроях завершено", { exact: true })).toBeVisible();
+        await expect(page.getByText("Сеанси на інших пристроях завершено", { exact: true })).toBeVisible();
 
         // The revoked sign-in is anonymous now: its antiforgery token or its authentication is refused.
         expect([400, 401]).toContain((await change()).status);

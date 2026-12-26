@@ -60,7 +60,7 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
             Texts.T("Діє до"),
             Texts.T("Продовження"),
             Texts.T("Повідомити про непродовження до"),
-            Texts.T("Стан"),
+            Texts.T("Статус"),
             Texts.T("Розбіжності"),
             Texts.T("Відповідальна особа"),
             Texts.T("Підрозділ"),

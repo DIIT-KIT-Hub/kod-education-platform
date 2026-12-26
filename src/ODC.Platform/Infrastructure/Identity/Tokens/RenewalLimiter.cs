@@ -1,16 +1,24 @@
+using ODC.Platform.Security;
+
 namespace ODC.Platform.Infrastructure.Identity.Tokens;
 
 /// <summary>
-/// Bounds how often one sign-in renews its tokens on this server (review PIPE-03): every renewal reads the account and its
+/// Bounds how often one sign-in renews its tokens (review PIPE-03): every renewal reads the account and its
 /// permissions in each organization of the person, and a browser needs one in five minutes. A refusal rotates nothing and
 /// ends nothing. Only authentic refresh tokens of standing sign-ins are counted: whoever merely knows the identifier of a
 /// sign-in cannot use up its share.
 /// </summary>
+/// <remarks>
+/// The constants are the limits of the cabinet. The counts live in the memory of one server, so each enforces its share
+/// (<see cref="RateLimitShare"/>: divided by the servers, rounded up, never below 1); a browser the balancer keeps on one
+/// server has that share. Even one rotation a minute is enough for it: a token is renewed once in some five minutes.
+/// </remarks>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class RenewalLimiter(TimeProvider timeProvider)
+/// <param name="servers">The servers of the cabinet (<c>Organizations:Servers</c>).</param>
+internal sealed class RenewalLimiter(TimeProvider timeProvider, int servers)
 {
     /// <summary>
-    /// The rotations of one sign-in within <see cref="Period"/>.
+    /// The rotations of one sign-in within <see cref="Period"/>, on every server together.
     /// </summary>
     public const int MaxRotations = 30;
 
@@ -36,6 +44,21 @@ internal sealed class RenewalLimiter(TimeProvider timeProvider)
     /// beyond it a further sign-in is served uncounted rather than refused.
     /// </summary>
     private const int MaxSignIns = 100_000;
+
+    /// <summary>
+    /// The rotations this server allows.
+    /// </summary>
+    private readonly int _rotations = RateLimitShare.Of(MaxRotations, servers);
+
+    /// <summary>
+    /// The answers to the previous token this server allows.
+    /// </summary>
+    private readonly int _repeats = RateLimitShare.Of(MaxRepeats, servers);
+
+    /// <summary>
+    /// The refused proofs this server allows.
+    /// </summary>
+    private readonly int _refusedProofs = RateLimitShare.Of(MaxRefusedProofs, servers);
 
     /// <summary>
     /// Guards the counts.
@@ -68,7 +91,7 @@ internal sealed class RenewalLimiter(TimeProvider timeProvider)
                 return null;
             }
 
-            var isFull = rotates ? renewals.Rotations >= MaxRotations : renewals.Repeats >= MaxRepeats;
+            var isFull = rotates ? renewals.Rotations >= _rotations : renewals.Repeats >= _repeats;
             return isFull ? renewals.EndsAt - now : null;
         }
     }
@@ -83,7 +106,7 @@ internal sealed class RenewalLimiter(TimeProvider timeProvider)
         var now = timeProvider.GetUtcNow();
         lock (_gate)
         {
-            return _signIns.TryGetValue(signInId, out var renewals) && renewals.EndsAt > now && renewals.RefusedProofs >= MaxRefusedProofs
+            return _signIns.TryGetValue(signInId, out var renewals) && renewals.EndsAt > now && renewals.RefusedProofs >= _refusedProofs
                 ? renewals.EndsAt - now
                 : null;
         }

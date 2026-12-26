@@ -29,7 +29,7 @@ public sealed partial class ProcessingClient(IHttpClientFactory clients, IOption
     private static readonly TimeSpan LongestCheck = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    /// Sends a file.
+    /// Sends a file, within the usual time (<see cref="ProcessingOptions.TimeoutSeconds"/>).
     /// </summary>
     /// <param name="route">The address (<see cref="ProcessingRoutes"/>).</param>
     /// <param name="content">The file, at its start (owned by the caller). It is read as the service takes it.</param>
@@ -38,11 +38,25 @@ public sealed partial class ProcessingClient(IHttpClientFactory clients, IOption
     /// <param name="headers">What the request says of the file (<see cref="ProcessingHeaders"/>).</param>
     /// <param name="cancellationToken">The cancellation token of the caller.</param>
     /// <returns>The answer.</returns>
-    public async Task<ProcessingAnswer> SendAsync(string route, Stream content, long length, long maxAnswer, IReadOnlyCollection<KeyValuePair<string, string>> headers, CancellationToken cancellationToken)
+    public Task<ProcessingAnswer> SendAsync(string route, Stream content, long length, long maxAnswer, IReadOnlyCollection<KeyValuePair<string, string>> headers, CancellationToken cancellationToken)
+        => SendAsync(route, content, length, maxAnswer, headers, TimeSpan.FromSeconds(options.Value.TimeoutSeconds), cancellationToken);
+
+    /// <summary>
+    /// Sends a file for work nobody waits for, which may take longer than a request.
+    /// </summary>
+    /// <param name="route">The address (<see cref="ProcessingRoutes"/>).</param>
+    /// <param name="content">The file, at its start (owned by the caller). It is read as the service takes it.</param>
+    /// <param name="length">Its length.</param>
+    /// <param name="maxAnswer">The most bytes the answer may have.</param>
+    /// <param name="headers">What the request says of the file (<see cref="ProcessingHeaders"/>).</param>
+    /// <param name="timeLimit">How long the whole exchange may take.</param>
+    /// <param name="cancellationToken">The cancellation token of the caller.</param>
+    /// <returns>The answer.</returns>
+    public async Task<ProcessingAnswer> SendAsync(string route, Stream content, long length, long maxAnswer, IReadOnlyCollection<KeyValuePair<string, string>> headers, TimeSpan timeLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(headers);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(TimeSpan.FromSeconds(options.Value.TimeoutSeconds));
+        limit.CancelAfter(timeLimit);
         using var upload = new ProcessingUpload(content, length);
         using var request = CreateRequest(HttpMethod.Post, route);
         request.Content = upload;

@@ -322,7 +322,7 @@ public sealed class CorrectedDocumentAccessTests(PostgresDatabase database) : Do
     private async Task SaveAsync(Guid id, bool submit, string title, FileUpload? file, params User[] signers)
     {
         var saved = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, title, null, BuiltInDocumentTypes.Memo, World.World.AHr.Id, RouteOf.Parallel([.. signers.Select(static s => s.Id)]), Cades, submit, file));
+            id, await RevisionAsync(id), title, null, BuiltInDocumentTypes.Memo, World.World.AHr.Id, RouteOf.Parallel([.. signers.Select(static s => s.Id)]), Cades, submit, file));
         Assert.True(saved.IsSuccess, saved.Error?.Message);
     }
 

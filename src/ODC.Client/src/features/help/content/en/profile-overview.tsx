@@ -85,6 +85,9 @@ export function Content() {
                 You see new colors at once, but they stay only after you click <Ui>Save colors</Ui>. If the text becomes hard to read, the
                 cabinet warns you. To return to the usual look, choose the <Ui>Default</Ui> set and save.
             </p>
+            <p>
+                Before you sign in, you can change the language on the sign-in page itself: the button with the name of the other language.
+            </p>
             <Related topics={["profile-photo", "profile-security", "account-security-tips"]} />
         </>
     );

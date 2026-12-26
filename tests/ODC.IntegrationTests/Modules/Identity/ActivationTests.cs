@@ -87,6 +87,30 @@ public sealed class ActivationTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task Only_the_browser_that_entered_the_code_is_told_whose_password_it_sets()
+    {
+        const string email = "activation.named@odc.local";
+        await CreateAccountAsync(email);
+        using var owner = app.CreateApiClient();
+        await ApiClient.ExpectAsync(await owner.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK);
+        var code = await app.Mailbox.WaitForCodeAsync(email);
+        using var stranger = app.CreateApiClient();
+        await ApiClient.ExpectAsync(await stranger.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK);
+
+        var verified = await owner.PostAsync<ActivationVerifiedResponseDto>("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));
+        var reloaded = await owner.GetAsync<ActivationStatusResponseDto>("/api/v1/auth/activation");
+
+        Assert.Equal(email, verified.Email);
+        Assert.Equal((ActivationStage.Password, email), (reloaded.Stage, reloaded.Email));
+
+        // The other browser never reaches the password step, and one that began nothing is told nothing at all.
+        Assert.NotEqual(ActivationStage.Password, (await stranger.GetAsync<ActivationStatusResponseDto>("/api/v1/auth/activation")).Stage);
+        using var nobody = app.CreateApiClient();
+        using var none = await nobody.GetAsync("/api/v1/auth/activation");
+        Assert.Equal("no_activation", await ApiClient.ProblemCodeAsync(none));
+    }
+
+    [Fact]
     public async Task An_account_without_a_position_finishes_its_activation_with_the_photo()
     {
         // A platform administrator may create an account with no position (it works nowhere yet): its owner still

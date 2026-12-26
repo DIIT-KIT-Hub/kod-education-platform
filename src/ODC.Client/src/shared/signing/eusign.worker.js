@@ -300,7 +300,7 @@ function normalizeError(error) {
     const message =
         own ||
         (error && (error.message || (error.toString && error.toString()))) ||
-        t("Бібліотека підпису повідомила про невідому помилку. Спробуйте ще раз; якщо вона повториться, створіть звернення.");
+        t("Бібліотека підпису повідомила про невідому помилку. Спробуйте ще раз; якщо вона повториться, створіть звернення до підтримки.");
     const args = !own && error && Array.isArray(error.args) ? error.args.map(String) : undefined;
     return { code, message: String(message), args };
 }

@@ -3,7 +3,9 @@ using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Npgsql;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.Platform.Infrastructure.Persistence.Interceptors;
@@ -14,17 +16,20 @@ namespace ODC.Platform.Infrastructure.Persistence.Interceptors;
 /// each in a scope of its own (so the request's own pending changes there are not saved early). Inside a transaction the
 /// copies wait for the commit and are dropped on a rollback. Catches every way an account changes, the Identity managers
 /// included. Only real profile changes are copied at once; a change of nothing but the last sign-in (every sign-in) is
-/// handed to <paramref name="later"/>, so signing in never waits for the organizations' databases.
+/// left to the queue, so signing in never waits for the organizations' databases.
 /// </summary>
 /// <remarks>
-/// A failed copy is written again by <see cref="Tenancy.Members.MemberRepairService"/>; a crash between the two saves leaves an
-/// old copy until the account changes again, and the seeding repairs the copies of every organization at start.
+/// Every such change also writes a row of the queue (<see cref="MemberRepairs"/>) in its own transaction, right before the
+/// commit (<see cref="QueueAsync"/>, called by <see cref="MemberQueueInterceptor"/>), and the copies remove it once they
+/// are written: a crash, a cancelled request or a database that is down in between leaves the row, and
+/// <see cref="MemberRepairService"/> writes the copies.
 /// </remarks>
-/// <param name="copy">Writes profiles to the organizations' databases now.</param>
-/// <param name="later">Queues profiles to be written in the background.</param>
+/// <param name="copy">Writes profiles to the organizations' databases now, and settles their rows of the queue.</param>
+/// <param name="repairs">The queue, or <see langword="null"/> without one (the tests' master beside one organization's
+/// database): the last sign-ins are not copied then.</param>
 internal sealed class MemberSync(
-    Func<IReadOnlyCollection<MemberProfile>, CancellationToken, Task> copy,
-    Action<IReadOnlyCollection<MemberProfile>> later) : SaveChangesInterceptor, IDbTransactionInterceptor
+    Func<IReadOnlyCollection<MemberProfile>, IReadOnlyCollection<MemberRepairTicket>, CancellationToken, Task> copy,
+    MemberRepairs? repairs) : SaveChangesInterceptor, IDbTransactionInterceptor
 {
     /// <summary>
     /// The profiles of accounts before the Identity store attached them (it marks every property changed, so the
@@ -41,6 +46,23 @@ internal sealed class MemberSync(
     /// The profiles saved inside a transaction that is not committed yet.
     /// </summary>
     private List<(MemberProfile Profile, bool Now)> _waiting = [];
+
+    /// <summary>
+    /// The rows of the queue the committing transaction wrote for its accounts.
+    /// </summary>
+    private IReadOnlyList<MemberRepairTicket> _tickets = [];
+
+    /// <summary>
+    /// Whether the save under way changed the context's transaction behavior.
+    /// </summary>
+    private bool _restore;
+
+    /// <summary>
+    /// Gets a value indicating whether the transaction that commits is a save's own: the save is reported right after its
+    /// commit and writes the copies then, with the rows of the queue that commit wrote. Copying at the commit already
+    /// would find no profile yet and forget those rows, which then stayed in the queue for the round to copy again.
+    /// </summary>
+    private bool SaveCommits => _saving.Count > 0;
 
     /// <summary>
     /// Copies the given profiles into the organization's database.
@@ -95,6 +117,31 @@ internal sealed class MemberSync(
         Before.Add(user, new Snapshot(entry.State is EntityState.Unchanged or EntityState.Modified ? MemberProfile.Of((User)entry.OriginalValues.ToObject()) : null));
     }
 
+    /// <summary>
+    /// Writes the rows of the queue for the accounts a transaction changed, inside it and right before its commit.
+    /// </summary>
+    /// <param name="transaction">The committing transaction.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task QueueAsync(DbTransaction transaction, CancellationToken cancellationToken)
+    {
+        // A save of its own commits before it is reported as saved, a transaction somebody opened after its saves were. A
+        // commit made again after a broken connection writes the rows again.
+        _tickets = [];
+        List<(Guid UserId, bool CopiedNow)> accounts = [.. _waiting.Concat(_saving).GroupBy(static c => c.Profile.Id).Select(static g => (g.Key, g.Any(static c => c.Now)))];
+        if (repairs is null || accounts.Count == 0)
+        {
+            return;
+        }
+
+        if (transaction is not NpgsqlTransaction { Connection: { } connection } npgsql)
+        {
+            throw new InvalidOperationException("The queue of the member copies needs a PostgreSQL transaction.");
+        }
+
+        _tickets = await repairs.QueueAsync(connection, npgsql, accounts, cancellationToken);
+    }
+
     /// <inheritdoc />
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -138,24 +185,47 @@ internal sealed class MemberSync(
     /// <inheritdoc />
     public override void SaveChangesFailed(DbContextErrorEventData eventData)
     {
-        _saving = [];
+        ArgumentNullException.ThrowIfNull(eventData);
+        Abandon(eventData.Context);
         base.SaveChangesFailed(eventData);
     }
 
     /// <inheritdoc />
     public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
     {
-        _saving = [];
+        ArgumentNullException.ThrowIfNull(eventData);
+        Abandon(eventData.Context);
         return base.SaveChangesFailedAsync(eventData, cancellationToken);
     }
 
     /// <inheritdoc />
+    public override void SaveChangesCanceled(DbContextEventData eventData)
+    {
+        ArgumentNullException.ThrowIfNull(eventData);
+        Abandon(eventData.Context);
+        base.SaveChangesCanceled(eventData);
+    }
+
+    /// <inheritdoc />
+    public override Task SaveChangesCanceledAsync(DbContextEventData eventData, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(eventData);
+        Abandon(eventData.Context);
+        return base.SaveChangesCanceledAsync(eventData, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public void TransactionCommitted(DbTransaction transaction, TransactionEndEventData eventData)
-        => FlushAsync(CancellationToken.None).GetAwaiter().GetResult();
+    {
+        if (!SaveCommits)
+        {
+            FlushAsync(CancellationToken.None).GetAwaiter().GetResult();
+        }
+    }
 
     /// <inheritdoc />
     public Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
-        => FlushAsync(cancellationToken);
+        => SaveCommits ? Task.CompletedTask : FlushAsync(cancellationToken);
 
     /// <inheritdoc />
     public void TransactionRolledBack(DbTransaction transaction, TransactionEndEventData eventData) => _waiting = [];
@@ -237,6 +307,36 @@ internal sealed class MemberSync(
                 .Where(static c => c.Now is not null)
                 .Select(static c => (MemberProfile.Of(c.Entry.Entity), c.Now!.Value)),
         ];
+
+        // A single statement would commit without a transaction, and so without its row of the queue.
+        if (repairs is not null && _saving.Count > 0 && context.Database.AutoTransactionBehavior == AutoTransactionBehavior.WhenNeeded)
+        {
+            context.Database.AutoTransactionBehavior = AutoTransactionBehavior.Always;
+            _restore = true;
+        }
+    }
+
+    /// <summary>
+    /// Forgets the accounts of a save that did not happen.
+    /// </summary>
+    /// <param name="context">The context.</param>
+    private void Abandon(DbContext? context)
+    {
+        _saving = [];
+        Restore(context);
+    }
+
+    /// <summary>
+    /// Gives the context its own transaction behavior back after the save.
+    /// </summary>
+    /// <param name="context">The context.</param>
+    private void Restore(DbContext? context)
+    {
+        if (_restore && context is not null)
+        {
+            context.Database.AutoTransactionBehavior = AutoTransactionBehavior.WhenNeeded;
+            _restore = false;
+        }
     }
 
     /// <summary>
@@ -249,31 +349,27 @@ internal sealed class MemberSync(
         _waiting.AddRange(_saving);
         _saving = [];
         Forget(context);
+        Restore(context);
         return context?.Database.CurrentTransaction is null;
     }
 
     /// <summary>
-    /// Writes the waiting profiles to the organizations' databases, or queues them.
+    /// Writes the waiting profiles that really changed to the organizations' databases; the last sign-ins stay in the
+    /// queue.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
     private async Task FlushAsync(CancellationToken cancellationToken)
     {
-        var waiting = _waiting;
+        var (waiting, tickets) = (_waiting, _tickets);
         _waiting = [];
-        if (waiting.Count == 0)
-        {
-            return;
-        }
+        _tickets = [];
 
-        if (waiting.Where(static w => !w.Now).Select(static w => w.Profile).ToList() is { Count: > 0 } deferred)
+        // Every profile of such an account in the order of the saves: the last one is the whole of it.
+        var changed = waiting.Where(static w => w.Now).Select(static w => w.Profile.Id).ToHashSet();
+        if (changed.Count > 0)
         {
-            later(deferred);
-        }
-
-        if (waiting.Where(static w => w.Now).Select(static w => w.Profile).ToList() is { Count: > 0 } current)
-        {
-            await copy(current, cancellationToken);
+            await copy([.. waiting.Where(w => changed.Contains(w.Profile.Id)).Select(static w => w.Profile)], [.. tickets.Where(t => changed.Contains(t.UserId))], cancellationToken);
         }
     }
 

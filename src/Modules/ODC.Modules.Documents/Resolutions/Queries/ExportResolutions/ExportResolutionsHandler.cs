@@ -70,7 +70,7 @@ internal sealed class ExportResolutionsHandler(
             Texts.T("Доручення"),
             Texts.T("Автор доручення"),
             Texts.T("Відповідальна людина"),
-            Texts.T("Стан"),
+            Texts.T("Статус"),
             Texts.T("Строк виконання"),
             Texts.T("Виконано"),
             Texts.T("Вчасно"),

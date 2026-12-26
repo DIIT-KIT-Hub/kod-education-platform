@@ -88,7 +88,7 @@ export function Content() {
                 <tr>
                     <th scope="row">Support requests</th>
                     <td>Answer questions and bug reports.</td>
-                    <td>“Handling requests”</td>
+                    <td>“Handling support requests”</td>
                 </tr>
                 <tr>
                     <th scope="row">Audit log</th>
@@ -98,7 +98,7 @@ export function Content() {
             </Table>
             <p>
                 You change users and structure only in your own organizations. Read more: <Ref to="admin-scope" />. Roles, unit types, news,
-                and requests are shared by the whole cabinet.
+                and support requests are shared by the whole cabinet.
             </p>
             <h2>Confirming important actions</h2>
             <p>

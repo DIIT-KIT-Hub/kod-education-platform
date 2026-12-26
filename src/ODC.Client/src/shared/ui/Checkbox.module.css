@@ -9,8 +9,8 @@
 .input {
     appearance: none;
     flex: none;
-    width: 1.375rem;
-    height: 1.375rem;
+    width: 1.5rem; /* The smallest target of WCAG 2.2, also where the label is only read out. */
+    height: 1.5rem;
     margin: 0;
     border: 1.5px solid var(--ds-color-text-muted);
     border-radius: 0.4rem;
@@ -29,8 +29,8 @@
 
 .input::before {
     content: "";
-    width: 0.75rem;
-    height: 0.75rem;
+    width: 0.8125rem;
+    height: 0.8125rem;
     transform: scale(0);
     transition: transform var(--ds-duration-fast) var(--ds-ease-spring);
     background: var(--ds-color-on-primary);
@@ -39,8 +39,8 @@
 
 .input[type="radio"]::before {
     clip-path: circle(50%);
-    width: 0.55rem;
-    height: 0.55rem;
+    width: 0.6rem;
+    height: 0.6rem;
 }
 .input:checked {
     background: var(--ds-color-primary);
@@ -61,6 +61,8 @@
     display: grid;
     gap: 0.125rem;
     min-width: 0;
+    /* The first line stands level with the middle of the square, whatever the size of the text. */
+    padding-block-start: max(0px, (1.5rem - 1lh) / 2);
     overflow-wrap: break-word;
 }
 .hint {

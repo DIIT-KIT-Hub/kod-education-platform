@@ -30,7 +30,7 @@ public sealed class TextExtractionTests
             "BT /F1 12 Tf 72 700 Td (Hello) Tj 0 -14 Td [(wo) 20 (rld) -400 (again)] TJ T* (\\(end\\)) ' ET",
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
 
-        Assert.Equal(new ExtractedText(DocumentTextState.Indexed, "Hello world again (end)"), await ReadAsync("a.pdf", pdf));
+        Assert.Equal(new ExtractedText(DocumentTextState.Indexed, "Hello world again (end)") { IsSparse = true }, await ReadAsync("a.pdf", pdf));
     }
 
     [Fact]
@@ -75,6 +75,15 @@ public sealed class TextExtractionTests
         var pdf = Pdf("q 100 0 0 100 0 0 cm BI /W 2 /H 1 /BPC 8 /CS /G ID (( EI Q", "<< /Type /Font /Subtype /Type1 >>");
 
         Assert.Equal(ExtractedText.NoText, await ReadAsync("scan.pdf", pdf));
+
+        // Its words are to be recognized, like those of a picture; a page full of text is no scan.
+        Assert.True(Scans.IsScan("scan.PDF", ExtractedText.NoText));
+        Assert.True(Scans.IsScan("photo.JPG", ExtractedText.Unsupported));
+        Assert.False(Scans.IsScan("old.doc", ExtractedText.Unsupported));
+        Assert.False(Scans.IsScan("empty.txt", ExtractedText.NoText));
+        Assert.False(Scans.IsScan("locked.pdf", ExtractedText.Failed(TextFailureCodes.Encrypted)));
+        var full = await ReadAsync("full.pdf", Pdf($"BT /F1 12 Tf ({new string('a', TextExtraction.UsualLetters)}) Tj ET", "<< /Type /Font /Subtype /Type1 >>"));
+        Assert.Equal((DocumentTextState.Indexed, false), (full.State, full.IsSparse));
     }
 
     [Fact]

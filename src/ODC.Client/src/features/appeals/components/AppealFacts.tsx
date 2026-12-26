@@ -34,7 +34,7 @@ export function AppealFacts({ appeal }: AppealCardProps) {
                 items={[
                     [t`Індекс`, <span className={layout.mono}>{appeal.index}</span>],
                     [t`Вид звернення`, t(appealKindNames[appeal.kind])],
-                    [t`Тематика`, appeal.topic?.name],
+                    [t({ message: "Тема", context: "appeal" }), appeal.topic?.name],
                     [t`Спосіб надходження`, t(appealWayNames[appeal.way])],
                     [t`Хто переслав`, appeal.forwardedBy && [appeal.forwardedBy, letter].filter(Boolean).join(", ")],
                     [t`Надійшло`, received],

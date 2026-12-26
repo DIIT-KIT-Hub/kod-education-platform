@@ -46,7 +46,7 @@ public sealed record AppealRegistrationRequestDto(
     [Display(Name = "Соціальна категорія")][MaxLength(Appeal.CategoryMaxLength)] string? SocialCategory,
     [Display(Name = "Хто переслав звернення")][MaxLength(Appeal.BodyMaxLength)] string? ForwardedBy,
     [Display(Name = "Номер супровідного листа")][MaxLength(Appeal.NumberMaxLength)] string? ForwardedNumber,
-    [Display(Name = "Тема звернення")][Required][MaxLength(Appeal.SubjectMaxLength)] string Subject,
+    [Display(Name = "Короткий зміст звернення")][Required][MaxLength(Appeal.SubjectMaxLength)] string Subject,
     [Display(Name = "Зміст звернення")][MaxLength(Appeal.SummaryMaxLength)] string? Summary,
     Guid? TopicId,
     [Display(Name = "Підрозділ")][Required] Guid? RegistrationUnitId,
