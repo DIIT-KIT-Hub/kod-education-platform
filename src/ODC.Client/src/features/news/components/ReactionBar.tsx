@@ -109,7 +109,8 @@ export function ReactionBar({ summary, canReact, onReact, compact }: ReactionBar
                         onClick={() => setOpen(!open)}
                     >
                         <Icon icon={SmilePlus} size="sm" />
-                        {!compact && summary.counts.length === 0 && <span>{t`Реакція`}</span>}
+                        {/* The visible words are the button's name, so a person who speaks to the computer can call it by them. */}
+                        {!compact && summary.counts.length === 0 && <span>{t`Поставити реакцію`}</span>}
                     </button>
                     {open && (
                         <span className={styles.menu} role="menu">

@@ -33,19 +33,19 @@ describe("ReactionBar", () => {
         expect(like).toHaveTextContent("👍");
         expect(screen.getByRole("button", { name: "Любов: 2" })).toHaveAttribute("aria-pressed", "true");
         // The picker button has no text once there are chips.
-        expect(screen.getByRole("button", { name: "Поставити реакцію" })).not.toHaveTextContent("Реакція");
+        expect(screen.getByRole("button", { name: "Поставити реакцію" })).not.toHaveTextContent("Поставити реакцію");
     });
 
     it("names the picker when there are no reactions yet", () => {
         renderBar();
 
-        expect(screen.getByRole("button", { name: "Поставити реакцію" })).toHaveTextContent("Реакція");
+        expect(screen.getByRole("button", { name: "Поставити реакцію" })).toHaveTextContent("Поставити реакцію");
     });
 
     it("keeps the compact picker without text", () => {
         renderBar({ compact: true });
 
-        expect(screen.getByRole("button", { name: "Поставити реакцію" })).not.toHaveTextContent("Реакція");
+        expect(screen.getByRole("button", { name: "Поставити реакцію" })).not.toHaveTextContent("Поставити реакцію");
     });
 
     it("toggles an emotion by its chip", async () => {

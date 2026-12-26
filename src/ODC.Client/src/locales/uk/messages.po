@@ -18393,7 +18393,6 @@ msgid "Реакцій"
 msgstr "Реакцій"
 
 #: src/features/chats/components/MessageItem.tsx
-#: src/features/news/components/ReactionBar.tsx
 msgid "Реакція"
 msgstr "Реакція"
 

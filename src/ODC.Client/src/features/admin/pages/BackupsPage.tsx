@@ -114,7 +114,8 @@ function Summary({ status }: SummaryProps) {
                         icon={DatabaseBackup}
                         aria-label={t`Створити зараз: ${name}`}
                         busy={busy === (target.organizationId ?? platformTarget)}
-                        disabled={busy !== null || isUnderWay(target.newest)}
+                        // The pressed button is only busy, so it keeps the focus the confirmation gives back.
+                        disabled={(busy !== null && busy !== (target.organizationId ?? platformTarget)) || isUnderWay(target.newest)}
                         onClick={() => void request(target.organizationId)}
                     >
                         {t`Створити зараз`}
