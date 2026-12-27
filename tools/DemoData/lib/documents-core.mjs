@@ -58,7 +58,8 @@ export function inTurn(key, work) {
  * @returns {Promise<import('./client.mjs').Browser>} The browser.
  */
 export async function at(world, organization, email) {
-    return (await world.as(email)).in(organization);
+    // Whoever does not work there takes part as a guest, once the route that names them admitted them.
+    return (await world.as(email)).in(organization, world.people.find(p => p.email === email)?.worksIn(organization) === false);
 }
 
 /**

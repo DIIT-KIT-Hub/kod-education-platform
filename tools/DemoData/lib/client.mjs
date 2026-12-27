@@ -3,6 +3,10 @@
 /** Waits. */
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+/** How often a guest's refused request is sent again while their admission is on its way, and the pause between. */
+const admissionAttempts = 30;
+const admissionPause = 2500;
+
 /** An answer the caller did not expect. */
 export class ApiError extends Error {
     /**
@@ -32,11 +36,13 @@ export class Browser {
      * @param {string} site The address of the cabinet, without a trailing slash.
      * @param {string} [prefix] The prefix of an organization's addresses (`/o/CODE`), or nothing.
      * @param {Browser} [owner] The browser whose cookies this view shares.
+     * @param {boolean} [isGuest] Whether the person only takes part there: their admission may still be on its way.
      */
-    constructor(site, prefix = '', owner = null) {
+    constructor(site, prefix = '', owner = null, isGuest = false) {
         this.site = site;
         this.prefix = prefix;
         this.owner = owner;
+        this.isGuest = isGuest;
         this.cookies = owner ? owner.cookies : new Map();
         this.token = null;
         this.context = null;
@@ -51,10 +57,11 @@ export class Browser {
     /**
      * The same person at the addresses of an organization.
      * @param {string | null} code The organization's code, or nothing for the plain addresses.
+     * @param {boolean} [isGuest] Whether the person only takes part there, admitted by a route or a chat.
      * @returns {Browser} A view that shares the sign-in.
      */
-    in(code) {
-        return new Browser(this.site, code ? `/o/${code}` : '', this.root);
+    in(code, isGuest = false) {
+        return new Browser(this.site, code ? `/o/${code}` : '', this.root, isGuest);
     }
 
     /**
@@ -133,7 +140,14 @@ export class Browser {
      * @returns {Promise<any>} The answer, or null when it has no body.
      */
     async json(method, path, body, expected = [200, 201, 202, 204]) {
-        const { status, text } = await this.send(method, path, body);
+        let { status, text } = await this.send(method, path, body);
+        // A guest is admitted after the request that named them, by the outbox: with a worker that is a moment later,
+        // and a read keeps the former rights for up to a minute.
+        for (let attempt = 0; this.isGuest && attempt < admissionAttempts && status === 403 && text.includes('permission_required'); attempt++) {
+            await sleep(admissionPause);
+            ({ status, text } = await this.send(method, path, body));
+        }
+
         if (!expected.includes(status)) {
             throw new ApiError(method, this.prefix + path, status, text);
         }

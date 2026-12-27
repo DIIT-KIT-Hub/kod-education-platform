@@ -59,6 +59,9 @@ const answers = [
     'Роз\'яснюємо порядок розв\'язання порушеного питання та перелік документів, які слід подати.',
 ];
 
+/** The time of day in Kyiv, `HH:mm`. */
+const hourFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
 /** The courses the appeals take and how many of 96 take each. */
 const courses = plan({
     registered: 9, assigned: 22, extended: 9, soon: 8, overdue: 6, urgent: 4, redirected: 6, drafted: 4, answered: 7, closed: 9, told: 9, anonymous: 4, reopened: 3, returned: 4,
@@ -146,8 +149,10 @@ function describeAppeal(world, course, place, index) {
     const isRequest = ['soon', 'overdue', 'urgent'].includes(course) || (!['anonymous', 'redirected', 'returned'].includes(course) && world.chance(0.2));
     const kind = isRequest ? 'InformationRequest' : world.pick(['Statement', 'Statement', 'Statement', 'Complaint', 'Complaint', 'Proposal']);
     const way = course === 'urgent' ? 'Email' : world.pick(['InPerson', 'Post', 'Post', 'Email', 'Email', 'Phone', 'Electronic', 'Forwarded']);
+    // An urgent request came in at half past eight: before that hour of today it came in yesterday.
+    const isEarly = hourFormat.format(new Date()) < '08:35';
     const daysAgo = {
-        overdue: world.between(12, 24), soon: world.between(4, 6), urgent: world.between(0, 1), redirected: world.between(0, 2),
+        overdue: world.between(12, 24), soon: world.between(4, 6), urgent: Math.max(world.between(0, 1), isEarly ? 1 : 0), redirected: world.between(0, 2),
     }[course] ?? world.between(0, isRequest ? 2 : 9);
     const receivedOn = day(-daysAgo);
     const applicant = madeUpPerson(world);
