@@ -351,6 +351,7 @@ export async function inspectLayout(page: Page, options: LayoutOptions = {}): Pr
         };
 
         const round = (value: number): number => Math.round(value * 10) / 10;
+        const coarse = window.matchMedia("(pointer: coarse)").matches;
         const controlSelector =
             "button, a[href], input:not([type='hidden']), select, textarea, summary, [role='button'], [role='combobox'], [role='tab'], " +
             "[role='checkbox'], [role='switch'], [role='radio'], [role='menuitem'], [role='option']";
@@ -395,6 +396,15 @@ export async function inspectLayout(page: Page, options: LayoutOptions = {}): Pr
                         "note",
                         control,
                         `${round(rect.width)} × ${round(rect.height)} px (WCAG 2.5.8 asks 24 × 24 or the spacing)`,
+                    );
+                } else if (coarse && !isInlineLink && !isBoxInput && (rect.width < 43.5 || rect.height < 43.5)) {
+                    // A finger is wider than a pointer: the list is for the eye, since a row of a menu or a chip may be
+                    // lower on purpose.
+                    add(
+                        "target-touch",
+                        "note",
+                        control,
+                        `${round(rect.width)} × ${round(rect.height)} px on a touch screen (44 × 44 is comfortable)`,
                     );
                 }
 
@@ -648,8 +658,12 @@ export async function inspectLayout(page: Page, options: LayoutOptions = {}): Pr
                     // A row of tabs may scroll: its fading edge says so (`Tabs`), and the current tab is brought into sight.
                     const isTabRow =
                         element.matches("nav") && style.maskImage !== "none" && element.querySelector("a[aria-current]") !== null;
+                    // An editor's tools on a phone: a row or two that scroll, with a shadow at the side that hides tools (the
+                    // covers over the shadows move with the tools: `background-attachment: local`).
+                    const isToolRow = element.matches("[role='toolbar']") && style.backgroundAttachment.includes("local");
                     const expected =
                         isTabRow ||
+                        isToolRow ||
                         element.querySelector("table, [role='table'], [role='grid'], pre, canvas") !== null ||
                         element.matches("pre, [role='tablist'], table");
                     add(
@@ -703,11 +717,54 @@ export async function inspectLayout(page: Page, options: LayoutOptions = {}): Pr
                 );
             }
 
+            if (viewportHeight < 600) {
+                // A short window (a phone on its side): the bars that stay in place while the page scrolls must leave it room.
+                window.scrollTo(0, Math.min(200, scrolling.scrollHeight - viewportHeight));
+                let above = 0;
+                let below = 0;
+                let tallest: Element | null = null;
+                const counted: Element[] = [];
+                for (const element of document.body.querySelectorAll("*")) {
+                    const position = getComputedStyle(element).position;
+                    if (
+                        (position !== "fixed" && position !== "sticky") ||
+                        !isShown(element) ||
+                        counted.some((bar) => bar.contains(element))
+                    ) {
+                        continue;
+                    }
+
+                    const rect = element.getBoundingClientRect();
+                    const stuckAbove = rect.top <= 1 && rect.bottom > 0;
+                    const stuckBelow = rect.bottom >= viewportHeight - 1 && rect.top < viewportHeight;
+                    if (rect.width < viewportWidth * 0.5 || rect.height >= viewportHeight * 0.9 || stuckAbove === stuckBelow) {
+                        continue;
+                    }
+
+                    counted.push(element);
+                    const shown = Math.min(rect.bottom, viewportHeight) - Math.max(rect.top, 0);
+                    above += stuckAbove ? shown : 0;
+                    below += stuckBelow ? shown : 0;
+                    tallest = tallest && tallest.getBoundingClientRect().height >= rect.height ? tallest : element;
+                }
+
+                if (tallest && above + below > viewportHeight * 0.4) {
+                    add(
+                        "bars-crowd",
+                        "note",
+                        tallest,
+                        `the bars that stay in place take ${round(above)} px above and ${round(below)} px below of a window ${viewportHeight} px tall`,
+                    );
+                }
+            }
+
             if (given.hitTest) {
                 window.scrollTo(0, 0);
                 for (const scroller of document.querySelectorAll("*")) {
-                    if (scroller.scrollTop > 0 && scroller !== document.scrollingElement) {
+                    if (scroller !== document.scrollingElement && (scroller.scrollTop > 0 || scroller.scrollLeft > 0)) {
+                        // A row of tabs scrolled to a control at its end would be photographed without its first ones.
                         scroller.scrollTop = 0;
+                        scroller.scrollLeft = 0;
                     }
                 }
             }
@@ -826,7 +883,9 @@ export async function markButtons(page: Page, from: number): Promise<LayoutTrigg
                 element.matches(
                     "[aria-haspopup]:not([aria-haspopup='false']), [aria-expanded], [popovertarget], [aria-pressed], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='option'], :disabled, [aria-disabled='true']",
                 ) ||
-                element.closest("[inert], nav, th, [role='tablist'], [role='radiogroup'], [role='listbox'], [role='menu'], [contenteditable='true']") ||
+                element.closest(
+                    "[inert], nav, th, [role='tablist'], [role='radiogroup'], [role='listbox'], [role='menu'], [contenteditable='true']",
+                ) ||
                 !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) ||
                 rect.width < 2
             ) {
@@ -848,7 +907,9 @@ export async function markButtons(page: Page, from: number): Promise<LayoutTrigg
             next += 1;
         }
 
-        for (const panel of document.querySelectorAll<HTMLElement>(":popover-open, dialog[open], [role='dialog'], [role='listbox'], [role='menu']")) {
+        for (const panel of document.querySelectorAll<HTMLElement>(
+            ":popover-open, dialog[open], [role='dialog'], [role='listbox'], [role='menu']",
+        )) {
             if (panel.checkVisibility({ checkVisibilityCSS: true })) {
                 panel.dataset["layoutOld"] ??= "";
             } else {

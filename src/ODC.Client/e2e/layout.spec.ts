@@ -29,6 +29,9 @@ import { cabinetRoutes, moreCabinetRoutes, publicRoutes } from "./support/routes
  * matrix is asked for by the environment:
  * - `LAYOUT_ROLES`: names of `people` below, or `all` (default `system-admin`);
  * - `LAYOUT_WIDTHS`: the widths to measure (default `320,1280,2560`; the whole set is `320,360,390,768,1024,1280,1440,1920,2560`);
+ *   an item may name the height too (`844x390`: a phone on its side), else the window is as tall as a common screen that wide;
+ * - `LAYOUT_TOUCH`: `1` measures as a touch screen does (a coarse pointer, no hover, touch events), so the rules of
+ *   `(pointer: coarse)` and `(hover: none)` apply and every control smaller than 44 px is listed as a note;
  * - `LAYOUT_OPEN_WIDTHS`: the widths at which every panel is opened too (default `320,1280`);
  * - `LAYOUT_THEMES` (`light,dark`) and `LAYOUT_LANGUAGES` (`uk,en`): default `light` and `uk`;
  * - `LAYOUT_PRESS_WIDTHS`: the widths at which every plain button of a page is pressed too, to measure the dialog, the
@@ -41,7 +44,9 @@ import { cabinetRoutes, moreCabinetRoutes, publicRoutes } from "./support/routes
  * - `LAYOUT_NAVIGATION`: `app` (default) goes from page to page inside the application, as a person does, so the styles of
  *   every page visited before are loaded when the next one is measured; `load` loads every page anew;
  * - `LAYOUT_OUT`: a folder for the report (`<role>-<language>-<theme>.json`) and the screenshots;
- * - `LAYOUT_SHOTS`: `all` for a screenshot of every page and panel, `errors` (default) only of those with a finding.
+ * - `LAYOUT_SHOTS`: `all` for a screenshot of every page and panel, `errors` (default) only of those with a finding;
+ * - `LAYOUT_SHOT_FORMAT`: `png` for lossless pictures (default `jpeg`), and `LAYOUT_SHOT_VIEW`: `window` for the window
+ *   alone instead of the whole page — what a comparison of two designs is made of.
  */
 const everyWidth = [320, 360, 390, 768, 1024, 1280, 1440, 1920, 2560] as const;
 
@@ -59,6 +64,35 @@ const heights: Record<number, number> = {
     1920: 1080,
     2560: 1440,
 };
+
+/**
+ * A window to measure.
+ */
+interface WindowSize {
+    /** Its width. */
+    readonly width: number;
+    /** Its height. */
+    readonly height: number;
+    /** Its name in the report and the folders of screenshots: the width, with the height when it was named. */
+    readonly label: string;
+}
+
+/**
+ * Reads a window from an item of `LAYOUT_WIDTHS`: `390` or `844x390`.
+ * @param item The item.
+ * @returns The window.
+ */
+function windowOf(item: string): WindowSize {
+    const [first, second] = item.toLowerCase().split("x");
+    const width = Number(first);
+    if (second) {
+        return { width, height: Number(second), label: `${width}x${Number(second)}` };
+    }
+
+    // A width without a usual screen: a phone is twice as tall as wide, a tablet a third taller, a monitor 16:10.
+    const usual = width < 480 ? width * 2.1 : width < 1024 ? width * 1.33 : width * 0.625;
+    return { width, height: heights[width] ?? Math.round(usual), label: String(width) };
+}
 
 /**
  * Whom the sweep signs in as.
@@ -200,15 +234,24 @@ function listOf(name: string, fallback: string): string[] {
 }
 
 const roles = listOf("LAYOUT_ROLES", "system-admin").flatMap((name) => (name === "all" ? Object.keys(people) : [name]));
-const widths = listOf("LAYOUT_WIDTHS", "320,1280,2560").flatMap((item) => (item === "all" ? [...everyWidth] : [Number(item)]));
-const openWidths = new Set(listOf("LAYOUT_OPEN_WIDTHS", "320,1280").flatMap((item) => (item === "all" ? [...everyWidth] : [Number(item)])));
+const sizes = listOf("LAYOUT_WIDTHS", "320,1280,2560")
+    .flatMap((item) => (item === "all" ? everyWidth.map(String) : [item]))
+    .map(windowOf);
+const openWidths = new Set(
+    listOf("LAYOUT_OPEN_WIDTHS", "320,1280").flatMap((item) => (item === "all" ? everyWidth.map(String) : [windowOf(item).label])),
+);
 const themes = listOf("LAYOUT_THEMES", "light");
 const languages = listOf("LAYOUT_LANGUAGES", "uk");
-const pressWidths = new Set(listOf("LAYOUT_PRESS_WIDTHS", "").flatMap((item) => (item === "all" ? [...everyWidth] : [Number(item)])));
+const pressWidths = new Set(
+    listOf("LAYOUT_PRESS_WIDTHS", "").flatMap((item) => (item === "all" ? everyWidth.map(String) : [windowOf(item).label])),
+);
+const touch = /^(1|true|yes)$/i.test(process.env["LAYOUT_TOUCH"] ?? "");
 const extraRoutes = listOf("LAYOUT_EXTRA_ROUTES", "");
 const routeFilter = process.env["LAYOUT_ROUTES"] ? new RegExp(process.env["LAYOUT_ROUTES"]) : null;
 const outFolder = process.env["LAYOUT_OUT"] ?? null;
 const shotsMode = process.env["LAYOUT_SHOTS"] ?? "errors";
+const shotsLossless = process.env["LAYOUT_SHOT_FORMAT"] === "png";
+const shotsOfWindow = process.env["LAYOUT_SHOT_VIEW"] === "window";
 const insideApp = (process.env["LAYOUT_NAVIGATION"] ?? "app") === "app";
 
 /**
@@ -219,6 +262,8 @@ interface PlacedFinding extends LayoutFinding {
     readonly route: string;
     /** The width of the window. */
     readonly width: number;
+    /** The window by its name: the width, with the height when the run named it. */
+    readonly window: string;
     /** What was open: `page`, or the names of the opened triggers. */
     readonly state: string;
 }
@@ -291,23 +336,22 @@ function slug(text: string): string {
  * @param page The page.
  * @param walk The walk.
  * @param route The route.
- * @param width The width.
+ * @param size The window.
  * @param state What is open.
  * @param failed Whether the state has an error.
  */
-async function shoot(page: Page, walk: Walk, route: string, width: number, state: string, failed: boolean): Promise<void> {
+async function shoot(page: Page, walk: Walk, route: string, size: WindowSize, state: string, failed: boolean): Promise<void> {
     if (!outFolder || (shotsMode !== "all" && !failed)) {
         return;
     }
 
-    const folder = join(outFolder, "shots", walk.name, String(width));
+    const folder = join(outFolder, "shots", walk.name, size.label);
     mkdirSync(folder, { recursive: true });
     await page
         .screenshot({
-            path: join(folder, `${slug(route)}${state === "page" ? "" : `--${slug(state)}`}.jpg`),
-            type: "jpeg",
-            quality: 70,
-            fullPage: state === "page",
+            path: join(folder, `${slug(route)}${state === "page" ? "" : `--${slug(state)}`}.${shotsLossless ? "png" : "jpg"}`),
+            ...(shotsLossless ? { type: "png" as const } : { type: "jpeg" as const, quality: 70 }),
+            fullPage: state === "page" && !shotsOfWindow,
             animations: "disabled",
         })
         .catch(() => undefined);
@@ -318,7 +362,7 @@ async function shoot(page: Page, walk: Walk, route: string, width: number, state
  * @param page The page.
  * @param walk The walk.
  * @param route The route.
- * @param width The width.
+ * @param size The window.
  * @param state What is open.
  * @param root The panels to measure, or nothing for the whole page.
  * @param more Findings already made about this state.
@@ -327,18 +371,18 @@ async function measure(
     page: Page,
     walk: Walk,
     route: string,
-    width: number,
+    size: WindowSize,
     state: string,
     root?: string,
     more: LayoutFinding[] = [],
 ): Promise<void> {
     const found = [...more, ...(await inspectLayout(page, { ...(root ? { root } : {}), hitTest: true, mark: outFolder !== null }))];
-    walk.findings.push(...found.map((finding) => ({ ...finding, route, width, state })));
+    walk.findings.push(...found.map((finding) => ({ ...finding, route, width: size.width, window: size.label, state })));
     await shoot(
         page,
         walk,
         route,
-        width,
+        size,
         state,
         found.some((finding) => finding.severity === "error"),
     );
@@ -351,7 +395,7 @@ async function measure(
  * @param page The page.
  * @param walk The walk.
  * @param route The route.
- * @param width The width.
+ * @param size The window.
  * @param scope `main`, `shell` or a selector of the open panels.
  * @param depth How deep the panels are nested.
  * @param trail The names of the triggers opened above.
@@ -361,7 +405,7 @@ async function openEverything(
     page: Page,
     walk: Walk,
     route: string,
-    width: number,
+    size: WindowSize,
     scope: string,
     depth: number,
     trail: string,
@@ -371,7 +415,7 @@ async function openEverything(
     counter.next += triggers.length;
     for (const trigger of triggers.slice(0, 30)) {
         if (scope === "shell") {
-            const key = `${width}|${trigger.signature}`;
+            const key = `${size.label}|${trigger.signature}`;
             if (walk.shellDone.has(key)) {
                 continue;
             }
@@ -392,7 +436,8 @@ async function openEverything(
                 detail: "could not be pressed (covered, moving or gone)",
                 box: [0, 0, 0, 0],
                 route,
-                width,
+                width: size.width,
+                window: size.label,
                 state,
             });
             continue;
@@ -408,9 +453,9 @@ async function openEverything(
         const opened = await inspectOpened(page, trigger.id, depth);
         const panels = `[data-layout-panel="${depth}"]`;
         if (opened.panels > 0) {
-            await measure(page, walk, route, width, state, panels, opened.findings);
+            await measure(page, walk, route, size, state, panels, opened.findings);
             if (depth < 2) {
-                await openEverything(page, walk, route, width, panels, depth + 1, state, counter);
+                await openEverything(page, walk, route, size, panels, depth + 1, state, counter);
             }
 
             await page.keyboard.press("Escape");
@@ -428,7 +473,8 @@ async function openEverything(
                     detail: "neither Escape nor its trigger closes the panel",
                     box: [0, 0, 0, 0],
                     route,
-                    width,
+                    width: size.width,
+                    window: size.label,
                     state,
                 });
                 await page.goto(address);
@@ -438,9 +484,9 @@ async function openEverything(
 
             await forgetMarks(page, depth);
         } else if (opened.unfolded) {
-            await measure(page, walk, route, width, state);
+            await measure(page, walk, route, size, state);
             if (depth < 2) {
-                await openEverything(page, walk, route, width, scope, depth + 1, state, counter);
+                await openEverything(page, walk, route, size, scope, depth + 1, state, counter);
             }
 
             await opener.click({ timeout: 2000 }).catch(() => undefined);
@@ -490,7 +536,12 @@ async function holdChangesBack(page: Page): Promise<void> {
         await route.fulfill({
             status: 503,
             contentType: "application/problem+json",
-            body: JSON.stringify({ title: "Held back", status: 503, code: "held_back", detail: "The sweep of the layout holds every change back." }),
+            body: JSON.stringify({
+                title: "Held back",
+                status: 503,
+                code: "held_back",
+                detail: "The sweep of the layout holds every change back.",
+            }),
         });
     });
     // A form with something typed asks before the page is loaded anew.
@@ -539,9 +590,9 @@ async function closePanels(page: Page, marked: string): Promise<boolean> {
  * @param page The page.
  * @param walk The walk.
  * @param route The route.
- * @param width The width.
+ * @param size The window.
  */
-async function chooseFile(page: Page, walk: Walk, route: string, width: number): Promise<void> {
+async function chooseFile(page: Page, walk: Walk, route: string, size: WindowSize): Promise<void> {
     const input = page.locator("#main input[type='file']:not(:disabled)").first();
     if ((await input.count()) === 0) {
         return;
@@ -563,9 +614,9 @@ async function chooseFile(page: Page, walk: Walk, route: string, width: number):
     await input.setInputFiles(file).catch(() => undefined);
     await settle(page);
     const opened = await inspectOpened(page, -1, 1);
-    await measure(page, walk, route, width, "file chosen", undefined, opened.findings);
+    await measure(page, walk, route, size, "file chosen", undefined, opened.findings);
     if (opened.panels > 0) {
-        await measure(page, walk, route, width, "file chosen › panel", `[data-layout-panel="1"]`);
+        await measure(page, walk, route, size, "file chosen › panel", `[data-layout-panel="1"]`);
         await closePanels(page, `[data-layout-panel="1"]`);
     }
 
@@ -578,9 +629,9 @@ async function chooseFile(page: Page, walk: Walk, route: string, width: number):
  * @param page The page.
  * @param walk The walk.
  * @param route The route.
- * @param width The width.
+ * @param size The window.
  */
-async function pressEverything(page: Page, walk: Walk, route: string, width: number): Promise<void> {
+async function pressEverything(page: Page, walk: Walk, route: string, size: WindowSize): Promise<void> {
     const pressed = new Set<string>();
     const counter = { next: 300_000 };
     const panels = `[data-layout-panel="1"]`;
@@ -620,12 +671,12 @@ async function pressEverything(page: Page, walk: Walk, route: string, width: num
         const opened = await inspectOpened(page, button.id, 1);
         if (opened.panels === 0) {
             // The button changed the page itself: a row added, a part shown.
-            await measure(page, walk, route, width, state);
+            await measure(page, walk, route, size, state);
             continue;
         }
 
-        await measure(page, walk, route, width, state, panels, opened.findings);
-        await openEverything(page, walk, route, width, panels, 2, state, counter);
+        await measure(page, walk, route, size, state, panels, opened.findings);
+        await openEverything(page, walk, route, size, panels, 2, state, counter);
         if (await closePanels(page, panels)) {
             walk.findings.push({
                 kind: "panel-stays-open",
@@ -634,7 +685,8 @@ async function pressEverything(page: Page, walk: Walk, route: string, width: num
                 detail: "Escape does not close what the button opened; the page is loaded anew",
                 box: [0, 0, 0, 0],
                 route,
-                width,
+                width: size.width,
+                window: size.label,
                 state,
             });
             return;
@@ -664,7 +716,7 @@ async function restore(page: Page): Promise<void> {
  * @param route The route, without the prefix.
  */
 async function walkRoute(page: Page, walk: Walk, route: string): Promise<void> {
-    await page.setViewportSize({ width: widths[0] ?? 1280, height: heights[widths[0] ?? 1280] ?? 800 });
+    await page.setViewportSize({ width: sizes[0]?.width ?? 1280, height: sizes[0]?.height ?? 800 });
     if (insideApp && walk.loaded) {
         // As a link of the application does it: the router reads the new address, nothing is loaded anew.
         const left = await page.evaluate((path) => {
@@ -706,25 +758,26 @@ async function walkRoute(page: Page, walk: Walk, route: string): Promise<void> {
                 box: [0, 0, 0, 0],
                 route,
                 width: 0,
+                window: "",
                 state: "page",
             }),
         );
-    for (const width of widths) {
-        await page.setViewportSize({ width, height: heights[width] ?? 900 });
+    for (const size of sizes) {
+        await page.setViewportSize({ width: size.width, height: size.height });
         await settle(page);
-        await measure(page, walk, route, width, "page");
-        if (openWidths.has(width)) {
+        await measure(page, walk, route, size, "page");
+        if (openWidths.has(size.label)) {
             const counter = { next: 0 };
-            await openEverything(page, walk, route, width, "shell", 1, "", counter);
-            await openEverything(page, walk, route, width, "main", 1, "", counter);
+            await openEverything(page, walk, route, size, "shell", 1, "", counter);
+            await openEverything(page, walk, route, size, "main", 1, "", counter);
             await forgetMarks(page);
         }
 
-        if (pressWidths.has(width)) {
+        if (pressWidths.has(size.label)) {
             held.on = true;
             try {
-                await chooseFile(page, walk, route, width);
-                await pressEverything(page, walk, route, width);
+                await chooseFile(page, walk, route, size);
+                await pressEverything(page, walk, route, size);
             } finally {
                 await forgetMarks(page);
                 await restore(page);
@@ -782,10 +835,15 @@ async function walkAll(page: Page, name: string, prefix: string, routes: readonl
 
     return walk.findings
         .filter((finding) => finding.severity === "error")
-        .map((finding) => `${finding.route} @${finding.width} [${finding.state}] ${finding.kind}: ${finding.element} — ${finding.detail}`);
+        .map((finding) => `${finding.route} @${finding.window} [${finding.state}] ${finding.kind}: ${finding.element} — ${finding.detail}`);
 }
 
 test.describe("layout", () => {
+    if (touch) {
+        // A phone or a tablet: a coarse pointer that cannot hover, as the styles of touch screens ask.
+        test.use({ hasTouch: true, isMobile: true });
+    }
+
     test.beforeEach(async ({ page }) => {
         // The cabinet's own answer to "reduce motion": nothing is measured in the middle of a transition.
         await page.emulateMedia({ reducedMotion: "reduce" });
@@ -801,7 +859,7 @@ test.describe("layout", () => {
                 await page.goto("/account/login");
                 const changed = await callApi(page.request, "POST", "/api/v1/auth/language", { language });
                 expect(changed.status, JSON.stringify(changed.body)).toBeLessThan(300);
-                errors.push(...(await walkAll(page, `visitor-${language}-${theme}`, "", publicRoutes)));
+                errors.push(...(await walkAll(page, `visitor-${language}-${theme}${touch ? "-touch" : ""}`, "", publicRoutes)));
             }
 
             await callApi(page.request, "POST", "/api/v1/auth/language", { language: "uk" });
@@ -848,7 +906,7 @@ test.describe("layout", () => {
                         const changed = await callApi(page.request, "PUT", "/api/v1/auth/language", { language });
                         expect(changed.status, JSON.stringify(changed.body)).toBeLessThan(300);
                         const prefix = person.organization ? `/o/${person.organization}` : "";
-                        errors.push(...(await walkAll(page, `${role}-${language}-${theme}`, prefix, routes)));
+                        errors.push(...(await walkAll(page, `${role}-${language}-${theme}${touch ? "-touch" : ""}`, prefix, routes)));
                     }
                 } finally {
                     await callApi(page.request, "PUT", "/api/v1/auth/language", { language: "uk" });
