@@ -86,7 +86,7 @@ export function PreviousAppealField({ appeal, onAppeal, hint, closedOnly, except
                             {...ids}
                             labelled
                             value={term}
-                            placeholder={t`Індекс, зміст або ім'я`}
+                            placeholder={t`Індекс, зміст, ім'я`}
                             onSearch={(value) => {
                                 setTerm(value);
                                 setPage(1);

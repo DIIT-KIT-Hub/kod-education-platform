@@ -9923,13 +9923,13 @@ msgstr "Індекс і дата реєстрації не змінюються.
 msgid "Індекс складає журнал за своїм шаблоном. Шаблон нижче діє для документів із номером від створення."
 msgstr "Індекс складає журнал за своїм шаблоном. Шаблон нижче діє для документів із номером від створення."
 
-#: src/features/appeals/components/PreviousAppealField.tsx
-msgid "Індекс, зміст або ім'я"
-msgstr "Індекс, зміст або ім'я"
-
 #: src/features/appeals/pages/AppealsPage.tsx
 msgid "Індекс, зміст, заявник"
 msgstr "Індекс, зміст, заявник"
+
+#: src/features/appeals/components/PreviousAppealField.tsx
+msgid "Індекс, зміст, ім'я"
+msgstr "Індекс, зміст, ім'я"
 
 #: src/features/documents/pages/JournalBookPage.tsx
 msgid "Індекс, назва або зміст"
