@@ -2,6 +2,18 @@
 export const windowMargin = 8;
 
 /**
+ * The width of the window the page can use. The root keeps the room of its scrollbar (`scrollbar-gutter: stable`), and
+ * its `clientWidth` counts that room in: a panel placed by it ended under the scrollbar, and one laid out in the page
+ * made the page scroll sideways. The root's own box does not count it.
+ * @returns The width in pixels.
+ */
+export function pageWidth(): number {
+    const root = document.documentElement;
+    const box = root.getBoundingClientRect().width;
+    return box > 0 ? Math.min(root.clientWidth, box) : root.clientWidth;
+}
+
+/**
  * How far a panel must move sideways to stand inside a frame: a panel laid out beside its button begins where the
  * button does (or ends where it ends), and a button near an edge would send it out of sight.
  * @param left Where the panel begins, in pixels.
@@ -24,7 +36,7 @@ export function shiftInside(left: number, width: number, from: number, to: numbe
  * How far a panel must move sideways to stand inside the window.
  * @param left Where the panel begins, in pixels from the window's left edge.
  * @param width The panel's width in pixels.
- * @param viewport The window's width in pixels.
+ * @param viewport The width the page has in the window, in pixels ({@link pageWidth}).
  * @param margin The room to keep to either edge.
  * @returns The shift in pixels, as {@link shiftInside} gives it.
  */

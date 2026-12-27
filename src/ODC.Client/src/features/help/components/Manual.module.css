@@ -319,7 +319,8 @@
 .viewer {
     max-width: none;
     max-height: none;
-    width: 100vw;
+    /* As wide as the page, not `100vw`, which counts the room of the page's scrollbar in. */
+    width: 100%;
     height: 100dvh;
     margin: 0;
     padding: var(--ds-space-6);
@@ -334,7 +335,7 @@
     background: color-mix(in srgb, var(--ds-black) 82%, transparent);
 }
 .viewerImage {
-    max-width: calc(100vw - 2 * var(--ds-space-6));
+    max-width: 100%;
     max-height: calc(100dvh - 2 * var(--ds-space-6));
     object-fit: contain;
     border-radius: var(--ds-radius-md);

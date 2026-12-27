@@ -38,7 +38,8 @@
     position: fixed;
     inset: auto;
     width: 19.5rem;
-    max-width: calc(100vw - 1rem);
+    /* `DatePicker` gives the width the page has: `100vw` counts the room of the page's scrollbar in. */
+    max-width: calc(var(--_window, 100vw) - 1rem);
     margin: 0;
     padding: var(--ds-space-3);
     border: 1px solid var(--ds-color-border);

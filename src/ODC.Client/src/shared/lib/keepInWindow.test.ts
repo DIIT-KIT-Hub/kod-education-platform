@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { shiftInside, shiftIntoWindow } from "./keepInWindow";
+import { describe, expect, it, vi } from "vitest";
+import { pageWidth, shiftInside, shiftIntoWindow } from "./keepInWindow";
 
 describe("shiftInside", () => {
     it("leaves a panel that stands in the frame where it is", () => {
@@ -44,5 +44,50 @@ describe("shiftIntoWindow", () => {
     it("keeps the room it is told to keep", () => {
         expect(shiftIntoWindow(1000, 300, 1280, 16)).toBe(-36);
         expect(shiftIntoWindow(1000, 300, 1280, 0)).toBe(-20);
+    });
+});
+
+describe("pageWidth", () => {
+    /**
+     * Gives the root the sizes a browser would.
+     * @param client What `clientWidth` says.
+     * @param box The width of the root's own box.
+     * @returns Takes the sizes away again.
+     */
+    function sizes(client: number, box: number): () => void {
+        const width = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(client);
+        const rect = vi.spyOn(document.documentElement, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, box, 600));
+        return () => {
+            width.mockRestore();
+            rect.mockRestore();
+        };
+    }
+
+    it("leaves out the room the page keeps for its scrollbar", () => {
+        // `scrollbar-gutter: stable` on the root: its `clientWidth` counts the 15 px of the scrollbar in, its box does not.
+        const restore = sizes(1280, 1265);
+        try {
+            expect(pageWidth()).toBe(1265);
+        } finally {
+            restore();
+        }
+    });
+
+    it("is the window's width where the scrollbar takes no room", () => {
+        const restore = sizes(390, 390);
+        try {
+            expect(pageWidth()).toBe(390);
+        } finally {
+            restore();
+        }
+    });
+
+    it("falls back to the root's width where nothing is laid out", () => {
+        const restore = sizes(1024, 0);
+        try {
+            expect(pageWidth()).toBe(1024);
+        } finally {
+            restore();
+        }
     });
 });

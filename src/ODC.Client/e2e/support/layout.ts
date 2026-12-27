@@ -40,7 +40,9 @@ export async function inspectLayout(page: Page, options: LayoutOptions = {}): Pr
     return page.evaluate((given) => {
         const findings: LayoutFinding[] = [];
         const roots = given.root ? [...document.querySelectorAll<HTMLElement>(given.root)] : [document.body];
-        const viewportWidth = document.documentElement.clientWidth;
+        // The room the page has: the root keeps the room of its scrollbar (`scrollbar-gutter: stable`) and counts it into
+        // its `clientWidth`, so a page or a panel measured by that could reach 15 px under the scrollbar unnoticed.
+        const viewportWidth = Math.min(document.documentElement.clientWidth, document.documentElement.getBoundingClientRect().width);
         const viewportHeight = window.innerHeight;
         const seen = new Set<string>();
         const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
@@ -815,7 +817,9 @@ export async function inspectOpened(page: Page, trigger: number, depth: number):
         ({ id, level }) => {
             const findings: LayoutFinding[] = [];
             const opener = document.querySelector<HTMLElement>(`[data-layout-trigger="${id}"]`);
-            const [width, height] = [document.documentElement.clientWidth, window.innerHeight];
+            // Without the room of the page's scrollbar, as in `inspectLayout`.
+            const root = document.documentElement;
+            const [width, height] = [Math.min(root.clientWidth, root.getBoundingClientRect().width), window.innerHeight];
             const round = (value: number): number => Math.round(value * 10) / 10;
             const candidates = [
                 ...document.querySelectorAll<HTMLElement>(":popover-open, dialog[open], [role='dialog'], [role='listbox'], [role='menu']"),

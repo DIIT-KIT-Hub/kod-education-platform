@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
 import { formattingLocale } from "@/shared/i18n/format";
+import { pageWidth } from "@/shared/lib/keepInWindow";
 import { Button } from "./Button";
 import styles from "./DatePicker.module.css";
 import { Icon } from "./Icon";
@@ -351,7 +352,8 @@ function Calendar({ anchor, selected, start, outOfRange, onPick, onClose }: Cale
             }
 
             const rect = field.getBoundingClientRect();
-            const width = document.documentElement.clientWidth;
+            const width = pageWidth();
+            element.style.setProperty("--_window", `${width}px`);
             const height = document.documentElement.clientHeight;
             if (rect.bottom < 0 || rect.top > height) {
                 // The field left the window: a calendar for a field nobody sees helps nobody.

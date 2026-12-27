@@ -1,5 +1,6 @@
 import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { pageWidth } from "@/shared/lib/keepInWindow";
 import { Icon } from "./Icon";
 import styles from "./Select.module.css";
 import field from "./TextInput.module.css";
@@ -81,7 +82,8 @@ export function Select({ options, value, onChange, onBlur, ref, placeholder, com
         list.showPopover();
         const place = () => {
             const rect = anchor.getBoundingClientRect();
-            const width = document.documentElement.clientWidth;
+            const width = pageWidth();
+            list.style.setProperty("--_window", `${width}px`);
             const height = document.documentElement.clientHeight;
             const below = height - rect.bottom - gap - margin;
             const above = rect.top - gap - margin;

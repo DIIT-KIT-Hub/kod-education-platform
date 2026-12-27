@@ -3,7 +3,7 @@ import { SmilePlus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactionKind, ReactionSummaryDto } from "@/shared/api/schema";
 import { reactions } from "@/shared/i18n/display";
-import { shiftIntoWindow } from "@/shared/lib/keepInWindow";
+import { pageWidth, shiftIntoWindow } from "@/shared/lib/keepInWindow";
 import layout from "@/shared/styles/layout.module.css";
 import { Icon } from "@/shared/ui/Icon";
 import styles from "./ReactionBar.module.css";
@@ -23,6 +23,18 @@ export interface ReactionBarProps {
 }
 
 /**
+ * Has an observer watch the size of every element of a list (a loop outside the component: the React Compiler skips a
+ * component with one).
+ * @param observer The observer.
+ * @param elements The elements.
+ */
+function watchEach(observer: ResizeObserver, elements: HTMLCollection): void {
+    for (const element of elements) {
+        observer.observe(element);
+    }
+}
+
+/**
  * The reactions to an article or a comment: one chip per emotion with its count, and a picker. One reaction per reader;
  * choosing the same one again removes it.
  * @param props The props.
@@ -38,6 +50,8 @@ export function ReactionBar({ summary, canReact, onReact, compact }: ReactionBar
 
     // The menu begins where its button does: beside a button near the right edge (a row of chips before it, a comment
     // deep in a branch) it is moved back into the window. Its own width is read, not its box: it grows as it appears.
+    // The button moves under an open menu when the reactions change, when a chip before it gets another width (a count
+    // with one more digit, a font that arrives) and when the row does, so the menu is placed again then.
     useLayoutEffect(() => {
         const panel = menu.current;
         const anchor = picker.current;
@@ -46,13 +60,23 @@ export function ReactionBar({ summary, canReact, onReact, compact }: ReactionBar
         }
 
         const place = () => {
-            const shift = shiftIntoWindow(anchor.getBoundingClientRect().left, panel.offsetWidth, document.documentElement.clientWidth);
+            const shift = shiftIntoWindow(anchor.getBoundingClientRect().left, panel.offsetWidth, pageWidth());
             panel.style.translate = shift === 0 ? "" : `${shift}px 0`;
         };
         place();
         window.addEventListener("resize", place);
-        return () => window.removeEventListener("resize", place);
-    }, [open]);
+        const bar = anchor.parentElement;
+        const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(place) : null;
+        if (sizes && bar) {
+            sizes.observe(bar);
+            watchEach(sizes, bar.children);
+        }
+
+        return () => {
+            window.removeEventListener("resize", place);
+            sizes?.disconnect();
+        };
+    }, [open, summary]);
 
     // A click elsewhere or Escape closes the picker; Escape gives the focus back to the button that opened it.
     useEffect(() => {
