@@ -92,6 +92,12 @@
     margin-inline-start: calc(-1 * var(--ds-space-2));
 }
 
+@media (pointer: coarse) {
+    .actions {
+        gap: var(--ds-space-2);
+    }
+}
+
 .form {
     display: grid;
     gap: var(--ds-space-2);

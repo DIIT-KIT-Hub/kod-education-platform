@@ -122,8 +122,10 @@
     overflow-wrap: anywhere;
 }
 
+/* The line above it is as wide as the card, the words keep a readable line. */
 .description {
     padding-top: var(--ds-space-4);
+    padding-inline-end: max(0px, 100% - 70ch);
     border-top: 1px solid var(--ds-color-border);
     color: var(--ds-color-text-muted);
     overflow-wrap: anywhere;

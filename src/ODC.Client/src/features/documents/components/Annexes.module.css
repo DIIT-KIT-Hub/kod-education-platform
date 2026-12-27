@@ -38,3 +38,9 @@
     gap: var(--ds-space-1);
     margin-inline-start: auto;
 }
+
+@media (pointer: coarse) {
+    .actions {
+        gap: var(--ds-space-2);
+    }
+}

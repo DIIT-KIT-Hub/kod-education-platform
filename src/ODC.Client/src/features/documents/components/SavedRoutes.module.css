@@ -107,6 +107,7 @@
 .appliedActions {
     display: flex;
     flex-wrap: wrap;
+    gap: var(--ds-space-2);
     margin-inline-start: auto;
 }
 

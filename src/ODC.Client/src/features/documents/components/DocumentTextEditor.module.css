@@ -34,7 +34,7 @@
 /* Under the top bar of phones and tablets. */
 @media (max-width: 1023.98px) {
     .toolbar {
-        top: calc(4.25rem + env(safe-area-inset-top));
+        top: calc(var(--ds-topbar-height) + env(safe-area-inset-top));
     }
 }
 
@@ -63,22 +63,55 @@
         color var(--ds-duration-fast);
 }
 
-/* A finger: whole targets in one row that scrolls. */
-@media (pointer: coarse) and (max-width: 1023.98px) {
-    .toolbar {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: none;
-    }
+/* A finger: whole targets. On a tablet they wrap into two rows, as with a mouse. */
+@media (pointer: coarse) {
     .tool {
         width: 2.75rem;
         height: 2.75rem;
     }
 }
 
-.tool:hover {
-    background: var(--ds-color-surface-3);
-    color: var(--ds-color-text);
+/* A phone: the groups stand in two rows that scroll sideways together. There is no scrollbar, so the side that hides tools
+   carries a shadow, which a cover that moves with the tools (`local`) takes away at the end (like the editor of the news). */
+@media (pointer: coarse) and (max-width: 767.98px), (pointer: coarse) and (max-height: 480px) {
+    .toolbar {
+        display: grid;
+        grid-template-rows: repeat(2, auto);
+        grid-auto-flow: column;
+        justify-content: start;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        background:
+            linear-gradient(to right, var(--ds-color-surface) 50%, transparent) left / 2.5rem 100% no-repeat local,
+            linear-gradient(to left, var(--ds-color-surface) 50%, transparent) right / 2.5rem 100% no-repeat local,
+            linear-gradient(to right, color-mix(in srgb, var(--ds-color-text) 24%, transparent), transparent) left / 1.25rem 100% no-repeat
+                scroll,
+            linear-gradient(to left, color-mix(in srgb, var(--ds-color-text) 24%, transparent), transparent) right / 1.25rem 100% no-repeat
+                scroll,
+            var(--ds-color-surface);
+    }
+    .toolbar::-webkit-scrollbar {
+        display: none;
+    }
+    .end {
+        margin-inline-start: 0;
+    }
+}
+
+/* On its side a phone has no height for a second row. */
+@media (pointer: coarse) and (max-height: 480px) {
+    .toolbar {
+        grid-template-rows: auto;
+    }
+}
+
+/* Only where a pointer hovers: a tapped tool would keep the fill and look switched on. */
+@media (hover: hover) {
+    .tool:hover {
+        background: var(--ds-color-surface-3);
+        color: var(--ds-color-text);
+    }
 }
 
 .tool[aria-pressed="true"] {
@@ -112,15 +145,16 @@
     font-size: var(--ds-fs-xs);
 }
 
+/* On a short screen the sheet is lower than the window, so the page around it can still be scrolled. */
 .content {
-    min-height: 22rem;
+    min-height: min(22rem, 50svh);
     max-height: 70vh;
     overflow-y: auto;
     cursor: text;
 }
 
 .sheet {
-    min-height: 22rem;
+    min-height: min(22rem, 50svh);
     padding: var(--ds-space-5);
     outline: none;
     font-size: var(--ds-fs-md);

@@ -15,6 +15,7 @@ import { StatCard } from "@/shared/ui/StatCard";
 import { controlBoardQuery, controlPeriods, type ControlPeriod } from "@/features/documents/api/resolutionsApi";
 import { ControlRemovals } from "@/features/documents/components/ControlRemovals";
 import { ResolutionExport } from "@/features/documents/components/ResolutionExport";
+import styles from "./DocumentsOverviewPage.module.css";
 
 /** The list the figures lead to. */
 const list = "/documents/resolutions?scope=Controlled";
@@ -65,16 +66,18 @@ export function ControlBoardPage() {
                         title={t`Виконано за період`}
                         subtitle={t`Своєчасність рахують за днем звіту, який прийняв автор доручення.`}
                         actions={
-                            <Segmented
-                                label={t`Період`}
-                                value={String(days)}
-                                onChange={(value) => setParams(new URLSearchParams({ days: value }), { replace: true })}
-                                options={[
-                                    { value: "30", label: t`30 днів` },
-                                    { value: "90", label: t`90 днів` },
-                                    { value: "365", label: t`365 днів` },
-                                ]}
-                            />
+                            <div className={styles.period}>
+                                <Segmented
+                                    label={t`Період`}
+                                    value={String(days)}
+                                    onChange={(value) => setParams(new URLSearchParams({ days: value }), { replace: true })}
+                                    options={[
+                                        { value: "30", label: t`30 днів` },
+                                        { value: "90", label: t`90 днів` },
+                                        { value: "365", label: t`365 днів` },
+                                    ]}
+                                />
+                            </div>
                         }
                     >
                         <div className={layout.colsStats}>

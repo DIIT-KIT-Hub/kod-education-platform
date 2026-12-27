@@ -237,16 +237,28 @@ export function DocumentTextEditor({ initialHtml, onChange, textRef, label, plac
             {state.table && (
                 <div className={styles.tools}>
                     <span className={styles.toolsLabel}>{t`Таблиця:`}</span>
-                    <Button variant="ghost" size="sm" icon={Plus} onClick={() => chain().addRowAfter().run()}>
+                    <Button variant="ghost" size="sm" icon={Plus} aria-label={t`Додати рядок`} onClick={() => chain().addRowAfter().run()}>
                         {t`Рядок`}
                     </Button>
-                    <Button variant="ghost" size="sm" icon={Plus} onClick={() => chain().addColumnAfter().run()}>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={Plus}
+                        aria-label={t`Додати стовпець`}
+                        onClick={() => chain().addColumnAfter().run()}
+                    >
                         {t`Стовпець`}
                     </Button>
-                    <Button variant="ghost" size="sm" icon={Minus} onClick={() => chain().deleteRow().run()}>
+                    <Button variant="ghost" size="sm" icon={Minus} aria-label={t`Видалити рядок`} onClick={() => chain().deleteRow().run()}>
                         {t`Рядок`}
                     </Button>
-                    <Button variant="ghost" size="sm" icon={Minus} onClick={() => chain().deleteColumn().run()}>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={Minus}
+                        aria-label={t`Видалити стовпець`}
+                        onClick={() => chain().deleteColumn().run()}
+                    >
                         {t`Стовпець`}
                     </Button>
                     <Button variant="ghost" size="sm" icon={Trash2} onClick={() => chain().deleteTable().run()}>

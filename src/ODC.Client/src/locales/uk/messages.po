@@ -2650,9 +2650,19 @@ msgstr "Видалити роль"
 msgid "Видалити роль?"
 msgstr "Видалити роль?"
 
+#: src/features/documents/components/DocumentTextEditor.tsx
+#: src/features/news/components/RichTextEditor.tsx
+msgid "Видалити рядок"
+msgstr "Видалити рядок"
+
 #: src/features/notifications/components/NotificationItem.tsx
 msgid "Видалити сповіщення"
 msgstr "Видалити сповіщення"
+
+#: src/features/documents/components/DocumentTextEditor.tsx
+#: src/features/news/components/RichTextEditor.tsx
+msgid "Видалити стовпець"
+msgstr "Видалити стовпець"
 
 #: src/features/documents/components/DocumentTextEditor.tsx
 #: src/features/news/components/RichTextEditor.tsx
@@ -4410,7 +4420,7 @@ msgid "Входів не було"
 msgstr "Входів не було"
 
 #: src/features/appeals/components/AppealFacts.tsx
-#: src/features/appeals/pages/AppealReportPage.tsx
+#: src/features/appeals/components/ReportTable.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx
 msgid "Вчасно"
 msgstr "Вчасно"
@@ -5627,6 +5637,16 @@ msgstr "Додати посаду"
 #: src/features/admin/pages/SignInProvidersPage.tsx
 msgid "Додати провайдера"
 msgstr "Додати провайдера"
+
+#: src/features/documents/components/DocumentTextEditor.tsx
+#: src/features/news/components/RichTextEditor.tsx
+msgid "Додати рядок"
+msgstr "Додати рядок"
+
+#: src/features/documents/components/DocumentTextEditor.tsx
+#: src/features/news/components/RichTextEditor.tsx
+msgid "Додати стовпець"
+msgstr "Додати стовпець"
 
 #: src/features/documents/components/TagsField.tsx
 msgid "Додати тег"
@@ -7504,7 +7524,7 @@ msgstr "За умовами маршруту буде пропущено: {list}
 msgid "За цей період документів не завершено"
 msgstr "За цей період документів не завершено"
 
-#: src/features/appeals/pages/AppealReportPage.tsx
+#: src/features/appeals/components/ReportTable.tsx
 msgid "За цей період звернень не було"
 msgstr "За цей період звернень не було"
 
@@ -9695,7 +9715,7 @@ msgid "Ідентифікатор клієнта"
 msgstr "Ідентифікатор клієнта"
 
 #: src/features/appeals/components/AppealFacts.tsx
-#: src/features/appeals/pages/AppealReportPage.tsx
+#: src/features/appeals/components/ReportTable.tsx
 #: src/features/documents/components/ResolutionItem.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx
 #: src/features/documents/pages/ResolutionsPage.tsx
@@ -12521,6 +12541,7 @@ msgid "Надійно"
 msgstr "Надійно"
 
 #: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/components/ReportTable.tsx
 #: src/features/appeals/pages/AppealReportPage.tsx
 msgid "Надійшло"
 msgstr "Надійшло"
@@ -14208,6 +14229,7 @@ msgctxt "appeal"
 msgid "Не розглядається"
 msgstr "Не розглядається"
 
+#: src/features/appeals/components/ReportTable.tsx
 #: src/features/appeals/pages/AppealReportPage.tsx
 msgid "Не розглядалися"
 msgstr "Не розглядалися"
@@ -20328,6 +20350,7 @@ msgstr "Прострочені"
 msgid "Прострочені документи за людьми"
 msgstr "Прострочені документи за людьми"
 
+#: src/features/appeals/components/ReportTable.tsx
 #: src/features/appeals/pages/AppealReportPage.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx
 msgid "Прострочено"
@@ -23949,7 +23972,7 @@ msgstr "У підрозділі ще немає працівників"
 msgid "У РНОКПП помилка: контрольна цифра не збігається. Перевірте номер."
 msgstr "У РНОКПП помилка: контрольна цифра не збігається. Перевірте номер."
 
-#: src/features/appeals/pages/AppealReportPage.tsx
+#: src/features/appeals/components/ReportTable.tsx
 #: src/shared/i18n/display.ts
 msgid "У роботі"
 msgstr "У роботі"

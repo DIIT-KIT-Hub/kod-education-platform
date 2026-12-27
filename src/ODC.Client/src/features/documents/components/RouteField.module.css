@@ -77,7 +77,15 @@
 .tools {
     display: flex;
     flex: none;
+    gap: var(--ds-space-1);
     margin-inline-start: auto;
+}
+
+/* Up, down and away stand side by side: a finger needs a space between them. */
+@media (pointer: coarse) {
+    .tools {
+        gap: var(--ds-space-2);
+    }
 }
 
 .people {

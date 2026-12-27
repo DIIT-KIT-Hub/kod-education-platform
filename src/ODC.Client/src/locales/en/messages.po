@@ -2650,9 +2650,19 @@ msgstr "Delete role"
 msgid "Видалити роль?"
 msgstr "Delete this role?"
 
+#: src/features/documents/components/DocumentTextEditor.tsx
+#: src/features/news/components/RichTextEditor.tsx
+msgid "Видалити рядок"
+msgstr "Delete row"
+
 #: src/features/notifications/components/NotificationItem.tsx
 msgid "Видалити сповіщення"
 msgstr "Delete notification"
+
+#: src/features/documents/components/DocumentTextEditor.tsx
+#: src/features/news/components/RichTextEditor.tsx
+msgid "Видалити стовпець"
+msgstr "Delete column"
 
 #: src/features/documents/components/DocumentTextEditor.tsx
 #: src/features/news/components/RichTextEditor.tsx
@@ -4410,7 +4420,7 @@ msgid "Входів не було"
 msgstr "Never signed in"
 
 #: src/features/appeals/components/AppealFacts.tsx
-#: src/features/appeals/pages/AppealReportPage.tsx
+#: src/features/appeals/components/ReportTable.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx
 msgid "Вчасно"
 msgstr "On time"
@@ -5627,6 +5637,16 @@ msgstr "Add position"
 #: src/features/admin/pages/SignInProvidersPage.tsx
 msgid "Додати провайдера"
 msgstr "Add a provider"
+
+#: src/features/documents/components/DocumentTextEditor.tsx
+#: src/features/news/components/RichTextEditor.tsx
+msgid "Додати рядок"
+msgstr "Add row"
+
+#: src/features/documents/components/DocumentTextEditor.tsx
+#: src/features/news/components/RichTextEditor.tsx
+msgid "Додати стовпець"
+msgstr "Add column"
 
 #: src/features/documents/components/TagsField.tsx
 msgid "Додати тег"
@@ -7504,7 +7524,7 @@ msgstr "By the route's conditions these will be skipped: {list}."
 msgid "За цей період документів не завершено"
 msgstr "No documents finished in this period"
 
-#: src/features/appeals/pages/AppealReportPage.tsx
+#: src/features/appeals/components/ReportTable.tsx
 msgid "За цей період звернень не було"
 msgstr "No appeals in this period"
 
@@ -9695,7 +9715,7 @@ msgid "Ідентифікатор клієнта"
 msgstr "Client identifier"
 
 #: src/features/appeals/components/AppealFacts.tsx
-#: src/features/appeals/pages/AppealReportPage.tsx
+#: src/features/appeals/components/ReportTable.tsx
 #: src/features/documents/components/ResolutionItem.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx
 #: src/features/documents/pages/ResolutionsPage.tsx
@@ -12521,6 +12541,7 @@ msgid "Надійно"
 msgstr "Reliable"
 
 #: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/components/ReportTable.tsx
 #: src/features/appeals/pages/AppealReportPage.tsx
 msgid "Надійшло"
 msgstr "Received"
@@ -14208,6 +14229,7 @@ msgctxt "appeal"
 msgid "Не розглядається"
 msgstr "Not considered"
 
+#: src/features/appeals/components/ReportTable.tsx
 #: src/features/appeals/pages/AppealReportPage.tsx
 msgid "Не розглядалися"
 msgstr "Not considered"
@@ -20328,6 +20350,7 @@ msgstr "Overdue"
 msgid "Прострочені документи за людьми"
 msgstr "Overdue documents by person"
 
+#: src/features/appeals/components/ReportTable.tsx
 #: src/features/appeals/pages/AppealReportPage.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx
 msgid "Прострочено"
@@ -23949,7 +23972,7 @@ msgstr "No employees in this unit yet"
 msgid "У РНОКПП помилка: контрольна цифра не збігається. Перевірте номер."
 msgstr "The taxpayer ID has a mistake: the check digit does not match. Check the number."
 
-#: src/features/appeals/pages/AppealReportPage.tsx
+#: src/features/appeals/components/ReportTable.tsx
 #: src/shared/i18n/display.ts
 msgid "У роботі"
 msgstr "In progress"

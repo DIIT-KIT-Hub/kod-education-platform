@@ -66,16 +66,18 @@ export function DocumentsOverviewPage() {
                         title={t`Час від надсилання до завершення`}
                         subtitle={t`Документи, які пройшли маршрут за обраний період.`}
                         actions={
-                            <Segmented
-                                label={t`Період`}
-                                value={String(days)}
-                                onChange={(value) => setParams(new URLSearchParams({ days: value }), { replace: true })}
-                                options={[
-                                    { value: "30", label: t`30 днів` },
-                                    { value: "90", label: t`90 днів` },
-                                    { value: "365", label: t`365 днів` },
-                                ]}
-                            />
+                            <div className={styles.period}>
+                                <Segmented
+                                    label={t`Період`}
+                                    value={String(days)}
+                                    onChange={(value) => setParams(new URLSearchParams({ days: value }), { replace: true })}
+                                    options={[
+                                        { value: "30", label: t`30 днів` },
+                                        { value: "90", label: t`90 днів` },
+                                        { value: "365", label: t`365 днів` },
+                                    ]}
+                                />
+                            </div>
                         }
                     >
                         <Durations overview={overview.data} />

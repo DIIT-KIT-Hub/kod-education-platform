@@ -37,6 +37,18 @@
     }
 }
 
+/* Where the rows are cards (DataGrid), the square ends where the other values do: no room for its hidden name, no padding. */
+:global([data-cards]) .select {
+    gap: 0;
+    margin-inline-end: calc(-1 * var(--ds-space-1));
+}
+
+@media (hover: none) {
+    :global([data-cards]) .select {
+        margin-inline-end: -0.625rem;
+    }
+}
+
 .list {
     display: grid;
     gap: var(--ds-space-2);

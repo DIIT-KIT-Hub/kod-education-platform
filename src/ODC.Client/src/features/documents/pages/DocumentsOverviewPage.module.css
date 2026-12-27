@@ -1,3 +1,8 @@
+/* The period in the header of a card: room for its three choices side by side, a line of its own where that does not fit. */
+.period {
+    width: min(100%, 31rem);
+}
+
 .durations {
     display: grid;
     gap: var(--ds-space-4);

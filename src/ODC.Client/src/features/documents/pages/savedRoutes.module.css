@@ -44,6 +44,12 @@
     gap: var(--ds-space-1);
 }
 
+@media (pointer: coarse) {
+    .tools {
+        gap: var(--ds-space-2);
+    }
+}
+
 /* The main step keeps its distance from the icons beside it. */
 .tools > :first-child {
     margin-inline-end: var(--ds-space-2);
