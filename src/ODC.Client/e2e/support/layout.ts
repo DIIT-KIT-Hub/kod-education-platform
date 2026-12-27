@@ -533,6 +533,12 @@ export async function inspectLayout(page: Page, options: LayoutOptions = {}): Pr
                         continue;
                     }
 
+                    // A mark inside the open list of the field (the check mark of the chosen option) stands in the list.
+                    const panel = extra.closest("[role='listbox'], [role='menu'], [role='dialog'], [popover]");
+                    if (panel && wrapper.contains(panel) && !panel.contains(control)) {
+                        continue;
+                    }
+
                     // An icon of the neighbouring field (the search beside a select in a toolbar) is not this field's.
                     let branch: Element = extra;
                     while (branch.parentElement && branch.parentElement !== wrapper) {

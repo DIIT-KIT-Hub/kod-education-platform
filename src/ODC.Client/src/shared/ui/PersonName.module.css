@@ -18,6 +18,12 @@
     overflow-wrap: break-word;
 }
 
+/* In a card of a grid the name stands beside its label: where the room is narrower than its longest word (a patronymic
+   in a 320 px window), the word breaks instead of reaching out of the card and making the page scroll sideways. */
+:global([data-cards]) .name {
+    overflow-wrap: anywhere;
+}
+
 .meta {
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-xs);
