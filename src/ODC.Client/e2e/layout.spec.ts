@@ -2,10 +2,20 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser, Page } from "@playwright/test";
-import { accounts, callApi, confirmSignIn, passwordOf, readAccount, rememberAccount, signIn } from "./support/accounts";
+import { accounts, callApi, confirmSignIn, passwordOf, readAccount, rememberAccount, signIn, squarePng } from "./support/accounts";
 import { createDocument } from "./support/documents";
 import { expect, signInPage, test } from "./support/fixtures";
-import { clearMarks, forgetMarks, inspectLayout, inspectOpened, markTriggers, settle, type LayoutFinding } from "./support/layout";
+import {
+    clearMarks,
+    forgetMarks,
+    inspectLayout,
+    inspectOpened,
+    markButtons,
+    markTriggers,
+    settle,
+    type LayoutFinding,
+    type LayoutTrigger,
+} from "./support/layout";
 import { codeFromMail } from "./support/mail";
 import { cabinetRoutes, moreCabinetRoutes, publicRoutes } from "./support/routes";
 
@@ -21,7 +31,13 @@ import { cabinetRoutes, moreCabinetRoutes, publicRoutes } from "./support/routes
  * - `LAYOUT_WIDTHS`: the widths to measure (default `320,1280,2560`; the whole set is `320,360,390,768,1024,1280,1440,1920,2560`);
  * - `LAYOUT_OPEN_WIDTHS`: the widths at which every panel is opened too (default `320,1280`);
  * - `LAYOUT_THEMES` (`light,dark`) and `LAYOUT_LANGUAGES` (`uk,en`): default `light` and `uk`;
+ * - `LAYOUT_PRESS_WIDTHS`: the widths at which every plain button of a page is pressed too, to measure the dialog, the
+ *   question or the notice it opens, and a file is chosen in a form that takes one (default none). Every change the page
+ *   then asks of the server is held back and answered 503, so nothing is created, sent or deleted; the page is loaded
+ *   anew afterwards;
  * - `LAYOUT_ROUTES`: a regular expression the routes must match;
+ * - `LAYOUT_EXTRA_ROUTES`: more routes to walk whatever the expression says (the card of a document in a state the
+ *   first one found is not in);
  * - `LAYOUT_NAVIGATION`: `app` (default) goes from page to page inside the application, as a person does, so the styles of
  *   every page visited before are loaded when the next one is measured; `load` loads every page anew;
  * - `LAYOUT_OUT`: a folder for the report (`<role>-<language>-<theme>.json`) and the screenshots;
@@ -188,6 +204,8 @@ const widths = listOf("LAYOUT_WIDTHS", "320,1280,2560").flatMap((item) => (item 
 const openWidths = new Set(listOf("LAYOUT_OPEN_WIDTHS", "320,1280").flatMap((item) => (item === "all" ? [...everyWidth] : [Number(item)])));
 const themes = listOf("LAYOUT_THEMES", "light");
 const languages = listOf("LAYOUT_LANGUAGES", "uk");
+const pressWidths = new Set(listOf("LAYOUT_PRESS_WIDTHS", "").flatMap((item) => (item === "all" ? [...everyWidth] : [Number(item)])));
+const extraRoutes = listOf("LAYOUT_EXTRA_ROUTES", "");
 const routeFilter = process.env["LAYOUT_ROUTES"] ? new RegExp(process.env["LAYOUT_ROUTES"]) : null;
 const outFolder = process.env["LAYOUT_OUT"] ?? null;
 const shotsMode = process.env["LAYOUT_SHOTS"] ?? "errors";
@@ -431,6 +449,214 @@ async function openEverything(
     }
 }
 
+/** Whether the changes a page asks of the server are held back now: while its buttons are pressed. */
+const held = { on: false };
+
+/** The requests that are no GET and still only read, or keep the page itself alive: they pass while changes are held back. */
+const readsOnly = /\/live\/|\/readings$|\/searches$|\/duplicate-checks$|\/session\/activity$/;
+
+/**
+ * A letter with the requisites the cabinet looks for in a file, as a plain text: what a form shows once a file is chosen.
+ */
+const letter = [
+    "ТОВ «Північ-Логістик»",
+    "Код ЄДРПОУ 14360570",
+    "IBAN UA213223130000026007233566001",
+    "",
+    "Вих. № 45/2026 від 12.03.2026",
+    "",
+    "Директору установи",
+    "",
+    "Про оплату послуг за договором № 17 від 05.01.2026",
+    "",
+    "Просимо оплатити рахунок на суму 12 500,00 грн, у тому числі ПДВ 2 083,33 грн, до 31.03.2026.",
+    "",
+    "Директор                                   Олена Савченко",
+].join("\n");
+
+/**
+ * Has every change the page asks of the server held back while `held.on` is set: it is answered 503 and never reaches
+ * the server, so a pressed button creates, sends and deletes nothing.
+ * @param page The page.
+ */
+async function holdChangesBack(page: Page): Promise<void> {
+    await page.route("**/api/v1/**", async (route) => {
+        const request = route.request();
+        if (!held.on || ["GET", "HEAD", "OPTIONS"].includes(request.method()) || readsOnly.test(new URL(request.url()).pathname)) {
+            await route.fallback();
+            return;
+        }
+
+        await route.fulfill({
+            status: 503,
+            contentType: "application/problem+json",
+            body: JSON.stringify({ title: "Held back", status: 503, code: "held_back", detail: "The sweep of the layout holds every change back." }),
+        });
+    });
+    // A form with something typed asks before the page is loaded anew.
+    page.on("dialog", (dialog) => void dialog.accept().catch(() => undefined));
+}
+
+/**
+ * The number of the history entry the router is at.
+ * @param page The page.
+ * @returns The number, or -1.
+ */
+function entryOf(page: Page): Promise<number> {
+    return page.evaluate(() => (window.history.state as { idx?: number } | null)?.idx ?? -1);
+}
+
+/**
+ * Closes what a pressed button left open: the notices, then every other panel by Escape. A notice may come again by
+ * itself (a file that is ready), so only the other panels count as still standing.
+ * @param page The page.
+ * @param marked The selector of the panels.
+ * @returns Whether a panel still stands.
+ */
+async function closePanels(page: Page, marked: string): Promise<boolean> {
+    const panels = `${marked}:not(:has([data-tone]))`;
+    for (let turn = 0; turn < 3; turn++) {
+        await page.evaluate(() => {
+            for (const close of document.querySelectorAll<HTMLButtonElement>("[popover] [data-tone] button")) {
+                close.click();
+            }
+        });
+        await settle(page);
+        if ((await page.locator(`${panels}:visible`).count()) === 0) {
+            return false;
+        }
+
+        await page.keyboard.press("Escape");
+        await settle(page);
+    }
+
+    return (await page.locator(`${panels}:visible`).count()) > 0;
+}
+
+/**
+ * Chooses a file in the first field of the page's content that takes one — a text with requisites where texts are
+ * taken, a picture where only pictures are — and measures what the page shows then.
+ * @param page The page.
+ * @param walk The walk.
+ * @param route The route.
+ * @param width The width.
+ */
+async function chooseFile(page: Page, walk: Walk, route: string, width: number): Promise<void> {
+    const input = page.locator("#main input[type='file']:not(:disabled)").first();
+    if ((await input.count()) === 0) {
+        return;
+    }
+
+    const accept = ((await input.getAttribute("accept")) ?? "").toLowerCase();
+    const file =
+        accept === "" || accept.includes(".txt") || accept.includes("text/plain")
+            ? { name: "Лист про оплату послуг.txt", mimeType: "text/plain", buffer: Buffer.from(letter, "utf8") }
+            : accept.includes("png") || accept.includes("image/")
+              ? { name: "Фото.png", mimeType: "image/png", buffer: squarePng(320) }
+              : null;
+    if (!file) {
+        return;
+    }
+
+    // Remembers the panels open before, so only what the file brought counts as opened.
+    await markTriggers(page, "main", 100_000);
+    await input.setInputFiles(file).catch(() => undefined);
+    await settle(page);
+    const opened = await inspectOpened(page, -1, 1);
+    await measure(page, walk, route, width, "file chosen", undefined, opened.findings);
+    if (opened.panels > 0) {
+        await measure(page, walk, route, width, "file chosen › panel", `[data-layout-panel="1"]`);
+        await closePanels(page, `[data-layout-panel="1"]`);
+    }
+
+    await forgetMarks(page);
+}
+
+/**
+ * Presses every plain button of the page's content, one after another, with the changes held back: a dialog, a question
+ * or a notice it opens is measured, what the dialog itself opens too, and it is closed again.
+ * @param page The page.
+ * @param walk The walk.
+ * @param route The route.
+ * @param width The width.
+ */
+async function pressEverything(page: Page, walk: Walk, route: string, width: number): Promise<void> {
+    const pressed = new Set<string>();
+    const counter = { next: 300_000 };
+    const panels = `[data-layout-panel="1"]`;
+    for (let turn = 0; turn < 40; turn++) {
+        // Marked anew every time: a pressed button may draw the page again, and its marks go with the old elements.
+        await forgetMarks(page);
+        const buttons: LayoutTrigger[] = await markButtons(page, 200_000 + turn * 1000);
+        const button = buttons.find((item) => !pressed.has(item.signature));
+        if (!button) {
+            return;
+        }
+
+        pressed.add(button.signature);
+        const opener = page.locator(`[data-layout-trigger="${button.id}"]`);
+        const state = `press › ${button.signature.split("|").slice(2).join(" ")}`;
+        const entry = await entryOf(page);
+        try {
+            await opener.click({ timeout: 3000 });
+        } catch {
+            continue;
+        }
+
+        await settle(page);
+        for (const other of page.context().pages()) {
+            if (other !== page) {
+                await other.close().catch(() => undefined);
+            }
+        }
+
+        if ((await entryOf(page)) !== entry) {
+            // It led to another page, which is walked under its own route.
+            await page.goBack();
+            await settle(page);
+            continue;
+        }
+
+        const opened = await inspectOpened(page, button.id, 1);
+        if (opened.panels === 0) {
+            // The button changed the page itself: a row added, a part shown.
+            await measure(page, walk, route, width, state);
+            continue;
+        }
+
+        await measure(page, walk, route, width, state, panels, opened.findings);
+        await openEverything(page, walk, route, width, panels, 2, state, counter);
+        if (await closePanels(page, panels)) {
+            walk.findings.push({
+                kind: "panel-stays-open",
+                severity: "note",
+                element: button.signature,
+                detail: "Escape does not close what the button opened; the page is loaded anew",
+                box: [0, 0, 0, 0],
+                route,
+                width,
+                state,
+            });
+            return;
+        }
+    }
+}
+
+/**
+ * Loads the route anew after its buttons were pressed, so the next width measures the page as it is opened.
+ * @param page The page.
+ */
+async function restore(page: Page): Promise<void> {
+    held.on = false;
+    await page.reload();
+    await page
+        .locator("h1")
+        .first()
+        .waitFor({ timeout: 15_000 })
+        .catch(() => undefined);
+    await settle(page);
+}
+
 /**
  * Walks one route at every width.
  * @param page The page.
@@ -494,6 +720,17 @@ async function walkRoute(page: Page, walk: Walk, route: string): Promise<void> {
             await forgetMarks(page);
         }
 
+        if (pressWidths.has(width)) {
+            held.on = true;
+            try {
+                await chooseFile(page, walk, route, width);
+                await pressEverything(page, walk, route, width);
+            } finally {
+                await forgetMarks(page);
+                await restore(page);
+            }
+        }
+
         // The pages with an identifier: one of each shape, found from the links of the pages walked.
         const links = await page.evaluate(() =>
             [...document.querySelectorAll<HTMLAnchorElement>("#main a[href]")]
@@ -520,7 +757,8 @@ async function walkRoute(page: Page, walk: Walk, route: string): Promise<void> {
  * @returns The errors, a line each.
  */
 async function walkAll(page: Page, name: string, prefix: string, routes: readonly string[]): Promise<string[]> {
-    const begin = routes.filter((route) => !routeFilter || routeFilter.test(route));
+    const begin = [...routes.filter((route) => !routeFilter || routeFilter.test(route)), ...extraRoutes];
+    const always = new Set(extraRoutes);
     const walk: Walk = {
         name,
         prefix,
@@ -531,7 +769,7 @@ async function walkAll(page: Page, name: string, prefix: string, routes: readonl
         loaded: false,
     };
     for (let route = walk.queue.shift(); route !== undefined; route = walk.queue.shift()) {
-        if (!routeFilter || routeFilter.test(route)) {
+        if (!routeFilter || routeFilter.test(route) || always.has(route)) {
             const current = route;
             await test.step(current, () => walkRoute(page, walk, current));
         }
@@ -582,6 +820,12 @@ test.describe("layout", () => {
                 test.setTimeout(6 * 60 * 60_000);
                 // A page the role may not open answers with a refusal the console names.
                 problems.allow(/403|404|Forbidden|Not Found/i);
+                if (pressWidths.size > 0) {
+                    // The answer to every change held back.
+                    problems.allow(/503|Service Unavailable/i);
+                    await holdChangesBack(page);
+                }
+
                 await page.addInitScript((chosen) => window.localStorage.setItem("odc-theme", chosen), theme);
                 await person.prepare?.(browser);
                 if (person.withoutPhoto) {

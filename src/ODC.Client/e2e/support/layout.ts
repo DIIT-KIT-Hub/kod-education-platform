@@ -553,6 +553,12 @@ export async function inspectLayout(page: Page, options: LayoutOptions = {}): Pr
                         continue;
                     }
 
+                    // A note under the field that has words of its own (a proposal read from a file, with its button)
+                    // keeps its icon beside those words, not in the field.
+                    if (branch !== extra && !branch.contains(control) && (branch.textContent ?? "").trim() !== "") {
+                        continue;
+                    }
+
                     const box = extra.getBoundingClientRect();
                     const overlaps = box.left < field.right && box.right > field.left && box.top < field.bottom && box.bottom > field.top;
                     const centre = box.top + box.height / 2;
@@ -799,6 +805,62 @@ export async function markTriggers(page: Page, scope: string, from: number): Pro
 }
 
 /**
+ * Marks the plain buttons of the page's content, so the sweep can press each and see what it opens: a dialog, a
+ * question, a notice. Left out are the buttons `markTriggers` knows, those that send a form, and what only changes the
+ * view of a list (tabs, sorting, paging, a filter that is on or off).
+ * @param page The page.
+ * @param from The first number to give.
+ * @returns The buttons, one per name.
+ */
+export async function markButtons(page: Page, from: number): Promise<LayoutTrigger[]> {
+    return page.evaluate((start) => {
+        const main = document.querySelector("#main");
+        const found: LayoutTrigger[] = [];
+        const signatures = new Set<string>();
+        let next = start;
+        for (const element of main?.querySelectorAll<HTMLButtonElement>("button") ?? []) {
+            const rect = element.getBoundingClientRect();
+            if (
+                element.dataset["layoutTrigger"] !== undefined ||
+                element.type === "submit" ||
+                element.matches(
+                    "[aria-haspopup]:not([aria-haspopup='false']), [aria-expanded], [popovertarget], [aria-pressed], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='option'], :disabled, [aria-disabled='true']",
+                ) ||
+                element.closest("[inert], nav, th, [role='tablist'], [role='radiogroup'], [role='listbox'], [role='menu'], [contenteditable='true']") ||
+                !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) ||
+                rect.width < 2
+            ) {
+                continue;
+            }
+
+            const name = (element.getAttribute("aria-label") ?? element.getAttribute("title") ?? element.textContent ?? "")
+                .replace(/\s+/g, " ")
+                .trim()
+                .slice(0, 40);
+            const signature = `button|press|${name}`;
+            if (name === "" || signatures.has(signature)) {
+                continue;
+            }
+
+            signatures.add(signature);
+            element.dataset["layoutTrigger"] = String(next);
+            found.push({ id: next, signature });
+            next += 1;
+        }
+
+        for (const panel of document.querySelectorAll<HTMLElement>(":popover-open, dialog[open], [role='dialog'], [role='listbox'], [role='menu']")) {
+            if (panel.checkVisibility({ checkVisibilityCSS: true })) {
+                panel.dataset["layoutOld"] ??= "";
+            } else {
+                delete panel.dataset["layoutOld"];
+            }
+        }
+
+        return found;
+    }, from);
+}
+
+/**
  * What pressing a trigger did.
  */
 export interface OpenedPanels {
@@ -857,10 +919,14 @@ export async function inspectOpened(page: Page, trigger: number, depth: number):
                     });
                 }
 
-                // A window of its own or a drawer along a whole side of the window stands where it stands, not by its opener.
+                // A window of its own, a drawer along a whole side of the window or the notices stand where they stand, not
+                // by what opened them.
                 const drawer = box.top <= 1 && box.bottom >= height - 1;
                 const modal =
-                    drawer || panel.matches("dialog, [aria-modal='true']") || (box.width > width * 0.8 && box.height > height * 0.6);
+                    drawer ||
+                    panel.matches("dialog, [aria-modal='true']") ||
+                    panel.querySelector("[data-tone]") !== null ||
+                    (box.width > width * 0.8 && box.height > height * 0.6);
                 if (!modal && opener) {
                     // The field a trigger belongs to (the calendar opens under its whole field, not under the button).
                     const anchors = [opener.getBoundingClientRect(), opener.parentElement?.getBoundingClientRect()].filter(

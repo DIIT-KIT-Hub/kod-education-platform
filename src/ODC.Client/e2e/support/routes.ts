@@ -77,6 +77,7 @@ export const moreCabinetRoutes: readonly string[] = [
     "/admin/document-types/letterheads",
     "/admin/document-types/letterheads/new",
     "/account/change-password",
+    "/help/documents-capture",
     "/no-such-page",
 ];
 
