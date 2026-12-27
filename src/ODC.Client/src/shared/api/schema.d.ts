@@ -11594,6 +11594,8 @@ export interface paths {
                 query?: {
                     page?: number;
                     pageSize?: number;
+                    sortBy?: string;
+                    descending?: boolean;
                 };
                 header?: never;
                 path: {
@@ -17714,6 +17716,10 @@ export interface components {
              * @description How many rows a page has.
              */
             pageSize?: null | number;
+            /** @description The column the rows are sorted by (`subject`, `applicant`, `state`, `due`, `executor`); the order of the tab when it is left out or unknown. */
+            sortBy?: null | string;
+            /** @description Whether the greatest comes first; only with SortBy. */
+            descending?: null | boolean;
         };
         /** @description Why an appeal is not considered. Of an anonymous one there is the reason alone: nobody decided it and nobody is told. */
         AppealSetAsideDto: {
@@ -18463,7 +18469,7 @@ export interface components {
         CaseInventoryItemDto: {
             /**
              * Format: int32
-             * @description Its place.
+             * @description Its place in the order of registration, however the list is sorted.
              */
             position: number;
             /** @description The registration number. */
