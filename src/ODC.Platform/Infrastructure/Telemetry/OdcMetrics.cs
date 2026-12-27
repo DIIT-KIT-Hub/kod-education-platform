@@ -68,6 +68,11 @@ public sealed class OdcMetrics
     private readonly Counter<long> _filesRecognized;
 
     /// <summary>
+    /// The files read for the proposals of a card by the source of the text and what became of them.
+    /// </summary>
+    private readonly Counter<long> _captureReadings;
+
+    /// <summary>
     /// The stored files no row named that a cleanup deleted.
     /// </summary>
     private readonly Counter<long> _filesOrphaned;
@@ -109,6 +114,7 @@ public sealed class OdcMetrics
         _logFailures = meter.CreateCounter<long>("odc.log.failures", unit: "{failure}", description: "The failures of the log's own sinks (a database or a collector that does not answer).");
         _filesScanned = meter.CreateCounter<long>("odc.files.scanned", unit: "{file}", description: "The uploads given to the malware scanner by its answer.");
         _filesRecognized = meter.CreateCounter<long>("odc.files.recognized", unit: "{file}", description: "The scans given to the recognition of words by what became of them.");
+        _captureReadings = meter.CreateCounter<long>("odc.capture.readings", unit: "{file}", description: "The files read for the proposals of a document's card, by the source of the text and what became of them.");
         _filesOrphaned = meter.CreateCounter<long>("odc.files.orphans", unit: "{file}", description: "The stored files no row named that a cleanup deleted, by their kind.");
         _brokerPublished = meter.CreateCounter<long>("odc.broker.published", unit: "{message}", description: "The messages given to the broker by their kind and outcome.");
         _brokerConsumed = meter.CreateCounter<long>("odc.broker.consumed", unit: "{message}", description: "The pointers to the outbox taken from the broker by what became of them.");
@@ -205,6 +211,14 @@ public sealed class OdcMetrics
     /// </summary>
     /// <param name="outcome"><c>recognized</c>, <c>empty</c>, <c>refused</c>, <c>busy</c> or <c>unavailable</c>.</param>
     public void RecordRecognition(string outcome) => _filesRecognized.Add(1, new KeyValuePair<string, object?>(OdcTelemetry.Outcome, outcome));
+
+    /// <summary>
+    /// Records a file read for the proposals of a card; never whose it is or what it holds.
+    /// </summary>
+    /// <param name="source">Where the text comes from.</param>
+    /// <param name="state">What became of the reading.</param>
+    public void RecordCapture(string source, string state)
+        => _captureReadings.Add(1, new KeyValuePair<string, object?>("source", source), new KeyValuePair<string, object?>("state", state));
 
     /// <summary>
     /// Records stored files no row named that a cleanup deleted.

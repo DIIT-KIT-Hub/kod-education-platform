@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Dtos;
 using ODC.Modules.Documents.CaseFiles.Persistence;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Persistence;
 using ODC.Modules.Documents.CaseFiles.Preservation.Persistence;
 using ODC.Modules.Documents.CaseFiles.Preservation.Services;
 using ODC.Modules.Documents.Documents.Domain;
@@ -29,7 +30,7 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.CaseFiles.Services;
 
 /// <summary>
-/// Writes the archive package of a case (scoped): a ZIP with every document, its signatures as the cabinet keeps them and the
+/// Writes the archive package of a case (scoped): a ZIP with every document, its signatures as the cabinet keeps them, their long-term copies and the
 /// protocol of their verification, the evidence record of a stamped case, the inventory and a manifest with the digest of every entry. It is written straight into
 /// the answer, a file at a time, so a case of any size takes the memory of one buffer. A file that is not the registered one
 /// ends the answer before the package is whole: a broken package never opens.
@@ -243,7 +244,7 @@ internal sealed class CaseArchive(
             .Where(s => s.DocumentId == id)
             .OrderBy(static s => s.SignedAt)
             .ThenBy(static s => s.Id)
-            .Select(static s => new { s.Format, s.File })
+            .Select(static s => new { s.Id, s.Format, s.File })
             .ToListAsync(cancellationToken);
         var annulled = await db.Set<AnnulledSignature>().AsNoTracking()
             .Where(s => s.DocumentId == id)
@@ -268,6 +269,7 @@ internal sealed class CaseArchive(
             await CopyAsync(zip, entries, string.Create(CultureInfo.InvariantCulture, $"{folder}/signatures/{index + 1:00}_{entry}"), signature.File, cancellationToken);
         }
 
+        await WriteCopiesAsync(zip, entries, id, folder, document.File.FileName, [.. signatures.Select(static s => s.Id)], cancellationToken);
         for (var index = 0; index < annulled.Count; index++)
         {
             var signature = annulled[index];
@@ -293,6 +295,69 @@ internal sealed class CaseArchive(
             name,
             document.File.Sha256,
             [.. protocol.Value.Signatures.Select(static s => new ArchiveSignatureDto(s.UserName, s.ActedFor, s.SignedAt, s.Level, s.Check, s.SignedFileSha256))]);
+    }
+
+    /// <summary>
+    /// Writes the long-term copies of a document under <c>long-term/</c>, each under the number of its signature, with a description
+    /// of their time-stamps. A damaged copy is left out: it is made again of the original, which the package holds.
+    /// </summary>
+    /// <param name="zip">The package.</param>
+    /// <param name="entries">The entries written so far.</param>
+    /// <param name="documentId">The document.</param>
+    /// <param name="folder">Its folder in the package.</param>
+    /// <param name="fileName">The name of its file.</param>
+    /// <param name="signatureIds">Its signatures in the order of the package.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when they are written.</returns>
+    private async Task WriteCopiesAsync(ZipArchive zip, List<ArchiveEntryDto> entries, Guid documentId, string folder, string fileName, List<Guid> signatureIds, CancellationToken cancellationToken)
+    {
+        var copies = await db.LongTermCopies.AsNoTracking().Where(c => c.DocumentId == documentId && c.StorageKey != null && c.DamagedAt == null).ToListAsync(cancellationToken);
+        var described = new List<ArchiveLongTermCopyDto>();
+        foreach (var copy in copies.OrderBy(c => signatureIds.IndexOf(c.SignatureId)))
+        {
+            var version = copy.Current!;
+            var file = new StoredFile("copy", "application/octet-stream", version.Size, version.Sha256, version.StorageKey);
+            if (!await IsWholeAsync(file, cancellationToken))
+            {
+                continue;
+            }
+
+            var entry = SafeName(SignedFileName.For(fileName, copy.Format), "signature");
+            var name = string.Create(CultureInfo.InvariantCulture, $"{folder}/long-term/{signatureIds.IndexOf(copy.SignatureId) + 1:00}_{entry}");
+            await CopyAsync(zip, entries, name, file, cancellationToken);
+            var stamps = await db.LongTermCopyStamps.AsNoTracking().Where(s => s.CopyId == copy.Id).OrderBy(static s => s.Number).ToListAsync(cancellationToken);
+            described.Add(new ArchiveLongTermCopyDto(
+                name,
+                copy.Format,
+                copy.SourceSha256,
+                version.Sha256,
+                copy.StampCount,
+                stamps.ConvertAll(static s => new ArchiveLongTermStampDto(s.StampedAt, s.Authority, s.AuthoritySerial, s.Digest, s.SourceSha256, s.ResultSha256))));
+        }
+
+        if (described.Count > 0)
+        {
+            await WriteTextAsync(zip, entries, $"{folder}/long-term/copies.json", JsonSerializer.SerializeToUtf8Bytes(described, Json), cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Whether a stored long-term copy is the one that was kept.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether it is.</returns>
+    private async Task<bool> IsWholeAsync(StoredFile file, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var source = await storage.OpenReadAsync(file.StorageKey, cancellationToken);
+            return string.Equals(Convert.ToHexStringLower(await SHA256.HashDataAsync(source, cancellationToken)), file.Sha256, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or CryptographicException or InvalidDataException or EndOfStreamException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

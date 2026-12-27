@@ -140,6 +140,7 @@ export function TypeLetterhead({ value, onChange, fields, onAddField }: TypeLett
                                                     isRequired: false,
                                                     maxLength: "",
                                                     options: "",
+                                                    meaning: null,
                                                 })
                                             }
                                         >

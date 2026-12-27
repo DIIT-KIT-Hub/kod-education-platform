@@ -15,7 +15,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <param name="options">The signing options.</param>
 /// <param name="status">Asks the CAs.</param>
 /// <param name="environment">The host environment (relative paths of the additional anchors).</param>
-internal sealed class QualifiedCertificateTrust(TrustListStore store, IOptions<SigningOptions> options, CertificateStatus status, IWebHostEnvironment environment) : ICertificateTrust
+internal sealed class QualifiedCertificateTrust(TrustListStore store, IOptions<SigningOptions> options, CertificateStatus status, IWebHostEnvironment environment) : ICertificateTrust, IValidationDataSource
 {
     /// <summary>
     /// The certificates of each trust list snapshot with the additional anchors (read once per snapshot).
@@ -28,29 +28,27 @@ internal sealed class QualifiedCertificateTrust(TrustListStore store, IOptions<S
     private readonly Lazy<X509Certificate2Collection> _additional = new(() => Additional(options.Value.AdditionalTrustAnchors, environment.ContentRootPath));
 
     /// <inheritdoc />
-    public async Task<CertificateTrustResult> CheckAsync(X509Certificate2 certificate, X509Certificate2Collection extra, DateTimeOffset at, CancellationToken cancellationToken)
+    public Task<CertificateTrustResult> CheckAsync(X509Certificate2 certificate, X509Certificate2Collection extra, DateTimeOffset at, CancellationToken cancellationToken)
+        => CheckAsync(certificate, extra, at, null, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<(CertificateTrustResult Result, CertificateEvidence Evidence)> GatherAsync(X509Certificate2 certificate, X509Certificate2Collection extra, DateTimeOffset at, CancellationToken cancellationToken)
     {
-        var listed = Listed();
+        var evidence = new CertificateEvidence();
+        var result = await CheckAsync(certificate, extra, at, evidence, cancellationToken);
+        return (result, result == CertificateTrustResult.Trusted ? evidence : new CertificateEvidence());
+    }
 
-        // The chain is built offline first: only a certificate that chains to the trust list sends the server to the
-        // addresses written in it, so a certificate anyone made never makes the server fetch where it says (R3-N04).
-        var (result, chain) = CertificateChains.Check(certificate, extra, listed.Authorities, at);
-        if (result != CertificateTrustResult.Trusted)
+    /// <inheritdoc />
+    public CertificateEvidence ChainOf(X509Certificate2 certificate, X509Certificate2Collection extra, DateTimeOffset at)
+    {
+        var evidence = new CertificateEvidence();
+        foreach (var link in CertificateChains.Check(certificate, extra, Listed().Authorities, at).Chain)
         {
-            return result;
+            evidence.Add(link);
         }
 
-        // Every certificate but the root, which the trust list itself vouches for, is signed with an algorithm and a key the
-        // server accepts (audit SIG-08: the system's chain still takes SHA-1 on some platforms).
-        for (var i = 0; i + 1 < chain.Count; i++)
-        {
-            if (SignedEncoding.Read(chain[i].RawData)?.VerifiedBy(chain[i + 1]) != true)
-            {
-                return CertificateTrustResult.Untrusted;
-            }
-        }
-
-        return options.Value.CheckRevocation ? await status.CheckAsync(chain, listed, cancellationToken) : result;
+        return evidence;
     }
 
     /// <inheritdoc />
@@ -74,6 +72,53 @@ internal sealed class QualifiedCertificateTrust(TrustListStore store, IOptions<S
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Checks a certificate, and keeps its chain and the answers about it when asked to.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <param name="extra">Other certificates to build the chain with.</param>
+    /// <param name="at">The moment the chain must have been valid.</param>
+    /// <param name="evidence">Takes the validation data, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The outcome.</returns>
+    private async Task<CertificateTrustResult> CheckAsync(
+        X509Certificate2 certificate,
+        X509Certificate2Collection extra,
+        DateTimeOffset at,
+        CertificateEvidence? evidence,
+        CancellationToken cancellationToken)
+    {
+        var listed = Listed();
+
+        // The chain is built offline first: only a certificate that chains to the trust list sends the server to the
+        // addresses written in it, so a certificate anyone made never makes the server fetch where it says (R3-N04).
+        var (result, chain) = CertificateChains.Check(certificate, extra, listed.Authorities, at);
+        if (result != CertificateTrustResult.Trusted)
+        {
+            return result;
+        }
+
+        // Every certificate but the root, which the trust list itself vouches for, is signed with an algorithm and a key the
+        // server accepts (audit SIG-08: the system's chain still takes SHA-1 on some platforms).
+        for (var i = 0; i + 1 < chain.Count; i++)
+        {
+            if (SignedEncoding.Read(chain[i].RawData)?.VerifiedBy(chain[i + 1]) != true)
+            {
+                return CertificateTrustResult.Untrusted;
+            }
+        }
+
+        if (evidence is not null)
+        {
+            foreach (var link in chain)
+            {
+                evidence.Add(link);
+            }
+        }
+
+        return options.Value.CheckRevocation ? await status.CheckAsync(chain, listed, evidence, cancellationToken) : result;
     }
 
     /// <summary>

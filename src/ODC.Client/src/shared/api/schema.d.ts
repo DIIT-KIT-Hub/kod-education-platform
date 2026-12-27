@@ -8741,6 +8741,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file: components["schemas"]["IFormFile"];
+                    } & {
+                        recognize?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaptureDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    recognize?: boolean;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaptureDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentChecksDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/document-templates": {
         parameters: {
             query?: never;
@@ -11089,6 +11208,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incoming-documents/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file: components["schemas"]["IFormFile"];
+                    } & {
+                        recognize?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaptureDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/incoming-documents": {
         parameters: {
             query?: never;
@@ -11810,6 +11972,79 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/long-term-copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentLongTermCopiesDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/signatures/{signatureId}/long-term-copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    signatureId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13487,6 +13722,162 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["AppealExtensionRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appeals/{id}/shortening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AppealShorteningRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appeals/{id}/return-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AppealReturnPlanRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appeals/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AppealReturnRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appeals/{id}/set-aside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AppealSettingAsideRequestDto"];
                 };
             };
             responses: {
@@ -16598,7 +16989,7 @@ export interface components {
          * @description What was done with an appeal: a line of its timeline.
          * @enum {unknown}
          */
-        AppealActionKind: "Registered" | "Assigned" | "Extended" | "Redirected" | "AnswerLinked" | "AnswerUnlinked" | "Answered" | "Closed" | "Reopened" | "FileLinked" | "FileUnlinked" | "Erased";
+        AppealActionKind: "Registered" | "Assigned" | "Extended" | "Redirected" | "AnswerLinked" | "AnswerUnlinked" | "Answered" | "Closed" | "Reopened" | "FileLinked" | "FileUnlinked" | "Erased" | "ReturnPlanned" | "ReturnUnplanned" | "Returned" | "Shortened" | "SetAside";
         /** @description Who turned to the organization. */
         AppealApplicantDto: {
             /** @description The full name. */
@@ -16650,7 +17041,7 @@ export interface components {
              */
             revision: null | number;
         };
-        /** @description The deadline an appeal would have. */
+        /** @description The deadlines an appeal would have. */
         AppealDeadlineDto: {
             /**
              * Format: date
@@ -16664,9 +17055,29 @@ export interface components {
             dueAt: string;
             /**
              * Format: date
-             * @description The last Kyiv day it may be sent on to another body.
+             * @description The last working day before the deadline, when nobody works on its day.
+             */
+            lastWorkingDay: null | string;
+            /**
+             * Format: date
+             * @description The last Kyiv day it is sent on to another body in time.
              */
             redirectBy: string;
+            /**
+             * Format: date
+             * @description The last Kyiv day an improperly drawn up one is returned in time; nothing for a request.
+             */
+            returnImproperBy: null | string;
+            /**
+             * Format: date
+             * @description The last Kyiv day one that lacks data is returned in time; nothing for a request.
+             */
+            returnIncompleteBy: null | string;
+            /**
+             * Format: date
+             * @description The last Kyiv day to tell of an extension of a request; nothing for an appeal and an urgent one.
+             */
+            extensionNoticeBy: null | string;
         };
         /** @description A document of an appeal. */
         AppealDocumentDto: {
@@ -16774,6 +17185,11 @@ export interface components {
              * @description The moment of the deadline.
              */
             dueAt: string;
+            /**
+             * Format: date
+             * @description The last working day before the deadline, when nobody works on its day; the deadline itself stays.
+             */
+            lastWorkingDay: null | string;
             /** @description Whether the deadline passed without an answer. */
             isOverdue: boolean;
             /**
@@ -16781,6 +17197,12 @@ export interface components {
              * @description The day the applicant was told that the deadline is extended.
              */
             informedOn: null | string;
+            extensionGround: null | components["schemas"]["RequestExtensionGround"];
+            /** @description Who decided to extend an appeal. */
+            extensionDecidedBy: null | string;
+            return: null | components["schemas"]["AppealReturnDto"];
+            setAside: null | components["schemas"]["AppealSetAsideDto"];
+            previousAppeal: null | components["schemas"]["AppealRefDto"];
             /** @description The body it was sent on to. */
             redirectedTo: null | string;
             /**
@@ -16790,11 +17212,21 @@ export interface components {
             redirectedOn: null | string;
             /**
              * Format: date
+             * @description The day the applicant was told that it was sent on.
+             */
+            redirectInformedOn: null | string;
+            /**
+             * Format: date
              * @description The Kyiv day of the answer.
              */
             answeredOn: null | string;
-            /** @description Whether it was answered or sent on in time; nothing until it is. */
+            /** @description Whether it was answered, sent on or returned in time; nothing until it is. */
             isInTime: null | boolean;
+            /**
+             * Format: date-time
+             * @description The moment it was to be sent on or returned by, when it was: IsInTime compares with it.
+             */
+            finishBy: null | string;
             /**
              * Format: date-time
              * @description When nothing more was to be done.
@@ -16864,6 +17296,9 @@ export interface components {
              * @description The day the applicant was told: without it nothing is extended.
              */
             informedOn: null | string;
+            ground: null | components["schemas"]["RequestExtensionGround"];
+            /** @description The head, or their deputy, who decided it; an appeal needs one. */
+            decidedBy: null | string;
             /**
              * Format: int32
              * @description The revision of the appeal that was shown.
@@ -16940,7 +17375,7 @@ export interface components {
             topics: components["schemas"]["AppealTopicDto"][];
         };
         /** @enum {unknown} */
-        AppealOutcome: "Satisfied" | "Explained" | "Refused" | "Redirected" | "Other";
+        AppealOutcome: "Satisfied" | "Explained" | "Refused" | "Redirected" | "Other" | "Returned";
         /** @description Body of `POST /api/v1/appeals/{id}/redirection`. */
         AppealRedirectionRequestDto: {
             /** @description The body it was sent on to. */
@@ -16950,13 +17385,28 @@ export interface components {
              * @description The day it was sent on.
              */
             day: null | string;
-            /** @description What else is worth knowing. */
-            note: null | string;
+            /**
+             * Format: date
+             * @description The day the applicant was told.
+             */
+            informedOn: null | string;
+            /** @description Why the matter is not the organization's. */
+            note: string;
             /**
              * Format: int32
              * @description The revision of the appeal that was shown.
              */
             revision: null | number;
+        };
+        /** @description Another appeal the user reads. */
+        AppealRefDto: {
+            /**
+             * Format: uuid
+             * @description The appeal.
+             */
+            id: string;
+            /** @description Its registration index. */
+            index: string;
         };
         /** @description Body of `POST /api/v1/appeals`. */
         AppealRegistrationRequestDto: {
@@ -17022,6 +17472,12 @@ export interface components {
             executorId: null | string;
             /** @description Whether the work on it is watched. */
             isControlled: null | boolean;
+            /**
+             * Format: uuid
+             * @description An earlier appeal of the same person the user reads: the one this corrects or repeats.
+             */
+            previousAppealId?: null | string;
+            returnPlanned?: null | components["schemas"]["AppealReturnReason"];
         };
         /** @description Body of `POST /api/v1/appeals/{id}/reopening`. */
         AppealReopeningRequestDto: {
@@ -17090,12 +17546,12 @@ export interface components {
             received: number;
             /**
              * Format: int32
-             * @description How many were answered or sent on in time.
+             * @description How many were answered, sent on or returned in time.
              */
             inTime: number;
             /**
              * Format: int32
-             * @description How many were answered or sent on late.
+             * @description How many were answered, sent on or returned late.
              */
             late: number;
             /**
@@ -17123,6 +17579,48 @@ export interface components {
             /** @description The rows, the most numerous first. */
             rows: components["schemas"]["AppealReportRowDto"][];
         };
+        /** @description The return of an appeal to its applicant: planned, or made. */
+        AppealReturnDto: {
+            /** @description Why. */
+            reason: components["schemas"]["AppealReturnReason"];
+            /**
+             * Format: date
+             * @description The last Kyiv day it is returned in time.
+             */
+            returnBy: string;
+            /**
+             * Format: date
+             * @description The day it was returned; nothing while it is only planned.
+             */
+            returnedOn: null | string;
+        };
+        /** @description Body of `PUT /api/v1/appeals/{id}/return-plan`. */
+        AppealReturnPlanRequestDto: {
+            reason: null | components["schemas"]["AppealReturnReason"];
+            /**
+             * Format: int32
+             * @description The revision of the appeal that was shown.
+             */
+            revision: null | number;
+        };
+        /** @enum {unknown} */
+        AppealReturnReason: "Improper" | "MissingData";
+        /** @description Body of `POST /api/v1/appeals/{id}/return`. */
+        AppealReturnRequestDto: {
+            reason: null | components["schemas"]["AppealReturnReason"];
+            /**
+             * Format: date
+             * @description The day it was returned.
+             */
+            day: null | string;
+            /** @description What the applicant was told: what is missing and how to correct it. */
+            explanation: string;
+            /**
+             * Format: int32
+             * @description The revision of the appeal that was shown.
+             */
+            revision: null | number;
+        };
         /** @description What the user may do with an appeal now. */
         AppealRightsDto: {
             /** @description Give it to a unit and a person. */
@@ -17134,7 +17632,31 @@ export interface components {
             extendUntil: null | string;
             /**
              * Format: date
-             * @description The last day it may be sent on to another body, or nothing when that is not theirs to record.
+             * @description The last day the person who asked for information was to be told of the extension: after it only a notice given in time is
+             *                 written down. Nothing for an appeal and when it cannot be extended.
+             */
+            extensionNoticeBy: null | string;
+            /**
+             * Format: date
+             * @description The last day they may shorten its deadline to, or nothing when it cannot be shortened.
+             */
+            shortenUntil: null | string;
+            /**
+             * Format: date
+             * @description The last day to return an improperly drawn up one in time, or nothing when a return is not theirs to record.
+             */
+            returnImproperBy: null | string;
+            /**
+             * Format: date
+             * @description The last day to return one that lacks data in time, or nothing when a return is not theirs to record.
+             */
+            returnIncompleteBy: null | string;
+            /** @description Leave it without consideration. */
+            canSetAside: boolean;
+            /**
+             * Format: date
+             * @description The last day to send it on to another body in time, or nothing when that is not theirs to record; a later day is
+             *                 recorded as a late one.
              */
             redirectBy: null | string;
             /** @description Choose the document that answers it. */
@@ -17193,11 +17715,73 @@ export interface components {
              */
             pageSize?: null | number;
         };
+        /** @description Why an appeal is not considered. Of an anonymous one there is the reason alone: nobody decided it and nobody is told. */
+        AppealSetAsideDto: {
+            /** @description Why. */
+            reason: components["schemas"]["AppealSetAsideReason"];
+            /** @description The head who decided it. */
+            decidedBy: null | string;
+            /**
+             * Format: date
+             * @description The day of the decision.
+             */
+            decidedOn: null | string;
+            /**
+             * Format: date
+             * @description The day the applicant was told.
+             */
+            informedOn: null | string;
+        };
+        /** @enum {unknown} */
+        AppealSetAsideReason: "Anonymous" | "Repeated" | "LateComplaint";
+        /** @description Body of `POST /api/v1/appeals/{id}/set-aside`. */
+        AppealSettingAsideRequestDto: {
+            reason: null | components["schemas"]["AppealSetAsideReason"];
+            /**
+             * Format: uuid
+             * @description The closed appeal a repeated one repeats.
+             */
+            previousAppealId: null | string;
+            /** @description The head who decided it. */
+            decidedBy: string;
+            /**
+             * Format: date
+             * @description The day of the decision.
+             */
+            decidedOn: null | string;
+            /**
+             * Format: date
+             * @description The day the applicant was told.
+             */
+            informedOn: null | string;
+            /** @description What the applicant was told. */
+            explanation: string;
+            /**
+             * Format: int32
+             * @description The revision of the appeal that was shown.
+             */
+            revision: null | number;
+        };
+        /** @description Body of `POST /api/v1/appeals/{id}/shortening`. */
+        AppealShorteningRequestDto: {
+            /**
+             * Format: date
+             * @description The new last day.
+             */
+            dueOn: null | string;
+            /** @description Why it is shortened. */
+            reason: string;
+            /**
+             * Format: int32
+             * @description The revision of the appeal that was shown.
+             */
+            revision: null | number;
+        };
         /**
          * @description Where the work on an appeal stands.
          * @enum {unknown}
          */
-        AppealState: "Registered" | "InWork" | "Extended" | "Redirected" | "Answered" | "NotConsidered" | "Closed";
+        AppealState: "Registered" | "InWork" | "Extended" | "Redirected" | "Answered" | "NotConsidered" | "Closed" | "Returned";
         /** @description A topic of the organization's list. */
         AppealTopicDto: {
             /**
@@ -17558,6 +18142,69 @@ export interface components {
          * @enum {unknown}
          */
         BackupTrigger: "Scheduled" | "Operator" | "Administrator";
+        /**
+         * @description What of a document's card a value read in its file is proposed for.
+         * @enum {unknown}
+         */
+        CapturedField: "Number" | "Date" | "Counterparty" | "CounterpartyCode" | "Amount" | "Currency" | "Iban" | "AnswerTo";
+        /** @description What was read in a file for its card. The server keeps none of it. */
+        CaptureDto: {
+            /** @description Where the text comes from. */
+            source: components["schemas"]["CaptureSource"];
+            /** @description What became of the reading; a file that could not be read is no error. */
+            state: components["schemas"]["CaptureState"];
+            /** @description Whether the file holds more than was read. */
+            isTruncated: boolean;
+            /** @description The types, one or those equally likely. */
+            types: components["schemas"]["TypeSuggestionDto"][];
+            /** @description The values, at most three of a field, the strongest first. */
+            values: components["schemas"]["CapturedValueDto"][];
+        };
+        /** @description A value read in a file, proposed for one field of its card. Nothing takes it but a person. */
+        CapturedValueDto: {
+            /** @description The field. */
+            field: components["schemas"]["CapturedField"];
+            /** @description The value in one written form: a day as `yyyy-MM-dd`, an amount with a point and two decimals. */
+            value: string;
+            /** @description The value as people read it. */
+            display: string;
+            /**
+             * Format: uuid
+             * @description The record of the directory the value is.
+             */
+            counterpartyId: null | string;
+            /**
+             * Format: uuid
+             * @description The document the value names (of CapturedField.AnswerTo).
+             */
+            documentId: null | string;
+            /** @description How much speaks for it. */
+            level: components["schemas"]["CaptureLevel"];
+            /** @description Why it is proposed. */
+            reasons: components["schemas"]["CaptureReason"][];
+            /** @description The place in the text, plain, at most 200 characters. */
+            snippet: string;
+        };
+        /**
+         * @description How much speaks for a proposal. There is no percentage: a rule has none, and an invented number would be trusted.
+         * @enum {unknown}
+         */
+        CaptureLevel: "Reliable" | "Check" | "Possible";
+        /**
+         * @description Why a value is proposed. The client puts the reasons into words.
+         * @enum {unknown}
+         */
+        CaptureReason: "NextToTitle" | "NextToLabel" | "NextToDate" | "OnLineOfNumber" | "AtTop" | "CheckDigit" | "InDirectory" | "SimilarName" | "NextToRole" | "NextToTotal" | "SumsUp" | "MatchesWords" | "DiffersFromWords" | "SeveralFound" | "InRegister" | "Recognized" | "AfterLegalForm";
+        /**
+         * @description Where the text the values were looked for in comes from.
+         * @enum {unknown}
+         */
+        CaptureSource: "FileText" | "Recognized";
+        /**
+         * @description What became of the reading of a file. None is an error: the card is filled in by hand then.
+         * @enum {unknown}
+         */
+        CaptureState: "Read" | "NoText" | "NeedsRecognition" | "Unsupported" | "Failed";
         /** @description The outcome of a verification of the evidence record of a case. */
         CaseEvidenceCheckDto: {
             /** @description Whether the record proves that the files are those of the first stamp. */
@@ -18219,6 +18866,11 @@ export interface components {
              */
             signature: string;
         };
+        /**
+         * @description What the comparison of the documents of a contract with its amount came to.
+         * @enum {unknown}
+         */
+        ContractAmountOutcome: "Within" | "Exceeds" | "TermsUnavailable" | "NoAmount" | "CurrencyUnknown" | "CurrencyDiffers" | "TaxUnknown";
         /** @description One change of the terms of a completed contract. */
         ContractChangeDto: {
             /**
@@ -18231,6 +18883,34 @@ export interface components {
             basis: null | components["schemas"]["ContractSupplementDto"];
             /** @description What changed. */
             fields: components["schemas"]["ContractFieldChangeDto"][];
+        };
+        /** @description A document compared with the contract it is linked to, by the values people entered and never by the text. */
+        ContractCheckDto: {
+            /**
+             * Format: uuid
+             * @description The contract.
+             */
+            contractId: string;
+            /** @description Its registration number. */
+            number: null | string;
+            /** @description Its title. */
+            title: string;
+            /** @description What the comparison of the amounts came to. */
+            amount: components["schemas"]["ContractAmountOutcome"];
+            /**
+             * Format: double
+             * @description The amount of the contract, when it was compared.
+             */
+            contractAmount: null | number;
+            /**
+             * Format: double
+             * @description The amount of this document with the others of its kind linked to the contract, among those the reader sees.
+             */
+            total: null | number;
+            /** @description The currency of both. */
+            currency: null | string;
+            /** @description Whether the contract names a counterparty of the document. */
+            counterparty: components["schemas"]["ContractPartyOutcome"];
         };
         /** @description How a contract was closed. */
         ContractClosingDto: {
@@ -18434,6 +19114,11 @@ export interface components {
             /** @description The responsible unit, else that of the document. */
             unit: string;
         };
+        /**
+         * @description Whether a contract names a counterparty of the document linked to it.
+         * @enum {unknown}
+         */
+        ContractPartyOutcome: "Named" | "NotNamed" | "Unknown";
         /**
          * @description What becomes of a contract when its term ends.
          * @enum {unknown}
@@ -19561,6 +20246,17 @@ export interface components {
             /** @description Whether the user may place and lift legal holds on it. */
             canHold: boolean;
         };
+        /** @description What the cabinet looked for in a document. It only advises: nothing here judges the document or stops it. */
+        DocumentChecksDto: {
+            /** @description What became of the reading of the file. */
+            state: components["schemas"]["CaptureState"];
+            /** @description The requisites of its type; none for a type without a list. */
+            requisites: components["schemas"]["RequisiteCheckDto"][];
+            /** @description The contracts it is linked to. */
+            contracts: components["schemas"]["ContractCheckDto"][];
+            /** @description The documents it may repeat. */
+            duplicates: components["schemas"]["PossibleDuplicateDto"][];
+        };
         /** @description A comment to a document. */
         DocumentCommentDto: {
             /**
@@ -19848,6 +20544,7 @@ export interface components {
             maxLength: null | number;
             /** @description The options of a choice. */
             options: string[];
+            meaning: null | components["schemas"]["DocumentFieldMeaning"];
         };
         /** @description A field of a document type as an administrator sends it. */
         DocumentFieldDefinitionInputDto: {
@@ -19865,6 +20562,7 @@ export interface components {
             maxLength: null | number;
             /** @description The options of a choice. */
             options: null | string[];
+            meaning?: null | components["schemas"]["DocumentFieldMeaning"];
         };
         /** @description A value of an own field as an author sends it: a form names its fields `Fields[0].Key`, `Fields[0].Value`. */
         DocumentFieldInputDto: {
@@ -19881,6 +20579,8 @@ export interface components {
          * @enum {unknown}
          */
         DocumentFieldKind: "Text" | "Multiline" | "Number" | "Date" | "Choice" | "Flag";
+        /** @enum {unknown} */
+        DocumentFieldMeaning: "Number" | "Date" | "Amount" | "Currency";
         /** @description A value of an own field of a document. */
         DocumentFieldValueDto: {
             /** @description The key of the field. */
@@ -20118,6 +20818,12 @@ export interface components {
             origin?: components["schemas"]["DocumentOrigin"];
             snippet?: null | components["schemas"]["DocumentSnippetDto"];
             acquaintance?: null | components["schemas"]["AwaitedAcquaintanceDto"];
+        };
+        /** @description The long-term copies of a document. */
+        DocumentLongTermCopiesDto: {
+            absence: null | components["schemas"]["LongTermCopyAbsence"];
+            /** @description The copies and the failed attempts; a guest sees the copies alone. */
+            copies: components["schemas"]["LongTermCopyDto"][];
         };
         /** @enum {unknown} */
         DocumentNumbering: "OnCreation" | "OnRegistration";
@@ -20606,6 +21312,13 @@ export interface components {
             letterhead: null | components["schemas"]["DocumentTypeLetterheadDto"];
             /** @description Whether the resolutions on its documents must be signed. */
             requiresSignedResolutions: boolean;
+            /**
+             * @description The organization's own signs by which a file is taken for the type; `null` while those the
+             *                 cabinet brings are used.
+             */
+            signs: null | components["schemas"]["TypeSignDto"][];
+            /** @description The signs the cabinet brings (none for an own type). */
+            defaultSigns: components["schemas"]["TypeSignDto"][];
         };
         /** @description The letterhead of a type of documents and what the type prints on it. */
         DocumentTypeLetterheadDto: {
@@ -20708,6 +21421,8 @@ export interface components {
              * @default false
              */
             requiresSignedResolutions: boolean;
+            /** @description The signs by which a file is taken for the type (left out: those the cabinet brings). */
+            signs?: null | components["schemas"]["TypeSignInputDto"][];
         };
         /** @description The public verification code of a document and what the current user may do with it. */
         DocumentVerificationCodeDto: {
@@ -21537,6 +22252,61 @@ export interface components {
             /** @description The next step. */
             next: components["schemas"]["SignInStep"];
         };
+        /** @enum {unknown} */
+        LongTermCopyAbsence: "Off" | "NotSigned" | "Imported" | "FormatNotSupported" | "CaseNotClosed" | "CaseInDestruction" | "RetentionUndecided" | "Pending";
+        /** @description The long-term copy of a signature file, or why the attempts to make it failed. The original never changes. */
+        LongTermCopyDto: {
+            /**
+             * Format: uuid
+             * @description The signature.
+             */
+            signatureId: string;
+            /** @description Its format. */
+            format: components["schemas"]["SignatureFormat"];
+            /** @description The SHA-256 of the original. */
+            originalSha256: string;
+            /** @description The SHA-256 of the copy, or `null` while there is none. */
+            sha256: null | string;
+            /**
+             * Format: int64
+             * @description The size of the copy in bytes.
+             */
+            size: null | number;
+            /**
+             * Format: int32
+             * @description How many archive time-stamps it holds.
+             */
+            stampCount: number;
+            /**
+             * Format: date-time
+             * @description The time of the newest one.
+             */
+            lastStampedAt: null | string;
+            /** @description Its authority. */
+            authority: null | string;
+            /**
+             * Format: date-time
+             * @description The end of the authority's certificate: the copy is to be renewed before it.
+             */
+            verifiableUntil: null | string;
+            /**
+             * Format: date-time
+             * @description When it will be renewed.
+             */
+            renewAt: null | string;
+            failure: null | components["schemas"]["LongTermCopyFailure"];
+            /**
+             * Format: date-time
+             * @description When it failed.
+             */
+            failedAt: null | string;
+            /** @description Whether the stored copy was found damaged and waits to be made again. */
+            isDamaged: boolean;
+            /** @description Gets a value indicating whether the copy can be downloaded. */
+            isAvailable?: boolean;
+        };
+        /** @enum {unknown} */
+        LongTermCopyFailure: "AuthorityUnavailable" | "AuthorityNotAllowed" | "AuthorityRefused" | "StampInvalid" | "AuthorityUntrusted" | "StatusUnknown" | "CertificateRevoked" | "DataMissing" | "Lapsed" | "OriginalDamaged" | "Unreadable" | "Encrypted" | "TooLarge" | "LimitReached" | "CheckFailed" | "NotNeeded";
         /** @description The main document of an annex. */
         MainDocumentDto: {
             /**
@@ -21950,7 +22720,7 @@ export interface components {
          * @description What a notification tells about. The client builds the translated title from it.
          * @enum {unknown}
          */
-        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned" | "DocumentToApprove" | "DocumentToAcknowledge" | "DocumentForInformation" | "DocumentApproved" | "DocumentComment" | "DocumentDeadlineSoon" | "DocumentOverdue" | "DocumentOverdueForAuthor" | "DocumentDeadlineMoved" | "DocumentTaskDone" | "DocumentStepUnfilled" | "DocumentToAcquaint" | "AcquaintanceOverdue" | "ResolutionAssigned" | "ResolutionReported" | "ResolutionReturned" | "ResolutionDone" | "ResolutionDueSoon" | "ResolutionOverdue" | "ResolutionOverdueForAuthor" | "ResolutionDueMoved" | "DocumentToSeal" | "ContractExpiring" | "ContractNoticeDeadline" | "ContractExpired" | "AppealAssigned" | "AppealDueSoon" | "AppealOverdue" | "DocumentAnnulled";
+        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned" | "DocumentToApprove" | "DocumentToAcknowledge" | "DocumentForInformation" | "DocumentApproved" | "DocumentComment" | "DocumentDeadlineSoon" | "DocumentOverdue" | "DocumentOverdueForAuthor" | "DocumentDeadlineMoved" | "DocumentTaskDone" | "DocumentStepUnfilled" | "DocumentToAcquaint" | "AcquaintanceOverdue" | "ResolutionAssigned" | "ResolutionReported" | "ResolutionReturned" | "ResolutionDone" | "ResolutionDueSoon" | "ResolutionOverdue" | "ResolutionOverdueForAuthor" | "ResolutionDueMoved" | "DocumentToSeal" | "ContractExpiring" | "ContractNoticeDeadline" | "ContractExpired" | "AppealAssigned" | "AppealDueSoon" | "AppealOverdue" | "AppealToReturn" | "AppealFirstReview" | "AppealExtensionNotice" | "DocumentAnnulled";
         /** @description How the person is told of notifications outside the cabinet. */
         NotificationSettingsDto: {
             /** @description Whether e-mails about notifications are sent (the master switch). */
@@ -23493,6 +24263,20 @@ export interface components {
             /** @description Whether this is the main position. */
             isPrimary: boolean;
         };
+        /** @description Another document of the same counterparty with the same number. */
+        PossibleDuplicateDto: {
+            /**
+             * Format: uuid
+             * @description The document.
+             */
+            documentId: string;
+            /** @description Its registration number. */
+            number: null | string;
+            /** @description Its title. */
+            title: string;
+            /** @description Whether its date and its amount are the same too, as far as both are known. */
+            isSame: boolean;
+        };
         /** @description The current user's profile. */
         ProfileDto: {
             /**
@@ -24025,6 +24809,25 @@ export interface components {
              */
             organizationId: null | string;
         };
+        /** @enum {unknown} */
+        RequestExtensionGround: "LargeVolume" | "SearchInManyData";
+        /**
+         * @description What a document of a type usually has to name.
+         * @enum {unknown}
+         */
+        Requisite: "Title" | "Number" | "Date" | "Company" | "BothParties" | "Supplier" | "Iban" | "Amount" | "AmountOrQuantity" | "Operation" | "Term" | "Heading" | "Addressee" | "SignerPosition" | "SignerName";
+        /** @description What the look for a requisite came to. */
+        RequisiteCheckDto: {
+            /** @description The requisite. */
+            requisite: components["schemas"]["Requisite"];
+            /** @description Whether the text has it. */
+            outcome: components["schemas"]["RequisiteOutcome"];
+        };
+        /**
+         * @description What the look for a requisite in the text of a file came to. None says that a document is right or wrong.
+         * @enum {unknown}
+         */
+        RequisiteOutcome: "Found" | "NotFoundInText" | "NotChecked";
         /** @description A document a report names, for whoever sees it. */
         ResolutionAnswerDto: {
             /**
@@ -25832,6 +26635,45 @@ export interface components {
         TicketStatusRequestDto: {
             status: null | components["schemas"]["TicketStatus"];
         };
+        /** @description A sign by which a type is recognized in a file. */
+        TypeSignDto: {
+            /** @description The word or the phrase. */
+            text: string;
+            /** @description Where it counts. */
+            place: components["schemas"]["TypeSignPlace"];
+            /**
+             * Format: int32
+             * @description How much it says for the type, or against it when negative.
+             */
+            weight: number;
+        };
+        /** @description A sign of a type as an administrator sends it. */
+        TypeSignInputDto: {
+            /** @description The word or the phrase. */
+            text: string;
+            place: null | components["schemas"]["TypeSignPlace"];
+            /**
+             * Format: int32
+             * @description From 1 to 3 for the type, from -3 to -1 against it.
+             */
+            weight: number;
+        };
+        /** @enum {unknown} */
+        TypeSignPlace: "Title" | "Anywhere";
+        /** @description A type of documents a file is taken for. */
+        TypeSuggestionDto: {
+            /**
+             * Format: uuid
+             * @description The type.
+             */
+            typeId: string;
+            /** @description Its name (of a built-in type translated). */
+            name: string;
+            /** @description How much speaks for it; two equally likely types are both only possible. */
+            level: components["schemas"]["CaptureLevel"];
+            /** @description The signs found in the text. */
+            signs: string[];
+        };
         /** @description Full information about an organization unit. */
         UnitDetailsDto: {
             /**
@@ -26797,6 +27639,7 @@ export type AppealListView = components['schemas']['AppealListView'];
 export type AppealOptionsDto = components['schemas']['AppealOptionsDto'];
 export type AppealOutcome = components['schemas']['AppealOutcome'];
 export type AppealRedirectionRequestDto = components['schemas']['AppealRedirectionRequestDto'];
+export type AppealRefDto = components['schemas']['AppealRefDto'];
 export type AppealRegistrationRequestDto = components['schemas']['AppealRegistrationRequestDto'];
 export type AppealReopeningRequestDto = components['schemas']['AppealReopeningRequestDto'];
 export type AppealReportDimension = components['schemas']['AppealReportDimension'];
@@ -26804,8 +27647,16 @@ export type AppealReportDto = components['schemas']['AppealReportDto'];
 export type AppealReportExportRequestDto = components['schemas']['AppealReportExportRequestDto'];
 export type AppealReportRowDto = components['schemas']['AppealReportRowDto'];
 export type AppealReportSectionDto = components['schemas']['AppealReportSectionDto'];
+export type AppealReturnDto = components['schemas']['AppealReturnDto'];
+export type AppealReturnPlanRequestDto = components['schemas']['AppealReturnPlanRequestDto'];
+export type AppealReturnReason = components['schemas']['AppealReturnReason'];
+export type AppealReturnRequestDto = components['schemas']['AppealReturnRequestDto'];
 export type AppealRightsDto = components['schemas']['AppealRightsDto'];
 export type AppealSearchRequestDto = components['schemas']['AppealSearchRequestDto'];
+export type AppealSetAsideDto = components['schemas']['AppealSetAsideDto'];
+export type AppealSetAsideReason = components['schemas']['AppealSetAsideReason'];
+export type AppealSettingAsideRequestDto = components['schemas']['AppealSettingAsideRequestDto'];
+export type AppealShorteningRequestDto = components['schemas']['AppealShorteningRequestDto'];
 export type AppealState = components['schemas']['AppealState'];
 export type AppealTopicDto = components['schemas']['AppealTopicDto'];
 export type AppealTopicOptionDto = components['schemas']['AppealTopicOptionDto'];
@@ -26832,6 +27683,13 @@ export type BackupRunDto = components['schemas']['BackupRunDto'];
 export type BackupStatusDto = components['schemas']['BackupStatusDto'];
 export type BackupTargetDto = components['schemas']['BackupTargetDto'];
 export type BackupTrigger = components['schemas']['BackupTrigger'];
+export type CapturedField = components['schemas']['CapturedField'];
+export type CaptureDto = components['schemas']['CaptureDto'];
+export type CapturedValueDto = components['schemas']['CapturedValueDto'];
+export type CaptureLevel = components['schemas']['CaptureLevel'];
+export type CaptureReason = components['schemas']['CaptureReason'];
+export type CaptureSource = components['schemas']['CaptureSource'];
+export type CaptureState = components['schemas']['CaptureState'];
 export type CaseEvidenceCheckDto = components['schemas']['CaseEvidenceCheckDto'];
 export type CaseEvidenceDto = components['schemas']['CaseEvidenceDto'];
 export type CaseEvidenceState = components['schemas']['CaseEvidenceState'];
@@ -26870,7 +27728,9 @@ export type CommentSort = components['schemas']['CommentSort'];
 export type ConfirmAcquaintanceRequestDto = components['schemas']['ConfirmAcquaintanceRequestDto'];
 export type ConfirmEmailRequestDto = components['schemas']['ConfirmEmailRequestDto'];
 export type ConfirmTaxNumberRequestDto = components['schemas']['ConfirmTaxNumberRequestDto'];
+export type ContractAmountOutcome = components['schemas']['ContractAmountOutcome'];
 export type ContractChangeDto = components['schemas']['ContractChangeDto'];
+export type ContractCheckDto = components['schemas']['ContractCheckDto'];
 export type ContractClosingDto = components['schemas']['ContractClosingDto'];
 export type ContractClosure = components['schemas']['ContractClosure'];
 export type ContractCompletionRequestDto = components['schemas']['ContractCompletionRequestDto'];
@@ -26881,6 +27741,7 @@ export type ContractExportRequestDto = components['schemas']['ContractExportRequ
 export type ContractField = components['schemas']['ContractField'];
 export type ContractFieldChangeDto = components['schemas']['ContractFieldChangeDto'];
 export type ContractListItemDto = components['schemas']['ContractListItemDto'];
+export type ContractPartyOutcome = components['schemas']['ContractPartyOutcome'];
 export type ContractProlongation = components['schemas']['ContractProlongation'];
 export type ContractRelatedDto = components['schemas']['ContractRelatedDto'];
 export type ContractState = components['schemas']['ContractState'];
@@ -26935,6 +27796,7 @@ export type DocumentAcquaintanceDto = components['schemas']['DocumentAcquaintanc
 export type DocumentActionsDto = components['schemas']['DocumentActionsDto'];
 export type DocumentAnnulmentDto = components['schemas']['DocumentAnnulmentDto'];
 export type DocumentCaseFileDto = components['schemas']['DocumentCaseFileDto'];
+export type DocumentChecksDto = components['schemas']['DocumentChecksDto'];
 export type DocumentCommentDto = components['schemas']['DocumentCommentDto'];
 export type DocumentCommentRequestDto = components['schemas']['DocumentCommentRequestDto'];
 export type DocumentCommentsDto = components['schemas']['DocumentCommentsDto'];
@@ -26945,6 +27807,7 @@ export type DocumentFieldDefinitionDto = components['schemas']['DocumentFieldDef
 export type DocumentFieldDefinitionInputDto = components['schemas']['DocumentFieldDefinitionInputDto'];
 export type DocumentFieldInputDto = components['schemas']['DocumentFieldInputDto'];
 export type DocumentFieldKind = components['schemas']['DocumentFieldKind'];
+export type DocumentFieldMeaning = components['schemas']['DocumentFieldMeaning'];
 export type DocumentFieldValueDto = components['schemas']['DocumentFieldValueDto'];
 export type DocumentFileInfoDto = components['schemas']['DocumentFileInfoDto'];
 export type DocumentFlow = components['schemas']['DocumentFlow'];
@@ -26957,6 +27820,7 @@ export type DocumentLinkKind = components['schemas']['DocumentLinkKind'];
 export type DocumentLinkRequestDto = components['schemas']['DocumentLinkRequestDto'];
 export type DocumentLinksDto = components['schemas']['DocumentLinksDto'];
 export type DocumentListItemDto = components['schemas']['DocumentListItemDto'];
+export type DocumentLongTermCopiesDto = components['schemas']['DocumentLongTermCopiesDto'];
 export type DocumentNumbering = components['schemas']['DocumentNumbering'];
 export type DocumentOrigin = components['schemas']['DocumentOrigin'];
 export type DocumentPackDto = components['schemas']['DocumentPackDto'];
@@ -27043,6 +27907,9 @@ export type LetterheadLayout = components['schemas']['LetterheadLayout'];
 export type LetterheadRequestDto = components['schemas']['LetterheadRequestDto'];
 export type LoginRequestDto = components['schemas']['LoginRequestDto'];
 export type LoginResponseDto = components['schemas']['LoginResponseDto'];
+export type LongTermCopyAbsence = components['schemas']['LongTermCopyAbsence'];
+export type LongTermCopyDto = components['schemas']['LongTermCopyDto'];
+export type LongTermCopyFailure = components['schemas']['LongTermCopyFailure'];
 export type MainDocumentDto = components['schemas']['MainDocumentDto'];
 export type MediaDto = components['schemas']['MediaDto'];
 export type MemberAbsencesDto = components['schemas']['MemberAbsencesDto'];
@@ -27116,6 +27983,7 @@ export type PermissionDto = components['schemas']['PermissionDto'];
 export type PhotoCropFormDto = components['schemas']['PhotoCropFormDto'];
 export type PositionDto = components['schemas']['PositionDto'];
 export type PositionInputDto = components['schemas']['PositionInputDto'];
+export type PossibleDuplicateDto = components['schemas']['PossibleDuplicateDto'];
 export type ProfileDto = components['schemas']['ProfileDto'];
 export type ProfileUpdateRequestDto = components['schemas']['ProfileUpdateRequestDto'];
 export type ProvisionedByDto = components['schemas']['ProvisionedByDto'];
@@ -27146,6 +28014,10 @@ export type RegistrationJournalOptionDto = components['schemas']['RegistrationJo
 export type RejectionRequestDto = components['schemas']['RejectionRequestDto'];
 export type ReportReturnRequestDto = components['schemas']['ReportReturnRequestDto'];
 export type RequestBackupDto = components['schemas']['RequestBackupDto'];
+export type RequestExtensionGround = components['schemas']['RequestExtensionGround'];
+export type Requisite = components['schemas']['Requisite'];
+export type RequisiteCheckDto = components['schemas']['RequisiteCheckDto'];
+export type RequisiteOutcome = components['schemas']['RequisiteOutcome'];
 export type ResolutionAnswerDto = components['schemas']['ResolutionAnswerDto'];
 export type ResolutionAssigneeDto = components['schemas']['ResolutionAssigneeDto'];
 export type ResolutionAssigneesRequestDto = components['schemas']['ResolutionAssigneesRequestDto'];
@@ -27265,6 +28137,10 @@ export type TicketMessageKind = components['schemas']['TicketMessageKind'];
 export type TicketPriority = components['schemas']['TicketPriority'];
 export type TicketStatus = components['schemas']['TicketStatus'];
 export type TicketStatusRequestDto = components['schemas']['TicketStatusRequestDto'];
+export type TypeSignDto = components['schemas']['TypeSignDto'];
+export type TypeSignInputDto = components['schemas']['TypeSignInputDto'];
+export type TypeSignPlace = components['schemas']['TypeSignPlace'];
+export type TypeSuggestionDto = components['schemas']['TypeSuggestionDto'];
 export type UnitDetailsDto = components['schemas']['UnitDetailsDto'];
 export type UnitFormDto = components['schemas']['UnitFormDto'];
 export type UnitListItemDto = components['schemas']['UnitListItemDto'];

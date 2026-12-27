@@ -12,8 +12,8 @@ namespace ODC.Modules.Documents.Appeals.Services;
 /// <param name="UnitId">The unit that answers them.</param>
 /// <param name="IsCollective">Whether several people signed each.</param>
 /// <param name="IsRepeated">Whether they are repeated.</param>
-/// <param name="IsConsidered">Whether they are considered: anonymous ones are not.</param>
-/// <param name="IsFulfilled">Whether they are answered or sent on.</param>
+/// <param name="IsConsidered">Whether they are considered: anonymous ones and those set aside are not.</param>
+/// <param name="IsFulfilled">Whether they are answered, sent on or returned.</param>
 /// <param name="IsInTime">Whether that was in time.</param>
 /// <param name="IsPastDue">Whether their deadline passed.</param>
 /// <param name="Count">How many they are.</param>

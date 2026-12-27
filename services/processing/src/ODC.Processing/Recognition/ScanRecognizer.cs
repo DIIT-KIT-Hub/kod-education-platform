@@ -122,9 +122,10 @@ internal sealed partial class ScanRecognizer : IDisposable
     /// Reads the words of a scan.
     /// </summary>
     /// <param name="upload">A PDF or an image, read once it has its turn.</param>
+    /// <param name="maxPages">How many pages are enough; never more than the service's own limit.</param>
     /// <param name="cancellationToken">Stops the programs.</param>
     /// <returns>How it went.</returns>
-    public async Task<ScanOutcome> ReadAsync(Stream upload, CancellationToken cancellationToken)
+    public async Task<ScanOutcome> ReadAsync(Stream upload, int maxPages, CancellationToken cancellationToken)
     {
         // A missing program is the service's trouble, never the scan's: whoever asks comes back later.
         using var turn = _isReady ? await _lane.EnterAsync(cancellationToken) : null;
@@ -146,7 +147,7 @@ internal sealed partial class ScanRecognizer : IDisposable
             }
 
             return await IsPdfAsync(input, limit.Token)
-                ? await ReadPdfAsync(input, folder, limit.Token, cancellationToken)
+                ? await ReadPdfAsync(input, folder, Math.Min(maxPages, _options.MaxPages), limit.Token, cancellationToken)
                 : await ReadImageAsync(input, folder, limit.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -305,10 +306,11 @@ internal sealed partial class ScanRecognizer : IDisposable
     /// </summary>
     /// <param name="input">The upload.</param>
     /// <param name="folder">The folder of the run.</param>
+    /// <param name="maxPages">How many pages are read at most.</param>
     /// <param name="limit">Ends with the time of the scan or with the request.</param>
     /// <param name="cancellationToken">Ends with the request.</param>
     /// <returns>How it went.</returns>
-    private async Task<ScanOutcome> ReadPdfAsync(string input, string folder, CancellationToken limit, CancellationToken cancellationToken)
+    private async Task<ScanOutcome> ReadPdfAsync(string input, string folder, int maxPages, CancellationToken limit, CancellationToken cancellationToken)
     {
         var info = await RunAsync(_options.PageCountCommand, [input], folder, null, MaxPageTextBytes, limit);
         if (info.Verdict != ConversionVerdict.Done)
@@ -324,11 +326,11 @@ internal sealed partial class ScanRecognizer : IDisposable
         }
 
         var count = int.Parse(line.Groups["pages"].ValueSpan, CultureInfo.InvariantCulture);
-        var pages = new PageTexts(ProcessingLimits.MaxRecognizedBytes) { IsCut = count > _options.MaxPages };
+        var pages = new PageTexts(ProcessingLimits.MaxRecognizedBytes) { IsCut = count > maxPages };
         var isTooSlow = false;
         try
         {
-            for (var page = 1; page <= Math.Min(count, _options.MaxPages) && !pages.IsFull; page++)
+            for (var page = 1; page <= Math.Min(count, maxPages) && !pages.IsFull; page++)
             {
                 var ended = await DrawAsync(input, page, folder, limit);
                 if (ended == ConversionVerdict.Done)

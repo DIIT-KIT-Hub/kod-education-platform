@@ -71,6 +71,7 @@
 | `/documents/filter-people` | `GET` |
 | `/documents/filter-units` | `GET` |
 | `/documents/overview` | `GET` |
+| `/documents/readings` | `POST` |
 | `/documents/search-index` | `GET` |
 | `/documents/search-index/rebuild` | `POST` |
 | `/documents/signers` | `GET` |
@@ -85,6 +86,8 @@
 | `/documents/{id}/annulment` | `POST` |
 | `/documents/{id}/approval` | `POST` |
 | `/documents/{id}/approval-refusal` | `POST` |
+| `/documents/{id}/capture` | `GET` |
+| `/documents/{id}/checks` | `GET` |
 | `/documents/{id}/comments` | `GET`, `POST` |
 | `/documents/{id}/comments/{commentId}` | `PUT`, `DELETE` |
 | `/documents/{id}/composition` | `POST` |
@@ -274,6 +277,7 @@
 | `/incoming-documents` | `POST` |
 | `/incoming-documents/duplicate-checks` | `POST` |
 | `/incoming-documents/options` | `GET` |
+| `/incoming-documents/readings` | `POST` |
 
 ## Справи та номенклатура
 
@@ -301,6 +305,8 @@
 | `/document-integrity/{id}/acknowledgement` | `POST` |
 | `/documents/{id}/case-file` | `GET`, `PUT` |
 | `/documents/{id}/legal-holds` | `POST` |
+| `/documents/{id}/long-term-copies` | `GET` |
+| `/documents/{id}/signatures/{signatureId}/long-term-copy` | `GET` |
 | `/legal-holds/{id}` | `DELETE` |
 
 ## Звернення громадян
@@ -327,6 +333,10 @@
 | `/appeals/{id}/files/{documentId}` | `DELETE` |
 | `/appeals/{id}/redirection` | `POST` |
 | `/appeals/{id}/reopening` | `POST` |
+| `/appeals/{id}/return` | `POST` |
+| `/appeals/{id}/return-plan` | `PUT` |
+| `/appeals/{id}/set-aside` | `POST` |
+| `/appeals/{id}/shortening` | `POST` |
 | `/non-working-days` | `GET`, `POST` |
 | `/non-working-days/{id}` | `PUT`, `DELETE` |
 

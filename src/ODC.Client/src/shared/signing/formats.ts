@@ -285,6 +285,9 @@ export function levelName(format: string, level: string | null | undefined): str
         case "T":
         case "BES":
             return format === "CAdES" || isContainer(format) ? `CAdES-${level}` : level;
+        case "E-A":
+            // Only the cabinet's long-term copies have it; it is no level a route may ask for.
+            return format === "CAdES" ? i18n._(msg`CAdES з архівною позначкою часу`) : level;
         case "B-LTA":
         case "B-LT":
         case "B-T":

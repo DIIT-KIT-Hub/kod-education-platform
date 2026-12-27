@@ -35,6 +35,7 @@ import { journalsQuery } from "@/features/documents/api/registrationApi";
 import { DocumentTemplates } from "@/features/documents/components/DocumentTemplates";
 import { TypeFieldsBuilder } from "@/features/documents/components/TypeFieldsBuilder";
 import { TypeLetterhead } from "@/features/documents/components/TypeLetterhead";
+import { TypeSigns } from "@/features/documents/components/TypeSigns";
 import {
     defaultTemplate,
     definitionsOf,
@@ -45,6 +46,7 @@ import {
     templateProblem,
     templateTokens,
 } from "@/features/documents/lib/documentTypes";
+import { signDraftsOf, signsAreRight, signsToSend } from "@/features/documents/lib/typeSigns";
 import styles from "./DocumentTypeEditorPage.module.css";
 import grid from "./documents.module.css";
 
@@ -108,6 +110,8 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
     const [start] = useState(() => draftsOf(existing?.fields ?? []));
     const [fields, setFields] = useState<ReturnType<typeof draftsOf>>(start);
     const [letterhead, setLetterhead] = useState(existing?.letterhead ?? null);
+    const [startSigns] = useState(() => signDraftsOf(existing?.signs ?? null));
+    const [signs, setSigns] = useState(startSigns);
     const builtIn = existing?.isBuiltIn ?? false;
     const day = kyivDay(new Date());
     const unit = t({ message: "ПІДРОЗДІЛ", context: "document-number" });
@@ -183,7 +187,8 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
     const changed =
         isDirty ||
         JSON.stringify(fields) !== JSON.stringify(start) ||
-        JSON.stringify(letterhead) !== JSON.stringify(existing?.letterhead ?? null);
+        JSON.stringify(letterhead) !== JSON.stringify(existing?.letterhead ?? null) ||
+        JSON.stringify(signsToSend(signs)) !== JSON.stringify(signsToSend(startSigns));
     useUnsavedChanges(() => !leaving.current && changed);
 
     const baseRoutes = (routes.data ?? []).filter((route) => route.isShared);
@@ -231,7 +236,7 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
      * @param values The form values.
      */
     async function save(values: z.infer<typeof schema>): Promise<void> {
-        if (fields.some((field) => Object.keys(problemsOf(field, fields)).length > 0)) {
+        if (fields.some((field) => Object.keys(problemsOf(field, fields)).length > 0) || !signsAreRight(signs)) {
             showProblems();
             return;
         }
@@ -243,6 +248,7 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
             journalId: (values.numberedAt === "OnRegistration" && values.journalId) || null,
             fields: definitionsOf(fields),
             letterhead,
+            signs: signsToSend(signs),
         };
         try {
             await (existing ? documentTypesApi.update(existing.id, body) : documentTypesApi.create(body));
@@ -529,6 +535,13 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
                     </Card>
 
                     <TypeLetterhead value={letterhead} onChange={setLetterhead} fields={fields} onAddField={addField} />
+
+                    <Card
+                        title={t`Як упізнати`}
+                        subtitle={t`Слова, за якими кабінет пропонує цей вид для обраного файлу. Вид обирає людина: кабінет його лише пропонує.`}
+                    >
+                        <TypeSigns signs={signs} defaults={existing?.defaultSigns ?? []} checked={checked} onChange={setSigns} />
+                    </Card>
                 </div>
 
                 <div className={styles.side}>

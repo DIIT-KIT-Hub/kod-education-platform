@@ -38,6 +38,22 @@ internal static class DocumentFieldsJson
                     static list => list));
 
     /// <summary>
+    /// Maps the list to a <c>jsonb</c> column that is empty without one, which is not the same as a list of no items.
+    /// </summary>
+    /// <typeparam name="T">The item.</typeparam>
+    /// <param name="property">The property.</param>
+    public static void HasOptionalJsonList<T>(this PropertyBuilder<IReadOnlyList<T>?> property)
+        => property
+            .HasColumnType("jsonb")
+            .HasConversion(
+                static list => Write(list!),
+                static text => Read<T>(text),
+                new ValueComparer<IReadOnlyList<T>?>(
+                    static (left, right) => AreEqual(left, right),
+                    static list => HashOf(list!),
+                    static list => list));
+
+    /// <summary>
     /// Maps a record to a <c>jsonb</c> column that is empty without one. Records are compared by their values.
     /// </summary>
     /// <typeparam name="T">The record.</typeparam>

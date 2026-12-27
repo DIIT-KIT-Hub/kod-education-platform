@@ -5,7 +5,7 @@ import { makeProfile, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
-import { answerQuestion, inTurn, makeManagedType, makeTypeOptions, typeIds } from "@/features/documents/testing/helpers";
+import { answerQuestion, inTurn, makeCapture, makeManagedType, makeTypeOptions, typeIds } from "@/features/documents/testing/helpers";
 import { DocumentEditorPage } from "./DocumentEditorPage";
 import { DocumentTypeEditorPage } from "./DocumentTypeEditorPage";
 
@@ -85,6 +85,7 @@ function renderExisting(answer: () => Schemas["DocumentEditModelDto"]) {
 }
 
 beforeEach(() => {
+    mockApi("post", "/api/v1/documents/readings", makeCapture());
     mockApi("get", "/api/v1/saved-routes", []);
     mockApi("get", "/api/v1/documents/author-units", [unit]);
     mockApi("get", "/api/v1/profile", makeProfile());

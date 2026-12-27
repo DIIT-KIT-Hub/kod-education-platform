@@ -23,6 +23,8 @@ export interface DocumentTypeFieldsProps {
     readonly onChange: (values: FieldValues) => void;
     /** The class of a field that takes the whole width of the form. */
     readonly wideClass: string | undefined;
+    /** What stands right under the control of a field (a proposal from the file). */
+    readonly below?: (field: DocumentFieldDefinitionDto) => ReactNode;
 }
 
 /**
@@ -30,7 +32,7 @@ export interface DocumentTypeFieldsProps {
  * @param props The props.
  * @returns The fields; nothing for a type without any.
  */
-export function DocumentTypeFields({ fields, values, checked, onChange, wideClass }: DocumentTypeFieldsProps) {
+export function DocumentTypeFields({ fields, values, checked, onChange, wideClass, below }: DocumentTypeFieldsProps) {
     const { t } = useLingui();
 
     /**
@@ -64,7 +66,12 @@ export function DocumentTypeFields({ fields, values, checked, onChange, wideClas
                 error={error}
                 className={field.kind === "Multiline" ? wideClass : undefined}
             >
-                {(ids) => control(field, value, set, ids)}
+                {(ids) => (
+                    <>
+                        {control(field, value, set, ids)}
+                        {below?.(field)}
+                    </>
+                )}
             </Field>
         );
     }

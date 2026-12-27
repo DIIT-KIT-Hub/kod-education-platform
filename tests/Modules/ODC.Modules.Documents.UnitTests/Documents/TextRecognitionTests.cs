@@ -354,5 +354,9 @@ public sealed class TextRecognitionTests(PostgresDatabase database) : DocumentTe
 
             return Answer();
         }
+
+        /// <inheritdoc />
+        public Task<RecognitionAnswer> RecognizeLinesAsync(Stream content, long length, int maxPages, TimeSpan timeLimit, CancellationToken cancellationToken)
+            => RecognizeAsync(content, length, cancellationToken);
     }
 }

@@ -82,6 +82,11 @@ public static partial class DocumentFields
                 throw new DomainException(Texts.T("Поле «{0}» уже є. Назвіть поля по-різному.", normalized.Label));
             }
 
+            if (normalized.Meaning is { } meaning && defined.Exists(f => f.Meaning == meaning))
+            {
+                throw new DomainException(Texts.T("Поле «{0}» має те саме значення, що й інше поле виду. Залиште його лише одному полю.", normalized.Label));
+            }
+
             defined.Add(normalized);
         }
 
@@ -172,14 +177,35 @@ public static partial class DocumentFields
             throw new DomainException(Texts.T("Довжина поля «{0}» має бути від 1 до {1} символів.", label, most));
         }
 
+        if (field.Meaning is { } meaning && !Fits(meaning, field.Kind))
+        {
+            throw new DomainException(Texts.T("Тип поля «{0}» не підходить до його значення: сума — число, дата — дата, номер — текст, валюта — текст або вибір.", label));
+        }
+
         return new DocumentFieldDefinition(
             key,
             label,
             field.Kind,
             field.IsRequired,
             longest is null ? null : field.MaxLength,
-            field.Kind == DocumentFieldKind.Choice ? OptionsOf(label, field.Options) : []);
+            field.Kind == DocumentFieldKind.Choice ? OptionsOf(label, field.Options) : [],
+            field.Meaning);
     }
+
+    /// <summary>
+    /// Whether a field of a kind can hold what it is said to mean.
+    /// </summary>
+    /// <param name="meaning">What it means.</param>
+    /// <param name="kind">What it holds.</param>
+    /// <returns>Whether it can.</returns>
+    private static bool Fits(DocumentFieldMeaning meaning, DocumentFieldKind kind) => meaning switch
+    {
+        DocumentFieldMeaning.Number => kind == DocumentFieldKind.Text,
+        DocumentFieldMeaning.Date => kind == DocumentFieldKind.Date,
+        DocumentFieldMeaning.Amount => kind == DocumentFieldKind.Number,
+        DocumentFieldMeaning.Currency => kind is DocumentFieldKind.Text or DocumentFieldKind.Choice,
+        _ => false,
+    };
 
     /// <summary>
     /// Checks and normalizes the options of a choice.

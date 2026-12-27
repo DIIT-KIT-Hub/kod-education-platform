@@ -46,7 +46,7 @@ public sealed class DocumentPackTests(PostgresDatabase database) : DocumentCardT
         Assert.Equal(AuditActions.DocumentPackInstalled, Assert.Single(World.Audit.Actions(), static a => a.StartsWith("documents.pack", StringComparison.Ordinal)));
 
         var listed = await Keeper().SendAsync(new ListDocumentPacksQuery());
-        Assert.Equal(["hr", "education"], listed.Select(static p => p.Id));
+        Assert.Equal(["hr", "education", "accounting"], listed.Select(static p => p.Id));
         Assert.Equal((World.Clock.Now, "Єременко Євген", 1), (listed[0].Installation!.InstalledAt, listed[0].Installation!.InstalledBy, listed[0].Installation!.Version));
         Assert.Null(listed[1].Installation);
         Assert.All((await PreviewAsync("hr")).Types, static t => Assert.Equal(DocumentPackItemState.Exists, t.State));

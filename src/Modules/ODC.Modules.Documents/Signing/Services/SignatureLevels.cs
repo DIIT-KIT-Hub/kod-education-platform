@@ -13,6 +13,9 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <item><term>C</term><description>T, and the references to the certificates and the revocation data</description></item>
 /// <item><term>XL</term><description>C, and the values: the certificates, and revocation data that names the signer's certificate as good</description></item>
 /// <item><term>XL-CSK</term><description>XL, and the same data of the authority inside its time-stamp</description></item>
+/// <item><term>E-A</term><description>T, the certificates and revocation data that names the signer's certificate as good (in the
+/// attributes of XL, or in the file's own sets), and an <c>archive-time-stamp-v3</c> of a trusted authority whose imprint was computed
+/// again and which covers all of that; never called B-LTA, which allows no attributes of C and XL</description></item>
 /// <item><term>B-LT</term><description>B-T, and revocation data that names the signer's certificate as good (XAdES: with the certificates)</description></item>
 /// <item><term>B-LTA</term><description>B-LT, and an archive (XAdES) or document (PAdES) time-stamp of a trusted authority, verified</description></item>
 /// </list>
@@ -45,6 +48,27 @@ internal static class SignatureLevels
         }
 
         return data.HasAuthorityData ? SignatureChain.CadesLongTermCa : SignatureChain.CadesLongTerm;
+    }
+
+    /// <summary>
+    /// The level of a CAdES signature with what its verified archive time-stamps protect.
+    /// </summary>
+    /// <param name="level">The level without them.</param>
+    /// <param name="data">The validation data among the signature's attributes.</param>
+    /// <param name="archived">The validation data in the file's own sets an archive time-stamp protects together with all those
+    /// attributes, or <see langword="null"/> when none does.</param>
+    /// <param name="signer">The signer's certificate.</param>
+    /// <returns>The archival form, or the level as it was.</returns>
+    public static string CadesArchived(string level, ValidationData data, ValidationData? archived, X509Certificate2 signer)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (archived is null || level == SignatureChain.CadesBasic)
+        {
+            return level;
+        }
+
+        var whole = data with { HasCertificates = data.HasCertificates || archived.HasCertificates, Revocation = [.. data.Revocation, .. archived.Revocation] };
+        return whole.HasCertificates && whole.Covers(signer) ? SignatureChain.CadesArchive : level;
     }
 
     /// <summary>

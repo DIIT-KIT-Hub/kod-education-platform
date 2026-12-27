@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Documents.Capture.Queries.ReadIncomingFile;
 using ODC.Modules.Documents.Registration.Commands.CreateRegistrationJournal;
 using ODC.Modules.Documents.Registration.Commands.DeleteRegistrationJournal;
 using ODC.Modules.Documents.Registration.Commands.RegisterDocument;
@@ -45,6 +46,7 @@ internal static class RegistrationEndpoints
             .RequirePermission(Permissions.Documents.Register)
             .MapEndpoint<GetIncomingOptionsEndpoint>()
             .MapEndpoint<CheckIncomingDuplicateEndpoint>()
+            .MapEndpoint<ReadIncomingFileEndpoint>()
             .MapEndpoint<RegisterIncomingDocumentEndpoint>();
 
         endpoints.MapGroup($"{ApiRoutes.Root}/documents")

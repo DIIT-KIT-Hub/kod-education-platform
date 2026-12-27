@@ -19,4 +19,7 @@ internal enum DocumentFileKind
 
     /// <summary>The file an imported document came in.</summary>
     ImportedContainer = 4,
+
+    /// <summary>The long-term copy of a signature's file.</summary>
+    LongTermCopy = 5,
 }

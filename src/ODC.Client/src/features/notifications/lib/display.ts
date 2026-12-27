@@ -12,12 +12,14 @@ import {
     FileCheck2,
     FileText,
     FileX2,
+    Forward,
     LifeBuoy,
     MessageSquareReply,
     MessageSquareText,
     MessagesSquare,
     Signature,
     Stamp,
+    Undo2,
     UserCheck,
     UserX,
     type LucideIcon,
@@ -68,6 +70,9 @@ export const notificationIcons: Record<NotificationKind, LucideIcon> = {
     AppealAssigned: UserCheck,
     AppealDueSoon: CalendarClock,
     AppealOverdue: CalendarX2,
+    AppealToReturn: Undo2,
+    AppealFirstReview: Forward,
+    AppealExtensionNotice: CalendarClock,
 };
 
 /**
@@ -213,6 +218,22 @@ export function notificationTitle(notification: NotificationDto, i18n: I18n): st
             return day
                 ? i18n._(msg`Розгляньте звернення громадянина до ${day}`)
                 : i18n._(msg`Наближається строк розгляду звернення громадянина`);
+        }
+        case "AppealToReturn": {
+            const day = deadlineOf(notification.code);
+            return day ? i18n._(msg`Поверніть звернення заявнику до ${day}`) : i18n._(msg`Поверніть звернення заявнику`);
+        }
+        case "AppealFirstReview": {
+            const day = deadlineOf(notification.code);
+            return day
+                ? i18n._(msg`Перевірте до ${day}, чи не треба переслати звернення`)
+                : i18n._(msg`Перевірте, чи не треба переслати звернення`);
+        }
+        case "AppealExtensionNotice": {
+            const day = deadlineOf(notification.code);
+            return day
+                ? i18n._(msg`До ${day} дайте відповідь на запит або письмово повідомте про продовження`)
+                : i18n._(msg`Дайте відповідь на запит або письмово повідомте про продовження`);
         }
         case "TicketStatusChanged": {
             // Own keys only: a code such as "constructor" must not pick up a member of Object.prototype.

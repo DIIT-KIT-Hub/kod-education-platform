@@ -1,0 +1,50 @@
+/* The built-in signs, only to read. */
+.builtIn {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--ds-space-2) var(--ds-space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.builtIn li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.words {
+    font-weight: 650;
+}
+
+.meta {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+}
+
+.signs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* The parts of a sign side by side while they fit; the button that takes it off stays at the end of its row. */
+.sign {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: var(--ds-space-3);
+    padding: var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+    animation: var(--ds-anim-fade-in);
+}
+
+.remove {
+    grid-column: 1 / -1;
+    justify-self: end;
+}

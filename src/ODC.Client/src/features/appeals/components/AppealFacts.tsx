@@ -1,13 +1,23 @@
 import { useLingui } from "@lingui/react/macro";
-import type { AppealDto } from "@/shared/api/schema";
-import { appealKindNames, appealOutcomeNames, appealWayNames } from "@/shared/i18n/display";
+import { Link } from "react-router";
+import type { AppealDto, AppealRefDto } from "@/shared/api/schema";
+import {
+    appealKindNames,
+    appealOutcomeNames,
+    appealReturnReasonNames,
+    appealSetAsideReasonNames,
+    appealWayNames,
+    requestExtensionGroundNames,
+} from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
 import { Card } from "@/shared/ui/Card";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { PersonName } from "@/shared/ui/PersonName";
+import { isOpen, lateDeparture } from "@/features/appeals/lib/appeals";
 import { ApplicantLabel } from "./ApplicantLabel";
 import styles from "./appeals.module.css";
+import { DeadlineNote } from "./DeadlineNote";
 
 /**
  * Props of the cards of an appeal.
@@ -24,7 +34,13 @@ export interface AppealCardProps {
  */
 export function AppealFacts({ appeal }: AppealCardProps) {
     const { t } = useLingui();
-    const { executor, forwardedNumber, isInTime } = appeal;
+    const { executor, forwardedNumber, isInTime, previousAppeal, setAside, return: returning } = appeal;
+    const late = lateDeparture(appeal);
+    const noticeDay = appeal.rights.extensionNoticeBy && formatDay(appeal.rights.extensionNoticeBy);
+    const returnDay = returning && formatDay(returning.returnedOn ?? returning.returnBy);
+    const returnText = returning && [returnDay, t(appealReturnReasonNames[returning.reason])].join(", ");
+    const isReturned = returning !== null && returning.returnedOn !== null;
+    const returned = late === "returned" ? t`Повернуто із запізненням` : t({ message: "Повернуто заявнику", context: "appeal" });
     const inTime = isInTime ? t`Вчасно` : t`Із запізненням`;
     const received = appeal.receivedAt ? formatDateTime(appeal.receivedAt) : formatDay(appeal.receivedOn);
     const letter = forwardedNumber ? t`№ ${forwardedNumber}` : null;
@@ -42,13 +58,24 @@ export function AppealFacts({ appeal }: AppealCardProps) {
                     [t`Підрозділ реєстрації`, appeal.registrationUnit.name],
                     [t`Відповідальний підрозділ`, appeal.responsibleUnit.name],
                     [t`Виконавець`, executor && <PersonName name={executor.fullName} photoId={executor.photoId} />],
-                    [t`Строк розгляду`, appeal.isUrgent ? formatDateTime(appeal.dueAt) : formatDay(appeal.dueOn)],
+                    [t`Попереднє звернення`, previousAppeal && <PreviousLink id={previousAppeal.id} index={previousAppeal.index} />],
+                    [t`Строк розгляду`, <Deadline appeal={appeal} />],
+                    [t`Повідомити про продовження`, noticeDay && t`до ${noticeDay}, письмово`],
+                    [t`Підстава продовження`, appeal.extensionGround && t(requestExtensionGroundNames[appeal.extensionGround])],
+                    [t`Хто вирішив продовжити`, appeal.extensionDecidedBy],
                     [t`Заявника повідомлено про продовження`, appeal.informedOn && formatDay(appeal.informedOn)],
+                    [t`Повернути до`, !isReturned && isOpen(appeal) ? returnText : null],
+                    [returned, isReturned ? returnText : null],
                     [
-                        t`Переслано`,
+                        late === "redirected" ? t`Переслано із запізненням` : t`Переслано`,
                         appeal.redirectedTo &&
                             [appeal.redirectedTo, appeal.redirectedOn && formatDay(appeal.redirectedOn)].filter(Boolean).join(", "),
                     ],
+                    [t`Заявника повідомлено про пересилання`, appeal.redirectInformedOn && formatDay(appeal.redirectInformedOn)],
+                    [t`Чому не розглядається`, setAside && t(appealSetAsideReasonNames[setAside.reason])],
+                    [t`Хто вирішив не розглядати`, setAside?.decidedBy],
+                    [t`День рішення`, setAside?.decidedOn && formatDay(setAside.decidedOn)],
+                    [t`Заявника повідомлено про рішення`, setAside?.informedOn && formatDay(setAside.informedOn)],
                     [t`Відповідь надано`, appeal.answeredOn && formatDay(appeal.answeredOn)],
                     [t`Дотримання строку`, isInTime === null ? null : inTime],
                     [t`Підсумок розгляду`, appeal.outcome && t(appealOutcomeNames[appeal.outcome])],
@@ -56,6 +83,40 @@ export function AppealFacts({ appeal }: AppealCardProps) {
                 ]}
             />
         </Card>
+    );
+}
+
+/**
+ * The appeal an appeal goes on from.
+ * @param props The appeal and its index.
+ * @returns The link.
+ */
+function PreviousLink({ id, index }: AppealRefDto) {
+    return (
+        <Link className={layout.link} to={`/appeals/${id}`}>
+            {index}
+        </Link>
+    );
+}
+
+/**
+ * The deadline of an appeal; of one in work also the last working day before a deadline nobody works on.
+ * @param props The appeal.
+ * @returns The day.
+ */
+function Deadline({ appeal }: AppealCardProps) {
+    const day = appeal.isUrgent ? formatDateTime(appeal.dueAt) : formatDay(appeal.dueOn);
+    if (!isOpen(appeal) || appeal.lastWorkingDay === null) {
+        return day;
+    }
+
+    return (
+        <span className={layout.stackSm}>
+            <span>{day}</span>
+            <span className={[layout.textSm, layout.muted].join(" ")}>
+                <DeadlineNote dueOn={appeal.dueOn} lastWorkingDay={appeal.lastWorkingDay} />
+            </span>
+        </span>
     );
 }
 

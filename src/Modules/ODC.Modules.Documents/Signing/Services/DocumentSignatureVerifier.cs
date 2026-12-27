@@ -733,6 +733,7 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
             NationalStamp = NationalStampOf(signer),
             Carried = CarriedCertificates.OfCms(reduced),
             Validation = ValidationData.Of(signer),
+            Archive = signer.UnsignedAttributes.Cast<CryptographicAttributeObject>().Any(static a => a.Oid.Value == CadesArchive.StampOid) ? new Archived(cms, index, data) : null,
         };
     }
 
@@ -1480,7 +1481,14 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
                 : Refused("signature_level", Texts.T("Підпис має рівень {0}, а документ підписують на рівні {1}. Підпишіть ще раз: сервер позначок часу або статусу сертифіката надавача міг не відповісти.", level, required));
         }
 
-        return new VerifiedSignature(described, signedAt, SignatureCheck.Server, level, evidence.SealOf is { } code ? OwnerOf(code, described) : null);
+        // The route's level is asked of the signature without its archive time-stamps, as ever; they only raise what is kept.
+        var (archived, brokenArchive) = await CheckArchiveAsync(found, evidence, cancellationToken);
+        if (brokenArchive is not null)
+        {
+            return brokenArchive;
+        }
+
+        return new VerifiedSignature(described, signedAt, SignatureCheck.Server, SignatureLevels.CadesArchived(level, found.Validation, archived, certificate), evidence.SealOf is { } code ? OwnerOf(code, described) : null);
     }
 
     /// <summary>
@@ -1783,6 +1791,11 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
         /// Gets the validation data of the signature.
         /// </summary>
         public ValidationData Validation { get; init; } = new();
+
+        /// <summary>
+        /// Gets where the signature stands when it carries archive time-stamps of CAdES, not verified yet.
+        /// </summary>
+        public Archived? Archive { get; init; }
 
         /// <summary>
         /// Gets a value indicating whether a verified document time-stamp follows the signature (PAdES).

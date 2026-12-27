@@ -1,4 +1,4 @@
-import { Note, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
+import { Note, Ref, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-document-types" (English).
@@ -60,6 +60,24 @@ export function Content() {
                 </tr>
             </Table>
             <Note>Existing documents keep their values even if you change or remove a field.</Note>
+
+            <h2>Teach the cabinet to recognize the type</h2>
+            <p>
+                The cabinet can read a file and <Ref to="documents-capture">suggest the type and the values of the fields</Ref> to the
+                author. The words it recognizes the type by are under <Ui>How to recognize it</Ui>.
+            </p>
+            <Steps>
+                <li>
+                    Click <Ui>Change the signs</Ui> or <Ui>Add a sign</Ui>.
+                </li>
+                <li>Enter words that such documents contain and say where to look for them: in the title or anywhere.</li>
+                <li>Say how strongly they point to this type. Words typical of another type can point away from it.</li>
+            </Steps>
+            <p>
+                To have the cabinet look for the value of a custom field, choose <Ui>What to look for in the file</Ui> in it: a number, a
+                date, an amount or a currency. The button <Ui>Restore the built-in signs</Ui> brings back the original signs of a built-in
+                type.
+            </p>
 
             <h2>Set up the number</h2>
             <p>

@@ -1,4 +1,4 @@
-import { Note, Related, Steps, Ui } from "@/features/help/components/Manual";
+import { Note, Ref, Related, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-registration" (English).
@@ -27,6 +27,10 @@ export function Content() {
                     Click <Ui>Register</Ui>.
                 </li>
             </Steps>
+            <p>
+                The cabinet reads the file and suggests the number, date, correspondent and type under the empty fields. To learn how to use
+                the suggestions, see <Ref to="documents-capture">Data from the file</Ref>.
+            </p>
             <p>
                 If a document of this correspondent with the same number and date is already registered, the cabinet tells you its index and
                 makes no second entry.

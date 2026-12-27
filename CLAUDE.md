@@ -2355,6 +2355,15 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   erased by hand (step-up) or by `AppealRetentionService` `Documents:Appeals:RetentionYears` (5) after closing: the subject and the
   linked documents stay. Codes `appeal_executor`, `appeal_topic_taken`, `appeal_topic_in_use`, `appeal_topic_limit`,
   `non_working_day_taken`; audited as `appeals.*`.
+  - **Returned, set aside, extended** (the check against the acts: `docs/reviews/2026-12-26-appeals-legal-check.md`): an appeal,
+    never a request, may be returned to its applicant (10 days from the receipt when it is drawn up wrongly, 5 when data for a
+    decision is missing: `AppealDeadlines.ReturnBy`) or set aside (a repeated one whose first was closed, a late complaint; who
+    decided and when the applicant was told). A late return or forwarding is recorded as late (`FinishBy`), never refused: the
+    journal shows what happened. An extension is judged by the day the person was told, not by the day it is entered; a request
+    is extended once, with a written notice within five working days of the receipt (`ExtensionNoticeBy`, kept as a day), an
+    urgent one never. A deadline on a non-working day is not moved: the card shows the last working day before it. Reminders
+    have subjects (`AppealDueSubject`: the answer, the return, the first review, the notice of an extension), one mark per
+    subject, deadline and day. The cabinet reminds and records; no text says it ensures compliance with the law.
 - **Registration** (`Registration`; `documents.register`, `documents.journals`): a journal gives an index and a day to documents of one
   `DocumentFlow`; its counter moves in the transaction, so no gaps. **`RegistrationNumber` may be null**: of a type numbered at
   registration (`numberedAt: OnRegistration`) the route's end registers it, and a journal that cannot never blocks the signature.
@@ -2416,7 +2425,18 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
     before; `ScanIndexingService` (the worker) reads one of each organization in turn, at most `FilesPerDay` (200) of one in
     24 hours. A service that is down or busy costs a scan nothing; one without an answer is tried 10 times, one refused is
     left alone (`unrecognized`). Such a text is `DocumentTextSource.Recognized` and its snippet `isRecognized`: it may hold
-    mistakes, so nothing but the search uses it. A greater `DocumentText.CurrentVersion` reads every file again.
+    mistakes, so only the search and the proposals of `Capture` use it, and no code writes a value from it. A greater
+    `DocumentText.CurrentVersion` reads every file again.
+- **Data for a card read from its file** (`Documents/Capture`, `Documents:Capture:*`; the research:
+  `docs/reviews/2026-12-26-document-capture-research.md`): fixed rules, no AI — patterns, check digits, the directory of
+  counterparties, keyword signs of a type (`DocumentType.Signs`, null = `BuiltInTypeSigns`), the `Meaning` of a type's own field.
+  **The server only proposes; a person takes each value in the form**: nothing read is stored, logged or audited, the slices are
+  queries alone, and there is no "take all". Levels are named with their reasons, never percentages; a value recognized in a scan
+  (`Scans:Enabled`, off, needs `Processing:Url`) is never `Reliable`. Taxpayer numbers are masked, in snippets too, without
+  `counterparties.manage`. Checks (requisites, the amount against the contract, a possible duplicate) compare only values people
+  entered, count only documents the reader sees, block nothing and say "not found in the text", never "wrong". The requisite
+  lists stand only in `RequisiteLists` (to be reviewed by an accountant and a lawyer). Only `Search` and `Capture` read
+  `DocumentTexts` (`DocumentTextBoundaryTests`). The addresses are closed to API keys and guests.
 - **Cases and destruction** (`CaseFiles`; `documents.casefiles`, `documents.destroy`): completed documents are filed into cases with a
   retention period. A closed case whose period is over is destroyed only by an act of **three different people** (who draws it up,
   the expert, the head), with the step-up at the approvals and the execution. **A legal hold wins** at every step (409 `legal_hold`). `DocumentDestruction`
@@ -2432,6 +2452,18 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
     not put off a due renewal. **Never write `case_evidence.record` or `inventory` by other code**: every later stamp covers their very
     bytes. A new kind of file kept for a document goes into `EvidenceFiles` as well as `DestroyedFiles.KeysOf`. A destruction deletes the
     record. 409 `evidence_missing`; `casefiles.evidence-*`; health check `documents-evidence` (a renewal overdue; every process asks the databases). `docs/SIGNING.md`.
+  - **Long-term copies** (`CaseFiles/Preservation/Copies`; `Documents:LongTerm:Copies:Enabled`, off; the research:
+    `docs/reviews/2026-12-26-long-term-signatures-research.md`): beside a signed file of a closed or transferred case whose
+    retention outlasts the time its signatures can be verified, a copy that gets validation data and an archive time-stamp, renewed
+    before the last stamp's certificate ends; **the original never changes** and no private key is needed. A PDF gets them by
+    appended bytes that pass `PdfIncrement` (`PadesCopyBuilder`: a `/DSS`, then a document time-stamp). **Archival CAdES**
+    (`CadesArchiveStamp`, `archive-time-stamp-v3`): validation data and one time-stamp per signer are spliced between the
+    file's bytes, never through `SignedCms`, and `CmsAddition` proves that nothing else changed; the verifier computes every such
+    stamp itself, the level is `E-A`, never B-LTA, no route asks for it, and the signing path refuses such a copy
+    (`signature_chain`): only `ICadesCopyVerifier` takes it. A version is stored, read back and verified before a row names it;
+    nothing is stamped without an answer that the certificates stand, or after the last stamp's certificate ended (`Lapsed`). Not
+    in `EvidenceFiles`: a copy changes at every renewal; it is destroyed with its document. `casefiles.copy-*`; health check
+    `documents-long-term-copies`. No text may say "valid forever", "qualified preservation" or anything about the EU.
 - **Permissions of the above**: new cabinets give them to the predefined roles (`SystemRoles`), `documents.seal`,
   `integrations.use` and `integrations.manage` to the system administrator alone. The seeding adds nothing to the roles of a
   cabinet that exists (but every permission to the system administrator's, at each start). **A permission added after the

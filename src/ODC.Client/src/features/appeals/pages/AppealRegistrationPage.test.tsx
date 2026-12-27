@@ -15,8 +15,13 @@ function renderForm() {
     const deadlines = mockApi("get", "/api/v1/appeals/deadline", {
         dueOn: "2027-01-10",
         dueAt: "2027-01-10T21:59:59Z",
+        lastWorkingDay: "2027-01-08",
         redirectBy: "2026-12-30",
+        returnImproperBy: "2027-01-04",
+        returnIncompleteBy: "2026-12-30",
+        extensionNoticeBy: null,
     });
+    mockApi("get", "/api/v1/non-working-days", []);
     const duplicates = mockApi("post", "/api/v1/appeals/duplicate-searches", []);
     const registered = mockApi("post", "/api/v1/appeals", () => json({ id: "appeal-9" }, 201));
     return { deadlines, duplicates, registered, ...renderPage(<AppealRegistrationPage />, { path: "/appeals/new" }) };
@@ -31,6 +36,27 @@ describe("AppealRegistrationPage", () => {
 
         await user.click(screen.getByRole("checkbox", { name: /Не потребує додаткового вивчення/ }));
         await waitFor(() => expect(deadlines.at(-1)?.query.get("isSimple")).toBe("true"));
+    });
+
+    it("names the last working day before a deadline on a weekend and the terms of a return", async () => {
+        renderForm();
+
+        const note = /^Строк — неділя, 10\.01\.2027\. Останній робочий день перед ним — 08\.01\.2027/;
+        expect(await screen.findByText(note)).toBeInTheDocument();
+        expect(screen.getByText(/поверніть його до 04\.01\.2027, а якщо бракує даних для рішення — до 30\.12\.2026/)).toBeInTheDocument();
+    });
+
+    it("marks a badly drawn up appeal for the return without stopping the registration", async () => {
+        const { user, registered } = renderForm();
+        await user.type(await screen.findByRole("textbox", { name: "Короткий зміст" }), "Ремонт тротуару");
+        await user.type(screen.getByLabelText(/ПІБ заявника/), "Заявник Перший");
+        expect(screen.queryByRole("checkbox", { name: /Повернути заявнику/ })).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole("checkbox", { name: "Немає підпису або дати" }));
+        await user.click(await screen.findByRole("checkbox", { name: /Повернути заявнику/ }));
+        await user.click(screen.getByRole("button", { name: "Зареєструвати звернення" }));
+
+        await waitFor(() => expect(registered[0]?.body).toMatchObject({ returnPlanned: "Improper", previousAppealId: null }));
     });
 
     it("adapts the fields to the kind and the way", async () => {
@@ -93,8 +119,8 @@ describe("AppealRegistrationPage", () => {
         expect(registered).toHaveLength(0);
     });
 
-    it("warns about the same appeal of the same applicant", async () => {
-        const { user } = renderForm();
+    it("warns about the same appeal of the same applicant and takes it as the previous one", async () => {
+        const { user, registered } = renderForm();
         mockApi("post", "/api/v1/appeals/duplicate-searches", [
             { id: "appeal-2", index: "ЗА-2026/2", registeredOn: "2026-11-01", state: "Closed" },
         ]);
@@ -104,6 +130,10 @@ describe("AppealRegistrationPage", () => {
 
         expect(await screen.findByText("Схоже на повторне звернення")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "ЗА-2026/2" })).toHaveAttribute("href", "/appeals/appeal-2");
+
+        await user.click(screen.getByRole("button", { name: "Вказати як попереднє" }));
+        await user.click(screen.getByRole("button", { name: "Зареєструвати звернення" }));
+        await waitFor(() => expect(registered[0]?.body).toMatchObject({ previousAppealId: "appeal-2", returnPlanned: null }));
     });
 
     it("says why the server refused and keeps the form", async () => {

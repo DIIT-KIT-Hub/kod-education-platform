@@ -63,6 +63,8 @@ public sealed partial class StoredFileCategoryTests
                 "document_signatures.file_storage_key",
                 "document_templates.file_storage_key",
                 "documents.file_storage_key",
+                "long_term_copies.previous_storage_key",
+                "long_term_copies.storage_key",
                 "signed_file_originals.file_storage_key",
                 "signed_files.file_storage_key",
             ],

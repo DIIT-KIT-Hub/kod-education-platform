@@ -4,6 +4,8 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Options;
 using ODC.Modules.Documents.CaseFiles.Persistence;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Domain;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -91,7 +93,7 @@ internal sealed partial class DocumentIntegrity(
 
         var signatures = await db.DocumentSignatures.AsNoTracking()
             .Where(s => s.DocumentId == id)
-            .Select(static s => new { s.Format, s.File, s.Certificate.ValidTo })
+            .Select(static s => new { s.Id, s.Format, s.File, s.Certificate.ValidTo })
             .ToListAsync(cancellationToken);
         var failure = await ReadAsync(document.File, keep: false, cancellationToken) switch
         {
@@ -99,6 +101,7 @@ internal sealed partial class DocumentIntegrity(
             { IsWhole: false } => IntegrityFailure.FileChanged,
             _ => (IntegrityFailure?)null,
         };
+        var copies = await ReadCopiesAsync(id, cancellationToken);
         DateTimeOffset? verifiableUntil = null;
         foreach (var signature in signatures)
         {
@@ -108,7 +111,9 @@ internal sealed partial class DocumentIntegrity(
                 failure ??= read.IsMissing ? IntegrityFailure.SignatureMissing : IntegrityFailure.SignatureChanged;
             }
 
-            var until = SignatureValidity.Until(signature.Format, read.Content, signature.ValidTo);
+            // A copy of the newest file of a cumulative format holds every signature of the document.
+            var copy = copies.Find(c => c.SignatureId == signature.Id || (c.Format == signature.Format && SignatureChain.IsCumulative(c.Format)));
+            var until = copy is null ? SignatureValidity.Until(signature.Format, read.Content, signature.ValidTo) : SignatureValidity.Until(copy);
             if (until is not null && (verifiableUntil is null || until < verifiableUntil))
             {
                 verifiableUntil = until;
@@ -199,6 +204,33 @@ internal sealed partial class DocumentIntegrity(
             audit.Discard();
             db.DiscardChanges();
         }
+    }
+
+    /// <summary>
+    /// Reads the long-term copies of a document. A damaged one is no failure of the document: it is marked, audited, and made again
+    /// by <c>LongTermCopyStamper</c>, whose alert tells of it.
+    /// </summary>
+    /// <param name="id">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The whole copies; the marks of the others are saved with the outcome of the check.</returns>
+    private async Task<List<LongTermCopy>> ReadCopiesAsync(Guid id, CancellationToken cancellationToken)
+    {
+        List<LongTermCopy> whole = [];
+        foreach (var copy in await db.LongTermCopies.Where(c => c.DocumentId == id && c.StorageKey != null).ToListAsync(cancellationToken))
+        {
+            var version = copy.Current!;
+            var read = await ReadAsync(new StoredFile("copy", "application/octet-stream", version.Size, version.Sha256, version.StorageKey), keep: false, cancellationToken);
+            if (read.IsWhole)
+            {
+                whole.Add(copy);
+            }
+            else if (copy.MarkDamaged(time.GetUtcNow()))
+            {
+                audit.Add(AuditActions.LongTermCopyDamaged, nameof(Document), id.ToString(), $"{copy.Format}");
+            }
+        }
+
+        return whole;
     }
 
     /// <summary>

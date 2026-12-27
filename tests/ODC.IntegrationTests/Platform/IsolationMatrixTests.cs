@@ -36,8 +36,12 @@ using ODC.Modules.Documents.Appeals.Commands.AssignAppeal;
 using ODC.Modules.Documents.Appeals.Commands.CloseAppeal;
 using ODC.Modules.Documents.Appeals.Commands.EraseAppealApplicant;
 using ODC.Modules.Documents.Appeals.Commands.ExtendAppeal;
+using ODC.Modules.Documents.Appeals.Commands.PlanAppealReturn;
 using ODC.Modules.Documents.Appeals.Commands.RedirectAppeal;
 using ODC.Modules.Documents.Appeals.Commands.ReopenAppeal;
+using ODC.Modules.Documents.Appeals.Commands.ReturnAppeal;
+using ODC.Modules.Documents.Appeals.Commands.SetAsideAppeal;
+using ODC.Modules.Documents.Appeals.Commands.ShortenAppeal;
 using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Dtos;
 using ODC.Modules.Documents.CaseFiles.Commands.ApproveDestructionAct;
@@ -1126,8 +1130,12 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/destruction-acts/{id}/refusal") => Json(new DestructionRefusalRequestDto(Taken)),
             ("POST", "/api/v1/destruction-acts/{id}/execution") => Json(new DestructionExecutionRequestDto("2026/1")),
             ("PUT", "/api/v1/appeals/{id}/assignment") => Json(new AppealAssignmentRequestDto(fund.UnitId, fund.EmployeeId, false, Taken, 1)),
-            ("POST", "/api/v1/appeals/{id}/extension") => Json(new AppealExtensionRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(40), Taken, DateOnly.FromDateTime(DateTime.UtcNow), 1)),
-            ("POST", "/api/v1/appeals/{id}/redirection") => Json(new AppealRedirectionRequestDto(Taken, DateOnly.FromDateTime(DateTime.UtcNow), null, 1)),
+            ("POST", "/api/v1/appeals/{id}/extension") => Json(new AppealExtensionRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(40), Taken, DateOnly.FromDateTime(DateTime.UtcNow), null, Taken, 1)),
+            ("POST", "/api/v1/appeals/{id}/shortening") => Json(new AppealShorteningRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2), Taken, 1)),
+            ("PUT", "/api/v1/appeals/{id}/return-plan") => Json(new AppealReturnPlanRequestDto(AppealReturnReason.Improper, 1)),
+            ("POST", "/api/v1/appeals/{id}/return") => Json(new AppealReturnRequestDto(AppealReturnReason.Improper, DateOnly.FromDateTime(DateTime.UtcNow), Taken, 1)),
+            ("POST", "/api/v1/appeals/{id}/set-aside") => Json(new AppealSettingAsideRequestDto(AppealSetAsideReason.LateComplaint, null, Taken, DateOnly.FromDateTime(DateTime.UtcNow), DateOnly.FromDateTime(DateTime.UtcNow), Taken, 1)),
+            ("POST", "/api/v1/appeals/{id}/redirection") => Json(new AppealRedirectionRequestDto(Taken, DateOnly.FromDateTime(DateTime.UtcNow), DateOnly.FromDateTime(DateTime.UtcNow), Taken, 1)),
             ("PUT", "/api/v1/appeals/{id}/answer") => Json(new AppealDocumentRequestDto(fund.DocumentId, 1)),
             ("POST", "/api/v1/appeals/{id}/closing") => Json(new AppealClosingRequestDto(AppealOutcome.Satisfied, DateOnly.FromDateTime(DateTime.UtcNow), Taken, 1)),
             ("POST", "/api/v1/appeals/{id}/reopening") => Json(new AppealReopeningRequestDto(Taken, 1)),

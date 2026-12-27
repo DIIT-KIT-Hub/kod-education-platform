@@ -99,6 +99,8 @@ export function levelMeaning(level: string | null | undefined): MessageDescripto
         case "B-LT":
         case "B-LTA":
             return msg`з даними для тривалої перевірки`;
+        case "E-A":
+            return msg`CAdES з архівною позначкою часу`;
         default:
             return null;
     }

@@ -14,6 +14,7 @@ namespace ODC.Modules.Documents.Appeals.Domain;
 /// <param name="Subject">What it is about, without personal data.</param>
 /// <param name="Summary">What it says.</param>
 /// <param name="TopicId">The topic.</param>
+/// <param name="PreviousAppealId">An earlier appeal of the same person: the one this corrects or repeats.</param>
 public sealed record AppealFacts(
     AppealTerms Terms,
     AppealWay Way,
@@ -25,4 +26,5 @@ public sealed record AppealFacts(
     AppealApplicant Applicant,
     string Subject,
     string? Summary,
-    Guid? TopicId);
+    Guid? TopicId,
+    Guid? PreviousAppealId = null);

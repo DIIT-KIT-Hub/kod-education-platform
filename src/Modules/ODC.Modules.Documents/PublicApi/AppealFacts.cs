@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Persistence;
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Services;
@@ -51,6 +52,11 @@ internal sealed class AppealFacts(OrganizationDbContext db, Catalog catalog, Tim
             appeal.IsOpen,
             appeal.IsOverdue(now),
             appeal.DueOn,
+            appeal.IsOpen ? appeal.ReturnBy : null,
+            appeal is { State: AppealState.Registered, ReturnPlanned: null } && appeal.Kind != AppealKind.InformationRequest
+                ? appeal.ReceivedOn.AddDays(AppealDeadlines.RedirectDays)
+                : null,
+            appeal.IsExtendable && appeal.LastNoticeDay >= DeadlineRules.DayOf(now) ? appeal.LastNoticeDay : null,
             executorId,
             await GetManagersAsync(appeal.RegistrationUnitId, [appeal.RegisteredById, appeal.AssignedById ?? appeal.RegisteredById], cancellationToken),
             substitutes);

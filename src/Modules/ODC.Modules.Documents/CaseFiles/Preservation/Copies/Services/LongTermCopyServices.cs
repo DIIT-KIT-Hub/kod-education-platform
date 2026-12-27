@@ -1,0 +1,29 @@
+using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Options;
+using ODC.Platform.Modules;
+
+namespace ODC.Modules.Documents.CaseFiles.Preservation.Copies.Services;
+
+/// <summary>
+/// The services of the long-term copies.
+/// </summary>
+internal static class LongTermCopyServices
+{
+    /// <summary>
+    /// Registers the services and the options.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    public static void AddLongTermCopies(this IServiceCollection services)
+    {
+        services.AddOptions<LongTermCopyOptions>().BindConfiguration(LongTermCopyOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<LongTermCopyOptions>, LongTermCopySettings>();
+        services.AddScoped<ILongTermCopyBuilder, PadesCopyBuilder>();
+        services.AddScoped<ILongTermCopyBuilder, CadesCopyBuilder>();
+        services.AddScoped<LongTermCopyGathering>();
+        services.AddScoped<LongTermCopySchedule>();
+        services.AddScoped<LongTermCopyStamper>();
+        services.AddSingleton<LongTermCopyAlerts>();
+        services.AddBackgroundWork<LongTermCopyService>(WorkPlace.Worker);
+        services.AddHealthChecks().AddCheck<LongTermCopyHealthCheck>("documents-long-term-copies", tags: [HealthCheckTags.Ready]);
+    }
+}

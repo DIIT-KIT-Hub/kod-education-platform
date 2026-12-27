@@ -55,7 +55,10 @@ export function Content() {
             </p>
 
             <h2>Details</h2>
-            <p>Required fields are marked with an asterisk.</p>
+            <p>
+                Required fields are marked with an asterisk. Under some empty fields the cabinet may suggest{" "}
+                <Ref to="documents-capture">data from the file</Ref>.
+            </p>
             <Table caption="Details of a document" columns={["Field", "What to enter"]}>
                 <tr>
                     <th scope="row">Title</th>

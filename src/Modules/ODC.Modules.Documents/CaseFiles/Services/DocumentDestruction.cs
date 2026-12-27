@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Acquaintance.Persistence;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Persistence;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Persistence;
 using ODC.Modules.Documents.CaseFiles.Preservation.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Import.Persistence;
@@ -226,7 +227,11 @@ internal sealed partial class DocumentDestruction(
 
                 db.DestroyedDocumentLinks.AddRange(await ReadLinksAsync(ids, ct));
                 var containers = await db.DocumentImports.Where(i => ids.Contains(i.DocumentId)).Select(static i => i.Container.StorageKey).ToListAsync(ct);
-                var keys = package.Documents.SelectMany(DestroyedFiles.KeysOf).Concat(containers).Distinct(StringComparer.Ordinal).ToList();
+
+                // The long-term copies go with the signatures they were made of, both versions of each; their rows cascade.
+                var copies = await db.LongTermCopies.Where(c => ids.Contains(c.DocumentId)).Select(static c => new { c.StorageKey, c.PreviousStorageKey }).ToListAsync(ct);
+                var copied = copies.SelectMany(static c => new[] { c.StorageKey, c.PreviousStorageKey }).OfType<string>();
+                var keys = package.Documents.SelectMany(DestroyedFiles.KeysOf).Concat(containers).Concat(copied).Distinct(StringComparer.Ordinal).ToList();
                 var known = await db.DestroyedFiles.Where(f => keys.Contains(f.StorageKey)).Select(static f => f.StorageKey).ToListAsync(ct);
                 db.DestroyedFiles.AddRange(keys.Except(known, StringComparer.Ordinal).Select(key => new DestroyedFile(actId, caseFileId, key)));
                 await db.SaveChangesAsync(ct);
@@ -328,6 +333,8 @@ internal sealed partial class DocumentDestruction(
         used.UnionWith(await db.Set<AnnulledSignature>().Where(s => keys.Contains(s.File.StorageKey)).Select(static s => s.File.StorageKey).ToListAsync(cancellationToken));
         used.UnionWith(await db.Set<AnnulledSignature>().Where(s => keys.Contains(s.SignedFile.StorageKey)).Select(static s => s.SignedFile.StorageKey).ToListAsync(cancellationToken));
         used.UnionWith(await db.DocumentImports.Where(i => keys.Contains(i.Container.StorageKey)).Select(static i => i.Container.StorageKey).ToListAsync(cancellationToken));
+        used.UnionWith(await db.LongTermCopies.Where(c => c.StorageKey != null && keys.Contains(c.StorageKey)).Select(static c => c.StorageKey!).ToListAsync(cancellationToken));
+        used.UnionWith(await db.LongTermCopies.Where(c => c.PreviousStorageKey != null && keys.Contains(c.PreviousStorageKey)).Select(static c => c.PreviousStorageKey!).ToListAsync(cancellationToken));
         used.UnionWith(await db.DocumentTemplates.Where(t => keys.Contains(t.File.StorageKey)).Select(static t => t.File.StorageKey).ToListAsync(cancellationToken));
         return used;
     }

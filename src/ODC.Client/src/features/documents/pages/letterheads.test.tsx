@@ -285,7 +285,7 @@ describe("the letterhead of a type", () => {
         expect(await screen.findByText("Вид документа збережено")).toBeInTheDocument();
         const body = saved[0]?.body as Schemas["DocumentTypeRequestDto"];
         expect(body.fields).toEqual([
-            { key: "addressee", label: "Адресат", kind: "Multiline", isRequired: false, maxLength: null, options: [] },
+            { key: "addressee", label: "Адресат", kind: "Multiline", isRequired: false, maxLength: null, options: [], meaning: null },
         ]);
         expect(body.letterhead).toMatchObject({ kindName: "НАКАЗ", place: "Місто" });
     });

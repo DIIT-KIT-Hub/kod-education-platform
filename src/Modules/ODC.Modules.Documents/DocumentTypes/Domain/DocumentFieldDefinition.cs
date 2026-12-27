@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ODC.Modules.Documents.DocumentTypes.Domain;
 
 /// <summary>
@@ -9,13 +11,15 @@ namespace ODC.Modules.Documents.DocumentTypes.Domain;
 /// <param name="IsRequired">Whether every document of the type must fill it in.</param>
 /// <param name="MaxLength">The most characters of a text (<see langword="null"/>: the most its kind allows).</param>
 /// <param name="Options">The options of a choice, else none.</param>
+/// <param name="Meaning">What the value says of the document, when the cabinet is to know it.</param>
 public sealed record DocumentFieldDefinition(
     string Key,
     string Label,
     DocumentFieldKind Kind,
     bool IsRequired,
     int? MaxLength,
-    IReadOnlyList<string> Options)
+    IReadOnlyList<string> Options,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DocumentFieldMeaning? Meaning = null)
 {
     /// <summary>
     /// Whether two definitions are the same, option by option.
@@ -29,10 +33,11 @@ public sealed record DocumentFieldDefinition(
             && Kind == other.Kind
             && IsRequired == other.IsRequired
             && MaxLength == other.MaxLength
+            && Meaning == other.Meaning
             && Options.SequenceEqual(other.Options, StringComparer.Ordinal);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(Key, Label, Kind, IsRequired, MaxLength, Options.Count);
+    public override int GetHashCode() => HashCode.Combine(Key, Label, Kind, IsRequired, MaxLength, Options.Count, Meaning);
 
     /// <summary>
     /// The definition as the audit trail writes it.
@@ -44,6 +49,11 @@ public sealed record DocumentFieldDefinition(
         if (MaxLength is { } length)
         {
             rules += $", max {length}";
+        }
+
+        if (Meaning is { } meaning)
+        {
+            rules += $", means {meaning}";
         }
 
         if (Options.Count > 0)

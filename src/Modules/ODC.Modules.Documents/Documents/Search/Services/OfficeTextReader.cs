@@ -117,6 +117,7 @@ internal static partial class OfficeTextReader
             IgnoreProcessingInstructions = true,
         };
         using var reader = XmlReader.Create(stream, settings);
+        var layout = text.KeepsLines ? new OfficeTextLayout(text) : null;
         var inside = root is null;
         var taken = element is null;
         var more = reader.Read();
@@ -142,6 +143,8 @@ internal static partial class OfficeTextReader
                         text.Space();
                     }
 
+                    layout?.Begin(reader.LocalName, reader.IsEmptyElement);
+
                     break;
                 case XmlNodeType.EndElement:
                     taken = element is null || (taken && reader.LocalName != element);
@@ -149,6 +152,8 @@ internal static partial class OfficeTextReader
                     {
                         text.Space();
                     }
+
+                    layout?.End(reader.LocalName);
 
                     break;
                 case XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.SignificantWhitespace when inside && taken:
@@ -164,7 +169,7 @@ internal static partial class OfficeTextReader
             more = reader.Read();
         }
 
-        text.Space();
+        text.Line();
     }
 
     /// <summary>

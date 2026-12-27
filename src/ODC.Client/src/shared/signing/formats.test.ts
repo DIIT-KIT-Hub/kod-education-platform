@@ -138,6 +138,7 @@ describe("levels", () => {
         expect(signatureName("AsicE", "B-LT")).toBe("ASiC-E XAdES-B-LT");
         expect(signatureName("AsicS", "XL")).toBe("ASiC-S CAdES-X Long");
         expect(signatureName("CAdES", "B-LT")).toBe("CAdES B-LT");
+        expect(signatureName("CAdES", "E-A")).toBe("CAdES з архівною позначкою часу");
         expect(signatureName("PAdES", null)).toBe("PAdES");
     });
 });

@@ -37,6 +37,11 @@ internal sealed class PdfTextReader
     private const float LineGap = 0.4f;
 
     /// <summary>
+    /// The gap between two characters of a line that parts the cells of a table, in parts of the font's size.
+    /// </summary>
+    private const float CellGap = 1.5f;
+
+    /// <summary>
     /// The budget of the file.
     /// </summary>
     private readonly PdfBudget _budget;
@@ -203,7 +208,7 @@ internal sealed class PdfTextReader
             }
 
             _pen = null;
-            _text.Space();
+            _text.Line();
         }
 
         return broken;
@@ -452,7 +457,15 @@ internal sealed class PdfTextReader
         var gap = Vector2.Transform(Vector2.Zero, matrix) - pen;
         var ahead = Vector2.Dot(gap, direction) / em;
         var aside = Math.Abs((gap.X * direction.Y) - (gap.Y * direction.X)) / em;
-        if (ahead is > WordGap or < -LineGap || aside > LineGap)
+        if (aside > LineGap)
+        {
+            _text.Line();
+        }
+        else if (ahead is > CellGap or < -LineGap)
+        {
+            _text.Cell();
+        }
+        else if (ahead > WordGap)
         {
             _text.Space();
         }

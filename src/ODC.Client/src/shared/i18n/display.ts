@@ -5,6 +5,8 @@ import type {
     AppModule,
     AppealKind,
     AppealOutcome,
+    AppealReturnReason,
+    AppealSetAsideReason,
     AppealState,
     AppealWay,
     CaseFileState,
@@ -23,6 +25,7 @@ import type {
     OrganizationState,
     ParticipantRole,
     ReactionKind,
+    RequestExtensionGround,
     ResolutionPart,
     ResolutionPartState,
     SignatureCheck,
@@ -142,6 +145,7 @@ export const appealStateNames: Record<AppealState, MessageDescriptor> = {
     Redirected: msg({ message: "Переслано", context: "appeal" }),
     Answered: msg({ message: "Відповідь надано", context: "appeal" }),
     NotConsidered: msg({ message: "Не розглядається", context: "appeal" }),
+    Returned: msg({ message: "Повернуто заявнику", context: "appeal" }),
     Closed: msg({ message: "Закрито", context: "appeal" }),
 };
 
@@ -153,7 +157,33 @@ export const appealOutcomeNames: Record<AppealOutcome, MessageDescriptor> = {
     Explained: msg({ message: "Надано роз'яснення", context: "appeal" }),
     Refused: msg({ message: "Відмовлено", context: "appeal" }),
     Redirected: msg({ message: "Переслано за належністю", context: "appeal" }),
+    Returned: msg({ message: "Повернуто для виправлення", context: "appeal" }),
     Other: msg({ message: "Інше", context: "appeal" }),
+};
+
+/**
+ * Why an appeal is returned to the applicant.
+ */
+export const appealReturnReasonNames: Record<AppealReturnReason, MessageDescriptor> = {
+    Improper: msg({ message: "Неправильно оформлене", context: "appeal" }),
+    MissingData: msg({ message: "Бракує даних для рішення", context: "appeal" }),
+};
+
+/**
+ * Why an appeal is not considered.
+ */
+export const appealSetAsideReasonNames: Record<AppealSetAsideReason, MessageDescriptor> = {
+    Anonymous: msg({ message: "Звернення без підпису", context: "appeal" }),
+    Repeated: msg({ message: "Повторне: на попереднє вже відповіли", context: "appeal" }),
+    LateComplaint: msg({ message: "Скаргу подано із запізненням", context: "appeal" }),
+};
+
+/**
+ * Why the answer to a request for information may be put off.
+ */
+export const requestExtensionGroundNames: Record<RequestExtensionGround, MessageDescriptor> = {
+    LargeVolume: msg({ message: "Просять великий обсяг інформації", context: "appeal" }),
+    SearchInManyData: msg({ message: "Інформацію треба шукати серед великої кількості даних", context: "appeal" }),
 };
 
 /**
@@ -579,6 +609,11 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "casefiles.evidence-renewed": msg({ message: "Свідчення збереження поновлено", context: "audit" }),
     "casefiles.evidence-failed": msg({ message: "Позначку часу для справи не отримано", context: "audit" }),
     "casefiles.evidence-verified": msg({ message: "Свідчення збереження перевірено", context: "audit" }),
+    "casefiles.copy-created": msg({ message: "Довгострокову копію підписаного файлу створено", context: "audit" }),
+    "casefiles.copy-renewed": msg({ message: "Довгострокову копію продовжено", context: "audit" }),
+    "casefiles.copy-failed": msg({ message: "Довгострокову копію не створено або не продовжено", context: "audit" }),
+    "casefiles.copy-lapsed": msg({ message: "Строк довгострокової копії минув", context: "audit" }),
+    "casefiles.copy-damaged": msg({ message: "Довгострокову копію пошкоджено", context: "audit" }),
     "documents.integrity-failed": msg({ message: "Перевірка виявила пошкоджений файл", context: "audit" }),
     "documents.integrity-acknowledged": msg({ message: "Пошкодження файлу взято до відома", context: "audit" }),
     "documents.pack-installed": msg({ message: "Набір видів документів додано", context: "audit" }),
@@ -655,6 +690,10 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "appeals.registered": msg({ message: "Звернення громадянина зареєстровано", context: "audit" }),
     "appeals.assigned": msg({ message: "Виконавця звернення громадянина призначено", context: "audit" }),
     "appeals.extended": msg({ message: "Строк звернення громадянина продовжено", context: "audit" }),
+    "appeals.shortened": msg({ message: "Строк звернення громадянина скорочено", context: "audit" }),
+    "appeals.return-planned": msg({ message: "Позначку про повернення звернення громадянина змінено", context: "audit" }),
+    "appeals.returned": msg({ message: "Звернення громадянина повернуто заявнику", context: "audit" }),
+    "appeals.set-aside": msg({ message: "Звернення громадянина залишено без розгляду", context: "audit" }),
     "appeals.redirected": msg({ message: "Звернення громадянина переслано за належністю", context: "audit" }),
     "appeals.answer-linked": msg({ message: "Документ-відповідь додано до звернення громадянина", context: "audit" }),
     "appeals.answer-unlinked": msg({ message: "Документ-відповідь прибрано зі звернення громадянина", context: "audit" }),

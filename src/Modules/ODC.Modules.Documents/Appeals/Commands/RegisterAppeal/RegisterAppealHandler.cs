@@ -55,6 +55,11 @@ internal sealed class RegisterAppealHandler(OrganizationDbContext db, AppealDesk
             return Error.Validation(Texts.T("Оберіть тему зі списку."));
         }
 
+        if (appeal.PreviousAppealId is { } previous && await desk.CheckPreviousAsync(previous, null, cancellationToken) is { } unknown)
+        {
+            return unknown;
+        }
+
         return await DomainErrors.RunGuardedAsync(() => RegisterAsync(appeal, unit, responsible, reader.UserId, cancellationToken));
     }
 
@@ -128,6 +133,11 @@ internal sealed class RegisterAppealHandler(OrganizationDbContext db, AppealDesk
         if (appeal.IsOpen && (request.ExecutorId is not null || placement.ResponsibleId != placement.UnitId || request.IsControlled == true))
         {
             appeal.Assign(placement.ResponsibleId, request.ExecutorId, request.IsControlled == true, null, placement.RegistrarId, moment);
+        }
+
+        if (appeal.IsOpen && request.ReturnPlanned is { } reason)
+        {
+            appeal.PlanReturn(reason, placement.RegistrarId, moment);
         }
 
         db.Appeals.Add(appeal);

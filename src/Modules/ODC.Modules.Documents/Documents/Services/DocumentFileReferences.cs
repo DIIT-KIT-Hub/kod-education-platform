@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.CaseFiles.Domain;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Domain;
 using ODC.Modules.Documents.CaseFiles.Preservation.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Import.Domain;
@@ -12,7 +13,7 @@ using ODC.Platform.Infrastructure.Files;
 namespace ODC.Modules.Documents.Documents.Services;
 
 /// <summary>
-/// Which stored files the rows of this module name: the files of documents and imports, signatures, templates and those of the
+/// Which stored files the rows of this module name: the files of documents and imports, signatures with their long-term copies, templates and those of the
 /// signing tool. What none of them names is deleted a day after it was written (<c>StoredFileOrphanService</c>).
 /// </summary>
 /// <remarks>
@@ -53,6 +54,8 @@ internal sealed class DocumentFileReferences : IStoredFileReferences
             db.Set<SignedFileOriginal>().Select(static o => o.File.StorageKey),
             db.Set<DestroyedFile>().Select(static f => f.StorageKey),
             db.Set<CaseEvidenceFile>().Select(static f => f.StorageKey),
+            db.Set<LongTermCopy>().Where(static c => c.StorageKey != null).Select(static c => c.StorageKey!),
+            db.Set<LongTermCopy>().Where(static c => c.PreviousStorageKey != null).Select(static c => c.PreviousStorageKey!),
         ];
         var named = new HashSet<string>(StringComparer.Ordinal);
         foreach (var column in columns)

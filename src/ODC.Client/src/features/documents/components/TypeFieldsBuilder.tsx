@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { ChevronDown, ChevronUp, ListPlus, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
-import type { DocumentFieldKind } from "@/shared/api/schema";
+import type { DocumentFieldKind, DocumentFieldMeaning } from "@/shared/api/schema";
 import { documentFieldKindNames } from "@/shared/i18n/display";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
@@ -11,11 +11,13 @@ import { Field } from "@/shared/ui/Field";
 import { Select } from "@/shared/ui/Select";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
+import { fieldMeaningNames, meaningsOfKind } from "@/features/documents/lib/capture";
 import { longestText } from "@/features/documents/lib/documentFields";
 import {
     maxFields,
     maxLabelLength,
     maxOptions,
+    meaningOf,
     moveField,
     problemsOf,
     type FieldDraft,
@@ -66,7 +68,7 @@ export function TypeFieldsBuilder({ fields, checked, onChange }: TypeFieldsBuild
      */
     function add(): void {
         const id = crypto.randomUUID();
-        onChange([...fields, { id, key: null, label: "", kind: "Text", isRequired: false, maxLength: "", options: "" }]);
+        onChange([...fields, { id, key: null, label: "", kind: "Text", isRequired: false, maxLength: "", options: "", meaning: null }]);
         focusNext(`[data-field="${id}"] input`);
     }
 
@@ -140,6 +142,7 @@ export function TypeFieldsBuilder({ fields, checked, onChange }: TypeFieldsBuild
                         const name = nameOf(field, index);
                         const problems: FieldDraftProblems = checked ? problemsOf(field, fields) : {};
                         const most = longestText[field.kind];
+                        const meanings = meaningsOfKind[field.kind];
                         return (
                             <li key={field.id} className={styles.field} data-field={field.id}>
                                 <div className={styles.head}>
@@ -229,6 +232,30 @@ export function TypeFieldsBuilder({ fields, checked, onChange }: TypeFieldsBuild
                                                     rows={4}
                                                     value={field.options}
                                                     onChange={(event) => change(field.id, { options: event.target.value })}
+                                                />
+                                            )}
+                                        </Field>
+                                    )}
+                                    {meanings && (
+                                        <Field
+                                            label={t`Що шукати у файлі`}
+                                            hint={t`Кабінет запропонує авторові значення цього поля з тексту файлу.`}
+                                            error={problems.meaning && t(problems.meaning)}
+                                        >
+                                            {(ids) => (
+                                                <Select
+                                                    {...ids}
+                                                    value={meaningOf(field) ?? ""}
+                                                    onChange={(value) =>
+                                                        change(field.id, { meaning: value === "" ? null : (value as DocumentFieldMeaning) })
+                                                    }
+                                                    options={[
+                                                        { value: "", label: t({ message: "Нічого", context: "field-meaning" }) },
+                                                        ...meanings.map((meaning) => ({
+                                                            value: meaning,
+                                                            label: t(fieldMeaningNames[meaning]),
+                                                        })),
+                                                    ]}
                                                 />
                                             )}
                                         </Field>

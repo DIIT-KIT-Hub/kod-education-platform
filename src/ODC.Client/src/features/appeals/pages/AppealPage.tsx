@@ -11,7 +11,7 @@ import { DeadlineBadge } from "@/shared/ui/DeadlineBadge";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { appealQuery } from "@/features/appeals/api/appealsApi";
-import { AppealActions, type AppealDialog } from "@/features/appeals/components/AppealActions";
+import { AppealActions } from "@/features/appeals/components/AppealActions";
 import { AppealAnswer, AppealFiles } from "@/features/appeals/components/AppealDocuments";
 import { AppealApplicant, AppealFacts } from "@/features/appeals/components/AppealFacts";
 import { AppealMissing } from "@/features/appeals/components/AppealMissing";
@@ -21,9 +21,13 @@ import { AssignDialog, type AppealChangeProps } from "@/features/appeals/compone
 import { CloseDialog } from "@/features/appeals/components/CloseDialog";
 import { ExtendDialog } from "@/features/appeals/components/ExtendDialog";
 import { LinkDocumentDialog } from "@/features/appeals/components/LinkDocumentDialog";
+import { PlanReturnDialog } from "@/features/appeals/components/PlanReturnDialog";
 import { RedirectDialog } from "@/features/appeals/components/RedirectDialog";
 import { ReopenDialog } from "@/features/appeals/components/ReopenDialog";
-import { isOpen } from "@/features/appeals/lib/appeals";
+import { ReturnDialog } from "@/features/appeals/components/ReturnDialog";
+import { SetAsideDialog } from "@/features/appeals/components/SetAsideDialog";
+import { ShortenDialog } from "@/features/appeals/components/ShortenDialog";
+import { isOpen, type AppealDialog } from "@/features/appeals/lib/appeals";
 
 /**
  * A citizen's appeal: its facts, the applicant, the answer, the documents, what may be done and what happened.
@@ -117,6 +121,14 @@ function ActionDialog({ dialog, ...props }: AppealChangeProps & { readonly dialo
             return <AssignDialog {...props} />;
         case "extend":
             return <ExtendDialog {...props} />;
+        case "shorten":
+            return <ShortenDialog {...props} />;
+        case "planReturn":
+            return <PlanReturnDialog {...props} />;
+        case "return":
+            return <ReturnDialog {...props} />;
+        case "setAside":
+            return <SetAsideDialog {...props} />;
         case "redirect":
             return <RedirectDialog {...props} />;
         case "close":

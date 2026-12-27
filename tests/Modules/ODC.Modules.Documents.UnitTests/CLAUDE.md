@@ -67,6 +67,9 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   creates, reads and revokes it, one in force, the state shown to the public; `VerificationAddressTests`);
 - documents with annexes (`DocumentPackageTests`, `PackageActingTests`) and the search in the texts (`DocumentTextSearchTests` on
   `Support/SearchIndex`);
+- the data read from a file for its card: the rules as pure functions (`Documents/CaptureFinderTests`, texts in
+  `Support/CaptureSamples`), who gets them and that nothing is kept (`Documents/CaptureTests`), the comparison with the
+  contract and the possible duplicates (`Contracts/DocumentCheckTests`);
 - who acts for whom (`Substitution/AbsenceTests`, `Documents/ReassignmentTests`), the seal (`Documents/SealTests`,
   `Signing/SealCertificateTests`) and signing without an account (`External/`: the visit's surface, the codes, the settings, wrong
   keys and what ends an invitation);

@@ -175,6 +175,35 @@ internal sealed class AppealDesk(
     }
 
     /// <summary>
+    /// Refuses an earlier appeal the user does not read, and for an appeal set aside as a repeated one also one that was not
+    /// answered or came later.
+    /// </summary>
+    /// <param name="previousId">The earlier appeal.</param>
+    /// <param name="repeated">The appeal that repeats it, or <see langword="null"/> for one being registered.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The error, or <see langword="null"/>.</returns>
+    public async Task<Error?> CheckPreviousAsync(Guid previousId, Appeal? repeated, CancellationToken cancellationToken)
+    {
+        if (await GetReaderAsync(cancellationToken) is not { } reader)
+        {
+            return NotFound();
+        }
+
+        var previous = await reader.Visible(db.Appeals.AsNoTracking())
+            .Where(a => a.Id == previousId)
+            .Select(static a => new { a.State, a.RegisteredAt })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (previous is null || repeated?.Id == previousId || repeated?.RegisteredAt < previous.RegisteredAt)
+        {
+            return Error.Validation(Texts.T("Попереднє звернення не знайдено. Оберіть інше, зареєстроване раніше."));
+        }
+
+        return repeated is null || previous.State == AppealState.Closed
+            ? null
+            : Error.Validation(Texts.T("Попереднє звернення ще не закрито з відповіддю, тому повторне треба розглянути."));
+    }
+
+    /// <summary>
     /// Whether a unit exists and is active.
     /// </summary>
     /// <param name="unitId">The unit.</param>

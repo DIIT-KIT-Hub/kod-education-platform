@@ -14,6 +14,8 @@ using ODC.Modules.Documents.CaseFiles.Commands.RollOverCaseFiles;
 using ODC.Modules.Documents.CaseFiles.Commands.TransferCaseFile;
 using ODC.Modules.Documents.CaseFiles.Commands.UpdateCaseFile;
 using ODC.Modules.Documents.CaseFiles.Preservation.Commands.VerifyCaseEvidence;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Queries.DownloadLongTermCopy;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Queries.GetLongTermCopies;
 using ODC.Modules.Documents.CaseFiles.Preservation.Queries.GetCaseEvidence;
 using ODC.Modules.Documents.CaseFiles.Queries.DownloadCaseArchive;
 using ODC.Modules.Documents.CaseFiles.Queries.GetCaseFile;
@@ -64,7 +66,9 @@ internal static class CaseFilesEndpoints
             .RequirePermission(Permissions.Documents.View)
             .MapEndpoint<GetDocumentCaseFileEndpoint>()
             .MapEndpoint<FileDocumentEndpoint>()
-            .MapEndpoint<PlaceDocumentHoldEndpoint>();
+            .MapEndpoint<PlaceDocumentHoldEndpoint>()
+            .MapEndpoint<GetLongTermCopiesEndpoint>()
+            .MapEndpoint<DownloadLongTermCopyEndpoint>();
         endpoints.MapGroup($"{ApiRoutes.Root}/legal-holds")
             .WithTags("CaseFiles")
             .RequirePermission(Permissions.Documents.Destroy)

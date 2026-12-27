@@ -5,8 +5,8 @@ namespace ODC.Modules.Documents.Appeals.Dtos;
 /// </summary>
 /// <param name="Name">What is counted, in the reader's language.</param>
 /// <param name="Received">How many were registered.</param>
-/// <param name="InTime">How many were answered or sent on in time.</param>
-/// <param name="Late">How many were answered or sent on late.</param>
+/// <param name="InTime">How many were answered, sent on or returned in time.</param>
+/// <param name="Late">How many were answered, sent on or returned late.</param>
 /// <param name="Pending">How many still wait.</param>
 /// <param name="Overdue">How many of those that wait are past their deadline.</param>
 /// <param name="NotConsidered">How many are not considered.</param>

@@ -120,4 +120,13 @@ public enum NotificationKind
 
     /// <summary>The deadline of a citizen's appeal the user works on or watches over has passed.</summary>
     AppealOverdue = 52,
+
+    /// <summary>It is time to return a citizen's appeal to its applicant, or that time has passed.</summary>
+    AppealToReturn = 53,
+
+    /// <summary>The last days to send a citizen's appeal on, or to return it for want of data, end while nobody was given it.</summary>
+    AppealFirstReview = 54,
+
+    /// <summary>The last day comes to answer a request for information or to tell in writing that the answer takes longer.</summary>
+    AppealExtensionNotice = 55,
 }

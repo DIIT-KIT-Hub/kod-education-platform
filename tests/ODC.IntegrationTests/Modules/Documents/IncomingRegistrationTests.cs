@@ -42,4 +42,17 @@ public sealed class IncomingRegistrationTests(OdcApplication app)
         using var registration = await director.GetAsync($"/api/v1/documents/{id}/registration");
         Assert.Equal(HttpStatusCode.OK, registration.StatusCode);
     }
+
+    [Fact]
+    public async Task A_received_file_is_read_before_it_is_registered()
+    {
+        using var director = await app.Accounts.SignInAsync(Demo.Director);
+
+        using var answer = await director.SendFormAsync(HttpMethod.Post, $"{Address}/readings", [("recognize", "false")], UploadedFile.Text("file", "letter.txt", "Лист № 5/1 від 01.02.2026"));
+
+        await ApiClient.ExpectAsync(answer, HttpStatusCode.OK);
+        using var read = JsonDocument.Parse(await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("Read", read.RootElement.GetProperty("state").GetString());
+        Assert.Contains(read.RootElement.GetProperty("values").EnumerateArray(), static v => v.GetProperty("field").GetString() == "Number" && v.GetProperty("value").GetString() == "5/1");
+    }
 }

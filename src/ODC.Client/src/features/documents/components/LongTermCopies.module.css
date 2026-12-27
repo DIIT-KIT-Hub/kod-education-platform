@@ -1,0 +1,58 @@
+.copies {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-3);
+}
+
+.signer {
+    font-size: var(--ds-fs-md);
+    overflow-wrap: anywhere;
+}
+
+/* A file of the card: its text, and a button that takes a line of its own where it would squeeze the text. */
+.file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-3) var(--ds-space-4);
+    padding: var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+}
+
+.text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1 1 14rem;
+    gap: var(--ds-space-1);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.name {
+    font-weight: 700;
+}
+
+.file > a {
+    flex: none;
+    margin-inline-start: auto;
+}
+
+@media (max-width: 479.98px) {
+    .file > a {
+        flex: 1 1 100%;
+    }
+}
+
+.note {
+    max-width: 70ch;
+}

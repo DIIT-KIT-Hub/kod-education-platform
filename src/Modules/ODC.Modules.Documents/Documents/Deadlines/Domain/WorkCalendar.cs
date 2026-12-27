@@ -41,6 +41,21 @@ public sealed class WorkCalendar(IEnumerable<DateOnly> nonWorkingDays)
     }
 
     /// <summary>
+    /// The last working day not later than a day: when a deadline ends on a day nobody works, what is due is done by it.
+    /// </summary>
+    /// <param name="day">The day.</param>
+    /// <returns>The day itself when people work on it, else the last working day before it.</returns>
+    public DateOnly OnOrBefore(DateOnly day)
+    {
+        while (!IsWorking(day))
+        {
+            day = day.AddDays(-1);
+        }
+
+        return day;
+    }
+
+    /// <summary>
     /// How many working days there are after a day up to another one; the first day itself is not counted, the last one is.
     /// It is the reverse of <see cref="After"/>: so many working days after the first day the last one comes, or the working
     /// day before it.

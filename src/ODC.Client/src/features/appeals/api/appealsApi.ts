@@ -9,6 +9,10 @@ import type {
     AppealListView,
     AppealRedirectionRequestDto,
     AppealRegistrationRequestDto,
+    AppealReturnPlanRequestDto,
+    AppealReturnRequestDto,
+    AppealSettingAsideRequestDto,
+    AppealShorteningRequestDto,
     AppealState,
     RegisterFormat,
 } from "@/shared/api/schema";
@@ -208,6 +212,14 @@ export const appealsApi = {
         unwrap(api.PUT("/api/v1/appeals/{id}/assignment", { params: { path: { id } }, body })),
     extend: (id: string, body: AppealExtensionRequestDto) =>
         unwrap(api.POST("/api/v1/appeals/{id}/extension", { params: { path: { id } }, body })),
+    shorten: (id: string, body: AppealShorteningRequestDto) =>
+        unwrap(api.POST("/api/v1/appeals/{id}/shortening", { params: { path: { id } }, body })),
+    planReturn: (id: string, body: AppealReturnPlanRequestDto) =>
+        unwrap(api.PUT("/api/v1/appeals/{id}/return-plan", { params: { path: { id } }, body })),
+    returnToApplicant: (id: string, body: AppealReturnRequestDto) =>
+        unwrap(api.POST("/api/v1/appeals/{id}/return", { params: { path: { id } }, body })),
+    setAside: (id: string, body: AppealSettingAsideRequestDto) =>
+        unwrap(api.POST("/api/v1/appeals/{id}/set-aside", { params: { path: { id } }, body })),
     redirect: (id: string, body: AppealRedirectionRequestDto) =>
         unwrap(api.POST("/api/v1/appeals/{id}/redirection", { params: { path: { id } }, body })),
     linkAnswer: (id: string, documentId: string, revision: number) =>

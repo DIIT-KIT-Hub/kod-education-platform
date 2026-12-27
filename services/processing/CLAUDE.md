@@ -42,7 +42,7 @@ docker build -f services/processing/Dockerfile -t odc-processing:trial .
 | --- | --- | --- |
 | `POST /v1/images`, the file as the body | `ODC-Image-Kind: avatar\|news\|chat`; optionally `ODC-Image-Area: left,top,width,height`, fractions | 200 `application/vnd.odc.renditions` (`RenditionFrame`): `ODCR`, then version (1), width, height, length of the main file and of the thumbnail (32 bits each, big-endian), then both files |
 | `POST /v1/conversions/docx-to-pdf`, the file as the body | — | 200 `application/pdf` |
-| `POST /v1/recognitions`, a PDF or an image as the body | — | 200 `application/vnd.odc.text` (`RecognitionFrame`): `ODCT`, then version, pages, whether the text was cut (32 bits each, big-endian), then the text in UTF-8, a form feed between the pages |
+| `POST /v1/recognitions`, a PDF or an image as the body | optionally `ODC-Max-Pages: 3`, never above the service's own limit; anything but a whole number from 1 is passed over | 200 `application/vnd.odc.text` (`RecognitionFrame`): `ODCT`, then version, pages, whether the text was cut (32 bits each, big-endian), then the text in UTF-8, a form feed between the pages |
 | `GET /health/live` | — | 200 |
 
 Every request may carry `ODC-Trace-Id` (32 lower-case hexadecimal digits); anything else there is ignored. An answer

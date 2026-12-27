@@ -48,6 +48,7 @@ internal static class AppealTexts
         AppealOutcome.Explained => Texts.In("appeal", "Надано роз'яснення"),
         AppealOutcome.Refused => Texts.In("appeal", "Відмовлено"),
         AppealOutcome.Redirected => Texts.In("appeal", "Переслано за належністю"),
+        AppealOutcome.Returned => Texts.In("appeal", "Повернуто для виправлення"),
         AppealOutcome.Other => Texts.In("appeal", "Інше"),
         _ => Texts.In("appeal", "Ще без підсумку"),
     };

@@ -52,6 +52,9 @@ internal static class NotificationCategories
         [NotificationKind.AppealAssigned] = NotificationCategory.DocumentsAction,
         [NotificationKind.AppealDueSoon] = NotificationCategory.DocumentsAction,
         [NotificationKind.AppealOverdue] = NotificationCategory.DocumentsAction,
+        [NotificationKind.AppealToReturn] = NotificationCategory.DocumentsAction,
+        [NotificationKind.AppealFirstReview] = NotificationCategory.DocumentsAction,
+        [NotificationKind.AppealExtensionNotice] = NotificationCategory.DocumentsAction,
     };
 
     /// <summary>

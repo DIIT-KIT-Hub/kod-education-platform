@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Persistence;
 using ODC.Modules.Documents.DocumentTypes.Services;
@@ -47,6 +48,7 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
                 t.LetterheadId,
                 t.LetterheadRequisites,
                 t.RequiresSignedResolutions,
+                t.Signs,
                 Count = documents.Count(d => d.DocumentTypeId == t.Id),
                 WasSent = sent.Any(v => v.DocumentTypeId == t.Id),
                 HasTemplates = templates.Any(x => x.DocumentTypeId == t.Id),
@@ -70,6 +72,8 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
             t.JournalId,
             t.IsContract,
             DocumentTypeLetterheadDto.Of(t.LetterheadId, t.LetterheadRequisites),
-            t.RequiresSignedResolutions));
+            t.RequiresSignedResolutions,
+            t.Signs is null ? null : TypeSignDto.Of(t.Signs),
+            TypeSignDto.Of(BuiltInTypeSigns.Of(t.Id))));
     }
 }

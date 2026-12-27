@@ -8,9 +8,13 @@ using ODC.Modules.Documents.Appeals.Commands.EraseAppealApplicant;
 using ODC.Modules.Documents.Appeals.Commands.ExtendAppeal;
 using ODC.Modules.Documents.Appeals.Commands.LinkAppealAnswer;
 using ODC.Modules.Documents.Appeals.Commands.LinkAppealFile;
+using ODC.Modules.Documents.Appeals.Commands.PlanAppealReturn;
 using ODC.Modules.Documents.Appeals.Commands.RedirectAppeal;
 using ODC.Modules.Documents.Appeals.Commands.RegisterAppeal;
 using ODC.Modules.Documents.Appeals.Commands.ReopenAppeal;
+using ODC.Modules.Documents.Appeals.Commands.ReturnAppeal;
+using ODC.Modules.Documents.Appeals.Commands.SetAsideAppeal;
+using ODC.Modules.Documents.Appeals.Commands.ShortenAppeal;
 using ODC.Modules.Documents.Appeals.Commands.UnlinkAppealAnswer;
 using ODC.Modules.Documents.Appeals.Commands.UnlinkAppealFile;
 using ODC.Modules.Documents.Appeals.Commands.UpdateAppealTopic;
@@ -48,6 +52,10 @@ internal static class AppealEndpoints
             .MapEndpoint<RegisterAppealEndpoint>()
             .MapEndpoint<AssignAppealEndpoint>()
             .MapEndpoint<ExtendAppealEndpoint>()
+            .MapEndpoint<ShortenAppealEndpoint>()
+            .MapEndpoint<PlanAppealReturnEndpoint>()
+            .MapEndpoint<ReturnAppealEndpoint>()
+            .MapEndpoint<SetAsideAppealEndpoint>()
             .MapEndpoint<RedirectAppealEndpoint>()
             .MapEndpoint<LinkAppealAnswerEndpoint>()
             .MapEndpoint<UnlinkAppealAnswerEndpoint>()

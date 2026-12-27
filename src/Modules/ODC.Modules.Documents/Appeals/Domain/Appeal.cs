@@ -68,6 +68,11 @@ public sealed class Appeal : AuditableEntity
     public const int NoteMaxLength = 1000;
 
     /// <summary>
+    /// Maximum length of who decided (<see cref="ExtensionDecidedBy"/>, <see cref="SetAsideDecidedBy"/>): a post and a name.
+    /// </summary>
+    public const int DecidedByMaxLength = 200;
+
+    /// <summary>
     /// The most received documents of one appeal.
     /// </summary>
     public const int MaxFiles = 20;
@@ -121,6 +126,7 @@ public sealed class Appeal : AuditableEntity
         Subject = Guard.Text(facts.Subject, SubjectMaxLength, "Короткий зміст звернення");
         Summary = Guard.OptionalText(facts.Summary, SummaryMaxLength, "Зміст звернення");
         TopicId = facts.TopicId;
+        PreviousAppealId = facts.PreviousAppealId;
         Identify(facts.Applicant);
 
         JournalId = stamp.JournalId;
@@ -132,12 +138,17 @@ public sealed class Appeal : AuditableEntity
         ResponsibleUnitId = registrationUnitId;
         DueOn = deadline.Day;
         DueAt = deadline.At;
+
+        // The five working days of an answer are those of the notice too. The very day is kept: a day off named later does not
+        // move the day the person was to be told by.
+        ExtensionNoticeBy = facts.Terms is { IsInformationRequest: true, IsUrgent: false } ? deadline.Day : null;
         State = AppealState.Registered;
         Revision = 1;
         Log(AppealActionKind.Registered, registrarId, moment);
         if (IsAnonymous)
         {
             State = AppealState.NotConsidered;
+            SetAsideReason = AppealSetAsideReason.Anonymous;
             ClosedAt = moment;
         }
     }
@@ -289,6 +300,11 @@ public sealed class Appeal : AuditableEntity
     public Guid? TopicId { get; private set; }
 
     /// <summary>
+    /// Gets the earlier appeal of the same person this one corrects or repeats.
+    /// </summary>
+    public Guid? PreviousAppealId { get; private set; }
+
+    /// <summary>
     /// Gets the unit that registered it.
     /// </summary>
     public Guid RegistrationUnitId { get; private set; }
@@ -329,6 +345,39 @@ public sealed class Appeal : AuditableEntity
     public DateOnly? InformedOn { get; private set; }
 
     /// <summary>
+    /// Gets the last day the person who asked for information is told that the answer takes longer, as it was counted at the
+    /// registration; nothing for an appeal, for an urgent request and for one registered before the cabinet kept it
+    /// (<see cref="LastNoticeDay"/>).
+    /// </summary>
+    public DateOnly? ExtensionNoticeBy { get; private set; }
+
+    /// <summary>
+    /// Gets the legal ground a request was extended on.
+    /// </summary>
+    public RequestExtensionGround? ExtensionGround { get; private set; }
+
+    /// <summary>
+    /// Gets who decided to extend an appeal: the head or their deputy.
+    /// </summary>
+    [AuditMask]
+    public string? ExtensionDecidedBy { get; private set; }
+
+    /// <summary>
+    /// Gets why it is to be returned to the applicant, while the letter is not sent.
+    /// </summary>
+    public AppealReturnReason? ReturnPlanned { get; private set; }
+
+    /// <summary>
+    /// Gets why it was returned to the applicant.
+    /// </summary>
+    public AppealReturnReason? ReturnReason { get; private set; }
+
+    /// <summary>
+    /// Gets the day it was returned to the applicant.
+    /// </summary>
+    public DateOnly? ReturnedOn { get; private set; }
+
+    /// <summary>
     /// Gets the body it was sent on to.
     /// </summary>
     public string? RedirectedTo { get; private set; }
@@ -337,6 +386,32 @@ public sealed class Appeal : AuditableEntity
     /// Gets the day it was sent on.
     /// </summary>
     public DateOnly? RedirectedOn { get; private set; }
+
+    /// <summary>
+    /// Gets the day the applicant was told that it was sent on.
+    /// </summary>
+    public DateOnly? RedirectInformedOn { get; private set; }
+
+    /// <summary>
+    /// Gets why it is not considered.
+    /// </summary>
+    public AppealSetAsideReason? SetAsideReason { get; private set; }
+
+    /// <summary>
+    /// Gets the head who decided not to consider it.
+    /// </summary>
+    [AuditMask]
+    public string? SetAsideDecidedBy { get; private set; }
+
+    /// <summary>
+    /// Gets the day of that decision.
+    /// </summary>
+    public DateOnly? SetAsideDecidedOn { get; private set; }
+
+    /// <summary>
+    /// Gets the day the applicant was told of that decision.
+    /// </summary>
+    public DateOnly? SetAsideInformedOn { get; private set; }
 
     /// <summary>
     /// Gets the document that answers it.
@@ -349,10 +424,15 @@ public sealed class Appeal : AuditableEntity
     public DateOnly? AnsweredOn { get; private set; }
 
     /// <summary>
-    /// Gets when the organization did what it owed: the answer was signed or given, or the appeal was sent on. Compared with
-    /// <see cref="DueAt"/> it tells whether that was in time.
+    /// Gets when the organization did what it owed: the answer was signed or given, or the appeal was sent on or returned.
     /// </summary>
     public DateTimeOffset? FulfilledAt { get; private set; }
+
+    /// <summary>
+    /// Gets the moment that was to be done by, when it is not <see cref="DueAt"/>: an appeal is sent on and returned sooner than
+    /// it is answered.
+    /// </summary>
+    public DateTimeOffset? FinishBy { get; private set; }
 
     /// <summary>
     /// Gets what came of it.
@@ -390,6 +470,28 @@ public sealed class Appeal : AuditableEntity
     public bool IsOpen => State is AppealState.Registered or AppealState.InWork or AppealState.Extended;
 
     /// <summary>
+    /// Gets a value indicating whether the organization did what it owed in time; nothing until it did.
+    /// </summary>
+    public bool? IsInTime => FulfilledAt is { } fulfilled ? fulfilled <= (FinishBy ?? DueAt) : null;
+
+    /// <summary>
+    /// Gets the last day it is returned by, while it is to be returned.
+    /// </summary>
+    public DateOnly? ReturnBy => ReturnPlanned is { } reason ? AppealDeadlines.ReturnBy(reason, ReceivedOn) : null;
+
+    /// <summary>
+    /// Gets the last day the person who asked for information is told of an extension; nothing for what is not extended so. Of a
+    /// request registered before the cabinet kept that day it is its deadline, the same fifth working day.
+    /// </summary>
+    public DateOnly? LastNoticeDay
+        => Kind == AppealKind.InformationRequest && !IsUrgent ? ExtensionNoticeBy ?? (InformedOn is null ? DueOn : null) : null;
+
+    /// <summary>
+    /// Gets a value indicating whether its deadline may be extended at all: an urgent request never is, another one once.
+    /// </summary>
+    public bool IsExtendable => IsOpen && (Kind != AppealKind.InformationRequest || (!IsUrgent && InformedOn is null));
+
+    /// <summary>
     /// Whether its deadline passed without an answer.
     /// </summary>
     /// <param name="moment">The moment.</param>
@@ -419,22 +521,19 @@ public sealed class Appeal : AuditableEntity
     }
 
     /// <summary>
-    /// Extends the deadline. The applicant is told of it, and an appeal that is late already is not extended.
+    /// Extends the deadline. The day the applicant was told decides whether that was in time, not the day it is written down: a
+    /// notice given in time may be entered later, a late one never.
     /// </summary>
-    /// <param name="day">The new last day.</param>
-    /// <param name="reason">Why.</param>
-    /// <param name="informedOn">The day the applicant was told.</param>
+    /// <param name="extension">How it is extended.</param>
     /// <param name="calendar">The working days.</param>
     /// <param name="actorId">Who extends it.</param>
     /// <param name="moment">When.</param>
-    internal void Extend(DateOnly day, string reason, DateOnly informedOn, WorkCalendar calendar, Guid actorId, DateTimeOffset moment)
+    internal void Extend(AppealExtension extension, WorkCalendar calendar, Guid actorId, DateTimeOffset moment)
     {
+        ArgumentNullException.ThrowIfNull(extension);
         EnsureOpen();
-        if (IsOverdue(moment))
-        {
-            throw new DomainException(Texts.T("Строк уже минув, тому продовжити його не можна."));
-        }
-
+        EnsureExtendable(extension);
+        var day = extension.DueOn;
         var latest = AppealDeadlines.LongestOf(Kind, ReceivedOn, calendar);
         if (day <= DueOn || day > latest)
         {
@@ -443,45 +542,176 @@ public sealed class Appeal : AuditableEntity
                 : Texts.T("Строк уже найдовший з можливих, тому продовжити його не можна."));
         }
 
-        var why = Guard.Text(reason, NoteMaxLength, "Причина продовження");
-        CheckPast(informedOn, moment, Texts.T("День, коли повідомили заявника, має бути між надходженням звернення та сьогодні."));
+        var why = Guard.Text(extension.Reason, NoteMaxLength, "Причина продовження");
+        CheckPast(extension.InformedOn, moment, Texts.T("День, коли повідомили заявника, має бути між надходженням звернення та сьогодні."));
+        if (LastNoticeDay is { } noticeBy)
+        {
+            if (extension.InformedOn > noticeBy)
+            {
+                throw new DomainException(Texts.T("Повідомити про продовження можна було до {0}. Дайте відповідь на запит якнайшвидше.", Shown(noticeBy)));
+            }
+
+            ExtensionGround = extension.Ground;
+        }
+        else
+        {
+            if (extension.InformedOn > DueOn)
+            {
+                throw new DomainException(Texts.T("Повідомити про продовження можна було до {0}. Дайте відповідь на звернення якнайшвидше.", Shown(DueOn)));
+            }
+
+            ExtensionDecidedBy = Guard.Text(extension.DecidedBy, DecidedByMaxLength, "Хто вирішив продовжити строк");
+        }
+
         var deadline = AppealDeadlines.EndOf(day);
         DueOn = deadline.Day;
         DueAt = deadline.At;
-        InformedOn = informedOn;
+        InformedOn = extension.InformedOn;
         State = AppealState.Extended;
         Touch(AppealActionKind.Extended, actorId, moment, why, day);
         Raise(new AppealProgressed(Id, actorId, AppealStep.Changed));
     }
 
     /// <summary>
-    /// Sends it on to the body it belongs to, which closes it here.
+    /// Shortens the deadline of an appeal at the applicant's reasoned request (the law on citizens' appeals, article 20, part 2;
+    /// checked 2026-12-26).
+    /// </summary>
+    /// <param name="day">The new last day.</param>
+    /// <param name="reason">Why.</param>
+    /// <param name="actorId">Who shortens it.</param>
+    /// <param name="moment">When.</param>
+    internal void Shorten(DateOnly day, string reason, Guid actorId, DateTimeOffset moment)
+    {
+        EnsureOpen();
+        if (Kind == AppealKind.InformationRequest)
+        {
+            throw new DomainException(Texts.T("Скоротити можна лише строк пропозиції, заяви або скарги."));
+        }
+
+        var today = DeadlineRules.DayOf(moment);
+        if (DueOn <= today)
+        {
+            throw new DomainException(Texts.T("Строк спливає сьогодні або вже минув, тому скоротити його не можна."));
+        }
+
+        if (day < today || day >= DueOn)
+        {
+            throw new DomainException(Texts.T("Новий строк має бути від {0} до {1}.", Shown(today), Shown(DueOn.AddDays(-1))));
+        }
+
+        var why = Guard.Text(reason, NoteMaxLength, "Причина скорочення");
+        var deadline = AppealDeadlines.EndOf(day);
+        DueOn = deadline.Day;
+        DueAt = deadline.At;
+        Touch(AppealActionKind.Shortened, actorId, moment, why, day);
+        Raise(new AppealProgressed(Id, actorId, AppealStep.Changed));
+    }
+
+    /// <summary>
+    /// Marks it to be returned to the applicant, or takes the mark off. It stays open and its deadline stays: the mark only
+    /// reminds of the shorter one.
+    /// </summary>
+    /// <param name="reason">Why it is to be returned, or <see langword="null"/> when it is not.</param>
+    /// <param name="actorId">Who marks it.</param>
+    /// <param name="moment">When.</param>
+    internal void PlanReturn(AppealReturnReason? reason, Guid actorId, DateTimeOffset moment)
+    {
+        EnsureOpen();
+        EnsureReturnable();
+        if (ReturnPlanned == reason)
+        {
+            return;
+        }
+
+        ReturnPlanned = reason;
+        Touch(reason is null ? AppealActionKind.ReturnUnplanned : AppealActionKind.ReturnPlanned, actorId, moment, day: ReturnBy);
+        Raise(new AppealProgressed(Id, actorId, AppealStep.Changed));
+    }
+
+    /// <summary>
+    /// Records that it was returned to the applicant to be corrected, which closes it here. A late return is written down as
+    /// late, never refused: the journal shows what happened (whether it may still be returned then is a lawyer's question).
+    /// </summary>
+    /// <param name="reason">Why.</param>
+    /// <param name="day">The day it was returned.</param>
+    /// <param name="explanation">What the applicant was told: what is missing and how to correct it.</param>
+    /// <param name="actorId">Who records it.</param>
+    /// <param name="moment">When.</param>
+    internal void Return(AppealReturnReason reason, DateOnly day, string explanation, Guid actorId, DateTimeOffset moment)
+    {
+        EnsureOpen();
+        EnsureReturnable();
+        EnsureNoAnswer();
+        CheckPast(day, moment, Texts.T("День повернення має бути між надходженням звернення та сьогодні."));
+        var text = Guard.Text(explanation, NoteMaxLength, "Роз'яснення заявнику");
+        ReturnReason = reason;
+        ReturnedOn = day;
+        FulfilledAt = EndOrNow(day, moment);
+        FinishBy = AppealDeadlines.EndOf(AppealDeadlines.ReturnBy(reason, ReceivedOn)).At;
+        Finish(AppealState.Returned, AppealOutcome.Returned, moment);
+        Touch(AppealActionKind.Returned, actorId, moment, text, day);
+        Raise(new AppealProgressed(Id, actorId, AppealStep.Changed));
+    }
+
+    /// <summary>
+    /// Leaves it without consideration as the head decided: a repeated appeal that was answered on its merits, or a late
+    /// complaint. An anonymous one is set aside as it is registered.
+    /// </summary>
+    /// <param name="decision">The decision.</param>
+    /// <param name="actorId">Who records it.</param>
+    /// <param name="moment">When.</param>
+    internal void SetAside(AppealSettingAside decision, Guid actorId, DateTimeOffset moment)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+        EnsureOpen();
+        EnsureNoAnswer();
+        EnsureReason(decision);
+        CheckPast(decision.DecidedOn, moment, Texts.T("День рішення має бути між надходженням звернення та сьогодні."));
+        CheckPast(decision.InformedOn, moment, Texts.T("День, коли повідомили заявника, має бути між надходженням звернення та сьогодні."));
+        if (decision.InformedOn < decision.DecidedOn)
+        {
+            throw new DomainException(Texts.T("Заявника повідомляють у день рішення або пізніше. Перевірте дати."));
+        }
+
+        var decidedBy = Guard.Text(decision.DecidedBy, DecidedByMaxLength, "Хто вирішив не розглядати");
+        var text = Guard.Text(decision.Explanation, NoteMaxLength, "Пояснення");
+        SetAsideReason = decision.Reason;
+        SetAsideDecidedBy = decidedBy;
+        SetAsideDecidedOn = decision.DecidedOn;
+        SetAsideInformedOn = decision.InformedOn;
+        PreviousAppealId = decision.PreviousAppealId ?? PreviousAppealId;
+        Finish(AppealState.NotConsidered, null, moment);
+        Touch(AppealActionKind.SetAside, actorId, moment, text, decision.DecidedOn);
+        Raise(new AppealProgressed(Id, actorId, AppealStep.Changed));
+    }
+
+    /// <summary>
+    /// Sends it on to the body it belongs to, which closes it here. One sent on late is written down as late, never refused.
     /// </summary>
     /// <param name="addressee">The body.</param>
     /// <param name="day">The day it was sent on.</param>
-    /// <param name="note">What else is worth knowing.</param>
+    /// <param name="informedOn">The day the applicant was told.</param>
+    /// <param name="note">Why the matter is not the organization's.</param>
     /// <param name="calendar">The working days.</param>
     /// <param name="actorId">Who sends it on.</param>
     /// <param name="moment">When it is recorded.</param>
-    internal void Redirect(string addressee, DateOnly day, string? note, WorkCalendar calendar, Guid actorId, DateTimeOffset moment)
+    internal void Redirect(string addressee, DateOnly day, DateOnly informedOn, string note, WorkCalendar calendar, Guid actorId, DateTimeOffset moment)
     {
         EnsureOpen();
         EnsureNoAnswer();
         CheckPast(day, moment, Texts.T("День пересилання має бути між надходженням звернення та сьогодні."));
-        var last = AppealDeadlines.RedirectBy(Kind, ReceivedOn, calendar);
-        if (day > last)
-        {
-            throw new DomainException(Texts.T("Переслати звернення можна було до {0}. Дайте заявнику відповідь і закрийте звернення з підсумком.", Shown(last)));
-        }
-
+        CheckPast(informedOn, moment, Texts.T("День, коли повідомили заявника, має бути між надходженням звернення та сьогодні."));
         var body = Guard.Text(addressee, BodyMaxLength, "Кому переслано");
-        var text = Guard.OptionalText(note, NoteMaxLength, "Примітка");
+        var text = Guard.Text(note, NoteMaxLength, "Чому це питання не ваше");
+        var last = AppealDeadlines.EndOf(AppealDeadlines.RedirectBy(Kind, ReceivedOn, calendar)).At;
         RedirectedTo = body;
         RedirectedOn = day;
+        RedirectInformedOn = informedOn;
         FulfilledAt = EndOrNow(day, moment);
-        Outcome = AppealOutcome.Redirected;
-        State = AppealState.Redirected;
-        ClosedAt = moment;
+
+        // The hours of an urgent request go on until it is sent on.
+        FinishBy = IsUrgent && DueAt < last ? DueAt : last;
+        Finish(AppealState.Redirected, AppealOutcome.Redirected, moment);
         Touch(AppealActionKind.Redirected, actorId, moment, text, day);
         Raise(new AppealProgressed(Id, actorId, AppealStep.Changed));
     }
@@ -534,6 +764,7 @@ public sealed class Appeal : AuditableEntity
             return false;
         }
 
+        ReturnPlanned = null;
         FulfilledAt = completedAt;
         AnsweredOn = DeadlineRules.DayOf(completedAt);
         State = AppealState.Answered;
@@ -553,6 +784,11 @@ public sealed class Appeal : AuditableEntity
     internal void Close(AppealOutcome outcome, DateOnly? answeredOn, string? note, Guid actorId, DateTimeOffset moment)
     {
         var text = Guard.OptionalText(note, NoteMaxLength, "Примітка");
+        if (outcome == AppealOutcome.Returned)
+        {
+            throw new DomainException(Texts.T("Щоб записати повернення, скористайтеся дією «Повернути заявнику»."));
+        }
+
         if (State != AppealState.Answered)
         {
             EnsureOpen();
@@ -567,9 +803,7 @@ public sealed class Appeal : AuditableEntity
             FulfilledAt = EndOrNow(day, moment);
         }
 
-        Outcome = outcome;
-        State = AppealState.Closed;
-        ClosedAt = moment;
+        Finish(AppealState.Closed, outcome, moment);
         Touch(AppealActionKind.Closed, actorId, moment, text, AnsweredOn);
         Raise(new AppealProgressed(Id, actorId, AppealStep.Changed));
     }
@@ -583,9 +817,9 @@ public sealed class Appeal : AuditableEntity
     /// <param name="moment">When.</param>
     internal void Reopen(string reason, Guid actorId, DateTimeOffset moment)
     {
-        if (IsOpen || State == AppealState.NotConsidered)
+        if (IsOpen || IsAnonymous)
         {
-            throw new DomainException(Texts.T("Повернути до роботи можна лише закрите, переслане звернення або звернення з відповіддю."));
+            throw new DomainException(Texts.T("Повернути до роботи можна лише завершене звернення, крім анонімного."));
         }
 
         if (ErasedAt is not null)
@@ -597,8 +831,16 @@ public sealed class Appeal : AuditableEntity
         AnswerDocumentId = null;
         AnsweredOn = null;
         FulfilledAt = null;
+        FinishBy = null;
         RedirectedTo = null;
         RedirectedOn = null;
+        RedirectInformedOn = null;
+        ReturnReason = null;
+        ReturnedOn = null;
+        SetAsideReason = null;
+        SetAsideDecidedBy = null;
+        SetAsideDecidedOn = null;
+        SetAsideInformedOn = null;
         Outcome = null;
         ClosedAt = null;
         State = WorkState();
@@ -710,6 +952,20 @@ public sealed class Appeal : AuditableEntity
     }
 
     /// <summary>
+    /// Ends the work on it: nothing is left to be returned.
+    /// </summary>
+    /// <param name="state">The last state.</param>
+    /// <param name="outcome">What came of it.</param>
+    /// <param name="moment">When.</param>
+    private void Finish(AppealState state, AppealOutcome? outcome, DateTimeOffset moment)
+    {
+        ReturnPlanned = null;
+        Outcome = outcome;
+        State = state;
+        ClosedAt = moment;
+    }
+
+    /// <summary>
     /// Writes down who turned; of an anonymous appeal nothing.
     /// </summary>
     /// <param name="applicant">The applicant.</param>
@@ -737,6 +993,71 @@ public sealed class Appeal : AuditableEntity
         if (!IsOpen)
         {
             throw new DomainException(Texts.T("Роботу над зверненням уже завершено. Щоб змінити його, поверніть звернення до роботи."));
+        }
+    }
+
+    /// <summary>
+    /// Refuses to return a request for information: it is answered or refused.
+    /// </summary>
+    private void EnsureReturnable()
+    {
+        if (Kind == AppealKind.InformationRequest)
+        {
+            throw new DomainException(Texts.T("Запит на інформацію не повертають: на нього відповідають або відмовляють у встановлений строк."));
+        }
+    }
+
+    /// <summary>
+    /// Refuses an extension of a request the law gives none: an urgent one, a second one and one without a legal ground.
+    /// </summary>
+    /// <param name="extension">The extension.</param>
+    private void EnsureExtendable(AppealExtension extension)
+    {
+        if (Kind != AppealKind.InformationRequest)
+        {
+            return;
+        }
+
+        if (IsUrgent)
+        {
+            throw new DomainException(Texts.T("Строк термінового запиту не продовжують: на нього відповідають протягом 48 годин."));
+        }
+
+        if (InformedOn is not null)
+        {
+            throw new DomainException(Texts.T("Строк цього запиту вже продовжено. Продовжити його можна лише один раз."));
+        }
+
+        if (extension.Ground is null)
+        {
+            throw new DomainException(Texts.T("Оберіть підставу продовження: великий обсяг інформації або пошук серед значної кількості даних."));
+        }
+    }
+
+    /// <summary>
+    /// Refuses to set an appeal aside for a reason that is not its own.
+    /// </summary>
+    /// <param name="decision">The decision.</param>
+    private void EnsureReason(AppealSettingAside decision)
+    {
+        if (Kind == AppealKind.InformationRequest)
+        {
+            throw new DomainException(Texts.T("Запит на інформацію не можна залишити без розгляду: на нього відповідають або відмовляють у встановлений строк."));
+        }
+
+        if (decision.Reason == AppealSetAsideReason.Anonymous)
+        {
+            throw new DomainException(Texts.T("Анонімним звернення позначають лише під час реєстрації."));
+        }
+
+        if (decision.Reason == AppealSetAsideReason.LateComplaint && Kind != AppealKind.Complaint)
+        {
+            throw new DomainException(Texts.T("Через пропущений строк подання без розгляду можна залишити лише скаргу."));
+        }
+
+        if (decision is { Reason: AppealSetAsideReason.Repeated, PreviousAppealId: null })
+        {
+            throw new DomainException(Texts.T("Оберіть попереднє звернення, на яке вже дали відповідь."));
         }
     }
 

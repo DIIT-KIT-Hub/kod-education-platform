@@ -34,12 +34,14 @@ internal sealed class DocumentTypeConfiguration : IEntityTypeConfiguration<Docum
             table.HasCheckConstraint("ck_document_types_number_template", "position('{n}' in number_template) > 0");
             table.HasCheckConstraint("ck_document_types_fields", "jsonb_typeof(fields) = 'array'");
             table.HasCheckConstraint("ck_document_types_letterhead", "(letterhead_id IS NULL) = (letterhead_requisites IS NULL)");
+            table.HasCheckConstraint("ck_document_types_signs", "jsonb_typeof(signs) = 'array'");
         });
         builder.Property(static t => t.Code).HasMaxLength(DocumentType.CodeMaxLength).HasColumnType("citext");
         builder.Property(static t => t.Name).HasMaxLength(DocumentType.NameMaxLength).HasColumnType("citext");
         builder.Property(static t => t.Description).HasMaxLength(DocumentType.DescriptionMaxLength);
         builder.Property(static t => t.NumberTemplate).HasMaxLength(NumberTemplates.MaxLength);
         builder.Property(static t => t.Fields).HasJsonList();
+        builder.Property(static t => t.Signs).HasOptionalJsonList();
         builder.Property(static t => t.LetterheadRequisites).HasJsonRecord();
         builder.Property(static t => t.NumberedAt).HasDefaultValue(DocumentNumbering.OnCreation);
         builder.Property(static t => t.RequiresSignedResolutions).HasDefaultValue(false);

@@ -1,0 +1,92 @@
+/* What the file says about one field, right under the control: a line or two that move the form as little as they can. */
+.proposal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-2);
+    min-width: 0;
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border: 1px dashed var(--ds-color-border-strong);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+    font-size: var(--ds-fs-sm);
+    animation: var(--ds-anim-fade-in);
+}
+
+/* The value with its level, and the buttons beside them while they fit. */
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-1) var(--ds-space-2);
+    min-width: 0;
+}
+
+.value {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-1);
+    margin-inline-start: auto;
+}
+
+.why {
+    margin: 0;
+    color: var(--ds-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+/* The place in the file, no more than two lines of it. */
+.snippet {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* What the file says when the field already holds something else. */
+.note {
+    margin: 0;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    overflow-wrap: anywhere;
+}
+
+/* Two equally likely types stand side by side while they fit. */
+.types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+}
+
+/* The line under the file: what became of the reading. */
+.status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2) var(--ds-space-3);
+}
+
+.line {
+    display: flex;
+    flex: 1 1 16rem;
+    align-items: baseline;
+    gap: var(--ds-space-2);
+    min-width: 0;
+    margin: 0;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    overflow-wrap: anywhere;
+}
+
+.line > svg {
+    flex: none;
+    align-self: center;
+}

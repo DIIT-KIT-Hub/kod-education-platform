@@ -1,6 +1,12 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import type { DocumentFieldDefinitionDto, DocumentFieldDefinitionInputDto, DocumentFieldKind } from "@/shared/api/schema";
+import type {
+    DocumentFieldDefinitionDto,
+    DocumentFieldDefinitionInputDto,
+    DocumentFieldKind,
+    DocumentFieldMeaning,
+} from "@/shared/api/schema";
+import { meaningsOfKind } from "./capture";
 import { longestText } from "./documentFields";
 
 /** The built-in type a new document starts with: «Службова записка» (matches BuiltInDocumentTypes.Memo). */
@@ -114,6 +120,8 @@ export interface FieldDraft {
     readonly maxLength: string;
     /** The options, one per line. */
     readonly options: string;
+    /** What the field means to the reading of a file, if anything; one the kind does not allow is not sent. */
+    readonly meaning: DocumentFieldMeaning | null;
 }
 
 /**
@@ -130,6 +138,7 @@ export function draftsOf(fields: readonly DocumentFieldDefinitionDto[]): FieldDr
         isRequired: field.isRequired,
         maxLength: field.maxLength?.toString() ?? "",
         options: field.options.join("\n"),
+        meaning: field.meaning,
     }));
 }
 
@@ -169,6 +178,16 @@ export interface FieldDraftProblems {
     readonly label?: MessageDescriptor;
     readonly maxLength?: MessageDescriptor;
     readonly options?: MessageDescriptor;
+    readonly meaning?: MessageDescriptor;
+}
+
+/**
+ * The meaning of a field its kind allows.
+ * @param field The field.
+ * @returns The meaning, or null.
+ */
+export function meaningOf({ kind, meaning }: Pick<FieldDraft, "kind" | "meaning">): DocumentFieldMeaning | null {
+    return meaning !== null && meaningsOfKind[kind]?.includes(meaning) ? meaning : null;
 }
 
 /**
@@ -181,6 +200,7 @@ export function problemsOf(field: FieldDraft, fields: readonly FieldDraft[]): Fi
     const label = comparable(field.label);
     const most = longestText[field.kind];
     const options = optionsOf(field.options);
+    const meaning = meaningOf(field);
     return {
         ...(label === "" && { label: msg`Вкажіть назву поля.` }),
         ...(label !== "" &&
@@ -189,6 +209,10 @@ export function problemsOf(field: FieldDraft, fields: readonly FieldDraft[]): Fi
             }),
         ...(most !== undefined && !fitsLength(field.maxLength, most) && { maxLength: msg`Вкажіть ціле число від 1 до ${most}.` }),
         ...(field.kind === "Choice" && optionsProblem(options)),
+        ...(meaning !== null &&
+            fields.some((other) => other.id !== field.id && meaningOf(other) === meaning) && {
+                meaning: msg`Інше поле цього виду вже має таке значення.`,
+            }),
     };
 }
 
@@ -312,6 +336,7 @@ export function definitionsOf(drafts: readonly FieldDraft[]): DocumentFieldDefin
             isRequired: draft.isRequired,
             maxLength: longestText[draft.kind] !== undefined && draft.maxLength.trim() !== "" ? Number(draft.maxLength) : null,
             options: draft.kind === "Choice" ? optionsOf(draft.options) : [],
+            meaning: meaningOf(draft),
         };
     });
 }

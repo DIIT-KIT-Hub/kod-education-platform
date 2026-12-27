@@ -210,6 +210,12 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.create"],
             },
             {
+                id: "documents-capture",
+                title: msg({ message: "Дані з файлу", context: "help" }),
+                summary: msg({ message: "Як кабінет підказує номер, дату, контрагента й суму з тексту документа.", context: "help" }),
+                permissions: ["documents.create", "documents.register"],
+            },
+            {
                 id: "documents-fields",
                 title: msg({ message: "Власні поля, теги та зв'язки", context: "help" }),
                 summary: msg({

@@ -69,11 +69,13 @@ vi.mock("@/shared/pdf/pdfDocument", async (original) => ({
 
 // The sections under the card read data of their own and have their own tests.
 vi.mock("@/features/documents/components/DocumentCase", () => ({ DocumentCase: () => null }));
+vi.mock("@/features/documents/components/DocumentChecks", () => ({ DocumentChecks: () => null }));
 vi.mock("@/features/documents/components/DocumentComments", () => ({ DocumentComments: () => null }));
 vi.mock("@/features/documents/components/DocumentHistory", () => ({ DocumentHistory: () => null }));
 vi.mock("@/features/documents/components/DocumentLinks", () => ({ DocumentLinks: () => null }));
 vi.mock("@/features/documents/components/DocumentResolutions", () => ({ DocumentResolutions: () => null }));
 vi.mock("@/features/documents/components/DocumentRegistration", () => ({ DocumentRegistration: () => null }));
+vi.mock("@/features/documents/components/LongTermCopies", () => ({ LongTermCopies: () => null }));
 vi.mock("@/features/documents/components/DocumentViews", () => ({ DocumentViews: () => null }));
 
 beforeEach(() => {
@@ -1241,22 +1243,25 @@ describe("DocumentPage", () => {
                 "Документ в архіві. Знайти й повернути його можна на вкладці «Архів».",
                 "canArchive",
             ],
-        ] as const)("«%s» sets the state at once, without a question; only a sending names what was shown", async (button, body, done, action) => {
-            const loads = mockDocument(makeDocument({ ...revisions, actions: { ...noActions, [action]: true } }));
-            const calls = mockApi("put", "/api/v1/documents/{id}/status", 204);
-            const { user } = renderDocument();
+        ] as const)(
+            "«%s» sets the state at once, without a question; only a sending names what was shown",
+            async (button, body, done, action) => {
+                const loads = mockDocument(makeDocument({ ...revisions, actions: { ...noActions, [action]: true } }));
+                const calls = mockApi("put", "/api/v1/documents/{id}/status", 204);
+                const { user } = renderDocument();
 
-            await loaded();
-            await user.click(screen.getByRole("button", { name: button }));
+                await loaded();
+                await user.click(screen.getByRole("button", { name: button }));
 
-            expect(await screen.findByText(done)).toBeInTheDocument();
-            expect(calls).toHaveLength(1);
-            expect(calls[0]?.path).toBe("/api/v1/documents/doc-1/status");
-            expect(calls[0]?.body).toEqual(body);
-            expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
-            // The card reloads after the change.
-            await waitFor(() => expect(loads).toHaveLength(2));
-        });
+                expect(await screen.findByText(done)).toBeInTheDocument();
+                expect(calls).toHaveLength(1);
+                expect(calls[0]?.path).toBe("/api/v1/documents/doc-1/status");
+                expect(calls[0]?.body).toEqual(body);
+                expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+                // The card reloads after the change.
+                await waitFor(() => expect(loads).toHaveLength(2));
+            },
+        );
 
         it("runs one change at a time: the button is busy, the others wait, a double click sends one call", async () => {
             mockDocument(makeDocument({ actions: { ...noActions, canSubmit: true, canArchive: true, canDelete: true } }));

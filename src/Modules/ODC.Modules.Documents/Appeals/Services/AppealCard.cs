@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Dtos;
+using ODC.Modules.Documents.Appeals.Persistence;
+using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -34,6 +36,9 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
         var calendar = await desk.GetCalendarAsync(cancellationToken);
         var latest = AppealDeadlines.LongestOf(appeal.Kind, appeal.ReceivedOn, calendar);
         var redirectBy = AppealDeadlines.RedirectBy(appeal.Kind, appeal.ReceivedOn, calendar);
+        var previous = appeal.PreviousAppealId is { } earlier
+            ? await reader.Visible(db.Appeals.AsNoTracking()).Where(a => a.Id == earlier).Select(static a => new AppealRefDto(a.Id, a.Index)).FirstOrDefaultAsync(cancellationToken)
+            : null;
         var isShown = reader.SeesApplicant(appeal);
         var people = await names.GetPeopleAsync(
             appeal.Actions.Select(static a => a.ActorId).Append(appeal.RegisteredById).Append(appeal.ExecutorId).OfType<Guid>(),
@@ -72,12 +77,20 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
             appeal.Outcome,
             appeal.DueOn,
             appeal.DueAt,
+            calendar.IsWorking(appeal.DueOn) ? null : calendar.OnOrBefore(appeal.DueOn),
             appeal.IsOverdue(now),
             appeal.InformedOn,
+            appeal.ExtensionGround,
+            appeal.ExtensionDecidedBy,
+            (appeal.ReturnReason ?? appeal.ReturnPlanned) is { } reason ? new AppealReturnDto(reason, AppealDeadlines.ReturnBy(reason, appeal.ReceivedOn), appeal.ReturnedOn) : null,
+            SetAsideOf(appeal),
+            previous,
             appeal.RedirectedTo,
             appeal.RedirectedOn,
+            appeal.RedirectInformedOn,
             appeal.AnsweredOn,
-            appeal.FulfilledAt is { } fulfilled ? fulfilled <= appeal.DueAt : null,
+            appeal.IsInTime,
+            appeal.FinishBy,
             appeal.ClosedAt,
             appeal.ErasedAt,
             appeal.AnswerDocumentId is { } answer ? documents.GetValueOrDefault(answer) : null,
@@ -88,12 +101,24 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
     }
 
     /// <summary>
+    /// Why an appeal is not considered.
+    /// </summary>
+    /// <param name="appeal">The appeal.</param>
+    /// <returns>The decision; nothing for one that is considered.</returns>
+    private static AppealSetAsideDto? SetAsideOf(Appeal appeal)
+    {
+        // An anonymous one registered before the cabinet kept the reason has none written down.
+        var reason = appeal.SetAsideReason ?? (appeal.IsAnonymous ? AppealSetAsideReason.Anonymous : null);
+        return reason is { } known ? new AppealSetAsideDto(known, appeal.SetAsideDecidedBy, appeal.SetAsideDecidedOn, appeal.SetAsideInformedOn) : null;
+    }
+
+    /// <summary>
     /// What the user may do with an appeal now.
     /// </summary>
     /// <param name="reader">What the user reads.</param>
     /// <param name="appeal">The appeal.</param>
     /// <param name="latest">The last day its deadline may be extended to.</param>
-    /// <param name="redirectBy">The last day it may be sent on.</param>
+    /// <param name="redirectBy">The last day it is sent on in time.</param>
     /// <param name="now">The moment.</param>
     /// <returns>The rights.</returns>
     private static AppealRightsDto RightsOf(AppealReader reader, Appeal appeal, DateOnly latest, DateOnly redirectBy, DateTimeOffset now)
@@ -101,13 +126,20 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
         var manages = reader.Manages(appeal);
         var works = manages && appeal.IsOpen;
         var isFree = appeal.AnswerDocumentId is null;
+        var isExtendable = works && appeal.IsExtendable && appeal.DueOn < latest;
+        var isPetition = works && appeal.Kind != AppealKind.InformationRequest;
         return new AppealRightsDto(
             works,
-            works && !appeal.IsOverdue(now) && appeal.DueOn < latest ? latest : null,
+            isExtendable ? latest : null,
+            isExtendable ? appeal.LastNoticeDay : null,
+            isPetition && appeal.DueOn > DeadlineRules.DayOf(now) ? appeal.DueOn.AddDays(-1) : null,
+            isPetition && isFree ? AppealDeadlines.ReturnBy(AppealReturnReason.Improper, appeal.ReceivedOn) : null,
+            isPetition && isFree ? AppealDeadlines.ReturnBy(AppealReturnReason.MissingData, appeal.ReceivedOn) : null,
+            isPetition && isFree,
             works && isFree ? redirectBy : null,
             appeal.IsOpen && (manages || reader.CarriesOut(appeal)),
             manages && (appeal.State == AppealState.Answered || (works && isFree)),
-            manages && !appeal.IsOpen && appeal.State != AppealState.NotConsidered && appeal.ErasedAt is null,
+            manages && !appeal.IsOpen && !appeal.IsAnonymous && appeal.ErasedAt is null,
             manages && appeal.ErasedAt is null,
             manages && appeal.ClosedAt is not null && appeal.ErasedAt is null && !appeal.IsAnonymous);
     }

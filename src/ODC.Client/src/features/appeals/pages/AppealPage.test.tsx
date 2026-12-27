@@ -5,7 +5,7 @@ import { makeAuthContext, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
-import { makeAppeal, makeAppealDocument, makeAppealOptions, noAppealRights } from "@/features/appeals/testing/helpers";
+import { makeAppeal, makeAppealDocument, makeAppealOptions, makeAppealRow, noAppealRights } from "@/features/appeals/testing/helpers";
 import { AppealPage } from "./AppealPage";
 
 /**
@@ -77,6 +77,76 @@ describe("AppealPage", () => {
         await user.click(dialog.getByRole("button", { name: "Закрити звернення" }));
 
         await waitFor(() => expect(closed[0]?.body).toMatchObject({ outcome: "Explained", note: "Телефоном", revision: 3 }));
+    });
+
+    it("returns an appeal to the applicant and warns about a late day", async () => {
+        const returned = mockApi("post", "/api/v1/appeals/{id}/return");
+        // The term has long passed whenever the test runs.
+        const rights = { ...makeAppeal().rights, returnImproperBy: "2020-01-11" };
+        const { user } = renderAppeal(makeAppeal({ receivedOn: "2020-01-01", rights }));
+        await user.click(await screen.findByRole("button", { name: "Повернути заявнику" }));
+        const dialog = within(await screen.findByRole("dialog"));
+        await chooseOption(user, "Чому повертаєте", "Неправильно оформлене");
+        expect(await dialog.findByText(/Строк повернення минув 11\.01\.2020/)).toBeInTheDocument();
+
+        await user.type(dialog.getByLabelText(/Роз'яснення заявнику/), "Додайте адресу");
+        await user.click(dialog.getByRole("button", { name: "Записати повернення" }));
+
+        await waitFor(() => expect(returned[0]?.body).toMatchObject({ reason: "Improper", explanation: "Додайте адресу", revision: 3 }));
+    });
+
+    it("takes the mark of a return off", async () => {
+        const planned = mockApi("put", "/api/v1/appeals/{id}/return-plan");
+        const { user } = renderAppeal(makeAppeal({ return: { reason: "Improper", returnBy: "2026-12-19", returnedOn: null } }));
+        expect(await screen.findByText("19.12.2026, Неправильно оформлене")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Зняти позначку про повернення" }));
+
+        await waitFor(() => expect(planned[0]?.body).toEqual({ reason: null, revision: 3 }));
+    });
+
+    it("offers neither a return nor a refusal to consider of a request, and explains a missed notice", async () => {
+        const rights = { ...makeAppeal().rights, extensionNoticeBy: "2020-01-08" };
+        const { user } = renderAppeal(makeAppeal({ kind: "InformationRequest", receivedOn: "2020-01-01", rights }));
+        await user.click(await screen.findByRole("button", { name: "Продовжити строк" }));
+
+        const dialog = within(await screen.findByRole("dialog"));
+        expect(dialog.getByText("Повідомити про продовження можна було до 08.01.2020")).toBeInTheDocument();
+        expect(dialog.getByLabelText(/Коли надіслали письмове повідомлення/)).toBeInTheDocument();
+        for (const name of ["Повернути заявнику", "Скоротити строк", "Не розглядати звернення"]) {
+            expect(screen.queryByRole("button", { name, hidden: true })).not.toBeInTheDocument();
+        }
+    });
+
+    it("sets a repeated appeal aside after the previous one is chosen", async () => {
+        const setAside = mockApi("post", "/api/v1/appeals/{id}/set-aside");
+        const searches = mockApi("post", "/api/v1/appeals/searches", {
+            items: [makeAppealRow(), makeAppealRow({ id: "appeal-2", index: "ЗА-2026/2", state: "Closed" })],
+            page: 1,
+            pageSize: 10,
+            totalCount: 2,
+        });
+        const { user } = renderAppeal(makeAppeal());
+        await user.click(await screen.findByRole("button", { name: "Не розглядати звернення" }));
+        const dialog = within(await screen.findByRole("dialog"));
+        await user.type(dialog.getByLabelText(/Хто вирішив/), "Директор");
+        await user.type(dialog.getByLabelText(/Пояснення/), "На це питання вже відповіли");
+        await user.click(dialog.getByRole("button", { name: "Записати рішення" }));
+        expect(await dialog.findByText("Оберіть попереднє звернення, на яке вже відповіли.")).toBeInTheDocument();
+        expect(setAside).toHaveLength(0);
+
+        await user.type(dialog.getByRole("searchbox"), "тротуар");
+        await user.click(await dialog.findByRole("button", { name: /ЗА-2026\/2/ }));
+        expect(searches.at(-1)?.body).toMatchObject({ view: "All", state: "Closed", search: "тротуар" });
+        await user.click(dialog.getByRole("button", { name: "Записати рішення" }));
+
+        await waitFor(() =>
+            expect(setAside[0]?.body).toMatchObject({
+                reason: "Repeated",
+                previousAppealId: "appeal-2",
+                decidedBy: "Директор",
+                revision: 3,
+            }),
+        );
     });
 
     it("chooses the answer among the documents", async () => {

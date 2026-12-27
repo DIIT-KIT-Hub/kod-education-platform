@@ -160,6 +160,22 @@ public sealed class TextExtractionTests
     }
 
     [Fact]
+    public async Task The_lines_are_kept_only_for_whoever_asks_for_them()
+    {
+        const string body = """<w:document xmlns:w="urn:w"><w:body><w:p><w:t>Акт</w:t></w:p><w:p><w:t>№ 5</w:t></w:p></w:body></w:document>""";
+        var docx = Zip(("word/document.xml", body));
+        var pdf = Pdf("BT /F1 12 Tf 72 700 Td (Hello) Tj 0 -14 Td (world) Tj ET", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+
+        Assert.Equal("Акт № 5", (await ReadAsync("a.docx", docx)).Text);
+        Assert.Equal("Акт\n№ 5", (await ReadAsync("a.docx", docx, keepsLines: true)).Text);
+        Assert.Equal("Hello\nworld", (await ReadAsync("a.pdf", pdf, keepsLines: true)).Text);
+        Assert.Equal("Перший\nдругий", (await ReadAsync("a.txt", Encoding.UTF8.GetBytes("Перший\r\nдругий"), keepsLines: true)).Text);
+
+        // An older encoding is guessed only where a person looks at what was read.
+        Assert.Equal("Наказ", (await ReadAsync("a.txt", [0xCD, 0xE0, 0xEA, 0xE0, 0xE7], keepsLines: true)).Text);
+    }
+
+    [Fact]
     public async Task A_long_text_is_cut_and_marked()
     {
         var text = await ReadAsync("a.txt", Encoding.UTF8.GetBytes("слово інше"), maxTextBytes: 12);
@@ -208,10 +224,11 @@ public sealed class TextExtractionTests
     /// <param name="name">Its name.</param>
     /// <param name="content">Its content.</param>
     /// <param name="maxTextBytes">The most bytes of text.</param>
+    /// <param name="keepsLines">Whether the lines are kept.</param>
     /// <returns>The answer.</returns>
-    private static async Task<ExtractedText> ReadAsync(string name, byte[] content, int maxTextBytes = 100_000)
+    private static async Task<ExtractedText> ReadAsync(string name, byte[] content, int maxTextBytes = 100_000, bool keepsLines = false)
     {
-        using var extraction = new TextExtraction(PdfLimits.Default, maxTextBytes, NullLogger<TextExtraction>.Instance);
+        using var extraction = new TextExtraction(PdfLimits.Default, maxTextBytes, NullLogger<TextExtraction>.Instance, keepsLines);
         return await extraction.ExtractAsync(name, _ => Task.FromResult<Stream>(new MemoryStream(content)), TestContext.Current.CancellationToken);
     }
 

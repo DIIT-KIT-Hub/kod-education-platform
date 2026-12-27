@@ -41,3 +41,10 @@ describe("the title of a reminder about a contract", () => {
         expect(notificationTitle(reminder("ContractExpiring", null), i18n)).toBe("Строк дії договору закінчується");
     });
 });
+
+describe("the title of a reminder about a citizen's appeal", () => {
+    it.each(["AppealToReturn", "AppealFirstReview", "AppealExtensionNotice"] as const)("names the day when it has one: %s", (kind) => {
+        expect(notificationTitle(reminder(kind, "2026-12-30"), i18n)).toContain("30.12.2026");
+        expect(notificationTitle(reminder(kind, null), i18n)).not.toMatch(/\d|null/);
+    });
+});

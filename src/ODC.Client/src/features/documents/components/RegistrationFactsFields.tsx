@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
 import type { CorrespondenceWay, DocumentFlow } from "@/shared/api/schema";
 import { correspondenceWayNames } from "@/shared/i18n/display";
 import { kyivDay } from "@/shared/i18n/format";
@@ -29,6 +30,20 @@ export interface RegistrationFactsFieldsProps {
     readonly checked: boolean;
     /** Called with the facts after a change. */
     readonly onChange: (facts: FactsDraft) => void;
+    /** What stands right under the controls (the proposals from the file). */
+    readonly below?: FactsBelow;
+}
+
+/**
+ * What stands under the controls of the facts, by the fact.
+ */
+export interface FactsBelow {
+    /** Under the correspondent. */
+    readonly correspondent?: ReactNode;
+    /** Under their number. */
+    readonly number?: ReactNode;
+    /** Under their date. */
+    readonly date?: ReactNode;
 }
 
 /**
@@ -37,7 +52,7 @@ export interface RegistrationFactsFieldsProps {
  * @param props The props.
  * @returns The fields.
  */
-export function RegistrationFactsFields({ flow, facts, checked, onChange }: RegistrationFactsFieldsProps) {
+export function RegistrationFactsFields({ flow, facts, checked, onChange, below }: RegistrationFactsFieldsProps) {
     const { t } = useLingui();
     const problems = checked ? factsProblems(facts, flow) : {};
     const incoming = flow === "Incoming";
@@ -56,26 +71,33 @@ export function RegistrationFactsFields({ flow, facts, checked, onChange }: Regi
                         value={{ id: facts.correspondentId, name: facts.correspondentName }}
                         error={problems.correspondentName && t(problems.correspondentName)}
                         onChange={({ id, name }) => onChange({ ...facts, correspondentId: id, correspondentName: name })}
+                        below={below?.correspondent}
                     />
                     <Field label={t`Номер кореспондента`} hint={incoming ? t`Вихідний номер, який стоїть на документі.` : undefined}>
                         {(ids) => (
-                            <TextInput
-                                {...ids}
-                                value={facts.correspondentNumber}
-                                maxLength={maxCorrespondentNumberLength}
-                                autoComplete="off"
-                                onChange={(event) => onChange({ ...facts, correspondentNumber: event.target.value })}
-                            />
+                            <>
+                                <TextInput
+                                    {...ids}
+                                    value={facts.correspondentNumber}
+                                    maxLength={maxCorrespondentNumberLength}
+                                    autoComplete="off"
+                                    onChange={(event) => onChange({ ...facts, correspondentNumber: event.target.value })}
+                                />
+                                {below?.number}
+                            </>
                         )}
                     </Field>
                     <Field label={t`Дата кореспондента`}>
                         {(ids) => (
-                            <DatePicker
-                                {...ids}
-                                value={facts.correspondentDate}
-                                max={kyivDay(new Date())}
-                                onChange={(correspondentDate) => onChange({ ...facts, correspondentDate })}
-                            />
+                            <>
+                                <DatePicker
+                                    {...ids}
+                                    value={facts.correspondentDate}
+                                    max={kyivDay(new Date())}
+                                    onChange={(correspondentDate) => onChange({ ...facts, correspondentDate })}
+                                />
+                                {below?.date}
+                            </>
                         )}
                     </Field>
                     <Field label={incoming ? t`Спосіб надходження` : t`Спосіб надсилання`} className={styles.full}>

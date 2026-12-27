@@ -65,6 +65,8 @@ import { SignatureSheetLink } from "@/features/documents/components/DocumentPape
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import { SigningRoute } from "@/features/documents/components/SigningRoute";
 import { DocumentCase } from "@/features/documents/components/DocumentCase";
+import { LongTermCopies } from "@/features/documents/components/LongTermCopies";
+import { DocumentChecks } from "@/features/documents/components/DocumentChecks";
 import { DocumentComments } from "@/features/documents/components/DocumentComments";
 import { DocumentCounterparties } from "@/features/documents/components/DocumentCounterparties";
 import { DocumentHistory } from "@/features/documents/components/DocumentHistory";
@@ -307,11 +309,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                 confirmText: t`Надіслати`,
             }));
         if (agreed) {
-            await change(
-                "submit",
-                submitAsShown,
-                isSigned ? t`Документ надіслано на підпис` : t`Документ надіслано за маршрутом`,
-            );
+            await change("submit", submitAsShown, isSigned ? t`Документ надіслано на підпис` : t`Документ надіслано за маршрутом`);
         }
     }
 
@@ -770,6 +768,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                     {document.isContract && !main && <ContractCard documentId={document.id} />}
                     {!main && <DocumentResolutions documentId={document.id} />}
                     <DocumentCase document={{ id: document.id, title: document.title, registrationNumber: document.registrationNumber }} />
+                    {(document.signatures.length > 0 || isImported) && <LongTermCopies document={document} />}
+                    <DocumentChecks documentId={document.id} />
                     <DocumentLinks documentId={document.id} />
                     <DocumentComments documentId={document.id} />
                     <DocumentHistory documentId={document.id} />

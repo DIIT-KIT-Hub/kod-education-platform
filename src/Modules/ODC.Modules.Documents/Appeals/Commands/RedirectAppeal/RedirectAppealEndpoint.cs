@@ -31,5 +31,5 @@ internal sealed class RedirectAppealEndpoint : IEndpoint
         AppealRedirectionRequestDto body,
         IRequestHandler<RedirectAppealCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new RedirectAppealCommand(id, body.Addressee, body.Day!.Value, body.Note, body.Revision!.Value), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new RedirectAppealCommand(id, body.Addressee, body.Day!.Value, body.InformedOn!.Value, body.Note, body.Revision!.Value), cancellationToken)).ToNoContent();
 }

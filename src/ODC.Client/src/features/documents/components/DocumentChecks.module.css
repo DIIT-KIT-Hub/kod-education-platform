@@ -1,0 +1,69 @@
+/* The requisites, in two columns when there is room. */
+.requisites {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--ds-space-2) var(--ds-space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.requisite {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+    min-width: 0;
+    font-size: var(--ds-fs-sm);
+}
+
+.requisite > svg {
+    flex: none;
+}
+
+.name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.outcome {
+    flex: none;
+    color: var(--ds-color-text-muted);
+}
+
+.section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-2);
+}
+
+.heading {
+    margin: 0;
+    font-size: var(--ds-fs-md);
+    font-weight: 700;
+}
+
+.rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: var(--ds-space-1);
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+    overflow-wrap: anywhere;
+}
+
+.text {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+}

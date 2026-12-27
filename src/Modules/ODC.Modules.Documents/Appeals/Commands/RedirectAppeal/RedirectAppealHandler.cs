@@ -22,7 +22,7 @@ internal sealed class RedirectAppealHandler(AppealDesk desk) : IRequestHandler<R
             async change =>
             {
                 var calendar = await desk.GetCalendarAsync(cancellationToken);
-                change.Appeal.Redirect(request.Addressee, request.Day, request.Note, calendar, change.UserId, change.Moment);
+                change.Appeal.Redirect(request.Addressee, request.Day, request.InformedOn, request.Note, calendar, change.UserId, change.Moment);
                 return null;
             },
             cancellationToken);

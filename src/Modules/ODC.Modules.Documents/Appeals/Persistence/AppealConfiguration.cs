@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Modules.Documents.Appeals.Domain;
+using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Platform.Shared.Domain.Organization;
@@ -40,7 +41,8 @@ internal sealed class AppealConfiguration :
     {
         builder.ToTable("appeals", static table =>
         {
-            table.HasCheckConstraint("ck_appeals_closed", "(state IN ('Redirected', 'NotConsidered', 'Closed')) = (closed_at IS NOT NULL)");
+            table.HasCheckConstraint("ck_appeals_closed", "(state IN ('Redirected', 'NotConsidered', 'Closed', 'Returned')) = (closed_at IS NOT NULL)");
+            table.HasCheckConstraint("ck_appeals_returned", "(state = 'Returned') = (returned_on IS NOT NULL AND return_reason IS NOT NULL)");
             table.HasCheckConstraint("ck_appeals_applicant", "is_anonymous OR erased_at IS NOT NULL OR applicant_name IS NOT NULL");
             table.HasCheckConstraint("ck_appeals_erased", "erased_at IS NULL OR (closed_at IS NOT NULL AND applicant_name IS NULL AND applicant_key IS NULL AND applicant_address IS NULL AND applicant_phone IS NULL AND applicant_email IS NULL AND social_category IS NULL AND summary IS NULL)");
         });
@@ -56,7 +58,13 @@ internal sealed class AppealConfiguration :
         builder.Property(static a => a.ForwardedBy).HasMaxLength(Appeal.BodyMaxLength);
         builder.Property(static a => a.ForwardedNumber).HasMaxLength(Appeal.NumberMaxLength);
         builder.Property(static a => a.RedirectedTo).HasMaxLength(Appeal.BodyMaxLength);
+        builder.Property(static a => a.ExtensionDecidedBy).HasMaxLength(Appeal.DecidedByMaxLength);
+        builder.Property(static a => a.SetAsideDecidedBy).HasMaxLength(Appeal.DecidedByMaxLength);
         builder.Ignore(static a => a.IsOpen);
+        builder.Ignore(static a => a.IsInTime);
+        builder.Ignore(static a => a.IsExtendable);
+        builder.Ignore(static a => a.ReturnBy);
+        builder.Ignore(static a => a.LastNoticeDay);
 
         // PostgreSQL "xmin" system column as the optimistic concurrency token.
         builder.Property<uint>("Version").IsRowVersion();
@@ -89,6 +97,12 @@ internal sealed class AppealConfiguration :
         builder.HasOne<AppealTopic>()
             .WithMany()
             .HasForeignKey(static a => a.TopicId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // An appeal is never deleted, only its applicant is erased.
+        builder.HasOne<Appeal>()
+            .WithMany()
+            .HasForeignKey(static a => a.PreviousAppealId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<OrganizationUnit>()
@@ -168,8 +182,11 @@ internal sealed class AppealConfiguration :
     {
         builder.ToTable("appeal_notices");
 
+        // The marks left before there were several deadlines are of the answer.
+        builder.Property(static n => n.Subject).HasDefaultValue(AppealDueSubject.Answer);
+
         // The claim of a reminder: the second server of a race is refused by it.
-        builder.HasIndex(static n => new { n.AppealId, n.DueOn, n.Day }).IsUnique();
+        builder.HasIndex(static n => new { n.AppealId, n.Subject, n.DueOn, n.Day }).IsUnique();
 
         builder.HasOne<Appeal>()
             .WithMany()

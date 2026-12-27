@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { DatePicker } from "@/shared/ui/DatePicker";
 import { Field } from "@/shared/ui/Field";
@@ -27,6 +27,8 @@ export interface ContractTermsFieldsProps {
     readonly limited?: boolean;
     /** Called with the changed terms. */
     readonly onChange: (form: ContractForm) => void;
+    /** What stands right under the controls (the proposals from the file). */
+    readonly below?: Partial<Record<"number" | "signedOn" | "amount" | "currency", ReactNode>>;
 }
 
 /**
@@ -34,12 +36,14 @@ export interface ContractTermsFieldsProps {
  * @param props The props.
  * @returns The fields.
  */
-export function ContractTermsFields({ form, checked, limited = false, onChange }: ContractTermsFieldsProps) {
+export function ContractTermsFields({ form, checked, limited = false, onChange, below }: ContractTermsFieldsProps) {
     const { t } = useLingui();
     const [term, setTerm] = useState("");
     const people = useQuery(contractPeopleQuery(term));
     const units = useQuery({ ...contractUnitsQuery, enabled: !limited });
     const [other, setOther] = useState(!contractCurrencies.some((code) => code === form.currency));
+    // A currency that came not from the list is shown as its code too.
+    const byCode = other || (form.currency !== "" && !contractCurrencies.some((code) => code === form.currency));
     const problems = checked ? contractProblems(form) : {};
     const unit = form.unit;
     const offered = units.data ?? [];
@@ -79,56 +83,74 @@ export function ContractTermsFields({ form, checked, limited = false, onChange }
             </Field>
             <Field label={t`Номер договору`} hint={t`Номер, про який домовилися сторони.`}>
                 {(ids) => (
-                    <TextInput
-                        {...ids}
-                        maxLength={contractLimits.number}
-                        value={form.number}
-                        onChange={(event) => change({ number: event.target.value })}
-                    />
+                    <>
+                        <TextInput
+                            {...ids}
+                            maxLength={contractLimits.number}
+                            value={form.number}
+                            onChange={(event) => change({ number: event.target.value })}
+                        />
+                        {below?.number}
+                    </>
                 )}
             </Field>
             <Field label={t`Дата укладення`}>
-                {(ids) => <DatePicker {...ids} value={form.signedOn} onChange={(signedOn) => change({ signedOn })} />}
+                {(ids) => (
+                    <>
+                        <DatePicker {...ids} value={form.signedOn} onChange={(signedOn) => change({ signedOn })} />
+                        {below?.signedOn}
+                    </>
+                )}
             </Field>
             <Field label={t`Сума`} error={problems.amount && t(problems.amount)} hint={t`Залиште порожнім, якщо договір не має суми.`}>
                 {(ids) => (
-                    <TextInput
-                        {...ids}
-                        inputMode="decimal"
-                        autoComplete="off"
-                        maxLength={24}
-                        value={form.amount}
-                        onChange={(event) => change({ amount: event.target.value })}
-                    />
+                    <>
+                        <TextInput
+                            {...ids}
+                            inputMode="decimal"
+                            autoComplete="off"
+                            maxLength={24}
+                            value={form.amount}
+                            onChange={(event) => change({ amount: event.target.value })}
+                        />
+                        {below?.amount}
+                    </>
                 )}
             </Field>
             <Field label={t`Валюта`} error={problems.currency && t(problems.currency)}>
                 {(ids) => (
-                    <div className={styles.currency}>
-                        <Select
-                            {...ids}
-                            value={other ? otherCurrency : form.currency}
-                            onChange={(value) => {
-                                setOther(value === otherCurrency);
-                                change({ currency: value === otherCurrency ? "" : value });
-                            }}
-                            options={[
-                                ...contractCurrencies.map((code) => ({ value: code, label: code })),
-                                { value: otherCurrency, label: t({ message: "Інша", context: "currency" }) },
-                            ]}
-                        />
-                        {other && (
-                            <TextInput
-                                aria-label={t`Код валюти`}
-                                aria-invalid={problems.currency ? true : undefined}
-                                placeholder="CHF"
-                                autoComplete="off"
-                                maxLength={3}
-                                value={form.currency}
-                                onChange={(event) => change({ currency: event.target.value.toUpperCase() })}
+                    <>
+                        <div className={styles.currency}>
+                            <Select
+                                {...ids}
+                                value={byCode ? otherCurrency : form.currency}
+                                onChange={(value) => {
+                                    setOther(value === otherCurrency);
+                                    change({ currency: value === otherCurrency ? "" : value });
+                                }}
+                                options={[
+                                    ...contractCurrencies.map((code) => ({ value: code, label: code })),
+                                    { value: otherCurrency, label: t({ message: "Інша", context: "currency" }) },
+                                ]}
                             />
-                        )}
-                    </div>
+                            {byCode && (
+                                <TextInput
+                                    aria-label={t`Код валюти`}
+                                    aria-invalid={problems.currency ? true : undefined}
+                                    placeholder="CHF"
+                                    autoComplete="off"
+                                    maxLength={3}
+                                    value={form.currency}
+                                    onChange={(event) => {
+                                        // Emptied, the field of the code stays where it is.
+                                        setOther(true);
+                                        change({ currency: event.target.value.toUpperCase() });
+                                    }}
+                                />
+                            )}
+                        </div>
+                        {below?.currency}
+                    </>
                 )}
             </Field>
             <Checkbox

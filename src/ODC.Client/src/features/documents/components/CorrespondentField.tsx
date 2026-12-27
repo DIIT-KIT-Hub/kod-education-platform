@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { counterpartyKindNames } from "@/shared/i18n/display";
 import { Field } from "@/shared/ui/Field";
 import { TextInput } from "@/shared/ui/TextInput";
@@ -36,6 +36,8 @@ export interface CorrespondentFieldProps {
     readonly error?: string | undefined;
     /** Called with the correspondent after a change. */
     readonly onChange: (value: Correspondent) => void;
+    /** What stands under the field (a proposal from the file). */
+    readonly below?: ReactNode;
 }
 
 /**
@@ -44,7 +46,7 @@ export interface CorrespondentFieldProps {
  * @param props The props.
  * @returns The field.
  */
-export function CorrespondentField({ label, value, required, error, onChange }: CorrespondentFieldProps) {
+export function CorrespondentField({ label, value, required, error, onChange, below }: CorrespondentFieldProps) {
     const { t } = useLingui();
     const [term, setTerm] = useState("");
     const typed = value.id === null ? value.name.trim() : "";
@@ -86,6 +88,7 @@ export function CorrespondentField({ label, value, required, error, onChange }: 
                     ))}
                 </ul>
             )}
+            {below}
         </div>
     );
 }

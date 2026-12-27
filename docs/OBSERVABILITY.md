@@ -149,7 +149,7 @@ AWS CloudTrail чи ledger SQL Server):
 `odc.outbox.lost` (події збереженої зміни, які не вдалося записати, за назвою події),
 `odc.email.sent`, `odc.email.dead`, `odc.webhook.deliveries` (спроби доставити вебхук за результатом: delivered, retried,
 dead), `odc.audit.entries` (за журналом: organization, platform), `odc.files.scanned` (перевірені на шкідливий код файли за
-результатом: clean, infected, unavailable), `odc.files.recognized` (скани за результатом: recognized, empty, refused, busy,
+результатом: clean, infected, unavailable), `odc.capture.readings` (файли, прочитані для картки документа, за джерелом тексту й станом читання), `odc.files.recognized` (скани за результатом: recognized, empty, refused, busy,
 unavailable), `odc.files.orphans` (прибрані файли, яких не називає жоден рядок, за `odc.file.kind`: тека сховища або `media`), `odc.log.failures`. З брокером ще `odc.broker.published` (вказівники й сигнали за
 `odc.broker.message` і результатом: published, dropped, failed), `odc.broker.consumed` (вказівники, взяті воркером: delivered,
 nothing, unavailable, put_off, failed, unreadable) і `odc.broker.signals` (отримані сигнали за назвою). Рядки логу про вебхук називають лише
@@ -173,6 +173,7 @@ nothing, unavailable, put_off, failed, unreadable) і `odc.broker.signals` (от
 | `signing`, `jwt-key` | роль із запитами | підпис і ключ токенів |
 | `documents-integrity` | роль із фоновою роботою | пошкоджені файли документів (стан береться й із бази, тож переживає перезапуск) |
 | `documents-evidence` | кожен процес | прострочене поновлення доказів: процес, який справ не позначає, раз на хвилину питає бази організацій |
+| `documents-long-term-copies` | кожен процес | пошкоджена довгострокова копія або її поновлення запізнилося більш як на `OverdueAfterDays` днів |
 
 Готовність у кожного процесу своя: опитуйте і веб, і воркера. Веб не знає, що воркер зупинився. Втрачені події
 (`odc.outbox.lost`) добу тримають Degraded лише того процесу, який їх утратив.

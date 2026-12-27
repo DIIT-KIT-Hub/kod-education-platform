@@ -109,10 +109,60 @@ describe("DocumentTypeEditorPage", () => {
             journalId: null,
             defaultRouteId: "r-1",
             fields: [
-                { key: "riznovyd", label: "Різновид", kind: "Choice", isRequired: true, maxLength: null, options: ["Разовий", "Рамковий"] },
+                {
+                    key: "riznovyd",
+                    label: "Різновид",
+                    kind: "Choice",
+                    isRequired: true,
+                    maxLength: null,
+                    options: ["Разовий", "Рамковий"],
+                    meaning: null,
+                },
             ],
             letterhead: null,
+            signs: null,
         });
+    });
+
+    it("changes the built-in signs of a type and gives a field its meaning", async () => {
+        const saved = mockApi("put", "/api/v1/document-types/{id}", 204);
+        const { user } = renderExisting(
+            makeManagedType({
+                fields: [makeField({ key: "amount", label: "Сума", kind: "Number" })],
+                defaultSigns: [{ text: "рахунок", place: "Title", weight: 3 }],
+            }),
+        );
+
+        expect(await screen.findByText("«рахунок»")).toBeInTheDocument();
+        await chooseOption(user, "Що шукати у файлі", "Сума");
+        await user.click(screen.getByRole("button", { name: "Змінити ознаки" }));
+        const words = screen.getByRole("textbox", { name: "Слова в документі" });
+        await user.clear(words);
+        await user.type(words, "рахунок на оплату");
+        await chooseOption(user, "Де шукати", "Будь-де");
+        await user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await screen.findByText("Вид документа збережено")).toBeInTheDocument();
+        const body = saved[0]?.body as Schemas["DocumentTypeRequestDto"];
+        expect(body.signs).toEqual([{ text: "рахунок на оплату", place: "Anywhere", weight: 3 }]);
+        expect(body.fields?.[0]?.meaning).toBe("Amount");
+    });
+
+    it("sends the own signs back untouched and may return to the built-in ones", async () => {
+        const saved = mockApi("put", "/api/v1/document-types/{id}", 204);
+        const { user } = renderExisting(
+            makeManagedType({
+                signs: [{ text: "акт", place: "Title", weight: 2 }],
+                defaultSigns: [{ text: "рахунок", place: "Title", weight: 3 }],
+            }),
+        );
+
+        await user.click(await screen.findByRole("button", { name: "Повернути вбудовані" }));
+        expect(screen.getByText("«рахунок»")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await screen.findByText("Вид документа збережено")).toBeInTheDocument();
+        expect((saved[0]?.body as Schemas["DocumentTypeRequestDto"]).signs).toBeNull();
     });
 
     it("numbers a type at the registration in a journal, never in one of incoming documents", async () => {

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { makeProfile, makeUserRef, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { makeTypeOption, typeIds } from "@/features/documents/testing/helpers";
+import { makeCapture, makeTypeOption, typeIds } from "@/features/documents/testing/helpers";
 import { DocumentEditorPage } from "./DocumentEditorPage";
 
 /** The unit of the author. */
@@ -63,6 +63,7 @@ async function openEditor() {
 }
 
 beforeEach(() => {
+    mockApi("post", "/api/v1/documents/readings", makeCapture());
     mockApi("get", "/api/v1/documents/{id}", contract() as Schemas["DocumentDetailsDto"]);
     mockApi("get", "/api/v1/saved-routes", []);
     mockApi("get", "/api/v1/documents/author-units", [unit]);

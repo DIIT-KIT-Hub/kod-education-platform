@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
     answerQuestion,
+    makeCapture,
     makeCondition,
     makeField,
     makeRoute,
@@ -42,6 +43,7 @@ const base = makeRoute({
 });
 
 beforeEach(() => {
+    mockApi("post", "/api/v1/documents/readings", makeCapture());
     mockApi("get", "/api/v1/saved-routes", [base]);
     mockApi("get", "/api/v1/documents/author-units", units);
     mockApi("get", "/api/v1/profile", makeProfile());

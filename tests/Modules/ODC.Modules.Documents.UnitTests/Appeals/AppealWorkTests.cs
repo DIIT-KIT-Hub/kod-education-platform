@@ -7,6 +7,7 @@ using ODC.Modules.Documents.Appeals.Commands.LinkAppealAnswer;
 using ODC.Modules.Documents.Appeals.Commands.RedirectAppeal;
 using ODC.Modules.Documents.Appeals.Commands.RegisterAppeal;
 using ODC.Modules.Documents.Appeals.Commands.ReopenAppeal;
+using ODC.Modules.Documents.Appeals.Commands.ShortenAppeal;
 using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Dtos;
 using ODC.Modules.Documents.Appeals.Queries.FindAppealDuplicates;
@@ -24,6 +25,11 @@ namespace ODC.Modules.Documents.UnitTests.Appeals;
 /// <param name="database">The test databases of the class.</param>
 public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(database), IClassFixture<PostgresDatabase>
 {
+    /// <summary>
+    /// Who decides to extend an appeal.
+    /// </summary>
+    private const string Head = "Директор Мороз М. М.";
+
     [Fact]
     public async Task Every_kind_is_numbered_in_a_journal_of_its_own()
     {
@@ -103,7 +109,7 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
     }
 
     [Fact]
-    public async Task A_deadline_is_extended_to_the_longest_one_and_never_once_it_passed()
+    public async Task A_deadline_is_extended_to_the_longest_one_by_whoever_decides_it()
     {
         var id = await TakeAsync(Manager, Received(World.World.A, World.ReaderA));
         Assert.Equal(new DateOnly(2026, 12, 5), (await CardAsync(Manager, id)).Rights.ExtendUntil);
@@ -111,19 +117,80 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
         Assert.Equal(ErrorType.Validation, (await ExtendAsync(id, new DateOnly(2026, 12, 6), Today)).Failure());
         Assert.Equal(ErrorType.Validation, (await ExtendAsync(id, new DateOnly(2026, 11, 21), Today)).Failure());
         Assert.Equal(ErrorType.Validation, (await ExtendAsync(id, new DateOnly(2026, 12, 1), Today.AddDays(1))).Failure());
+        Assert.Equal(ErrorType.Validation, (await ExtendAsync(id, new DateOnly(2026, 12, 5), Today, decidedBy: null)).Failure());
         Assert.True((await ExtendAsync(id, new DateOnly(2026, 12, 5), Today)).IsSuccess);
 
         var card = await CardAsync(Manager, id);
         Assert.Equal((AppealState.Extended, new DateOnly(2026, 12, 5), Today), (card.State, card.DueOn, card.InformedOn!.Value));
-        Assert.Null(card.Rights.ExtendUntil);
+        Assert.Equal(Head, card.ExtensionDecidedBy);
+        Assert.Null(card.ExtensionGround);
 
-        var late = await TakeAsync(Manager, Received(World.World.A, kind: AppealKind.InformationRequest));
-        Pass(TimeSpan.FromDays(8));
-        Assert.Equal(ErrorType.Validation, (await ExtendAsync(late, new DateOnly(2026, 11, 18), Today)).Failure());
+        // The fifth of December is a Saturday.
+        Assert.Equal(new DateOnly(2026, 12, 4), card.LastWorkingDay);
+        Assert.Null(card.Rights.ExtendUntil);
     }
 
     [Fact]
-    public async Task An_appeal_is_sent_on_within_five_days_and_closed()
+    public async Task An_appeal_is_extended_after_its_deadline_only_when_the_applicant_was_told_before()
+    {
+        var id = await TakeAsync(Manager, Received(World.World.A));
+        Pass(TimeSpan.FromDays(33));
+
+        Assert.Equal(ErrorType.Validation, (await ExtendAsync(id, new DateOnly(2026, 12, 5), new DateOnly(2026, 11, 22))).Failure());
+        Assert.True((await ExtendAsync(id, new DateOnly(2026, 12, 5), new DateOnly(2026, 11, 21))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_request_is_extended_once_when_the_person_was_told_within_five_working_days()
+    {
+        var id = await TakeAsync(Manager, Received(World.World.A, kind: AppealKind.InformationRequest));
+        var rights = (await CardAsync(Manager, id)).Rights;
+        Assert.Equal((new DateOnly(2026, 11, 18), new DateOnly(2026, 10, 28)), (rights.ExtendUntil!.Value, rights.ExtensionNoticeBy!.Value));
+        Assert.Null(rights.ShortenUntil);
+
+        // The seventh working day: a notice of the fifth is written down late, one of the sixth never.
+        Pass(TimeSpan.FromDays(9));
+        Assert.Equal(ErrorType.Validation, (await ExtendAsync(id, new DateOnly(2026, 11, 10), Today.AddDays(7))).Failure());
+        Assert.Equal(ErrorType.Validation, (await ExtendAsync(id, new DateOnly(2026, 11, 10), Today.AddDays(8), RequestExtensionGround.LargeVolume)).Failure());
+        Assert.True((await ExtendAsync(id, new DateOnly(2026, 11, 10), Today.AddDays(7), RequestExtensionGround.LargeVolume)).IsSuccess);
+
+        var card = await CardAsync(Manager, id);
+        Assert.Equal((RequestExtensionGround.LargeVolume, new DateOnly(2026, 11, 10)), (card.ExtensionGround!.Value, card.DueOn));
+        Assert.Null(card.ExtensionDecidedBy);
+        Assert.Null(card.Rights.ExtendUntil);
+        Assert.Equal(ErrorType.Validation, (await ExtendAsync(id, new DateOnly(2026, 11, 18), Today.AddDays(7), RequestExtensionGround.LargeVolume)).Failure());
+    }
+
+    [Fact]
+    public async Task An_urgent_request_is_never_extended()
+    {
+        var urgent = Received(World.World.A, kind: AppealKind.InformationRequest) with { IsUrgent = true, ReceivedOn = Today.AddDays(-1), ReceivedTime = new TimeOnly(10, 0) };
+        var id = await TakeAsync(Manager, urgent);
+
+        Assert.Null((await CardAsync(Manager, id)).Rights.ExtendUntil);
+        Assert.Equal(ErrorType.Validation, (await ExtendAsync(id, new DateOnly(2026, 11, 10), Today, RequestExtensionGround.SearchInManyData)).Failure());
+    }
+
+    [Fact]
+    public async Task The_deadline_of_an_appeal_is_shortened_and_that_of_a_request_never()
+    {
+        var id = await TakeAsync(Manager, Received(World.World.A));
+        var request = await TakeAsync(Manager, Received(World.World.A, kind: AppealKind.InformationRequest));
+        Assert.Equal(new DateOnly(2026, 11, 20), (await CardAsync(Manager, id)).Rights.ShortenUntil);
+
+        Assert.Equal(ErrorType.Validation, (await ShortenAsync(id, Today.AddDays(-1))).Failure());
+        Assert.Equal(ErrorType.Validation, (await ShortenAsync(id, new DateOnly(2026, 11, 21))).Failure());
+        Assert.Equal(ErrorType.Validation, (await ShortenAsync(request, Today.AddDays(1))).Failure());
+        Assert.True((await ShortenAsync(id, Today.AddDays(9))).IsSuccess);
+
+        var card = await CardAsync(Manager, id);
+        Assert.Equal((AppealState.Registered, Today.AddDays(9)), (card.State, card.DueOn));
+        Assert.Equal((AppealActionKind.Shortened, Today.AddDays(9)), (card.Timeline[^1].Kind, card.Timeline[^1].Day!.Value));
+        Assert.Contains(AuditActions.AppealShortened, World.Audit.Actions());
+    }
+
+    [Fact]
+    public async Task An_appeal_is_sent_on_and_a_late_one_is_marked_late()
     {
         var id = await TakeAsync(Manager, Received(World.World.A));
         var other = await TakeAsync(Manager, Received(World.World.A));
@@ -131,12 +198,15 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
         var card = await CardAsync(Manager, id);
         Assert.Equal((AppealState.Redirected, AppealOutcome.Redirected, "Міська рада"), (card.State, card.Outcome!.Value, card.RedirectedTo));
         Assert.True(card.IsInTime);
+        Assert.Equal(Today, card.RedirectInformedOn);
 
+        // Sent on in time and written down later, and sent on after the five days.
+        var late = await TakeAsync(Manager, Received(World.World.A));
         Pass(TimeSpan.FromDays(6));
-        Assert.Equal(ErrorType.Validation, (await RedirectAsync(other, Today.AddDays(6))).Failure());
-
-        // Sent on in time and written down later.
         Assert.True((await RedirectAsync(other, Today.AddDays(5))).IsSuccess);
+        Assert.True((await CardAsync(Manager, other)).IsInTime);
+        Assert.True((await RedirectAsync(late, Today.AddDays(6))).IsSuccess);
+        Assert.False((await CardAsync(Manager, late)).IsInTime);
     }
 
     [Fact]
@@ -212,9 +282,12 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
         Assert.Equal(new DateOnly(2026, 10, 29), (await CardAsync(Manager, request)).DueOn);
     }
 
-    private async Task<Result> ExtendAsync(Guid id, DateOnly dueOn, DateOnly informedOn)
-        => await Member(Manager).SendAsync(new ExtendAppealCommand(id, dueOn, "Потрібне обстеження", informedOn, await AppealRevisionAsync(id)));
+    private async Task<Result> ExtendAsync(Guid id, DateOnly dueOn, DateOnly informedOn, RequestExtensionGround? ground = null, string? decidedBy = Head)
+        => await Member(Manager).SendAsync(new ExtendAppealCommand(id, new AppealExtension(dueOn, "Потрібне обстеження", informedOn, ground, decidedBy), await AppealRevisionAsync(id)));
+
+    private async Task<Result> ShortenAsync(Guid id, DateOnly dueOn)
+        => await Member(Manager).SendAsync(new ShortenAppealCommand(id, dueOn, "Прохання заявника", await AppealRevisionAsync(id)));
 
     private async Task<Result> RedirectAsync(Guid id, DateOnly day)
-        => await Member(Manager).SendAsync(new RedirectAppealCommand(id, "Міська рада", day, null, await AppealRevisionAsync(id)));
+        => await Member(Manager).SendAsync(new RedirectAppealCommand(id, "Міська рада", day, day, "Дорога належить місту", await AppealRevisionAsync(id)));
 }

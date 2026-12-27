@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
     answerQuestion,
     inTurn,
+    makeCapture,
     makeAnnex,
     makeField,
     makeRoute,
@@ -144,6 +145,7 @@ async function openSignature(page: ReturnType<typeof renderPage>): Promise<void>
 }
 
 beforeEach(() => {
+    mockApi("post", "/api/v1/documents/readings", makeCapture());
     mockApi("get", "/api/v1/document-types", makeTypeOptions());
     mockApi("get", "/api/v1/documents/{id}/annexes", []);
     mockApi("get", "/api/v1/document-templates", []);

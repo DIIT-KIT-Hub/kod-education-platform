@@ -24,11 +24,17 @@ export function Content() {
                 <li>Choose the kind and the way of receipt. The form shows only the fields you need.</li>
                 <li>Enter the day of receipt. The cabinet tells you at once when the answer is due.</li>
                 <li>Write a subject without personal data. Names and details go into the content and the applicant's data.</li>
+                <li>
+                    Under <Ui>Check how it is drawn up</Ui> tick what is missing. You can also plan the return to the applicant there.
+                </li>
                 <li>Choose the responsible unit and, if you already know, the assignee.</li>
                 <li>
                     Press <Ui>Register an appeal</Ui>. It gets an index in the journal of its kind.
                 </li>
             </Steps>
+            <p>
+                Register a corrected appeal as a new one. In <Ui>Previous appeal</Ui> find the one you returned.
+            </p>
             <p>
                 If the applicant didn't sign it, tick <Ui>Unsigned appeal</Ui>. The cabinet records it but doesn't start the work on it.
             </p>
@@ -53,14 +59,25 @@ export function Content() {
                 <tr>
                     <th scope="row">An urgent request</th>
                     <td>48 hours from the receipt</td>
-                    <td>20 working days</td>
+                    <td>Can't be extended</td>
                 </tr>
             </Table>
             <p>
-                The assignee is reminded before the deadline and after it. To extend it, tell the applicant first, then press{" "}
-                <Ui>Extend the deadline</Ui>. An overdue appeal can't be extended.
+                A deadline that falls on a day off doesn't move. The card shows the last working day before it. The assignee is reminded
+                before the deadline and after it.
             </p>
-            <Note>The cabinet only counts the days. Check the deadlines against the law in force before you start.</Note>
+            <p>
+                To extend the deadline, tell the applicant first, then press <Ui>Extend the deadline</Ui>. The cabinet sends nothing to the
+                applicant.
+            </p>
+            <ul>
+                <li>Tell of the extension of a request in writing, within five working days of the receipt. It can be extended once.</li>
+                <li>Tell of the extension of an appeal before its deadline ends. Enter the head or the deputy who decided it.</li>
+                <li>If you told the applicant in time but didn't record it, you can do so later. The cabinet refuses a late notice.</li>
+            </ul>
+            <Note>
+                The cabinet only counts the days, reminds and records. Check the deadlines against the law in force before you start.
+            </Note>
 
             <h2>Give the answer</h2>
             <Steps>
@@ -76,9 +93,67 @@ export function Content() {
                 </li>
             </Steps>
             <p>If you answered in person, close the appeal without a document. Enter the day and how you answered.</p>
+
+            <h2>Return or forward it</h2>
+            <p>The cabinet only records these steps. Send the letter to the applicant or the other body separately.</p>
+            <Table caption="Terms of a return and of forwarding" columns={["What happened", "What to press", "Term from the receipt"]}>
+                <tr>
+                    <th scope="row">The appeal is drawn up wrongly</th>
+                    <td>
+                        <Ui>Return to the applicant</Ui>
+                    </td>
+                    <td>10 days</td>
+                </tr>
+                <tr>
+                    <th scope="row">Data for a decision are missing</th>
+                    <td>
+                        <Ui>Return to the applicant</Ui>
+                    </td>
+                    <td>5 days</td>
+                </tr>
+                <tr>
+                    <th scope="row">The matter of the appeal belongs to another body</th>
+                    <td>
+                        <Ui>Forward to the proper body</Ui>
+                    </td>
+                    <td>5 days</td>
+                </tr>
+                <tr>
+                    <th scope="row">Another body holds the requested information</th>
+                    <td>
+                        <Ui>Forward to the proper body</Ui>
+                    </td>
+                    <td>The cabinet reminds you of 5 working days. Tell the applicant the same day.</td>
+                </tr>
+            </Table>
             <p>
-                If the matter belongs to another body, send it a letter and press <Ui>Forward to the proper body</Ui>. You have five days
-                from the receipt.
+                If the letter isn't ready yet, press <Ui>Mark for return</Ui>. The cabinet reminds you of the term. You can record a step
+                after its term too, but the card shows that it was late. Information requests are never returned.
+            </p>
+
+            <h2>Leave it without consideration</h2>
+            <p>
+                Press <Ui>Don't consider the appeal</Ui>, enter who decided it and when the applicant was told. This doesn't apply to
+                information requests. There are two reasons:
+            </p>
+            <ul>
+                <li>The appeal is a repeat one, and the previous one from the same applicant was closed with an answer.</li>
+                <li>The complaint came too late. If there was a good reason, the law allows the term to be renewed.</li>
+            </ul>
+
+            <h2>Avoid the typical mistakes</h2>
+            <ul>
+                <li>Don't forget to tell the applicant of an extension. It isn't automatic.</li>
+                <li>Answer the question itself. Don't just point the applicant to a website.</li>
+                <li>
+                    Choose the kind by what the letter says, not by its title. A request may be called an appeal and the other way round.
+                </li>
+                <li>Count the deadline from the day of receipt, not from the day of sending or registration.</li>
+                <li>Comply with the demands of the Parliament Commissioner for Human Rights.</li>
+            </ul>
+            <p>
+                The cabinet doesn't handle requests of deputies and advocates in this section. They have deadlines of their own, so keep
+                track of them separately.
             </p>
 
             <h2>Who sees the applicant</h2>

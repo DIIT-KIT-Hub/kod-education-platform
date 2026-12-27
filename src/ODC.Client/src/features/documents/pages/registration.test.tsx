@@ -6,7 +6,7 @@ import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
 import { Permissions } from "@/shared/session/session";
-import { makeJournal, makeTypeOption } from "@/features/documents/testing/helpers";
+import { makeCapture, makeCapturedValue, makeJournal, makeTypeOption } from "@/features/documents/testing/helpers";
 import { IncomingDocumentPage } from "./IncomingDocumentPage";
 import { JournalBookPage } from "./JournalBookPage";
 import { JournalEditorPage } from "./JournalEditorPage";
@@ -120,6 +120,7 @@ describe("JournalBookPage", () => {
 
 describe("IncomingDocumentPage", () => {
     beforeEach(() => {
+        mockApi("post", "/api/v1/incoming-documents/readings", makeCapture());
         mockApi("get", "/api/v1/document-types", [makeTypeOption("type-1", "Лист")]);
         mockApi("get", "/api/v1/counterparties/options", []);
         mockApi("get", "/api/v1/incoming-documents/options", {
@@ -175,6 +176,45 @@ describe("IncomingDocumentPage", () => {
         expect(form.get("typeId")).toBe("type-1");
         expect(form.get("correspondentName")).toBe("ТОВ «Промінь»");
         expect(form.has("correspondentNumber")).toBe(false);
+    });
+
+    it("sends of what the file says only what the person took", async () => {
+        mockApi(
+            "post",
+            "/api/v1/incoming-documents/readings",
+            makeCapture({
+                values: [
+                    makeCapturedValue(),
+                    makeCapturedValue({ field: "Date", value: "2025-12-03", display: "03.12.2025", snippet: "" }),
+                ],
+            }),
+        );
+        mockApi("post", "/api/v1/incoming-documents/duplicate-checks", { duplicate: null });
+        const sent = mockApi("post", "/api/v1/incoming-documents", { id: "doc-9" });
+        const { user } = await fillIn();
+
+        await user.click(await screen.findByRole("button", { name: "Взяти: Номер кореспондента, 158/01-12" }));
+        expect(screen.getByRole("textbox", { name: "Номер кореспондента" })).toHaveValue("158/01-12");
+        expect(screen.getByRole("button", { name: "Взяти: Дата кореспондента, 03.12.2025" })).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Зареєструвати" }));
+
+        expect(await screen.findByText("Документ зареєстровано")).toBeInTheDocument();
+        const form = sent[0]?.body as FormData;
+        expect(form.get("correspondentNumber")).toBe("158/01-12");
+        expect(form.has("correspondentDate")).toBe(false);
+    });
+
+    it("recognizes a scan only when asked and lets the form be filled by hand when the reading fails", async () => {
+        const asked = mockApi("post", "/api/v1/incoming-documents/readings", makeCapture({ state: "NeedsRecognition" }));
+        const { user } = await fillIn();
+
+        const recognize = await screen.findByRole("button", { name: "Розпізнати скан" });
+        expect(asked).toHaveLength(1);
+        mockApi("post", "/api/v1/incoming-documents/readings", () => problem(503, "capture_busy", "Зайнято."));
+        await user.click(recognize);
+
+        expect(await screen.findByText(/Зараз не вдалося прочитати дані з файлу/)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Зареєструвати" })).toBeEnabled();
     });
 
     it("warns of the earlier registration of the same document and stays when it is refused", async () => {

@@ -58,6 +58,9 @@ internal static class NotificationTitles
         NotificationKind.AppealAssigned => Texts.T("Вам передали звернення громадянина"),
         NotificationKind.AppealDueSoon => Texts.T("Наближається строк відповіді на звернення громадянина"),
         NotificationKind.AppealOverdue => Texts.T("Строк відповіді на звернення громадянина минув"),
+        NotificationKind.AppealToReturn => Texts.T("Поверніть звернення заявнику"),
+        NotificationKind.AppealFirstReview => Texts.T("Перевірте, чи не треба переслати звернення"),
+        NotificationKind.AppealExtensionNotice => Texts.T("Дайте відповідь або письмово повідомте про продовження"),
         _ when NotificationCategories.Of(kind) == NotificationCategory.DocumentsAction => Texts.T("Документ чекає на Вас"),
         _ => Texts.T("Нове в документі"),
     };

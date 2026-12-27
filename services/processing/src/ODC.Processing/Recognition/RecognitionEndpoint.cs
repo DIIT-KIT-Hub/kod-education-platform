@@ -1,3 +1,4 @@
+using System.Globalization;
 using ODC.Processing.Core.Protocol;
 using ODC.Processing.Hosting;
 
@@ -5,7 +6,7 @@ namespace ODC.Processing.Recognition;
 
 /// <summary>
 /// <c>POST /v1/recognitions</c>: reads the words of a scan. What kind of a file it is the service sees from its content; the
-/// request says nothing of it, not even a name.
+/// request says nothing of it, not even a name, only how many pages are enough (<see cref="ProcessingHeaders.MaxPages"/>).
 /// </summary>
 internal static class RecognitionEndpoint
 {
@@ -22,7 +23,7 @@ internal static class RecognitionEndpoint
             return;
         }
 
-        var outcome = await recognizer.ReadAsync(context.Request.Body, context.RequestAborted);
+        var outcome = await recognizer.ReadAsync(context.Request.Body, MaxPagesOf(context.Request.Headers), context.RequestAborted);
         context.RequestAborted.ThrowIfCancellationRequested();
         switch (outcome.Verdict)
         {
@@ -46,4 +47,14 @@ internal static class RecognitionEndpoint
                 break;
         }
     }
+
+    /// <summary>
+    /// How many pages the request asks for.
+    /// </summary>
+    /// <param name="headers">The headers of the request.</param>
+    /// <returns>The number; the service's own limit stands when it is left out or no such number.</returns>
+    private static int MaxPagesOf(IHeaderDictionary headers)
+        => headers[ProcessingHeaders.MaxPages] is [{ } text] && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var pages) && pages > 0
+            ? pages
+            : int.MaxValue;
 }

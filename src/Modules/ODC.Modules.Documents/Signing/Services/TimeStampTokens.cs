@@ -147,6 +147,32 @@ internal static class TimeStampTokens
     }
 
     /// <summary>
+    /// The imprint a token states, read without verifying anything.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <returns>The identifier of the digest's algorithm and the digest, or <see langword="null"/> when it is no token.</returns>
+    public static (string Algorithm, byte[] Digest)? StatedImprintOf(byte[] token)
+    {
+        try
+        {
+            var cms = new SignedCms();
+            cms.Decode(token);
+            if (cms.ContentInfo.ContentType.Value != TstInfoOid
+                || !Rfc3161TimestampTokenInfo.TryDecode(cms.ContentInfo.Content, out var info, out _)
+                || info.HashAlgorithmId.Value is not { } algorithm)
+            {
+                return null;
+            }
+
+            return (algorithm, info.GetMessageHash().ToArray());
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// The nonce a token repeats from its request, read without verifying anything.
     /// </summary>
     /// <param name="token">The token.</param>

@@ -6,6 +6,7 @@ import {
     BadgeCheck,
     BookmarkPlus,
     FileCog,
+    FileSearch,
     FileText,
     FileUp,
     FileX,
@@ -33,7 +34,14 @@ import type {
 } from "@/shared/api/schema";
 import { contractQuery, contractsApi } from "@/shared/contracts/contractsApi";
 import { ContractTermsFields } from "@/shared/contracts/ContractTermsFields";
-import { contractFormOf, contractProblems, contractRequest, parseAmount, type ContractForm } from "@/shared/contracts/contractTerms";
+import {
+    contractFormOf,
+    contractLimits,
+    contractProblems,
+    contractRequest,
+    parseAmount,
+    type ContractForm,
+} from "@/shared/contracts/contractTerms";
 import { numberLabel } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
 import { finallyDo } from "@/shared/lib/finallyDo";
@@ -87,6 +95,8 @@ import { annexesApi, annexesQuery } from "@/features/documents/api/annexesApi";
 import { documentTemplatesQuery } from "@/features/documents/api/documentTemplatesApi";
 import { documentLinksApi, documentTypesQuery } from "@/features/documents/api/documentTypesApi";
 import { AnnexesEditor } from "@/features/documents/components/AnnexesEditor";
+import { CaptureProposal } from "@/features/documents/components/CaptureProposal";
+import { CaptureStatus } from "@/features/documents/components/CaptureStatus";
 import { ComposedFile } from "@/features/documents/components/ComposedFile";
 import { DocumentSourceField } from "@/features/documents/components/DocumentSourceField";
 import { DocumentTypeFields } from "@/features/documents/components/DocumentTypeFields";
@@ -95,13 +105,18 @@ import { ProtocolNotice } from "@/features/documents/components/ProtocolNotice";
 import { RouteField } from "@/features/documents/components/RouteField";
 import { AppliedRoute, SavedRouteChoice, SaveRouteDialog } from "@/features/documents/components/SavedRoutes";
 import { CounterpartiesField } from "@/features/documents/components/CounterpartiesField";
+import { CounterpartyProposal } from "@/features/documents/components/CounterpartyProposal";
 import { StageConditionState } from "@/features/documents/components/StageConditionState";
 import { StagedAnnexes } from "@/features/documents/components/StagedAnnexes";
 import { StaleChange } from "@/features/documents/components/StaleChange";
 import { TagsField } from "@/features/documents/components/TagsField";
+import { TypeFieldProposal } from "@/features/documents/components/TypeFieldProposal";
+import { TypeProposal } from "@/features/documents/components/TypeProposal";
+import { useCapture } from "@/features/documents/hooks/useCapture";
 import type { DeferredTextHandle } from "@/features/documents/hooks/useDeferredText";
 import { useProtocolStart, type ProtocolStart } from "@/features/documents/hooks/useProtocolStart";
 import type { StagedAnnex } from "@/features/documents/lib/annexes";
+import { amountText, valuesOf, within } from "@/features/documents/lib/capture";
 import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
 import { accept, fileProblem } from "@/features/documents/lib/documentFiles";
 import {
@@ -320,6 +335,8 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     // The cabinet makes the file from a template or a text; one chosen before that counts no more.
     const composing = source.kind !== "file";
     const file = composing ? null : chosenFile;
+    // What the file says. It reaches the form only by the buttons under the fields, never by itself.
+    const reading = useCapture();
     // The annexes of a new document wait in the form; those of a saved one are changed on the server at once.
     const [staged, setStaged] = useState<readonly StagedAnnex[]>([]);
     const [annexesBusy, setAnnexesBusy] = useState(false);
@@ -405,6 +422,9 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     const offersContract = type?.isContract === true && (!hasContract || contract.isPending || contract.data?.canEdit === true);
     const typedTerms = offersContract ? contractForm : null;
     const shownTerms = typedTerms ?? savedTerms;
+    // A contract without an amount has the hryvnia only because the list begins with it: nobody chose it.
+    const foundCurrency = valuesOf(reading.capture, "Currency")[0]?.value;
+    const currencyIsOpen = savedTerms.amount === "" && shownTerms.currency === savedTerms.currency && foundCurrency !== shownTerms.currency;
     // What the conditions of the stages ask of; the server asks the same when the document is sent.
     const facts: DocumentFacts = {
         typeId,
@@ -500,10 +520,12 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         if (problem) {
             toast(t(problem), { tone: "warning" });
             setFile(null);
+            reading.forget();
             return;
         }
 
         setFile(chosen);
+        reading.read({ kind: "new", file: chosen });
         if (!getValues("title").trim()) {
             setValue("title", chosen.name.replace(/\.[^.]+$/, ""), { shouldValidate: true });
         }
@@ -1131,6 +1153,19 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                                 }
                                 onFiles={choose}
                             />
+                            {existing && startSource.kind === "file" && !file && !reading.capture && !reading.busy && !reading.error && (
+                                <div>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon={FileSearch}
+                                        onClick={() => reading.read({ kind: "saved", documentId: existing.id })}
+                                    >
+                                        {t`Знайти дані у файлі`}
+                                    </Button>
+                                </div>
+                            )}
+                            <CaptureStatus reading={reading} />
                         </DocumentSourceField>
                         {existing && existing.signedBy.length > 0 && mayRemake && (
                             <Alert tone="danger" icon={TriangleAlert} title={t`Підписи може бути анульовано`}>
@@ -1162,24 +1197,38 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                             </Field>
                             <Field label={t`Вид документа`} required hint={type?.description} error={formState.errors.typeId?.message}>
                                 {(ids) => (
-                                    <Controller
-                                        control={control}
-                                        name="typeId"
-                                        render={({ field }) => (
-                                            <Select
-                                                {...ids}
-                                                ref={field.ref}
-                                                value={field.value}
-                                                onChange={(value) => {
-                                                    field.onChange(value);
+                                    <>
+                                        <Controller
+                                            control={control}
+                                            name="typeId"
+                                            render={({ field }) => (
+                                                <Select
+                                                    {...ids}
+                                                    ref={field.ref}
+                                                    value={field.value}
+                                                    onChange={(value) => {
+                                                        field.onChange(value);
+                                                        followType(value);
+                                                    }}
+                                                    onBlur={field.onBlur}
+                                                    placeholder={t`Оберіть вид документа`}
+                                                    options={typeOptions}
+                                                />
+                                            )}
+                                        />
+                                        {!composing && (
+                                            <TypeProposal
+                                                reading={reading}
+                                                offered={typeOptions.map((option) => option.value)}
+                                                current={typeId}
+                                                isChosen={existing !== null || typeId !== start.typeId}
+                                                onTake={(value) => {
+                                                    setValue("typeId", value, { shouldDirty: true, shouldValidate: true });
                                                     followType(value);
                                                 }}
-                                                onBlur={field.onBlur}
-                                                placeholder={t`Оберіть вид документа`}
-                                                options={typeOptions}
                                             />
                                         )}
-                                    />
+                                    </>
                                 )}
                             </Field>
                             <Field
@@ -1224,8 +1273,26 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                                 checked={checked}
                                 onChange={setFieldValues}
                                 wideClass={styles.full}
+                                below={(field) =>
+                                    !composing && (
+                                        <TypeFieldProposal reading={reading} field={field} values={fieldValues} onChange={setFieldValues} />
+                                    )
+                                }
                             />
-                            <CounterpartiesField counterparties={counterparties} onChange={setCounterparties} className={styles.full} />
+                            <CounterpartiesField
+                                counterparties={counterparties}
+                                onChange={setCounterparties}
+                                className={styles.full}
+                                below={
+                                    !composing && (
+                                        <CounterpartyProposal
+                                            reading={reading}
+                                            counterparties={counterparties}
+                                            onTake={(counterparty) => setCounterparties([...counterparties, counterparty])}
+                                        />
+                                    )
+                                }
+                            />
                             <TagsField
                                 label={t`Теги`}
                                 hint={t`Слова, за якими документ легко знайти в реєстрі. Після кожного натисніть Enter.`}
@@ -1249,6 +1316,54 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                                     form={contractForm ?? savedTerms}
                                     checked={checked && contractForm !== null}
                                     onChange={changeContract}
+                                    below={
+                                        composing
+                                            ? {}
+                                            : {
+                                                  number: (
+                                                      <CaptureProposal
+                                                          reading={reading}
+                                                          slot="contract-number"
+                                                          field="Number"
+                                                          label={t`Номер договору`}
+                                                          current={shownTerms.number}
+                                                          textOf={within(contractLimits.number)}
+                                                          onTake={(number) => changeContract({ ...shownTerms, number })}
+                                                      />
+                                                  ),
+                                                  signedOn: (
+                                                      <CaptureProposal
+                                                          reading={reading}
+                                                          slot="contract-date"
+                                                          field="Date"
+                                                          label={t`Дата укладення`}
+                                                          current={shownTerms.signedOn}
+                                                          onTake={(signedOn) => changeContract({ ...shownTerms, signedOn })}
+                                                      />
+                                                  ),
+                                                  amount: (
+                                                      <CaptureProposal
+                                                          reading={reading}
+                                                          slot="contract-amount"
+                                                          field="Amount"
+                                                          label={t`Сума`}
+                                                          current={shownTerms.amount}
+                                                          textOf={amountText}
+                                                          onTake={(amount) => changeContract({ ...shownTerms, amount })}
+                                                      />
+                                                  ),
+                                                  currency: (
+                                                      <CaptureProposal
+                                                          reading={reading}
+                                                          slot="contract-currency"
+                                                          field="Currency"
+                                                          label={t`Валюта`}
+                                                          current={currencyIsOpen ? "" : shownTerms.currency}
+                                                          onTake={(currency) => changeContract({ ...shownTerms, currency })}
+                                                      />
+                                                  ),
+                                              }
+                                    }
                                 />
                             )}
                         </Card>

@@ -22,11 +22,12 @@ public sealed class DocumentPackDefinitionTests
     [Theory]
     [InlineData("hr")]
     [InlineData("education")]
+    [InlineData("accounting")]
     public void Every_type_keeps_the_rules_of_a_type_written_by_hand(string id)
     {
         var pack = DocumentPacks.Find(id, Autumn)!;
         Assert.InRange(pack.Id.Length, 1, InstalledDocumentPack.PackIdMaxLength);
-        Assert.InRange(pack.Types.Count, 10, 20);
+        Assert.InRange(pack.Types.Count, 2, 20);
         foreach (var definition in pack.Types)
         {
             var type = definition.Create(pack.FirstSortOrder, routeId: null);
@@ -40,7 +41,7 @@ public sealed class DocumentPackDefinitionTests
     }
 
     [Fact]
-    public void The_cabinet_offers_two_packs() => Assert.Equal(["hr", "education"], DocumentPacks.On(Autumn).Select(static p => p.Id));
+    public void The_cabinet_offers_three_packs() => Assert.Equal(["hr", "education", "accounting"], DocumentPacks.On(Autumn).Select(static p => p.Id));
 
     [Fact]
     public void Codes_names_and_own_numbers_never_meet()
@@ -57,6 +58,7 @@ public sealed class DocumentPackDefinitionTests
     [Theory]
     [InlineData("hr")]
     [InlineData("education")]
+    [InlineData("accounting")]
     public void The_route_names_predefined_positions_and_ends_with_a_signature(string id)
     {
         var route = DocumentPacks.Find(id, Autumn)!.Route;
@@ -70,6 +72,7 @@ public sealed class DocumentPackDefinitionTests
     [Theory]
     [InlineData("hr")]
     [InlineData("education")]
+    [InlineData("accounting")]
     public void Every_text_of_a_preview_is_translated(string id)
     {
         var pack = DocumentPacks.Find(id, Autumn)!;

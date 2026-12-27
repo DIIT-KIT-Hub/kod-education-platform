@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
@@ -31,5 +32,8 @@ internal sealed class ExtendAppealEndpoint : IEndpoint
         AppealExtensionRequestDto body,
         IRequestHandler<ExtendAppealCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new ExtendAppealCommand(id, body.DueOn!.Value, body.Reason, body.InformedOn!.Value, body.Revision!.Value), cancellationToken)).ToNoContent();
+    {
+        var extension = new AppealExtension(body.DueOn!.Value, body.Reason, body.InformedOn!.Value, body.Ground, body.DecidedBy);
+        return (await handler.HandleAsync(new ExtendAppealCommand(id, extension, body.Revision!.Value), cancellationToken)).ToNoContent();
+    }
 }

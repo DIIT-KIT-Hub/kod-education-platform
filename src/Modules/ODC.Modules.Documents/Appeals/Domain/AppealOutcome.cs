@@ -19,4 +19,7 @@ public enum AppealOutcome
 
     /// <summary>Something else.</summary>
     Other,
+
+    /// <summary>Returned to the applicant to be corrected.</summary>
+    Returned,
 }

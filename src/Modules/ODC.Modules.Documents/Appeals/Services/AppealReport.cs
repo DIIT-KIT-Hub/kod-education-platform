@@ -63,7 +63,7 @@ internal sealed class AppealReport(OrganizationDbContext db, AppealDesk desk, Ap
                 a.IsRepeated,
                 IsConsidered = a.State != AppealState.NotConsidered,
                 IsFulfilled = a.FulfilledAt != null,
-                IsInTime = a.FulfilledAt != null && a.FulfilledAt <= a.DueAt,
+                IsInTime = a.FulfilledAt != null && a.FulfilledAt <= (a.FinishBy ?? a.DueAt),
                 IsPastDue = a.DueAt < now,
             })
             .Select(static g => new { g.Key, Count = g.Count() })

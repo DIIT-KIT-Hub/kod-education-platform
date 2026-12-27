@@ -121,6 +121,28 @@ public sealed class DocumentFieldsTests
         Assert.Equal(["Так"], defined[1].Options);
     }
 
+    [Fact]
+    public void A_meaning_fits_the_kind_of_its_field_and_belongs_to_one()
+    {
+        var amount = Field("sum", DocumentFieldKind.Number) with { Meaning = DocumentFieldMeaning.Amount };
+
+        Assert.Equal(DocumentFieldMeaning.Amount, Assert.Single(DocumentFields.Define([amount])).Meaning);
+        Assert.Throws<DomainException>(() => DocumentFields.Define([amount with { Kind = DocumentFieldKind.Text }]));
+        Assert.Throws<DomainException>(() => DocumentFields.Define([amount, amount with { Key = "other", Label = "Інша" }]));
+    }
+
+    [Fact]
+    public void A_sign_of_a_type_has_words_and_a_weight_and_stands_once()
+    {
+        var sign = new TypeSign("рахунок", TypeSignPlace.Title, 3);
+
+        Assert.Equal([sign], TypeSign.Define([sign with { Text = " рахунок " }]));
+        Assert.Throws<DomainException>(() => TypeSign.Define([sign, sign with { Text = "РАХУНОК" }]));
+        Assert.Throws<DomainException>(() => TypeSign.Define([sign with { Weight = 0 }]));
+        Assert.Throws<DomainException>(() => TypeSign.Define([sign with { Weight = TypeSign.MaxWeight + 1 }]));
+        Assert.Throws<DomainException>(() => TypeSign.Define([sign with { Text = " " }]));
+    }
+
     [Theory]
     [InlineData(DocumentFieldKind.Flag, "true", "Так")]
     [InlineData(DocumentFieldKind.Flag, "false", "Ні")]

@@ -91,6 +91,28 @@ export function Content() {
                 annulled signatures. The archive package holds the evidence record in the RFC 4998 format and explains how to verify it
                 without the cabinet.
             </Note>
+
+            <h2>The long-term copy of a signed document</h2>
+            <p>
+                The service that issues time-stamps has a certificate too, and one day it ends. So that the signatures can be verified after
+                that, the cabinet may keep a long-term copy beside the original. It adds validation data and an archive time-stamp to the
+                copy, and later adds a new one in good time. The original doesn't change.
+            </p>
+            <p>The cabinet makes a copy by itself when:</p>
+            <ul>
+                <li>the server administrator turned long-term copies on;</li>
+                <li>the document is in a closed file that is kept longer than the signatures can be verified without a copy;</li>
+                <li>the cabinet supports the signature format: a PDF with the signature inside and, if turned on, CAdES.</li>
+            </ul>
+            <p>
+                Open the document and find the <Ui>Long-term storage</Ui> section. There you can download the original and the copy and see
+                the date of the next extension. If there is no copy, the reason is given there. When a signature is verified many years
+                later, use the copy.
+            </p>
+            <Note>
+                A copy doesn't make an invalid signature valid. If the cabinet didn't extend it before the certificate of the time-stamping
+                service ended, it can't be extended any more.
+            </Note>
             <p>
                 When the retention period is over, draw up an <Ref to="documents-destruction">act of destruction</Ref>.
             </p>

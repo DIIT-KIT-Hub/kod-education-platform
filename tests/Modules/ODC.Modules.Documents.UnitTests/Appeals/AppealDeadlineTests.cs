@@ -1,5 +1,9 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using ODC.Modules.Documents.Appeals.Domain;
+using ODC.Modules.Documents.Contracts.Dtos;
+using ODC.Modules.Documents.Contracts.Events;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.SharedKernel.Domain;
 
@@ -14,6 +18,11 @@ public sealed class AppealDeadlineTests
     /// A calendar without holidays: only weekends are free.
     /// </summary>
     private static readonly WorkCalendar Plain = new([]);
+
+    /// <summary>
+    /// How the outbox writes events.
+    /// </summary>
+    private static readonly JsonSerializerOptions OutboxJson = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     /// <summary>
     /// The day of registration, a Wednesday.
@@ -124,6 +133,49 @@ public sealed class AppealDeadlineTests
 
         Assert.Equal(Day("2026-10-26"), AppealDeadlines.RedirectBy(AppealKind.Statement, Today, calendar));
         Assert.Equal(Day("2026-10-29"), AppealDeadlines.RedirectBy(AppealKind.InformationRequest, Today, calendar));
+    }
+
+    [Theory]
+    [InlineData("2026-10-21", "2026-10-31", "2026-10-26")]
+    [InlineData("2026-10-25", "2026-11-04", "2026-10-30")]
+    [InlineData("2027-02-20", "2027-03-02", "2027-02-25")]
+    [InlineData("2028-02-25", "2028-03-06", "2028-03-01")]
+    [InlineData("2026-12-27", "2027-01-06", "2027-01-01")]
+    public void An_appeal_is_returned_within_ten_days_and_one_without_data_within_five(string received, string improper, string incomplete)
+    {
+        Assert.Equal(Day(improper), AppealDeadlines.ReturnBy(AppealReturnReason.Improper, Day(received)));
+        Assert.Equal(Day(incomplete), AppealDeadlines.ReturnBy(AppealReturnReason.MissingData, Day(received)));
+    }
+
+    [Fact]
+    public void Only_an_ordinary_request_has_a_day_to_tell_of_its_extension_by()
+    {
+        var calendar = new WorkCalendar([Day("2026-10-26")]);
+
+        Assert.Equal(Day("2026-10-29"), AppealDeadlines.ExtensionNoticeBy(new AppealTerms(AppealKind.InformationRequest, Today), calendar));
+        Assert.Null(AppealDeadlines.ExtensionNoticeBy(new AppealTerms(AppealKind.InformationRequest, Today, DateTimeOffset.UnixEpoch, IsUrgent: true), calendar));
+        Assert.Null(AppealDeadlines.ExtensionNoticeBy(new AppealTerms(AppealKind.Statement, Today), calendar));
+    }
+
+    [Theory]
+    [InlineData("2026-10-21", "2026-10-21")]
+    [InlineData("2026-10-31", "2026-10-30")]
+    [InlineData("2026-10-26", "2026-10-22")]
+    public void The_last_working_day_before_a_deadline_skips_weekends_and_days_off(string day, string expected)
+    {
+        var calendar = new WorkCalendar([Day("2026-10-23"), Day("2026-10-26")]);
+
+        Assert.Equal(Day(expected), calendar.OnOrBefore(Day(day)));
+    }
+
+    [Fact]
+    public void A_reminder_written_before_there_were_several_deadlines_is_about_the_answer()
+    {
+        var id = Guid.NewGuid();
+
+        Assert.Equal(new AppealDue(id), JsonSerializer.Deserialize<AppealDue>($$"""{"appealId":"{{id}}"}""", OutboxJson));
+        var written = JsonSerializer.Serialize(new AppealDue(id, AppealDueSubject.Return), OutboxJson);
+        Assert.Equal(new AppealDue(id, AppealDueSubject.Return), JsonSerializer.Deserialize<AppealDue>(written, OutboxJson));
     }
 
     [Fact]

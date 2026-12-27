@@ -13,6 +13,7 @@ export const documentCardKeys = {
     history: (id: string) => ["documents", "history", id] as const,
     views: (id: string) => ["documents", "views", id] as const,
     comments: (id: string) => ["documents", "comments", id] as const,
+    longTermCopies: (id: string) => ["documents", "long-term-copies", id] as const,
 };
 
 /**
@@ -36,6 +37,19 @@ export function documentViewsQuery(id: string) {
     return queryOptions({
         queryKey: documentCardKeys.views(id),
         queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/{id}/views", { signal, params: { path: { id } } })),
+        meta: { loadErrors: "refusal-is-content" },
+    });
+}
+
+/**
+ * The long-term copies of the signed files of a document, or why there is none.
+ * @param id The document.
+ * @returns The query.
+ */
+export function longTermCopiesQuery(id: string) {
+    return queryOptions({
+        queryKey: documentCardKeys.longTermCopies(id),
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/{id}/long-term-copies", { signal, params: { path: { id } } })),
         meta: { loadErrors: "refusal-is-content" },
     });
 }

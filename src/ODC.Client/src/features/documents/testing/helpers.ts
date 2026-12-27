@@ -17,7 +17,16 @@ export const typeIds = {
  * @returns The field.
  */
 export function makeField(changes: Partial<Schemas["DocumentFieldDefinitionDto"]> = {}): Schemas["DocumentFieldDefinitionDto"] {
-    return { key: "partner", label: "Контрагент", kind: "Text", isRequired: false, maxLength: null, options: [], ...changes };
+    return {
+        key: "partner",
+        label: "Контрагент",
+        kind: "Text",
+        isRequired: false,
+        maxLength: null,
+        options: [],
+        meaning: null,
+        ...changes,
+    };
 }
 
 /**
@@ -81,10 +90,40 @@ export function makeManagedType(changes: Partial<Schemas["DocumentTypeDto"]> = {
         defaultRouteId: null,
         fields: [],
         letterhead: null,
+        signs: null,
+        defaultSigns: [],
         documentsCount: 0,
         canDelete: true,
         ...changes,
     };
+}
+
+/**
+ * A value found in a file: a reliable number beside its label.
+ * @param changes What differs.
+ * @returns The value.
+ */
+export function makeCapturedValue(changes: Partial<Schemas["CapturedValueDto"]> = {}): Schemas["CapturedValueDto"] {
+    return {
+        field: "Number",
+        value: "158/01-12",
+        display: "158/01-12",
+        counterpartyId: null,
+        documentId: null,
+        level: "Reliable",
+        reasons: ["NextToLabel"],
+        snippet: "Вих. № 158/01-12 від 03.12.2026",
+        ...changes,
+    };
+}
+
+/**
+ * What was read from a file: its text, with nothing found in it.
+ * @param changes What differs.
+ * @returns The reading.
+ */
+export function makeCapture(changes: Partial<Schemas["CaptureDto"]> = {}): Schemas["CaptureDto"] {
+    return { source: "FileText", state: "Read", isTruncated: false, types: [], values: [], ...changes };
 }
 
 /**

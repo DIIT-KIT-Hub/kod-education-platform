@@ -104,6 +104,11 @@ export function Content() {
                     <td>To the citizen's appeal</td>
                 </tr>
                 <tr>
+                    <th scope="row">A citizen's appeal: return it, forward it or tell of an extension</th>
+                    <td>The assignee and those who manage appeals, when that term is near</td>
+                    <td>To the citizen's appeal</td>
+                </tr>
+                <tr>
                     <th scope="row">New comment on a document</th>
                     <td>The document's author and the people on the route, except the writer</td>
                     <td>To the comment</td>

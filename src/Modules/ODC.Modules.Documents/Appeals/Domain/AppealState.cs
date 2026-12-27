@@ -20,9 +20,12 @@ public enum AppealState
     /// <summary>The answer is signed; the appeal waits to be closed.</summary>
     Answered,
 
-    /// <summary>Not considered: an anonymous one.</summary>
+    /// <summary>Not considered: an anonymous one, a repeated one or a late complaint.</summary>
     NotConsidered,
 
     /// <summary>Closed with an outcome.</summary>
     Closed,
+
+    /// <summary>Returned to the applicant to be corrected; the corrected one is registered as a new appeal.</summary>
+    Returned,
 }

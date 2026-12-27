@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Services;
 using ODC.Modules.Documents.CaseFiles.Preservation.Options;
 using ODC.Platform.Infrastructure.Net;
 using ODC.Platform.Modules;
@@ -7,7 +8,7 @@ using ODC.Platform.Modules;
 namespace ODC.Modules.Documents.CaseFiles.Preservation.Services;
 
 /// <summary>
-/// The services of the evidence records.
+/// The services of the evidence records and, over the same time-stamping authority, of the long-term copies.
 /// </summary>
 internal static class PreservationServices
 {
@@ -42,5 +43,7 @@ internal static class PreservationServices
                 UseProxy = false,
                 ConnectCallback = PublicAddresses.ConnectAsync,
             });
+
+        services.AddLongTermCopies();
     }
 }

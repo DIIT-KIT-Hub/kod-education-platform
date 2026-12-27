@@ -41,6 +41,7 @@ msgstr "«{name}» не збігається із зареєстрованим �
 msgid "«{name}» повністю збігається із зареєстрованим файлом документа."
 msgstr "«{name}» повністю збігається із зареєстрованим файлом документа."
 
+#: src/features/documents/components/AnsweredNote.tsx
 #: src/features/documents/components/DuplicateWarning.tsx
 #: src/features/documents/components/SigningReview.tsx
 msgid "(відкриється в новій вкладці)"
@@ -419,6 +420,11 @@ msgstr "ASiC-E. Дані та підпис зберігаються в архі�
 msgid "ASiC-S. Дані та підпис зберігаються в архіві (простий формат)"
 msgstr "ASiC-S. Дані та підпис зберігаються в архіві (простий формат)"
 
+#: src/features/documents/lib/verification.ts
+#: src/shared/signing/formats.ts
+msgid "CAdES з архівною позначкою часу"
+msgstr "CAdES з архівною позначкою часу"
+
 #: src/shared/signing/formats.ts
 msgid "CAdES-BES — базова перевірка достовірності й цілісності даних"
 msgstr "CAdES-BES — базова перевірка достовірності й цілісності даних"
@@ -536,6 +542,10 @@ msgstr "PAdES-B-T — додається позначка часу"
 #: src/shared/signing/formats.ts
 msgid "PAdES. Дані та підпис зберігаються в PDF-файлі (*.pdf)"
 msgstr "PAdES. Дані та підпис зберігаються в PDF-файлі (*.pdf)"
+
+#: src/features/documents/lib/longTermCopies.ts
+msgid "PDF зашифровано, тому додати до копії позначку часу не можна."
+msgstr "PDF зашифровано, тому додати до копії позначку часу не можна."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "PDF, DOCX, XLSX, ODT та інші · до 25 МБ. Для PAdES оберіть PDF."
@@ -878,6 +888,11 @@ msgstr "Адреса провайдера (issuer)"
 #: src/features/documents/components/RegistrationFactsFields.tsx
 #: src/features/documents/lib/letterheads.ts
 #: src/features/documents/pages/JournalBookPage.tsx
+msgid "Адресат"
+msgstr "Адресат"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
 msgid "Адресат"
 msgstr "Адресат"
 
@@ -1259,6 +1274,14 @@ msgstr "Архівна позначка"
 msgctxt "audit"
 msgid "Архівний пакет справи завантажено"
 msgstr "Архівний пакет справи завантажено"
+
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Архівних позначок часу: {stampCount}"
+msgstr "Архівних позначок часу: {stampCount}"
+
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Архівних позначок часу: {stampCount}. Остання — {moment}, служба {authority}"
+msgstr "Архівних позначок часу: {stampCount}. Остання — {moment}, служба {authority}"
 
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
 msgid "Архівні"
@@ -1643,6 +1666,11 @@ msgstr "Бот більше не надсилатиме Вам сповіщен�
 msgid "Бот кабінету повідомить про подію й дасть посилання, щоб відкрити її в кабінеті."
 msgstr "Бот кабінету повідомить про подію й дасть посилання, щоб відкрити її в кабінеті."
 
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Бракує даних для рішення"
+msgstr "Бракує даних для рішення"
+
 #: src/features/documents/pages/ReassignDocumentsPage.tsx
 msgid "Бракує прав на цю дію"
 msgstr "Бракує прав на цю дію"
@@ -1686,9 +1714,18 @@ msgstr "Буде оновлено"
 msgid "Буде створено"
 msgstr "Буде створено"
 
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Будова файлу з підписом не дає змоги додати до копії позначку часу."
+msgstr "Будова файлу з підписом не дає змоги додати до копії позначку часу."
+
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "Будову PDF не вдалося перевірити"
 msgstr "Будову PDF не вдалося перевірити"
+
+#: src/features/documents/lib/typeSigns.ts
+msgctxt "type-sign"
+msgid "Будь-де"
+msgstr "Будь-де"
 
 #: src/features/documents/components/VerificationCodeTools.tsx
 msgid "Будь-хто з паперовою копією зможе без входу в кабінет побачити номер документа, його статус, імена підписантів і дані їхніх сертифікатів. Назву й вміст документа сторінка не показує."
@@ -1732,6 +1769,7 @@ msgid "Важливо"
 msgstr "Важливо"
 
 #: src/features/contracts/components/ContractFilters.tsx
+#: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/shared/contracts/ContractTermsFields.tsx
 msgid "Валюта"
 msgstr "Валюта"
@@ -1743,6 +1781,11 @@ msgstr "Валюта"
 
 #: src/shared/contracts/contractTerms.ts
 msgctxt "contract"
+msgid "Валюта"
+msgstr "Валюта"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "field-meaning"
 msgid "Валюта"
 msgstr "Валюта"
 
@@ -1871,6 +1914,10 @@ msgstr "Вбудований вид не видаляють. Зробіть йо
 #: src/features/documents/pages/JournalEditorPage.tsx
 msgid "Вбудований журнал не видаляють. Зробіть його неактивним, якщо він не потрібен."
 msgstr "Вбудований журнал не видаляють. Зробіть його неактивним, якщо він не потрібен."
+
+#: src/features/documents/components/TypeSigns.tsx
+msgid "Вбудовані ознаки"
+msgstr "Вбудовані ознаки"
 
 #: src/features/profile/components/AuthenticatorCard.tsx
 #: src/features/profile/components/PasskeysCard.tsx
@@ -2032,6 +2079,11 @@ msgstr "Версія набору"
 msgid "Версія після цього підпису"
 msgstr "Версія після цього підпису"
 
+#: src/features/documents/components/CaptureProposal.tsx
+#: src/features/documents/components/TypeProposal.tsx
+msgid "Взяти"
+msgstr "Взяти"
+
 #: src/features/casefiles/pages/LongTermPage.tsx
 msgid "Взяти до відома"
 msgstr "Взяти до відома"
@@ -2046,6 +2098,18 @@ msgstr "Взяти на контроль"
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Взяти собі"
 msgstr "Взяти собі"
+
+#: src/features/documents/components/TypeProposal.tsx
+msgid "Взяти: {label}, {name}"
+msgstr "Взяти: {label}, {name}"
+
+#: src/features/documents/components/TypeProposal.tsx
+msgid "Взяти: {label}, {names}"
+msgstr "Взяти: {label}, {names}"
+
+#: src/features/documents/components/CaptureProposal.tsx
+msgid "Взяти: {label}, {shown}"
+msgstr "Взяти: {label}, {shown}"
 
 #: src/features/casefiles/pages/LongTermPage.tsx
 msgid "Взято до відома"
@@ -2249,6 +2313,7 @@ msgstr "Вид дозволу"
 #: src/features/documents/components/AnnexDialog.tsx
 #: src/features/documents/components/ImportItemCard.tsx
 #: src/features/documents/components/RegisterFilters.tsx
+#: src/features/documents/components/TypeProposal.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentSheetPage.tsx
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
@@ -2992,6 +3057,11 @@ msgstr "Виправте файл і перевірте його ще раз —
 msgid "Вирішено"
 msgstr "Вирішено"
 
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Вирішено не розглядати звернення"
+msgstr "Вирішено не розглядати звернення"
+
 #: src/features/casefiles/pages/DestructionActPage.tsx
 msgid "Вирішує, чи можна знищити документи."
 msgstr "Вирішує, чи можна знищити документи."
@@ -3206,6 +3276,7 @@ msgstr "Відкрити Telegram"
 msgid "Відкрити договір"
 msgstr "Відкрити договір"
 
+#: src/features/documents/components/AnsweredNote.tsx
 #: src/features/documents/components/DuplicateWarning.tsx
 msgid "Відкрити документ"
 msgstr "Відкрити документ"
@@ -3684,6 +3755,14 @@ msgstr "Вкажіть день надходження: не пізніше сь
 msgid "Вкажіть день пересилання."
 msgstr "Вкажіть день пересилання."
 
+#: src/features/appeals/components/ReturnDialog.tsx
+msgid "Вкажіть день повернення."
+msgstr "Вкажіть день повернення."
+
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Вкажіть день рішення."
+msgstr "Вкажіть день рішення."
+
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/LoginPage.tsx
@@ -3872,6 +3951,7 @@ msgstr "Вкажіть причину: її побачать учасники."
 
 #: src/features/appeals/components/ExtendDialog.tsx
 #: src/features/appeals/components/ReopenDialog.tsx
+#: src/features/appeals/components/ShortenDialog.tsx
 #: src/features/casefiles/components/ReasonDialog.tsx
 #: src/features/documents/components/HoldDocumentDialog.tsx
 msgid "Вкажіть причину."
@@ -3905,6 +3985,10 @@ msgstr "Вкажіть робочу пошту, на яку адміністра
 #: src/features/admin/components/SignInProviderDialog.tsx
 msgid "Вкажіть секрет, який видав провайдер."
 msgstr "Вкажіть секрет, який видав провайдер."
+
+#: src/features/documents/lib/typeSigns.ts
+msgid "Вкажіть слова або приберіть ознаку."
+msgstr "Вкажіть слова або приберіть ознаку."
 
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 msgid "Вкажіть службовий обліковий запис."
@@ -3969,12 +4053,26 @@ msgid "Вкажіть, де шукати людей."
 msgstr "Вкажіть, де шукати людей."
 
 #: src/features/appeals/components/ExtendDialog.tsx
+msgid "Вкажіть, коли надіслали повідомлення."
+msgstr "Вкажіть, коли надіслали повідомлення."
+
+#: src/features/appeals/components/ExtendDialog.tsx
+#: src/features/appeals/components/RedirectDialog.tsx
+#: src/features/appeals/components/SetAsideDialog.tsx
 msgid "Вкажіть, коли повідомили заявника."
 msgstr "Вкажіть, коли повідомили заявника."
 
 #: src/features/appeals/components/RedirectDialog.tsx
 msgid "Вкажіть, кому переслано звернення."
 msgstr "Вкажіть, кому переслано звернення."
+
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Вкажіть, хто вирішив продовжити строк."
+msgstr "Вкажіть, хто вирішив продовжити строк."
+
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Вкажіть, хто вирішив."
+msgstr "Вкажіть, хто вирішив."
 
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Вкажіть, хто переслав звернення."
@@ -3999,6 +4097,10 @@ msgstr "Вказати іншу пошту"
 #: src/shared/signing/TaxNumberStatus.tsx
 msgid "Вказати РНОКПП"
 msgstr "Вказати РНОКПП"
+
+#: src/features/appeals/components/DuplicateNotice.tsx
+msgid "Вказати як попереднє"
+msgstr "Вказати як попереднє"
 
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Вкладені підрозділи"
@@ -4453,11 +4555,19 @@ msgstr "Групу підписантів створено"
 msgid "Групу створено"
 msgstr "Групу створено"
 
+#: src/features/notifications/lib/display.ts
+msgid "Дайте відповідь на запит або письмово повідомте про продовження"
+msgstr "Дайте відповідь на запит або письмово повідомте про продовження"
+
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/help/components/Neighbours.tsx
 #: src/shared/ui/Wizard.tsx
 msgid "Далі"
 msgstr "Далі"
+
+#: src/features/documents/components/CaptureStatus.tsx
+msgid "Даних для картки в тексті файлу не знайдено."
+msgstr "Даних для картки в тексті файлу не знайдено."
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -4471,6 +4581,15 @@ msgstr "Дані видалено"
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Дані для перевірки"
 msgstr "Дані для перевірки"
+
+#: src/features/documents/components/CaptureStatus.tsx
+msgid "Дані з файлів такого типу кабінет не читає. Заповніть поля вручну."
+msgstr "Дані з файлів такого типу кабінет не читає. Заповніть поля вручну."
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
+msgid "Дані з файлу"
+msgstr "Дані з файлу"
 
 #: src/features/appeals/components/AppealFacts.tsx
 msgid "Дані заявника бачать лише ті, хто працює зі зверненням, і відповідальний підрозділ."
@@ -4492,6 +4611,16 @@ msgstr "Дано доручення"
 
 #: src/shared/i18n/display.ts
 msgctxt "document-field"
+msgid "Дата"
+msgstr "Дата"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "field-meaning"
+msgid "Дата"
+msgstr "Дата"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
 msgid "Дата"
 msgstr "Дата"
 
@@ -4523,6 +4652,7 @@ msgstr "Дата й реєстраційний індекс"
 
 #: src/features/documents/components/DocumentRegistration.tsx
 #: src/features/documents/components/RegistrationFactsFields.tsx
+#: src/features/documents/pages/IncomingDocumentPage.tsx
 msgid "Дата кореспондента"
 msgstr "Дата кореспондента"
 
@@ -4551,6 +4681,7 @@ msgstr "Дата розірвання"
 msgid "Дата та час"
 msgstr "Дата та час"
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/shared/contracts/ContractCard.tsx
 #: src/shared/contracts/ContractTermsFields.tsx
 msgid "Дата укладення"
@@ -4621,6 +4752,10 @@ msgctxt "help"
 msgid "Де читати відповіді підтримки, що означають статуси та як закрити звернення."
 msgstr "Де читати відповіді підтримки, що означають статуси та як закрити звернення."
 
+#: src/features/documents/components/TypeSigns.tsx
+msgid "Де шукати"
+msgstr "Де шукати"
+
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 #: src/features/admin/pages/SignInProvidersPage.tsx
 msgid "Де шукати людей (базовий DN)"
@@ -4683,6 +4818,21 @@ msgstr "День пересилання"
 msgctxt "audit-field"
 msgid "День пересилання"
 msgstr "День пересилання"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "День повернення заявнику"
+msgstr "День повернення заявнику"
+
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "День рішення"
+msgstr "День рішення"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "День рішення не розглядати"
+msgstr "День рішення не розглядати"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -4797,6 +4947,10 @@ msgctxt "audit"
 msgid "Дію підтверджено кодом або ключем доступу"
 msgstr "Дію підтверджено кодом або ключем доступу"
 
+#: src/features/documents/components/TypeSigns.tsx
+msgid "Діють вбудовані ознаки."
+msgstr "Діють вбудовані ознаки."
+
 #: src/shared/session/StepUpHost.tsx
 msgid "Дія впливає на безпеку, тому її треба підтвердити. Наступні 10 хвилин кабінет у цьому браузері більше про це не проситиме."
 msgstr "Дія впливає на безпеку, тому її треба підтвердити. Наступні 10 хвилин кабінет у цьому браузері більше про це не проситиме."
@@ -4871,6 +5025,10 @@ msgstr "Для світлої теми"
 msgid "Для себе"
 msgstr "Для себе"
 
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Для справи ще не визначено, до якого часу її зберігати. Копію буде створено після цього."
+msgstr "Для справи ще не визначено, до якого часу її зберігати. Копію буде створено після цього."
+
 #: src/features/profile/components/ColorsCard.tsx
 msgid "Для темної теми"
 msgstr "Для темної теми"
@@ -4882,6 +5040,10 @@ msgstr "Для цього виду документа немає шаблоні�
 #: src/features/documents/components/ResolutionDialog.tsx
 msgid "Для цього виду документів доручення підписує автор. Виконавці отримають його після Вашого підпису."
 msgstr "Для цього виду документів доручення підписує автор. Виконавці отримають його після Вашого підпису."
+
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Для цього формату підпису кабінет копій не створює."
+msgstr "Для цього формату підпису кабінет копій не створює."
 
 #: src/features/integrations/components/ScimDialog.tsx
 msgid "Днів: {days}"
@@ -4896,9 +5058,17 @@ msgstr "до"
 msgid "до {day}"
 msgstr "до {day}"
 
+#: src/features/notifications/lib/display.ts
+msgid "До {day} дайте відповідь на запит або письмово повідомте про продовження"
+msgstr "До {day} дайте відповідь на запит або письмово повідомте про продовження"
+
 #: src/features/documents/pages/ImportDocumentsPage.tsx
 msgid "До {maxImportFiles} файлів за один раз"
 msgstr "До {maxImportFiles} файлів за один раз"
+
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "до {noticeDay}, письмово"
+msgstr "до {noticeDay}, письмово"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "До 25 МБ кожен. Для XAdES та ASiC-E можна обрати кілька файлів; для PAdES — PDF."
@@ -5078,6 +5248,38 @@ msgstr "Добрий день"
 #: src/features/home/pages/HomePage.tsx
 msgid "Доброго ранку"
 msgstr "Доброго ранку"
+
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Довгострокова копія"
+msgstr "Довгострокова копія"
+
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Довгострокове зберігання"
+msgstr "Довгострокове зберігання"
+
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Довгострокові копії в кабінеті не ввімкнено."
+msgstr "Довгострокові копії в кабінеті не ввімкнено."
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Довгострокову копію не створено або не продовжено"
+msgstr "Довгострокову копію не створено або не продовжено"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Довгострокову копію підписаного файлу створено"
+msgstr "Довгострокову копію підписаного файлу створено"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Довгострокову копію пошкоджено"
+msgstr "Довгострокову копію пошкоджено"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Довгострокову копію продовжено"
+msgstr "Довгострокову копію продовжено"
 
 #: src/app/layout/navigation.ts
 #: src/features/help/components/HelpLayout.tsx
@@ -5312,6 +5514,10 @@ msgstr "Додано маршрут за замовчуванням: {0}"
 msgid "Додано найбільшу кількість контрагентів: {maxDocumentCounterparties}."
 msgstr "Додано найбільшу кількість контрагентів: {maxDocumentCounterparties}."
 
+#: src/features/documents/components/TypeSigns.tsx
+msgid "Додано найбільшу кількість ознак: {maxSigns}."
+msgstr "Додано найбільшу кількість ознак: {maxSigns}."
+
 #: src/features/documents/components/TypeFieldsBuilder.tsx
 msgid "Додано найбільшу кількість полів: {maxFields}."
 msgstr "Додано найбільшу кількість полів: {maxFields}."
@@ -5392,6 +5598,10 @@ msgstr "Додати нових працівників: {newcomers}"
 #: src/shared/contracts/ContractDisagreements.tsx
 msgid "Додати нотатку"
 msgstr "Додати нотатку"
+
+#: src/features/documents/components/TypeSigns.tsx
+msgid "Додати ознаку"
+msgstr "Додати ознаку"
 
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "Додати підписаний файл"
@@ -5843,6 +6053,10 @@ msgctxt "help"
 msgid "Документ із додатками"
 msgstr "Документ із додатками"
 
+#: src/features/documents/lib/capture.ts
+msgid "документ із таким номером і датою є в кабінеті"
+msgstr "документ із таким номером і датою є в кабінеті"
+
 #: src/features/documents/components/ImportItemCard.tsx
 msgid "Документ імпортовано"
 msgstr "Документ імпортовано"
@@ -5984,6 +6198,10 @@ msgstr "Документ підписали всі підписанти"
 #: src/features/documents/lib/verification.ts
 msgid "Документ підписали поза кабінетом"
 msgstr "Документ підписали поза кабінетом"
+
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Документ підписали поза кабінетом. Копій для таких документів кабінет не створює."
+msgstr "Документ підписали поза кабінетом. Копій для таких документів кабінет не створює."
 
 #: src/features/external/components/InvitedDocument.tsx
 #: src/shared/signing/SigningWizard.tsx
@@ -6812,6 +7030,10 @@ msgstr "Етапи та учасники"
 msgid "Є"
 msgstr "Є"
 
+#: src/features/documents/lib/capture.ts
+msgid "є в довіднику контрагентів"
+msgstr "є в довіднику контрагентів"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Є договором"
@@ -7181,6 +7403,14 @@ msgstr "За Вашим дорученням є звіт"
 msgid "За весь час"
 msgstr "За весь час"
 
+#: src/features/documents/components/DocumentChecks.tsx
+msgid "За документами, доступними Вам, разом {total}: це більше за суму договору {limit}."
+msgstr "За документами, доступними Вам, разом {total}: це більше за суму договору {limit}."
+
+#: src/features/documents/components/DocumentChecks.tsx
+msgid "За документами, доступними Вам, разом {total}: це в межах суми договору {limit}."
+msgstr "За документами, доступними Вам, разом {total}: це в межах суми договору {limit}."
+
 #: src/features/signing/components/SigningSupport.tsx
 msgid "За законом підпис файловим ключем — удосконалений (УЕП), що базується на кваліфікованому сертифікаті. Кваліфікований (КЕП) створюють ключем із захищеного носія. Якщо отримувач вимагає саме КЕП, уточніть, чи прийме він підпис файловим ключем."
 msgstr "За законом підпис файловим ключем — удосконалений (УЕП), що базується на кваліфікованому сертифікаті. Кваліфікований (КЕП) створюють ключем із захищеного носія. Якщо отримувач вимагає саме КЕП, уточніть, чи прийме він підпис файловим ключем."
@@ -7448,6 +7678,18 @@ msgstr "Завантажити документ"
 msgid "Завантажити з підписами"
 msgstr "Завантажити з підписами"
 
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Завантажити її не можна. Кабінет створить копію знову з оригіналу."
+msgstr "Завантажити її не можна. Кабінет створить копію знову з оригіналу."
+
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Завантажити копію"
+msgstr "Завантажити копію"
+
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Завантажити оригінал"
+msgstr "Завантажити оригінал"
+
 #: src/features/admin/components/TaxNumberCard.tsx
 msgid "Завантажити підпис (.p7s)"
 msgstr "Завантажити підпис (.p7s)"
@@ -7600,6 +7842,11 @@ msgstr "Заголовок або анонс"
 msgid "Заголовок до тексту"
 msgstr "Заголовок до тексту"
 
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "Заголовок до тексту"
+msgstr "Заголовок до тексту"
+
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Заголовок не може бути довшим за 200 символів."
 msgstr "Заголовок не може бути довшим за 200 символів."
@@ -7626,6 +7873,10 @@ msgstr "Закреслений"
 msgctxt "case-file"
 msgid "Закрита"
 msgstr "Закрита"
+
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Закрите звернення цього заявника з того самого питання. Щонайменше два символи."
+msgstr "Закрите звернення цього заявника з того самого питання. Щонайменше два символи."
 
 #: src/features/documents/components/FileIntoCaseDialog.tsx
 #: src/features/documents/components/InviteSigner.tsx
@@ -7720,6 +7971,10 @@ msgstr "Залежить від даних документа"
 #: src/features/documents/pages/ReassignDocumentsPage.tsx
 msgid "Залишено без змін: {skipped}. Причину вказано біля кожного документа."
 msgstr "Залишено без змін: {skipped}. Причину вказано біля кожного документа."
+
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Залишити звернення без розгляду?"
+msgstr "Залишити звернення без розгляду?"
 
 #: src/features/profile/components/NotificationSettingsCard.tsx
 msgid "Залишити поточні"
@@ -7838,6 +8093,14 @@ msgstr "Записати пересилання"
 #: src/features/appeals/components/RedirectDialog.tsx
 msgid "Записати пересилання за належністю?"
 msgstr "Записати пересилання за належністю?"
+
+#: src/features/appeals/components/ReturnDialog.tsx
+msgid "Записати повернення"
+msgstr "Записати повернення"
+
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Записати рішення"
+msgstr "Записати рішення"
 
 #: src/features/documents/pages/JournalsAdminPage.tsx
 #: src/features/documents/pages/RegistrationJournalsPage.tsx
@@ -7967,6 +8230,10 @@ msgstr "Зараз документ підписує інший підписан
 msgid "Зараз на маршруті"
 msgstr "Зараз на маршруті"
 
+#: src/features/documents/components/CaptureStatus.tsx
+msgid "Зараз не вдалося прочитати дані з файлу. Заповніть поля вручну або спробуйте ще раз."
+msgstr "Зараз не вдалося прочитати дані з файлу. Заповніть поля вручну або спробуйте ще раз."
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Зараз не діє"
 msgstr "Зараз не діє"
@@ -7978,6 +8245,10 @@ msgstr "Зараз не можуть взяти участь у маршруті
 #: src/features/documents/components/SavedRoutes.tsx
 msgid "Зараз не можуть взяти участь у маршруті: {names}. За потреби додайте замість них інших людей."
 msgstr "Зараз не можуть взяти участь у маршруті: {names}. За потреби додайте замість них інших людей."
+
+#: src/features/appeals/components/ShortenDialog.tsx
+msgid "Зараз строк — до {current}. Нагадування приходитимуть за новим строком."
+msgstr "Зараз строк — до {current}. Нагадування приходитимуть за новим строком."
 
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/appeals/pages/AppealsPage.tsx
@@ -8110,8 +8381,20 @@ msgid "Заявник (дані видалено)"
 msgstr "Заявник (дані видалено)"
 
 #: src/features/appeals/components/AppealFacts.tsx
+msgid "Заявника повідомлено про пересилання"
+msgstr "Заявника повідомлено про пересилання"
+
+#: src/features/appeals/components/AppealFacts.tsx
 msgid "Заявника повідомлено про продовження"
 msgstr "Заявника повідомлено про продовження"
+
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Заявника повідомлено про рішення"
+msgstr "Заявника повідомлено про рішення"
+
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Заявника повідомляють у день рішення або пізніше."
+msgstr "Заявника повідомляють у день рішення або пізніше."
 
 #: src/features/documents/components/AcquaintanceSigningDialog.tsx
 #: src/features/documents/components/ResolutionSigningDialog.tsx
@@ -8357,6 +8640,10 @@ msgctxt "audit-field"
 msgid "Зберігати до"
 msgstr "Зберігати до"
 
+#: src/features/documents/lib/capture.ts
+msgid "збігається із сумою прописом"
+msgstr "збігається із сумою прописом"
+
 #: src/shared/pdf/PdfViewer.tsx
 #: src/shared/preview/FilePreview.tsx
 msgid "Збільшити"
@@ -8421,6 +8708,11 @@ msgstr "Звернення"
 msgid "Звернення без підпису"
 msgstr "Звернення без підпису"
 
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Звернення без підпису"
+msgstr "Звернення без підпису"
+
 #: src/features/appeals/components/AssignDialog.tsx
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Звернення буде у списку «На контролі»."
@@ -8466,6 +8758,11 @@ msgstr "Звернення громадянина закрито"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
+msgid "Звернення громадянина залишено без розгляду"
+msgstr "Звернення громадянина залишено без розгляду"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
 msgid "Звернення громадянина зареєстровано"
 msgstr "Звернення громадянина зареєстровано"
 
@@ -8478,6 +8775,11 @@ msgstr "Звернення громадянина переслано за нал
 msgctxt "audit"
 msgid "Звернення громадянина повернуто до роботи"
 msgstr "Звернення громадянина повернуто до роботи"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Звернення громадянина повернуто заявнику"
+msgstr "Звернення громадянина повернуто заявнику"
 
 #: src/features/tickets/pages/TicketPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
@@ -8564,10 +8866,16 @@ msgstr "Звернення побачить служба підтримки ка
 msgid "Звернення повернуто до роботи"
 msgstr "Звернення повернуто до роботи"
 
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Звернення повернуто заявнику"
+msgstr "Звернення повернуто заявнику"
+
 #: src/features/appeals/pages/AppealReportPage.tsx
 msgid "Звернення, зареєстровані за період. Форму державної статистичної звітності цей звіт не замінює."
 msgstr "Звернення, зареєстровані за період. Форму державної статистичної звітності цей звіт не замінює."
 
+#: src/features/appeals/components/PreviousAppealField.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Звернень не знайдено"
@@ -8725,6 +9033,10 @@ msgstr "Згорнути гілку"
 #: src/app/layout/AppShell.tsx
 msgid "Згорнути меню"
 msgstr "Згорнути меню"
+
+#: src/features/documents/lib/capture.ts
+msgid "Зі скана — можливі помилки"
+msgstr "Зі скана — можливі помилки"
 
 #: src/features/documents/lib/verification.ts
 msgid "Зібрано не всі підписи, передбачені маршрутом документа."
@@ -8889,6 +9201,10 @@ msgstr "Змінити каталог"
 msgid "Змінити нотатку"
 msgstr "Змінити нотатку"
 
+#: src/features/documents/components/TypeSigns.tsx
+msgid "Змінити ознаки"
+msgstr "Змінити ознаки"
+
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Змінити паролі"
 msgstr "Змінити паролі"
@@ -9024,6 +9340,11 @@ msgstr "Зміст довідки"
 msgid "Зміст звернення"
 msgstr "Зміст звернення"
 
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "Зміст операції"
+msgstr "Зміст операції"
+
 #: src/features/documents/components/RecipientsField.tsx
 msgid "Знайдені адресати"
 msgstr "Знайдені адресати"
@@ -9035,6 +9356,10 @@ msgstr "Знайдені адресати"
 msgid "Знайдені документи"
 msgstr "Знайдені документи"
 
+#: src/features/appeals/components/PreviousAppealField.tsx
+msgid "Знайдені звернення"
+msgstr "Знайдені звернення"
+
 #: src/features/contracts/components/CounterpartyFilter.tsx
 #: src/features/documents/components/CorrespondentField.tsx
 #: src/features/documents/components/CounterpartySearch.tsx
@@ -9044,6 +9369,15 @@ msgstr "Знайдені контрагенти"
 #: src/features/documents/components/CaseSearch.tsx
 msgid "Знайдені справи"
 msgstr "Знайдені справи"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "знайдено"
+msgstr "знайдено"
+
+#: src/features/documents/lib/capture.ts
+msgid "знайдено кілька однаково ймовірних значень"
+msgstr "знайдено кілька однаково ймовірних значень"
 
 #. placeholder {0}: report.errors.length
 #: src/features/admin/pages/UsersImportPage.tsx
@@ -9055,9 +9389,22 @@ msgstr "Знайдено помилок: {0}"
 msgid "Знайдено сторінок: {total}"
 msgstr "Знайдено сторінок: {total}"
 
+#: src/features/documents/components/CaptureProposal.tsx
+#: src/features/documents/components/TypeProposal.tsx
+msgid "Знайдено у файлі: {label}"
+msgstr "Знайдено у файлі: {label}"
+
 #: src/shared/ui/FilterBar.tsx
 msgid "Знайдено: {rows}"
 msgstr "Знайдено: {rows}"
+
+#: src/features/documents/components/TypeProposal.tsx
+msgid "знайдено: {signs}"
+msgstr "знайдено: {signs}"
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Знайти дані у файлі"
+msgstr "Знайти дані у файлі"
 
 #: src/features/documents/components/AddresseeSearch.tsx
 msgid "Знайти посаду або групу"
@@ -9209,6 +9556,10 @@ msgstr "Зняти заборону"
 #: src/features/documents/components/DocumentCase.tsx
 msgid "Зняти заборону на знищення?"
 msgstr "Зняти заборону на знищення?"
+
+#: src/features/appeals/components/AppealActions.tsx
+msgid "Зняти позначку про повернення"
+msgstr "Зняти позначку про повернення"
 
 #: src/features/documents/components/ControlRemovals.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx
@@ -9572,6 +9923,10 @@ msgstr "Індекс і дата реєстрації не змінюються.
 msgid "Індекс складає журнал за своїм шаблоном. Шаблон нижче діє для документів із номером від створення."
 msgstr "Індекс складає журнал за своїм шаблоном. Шаблон нижче діє для документів із номером від створення."
 
+#: src/features/appeals/components/PreviousAppealField.tsx
+msgid "Індекс, зміст або ім'я"
+msgstr "Індекс, зміст або ім'я"
+
 #: src/features/appeals/pages/AppealsPage.tsx
 msgid "Індекс, зміст, заявник"
 msgstr "Індекс, зміст, заявник"
@@ -9609,6 +9964,11 @@ msgctxt "help"
 msgid "Інтеграції"
 msgstr "Інтеграції"
 
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Інформацію треба шукати серед великої кількості даних"
+msgstr "Інформацію треба шукати серед великої кількості даних"
+
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Інформація стосується життя чи свободи людини, довкілля, аварії або іншої загрози. Строк — 48 годин."
 msgstr "Інформація стосується життя чи свободи людини, довкілля, аварії або іншої загрози. Строк — 48 годин."
@@ -9627,6 +9987,10 @@ msgstr "Інше"
 msgctxt "ticket-category"
 msgid "Інше"
 msgstr "Інше"
+
+#: src/features/documents/lib/documentTypes.ts
+msgid "Інше поле цього виду вже має таке значення."
+msgstr "Інше поле цього виду вже має таке значення."
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "Інший ключ"
@@ -9751,6 +10115,10 @@ msgstr "Кабінет вимкнув вебхук: сервер не прийм
 msgid "Кабінет забуває ключ"
 msgstr "Кабінет забуває ключ"
 
+#: src/features/documents/components/TypeFieldsBuilder.tsx
+msgid "Кабінет запропонує авторові значення цього поля з тексту файлу."
+msgstr "Кабінет запропонує авторові значення цього поля з тексту файлу."
+
 #: src/features/profile/components/NotificationSettingsCard.tsx
 msgid "Кабінет зараз не надсилає листів"
 msgstr "Кабінет зараз не надсилає листів"
@@ -9776,8 +10144,16 @@ msgid "Кабінет знову прочитає тексти всіх доку
 msgstr "Кабінет знову прочитає тексти всіх документів, якими Ви керуєте. Це може тривати довго, але пошук працюватиме й далі."
 
 #: src/features/appeals/components/RedirectDialog.tsx
-msgid "Кабінет лише запише пересилання: сам лист надішліть окремо та повідомте заявника. Останній день для пересилання — {until}."
-msgstr "Кабінет лише запише пересилання: сам лист надішліть окремо та повідомте заявника. Останній день для пересилання — {until}."
+msgid "Кабінет лише запише пересилання: сам лист надішліть окремо та повідомте заявника. Строк пересилання — до {until}."
+msgstr "Кабінет лише запише пересилання: сам лист надішліть окремо та повідомте заявника. Строк пересилання — до {until}."
+
+#: src/features/appeals/components/ReturnDialog.tsx
+msgid "Кабінет лише запише повернення: сам лист із роз'ясненнями надішліть окремо."
+msgstr "Кабінет лише запише повернення: сам лист із роз'ясненнями надішліть окремо."
+
+#: src/features/appeals/components/PlanReturnDialog.tsx
+msgid "Кабінет нагадає про строк повернення. Коли надішлете лист заявнику, запишіть повернення."
+msgstr "Кабінет нагадає про строк повернення. Коли надішлете лист заявнику, запишіть повернення."
 
 #: src/features/documents/components/StartAcquaintanceDialog.tsx
 msgid "Кабінет нагадає тим, хто не встиг."
@@ -9823,6 +10199,10 @@ msgstr "Кабінет перечитує кожен файл справ при�
 msgid "Кабінет підставить у шаблон реквізити й поля, які Ви заповните нижче."
 msgstr "Кабінет підставить у шаблон реквізити й поля, які Ви заповните нижче."
 
+#: src/features/appeals/components/AppealFormCheck.tsx
+msgid "Кабінет позначить звернення й нагадає про строк повернення. Лист із роз'ясненнями надішліть окремо."
+msgstr "Кабінет позначить звернення й нагадає про строк повернення. Лист із роз'ясненнями надішліть окремо."
+
 #: src/features/external/components/Identification.tsx
 msgid "Кабінет порівняє код ЄДРПОУ в сертифікаті ключа з тим, який вказав відправник: потрібен ключ представника організації."
 msgstr "Кабінет порівняє код ЄДРПОУ в сертифікаті ключа з тим, який вказав відправник: потрібен ключ представника організації."
@@ -9855,9 +10235,17 @@ msgstr "Кабінет складе акт про анулювання й над
 msgid "Кабінет складе акт про анулювання й надішле його сторонам. Документ залишиться чинним, доки акт не погодять усі."
 msgstr "Кабінет складе акт про анулювання й надішле його сторонам. Документ залишиться чинним, доки акт не погодять усі."
 
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Кабінет створить копію сам. Вам нічого робити не потрібно."
+msgstr "Кабінет створить копію сам. Вам нічого робити не потрібно."
+
 #: src/features/admin/pages/BackupsPage.tsx
 msgid "Кабінет створює копії щодня о {hour} за Києвом."
 msgstr "Кабінет створює копії щодня о {hour} за Києвом."
+
+#: src/features/documents/components/DocumentChecks.tsx
+msgid "Кабінет шукав ці дані в тексті файлу. Він не оцінює, чи документ правильний."
+msgstr "Кабінет шукав ці дані в тексті файлу. Він не оцінює, чи документ правильний."
 
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 msgid "Кабінет шукає в цьому записі й в усьому, що під ним."
@@ -9872,6 +10260,7 @@ msgid "Кабінет<0/>організаційних документів"
 msgstr "Кабінет<0/>організаційних документів"
 
 #: src/features/casefiles/lib/caseEvidence.ts
+#: src/features/documents/lib/longTermCopies.ts
 msgid "Кабінету не дозволено звертатися до цієї служби позначок часу. Повідомте адміністратора сервера."
 msgstr "Кабінету не дозволено звертатися до цієї служби позначок часу. Повідомте адміністратора сервера."
 
@@ -10654,6 +11043,10 @@ msgstr "Коли надійде Ваша черга, документ з'яви�
 msgid "Коли надійде Ваша черга, документ з'явиться тут."
 msgstr "Коли надійде Ваша черга, документ з'явиться тут."
 
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Коли надіслали письмове повідомлення"
+msgstr "Коли надіслали письмове повідомлення"
+
 #: src/features/profile/components/NotificationSettingsCard.tsx
 msgid "Коли надсилати листи про кожен вид сповіщень"
 msgstr "Коли надсилати листи про кожен вид сповіщень"
@@ -10678,7 +11071,13 @@ msgstr "Коли підписано"
 msgid "Коли підписуєте кілька файлів або не знаєте, що обрати."
 msgstr "Коли підписуєте кілька файлів або не знаєте, що обрати."
 
+#: src/features/appeals/components/ReturnDialog.tsx
+msgid "Коли повернули"
+msgstr "Коли повернули"
+
 #: src/features/appeals/components/ExtendDialog.tsx
+#: src/features/appeals/components/RedirectDialog.tsx
+#: src/features/appeals/components/SetAsideDialog.tsx
 msgid "Коли повідомили заявника"
 msgstr "Коли повідомили заявника"
 
@@ -10686,6 +11085,16 @@ msgstr "Коли повідомили заявника"
 msgctxt "audit-field"
 msgid "Коли повідомлено заявника"
 msgstr "Коли повідомлено заявника"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Коли повідомлено про пересилання"
+msgstr "Коли повідомлено про пересилання"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Коли повідомлено про рішення не розглядати"
+msgstr "Коли повідомлено про рішення не розглядати"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -10891,6 +11300,7 @@ msgstr "Контейнер PKCS#8: лише ключ. Сертифікат ка�
 #: src/features/contracts/components/CounterpartyFilter.tsx
 #: src/features/counterparties/components/CounterpartyMissing.tsx
 #: src/features/documents/components/CounterpartyFilter.tsx
+#: src/features/documents/components/CounterpartyProposal.tsx
 msgid "Контрагент"
 msgstr "Контрагент"
 
@@ -10908,6 +11318,10 @@ msgstr "Контрагент"
 msgctxt "audit-entity"
 msgid "Контрагент документа"
 msgstr "Контрагент документа"
+
+#: src/features/documents/lib/capture.ts
+msgid "Контрагент документа є стороною договору."
+msgstr "Контрагент документа є стороною договору."
 
 #: src/features/counterparties/pages/CounterpartyPage.tsx
 msgid "Контрагент знову активний"
@@ -10948,6 +11362,10 @@ msgstr "Контрагента видалено"
 msgctxt "audit"
 msgid "Контрагента додано"
 msgstr "Контрагента додано"
+
+#: src/features/documents/lib/capture.ts
+msgid "Контрагента документа серед сторін договору не вказано."
+msgstr "Контрагента документа серед сторін договору не вказано."
 
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
 msgid "Контрагента збережено"
@@ -11077,6 +11495,10 @@ msgstr "Контрольна сума файлу не збігається із 
 msgid "Контрольна сума файлу не збігається із зареєстрованою, тому показати його не можна. Повідомте адміністратора."
 msgstr "Контрольна сума файлу не збігається із зареєстрованою, тому показати його не можна. Повідомте адміністратора."
 
+#: src/features/documents/lib/capture.ts
+msgid "контрольна цифра правильна"
+msgstr "контрольна цифра правильна"
+
 #: src/features/admin/pages/BackupsPage.tsx
 msgid "Копії платформи (головна база, облікові записи, ключі) та кожної організації: коли їх створено й чи вони читаються."
 msgstr "Копії платформи (головна база, облікові записи, ключі) та кожної організації: коли їх створено й чи вони читаються."
@@ -11090,6 +11512,10 @@ msgstr "Копії, які Ви вирішили зберегти. Бачите 
 msgid "Копій ще немає"
 msgstr "Копій ще немає"
 
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Копію буде створено після того, як документ покладуть до справи, а справу закриють."
+msgstr "Копію буде створено після того, як документ покладуть до справи, а справу закриють."
+
 #: src/shared/i18n/display.ts
 msgid "Копію надіслано"
 msgstr "Копію надіслано"
@@ -11101,6 +11527,18 @@ msgstr "Копію не буде збережено"
 #: src/features/documents/components/SigningRoute.tsx
 msgid "Копію не надіслано"
 msgstr "Копію не надіслано"
+
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Копію не продовжено"
+msgstr "Копію не продовжено"
+
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Копію не створено"
+msgstr "Копію не створено"
+
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Копію пошкоджено"
+msgstr "Копію пошкоджено"
 
 #: src/features/documents/pages/SavedRouteEditorPage.tsx
 msgid "копія"
@@ -11120,6 +11558,7 @@ msgstr "Копія неповна"
 
 #: src/features/documents/components/DocumentRegistration.tsx
 #: src/features/documents/components/RegistrationFactsFields.tsx
+#: src/features/documents/pages/IncomingDocumentPage.tsx
 #: src/features/documents/pages/JournalBookPage.tsx
 msgid "Кореспондент"
 msgstr "Кореспондент"
@@ -11789,6 +12228,11 @@ msgstr "Мова інтерфейсу"
 msgid "Можлива"
 msgstr "Можлива"
 
+#: src/features/documents/lib/capture.ts
+msgctxt "capture-level"
+msgid "Можливо"
+msgstr "Можливо"
+
 #: src/features/chats/components/Conversation.tsx
 msgid "Можливо, Вас вилучили з чату або його видалено."
 msgstr "Можливо, Вас вилучили з чату або його видалено."
@@ -11822,6 +12266,10 @@ msgstr "Можливо, посилання застаріло. Скориста�
 #: src/features/casefiles/components/CaseMissing.tsx
 msgid "Можливо, посилання неправильне або Ви не маєте доступу."
 msgstr "Можливо, посилання неправильне або Ви не маєте доступу."
+
+#: src/features/documents/components/DocumentChecks.tsx
+msgid "Можливо, такий документ уже є"
+msgstr "Можливо, такий документ уже є"
 
 #: src/features/tickets/components/FilePicker.tsx
 msgid "Можна додати не більше {maxFiles} файлів."
@@ -12066,6 +12514,11 @@ msgstr "Надано роз'яснення"
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Надати"
 msgstr "Надати"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "capture-level"
+msgid "Надійно"
+msgstr "Надійно"
 
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/appeals/pages/AppealReportPage.tsx
@@ -12319,6 +12772,11 @@ msgstr "Назва додатка {place}"
 msgid "Назва документа"
 msgstr "Назва документа"
 
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "Назва документа"
+msgstr "Назва документа"
+
 #: src/features/documents/lib/letterheads.ts
 msgid "Назва документа."
 msgstr "Назва документа."
@@ -12360,6 +12818,11 @@ msgstr "Назва нового ключа"
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Назва підписаного файлу"
 msgstr "Назва підписаного файлу"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "Назва підприємства"
+msgstr "Назва підприємства"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -12575,6 +13038,10 @@ msgstr "Напишіть у підтримку — відповідь прийд
 msgid "Напишіть у файлі DOCX позначку разом із подвійними дужками."
 msgstr "Напишіть у файлі DOCX позначку разом із подвійними дужками."
 
+#: src/features/appeals/components/ReturnDialog.tsx
+msgid "Напишіть, що заявнику треба виправити."
+msgstr "Напишіть, що заявнику треба виправити."
+
 #: src/features/documents/components/ResolutionReportDialog.tsx
 msgid "Напишіть, що зроблено."
 msgstr "Напишіть, що зроблено."
@@ -12645,6 +13112,10 @@ msgstr "Наступна сторінка"
 #: src/features/casefiles/components/CaseEvidence.tsx
 msgid "Наступне поновлення"
 msgstr "Наступне поновлення"
+
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Наступне продовження — до {nextDay}"
+msgstr "Наступне продовження — до {nextDay}"
 
 #: src/features/news/components/ArticleBody.tsx
 msgid "Наступне фото"
@@ -12834,6 +13305,10 @@ msgstr "Не вдалося відкрити файл. Спробуйте ще �
 #: src/features/profile/components/TelegramCard.tsx
 msgid "Не вдалося дізнатися, чи підключено Telegram."
 msgstr "Не вдалося дізнатися, чи підключено Telegram."
+
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Не вдалося дізнатися, чи чинні сертифікати підпису. Кабінет спробує ще раз."
+msgstr "Не вдалося дізнатися, чи чинні сертифікати підпису. Кабінет спробує ще раз."
 
 #: src/features/documents/components/AnnexesEditor.tsx
 msgid "Не вдалося додати додаток. Спробуйте ще раз."
@@ -13408,6 +13883,10 @@ msgstr "Не вдалося прочитати будову останньої �
 msgid "Не вдалося прочитати текст файлу"
 msgstr "Не вдалося прочитати текст файлу"
 
+#: src/features/documents/components/CaptureStatus.tsx
+msgid "Не вдалося прочитати текст файлу. Заповніть поля вручну."
+msgstr "Не вдалося прочитати текст файлу. Заповніть поля вручну."
+
 #: src/features/documents/components/LocalFileCheck.tsx
 msgid "Не вдалося прочитати файл"
 msgstr "Не вдалося прочитати файл"
@@ -13575,6 +14054,11 @@ msgstr "Не закривайте сторінку: підписання про�
 msgid "Не зберігати"
 msgstr "Не зберігати"
 
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "не знайдено в тексті"
+msgstr "не знайдено в тексті"
+
 #: src/features/help/pages/HelpTopicPage.tsx
 msgid "Не знайшли відповіді?"
 msgstr "Не знайшли відповіді?"
@@ -13642,6 +14126,11 @@ msgstr "Не перевірено"
 #: src/shared/i18n/display.ts
 msgid "Не перевірено сервером: прийнято без криптографічної перевірки"
 msgstr "Не перевірено сервером: прийнято без криптографічної перевірки"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "не перевірялось"
+msgstr "не перевірялось"
 
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Не пишіть тут персональних даних: короткий зміст залишиться у звітах і після їх видалення."
@@ -13722,6 +14211,10 @@ msgstr "Не розглядається"
 #: src/features/appeals/pages/AppealReportPage.tsx
 msgid "Не розглядалися"
 msgstr "Не розглядалися"
+
+#: src/features/appeals/components/AppealActions.tsx
+msgid "Не розглядати звернення"
+msgstr "Не розглядати звернення"
 
 #: src/features/documents/components/ProgressList.tsx
 msgid "Не розпочато"
@@ -13828,6 +14321,10 @@ msgstr "Недійсний"
 msgid "Недоступний"
 msgstr "Недоступний"
 
+#: src/features/appeals/components/AppealFormCheck.tsx
+msgid "Незрозуміло, про що просить заявник"
+msgstr "Незрозуміло, про що просить заявник"
+
 #: src/shared/signing/signatureRows.ts
 msgid "Некваліфікований"
 msgstr "Некваліфікований"
@@ -13835,6 +14332,10 @@ msgstr "Некваліфікований"
 #: src/features/casefiles/lib/caseEvidence.ts
 msgid "Немає"
 msgstr "Немає"
+
+#: src/features/appeals/components/AppealFormCheck.tsx
+msgid "Немає адреси заявника"
+msgstr "Немає адреси заявника"
 
 #: src/features/casefiles/pages/DestructionActsPage.tsx
 msgid "Немає актів, які очікують на Ваше погодження"
@@ -13866,6 +14367,14 @@ msgstr "Немає журналу для вхідних документів"
 msgid "Немає зв'язку з сервером надавача. Перевірте з'єднання та спробуйте ще раз."
 msgstr "Немає зв'язку з сервером надавача. Перевірте з'єднання та спробуйте ще раз."
 
+#: src/features/appeals/components/AppealFormCheck.tsx
+msgid "Немає контакту для відповіді"
+msgstr "Немає контакту для відповіді"
+
+#: src/features/appeals/components/AppealFormCheck.tsx
+msgid "Немає підпису або дати"
+msgstr "Немає підпису або дати"
+
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Немає потрібного типу?"
 msgstr "Немає потрібного типу?"
@@ -13873,6 +14382,10 @@ msgstr "Немає потрібного типу?"
 #: src/features/documents/pages/AcquaintanceSheetPage.tsx
 msgid "Немає працівників за цими умовами."
 msgstr "Немає працівників за цими умовами."
+
+#: src/features/appeals/components/AppealFormCheck.tsx
+msgid "Немає прізвища, імені чи по батькові"
+msgstr "Немає прізвища, імені чи по батькові"
 
 #: src/features/casefiles/components/CaseChoice.tsx
 #: src/features/casefiles/pages/CaseFilesPage.tsx
@@ -13924,6 +14437,11 @@ msgstr "Неправильних кодів поспіль"
 msgctxt "audit-field"
 msgid "Неправильні коди активації"
 msgstr "Неправильні коди активації"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Неправильно оформлене"
+msgstr "Неправильно оформлене"
 
 #: src/features/notifications/components/NotificationItem.tsx
 msgid "Непрочитане"
@@ -14040,6 +14558,11 @@ msgstr "Нікого не знайдено."
 msgid "Ніколи"
 msgstr "Ніколи"
 
+#: src/features/documents/components/TypeFieldsBuilder.tsx
+msgctxt "field-meaning"
+msgid "Нічого"
+msgstr "Нічого"
+
 #: src/features/documents/components/AddresseeSearch.tsx
 #: src/features/documents/components/DocumentSignatures.tsx
 #: src/features/documents/components/RecipientsField.tsx
@@ -14073,6 +14596,10 @@ msgstr "Нова відповідь у зверненні до підтримк�
 #: src/features/documents/pages/SignerGroupsPage.tsx
 msgid "Нова група"
 msgstr "Нова група"
+
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Нова копія не пройшла перевірку сервера, тому її не збережено."
+msgstr "Нова копія не пройшла перевірку сервера, тому її не збережено."
 
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
@@ -14256,6 +14783,7 @@ msgid "Новий провайдер входу"
 msgstr "Новий провайдер входу"
 
 #: src/features/appeals/components/ExtendDialog.tsx
+#: src/features/appeals/components/ShortenDialog.tsx
 #: src/features/documents/components/MoveDeadline.tsx
 #: src/features/documents/components/ResolutionDueDialog.tsx
 msgid "Новий строк"
@@ -14478,6 +15006,16 @@ msgctxt "audit-field"
 msgid "Номер"
 msgstr "Номер"
 
+#: src/features/documents/lib/capture.ts
+msgctxt "field-meaning"
+msgid "Номер"
+msgstr "Номер"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "Номер"
+msgstr "Номер"
+
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Номер або тема"
 msgstr "Номер або тема"
@@ -14486,6 +15024,7 @@ msgstr "Номер або тема"
 msgid "Номер внесено. Його бачать лише власник і адміністратор, який може змінювати весь обліковий запис."
 msgstr "Номер внесено. Його бачать лише власник і адміністратор, який може змінювати весь обліковий запис."
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/shared/contracts/ContractCard.tsx
 #: src/shared/contracts/ContractTermsFields.tsx
 msgid "Номер договору"
@@ -14511,6 +15050,7 @@ msgstr "Номер ключа доступу"
 
 #: src/features/documents/components/DocumentRegistration.tsx
 #: src/features/documents/components/RegistrationFactsFields.tsx
+#: src/features/documents/pages/IncomingDocumentPage.tsx
 msgid "Номер кореспондента"
 msgstr "Номер кореспондента"
 
@@ -14665,12 +15205,13 @@ msgid "Оберіть двох різних людей."
 msgstr "Оберіть двох різних людей."
 
 #: src/features/appeals/components/ExtendDialog.tsx
+#: src/features/appeals/components/ShortenDialog.tsx
 msgid "Оберіть день від {from} до {to}."
 msgstr "Оберіть день від {from} до {to}."
 
-#: src/features/appeals/components/RedirectDialog.tsx
-msgid "Оберіть день від надходження звернення, але не пізніше {until} і не пізніше сьогодні."
-msgstr "Оберіть день від надходження звернення, але не пізніше {until} і не пізніше сьогодні."
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Оберіть день від надходження звернення до {noticeDay}."
+msgstr "Оберіть день від надходження звернення до {noticeDay}."
 
 #: src/features/documents/components/ResolutionDialog.tsx
 msgid "Оберіть день від сьогодні до найпізнішого дозволеного."
@@ -14683,7 +15224,9 @@ msgid "Оберіть день від сьогодні, щонайбільше �
 msgstr "Оберіть день від сьогодні, щонайбільше на рік уперед."
 
 #: src/features/appeals/components/CloseDialog.tsx
-#: src/features/appeals/components/ExtendDialog.tsx
+#: src/features/appeals/components/RedirectDialog.tsx
+#: src/features/appeals/components/ReturnDialog.tsx
+#: src/features/appeals/components/SetAsideDialog.tsx
 msgid "Оберіть день між надходженням звернення та сьогодні."
 msgstr "Оберіть день між надходженням звернення та сьогодні."
 
@@ -14732,6 +15275,7 @@ msgid "Оберіть категорію."
 msgstr "Оберіть категорію."
 
 #: src/features/appeals/components/ExtendDialog.tsx
+#: src/features/appeals/components/ShortenDialog.tsx
 #: src/features/documents/components/MoveDeadline.tsx
 #: src/features/documents/components/ResolutionDueDialog.tsx
 msgid "Оберіть новий строк."
@@ -14771,6 +15315,14 @@ msgstr "Оберіть підрозділ"
 msgid "Оберіть підрозділ."
 msgstr "Оберіть підрозділ."
 
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Оберіть підставу"
+msgstr "Оберіть підставу"
+
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Оберіть підставу."
+msgstr "Оберіть підставу."
+
 #: src/features/appeals/components/CloseDialog.tsx
 msgid "Оберіть підсумок"
 msgstr "Оберіть підсумок"
@@ -14782,6 +15334,20 @@ msgstr "Оберіть підсумок розгляду."
 #: src/features/documents/components/StageConditionsField.tsx
 msgid "Оберіть поле"
 msgstr "Оберіть поле"
+
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Оберіть попереднє звернення, на яке вже відповіли."
+msgstr "Оберіть попереднє звернення, на яке вже відповіли."
+
+#: src/features/appeals/components/PlanReturnDialog.tsx
+#: src/features/appeals/components/ReturnDialog.tsx
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Оберіть причину"
+msgstr "Оберіть причину"
+
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Оберіть причину."
+msgstr "Оберіть причину."
 
 #: src/features/integrations/components/ScimDialog.tsx
 msgid "Оберіть роль"
@@ -14865,9 +15431,19 @@ msgstr "Оберіть, у якому форматі підписати доку
 msgid "Оберіть, хто заступатиме."
 msgstr "Оберіть, хто заступатиме."
 
+#: src/features/appeals/components/PlanReturnDialog.tsx
+#: src/features/appeals/components/ReturnDialog.tsx
+msgid "Оберіть, чому повертаєте."
+msgstr "Оберіть, чому повертаєте."
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Оберіть…"
 msgstr "Оберіть…"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "Обидві сторони"
+msgstr "Обидві сторони"
 
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 msgid "Обирає реєстратор"
@@ -15038,6 +15614,10 @@ msgstr "Обрати документ-відповідь"
 msgid "Обрати збережений маршрут"
 msgstr "Обрати збережений маршрут"
 
+#: src/features/appeals/components/PreviousAppealField.tsx
+msgid "Обрати інше звернення"
+msgstr "Обрати інше звернення"
+
 #: src/features/appeals/components/LinkDocumentDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 msgid "Обрати інший документ"
@@ -15089,6 +15669,10 @@ msgstr "Один або кілька файлів. Підпис записано
 #: src/features/profile/components/ColorsCard.tsx
 msgid "Один із кольорів записано з помилкою"
 msgstr "Один із кольорів записано з помилкою"
+
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Один із сертифікатів підпису або позначки часу скасовано, тому копію не продовжено. Повідомте адміністратора сервера."
+msgstr "Один із сертифікатів підпису або позначки часу скасовано, тому копію не продовжено. Повідомте адміністратора сервера."
 
 #: src/features/casefiles/lib/caseEvidence.ts
 msgid "Один із файлів справи змінився після закриття справи або не читається."
@@ -15255,10 +15839,23 @@ msgstr "Ознайомлюється"
 msgid "Ознайомтеся з документом"
 msgstr "Ознайомтеся з документом"
 
+#: src/features/documents/components/TypeSigns.tsx
+msgid "Ознак немає, тому кабінет не пропонуватиме цей вид за текстом файлу."
+msgstr "Ознак немає, тому кабінет не пропонуватиме цей вид за текстом файлу."
+
+#: src/features/documents/components/TypeSigns.tsx
+msgid "Ознака {number}"
+msgstr "Ознака {number}"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
 msgid "Ознака облікового запису"
 msgstr "Ознака облікового запису"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Ознаки виду"
+msgstr "Ознаки виду"
 
 #: src/features/external/pages/AboutEmailsPage.tsx
 msgid "Ознаки справжнього листа"
@@ -15552,6 +16149,18 @@ msgstr "Організація: {0}"
 msgid "Оригінал"
 msgstr "Оригінал"
 
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Оригінал з підписами"
+msgstr "Оригінал з підписами"
+
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Оригінал з підписами — не змінювався"
+msgstr "Оригінал з підписами — не змінювався"
+
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Оригінал пошкоджено або його немає у сховищі. Повідомте адміністратора сервера."
+msgstr "Оригінал пошкоджено або його немає у сховищі. Повідомте адміністратора сервера."
+
 #: src/features/documents/components/ProtocolNotice.tsx
 msgid "Осіб без облікового запису, а також посади й групи, за які ще ніхто не діяв, додайте до маршруту самі."
 msgstr "Осіб без облікового запису, а також посади й групи, за які ще ніхто не діяв, додайте до маршруту самі."
@@ -15709,6 +16318,11 @@ msgstr "Останній день: {day}."
 msgid "Останній крок: колеги бачать Ваше фото в документах, новинах і структурі."
 msgstr "Останній крок: колеги бачать Ваше фото в документах, новинах і структурі."
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Останній строк повернення або пересилання"
+msgstr "Останній строк повернення або пересилання"
+
 #: src/shared/signing/documentSignature.ts
 #: src/shared/signing/SigningWizard.tsx
 msgid "Останню підписану версію змінено після підписання: її контрольна сума не збігається із зареєстрованою, тому підписати її не можна. Повідомте адміністратора."
@@ -15758,6 +16372,10 @@ msgstr "Остання спроба видалення не вдалася {0}. 
 msgid "Остання спроба не вдалася"
 msgstr "Остання спроба не вдалася"
 
+#: src/features/documents/components/LongTermCopies.tsx
+msgid "Остання спроба: {attempt}"
+msgstr "Остання спроба: {attempt}"
+
 #: src/features/documents/components/SigningRoute.tsx
 msgid "Отримає копію, коли відкриється етап"
 msgstr "Отримає копію, коли відкриється етап"
@@ -15767,6 +16385,7 @@ msgid "Отримає сповіщення та побачить дані зая
 msgstr "Отримає сповіщення та побачить дані заявника. Можна призначити пізніше."
 
 #: src/features/casefiles/lib/caseEvidence.ts
+#: src/features/documents/lib/longTermCopies.ts
 msgid "Отримана позначка часу не пройшла перевірку, тому її не збережено."
 msgstr "Отримана позначка часу не пройшла перевірку, тому її не збережено."
 
@@ -16112,6 +16731,11 @@ msgctxt "destruction-act"
 msgid "Перевірка"
 msgstr "Перевірка"
 
+#: src/features/documents/components/DocumentChecks.tsx
+msgctxt "document-checks"
+msgid "Перевірка"
+msgstr "Перевірка"
+
 #: src/features/integrations/lib/display.ts
 msgctxt "webhook"
 msgid "Перевірка"
@@ -16175,6 +16799,15 @@ msgstr "Перевірку не пройдено"
 msgid "Перевірку файлу розпочато."
 msgstr "Перевірку файлу розпочато."
 
+#: src/features/documents/lib/capture.ts
+msgctxt "capture-level"
+msgid "Перевірте"
+msgstr "Перевірте"
+
+#: src/features/notifications/lib/display.ts
+msgid "Перевірте до {day}, чи не треба переслати звернення"
+msgstr "Перевірте до {day}, чи не треба переслати звернення"
+
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Перевірте код: 8 цифр, остання — контрольна."
 msgstr "Перевірте код: 8 цифр, остання — контрольна."
@@ -16182,6 +16815,10 @@ msgstr "Перевірте код: 8 цифр, остання — контрол
 #: src/features/documents/components/InviteSigner.tsx
 msgid "Перевірте кожну літеру: сюди надійде код запрошення."
 msgstr "Перевірте кожну літеру: сюди надійде код запрошення."
+
+#: src/features/appeals/components/AppealFormCheck.tsx
+msgid "Перевірте оформлення"
+msgstr "Перевірте оформлення"
 
 #: src/features/signing/pages/SigningPages.tsx
 msgid "Перевірте підписаний файл: хто підписав, хто видав сертифікат, коли підписано й чи не змінено дані."
@@ -16210,6 +16847,10 @@ msgstr "Перевірте файл і натисніть «Накласти п�
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Перевірте файл і натисніть «Підписати». Ключ і пароль використовуються лише у Вашому браузері."
 msgstr "Перевірте файл і натисніть «Підписати». Ключ і пароль використовуються лише у Вашому браузері."
+
+#: src/features/notifications/lib/display.ts
+msgid "Перевірте, чи не треба переслати звернення"
+msgstr "Перевірте, чи не треба переслати звернення"
 
 #: src/features/documents/components/LocalFileCheck.tsx
 msgid "Перевірте, чи файл досі на місці, і виберіть його ще раз."
@@ -16467,6 +17108,10 @@ msgctxt "appeal-history"
 msgid "Переслано за належністю"
 msgstr "Переслано за належністю"
 
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Переслано із запізненням"
+msgstr "Переслано із запізненням"
+
 #: src/features/chats/components/MessageItem.tsx
 msgid "Переслати"
 msgstr "Переслати"
@@ -16478,6 +17123,10 @@ msgstr "Переслати в чат"
 #: src/features/appeals/components/AppealActions.tsx
 msgid "Переслати за належністю"
 msgstr "Переслати за належністю"
+
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Переслати звернення можна було до {until}. Кабінет запише, що його переслано із запізненням."
+msgstr "Переслати звернення можна було до {until}. Кабінет запише, що його переслано із запізненням."
 
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "Перетягніть підписаний файл (і за потреби оригінал)"
@@ -17183,6 +17832,10 @@ msgctxt "audit-field"
 msgid "Підписи можна перевірити до"
 msgstr "Підписи можна перевірити до"
 
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Підписи можна перевірити й без копії протягом усього строку зберігання справи."
+msgstr "Підписи можна перевірити й без копії протягом усього строку зберігання справи."
+
 #: src/features/documents/components/ImportNote.tsx
 msgid "Підписи перевірено знову"
 msgstr "Підписи перевірено знову"
@@ -17387,6 +18040,19 @@ msgstr "Підрозділів: {0}"
 #: src/features/integrations/components/ScimTab.tsx
 msgid "Підрозділу вже немає"
 msgstr "Підрозділу вже немає"
+
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Підстава"
+msgstr "Підстава"
+
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Підстава продовження"
+msgstr "Підстава продовження"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Підстава продовження"
+msgstr "Підстава продовження"
 
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
 msgid "Підстава строку: стаття переліку документів, за яким працює організація."
@@ -17669,6 +18335,34 @@ msgstr "Пов'язати"
 msgid "Пов'язати документ"
 msgstr "Пов'язати документ"
 
+#: src/features/appeals/components/ReturnDialog.tsx
+msgid "Повернення записано"
+msgstr "Повернення записано"
+
+#: src/features/notifications/lib/display.ts
+msgid "Поверніть звернення заявнику"
+msgstr "Поверніть звернення заявнику"
+
+#: src/features/notifications/lib/display.ts
+msgid "Поверніть звернення заявнику до {day}"
+msgstr "Поверніть звернення заявнику до {day}"
+
+#: src/features/documents/components/TypeSigns.tsx
+msgid "Повернути вбудовані"
+msgstr "Повернути вбудовані"
+
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Повернути до"
+msgstr "Повернути до"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgid "Повернути до {day}"
+msgstr "Повернути до {day}"
+
+#: src/features/appeals/components/PlanReturnDialog.tsx
+msgid "Повернути до {last}"
+msgstr "Повернути до {last}"
+
 #: src/features/appeals/components/AppealActions.tsx
 #: src/features/appeals/components/ReopenDialog.tsx
 msgid "Повернути до роботи"
@@ -17678,9 +18372,18 @@ msgstr "Повернути до роботи"
 msgid "Повернути з архіву"
 msgstr "Повернути з архіву"
 
+#: src/features/appeals/components/AppealActions.tsx
+#: src/features/appeals/components/AppealFormCheck.tsx
+msgid "Повернути заявнику"
+msgstr "Повернути заявнику"
+
 #: src/features/appeals/components/ReopenDialog.tsx
 msgid "Повернути звернення до роботи?"
 msgstr "Повернути звернення до роботи?"
+
+#: src/features/appeals/components/ReturnDialog.tsx
+msgid "Повернути звернення заявнику?"
+msgstr "Повернути звернення заявнику?"
 
 #: src/features/documents/components/ResolutionItem.tsx
 #: src/features/documents/components/ResolutionReasonDialog.tsx
@@ -17700,6 +18403,11 @@ msgstr "Повернутися"
 msgid "Повернутися до кабінету"
 msgstr "Повернутися до кабінету"
 
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Повернуто для виправлення"
+msgstr "Повернуто для виправлення"
+
 #: src/features/appeals/components/AppealTimeline.tsx
 msgctxt "appeal-history"
 msgid "Повернуто до роботи"
@@ -17710,6 +18418,16 @@ msgctxt "document-history"
 msgid "Повернуто з архіву"
 msgstr "Повернуто з архіву"
 
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Повернуто заявнику"
+msgstr "Повернуто заявнику"
+
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Повернуто із запізненням"
+msgstr "Повернуто із запізненням"
+
 #: src/features/external/pages/AboutEmailsPage.tsx
 msgid "Повідомити комусь код із листа, код автентифікатора або пароль до кабінету."
 msgstr "Повідомити комусь код із листа, код автентифікатора або пароль до кабінету."
@@ -17718,6 +18436,14 @@ msgstr "Повідомити комусь код із листа, код авт�
 msgctxt "contract"
 msgid "Повідомити про непродовження, днів"
 msgstr "Повідомити про непродовження, днів"
+
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Повідомити про продовження"
+msgstr "Повідомити про продовження"
+
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Повідомити про продовження можна було до {noticeTerm}"
+msgstr "Повідомити про продовження можна було до {noticeTerm}"
 
 #: src/features/chats/components/MessageList.tsx
 msgid "Повідомлення"
@@ -17788,6 +18514,10 @@ msgstr "Повідомлення, форматування та файли"
 msgid "Повідомлень ще немає"
 msgstr "Повідомлень ще немає"
 
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Повідомте заявника в той самий день, коли пересилаєте запит."
+msgstr "Повідомте заявника в той самий день, коли пересилаєте запит."
+
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Повідомте про помилку, запропонуйте покращення або поставте запитання — відповідь прийде сюди й у сповіщення."
 msgstr "Повідомте про помилку, запропонуйте покращення або поставте запитання — відповідь прийде сюди й у сповіщення."
@@ -17840,6 +18570,11 @@ msgstr "Повторне"
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Повторне звернення"
 msgstr "Повторне звернення"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Повторне: на попереднє вже відповіли"
+msgstr "Повторне: на попереднє вже відповіли"
 
 #: src/features/appeals/pages/AppealReportPage.tsx
 msgid "Повторні"
@@ -18012,6 +18747,11 @@ msgctxt "stage-condition"
 msgid "позначено"
 msgstr "позначено"
 
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Позначено, що звернення треба повернути"
+msgstr "Позначено, що звернення треба повернути"
+
 #: src/shared/contracts/CloseContractDialog.tsx
 #: src/shared/contracts/ContractCard.tsx
 msgid "Позначити виконаним"
@@ -18021,6 +18761,10 @@ msgstr "Позначити виконаним"
 #: src/features/notifications/pages/NotificationsPage.tsx
 msgid "Позначити всі прочитаними"
 msgstr "Позначити всі прочитаними"
+
+#: src/features/appeals/components/AppealActions.tsx
+msgid "Позначити для повернення"
+msgstr "Позначити для повернення"
 
 #: src/shared/contracts/CloseContractDialog.tsx
 msgid "Позначити договір виконаним?"
@@ -18051,6 +18795,10 @@ msgstr "Позначити розірваним"
 msgid "Позначити справу переданою до архіву?"
 msgstr "Позначити справу переданою до архіву?"
 
+#: src/features/appeals/components/PlanReturnDialog.tsx
+msgid "Позначити, що звернення треба повернути?"
+msgstr "Позначити, що звернення треба повернути?"
+
 #: src/shared/i18n/display.ts
 msgctxt "document-field"
 msgid "Позначка «так» або «ні»"
@@ -18064,6 +18812,24 @@ msgstr "Позначка часу"
 msgid "Позначка часу, перевірена сервером"
 msgstr "Позначка часу, перевірена сервером"
 
+#: src/features/appeals/components/AppealActions.tsx
+msgid "Позначку знято"
+msgstr "Позначку знято"
+
+#: src/features/appeals/components/PlanReturnDialog.tsx
+msgid "Позначку поставлено"
+msgstr "Позначку поставлено"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Позначку про повернення звернення громадянина змінено"
+msgstr "Позначку про повернення звернення громадянина змінено"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Позначку про повернення знято"
+msgstr "Позначку про повернення знято"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Позначку часу для справи не отримано"
@@ -18076,6 +18842,10 @@ msgstr "позначку часу документа видав надавач, 
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Позначте дозволи, які надає роль."
 msgstr "Позначте дозволи, які надає роль."
+
+#: src/features/appeals/components/AppealFormCheck.tsx
+msgid "Позначте, чого бракує у звернення. Зареєструвати його можна в будь-якому разі."
+msgstr "Позначте, чого бракує у звернення. Зареєструвати його можна в будь-якому разі."
 
 #: src/features/documents/components/DocumentPackDialog.tsx
 msgid "Позначте, що додати. Наявні види документів не зміняться."
@@ -18306,6 +19076,16 @@ msgstr "Поновлення вимкнено"
 msgid "Поновлень"
 msgstr "Поновлень"
 
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/components/PreviousAppealField.tsx
+msgid "Попереднє звернення"
+msgstr "Попереднє звернення"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Попереднє звернення"
+msgstr "Попереднє звернення"
+
 #: src/features/news/components/ArticleBody.tsx
 msgid "Попереднє фото"
 msgstr "Попереднє фото"
@@ -18397,9 +19177,21 @@ msgstr "Порівняйте електронний файл, який маєт�
 msgid "Порівняння"
 msgstr "Порівняння"
 
+#: src/features/documents/components/DocumentChecks.tsx
+msgid "Порівняння з договором"
+msgstr "Порівняння з договором"
+
 #: src/features/documents/pages/LetterheadEditorPage.tsx
 msgid "Порожні рядки не друкуються."
 msgstr "Порожні рядки не друкуються."
+
+#: src/features/documents/lib/capture.ts
+msgid "поруч названо сторону: постачальник, покупець чи подібне"
+msgstr "поруч названо сторону: постачальник, покупець чи подібне"
+
+#: src/features/documents/lib/capture.ts
+msgid "поруч стоїть дата"
+msgstr "поруч стоїть дата"
 
 #: src/features/documents/lib/documentTypes.ts
 msgid "порядковий номер (обов'язково)"
@@ -18483,6 +19275,19 @@ msgctxt "audit-field"
 msgid "Посада або група"
 msgstr "Посада або група"
 
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "Посада підписанта"
+msgstr "Посада підписанта"
+
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Посада та ім'я керівника або заступника."
+msgstr "Посада та ім'я керівника або заступника."
+
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Посада та ім'я керівника."
+msgstr "Посада та ім'я керівника."
+
 #: src/features/documents/lib/addressees.ts
 msgid "Посада: діє будь-хто, хто її обіймає"
 msgstr "Посада: діє будь-хто, хто її обіймає"
@@ -18534,9 +19339,18 @@ msgstr "Посилання неповне"
 msgid "Посилання особисте, не передавайте його нікому. Воно діє до {until}."
 msgstr "Посилання особисте, не передавайте його нікому. Воно діє до {until}."
 
+#: src/features/appeals/components/PlanReturnDialog.tsx
+msgid "Поставити позначку"
+msgstr "Поставити позначку"
+
 #: src/features/news/components/ReactionBar.tsx
 msgid "Поставити реакцію"
 msgstr "Поставити реакцію"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "Постачальник"
+msgstr "Постачальник"
 
 #: src/shared/i18n/display.ts
 msgctxt "case-file"
@@ -18747,9 +19561,22 @@ msgstr "Пошук у тексті документів"
 msgid "Пошук чатів"
 msgstr "Пошук чатів"
 
+#: src/features/appeals/components/SetAsideDialog.tsx
 #: src/features/documents/components/PaperImportedSignatures.tsx
 msgid "Пояснення"
 msgstr "Пояснення"
+
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Поясніть рішення."
+msgstr "Поясніть рішення."
+
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Поясніть, чому потрібно більше часу."
+msgstr "Поясніть, чому потрібно більше часу."
+
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Поясніть, чому це питання не Ваше."
+msgstr "Поясніть, чому це питання не Ваше."
 
 #: src/features/documents/components/AcquaintanceTable.tsx
 #: src/features/documents/lib/recipients.ts
@@ -18844,6 +19671,7 @@ msgstr "Предмет договору"
 #: src/features/documents/components/CounterpartiesField.tsx
 #: src/features/documents/components/RouteField.tsx
 #: src/features/documents/components/TypeFieldsBuilder.tsx
+#: src/features/documents/components/TypeSigns.tsx
 msgid "Прибрано: {name}"
 msgstr "Прибрано: {name}"
 
@@ -18853,7 +19681,10 @@ msgstr "Прибрано: {tag}"
 
 #: src/features/chats/components/MessageItem.tsx
 #: src/features/documents/components/AnnexesEditor.tsx
+#: src/features/documents/components/AnsweredNote.tsx
+#: src/features/documents/components/CaptureProposal.tsx
 #: src/features/documents/components/RouteField.tsx
+#: src/features/documents/components/TypeProposal.tsx
 #: src/features/news/pages/NewsEditorPage.tsx
 #: src/shared/ui/PersonSearch.tsx
 msgid "Прибрати"
@@ -18929,6 +19760,14 @@ msgstr "Прибрати контрагента: {name}"
 msgid "Прибрати обкладинку"
 msgstr "Прибрати обкладинку"
 
+#: src/features/documents/components/TypeSigns.tsx
+msgid "Прибрати ознаку: {name}"
+msgstr "Прибрати ознаку: {name}"
+
+#: src/features/documents/components/AnsweredNote.tsx
+msgid "Прибрати підказку про відповідь на документ {number}"
+msgstr "Прибрати підказку про відповідь на документ {number}"
+
 #: src/features/documents/components/TypeFieldsBuilder.tsx
 msgid "Прибрати поле: {name}"
 msgstr "Прибрати поле: {name}"
@@ -18941,6 +19780,11 @@ msgstr "Прибрати посаду"
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Прибрати посилання"
 msgstr "Прибрати посилання"
+
+#: src/features/documents/components/CaptureProposal.tsx
+#: src/features/documents/components/TypeProposal.tsx
+msgid "Прибрати пропозицію: {label}"
+msgstr "Прибрати пропозицію: {label}"
 
 #: src/features/documents/components/TagsField.tsx
 msgid "Прибрати тег «{tag}»"
@@ -19058,7 +19902,6 @@ msgstr "Приклад номера: {example}"
 
 #: src/features/appeals/components/AssignDialog.tsx
 #: src/features/appeals/components/CloseDialog.tsx
-#: src/features/appeals/components/RedirectDialog.tsx
 #: src/features/casefiles/pages/DestructionActPage.tsx
 #: src/features/counterparties/components/ContactsField.tsx
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
@@ -19103,6 +19946,8 @@ msgstr "Приховане повідомлення"
 
 #: src/features/appeals/components/ExtendDialog.tsx
 #: src/features/appeals/components/ReopenDialog.tsx
+#: src/features/appeals/components/SetAsideDialog.tsx
+#: src/features/appeals/components/ShortenDialog.tsx
 #: src/features/casefiles/components/ReasonDialog.tsx
 #: src/features/documents/components/ControlRemovals.tsx
 #: src/features/documents/components/DecisionDialog.tsx
@@ -19157,6 +20002,11 @@ msgstr "Причина відмови"
 msgctxt "audit-field"
 msgid "Причина завершення"
 msgstr "Причина завершення"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Причина запланованого повернення"
+msgstr "Причина запланованого повернення"
 
 #: src/features/documents/components/DecisionDialog.tsx
 #: src/features/documents/components/HoldDocumentDialog.tsx
@@ -19228,6 +20078,11 @@ msgstr "Прізвище або пошта"
 msgid "Прізвище та ім'я автора внизу листа."
 msgstr "Прізвище та ім'я автора внизу листа."
 
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "Прізвище та ім'я підписанта"
+msgstr "Прізвище та ім'я підписанта"
+
 #: src/features/documents/components/DocumentSignatures.tsx
 msgid "Прізвище, ім'я або РНОКПП"
 msgstr "Прізвище, ім'я або РНОКПП"
@@ -19278,6 +20133,10 @@ msgstr "Про що повідомляти"
 msgctxt "help"
 msgid "Про що приходять сповіщення"
 msgstr "Про що приходять сповіщення"
+
+#: src/features/documents/components/TypeSigns.tsx
+msgid "Про що свідчить"
+msgstr "Про що свідчить"
 
 #: src/features/profile/components/ChannelCategories.tsx
 msgid "Про що сповіщати в Telegram"
@@ -19417,6 +20276,10 @@ msgstr "Проіндексовано"
 msgid "Проіндексовано лише початок тексту"
 msgstr "Проіндексовано лише початок тексту"
 
+#: src/features/documents/lib/capture.ts
+msgid "прописом написано іншу суму"
+msgstr "прописом написано іншу суму"
+
 #: src/features/appeals/pages/AppealsPage.tsx
 msgid "Пропозиції, заяви, скарги та запити на інформацію зі строками розгляду."
 msgstr "Пропозиції, заяви, скарги та запити на інформацію зі строками розгляду."
@@ -19478,6 +20341,11 @@ msgstr "Прострочено документів"
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 msgid "Прострочено зараз"
 msgstr "Прострочено зараз"
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Просять великий обсяг інформації"
+msgstr "Просять великий обсяг інформації"
 
 #: src/shared/signing/signatureRows.ts
 msgid "ПРОТОКОЛ"
@@ -19559,6 +20427,10 @@ msgstr "Прочитайте документ, перш ніж підписув�
 msgid "Прочитайте файл і натисніть «Підтвердити ознайомлення». Підпис і ключ для цього не потрібні."
 msgstr "Прочитайте файл і натисніть «Підтвердити ознайомлення». Підпис і ключ для цього не потрібні."
 
+#: src/features/documents/components/CaptureStatus.tsx
+msgid "Прочитано лише початок файлу."
+msgstr "Прочитано лише початок файлу."
+
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Публікація"
 msgstr "Публікація"
@@ -19604,6 +20476,11 @@ msgstr "Раніше видалено. Позначте, якщо він зно�
 #: src/features/documents/components/ResolutionDueWay.tsx
 msgid "Рахуємо від завтра, без вихідних і неробочих днів організації."
 msgstr "Рахуємо від завтра, без вихідних і неробочих днів організації."
+
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "Рахунок IBAN"
+msgstr "Рахунок IBAN"
 
 #: src/features/chats/components/MessageItem.tsx
 msgid "Реакції"
@@ -19881,6 +20758,10 @@ msgstr "Результати пошуку"
 msgid "Реквізити"
 msgstr "Реквізити"
 
+#: src/features/documents/components/DocumentChecks.tsx
+msgid "Реквізити в тексті файлу"
+msgstr "Реквізити в тексті файлу"
+
 #: src/features/documents/components/TypeLetterhead.tsx
 msgid "Реквізити на бланку"
 msgstr "Реквізити на бланку"
@@ -19975,6 +20856,10 @@ msgstr "рік чотирма цифрами"
 #: src/features/documents/pages/DocumentSheetPage.tsx
 msgid "Рішення"
 msgstr "Рішення"
+
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Рішення записано"
+msgstr "Рішення записано"
 
 #: src/features/documents/components/SeveralDecisionsDialog.tsx
 #: src/features/documents/pages/DocumentPage.tsx
@@ -20078,6 +20963,10 @@ msgstr "Робочих днів до строку не лишилося"
 #: src/features/documents/components/ResolutionDueWay.tsx
 msgid "Робочі дні"
 msgstr "Робочі дні"
+
+#: src/features/appeals/components/ReturnDialog.tsx
+msgid "Роз'яснення заявнику"
+msgstr "Роз'яснення заявнику"
 
 #: src/features/contracts/components/DisagreementFilter.tsx
 #: src/shared/contracts/ContractDisagreements.tsx
@@ -20212,9 +21101,17 @@ msgctxt "audit-field"
 msgid "Розміщення реквізитів"
 msgstr "Розміщення реквізитів"
 
+#: src/features/documents/components/CaptureStatus.tsx
+msgid "Розпізнаємо скан… Це довше, ніж прочитати текст. Можете заповнювати поля далі."
+msgstr "Розпізнаємо скан… Це довше, ніж прочитати текст. Можете заповнювати поля далі."
+
 #: src/features/documents/components/TextSnippet.tsx
 msgid "Розпізнано зі скану"
 msgstr "Розпізнано зі скану"
+
+#: src/features/documents/components/CaptureStatus.tsx
+msgid "Розпізнати скан"
+msgstr "Розпізнати скан"
 
 #: src/features/documents/components/DocumentAcquaintance.tsx
 msgid "Розпочато {day}, {starter}"
@@ -20419,6 +21316,16 @@ msgstr "Свідчення не підтверджено"
 #: src/features/casefiles/lib/caseEvidence.ts
 msgid "Свідчення не поновили, поки сертифікат служби позначок часу був чинний."
 msgstr "Свідчення не поновили, поки сертифікат служби позначок часу був чинний."
+
+#: src/features/documents/lib/typeSigns.ts
+msgctxt "type-sign"
+msgid "Свідчить за цей вид"
+msgstr "Свідчить за цей вид"
+
+#: src/features/documents/lib/typeSigns.ts
+msgctxt "type-sign"
+msgid "Свідчить проти"
+msgstr "Свідчить проти"
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Світла"
@@ -20653,6 +21560,16 @@ msgstr "Сертифікат: {certificateIssuer}, № {certificateSerialNumber}
 msgid "Сертифікати"
 msgstr "Сертифікати"
 
+#: src/features/documents/lib/typeSigns.ts
+msgctxt "type-sign"
+msgid "Сильно свідчить за цей вид"
+msgstr "Сильно свідчить за цей вид"
+
+#: src/features/documents/lib/typeSigns.ts
+msgctxt "type-sign"
+msgid "Сильно свідчить проти"
+msgstr "Сильно свідчить проти"
+
 #: src/features/documents/components/TypeFieldsBuilder.tsx
 msgid "Символів, до {most}. Можна не вказувати."
 msgstr "Символів, до {most}. Можна не вказувати."
@@ -20730,6 +21647,15 @@ msgctxt "appeal"
 msgid "Скарга"
 msgstr "Скарга"
 
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Скаргу не можна пересилати тому органу чи тій особі, на яких скаржиться заявник."
+msgstr "Скаргу не можна пересилати тому органу чи тій особі, на яких скаржиться заявник."
+
+#: src/shared/i18n/display.ts
+msgctxt "appeal"
+msgid "Скаргу подано із запізненням"
+msgstr "Скаргу подано із запізненням"
+
 #: src/features/casefiles/pages/DestructionActPage.tsx
 msgid "Скасовано"
 msgstr "Скасовано"
@@ -20756,8 +21682,12 @@ msgstr "Скасовано."
 #: src/features/appeals/components/ExtendDialog.tsx
 #: src/features/appeals/components/LinkDocumentDialog.tsx
 #: src/features/appeals/components/NonWorkingDayDialog.tsx
+#: src/features/appeals/components/PlanReturnDialog.tsx
 #: src/features/appeals/components/RedirectDialog.tsx
 #: src/features/appeals/components/ReopenDialog.tsx
+#: src/features/appeals/components/ReturnDialog.tsx
+#: src/features/appeals/components/SetAsideDialog.tsx
+#: src/features/appeals/components/ShortenDialog.tsx
 #: src/features/appeals/components/TopicDialog.tsx
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/casefiles/components/ExecuteActDialog.tsx
@@ -20960,6 +21890,15 @@ msgctxt "contract-state"
 msgid "Скоро закінчується"
 msgstr "Скоро закінчується"
 
+#: src/features/appeals/components/AppealActions.tsx
+#: src/features/appeals/components/ShortenDialog.tsx
+msgid "Скоротити строк"
+msgstr "Скоротити строк"
+
+#: src/features/appeals/components/ShortenDialog.tsx
+msgid "Скоротити строк розгляду?"
+msgstr "Скоротити строк розгляду?"
+
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Скорочена назва"
 msgstr "Скорочена назва"
@@ -20973,10 +21912,18 @@ msgstr "Скорочена назва"
 msgid "Скорочена назва організації"
 msgstr "Скорочена назва організації"
 
+#: src/features/documents/components/TypeSigns.tsx
+msgid "Слова в документі"
+msgstr "Слова в документі"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/IncomingDocumentPage.tsx
 msgid "Слова, за якими документ легко знайти в реєстрі. Після кожного натисніть Enter."
 msgstr "Слова, за якими документ легко знайти в реєстрі. Після кожного натисніть Enter."
+
+#: src/features/documents/pages/DocumentTypeEditorPage.tsx
+msgid "Слова, за якими кабінет пропонує цей вид для обраного файлу. Вид обирає людина: кабінет його лише пропонує."
+msgstr "Слова, за якими кабінет пропонує цей вид для обраного файлу. Вид обирає людина: кабінет його лише пропонує."
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -20988,12 +21935,21 @@ msgid "Служба позначок часу"
 msgstr "Служба позначок часу"
 
 #: src/features/casefiles/lib/caseEvidence.ts
+#: src/features/documents/lib/longTermCopies.ts
 msgid "Служба позначок часу відхилила запит. Повідомте адміністратора сервера."
 msgstr "Служба позначок часу відхилила запит. Повідомте адміністратора сервера."
 
 #: src/features/casefiles/lib/caseEvidence.ts
 msgid "Служба позначок часу не відповідає."
 msgstr "Служба позначок часу не відповідає."
+
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Служба позначок часу не відповідає. Кабінет спробує ще раз."
+msgstr "Служба позначок часу не відповідає. Кабінет спробує ще раз."
+
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Служби позначок часу або надавача сертифіката немає в Довірчому списку, тому копію не збережено."
+msgstr "Служби позначок часу або надавача сертифіката немає в Довірчому списку, тому копію не збережено."
 
 #: src/features/casefiles/lib/caseEvidence.ts
 msgid "Служби позначок часу немає в Довірчому списку, тому її позначку не збережено."
@@ -21033,6 +21989,10 @@ msgstr "Спершу завантажте архівний пакет і пер�
 #: src/shared/signing/client.ts
 msgid "Спершу зчитайте ключ."
 msgstr "Спершу зчитайте ключ."
+
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Спершу надішліть заявнику письмове повідомлення з обґрунтуванням. Кабінет його не надсилає. Найпізніший строк — {to}."
+msgstr "Спершу надішліть заявнику письмове повідомлення з обґрунтуванням. Кабінет його не надсилає. Найпізніший строк — {to}."
 
 #: src/features/appeals/components/ExtendDialog.tsx
 msgid "Спершу повідомте заявника про продовження та його причину. Найпізніший строк — {to}."
@@ -21268,6 +22228,10 @@ msgstr "Справи акта"
 msgid "Справи, строк зберігання яких минув"
 msgstr "Справи, строк зберігання яких минув"
 
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Справу внесено до акта про знищення, тому копію не створюють."
+msgstr "Справу внесено до акта про знищення, тому копію не створюють."
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Справу додано до номенклатури"
@@ -21317,6 +22281,7 @@ msgstr "Спроби"
 msgid "Спробувати решту ще раз"
 msgstr "Спробувати решту ще раз"
 
+#: src/features/documents/components/CaptureStatus.tsx
 #: src/features/documents/components/SeveralSigningDialog.tsx
 #: src/features/documents/pages/VerifyDocumentPage.tsx
 #: src/features/external/components/InvitedDocument.tsx
@@ -21768,6 +22733,30 @@ msgstr "Стовпець"
 msgid "Стовпці: {importColumns}."
 msgstr "Стовпці: {importColumns}."
 
+#: src/features/documents/lib/capture.ts
+msgid "стоїть в одному рядку з номером"
+msgstr "стоїть в одному рядку з номером"
+
+#: src/features/documents/lib/capture.ts
+msgid "стоїть на початку документа"
+msgstr "стоїть на початку документа"
+
+#: src/features/documents/lib/capture.ts
+msgid "стоїть після форми власності: ТОВ, АТ чи подібної"
+msgstr "стоїть після форми власності: ТОВ, АТ чи подібної"
+
+#: src/features/documents/lib/capture.ts
+msgid "стоїть поруч зі словом «разом» чи подібним"
+msgstr "стоїть поруч зі словом «разом» чи подібним"
+
+#: src/features/documents/lib/capture.ts
+msgid "стоїть поруч зі словом, яке його називає"
+msgstr "стоїть поруч зі словом, яке його називає"
+
+#: src/features/documents/lib/capture.ts
+msgid "стоїть поруч із назвою документа"
+msgstr "стоїть поруч із назвою документа"
+
 #: src/shared/pdf/PdfPage.tsx
 msgid "Сторінка {number} з {count}"
 msgstr "Сторінка {number} з {count}"
@@ -21828,6 +22817,10 @@ msgctxt "audit-field"
 msgid "Строк"
 msgstr "Строк"
 
+#: src/features/appeals/components/DeadlineNote.tsx
+msgid "Строк — {weekday}, {day}. Останній робочий день перед ним — {last}."
+msgstr "Строк — {weekday}, {day}. Останній робочий день перед ним — {last}."
+
 #: src/features/documents/components/ResolutionDialog.tsx
 msgid "Строк буде як в основного доручення: {parentDay}."
 msgstr "Строк буде як в основного доручення: {parentDay}."
@@ -21842,6 +22835,11 @@ msgid "Строк виконання (необов'язково)"
 msgstr "Строк виконання (необов'язково)"
 
 #: src/features/integrations/components/ApiKeyDialog.tsx
+msgid "Строк дії"
+msgstr "Строк дії"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
 msgid "Строк дії"
 msgstr "Строк дії"
 
@@ -21883,6 +22881,11 @@ msgstr "Строк дії токена"
 #: src/features/integrations/components/ScimTab.tsx
 msgid "Строк дії токена минув"
 msgstr "Строк дії токена минув"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Строк довгострокової копії минув"
+msgstr "Строк довгострокової копії минув"
 
 #: src/features/notifications/lib/display.ts
 msgid "Строк документа змінено"
@@ -21944,6 +22947,11 @@ msgctxt "audit"
 msgid "Строк звернення громадянина продовжено"
 msgstr "Строк звернення громадянина продовжено"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Строк звернення громадянина скорочено"
+msgstr "Строк звернення громадянина скорочено"
+
 #: src/features/documents/components/MoveDeadline.tsx
 msgid "Строк змінено"
 msgstr "Строк змінено"
@@ -21988,6 +22996,19 @@ msgctxt "resolution-list"
 msgid "Строк невдовзі"
 msgstr "Строк невдовзі"
 
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Строк останньої позначки минув, продовжити копію вже не можна. Оригінал збережено без змін."
+msgstr "Строк останньої позначки минув, продовжити копію вже не можна. Оригінал збережено без змін."
+
+#: src/features/appeals/components/ReturnDialog.tsx
+msgid "Строк повернення минув {last}. Можливо, звернення вже треба розглянути по суті."
+msgstr "Строк повернення минув {last}. Можливо, звернення вже треба розглянути по суті."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Строк повідомлення про продовження"
+msgstr "Строк повідомлення про продовження"
+
 #: src/features/appeals/components/ExtendDialog.tsx
 msgid "Строк продовжено"
 msgstr "Строк продовжено"
@@ -22009,6 +23030,15 @@ msgstr "Строк рахується з 1 січня року, що наста�
 #: src/features/appeals/components/AppealFacts.tsx
 msgid "Строк розгляду"
 msgstr "Строк розгляду"
+
+#: src/features/appeals/components/ShortenDialog.tsx
+msgid "Строк скорочено"
+msgstr "Строк скорочено"
+
+#: src/features/appeals/components/AppealTimeline.tsx
+msgctxt "appeal-history"
+msgid "Строк скорочено"
+msgstr "Строк скорочено"
 
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Строк скорочується з місяця до 15 днів."
@@ -22068,6 +23098,7 @@ msgstr "Суботи й неділі вже вважаються неробоч�
 
 #: src/features/contracts/components/ContractFilters.tsx
 #: src/features/contracts/pages/ContractsPage.tsx
+#: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/shared/contracts/ContractCard.tsx
 #: src/shared/contracts/ContractTermsFields.tsx
 msgid "Сума"
@@ -22082,6 +23113,29 @@ msgstr "Сума"
 msgctxt "contract"
 msgid "Сума"
 msgstr "Сума"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "field-meaning"
+msgid "Сума"
+msgstr "Сума"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "Сума"
+msgstr "Сума"
+
+#: src/features/documents/lib/capture.ts
+msgctxt "requisite"
+msgid "Сума або кількість"
+msgstr "Сума або кількість"
+
+#: src/features/documents/lib/capture.ts
+msgid "сума без ПДВ і ПДВ разом дають це число"
+msgstr "сума без ПДВ і ПДВ разом дають це число"
+
+#: src/features/documents/lib/capture.ts
+msgid "Сума більша за суму договору, але різницею може бути ПДВ: порівняйте самі."
+msgstr "Сума більша за суму договору, але різницею може бути ПДВ: порівняйте самі."
 
 #: src/features/contracts/components/ContractFilters.tsx
 msgid "Сума від"
@@ -22116,6 +23170,22 @@ msgstr "Сумнівно"
 msgid "Сумно"
 msgstr "Сумно"
 
+#: src/features/documents/lib/capture.ts
+msgid "Суму не порівняно: валюта документа й договору різна."
+msgstr "Суму не порівняно: валюта документа й договору різна."
+
+#: src/features/documents/lib/capture.ts
+msgid "Суму не порівняно: сума договору Вам недоступна або її не вказано."
+msgstr "Суму не порівняно: сума договору Вам недоступна або її не вказано."
+
+#: src/features/documents/lib/capture.ts
+msgid "Суму не порівняно: у картці документа не вказано валюту."
+msgstr "Суму не порівняно: у картці документа не вказано валюту."
+
+#: src/features/documents/lib/capture.ts
+msgid "Суму не порівняно: у картці документа немає суми."
+msgstr "Суму не порівняно: у картці документа немає суми."
+
 #: src/features/documents/components/ComposedFile.tsx
 msgid "Сформовано в кабінеті · {size}"
 msgstr "Сформовано в кабінеті · {size}"
@@ -22148,6 +23218,14 @@ msgstr "Сховище ключів Java. У такому файлі ключі 
 #: src/shared/i18n/display.ts
 msgid "Сховище файлів"
 msgstr "Сховище файлів"
+
+#: src/features/documents/lib/capture.ts
+msgid "схожа назва є в довіднику"
+msgstr "схожа назва є в довіднику"
+
+#: src/features/documents/components/AnsweredNote.tsx
+msgid "Схоже на відповідь на Ваш документ {number}"
+msgstr "Схоже на відповідь на Ваш документ {number}"
 
 #: src/features/appeals/components/DuplicateNotice.tsx
 msgid "Схоже на повторне звернення"
@@ -22194,6 +23272,14 @@ msgstr "Так"
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Так, щоб повідомити, чи він чинний"
 msgstr "Так, щоб повідомити, чи він чинний"
+
+#: src/features/documents/lib/typeSigns.ts
+msgid "Така ознака вже є."
+msgstr "Така ознака вже є."
+
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Таке рішення ухвалює керівник. Кабінет лише запише його: заявника повідомте окремо."
+msgstr "Таке рішення ухвалює керівник. Кабінет лише запише його: заявника повідомте окремо."
 
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 msgid "Такий документ має умови: сторони, суму, строк. Він потрапляє до реєстру договорів, а кабінет нагадує про його строк."
@@ -22579,6 +23665,14 @@ msgstr "Тло сторінки"
 msgid "той самий для кожного документа"
 msgstr "той самий для кожного документа"
 
+#: src/features/documents/components/DocumentChecks.tsx
+msgid "Той самий контрагент і номер, але інша дата або сума."
+msgstr "Той самий контрагент і номер, але інша дата або сума."
+
+#: src/features/documents/components/DocumentChecks.tsx
+msgid "Той самий контрагент і номер; дата й сума не відрізняються, наскільки їх вказано."
+msgstr "Той самий контрагент і номер; дата й сума не відрізняються, наскільки їх вказано."
+
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Той самий, що реєструє"
 msgstr "Той самий, що реєструє"
@@ -22613,6 +23707,16 @@ msgstr "Тривале зберігання"
 msgctxt "help"
 msgid "Тривалість сеансу та вихід із кабінету"
 msgstr "Тривалість сеансу та вихід із кабінету"
+
+#: src/features/documents/lib/typeSigns.ts
+msgctxt "type-sign"
+msgid "Трохи свідчить за цей вид"
+msgstr "Трохи свідчить за цей вид"
+
+#: src/features/documents/lib/typeSigns.ts
+msgctxt "type-sign"
+msgid "Трохи свідчить проти"
+msgstr "Трохи свідчить проти"
 
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Тут будуть документи, до маршруту яких Вас додали."
@@ -22754,6 +23858,10 @@ msgstr "У додатку"
 msgid "У додатку № {number}"
 msgstr "У додатку № {number}"
 
+#: src/features/documents/lib/longTermCopies.ts
+msgid "У документа немає підписів, які перевірив сервер, тому копії для нього не створюють."
+msgstr "У документа немає підписів, які перевірив сервер, тому копії для нього не створюють."
+
 #: src/shared/signing/SealNote.tsx
 msgid "У документі та в журналі буде записано, що печатку наклали Ви."
 msgstr "У документі та в журналі буде записано, що печатку наклали Ви."
@@ -22815,6 +23923,11 @@ msgstr "У маршруті вже не підписує людина, яка п
 msgid "У маршруті: {participantName}"
 msgstr "У маршруті: {participantName}"
 
+#: src/features/documents/lib/typeSigns.ts
+msgctxt "type-sign"
+msgid "У назві"
+msgstr "У назві"
+
 #: src/features/documents/pages/JournalEditorPage.tsx
 msgid "У неактивному журналі нові документи не реєструють, а його записи можна читати."
 msgstr "У неактивному журналі нові документи не реєструють, а його записи можна читати."
@@ -22822,6 +23935,10 @@ msgstr "У неактивному журналі нові документи н�
 #: src/features/integrations/components/ScimDialog.tsx
 msgid "У ньому з'являтимуться нові працівники. Перевести їх можна пізніше."
 msgstr "У ньому з'являтимуться нові працівники. Перевести їх можна пізніше."
+
+#: src/features/documents/lib/longTermCopies.ts
+msgid "У підписі бракує даних для перевірки, а отримати їх кабінет не може."
+msgstr "У підписі бракує даних для перевірки, а отримати їх кабінет не може."
 
 #: src/features/structure/pages/UnitPage.tsx
 msgid "У підрозділі ще немає працівників"
@@ -22867,9 +23984,17 @@ msgstr "У справі"
 msgid "У справі ще немає документів"
 msgstr "У справі ще немає документів"
 
+#: src/features/documents/components/CounterpartyCodeNote.tsx
+msgid "У файлі є код {code}. У довіднику контрагентів його не знайдено."
+msgstr "У файлі є код {code}. У довіднику контрагентів його не знайдено."
+
 #: src/shared/pdf/PdfViewer.tsx
 msgid "У файлі є сценарії. Кабінет їх не виконує, тому в іншій програмі файл може виглядати інакше."
 msgstr "У файлі є сценарії. Кабінет їх не виконує, тому в іншій програмі файл може виглядати інакше."
+
+#: src/features/documents/components/CaptureStatus.tsx
+msgid "У файлі знайдено дані для картки. Кабінет лише пропонує: перевірте значення під полями й візьміть потрібні."
+msgstr "У файлі знайдено дані для картки. Кабінет лише пропонує: перевірте значення під полями й візьміть потрібні."
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "у файлі кілька нових підписів"
@@ -22883,6 +24008,10 @@ msgstr "У файлі лежать сертифікати й відповіді 
 msgid "У файлі не знайдено підписів."
 msgstr "У файлі не знайдено підписів."
 
+#: src/features/documents/components/CaptureStatus.tsx
+msgid "У файлі не знайдено тексту. Заповніть поля вручну."
+msgstr "У файлі не знайдено тексту. Заповніть поля вручну."
+
 #: src/features/signing/components/SignedFiles.tsx
 msgid "у файлі немає попередніх підписів документа"
 msgstr "у файлі немає попередніх підписів документа"
@@ -22894,6 +24023,14 @@ msgstr "У файлі немає часу підписання"
 #: src/shared/pdf/PdfViewer.tsx
 msgid "У файлі понад 2000 сторінок. Завантажте його, щоб прочитати у своїй програмі."
 msgstr "У файлі понад 2000 сторінок. Завантажте його, щоб прочитати у своїй програмі."
+
+#: src/features/documents/components/CaptureProposal.tsx
+msgid "У файлі: {found}"
+msgstr "У файлі: {found}"
+
+#: src/features/documents/components/CounterpartyProposal.tsx
+msgid "У файлі: {name}. У довіднику контрагентів такої назви не знайдено."
+msgstr "У файлі: {name}. У довіднику контрагентів такої назви не знайдено."
 
 #: src/shared/signing/client.ts
 msgid "У цьому PDF немає підписів. Якщо файл завантажено з картки документа, візьміть підписаний PDF у розділі «Підписи», а не оригінал документа."
@@ -23486,6 +24623,10 @@ msgstr "Файл документа сформовано"
 msgid "Файл завеликий для підписання у браузері (понад 25 МБ). Попросіть автора замінити його меншим."
 msgstr "Файл завеликий для підписання у браузері (понад 25 МБ). Попросіть автора замінити його меншим."
 
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Файл завеликий: налаштування кабінету не дають змоги створити копію."
+msgstr "Файл завеликий: налаштування кабінету не дають змоги створити копію."
+
 #: src/features/documents/components/DocumentHistory.tsx
 msgctxt "document-history"
 msgid "Файл замінено"
@@ -23530,6 +24671,10 @@ msgstr "Файл містить динамічну форму (XFA). Кабін�
 msgid "Файл не збережено в кабінеті"
 msgstr "Файл не збережено в кабінеті"
 
+#: src/features/documents/components/TypeProposal.tsx
+msgid "Файл однаково схожий на кілька видів. Оберіть один:"
+msgstr "Файл однаково схожий на кілька видів. Оберіть один:"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Файл підписано"
 msgstr "Файл підписано"
@@ -23568,6 +24713,10 @@ msgstr "Файл підпису не вдалося прочитати"
 #: src/features/documents/components/ComposedFile.tsx
 msgid "Файл сформовано у форматі DOCX"
 msgstr "Файл сформовано у форматі DOCX"
+
+#: src/features/documents/components/TypeProposal.tsx
+msgid "Файл схожий на: {names}"
+msgstr "Файл схожий на: {names}"
 
 #: src/features/documents/components/TemplateDialog.tsx
 msgid "Файл шаблону більший за 5 МБ. Оберіть менший."
@@ -23673,6 +24822,10 @@ msgstr "Файли, які проходять маршрут разом із д�
 #: src/features/casefiles/components/CaseEvidence.tsx
 msgid "Файлів охоплено"
 msgstr "Файлів охоплено"
+
+#: src/features/documents/lib/longTermCopies.ts
+msgid "Файлу потрібно більше позначок часу, ніж дозволено. Повідомте адміністратора сервера."
+msgstr "Файлу потрібно більше позначок часу, ніж дозволено. Повідомте адміністратора сервера."
 
 #: src/shared/i18n/display.ts
 msgctxt "counterparty"
@@ -23854,10 +25007,33 @@ msgctxt "audit-field"
 msgid "Хто виконав дію"
 msgstr "Хто виконав дію"
 
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Хто вирішив"
+msgstr "Хто вирішив"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Хто вирішив"
 msgstr "Хто вирішив"
+
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Хто вирішив не розглядати"
+msgstr "Хто вирішив не розглядати"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Хто вирішив не розглядати"
+msgstr "Хто вирішив не розглядати"
+
+#: src/features/appeals/components/AppealFacts.tsx
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Хто вирішив продовжити"
+msgstr "Хто вирішив продовжити"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Хто вирішив продовжити"
+msgstr "Хто вирішив продовжити"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -24050,6 +25226,10 @@ msgstr "Це найбільша кількість провайдерів: {limi
 msgid "Це не означає, що документ недійсний. Спробуйте ще раз трохи пізніше."
 msgstr "Це не означає, що документ недійсний. Спробуйте ще раз трохи пізніше."
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Це неробочий день. Вкажіть день, коли звернення справді надійшло: кабінет рахує строк від нього."
+msgstr "Це неробочий день. Вкажіть день, коли звернення справді надійшло: кабінет рахує строк від нього."
+
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Це організація"
 msgstr "Це організація"
@@ -24057,6 +25237,14 @@ msgstr "Це організація"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Це оригінал без підписів. Підписані файли завантажуйте в розділі «Підписи»."
 msgstr "Це оригінал без підписів. Підписані файли завантажуйте в розділі «Підписи»."
+
+#: src/features/documents/components/CaptureStatus.tsx
+msgid "Це скан: щоб знайти в ньому дані, його треба розпізнати."
+msgstr "Це скан: щоб знайти в ньому дані, його треба розпізнати."
+
+#: src/features/documents/components/CaptureStatus.tsx
+msgid "Це скан. Дещо знайдено без розпізнавання — дивіться під полями. Решту можна розпізнати."
+msgstr "Це скан. Дещо знайдено без розпізнавання — дивіться під полями. Решту можна розпізнати."
 
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Це станеться за {days, plural, one {# день} few {# дні} many {# днів} other {# дня}}: до того часу все лишається на місці, і видалення можна скасувати на сторінці організації."
@@ -24780,6 +25968,10 @@ msgctxt "document-field"
 msgid "Число"
 msgstr "Число"
 
+#: src/features/documents/components/CaptureStatus.tsx
+msgid "Читаємо файл… Можете заповнювати поля далі."
+msgstr "Читаємо файл… Можете заповнювати поля далі."
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Читання новин"
@@ -24803,6 +25995,28 @@ msgstr "Чому деякі облікові записи й дії недост
 msgctxt "help"
 msgid "Чому кабінет просить зачекати й коли можна спробувати знову."
 msgstr "Чому кабінет просить зачекати й коли можна спробувати знову."
+
+#: src/features/appeals/components/AppealFacts.tsx
+msgid "Чому не розглядається"
+msgstr "Чому не розглядається"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Чому не розглядається"
+msgstr "Чому не розглядається"
+
+#: src/features/appeals/components/PlanReturnDialog.tsx
+#: src/features/appeals/components/ReturnDialog.tsx
+msgid "Чому повертаєте"
+msgstr "Чому повертаєте"
+
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Чому так"
+msgstr "Чому так"
+
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Чому це питання не Ваше"
+msgstr "Чому це питання не Ваше"
 
 #: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/counterparties/pages/CounterpartiesImportPage.tsx
@@ -25190,6 +26404,10 @@ msgctxt "help"
 msgid "Що чекає на Вашу дію, показники документів і свіжі новини."
 msgstr "Що чекає на Вашу дію, показники документів і свіжі новини."
 
+#: src/features/documents/components/TypeFieldsBuilder.tsx
+msgid "Що шукати у файлі"
+msgstr "Що шукати у файлі"
+
 #: src/features/documents/components/TypeLetterhead.tsx
 msgid "Щоб автор сам вписував реквізит, додайте для нього власне поле. Заповнене поле друкується замість даних кабінету."
 msgstr "Щоб автор сам вписував реквізит, додайте для нього власне поле. Заповнене поле друкується замість даних кабінету."
@@ -25448,6 +26666,11 @@ msgctxt "help"
 msgid "Як знайти чат і почати розмову з колегою."
 msgstr "Як знайти чат і почати розмову з колегою."
 
+#: src/features/help/lib/contents.ts
+msgctxt "help"
+msgid "Як кабінет підказує номер, дату, контрагента й суму з тексту документа."
+msgstr "Як кабінет підказує номер, дату, контрагента й суму з тексту документа."
+
 #: src/features/appeals/components/CloseDialog.tsx
 msgid "Як надали відповідь"
 msgstr "Як надали відповідь"
@@ -25674,6 +26897,10 @@ msgctxt "help"
 msgid "Як улаштовано інтерфейс"
 msgstr "Як улаштовано інтерфейс"
 
+#: src/features/documents/pages/DocumentTypeEditorPage.tsx
+msgid "Як упізнати"
+msgstr "Як упізнати"
+
 #: src/features/auth/pages/LoginPage.tsx
 #: src/features/external/pages/SignPage.tsx
 msgid "Як упізнати справжній лист кабінету"
@@ -25745,6 +26972,14 @@ msgstr "Якщо забули пароль або змінили телефон"
 msgid "Якщо залишити порожньою, кабінет візьме назву організації зі структури."
 msgstr "Якщо залишити порожньою, кабінет візьме назву організації зі структури."
 
+#: src/features/appeals/components/SetAsideDialog.tsx
+msgid "Якщо заявник пропустив строк із поважної причини, закон дозволяє його поновити. Спершу з'ясуйте причину."
+msgstr "Якщо заявник пропустив строк із поважної причини, закон дозволяє його поновити. Спершу з'ясуйте причину."
+
+#: src/features/appeals/components/DeadlinePreview.tsx
+msgid "Якщо звернення оформлене неправильно, поверніть його до {improper}, а якщо бракує даних для рішення — до {incomplete}."
+msgstr "Якщо звернення оформлене неправильно, поверніть його до {improper}, а якщо бракує даних для рішення — до {incomplete}."
+
 #: src/features/appeals/components/DeadlinePreview.tsx
 msgid "Якщо звернення стосується іншого органу, перешліть його до {last}."
 msgstr "Якщо звернення стосується іншого органу, перешліть його до {last}."
@@ -25765,6 +27000,18 @@ msgstr "Якщо лист здається підозрілим"
 msgid "Якщо не вказати, назвою стане ім'я файлу."
 msgstr "Якщо не вказати, назвою стане ім'я файлу."
 
+#: src/features/appeals/components/DeadlinePreview.tsx
+msgid "Якщо не встигаєте, письмово повідомте заявника про продовження до {notice}."
+msgstr "Якщо не встигаєте, письмово повідомте заявника про продовження до {notice}."
+
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Якщо обліковий запис <0>{email}</0> очікує активації, на цю адресу надіслано одноразовий код. Він діє кілька хвилин і лише один раз."
 msgstr "Якщо обліковий запис <0>{email}</0> очікує активації, на цю адресу надіслано одноразовий код. Він діє кілька хвилин і лише один раз."
+
+#: src/features/appeals/components/ExtendDialog.tsx
+msgid "Якщо повідомлення надіслали вчасно, вкажіть той день. Якщо ні, дайте відповідь на запит якнайшвидше."
+msgstr "Якщо повідомлення надіслали вчасно, вкажіть той день. Якщо ні, дайте відповідь на запит якнайшвидше."
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Якщо це виправлене або повторне звернення. Щонайменше два символи індексу, змісту чи імені."
+msgstr "Якщо це виправлене або повторне звернення. Щонайменше два символи індексу, змісту чи імені."

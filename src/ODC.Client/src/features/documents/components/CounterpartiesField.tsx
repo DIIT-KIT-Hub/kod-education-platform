@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { CounterpartyRefDto } from "@/shared/api/schema";
 import layout from "@/shared/styles/layout.module.css";
 import { maxDocumentCounterparties } from "@/features/documents/api/documentCounterpartiesApi";
@@ -17,6 +17,8 @@ export interface CounterpartiesFieldProps {
     readonly onChange: (counterparties: readonly CounterpartyRefDto[]) => void;
     /** An extra class. */
     readonly className?: string | undefined;
+    /** What stands under the search (a proposal from the file). */
+    readonly below?: ReactNode;
 }
 
 /**
@@ -24,7 +26,7 @@ export interface CounterpartiesFieldProps {
  * @param props The props.
  * @returns The field.
  */
-export function CounterpartiesField({ counterparties, onChange, className }: CounterpartiesFieldProps) {
+export function CounterpartiesField({ counterparties, onChange, className, below }: CounterpartiesFieldProps) {
     const { t } = useLingui();
     const root = useRef<HTMLDivElement>(null);
     const [announced, setAnnounced] = useState("");
@@ -71,6 +73,7 @@ export function CounterpartiesField({ counterparties, onChange, className }: Cou
                     onPick={add}
                 />
             )}
+            {below}
             {counterparties.length > 0 && (
                 <ul className={styles.chips} aria-label={t`Контрагенти документа`}>
                     {counterparties.map((item) => {

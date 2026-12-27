@@ -643,7 +643,15 @@ internal sealed partial class DocumentSignatureVerifier
             }
         }
 
-        var (level, _) = await LevelOfAsync(found, evidence, stamping.At is not null, cancellationToken);
+        var (archived, archiveProblem) = await CheckArchiveAsync(found, evidence, cancellationToken);
+        if (archiveProblem is { Code: not ("signature_timestamp_untrusted" or "certificate_status_unknown") } damaged)
+        {
+            // As of a document time-stamp: one of a service nobody recognises proves nothing, a broken one means a damaged file.
+            return damaged;
+        }
+
+        var (plain, _) = await LevelOfAsync(found, evidence, stamping.At is not null, cancellationToken);
+        var level = SignatureLevels.CadesArchived(plain, found.Validation, archived, certificate);
         var reason = FirstOf(
             foreign is null ? ImportReason.None : ImportReason.UnknownIssuer,
             status == ImportReason.StatusUnknown ? ImportReason.None : status,

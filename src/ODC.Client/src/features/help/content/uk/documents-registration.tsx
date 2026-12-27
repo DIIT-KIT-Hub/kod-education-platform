@@ -1,4 +1,4 @@
-import { Note, Related, Steps, Ui } from "@/features/help/components/Manual";
+import { Note, Ref, Related, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-registration" (Ukrainian).
@@ -24,6 +24,10 @@ export function Content() {
                     Натисніть <Ui>Зареєструвати</Ui>.
                 </li>
             </Steps>
+            <p>
+                Кабінет прочитає файл і під порожніми полями запропонує номер, дату, кореспондента й вид. Як користуватися пропозиціями,
+                дивіться в розділі <Ref to="documents-capture">Дані з файлу</Ref>.
+            </p>
             <p>
                 Якщо документ цього кореспондента з таким номером і датою вже зареєстровано, кабінет назве його індекс і не створить другого
                 запису.

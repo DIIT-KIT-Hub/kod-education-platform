@@ -6,7 +6,7 @@ import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { DocumentTypeOptionDto, IncomingOptionsDto } from "@/shared/api/schema";
-import { formatFileSize } from "@/shared/i18n/format";
+import { formatFileSize, kyivDay } from "@/shared/i18n/format";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
@@ -23,13 +23,27 @@ import { toast } from "@/shared/ui/Toast";
 import { refreshDocuments } from "@/features/documents/api/documentsApi";
 import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
 import { incomingOptionsQuery, registrationApi } from "@/features/documents/api/registrationApi";
+import { AnsweredNote } from "@/features/documents/components/AnsweredNote";
+import { CaptureStatus } from "@/features/documents/components/CaptureStatus";
+import { CounterpartyCodeNote } from "@/features/documents/components/CounterpartyCodeNote";
+import { CaptureProposal } from "@/features/documents/components/CaptureProposal";
 import { DocumentTypeFields } from "@/features/documents/components/DocumentTypeFields";
 import { DuplicateWarning } from "@/features/documents/components/DuplicateWarning";
 import { RegistrationFactsFields } from "@/features/documents/components/RegistrationFactsFields";
 import { TagsField } from "@/features/documents/components/TagsField";
+import { TypeFieldProposal } from "@/features/documents/components/TypeFieldProposal";
+import { TypeProposal } from "@/features/documents/components/TypeProposal";
+import { useCapture } from "@/features/documents/hooks/useCapture";
+import { within } from "@/features/documents/lib/capture";
 import { accept, fileProblem } from "@/features/documents/lib/documentFiles";
 import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
-import { factsProblems, factsToSend, noFacts } from "@/features/documents/lib/registration";
+import {
+    factsProblems,
+    factsToSend,
+    maxCorrespondentLength,
+    maxCorrespondentNumberLength,
+    noFacts,
+} from "@/features/documents/lib/registration";
 import styles from "./documents.module.css";
 
 /** The address the form leads back to. */
@@ -107,6 +121,8 @@ function IncomingForm({ options, types }: IncomingFormProps) {
     const [file, setFile] = useState<File | null>(null);
     const [checked, setChecked] = useState(false);
     const [saving, setSaving] = useState(false);
+    // What the file says. It reaches the form only by the buttons under the fields, never by itself.
+    const reading = useCapture();
 
     const journal = options.journals.find((item) => item.id === journalId);
     // A journal of some units registers only their documents.
@@ -133,6 +149,7 @@ function IncomingForm({ options, types }: IncomingFormProps) {
         }
 
         setFile(chosen);
+        reading.read({ kind: "incoming", file: chosen });
         if (!title.trim()) {
             setTitle(chosen.name.replace(/\.[^.]+$/, "").slice(0, maxTitleLength));
         }
@@ -211,11 +228,59 @@ function IncomingForm({ options, types }: IncomingFormProps) {
                             hint={file ? formatFileSize(file.size) : t`Скан або електронний документ · PDF, JPG, DOCX та інші · до 25 МБ.`}
                             onFiles={choose}
                         />
+                        <CaptureStatus reading={reading} />
                     </Card>
                     <Card title={t`Кореспонденція`}>
                         <div className={layout.stack}>
                             <DuplicateWarning facts={facts} />
-                            <RegistrationFactsFields flow="Incoming" facts={facts} checked={checked} onChange={setFacts} />
+                            <RegistrationFactsFields
+                                flow="Incoming"
+                                facts={facts}
+                                checked={checked}
+                                onChange={setFacts}
+                                below={{
+                                    correspondent: (
+                                        <>
+                                            <CaptureProposal
+                                                reading={reading}
+                                                slot="correspondent"
+                                                field="Counterparty"
+                                                label={t`Кореспондент`}
+                                                current={facts.correspondentName}
+                                                textOf={within(maxCorrespondentLength)}
+                                                onTake={(correspondentName, { counterpartyId }) =>
+                                                    setFacts({ ...facts, correspondentName, correspondentId: counterpartyId })
+                                                }
+                                            />
+                                            {facts.correspondentName === "" && <CounterpartyCodeNote reading={reading} />}
+                                        </>
+                                    ),
+                                    number: (
+                                        <CaptureProposal
+                                            reading={reading}
+                                            slot="number"
+                                            field="Number"
+                                            label={t`Номер кореспондента`}
+                                            current={facts.correspondentNumber}
+                                            textOf={within(maxCorrespondentNumberLength)}
+                                            onTake={(correspondentNumber) => setFacts({ ...facts, correspondentNumber })}
+                                        />
+                                    ),
+                                    date: (
+                                        <CaptureProposal
+                                            reading={reading}
+                                            slot="date"
+                                            field="Date"
+                                            label={t`Дата кореспондента`}
+                                            current={facts.correspondentDate}
+                                            // A letter of tomorrow cannot be registered today.
+                                            textOf={({ value }) => (value <= kyivDay(new Date()) ? value : null)}
+                                            onTake={(correspondentDate) => setFacts({ ...facts, correspondentDate })}
+                                        />
+                                    ),
+                                }}
+                            />
+                            <AnsweredNote reading={reading} />
                         </div>
                     </Card>
                     <Card title={t`Відомості про документ`}>
@@ -242,13 +307,22 @@ function IncomingForm({ options, types }: IncomingFormProps) {
                                 error={checked && typeId === "" ? t`Оберіть вид документа.` : undefined}
                             >
                                 {(ids) => (
-                                    <Select
-                                        {...ids}
-                                        value={typeId}
-                                        placeholder={t`Оберіть вид`}
-                                        onChange={setTypeId}
-                                        options={types.map((type) => ({ value: type.id, label: type.name }))}
-                                    />
+                                    <>
+                                        <Select
+                                            {...ids}
+                                            value={typeId}
+                                            placeholder={t`Оберіть вид`}
+                                            onChange={setTypeId}
+                                            options={types.map((type) => ({ value: type.id, label: type.name }))}
+                                        />
+                                        <TypeProposal
+                                            reading={reading}
+                                            offered={types.map((type) => type.id)}
+                                            current={typeId}
+                                            isChosen={typeId !== ""}
+                                            onTake={setTypeId}
+                                        />
+                                    </>
                                 )}
                             </Field>
                             <DocumentTypeFields
@@ -257,6 +331,9 @@ function IncomingForm({ options, types }: IncomingFormProps) {
                                 checked={checked}
                                 onChange={setFieldValues}
                                 wideClass={styles.full}
+                                below={(field) => (
+                                    <TypeFieldProposal reading={reading} field={field} values={fieldValues} onChange={setFieldValues} />
+                                )}
                             />
                             <TagsField
                                 label={t`Теги`}

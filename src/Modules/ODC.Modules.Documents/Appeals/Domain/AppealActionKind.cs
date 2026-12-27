@@ -40,4 +40,19 @@ public enum AppealActionKind
 
     /// <summary>The personal data of the applicant erased.</summary>
     Erased,
+
+    /// <summary>Marked to be returned to the applicant; its day is the last one for it.</summary>
+    ReturnPlanned,
+
+    /// <summary>That mark taken off.</summary>
+    ReturnUnplanned,
+
+    /// <summary>Returned to the applicant.</summary>
+    Returned,
+
+    /// <summary>Its deadline shortened.</summary>
+    Shortened,
+
+    /// <summary>Left without consideration.</summary>
+    SetAside,
 }

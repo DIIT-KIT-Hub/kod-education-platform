@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Documents.CaseFiles.Options;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Options;
 using ODC.Modules.Documents.CaseFiles.Preservation.Options;
 using ODC.Modules.Documents.Composition.Options;
 using ODC.Modules.Documents.Composition.Services;
@@ -185,6 +186,9 @@ internal sealed class DocumentWorld : IDisposable
 
     /// <summary>Gets the settings of the evidence records of closed cases (switched off).</summary>
     public PreservationOptions Preservation { get; } = new();
+
+    /// <summary>Gets the settings of the long-term copies of signed documents (switched off).</summary>
+    public LongTermCopyOptions LongTermCopies { get; } = new();
 
     /// <summary>Gets or sets what replaces services of every session built after it is set.</summary>
     public Action<IServiceCollection>? Configure { get; set; }
@@ -427,6 +431,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton(Options.Create(new ConversionOptions()));
         services.AddSingleton(Options.Create(new LongTermOptions()));
         services.AddSingleton(Options.Create(Preservation));
+        services.AddSingleton(Options.Create(LongTermCopies));
         services.AddSingleton(Options.Create(Annulment));
         services.AddSingleton(Options.Create(ExternalSigning));
         services.AddSingleton(Options.Create(ExternalLimits));

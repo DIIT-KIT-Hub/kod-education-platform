@@ -12,13 +12,15 @@ namespace ODC.Modules.Documents.Packs.Domain;
 /// sequence of the organization.</param>
 /// <param name="TakesRoute">Whether a new document of it begins with the route of the pack.</param>
 /// <param name="Fields">The own fields.</param>
+/// <param name="Signs">The signs by which a file is taken for the type; without any its name alone tells it.</param>
 public sealed record DocumentPackType(
     string Code,
     string Name,
     string Description,
     string? NumberSuffix,
     bool TakesRoute,
-    IReadOnlyList<DocumentFieldDefinition> Fields)
+    IReadOnlyList<DocumentFieldDefinition> Fields,
+    IReadOnlyList<TypeSign>? Signs = null)
 {
     /// <summary>
     /// Gets the template of the registration numbers.
@@ -38,6 +40,7 @@ public sealed record DocumentPackType(
         type.Number(NumberTemplate, NumberSuffix is not null);
         type.OfferRoute(routeId);
         type.Define(Fields);
+        type.RecognizeBy(Signs);
         return type;
     }
 }

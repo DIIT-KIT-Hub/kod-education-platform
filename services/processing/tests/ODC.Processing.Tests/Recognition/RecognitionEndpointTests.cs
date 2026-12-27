@@ -44,6 +44,25 @@ public sealed class RecognitionEndpointTests
         Assert.Equal(new RecognizedText("page 1\fpage 2", 2, true), await ReadTextAsync(response));
     }
 
+    [Theory]
+    [InlineData("1", "page 1")]
+    [InlineData("9", "page 1\fpage 2")]
+    [InlineData("0", "page 1\fpage 2")]
+    [InlineData("two", "page 1\fpage 2")]
+    public async Task A_request_may_ask_for_fewer_pages_and_never_for_more(string asked, string text)
+    {
+        await using var service = await RunningService.StartAsync(static folder => [.. Programs(folder, pages: 3), "--Recognition:MaxPages=2"]);
+        using var client = service.Allowed();
+        using (await ReadyAsync(client, RunningService.Fixture("two-pages.pdf")))
+        {
+            client.DefaultRequestHeaders.Add(ProcessingHeaders.MaxPages, asked);
+        }
+
+        using var response = await ReadyAsync(client, RunningService.Fixture("two-pages.pdf"));
+
+        Assert.Equal(new RecognizedText(text, text.Split('\f').Length, true), await ReadTextAsync(response));
+    }
+
     [Fact]
     public async Task An_image_is_prepared_by_the_service_and_what_is_neither_is_refused()
     {

@@ -36,6 +36,12 @@ public static class SignatureChain
     public const string CadesLongTermCa = "XL-CSK";
 
     /// <summary>
+    /// CAdES-E-A: the archival form, with an archive time-stamp over the signature and its validation data. The server finds it in a
+    /// signature; no route asks for it, so it is not among <see cref="CadesLevels"/>.
+    /// </summary>
+    public const string CadesArchive = "E-A";
+
+    /// <summary>
     /// Baseline B-B: the signature alone.
     /// </summary>
     public const string BaselineBasic = "B-B";
@@ -166,7 +172,7 @@ public static class SignatureChain
     public static bool IsAtLeast(string? level, string required)
     {
         ArgumentNullException.ThrowIfNull(required);
-        return level is not null && (Reaches(CadesLevels, level, required) || Reaches(BaselineLevels, level, required));
+        return level is not null && (Reaches([CadesArchive, .. CadesLevels], level, required) || Reaches(BaselineLevels, level, required));
     }
 
     /// <summary>
@@ -184,7 +190,7 @@ public static class SignatureChain
     /// <param name="level">The level.</param>
     /// <returns><see cref="SignatureFormat.CAdES"/> or <see cref="SignatureFormat.XAdES"/>.</returns>
     public static SignatureFormat InsideOf(string level)
-        => CadesLevels.Contains(level, StringComparer.Ordinal) ? SignatureFormat.CAdES : SignatureFormat.XAdES;
+        => level == CadesArchive || CadesLevels.Contains(level, StringComparer.Ordinal) ? SignatureFormat.CAdES : SignatureFormat.XAdES;
 
     /// <summary>
     /// Whether signatures made with one profile can be continued with another: the same format and packaging, and for

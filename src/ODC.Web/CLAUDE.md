@@ -232,7 +232,7 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
 
   | Where | Checks |
   | --- | --- |
-  | every process | `databases`, `backups`, `log`, `documents-evidence` (asks the organizations' databases once a minute where no round of the process counted: `OrganizationAlertsHealthCheck`); with their settings `live-backplane` (`BackplaneHealthCheck`), `broker` (`BrokerHealthCheck`: not connected, or a pointer refused within the last minute), `processing` (`ProcessingHealthCheck`) |
+  | every process | `databases`, `backups`, `log`, `documents-evidence` and `documents-long-term-copies` (each asks the organizations' databases once a minute where no round of the process counted: `OrganizationAlertsHealthCheck`); with their settings `live-backplane` (`BackplaneHealthCheck`), `broker` (`BrokerHealthCheck`: not connected, or a pointer refused within the last minute), `processing` (`ProcessingHealthCheck`) |
   | where the cabinet is served | `storage`, `antivirus` (`AntivirusHealthCheck`), `signing` |
   | where the tokens are issued | `jwt-key` |
   | a web process beside an authentication server | `auth-server` (`AuthServerHealthCheck`) |

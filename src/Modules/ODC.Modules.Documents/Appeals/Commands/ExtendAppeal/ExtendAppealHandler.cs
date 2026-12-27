@@ -22,7 +22,7 @@ internal sealed class ExtendAppealHandler(AppealDesk desk) : IRequestHandler<Ext
             async change =>
             {
                 var calendar = await desk.GetCalendarAsync(cancellationToken);
-                change.Appeal.Extend(request.DueOn, request.Reason, request.InformedOn, calendar, change.UserId, change.Moment);
+                change.Appeal.Extend(request.Extension, calendar, change.UserId, change.Moment);
                 return null;
             },
             cancellationToken);

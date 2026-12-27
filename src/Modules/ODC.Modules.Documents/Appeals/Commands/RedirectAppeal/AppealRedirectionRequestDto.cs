@@ -8,10 +8,12 @@ namespace ODC.Modules.Documents.Appeals.Commands.RedirectAppeal;
 /// </summary>
 /// <param name="Addressee">The body it was sent on to.</param>
 /// <param name="Day">The day it was sent on.</param>
-/// <param name="Note">What else is worth knowing.</param>
+/// <param name="InformedOn">The day the applicant was told.</param>
+/// <param name="Note">Why the matter is not the organization's.</param>
 /// <param name="Revision">The revision of the appeal that was shown.</param>
 public sealed record AppealRedirectionRequestDto(
     [Display(Name = "Кому переслано")][Required][MaxLength(Appeal.BodyMaxLength)] string Addressee,
     [Display(Name = "День пересилання")][Required] DateOnly? Day,
-    [Display(Name = "Примітка")][MaxLength(Appeal.NoteMaxLength)] string? Note,
+    [Display(Name = "День, коли повідомили заявника")][Required] DateOnly? InformedOn,
+    [Display(Name = "Чому це питання не ваше")][Required][MaxLength(Appeal.NoteMaxLength)] string Note,
     [Display(Name = "Версія звернення")][Required] int? Revision);

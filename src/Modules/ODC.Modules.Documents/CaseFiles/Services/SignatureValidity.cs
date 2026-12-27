@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Xml;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Services;
 
@@ -44,6 +45,18 @@ internal static class SignatureValidity
         }
 
         return until;
+    }
+
+    /// <summary>
+    /// Works out the moment for a long-term copy: its newest archive time-stamp covers everything before it, so only the end of that
+    /// authority's certificate counts.
+    /// </summary>
+    /// <param name="copy">The copy.</param>
+    /// <returns>The moment, or <see langword="null"/> while there is no copy.</returns>
+    public static DateTimeOffset? Until(LongTermCopy copy)
+    {
+        ArgumentNullException.ThrowIfNull(copy);
+        return copy.AuthorityValidUntil;
     }
 
     /// <summary>

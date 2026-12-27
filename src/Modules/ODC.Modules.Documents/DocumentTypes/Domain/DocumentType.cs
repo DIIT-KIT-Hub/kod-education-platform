@@ -166,6 +166,12 @@ public sealed class DocumentType : Entity
     public bool RequiresSignedResolutions { get; private set; }
 
     /// <summary>
+    /// Gets the signs by which a file is taken for a document of the type; <see langword="null"/> for those the cabinet
+    /// brings (<see cref="BuiltInTypeSigns"/>).
+    /// </summary>
+    public IReadOnlyList<TypeSign>? Signs { get; private set; }
+
+    /// <summary>
     /// Changes the name of an own type; a built-in one keeps its name.
     /// </summary>
     /// <param name="name">The name.</param>
@@ -265,6 +271,19 @@ public sealed class DocumentType : Entity
         if (!defined.SequenceEqual(Fields))
         {
             Fields = defined;
+        }
+    }
+
+    /// <summary>
+    /// Sets the signs by which a file is taken for a document of the type.
+    /// </summary>
+    /// <param name="signs">The signs, or <see langword="null"/> for those the cabinet brings.</param>
+    public void RecognizeBy(IReadOnlyList<TypeSign>? signs)
+    {
+        var defined = signs is null ? null : TypeSign.Define(signs);
+        if (defined is null || Signs is null || !defined.SequenceEqual(Signs))
+        {
+            Signs = defined;
         }
     }
 

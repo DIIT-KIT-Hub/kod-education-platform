@@ -93,14 +93,28 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns><see cref="CertificateTrustResult.Trusted"/>, <see cref="CertificateTrustResult.Revoked"/> or
     /// <see cref="CertificateTrustResult.RevocationUnknown"/>.</returns>
-    public async Task<CertificateTrustResult> CheckAsync(IReadOnlyList<X509Certificate2> chain, ListedCertificates listed, CancellationToken cancellationToken)
+    public Task<CertificateTrustResult> CheckAsync(IReadOnlyList<X509Certificate2> chain, ListedCertificates listed, CancellationToken cancellationToken)
+        => CheckAsync(chain, listed, null, cancellationToken);
+
+    /// <summary>
+    /// Checks every certificate of a chain but its root by the same rules and keeps the answers that decided it. An authority whose
+    /// good state is remembered is asked again then: the answer itself is wanted.
+    /// </summary>
+    /// <param name="chain">The chain, from the certificate to its root.</param>
+    /// <param name="listed">The certificates of the trust list (the responders' among them).</param>
+    /// <param name="evidence">Takes the verified answers and lists, byte for byte, and the certificates of the responders; or
+    /// <see langword="null"/>.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see cref="CertificateTrustResult.Trusted"/>, <see cref="CertificateTrustResult.Revoked"/> or
+    /// <see cref="CertificateTrustResult.RevocationUnknown"/>.</returns>
+    public async Task<CertificateTrustResult> CheckAsync(IReadOnlyList<X509Certificate2> chain, ListedCertificates listed, CertificateEvidence? evidence, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(chain);
         ArgumentNullException.ThrowIfNull(listed);
         var result = CertificateTrustResult.Trusted;
         for (var i = 0; i + 1 < chain.Count; i++)
         {
-            var state = await CheckOneAsync(chain[i], chain[i + 1], listed, cancellationToken);
+            var state = await CheckOneAsync(chain[i], chain[i + 1], listed, evidence, cancellationToken);
             if (state == CertificateTrustResult.Revoked)
             {
                 return state;
@@ -268,16 +282,16 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
     /// <param name="issuer">The issuer.</param>
     /// <param name="listed">The certificates of the trust list.</param>
     /// <param name="now">The current moment.</param>
-    /// <returns>Whether such a certificate signed it.</returns>
-    private static bool IsSignedFor(OcspAnswer answer, X509Certificate2 issuer, ListedCertificates listed, DateTimeOffset now)
+    /// <returns>That certificate, or <see langword="null"/> when none of them signed it.</returns>
+    private static X509Certificate2? FindResponder(OcspAnswer answer, X509Certificate2 issuer, ListedCertificates listed, DateTimeOffset now)
     {
         if (answer.Encoding.VerifiedBy(issuer) == true)
         {
-            return true;
+            return issuer;
         }
 
         var organization = OrganizationOf(issuer);
-        return answer.Certificates().Concat(listed.All).Any(c =>
+        return answer.Certificates().Concat(listed.All).FirstOrDefault(c =>
             c.Extensions.OfType<X509EnhancedKeyUsageExtension>().Any(static u => u.EnhancedKeyUsages.OfType<Oid>().Any(static o => o.Value == OcspSigningOid))
             && c.NotBefore <= now.LocalDateTime && c.NotAfter >= now.LocalDateTime
             && ((c.IssuerName.RawData.AsSpan().SequenceEqual(issuer.SubjectName.RawData) && SignedEncoding.Read(c.RawData)?.VerifiedBy(issuer) == true)
@@ -319,13 +333,19 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
     /// <param name="certificate">The certificate.</param>
     /// <param name="issuer">Its issuer.</param>
     /// <param name="listed">The certificates of the trust list.</param>
+    /// <param name="evidence">Takes what decided the outcome, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The outcome.</returns>
-    private async Task<CertificateTrustResult> CheckOneAsync(X509Certificate2 certificate, X509Certificate2 issuer, ListedCertificates listed, CancellationToken cancellationToken)
+    private async Task<CertificateTrustResult> CheckOneAsync(
+        X509Certificate2 certificate,
+        X509Certificate2 issuer,
+        ListedCertificates listed,
+        CertificateEvidence? evidence,
+        CancellationToken cancellationToken)
     {
         var authority = ListedCertificates.IsAuthority(certificate) && listed.Contains(certificate);
         var fingerprint = authority ? certificate.GetCertHashString(HashAlgorithmName.SHA256) : string.Empty;
-        if (authority && _authorities.TryGetValue(fingerprint, out var until) && until > timeProvider.GetUtcNow())
+        if (authority && evidence is null && _authorities.TryGetValue(fingerprint, out var until) && until > timeProvider.GetUtcNow())
         {
             return CertificateTrustResult.Trusted;
         }
@@ -334,7 +354,7 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
         var result = CertificateTrustResult.RevocationUnknown;
         foreach (var server in servers)
         {
-            result = await AskAsync(server, certificate, issuer, listed, cancellationToken);
+            result = await AskAsync(server, certificate, issuer, listed, evidence, cancellationToken);
             if (result != CertificateTrustResult.RevocationUnknown)
             {
                 break;
@@ -347,7 +367,7 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
         {
             foreach (var address in ListAddresses(certificate))
             {
-                result = await ReadListAsync(address, certificate, issuer, authority, cancellationToken);
+                result = await ReadListAsync(address, certificate, issuer, authority, evidence, cancellationToken);
                 if (result != CertificateTrustResult.RevocationUnknown)
                 {
                     break;
@@ -370,9 +390,16 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
     /// <param name="certificate">The certificate.</param>
     /// <param name="issuer">Its issuer.</param>
     /// <param name="listed">The certificates of the trust list.</param>
+    /// <param name="evidence">Takes a good answer and the responder's certificate, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The outcome.</returns>
-    private async Task<CertificateTrustResult> AskAsync(Uri server, X509Certificate2 certificate, X509Certificate2 issuer, ListedCertificates listed, CancellationToken cancellationToken)
+    private async Task<CertificateTrustResult> AskAsync(
+        Uri server,
+        X509Certificate2 certificate,
+        X509Certificate2 issuer,
+        ListedCertificates listed,
+        CertificateEvidence? evidence,
+        CancellationToken cancellationToken)
     {
         var nonce = RandomNumberGenerator.GetBytes(16);
         using var body = new ByteArrayContent(Request(certificate, issuer, nonce));
@@ -388,6 +415,7 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
         var serial = new BigInteger(certificate.SerialNumberBytes.Span, isUnsigned: false, isBigEndian: true);
         var answer = OcspAnswer.Read(bytes);
         var state = answer?.Statuses.FirstOrDefault(s => s.Serial == serial && s.IssuerName.AsSpan().SequenceEqual(name) && s.IssuerKey.AsSpan().SequenceEqual(key));
+        X509Certificate2? responder = null;
         string? problem = null;
         if (answer is null)
         {
@@ -405,7 +433,7 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
         {
             problem = "the answer is not in force or too old";
         }
-        else if (!IsSignedFor(answer, issuer, listed, now))
+        else if ((responder = FindResponder(answer, issuer, listed, now)) is null)
         {
             problem = "nobody who may answer for the issuer signed the answer";
         }
@@ -420,7 +448,23 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
             return CertificateTrustResult.RevocationUnknown;
         }
 
-        return state!.Revoked ? CertificateTrustResult.Revoked : CertificateTrustResult.Trusted;
+        if (state!.Revoked)
+        {
+            return CertificateTrustResult.Revoked;
+        }
+
+        if (evidence is not null)
+        {
+            // A responder certified by another authority than the issuer needs a chain of its own.
+            evidence.OcspAnswers.Add(bytes);
+            evidence.Add(responder!);
+            foreach (var link in CertificateChains.Check(responder!, answer!.Certificates(), listed.Authorities, now).Chain)
+            {
+                evidence.Add(link);
+            }
+        }
+
+        return CertificateTrustResult.Trusted;
     }
 
     /// <summary>
@@ -430,9 +474,16 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
     /// <param name="certificate">The certificate.</param>
     /// <param name="issuer">Its issuer, who signs the list.</param>
     /// <param name="authority">Whether the certificate is a listed authority's (its issuer publishes lists rarely).</param>
+    /// <param name="evidence">Takes a list that decided, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The outcome.</returns>
-    private async Task<CertificateTrustResult> ReadListAsync(Uri address, X509Certificate2 certificate, X509Certificate2 issuer, bool authority, CancellationToken cancellationToken)
+    private async Task<CertificateTrustResult> ReadListAsync(
+        Uri address,
+        X509Certificate2 certificate,
+        X509Certificate2 issuer,
+        bool authority,
+        CertificateEvidence? evidence,
+        CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, address);
         if (await SendAsync(request, certificate, MaxList, cancellationToken) is not { } bytes)
@@ -458,6 +509,7 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
             return CertificateTrustResult.RevocationUnknown;
         }
 
+        evidence?.RevocationLists.Add(bytes);
         return CertificateTrustResult.Trusted;
     }
 

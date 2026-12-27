@@ -13,7 +13,7 @@ const example = { code: "CONTRACT", unit: "HR", day: "2026-12-25" };
  * @returns The draft.
  */
 function draft(id: string, label: string, changes: Partial<FieldDraft> = {}): FieldDraft {
-    return { id, key: null, label, kind: "Text", isRequired: false, maxLength: "", options: "", ...changes };
+    return { id, key: null, label, kind: "Text", isRequired: false, maxLength: "", options: "", meaning: null, ...changes };
 }
 
 describe("numberOf", () => {
@@ -74,9 +74,27 @@ describe("fields of a type", () => {
         ]);
 
         expect(sent).toEqual([
-            { key: "suma", label: "Перейменовано", kind: "Number", isRequired: false, maxLength: null, options: [] },
-            { key: "suma_2", label: "Сума", kind: "Choice", isRequired: false, maxLength: null, options: ["А", "Б"] },
-            { key: "opys", label: "Опис", kind: "Text", isRequired: false, maxLength: 50, options: [] },
+            { key: "suma", label: "Перейменовано", kind: "Number", isRequired: false, maxLength: null, options: [], meaning: null },
+            { key: "suma_2", label: "Сума", kind: "Choice", isRequired: false, maxLength: null, options: ["А", "Б"], meaning: null },
+            { key: "opys", label: "Опис", kind: "Text", isRequired: false, maxLength: 50, options: [], meaning: null },
         ]);
+    });
+
+    it("sends the meaning of a field only while its kind allows it", () => {
+        const [date, text] = definitionsOf([
+            draft("a", "Дата рахунку", { kind: "Date", meaning: "Date" }),
+            draft("b", "Рахунок", { kind: "Text", meaning: "Amount" }),
+        ]);
+
+        expect(date?.meaning).toBe("Date");
+        expect(text?.meaning).toBeNull();
+    });
+
+    it("refuses two fields of one meaning", () => {
+        const first = draft("a", "Номер", { meaning: "Number" });
+        const second = draft("b", "Ще номер", { meaning: "Number" });
+
+        expect(problemsOf(second, [first, second]).meaning).toBeDefined();
+        expect(problemsOf(second, [{ ...first, kind: "Date" }, second]).meaning).toBeUndefined();
     });
 });

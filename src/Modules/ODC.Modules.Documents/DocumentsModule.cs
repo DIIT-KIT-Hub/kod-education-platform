@@ -9,16 +9,20 @@ using ODC.Modules.Documents.Appeals.Endpoints;
 using ODC.Modules.Documents.Appeals.Services;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Endpoints;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Domain;
 using ODC.Modules.Documents.CaseFiles.Preservation.Domain;
 using ODC.Modules.Documents.CaseFiles.Services;
 using ODC.Modules.Documents.Composition.Endpoints;
 using ODC.Modules.Documents.Composition.Services;
+using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Endpoints;
 using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Modules.Documents.Documents.Annulment.Endpoints;
 using ODC.Modules.Documents.Documents.Annulment.Services;
+using ODC.Modules.Documents.Documents.Capture.Endpoints;
+using ODC.Modules.Documents.Documents.Capture.Services;
 using ODC.Modules.Documents.Documents.Comments.Domain;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
 using ODC.Modules.Documents.Documents.Contracts.Endpoints;
@@ -102,7 +106,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Appeal), typeof(AppealAction), typeof(AppealFile), typeof(AppealNotice), typeof(AppealTopic), typeof(NonWorkingDay), typeof(ContractTerms), typeof(ContractTermChange), typeof(ContractNotice), typeof(InvitedSigner), typeof(SentVersionInvited), typeof(ExternalInvitation), typeof(ExternalProof), typeof(ExternalDeadlineNotice), typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate), typeof(Letterhead), typeof(InstalledDocumentPack), typeof(CaseFile), typeof(LegalHold), typeof(DestructionAct), typeof(DestructionActCase), typeof(DestroyedDocument), typeof(DestroyedDocumentLink), typeof(DestroyedFile), typeof(DocumentIntegrityCheck), typeof(CaseEvidence), typeof(CaseEvidenceFile), typeof(RegistrationJournal), typeof(RegistrationJournalUnit), typeof(RegistrationJournalCounter), typeof(DocumentRegistration), typeof(DocumentImport), typeof(ImportedSignature), typeof(Resolution), typeof(ResolutionAssignee), typeof(ResolutionAnswer), typeof(ResolutionDueChange), typeof(ResolutionControlChange), typeof(ResolutionSignature), typeof(ResolutionNotice), typeof(AcquaintanceRound), typeof(AcquaintanceSource), typeof(AcquaintanceEntry), typeof(AcquaintanceSignature), typeof(AcquaintanceNotice)],
+        [typeof(Appeal), typeof(AppealAction), typeof(AppealFile), typeof(AppealNotice), typeof(AppealTopic), typeof(NonWorkingDay), typeof(ContractTerms), typeof(ContractTermChange), typeof(ContractNotice), typeof(InvitedSigner), typeof(SentVersionInvited), typeof(ExternalInvitation), typeof(ExternalProof), typeof(ExternalDeadlineNotice), typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate), typeof(Letterhead), typeof(InstalledDocumentPack), typeof(CaseFile), typeof(LegalHold), typeof(DestructionAct), typeof(DestructionActCase), typeof(DestroyedDocument), typeof(DestroyedDocumentLink), typeof(DestroyedFile), typeof(DocumentIntegrityCheck), typeof(CaseEvidence), typeof(CaseEvidenceFile), typeof(LongTermCopy), typeof(LongTermCopyStamp), typeof(RegistrationJournal), typeof(RegistrationJournalUnit), typeof(RegistrationJournalCounter), typeof(DocumentRegistration), typeof(DocumentImport), typeof(ImportedSignature), typeof(Resolution), typeof(ResolutionAssignee), typeof(ResolutionAnswer), typeof(ResolutionDueChange), typeof(ResolutionControlChange), typeof(ResolutionSignature), typeof(ResolutionNotice), typeof(AcquaintanceRound), typeof(AcquaintanceSource), typeof(AcquaintanceEntry), typeof(AcquaintanceSignature), typeof(AcquaintanceNotice)],
         static builder =>
         {
             builder.Properties<LetterheadKind>().HaveConversion<string>().HaveMaxLength(16);
@@ -144,6 +148,8 @@ public sealed class DocumentsModule : IModule
             builder.Properties<EvidenceDigest>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<EvidenceFailure>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<EvidenceObjectKind>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<LongTermCopyForm>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<LongTermCopyFailure>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<ExternalInvitationState>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<ContractProlongation>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<ContractClosure>().HaveConversion<string>().HaveMaxLength(16);
@@ -154,6 +160,10 @@ public sealed class DocumentsModule : IModule
             builder.Properties<AppealState>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<AppealOutcome>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<AppealActionKind>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<AppealReturnReason>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<AppealSetAsideReason>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<RequestExtensionGround>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<AppealDueSubject>().HaveConversion<string>().HaveMaxLength(16);
         })
     {
         AppendOnly = [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
@@ -189,6 +199,7 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton(static _ => new XadesInspection(XadesLimits.Default));
         services.AddSingleton<ISignatureVerifier, DocumentSignatureVerifier>();
         services.AddSingleton<ISignatureInspector, DocumentSignatureVerifier>();
+        services.AddSingleton<ICadesCopyVerifier, DocumentSignatureVerifier>();
 
         // The signatures of documents: one at a time per person (refused before the upload is read), the server's lane.
         services.AddOptions<RateLimiterOptions>().Configure(static options =>
@@ -239,7 +250,9 @@ public sealed class DocumentsModule : IModule
             });
 
         services.AddSingleton<TrustListStore>();
-        services.AddSingleton<ICertificateTrust, QualifiedCertificateTrust>();
+        services.AddSingleton<QualifiedCertificateTrust>();
+        services.AddSingleton<ICertificateTrust>(static provider => provider.GetRequiredService<QualifiedCertificateTrust>());
+        services.AddSingleton<IValidationDataSource>(static provider => provider.GetRequiredService<QualifiedCertificateTrust>());
 
         // The questions to the CAs (OCSP, revocation lists): to public addresses only, no redirects.
         services.AddSingleton<CertificateStatus>();
@@ -291,6 +304,7 @@ public sealed class DocumentsModule : IModule
         services.AddCounterparties();
         services.AddSubstitution();
         services.AddDocumentSearch();
+        services.AddDocumentCapture();
         services.AddDocumentTemplates();
         services.AddLetterheads();
         services.AddDocumentPacks();
@@ -326,6 +340,7 @@ public sealed class DocumentsModule : IModule
         endpoints.MapAbsences();
         endpoints.MapSignerGroups();
         endpoints.MapDocumentSearch();
+        endpoints.MapDocumentCapture();
         endpoints.MapDocumentTemplates();
         endpoints.MapLetterheads();
         endpoints.MapDocumentPacks();

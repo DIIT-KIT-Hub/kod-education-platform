@@ -11,10 +11,18 @@ namespace ODC.Modules.Documents.Documents.Search.Services;
 /// <param name="limits">The limits of the PDF reader.</param>
 /// <param name="maxTextBytes">The most bytes of text taken from one file.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class TextExtraction(PdfLimits limits, int maxTextBytes, ILogger<TextExtraction> logger) : IDisposable
+/// <param name="keepsLines">Whether the text keeps its lines and the gaps between cells (<see cref="TextCollector"/>); the
+/// search does without them.</param>
+/// <param name="concurrency">How many files are read at once.</param>
+internal sealed partial class TextExtraction(
+    PdfLimits limits,
+    int maxTextBytes,
+    ILogger<TextExtraction> logger,
+    bool keepsLines = false,
+    int concurrency = TextExtraction.Concurrency) : IDisposable
 {
     /// <summary>
-    /// How many files are read at once.
+    /// How many files are read at once unless it is said otherwise.
     /// </summary>
     public const int Concurrency = 2;
 
@@ -42,7 +50,7 @@ internal sealed partial class TextExtraction(PdfLimits limits, int maxTextBytes,
     /// <summary>
     /// The places of the lane.
     /// </summary>
-    private readonly SemaphoreSlim _lane = new(Concurrency, Concurrency);
+    private readonly SemaphoreSlim _lane = new(concurrency, concurrency);
 
     /// <summary>
     /// Reads the text of a file.
@@ -122,7 +130,7 @@ internal sealed partial class TextExtraction(PdfLimits limits, int maxTextBytes,
     {
         try
         {
-            var text = new TextCollector(maxTextBytes);
+            var text = new TextCollector(maxTextBytes, keepsLines);
             var isWhole = true;
             var pages = 0;
             if (isPdf)

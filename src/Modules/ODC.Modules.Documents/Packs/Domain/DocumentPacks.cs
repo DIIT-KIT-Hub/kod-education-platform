@@ -10,7 +10,7 @@ public static class DocumentPacks
     /// </summary>
     /// <param name="today">The Kyiv day: the school years offered are counted from it.</param>
     /// <returns>The packs in the order of the page.</returns>
-    public static IReadOnlyList<DocumentPack> On(DateOnly today) => [HrPack.Define(), EducationPack.Define(today)];
+    public static IReadOnlyList<DocumentPack> On(DateOnly today) => [HrPack.Define(), EducationPack.Define(today), AccountingPack.Define()];
 
     /// <summary>
     /// Finds a pack as it is installed on a day.

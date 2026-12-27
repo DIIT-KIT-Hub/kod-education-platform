@@ -67,7 +67,7 @@ CQRS (розділ 6), запити мають детальний журнал, 
 | `Worker` — платформа | `MemberRepairService` (черга — таблиця `member_repairs`), `OutboxDispatcher`, `SmtpEmailSender`, `OrganizationCreationService`, `BackupService`, `AuditCheckpointService`, `MediaCleanupService`, `StoredFileOrphanService`, `RefreshTokenCleanupService`, `SignInGuardCleanupService` |
 | `Worker` — Identity, Integrations | `ActivationCleanupService`; `WebhookDeliveryService`, `ApiKeyRetentionService` |
 | `Worker` — Notifications | `NotificationDeliveryService`, `NotificationDigestService`, `NotificationRetentionService`, `TelegramPollingService` |
-| `Worker` — Documents | `DeadlineReminderService`, `RouteUpkeepService`, `ExternalUpkeepService`, `DocumentIndexingService`, `DestructionService`, `CaseFileIntegrityService`, `CaseEvidenceService`, `AppealRetentionService`, `SignedFileRetentionService` |
+| `Worker` — Documents | `DeadlineReminderService`, `RouteUpkeepService`, `ExternalUpkeepService`, `DocumentIndexingService`, `DestructionService`, `CaseFileIntegrityService`, `CaseEvidenceService`, `LongTermCopyService`, `AppealRetentionService`, `SignedFileRetentionService` |
 
 - **Воркер** не має ні API, ні входу, ні ключа підпису токенів: з адрес відповідає лише `/health`. Усі ролі відкривають усі
   бази й мають ключі Data Protection, бо всі читають і пишуть зашифроване.

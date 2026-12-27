@@ -34,12 +34,20 @@ namespace ODC.Modules.Documents.Appeals.Dtos;
 /// <param name="Outcome">What came of it.</param>
 /// <param name="DueOn">The Kyiv day of the deadline.</param>
 /// <param name="DueAt">The moment of the deadline.</param>
+/// <param name="LastWorkingDay">The last working day before the deadline, when nobody works on its day; the deadline itself stays.</param>
 /// <param name="IsOverdue">Whether the deadline passed without an answer.</param>
 /// <param name="InformedOn">The day the applicant was told that the deadline is extended.</param>
+/// <param name="ExtensionGround">The legal ground a request was extended on.</param>
+/// <param name="ExtensionDecidedBy">Who decided to extend an appeal.</param>
+/// <param name="Return">Its return to the applicant, planned or made.</param>
+/// <param name="SetAside">Why it is not considered, when it is not.</param>
+/// <param name="PreviousAppeal">The earlier appeal it corrects or repeats, when the user reads that one.</param>
 /// <param name="RedirectedTo">The body it was sent on to.</param>
 /// <param name="RedirectedOn">The day it was sent on.</param>
+/// <param name="RedirectInformedOn">The day the applicant was told that it was sent on.</param>
 /// <param name="AnsweredOn">The Kyiv day of the answer.</param>
-/// <param name="IsInTime">Whether it was answered or sent on in time; nothing until it is.</param>
+/// <param name="IsInTime">Whether it was answered, sent on or returned in time; nothing until it is.</param>
+/// <param name="FinishBy">The moment it was to be sent on or returned by, when it was: <paramref name="IsInTime"/> compares with it.</param>
 /// <param name="ClosedAt">When nothing more was to be done.</param>
 /// <param name="ErasedAt">When the personal data of the applicant was erased.</param>
 /// <param name="Answer">The document that answers it.</param>
@@ -76,12 +84,20 @@ public sealed record AppealDto(
     AppealOutcome? Outcome,
     DateOnly DueOn,
     DateTimeOffset DueAt,
+    DateOnly? LastWorkingDay,
     bool IsOverdue,
     DateOnly? InformedOn,
+    RequestExtensionGround? ExtensionGround,
+    string? ExtensionDecidedBy,
+    AppealReturnDto? Return,
+    AppealSetAsideDto? SetAside,
+    AppealRefDto? PreviousAppeal,
     string? RedirectedTo,
     DateOnly? RedirectedOn,
+    DateOnly? RedirectInformedOn,
     DateOnly? AnsweredOn,
     bool? IsInTime,
+    DateTimeOffset? FinishBy,
     DateTimeOffset? ClosedAt,
     DateTimeOffset? ErasedAt,
     AppealDocumentDto? Answer,

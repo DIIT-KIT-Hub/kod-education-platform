@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Search.Domain;
 using ODC.Modules.Documents.Documents.Search.Options;
@@ -20,7 +21,30 @@ internal sealed partial class RemoteTextRecognizer(ProcessingClient client, IOpt
     public Task<bool> IsReadyAsync(CancellationToken cancellationToken) => client.IsAliveAsync(cancellationToken);
 
     /// <inheritdoc />
-    public async Task<RecognitionAnswer> RecognizeAsync(Stream content, long length, CancellationToken cancellationToken)
+    public Task<RecognitionAnswer> RecognizeAsync(Stream content, long length, CancellationToken cancellationToken)
+        => SendAsync(content, length, [], TimeSpan.FromSeconds(options.Value.TimeoutSeconds), keepsLines: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<RecognitionAnswer> RecognizeLinesAsync(Stream content, long length, int maxPages, TimeSpan timeLimit, CancellationToken cancellationToken)
+        => SendAsync(content, length, [new(ProcessingHeaders.MaxPages, maxPages.ToString(CultureInfo.InvariantCulture))], timeLimit, keepsLines: true, cancellationToken);
+
+    /// <summary>
+    /// Logs an answer that is not in the format.
+    /// </summary>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The processing service answered about a scan with something that is not its text")]
+    private partial void LogUnreadable();
+
+    /// <summary>
+    /// Sends a scan and takes its text.
+    /// </summary>
+    /// <param name="content">The scan.</param>
+    /// <param name="length">Its length.</param>
+    /// <param name="headers">What the request says besides it.</param>
+    /// <param name="timeLimit">How long the exchange may take.</param>
+    /// <param name="keepsLines">Whether the lines of the text are kept.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The answer.</returns>
+    private async Task<RecognitionAnswer> SendAsync(Stream content, long length, List<KeyValuePair<string, string>> headers, TimeSpan timeLimit, bool keepsLines, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(content);
         if (length is <= 0 or > ProcessingLimits.MaxScanBytes)
@@ -28,11 +52,11 @@ internal sealed partial class RemoteTextRecognizer(ProcessingClient client, IOpt
             return new RecognitionAnswer(RecognitionVerdict.Refused);
         }
 
-        var answer = await client.SendAsync(ProcessingRoutes.Recognitions, content, length, RecognitionFrame.MaxLength, [], TimeSpan.FromSeconds(options.Value.TimeoutSeconds), cancellationToken);
+        var answer = await client.SendAsync(ProcessingRoutes.Recognitions, content, length, RecognitionFrame.MaxLength, headers, timeLimit, cancellationToken);
         switch (answer.Result)
         {
             case ProcessingResult.Done when RecognitionFrame.Read(answer.Content) is { } recognized:
-                var text = new TextCollector(DocumentText.MaxTextBytes);
+                var text = new TextCollector(DocumentText.MaxTextBytes, keepsLines);
                 text.Append(recognized.Text);
                 return new RecognitionAnswer(RecognitionVerdict.Recognized, text.Finish(), recognized.IsTruncated || text.IsFull);
             case ProcessingResult.Done:
@@ -46,10 +70,4 @@ internal sealed partial class RemoteTextRecognizer(ProcessingClient client, IOpt
                 return new RecognitionAnswer(RecognitionVerdict.Unavailable);
         }
     }
-
-    /// <summary>
-    /// Logs an answer that is not in the format.
-    /// </summary>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The processing service answered about a scan with something that is not its text")]
-    private partial void LogUnreadable();
 }

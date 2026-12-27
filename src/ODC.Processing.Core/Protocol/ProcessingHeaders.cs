@@ -17,6 +17,12 @@ public static class ProcessingHeaders
     public const string ImageArea = "ODC-Image-Area";
 
     /// <summary>
+    /// How many pages of a scan are enough: a whole number from 1, less than the service's own limit to matter. It may be left
+    /// out, and a service of an earlier version reads the scan as if it were.
+    /// </summary>
+    public const string MaxPages = "ODC-Max-Pages";
+
+    /// <summary>
     /// Why the service gives no result (<see cref="ProcessingOutcomes"/>).
     /// </summary>
     public const string Outcome = "ODC-Outcome";

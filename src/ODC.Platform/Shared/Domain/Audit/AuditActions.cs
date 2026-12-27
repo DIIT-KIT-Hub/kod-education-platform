@@ -431,6 +431,21 @@ public static class AuditActions
     /// <summary>Evidence record of a case verified by a person.</summary>
     public const string CaseEvidenceVerified = "casefiles.evidence-verified";
 
+    /// <summary>Long-term copy of a signed document made.</summary>
+    public const string LongTermCopyCreated = "casefiles.copy-created";
+
+    /// <summary>Long-term copy of a signed document renewed with another time-stamp.</summary>
+    public const string LongTermCopyRenewed = "casefiles.copy-renewed";
+
+    /// <summary>Long-term copy of a signed document not made or not renewed.</summary>
+    public const string LongTermCopyFailed = "casefiles.copy-failed";
+
+    /// <summary>Certificate of the newest time-stamp of a long-term copy ended before its renewal.</summary>
+    public const string LongTermCopyLapsed = "casefiles.copy-lapsed";
+
+    /// <summary>Stored long-term copy lost or changed.</summary>
+    public const string LongTermCopyDamaged = "casefiles.copy-damaged";
+
     /// <summary>Stored file of a document lost or changed.</summary>
     public const string DocumentIntegrityFailed = "documents.integrity-failed";
 
@@ -562,6 +577,18 @@ public static class AuditActions
 
     /// <summary>Deadline of a citizen's appeal extended.</summary>
     public const string AppealExtended = "appeals.extended";
+
+    /// <summary>Deadline of a citizen's appeal shortened.</summary>
+    public const string AppealShortened = "appeals.shortened";
+
+    /// <summary>Citizen's appeal marked to be returned to its applicant, or the mark taken off.</summary>
+    public const string AppealReturnPlanned = "appeals.return-planned";
+
+    /// <summary>Citizen's appeal returned to its applicant.</summary>
+    public const string AppealReturned = "appeals.returned";
+
+    /// <summary>Citizen's appeal left without consideration.</summary>
+    public const string AppealSetAside = "appeals.set-aside";
 
     /// <summary>Citizen's appeal sent on to another body.</summary>
     public const string AppealRedirected = "appeals.redirected";

@@ -83,15 +83,17 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   | `Documents/Contracts`, `Counterparties` | a contract's terms and reminders; records of the other side |
   | `Documents/Reassignment`, `Substitution`, `SignerGroups` | who acts instead of whom: `RouteActing` |
   | `Documents/Search` | the texts of files, by their SHA-256, within `DocumentVisibility` |
+  | `Documents/Capture` | proposals for a card read from its file by rules, and checks that only warn; stores nothing |
   | `DocumentTypes`, `Packs`, `SavedRoutes` | what the organization prepares for its authors |
   | `Templates`, `Composition` | files the server makes: `AwaitsFile` until composed |
   | `Letterheads` | what a text of the editor is printed on, by its type |
   | `Registration` | journals and indexes without gaps |
   | `Documents/Annulment` | an act the parties sign ends a completed document: `AnnulmentOutcome` on every path that ends a route |
-  | `Appeals` | citizens' appeals: legal deadlines, `AppealReader`, `AppealDuties` for the menu, the applicant erased |
+  | `Appeals` | citizens' appeals: legal deadlines, returns and extensions, `AppealReader`, `AppealDuties` for the menu, the applicant erased |
   | `Resolutions`, `Acquaintance` | tasks after a document; who has read it |
   | `CaseFiles` | cases, retention, holds, destruction by three people, the check of the kept files |
   | `CaseFiles/Preservation` | evidence records of closed cases (RFC 4998): `EvidenceFiles` says what they cover |
+  | `CaseFiles/Preservation/Copies` | renewed copies of signed files of closed cases; a format is an `ILongTermCopyBuilder` |
   | `Signing`, `Home` | the verifier, the relay, the trust list and the signing tool; the home page |
 
 - Other modules by their newer features: Identity `Auth/Sso` (sign-in through an organization's provider) and `Auth/Ldap` (with a directory's password), Notifications `Push` and

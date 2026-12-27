@@ -60,6 +60,17 @@ public sealed class DocumentTypeTests(PostgresDatabase database) : DocumentCardT
     }
 
     [Fact]
+    public async Task The_signs_of_a_type_are_kept_and_a_built_in_one_offers_its_own()
+    {
+        var id = (await CreateTypeAsync("invoice", "Рахунок", Plain with { Signs = [new TypeSign("до сплати", TypeSignPlace.Anywhere, 2)] })).Ok();
+
+        Assert.Equal("до сплати", Assert.Single((await FindAsync(id)).Signs!).Text);
+        var order = await FindAsync(BuiltInDocumentTypes.Order);
+        Assert.Null(order.Signs);
+        Assert.NotEmpty(order.DefaultSigns);
+    }
+
+    [Fact]
     public async Task Only_the_permission_keeps_the_types()
     {
         var author = Member(World.AuthorA);

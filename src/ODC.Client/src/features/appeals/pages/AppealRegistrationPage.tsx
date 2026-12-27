@@ -25,12 +25,15 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
+import { nonWorkingDaysQuery } from "@/features/appeals/api/appealCatalogsApi";
 import { appealOptionsQuery, appealsApi, refreshAppeals, type AppealTerms } from "@/features/appeals/api/appealsApi";
+import { AppealFormCheck } from "@/features/appeals/components/AppealFormCheck";
 import styles from "@/features/appeals/components/appeals.module.css";
 import { DeadlinePreview } from "@/features/appeals/components/DeadlinePreview";
 import { DuplicateNotice } from "@/features/appeals/components/DuplicateNotice";
 import { ExecutorField } from "@/features/appeals/components/ExecutorField";
-import { appealKinds, appealWays, maxDaysBefore, mayHaveComeOn, timeOf } from "@/features/appeals/lib/appeals";
+import { PreviousAppealField, type PreviousAppeal } from "@/features/appeals/components/PreviousAppealField";
+import { appealKinds, appealWays, isDayOff, maxDaysBefore, mayHaveComeOn, timeOf, type FormGap } from "@/features/appeals/lib/appeals";
 
 /** The longest texts of an appeal (match the constants of Appeal). */
 const longest = {
@@ -82,6 +85,10 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
     const leaving = useRef(false);
     const today = kyivDay(new Date());
     const [executor, setExecutor] = useState<UserLookupItemDto | null>(null);
+    const [previous, setPrevious] = useState<PreviousAppeal | null>(null);
+    const [gaps, setGaps] = useState<readonly FormGap[]>([]);
+    const [returns, setReturns] = useState(false);
+    const daysOff = useQuery(nonWorkingDaysQuery);
     const [compared, setCompared] = useState({ applicantName: "", subject: "" });
     const onlyUnit = options.registrationUnits.length === 1 ? options.registrationUnits[0]?.id : undefined;
 
@@ -171,7 +178,8 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
     });
     const isRequest = kind === "InformationRequest";
     const { errors, isDirty, isSubmitting } = formState;
-    useUnsavedChanges(() => !leaving.current && (isDirty || executor !== null));
+    const isTouched = isDirty || executor !== null || previous !== null || gaps.length > 0;
+    useUnsavedChanges(() => !leaving.current && isTouched);
 
     /**
      * Looks for the same appeal of the same applicant once both texts are typed.
@@ -214,6 +222,8 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
                 responsibleUnitId: (isNamed && values.responsibleUnitId) || null,
                 executorId: isNamed ? (executor?.id ?? null) : null,
                 isControlled: isNamed && values.isControlled,
+                previousAppealId: isNamed ? (previous?.id ?? null) : null,
+                returnPlanned: isNamed && !isInformation && returns && gaps.length > 0 ? "Improper" : null,
             });
             leaving.current = true;
             await refreshAppeals(queryClient);
@@ -276,7 +286,16 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
                             </Field>
                         </>
                     )}
-                    <Field label={t`День надходження`} required error={errors.receivedOn?.message}>
+                    <Field
+                        label={t`День надходження`}
+                        required
+                        hint={
+                            isDayOff(receivedOn, daysOff.data ?? [])
+                                ? t`Це неробочий день. Вкажіть день, коли звернення справді надійшло: кабінет рахує строк від нього.`
+                                : undefined
+                        }
+                        error={errors.receivedOn?.message}
+                    >
                         {(ids) => (
                             <Controller
                                 control={control}
@@ -387,7 +406,19 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
                             )}
                         </Field>
                         <div className={styles.full}>
-                            <DuplicateNotice applicantName={compared.applicantName} subject={compared.subject} />
+                            <DuplicateNotice
+                                applicantName={compared.applicantName}
+                                subject={compared.subject}
+                                previousId={previous?.id ?? null}
+                                onPrevious={setPrevious}
+                            />
+                        </div>
+                        <div className={styles.full}>
+                            <PreviousAppealField
+                                appeal={previous}
+                                onAppeal={setPrevious}
+                                hint={t`Якщо це виправлене або повторне звернення. Щонайменше два символи індексу, змісту чи імені.`}
+                            />
                         </div>
                         <Field label={t`Адреса`} error={errors.applicantAddress?.message} className={styles.full}>
                             {(ids) => (
@@ -428,6 +459,7 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
                     </div>
                 </Card>
             )}
+            {!isAnonymous && !isRequest && <AppealFormCheck gaps={gaps} onGaps={setGaps} returns={returns} onReturns={setReturns} />}
             <Card title={t`Розгляд`}>
                 <div className={styles.formGrid}>
                     <Field label={t`Підрозділ реєстрації`} required error={errors.registrationUnitId?.message}>

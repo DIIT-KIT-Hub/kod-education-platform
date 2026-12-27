@@ -29,6 +29,8 @@ namespace ODC.Modules.Documents.Appeals.Dtos;
 /// <param name="ResponsibleUnitId">The unit that answers it; the one that registers it when left out.</param>
 /// <param name="ExecutorId">Who carries it out, when that is known.</param>
 /// <param name="IsControlled">Whether the work on it is watched.</param>
+/// <param name="PreviousAppealId">An earlier appeal of the same person the user reads: the one this corrects or repeats.</param>
+/// <param name="ReturnPlanned">Why it is to be returned to the applicant, when that is plain at once; of an anonymous one it says nothing.</param>
 public sealed record AppealRegistrationRequestDto(
     [Display(Name = "Вид звернення")][Required] AppealKind? Kind,
     [Display(Name = "Спосіб надходження")][Required] AppealWay? Way,
@@ -52,7 +54,9 @@ public sealed record AppealRegistrationRequestDto(
     [Display(Name = "Підрозділ")][Required] Guid? RegistrationUnitId,
     Guid? ResponsibleUnitId,
     Guid? ExecutorId,
-    bool? IsControlled)
+    bool? IsControlled,
+    Guid? PreviousAppealId = null,
+    AppealReturnReason? ReturnPlanned = null)
 {
     /// <summary>
     /// What the registrar wrote down, for the domain.
@@ -78,6 +82,7 @@ public sealed record AppealRegistrationRequestDto(
             new AppealApplicant(ApplicantName, ApplicantAddress, ApplicantPhone, ApplicantEmail, SocialCategory),
             Subject,
             Summary,
-            TopicId);
+            TopicId,
+            PreviousAppealId);
     }
 }
