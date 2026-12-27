@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Outlet } from "react-router";
+import { MaintenanceBanner } from "@/shared/maintenance";
 import { LanguageSwitch } from "@/shared/session/LanguageSwitch";
 import { BrandMark } from "@/shared/ui/Brand";
 import hero1200 from "@/features/auth/assets/hero-1200.avif";
@@ -51,6 +52,7 @@ export function AuthLayout() {
                     <LanguageSwitch />
                 </div>
                 <div className={styles.card}>
+                    <MaintenanceBanner />
                     <Outlet />
                 </div>
             </main>

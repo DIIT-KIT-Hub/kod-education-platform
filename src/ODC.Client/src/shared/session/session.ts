@@ -56,14 +56,16 @@ export function identityOf(queryClient: QueryClient): string | null | undefined 
 
 /**
  * Forgets what was loaded for the identity whose sign-in ended (or before another one signs in): every query but the
- * auth context, the steps of a sign-in too, the remembered last page, the unsent chat messages and the widths given to
- * the columns of the grids, so the next person
+ * auth context and the state of the cabinet's maintenance (nobody's, and every page watches it), the steps of a sign-in
+ * too, the remembered last page, the unsent chat messages and the widths given to the columns of the grids, so the next
+ * person
  * who signs in in this tab never sees the previous one's data (chats, for one, are cached without going stale). An open
  * question of a dialog is theirs too: it is answered with "no".
  * @param queryClient The query client.
  */
 export function forgetSignedOut(queryClient: QueryClient): void {
-    queryClient.removeQueries({ predicate: (query) => !(query.queryKey[0] === "auth" && query.queryKey[1] === "context") });
+    const kept = [authContextQuery.queryKey, ["maintenance", "status"]];
+    queryClient.removeQueries({ predicate: ({ queryKey }) => !kept.some(([area, part]) => queryKey[0] === area && queryKey[1] === part) });
     forgetLastPage();
     forgetDrafts();
     forgetColumnWidths();

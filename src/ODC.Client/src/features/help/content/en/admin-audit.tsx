@@ -101,6 +101,11 @@ export function Content() {
                     <td>Platform administrator</td>
                 </tr>
                 <tr>
+                    <th scope="row">Maintenance</th>
+                    <td>Maintenance scheduled, changed, started, ended, or cancelled, and the bypass.</td>
+                    <td>Platform administrator</td>
+                </tr>
+                <tr>
                     <th scope="row">Event queue, Email queue, File storage, Platform</th>
                     <td>Technical maintenance of the cabinet.</td>
                     <td>Platform administrator</td>

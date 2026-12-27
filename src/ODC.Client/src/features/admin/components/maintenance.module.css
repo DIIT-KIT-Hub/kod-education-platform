@@ -1,0 +1,4 @@
+/* The focus comes here from a form that closed: it marks where to read on, not something to press. */
+.place:focus {
+    outline: none;
+}

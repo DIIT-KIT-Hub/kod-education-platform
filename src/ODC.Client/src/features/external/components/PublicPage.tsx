@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, type ReactNode } from "react";
+import { MaintenanceBanner } from "@/shared/maintenance";
 import { LanguageSwitch } from "@/shared/session/LanguageSwitch";
 import layout from "@/shared/styles/layout.module.css";
 import { BrandMark } from "@/shared/ui/Brand";
@@ -19,7 +20,10 @@ export function PublicPage({ children }: { readonly children: ReactNode }) {
                 <BrandMark compact /> {t`КОД`}
                 <LanguageSwitch />
             </header>
-            <main className={styles.main}>{children}</main>
+            <main className={styles.main}>
+                <MaintenanceBanner />
+                {children}
+            </main>
         </div>
     );
 }

@@ -51,6 +51,41 @@ export function makeAuthContext(
 }
 
 /**
+ * The state of the cabinet's maintenance: a window that closes changes, two hours long, from now on.
+ * @param phase Where the cabinet stands.
+ * @param window Changed fields of the window.
+ * @param overrides Changed fields of the state (who asks, the server's clock).
+ * @returns The answer of the server.
+ */
+export function makeMaintenance(
+    phase: Schemas["MaintenancePhase"],
+    window: Partial<Schemas["MaintenanceWindowNoticeDto"]> = {},
+    overrides: Partial<Schemas["MaintenanceStatusDto"]> = {},
+): Schemas["MaintenanceStatusDto"] {
+    const now = overrides.now ?? new Date().toISOString();
+    return {
+        now,
+        phase,
+        window:
+            phase === "None"
+                ? null
+                : {
+                      id: "00000000-0000-7000-8000-0000000000bb",
+                      mode: phase === "Full" ? "Full" : "ReadOnly",
+                      startsAt: now,
+                      endsAt: new Date(Date.parse(now) + 2 * 60 * 60_000).toISOString(),
+                      endsAutomatically: false,
+                      overrun: false,
+                      message: null,
+                      ...window,
+                  },
+        canManage: false,
+        bypass: false,
+        ...overrides,
+    };
+}
+
+/**
  * The profile of the signed-in user: no positions, a proven address and no taxpayer number.
  * @param overrides Changed fields.
  * @returns The profile.

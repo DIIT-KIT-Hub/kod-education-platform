@@ -1,5 +1,12 @@
 import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
+import { closedCode, isMaintenanceCode, noticeOf, readOnlyCode, reportMaintenanceRefusal, type MaintenanceNotice } from "./maintenance";
+
+/** The message of a refusal the proxy sent while the server is stopped: its own text knows no language. */
+const closedMessage = msg`Кабінет на обслуговуванні. Введене залишилося на сторінці: спробуйте ще раз, коли він запрацює.`;
+
+/** The message of a change refused while the cabinet is read-only, when the server sent none. */
+const readOnlyMessage = msg`Не збережено: кабінет зараз працює лише на читання. Введене залишилося на сторінці.`;
 
 /**
  * An RFC 9457 problem returned by the API. `detail` is already in the user's language; `code` identifies the case
@@ -15,6 +22,7 @@ export class ApiError extends Error {
      * @param traceId The trace identifier of the request (32 hexadecimal digits; empty when unknown): the key to its log
      * lines and audit entries on the server, which a person quotes to the support.
      * @param retryAfter When the server wants to be asked again (`Retry-After` of a 429 or 503), in milliseconds.
+     * @param maintenance The state of the cabinet's maintenance, when that is why the server refused.
      */
     constructor(
         readonly status: number,
@@ -23,6 +31,7 @@ export class ApiError extends Error {
         readonly path = "",
         readonly traceId = "",
         readonly retryAfter?: number,
+        readonly maintenance?: MaintenanceNotice,
     ) {
         super(detail);
         this.name = "ApiError";
@@ -38,6 +47,7 @@ interface ProblemBody {
     readonly detail?: string;
     readonly code?: string;
     readonly traceId?: string;
+    readonly maintenance?: unknown;
 }
 
 /**
@@ -103,15 +113,62 @@ export async function unwrap<T>(result: Promise<FetchResult<T>>): Promise<T> {
     }
 
     const problem = isProblem(error) ? error : undefined;
+    const code = problem?.code ?? problem?.title ?? String(response.status);
+    const retryAfter = retryAfterOf(response.headers.get("Retry-After"));
+    const notice = noticeOf(problem?.maintenance);
+    if (response.status === 503 && isMaintenanceCode(code)) {
+        reportMaintenanceRefusal({ closed: code === closedCode, notice, retryAfter });
+    }
+
     throw new ApiError(
         response.status,
-        problem?.code ?? problem?.title ?? String(response.status),
-        // Without a problem body (a proxy, a dropped connection) there is no message for the user: callers fall back.
-        problem?.detail ?? problem?.title ?? "",
+        code,
+        maintenanceMessage(response.status, code, notice, problem?.detail) ??
+            // Without a problem body (a proxy, a dropped connection) there is no message for the user: callers fall back.
+            problem?.detail ??
+            problem?.title ??
+            "",
         response.url ? new URL(response.url).pathname : "",
         traceIdOf(problem?.traceId),
-        retryAfterOf(response.headers.get("Retry-After")),
+        retryAfter,
+        notice,
     );
+}
+
+/**
+ * The message of a refusal of the maintenance the server did not word for this person: every caller shows it like any other
+ * message of the server, so none of them has to know of the maintenance.
+ * @param status The HTTP status.
+ * @param code The code.
+ * @param notice The state the refusal carries.
+ * @param detail The message that came with it.
+ * @returns The message, or undefined when the one that came is right.
+ */
+function maintenanceMessage(
+    status: number,
+    code: string,
+    notice: MaintenanceNotice | undefined,
+    detail: string | undefined,
+): string | undefined {
+    if (status !== 503) {
+        return undefined;
+    }
+
+    if (code === closedCode && (!notice || !detail)) {
+        return i18n._(closedMessage);
+    }
+
+    return code === readOnlyCode && !detail ? i18n._(readOnlyMessage) : undefined;
+}
+
+/**
+ * Tells whether the server refused because the cabinet is under maintenance: nothing is wrong, and asking again at once
+ * changes nothing.
+ * @param error What a call threw.
+ * @returns True for both kinds of the maintenance.
+ */
+export function isMaintenanceRefusal(error: unknown): error is ApiError {
+    return error instanceof ApiError && error.status === 503 && isMaintenanceCode(error.code);
 }
 
 /**
@@ -126,14 +183,17 @@ export function describeError(error: unknown, fallback: string): string {
 
 /**
  * Adds the code of the request to the message of a failure of the server (5xx): the person quotes it to the support,
- * who finds the request's log lines and audit entries by it. A refusal (4xx) explains itself and gets none.
+ * who finds the request's log lines and audit entries by it. A refusal (4xx, or the cabinet's maintenance) explains itself
+ * and gets none.
  * @param error The failure.
  * @param message The message shown for it.
  * @returns The message, with the code when there is one to quote.
  */
 export function withSupportCode(error: ApiError, message: string): string {
     const code = error.traceId;
-    return error.status >= 500 && code ? `${message} ${i18n._(msg`Код запиту для підтримки: ${code}`)}` : message;
+    return error.status >= 500 && code && !isMaintenanceRefusal(error)
+        ? `${message} ${i18n._(msg`Код запиту для підтримки: ${code}`)}`
+        : message;
 }
 
 /**

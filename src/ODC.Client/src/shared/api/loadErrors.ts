@@ -2,7 +2,8 @@ import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { isCancelledError, QueryCache } from "@tanstack/react-query";
 import { toast } from "@/shared/ui/Toast";
-import { ApiError, endsSignIn, withSupportCode } from "./problem";
+import { closedCode } from "./maintenance";
+import { ApiError, endsSignIn, isMaintenanceRefusal, withSupportCode } from "./problem";
 
 /**
  * How a query reports a failed load: `toast` (the default) shows the reason as a toast; `refusal-is-content` does the
@@ -89,13 +90,18 @@ export function isNetworkFailure(error: unknown): boolean {
 
 /**
  * Reports a failed load as a toast. A 401 that ended the sign-in is skipped: the API client already leads to the
- * sign-in page (a 401 of a sign-in step carries its own message and is shown).
+ * sign-in page (a 401 of a sign-in step carries its own message and is shown). So is a load refused because the cabinet is
+ * closed for maintenance: the page says so once, and loads again when it is over.
  * @param error The error of the query.
  * @param meta The query's meta.
  */
 export function reportLoadError(error: unknown, meta: QueryMeta | undefined): void {
     const mode = meta?.loadErrors ?? "toast";
     if (mode === "quiet" || isCancelledError(error) || (error instanceof ApiError && endsSignIn(error.status, error.path))) {
+        return;
+    }
+
+    if (isMaintenanceRefusal(error) && error.code === closedCode) {
         return;
     }
 

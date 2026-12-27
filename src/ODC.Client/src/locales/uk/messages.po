@@ -340,6 +340,10 @@ msgstr "{years, plural, one {# рік} few {# роки} many {# років} othe
 msgid "*.p7s, *.pdf, *.xml, *.asics, *.asice. Для зовнішнього підпису додайте також підписаний файл."
 msgstr "*.p7s, *.pdf, *.xml, *.asics, *.asice. Для зовнішнього підпису додайте також підписаний файл."
 
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "1 год"
+msgstr "1 год"
+
 #: src/features/integrations/components/ApiKeyDialog.tsx
 msgid "1 рік"
 msgstr "1 рік"
@@ -365,6 +369,10 @@ msgstr "10 цифр. Повністю його бачать лише ті, хт�
 msgid "180 днів"
 msgstr "180 днів"
 
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "2 год"
+msgstr "2 год"
+
 #: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/counterparties/pages/CounterpartiesImportPage.tsx
 msgid "2. Імпорт виконано"
@@ -389,10 +397,18 @@ msgstr "2FA увімкнено"
 msgid "30 днів"
 msgstr "30 днів"
 
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "30 хв"
+msgstr "30 хв"
+
 #: src/features/documents/pages/ControlBoardPage.tsx
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 msgid "365 днів"
 msgstr "365 днів"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "4 год"
+msgstr "4 год"
 
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
 msgid "8 цифр."
@@ -654,9 +670,18 @@ msgstr "Автентифікатор ще не підключено"
 msgid "Автентифікація"
 msgstr "Автентифікація"
 
+#: src/features/admin/components/MaintenanceHistory.tsx
+msgctxt "maintenance"
+msgid "автоматично"
+msgstr "автоматично"
+
 #: src/features/documents/pages/JournalBookPage.tsx
 msgid "Автоматично"
 msgstr "Автоматично"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Автоматично в плановий час"
+msgstr "Автоматично в плановий час"
 
 #: src/features/documents/components/DocumentRegistration.tsx
 msgid "Автоматично, після завершення маршруту"
@@ -2214,6 +2239,18 @@ msgstr "Ви підтвердили цей номер підписом свог�
 msgid "Ви погодите документ і всі його додатки. Рішення побачать усі, кому він доступний. Скасувати його не можна."
 msgstr "Ви погодите документ і всі його додатки. Рішення побачать усі, кому він доступний. Скасувати його не можна."
 
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Ви працюєте в обхід обслуговування"
+msgstr "Ви працюєте в обхід обслуговування"
+
+#: src/shared/maintenance/MaintenanceBypassStrip.tsx
+msgid "Ви працюєте в обхід обслуговування. Інші користувачі зараз не мають доступу."
+msgstr "Ви працюєте в обхід обслуговування. Інші користувачі зараз не мають доступу."
+
+#: src/shared/maintenance/MaintenanceBypassStrip.tsx
+msgid "Ви працюєте в обхід обслуговування. Інші користувачі зараз не можуть вносити зміни."
+msgstr "Ви працюєте в обхід обслуговування. Інші користувачі зараз не можуть вносити зміни."
+
 #: src/app/layout/SessionWatch.tsx
 msgid "Ви ще тут?"
 msgstr "Ви ще тут?"
@@ -2777,10 +2814,12 @@ msgstr "Визначити автоматично"
 msgid "Вийти"
 msgstr "Вийти"
 
+#: src/features/admin/components/MaintenanceForm.tsx
 #: src/shared/lib/unsavedChanges.ts
 msgid "Вийти без збереження"
 msgstr "Вийти без збереження"
 
+#: src/features/admin/components/MaintenanceForm.tsx
 #: src/shared/lib/unsavedChanges.ts
 msgid "Вийти без збереження?"
 msgstr "Вийти без збереження?"
@@ -3036,6 +3075,11 @@ msgstr "Вимкнути листи"
 msgid "Вимкнути листи про сповіщення?"
 msgstr "Вимкнути листи про сповіщення?"
 
+#: src/features/admin/components/CurrentMaintenance.tsx
+#: src/shared/maintenance/MaintenanceBypassStrip.tsx
+msgid "Вимкнути обхід"
+msgstr "Вимкнути обхід"
+
 #: src/features/profile/components/PushCard.tsx
 msgid "Вимкнути сповіщення: {name}"
 msgstr "Вимкнути сповіщення: {name}"
@@ -3105,6 +3149,10 @@ msgstr "Вихідний номер, який стоїть на документ
 msgctxt "document-flow"
 msgid "Вихідні"
 msgstr "Вихідні"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Вище показано чинний план, а введене Вами лишилося у формі. Перевірте його й збережіть ще раз."
+msgstr "Вище показано чинний план, а введене Вами лишилося у формі. Перевірте його й збережіть ще раз."
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -3275,6 +3323,11 @@ msgstr "Відкрийте посилання з листа ще раз або �
 msgctxt "case-file"
 msgid "Відкрита"
 msgstr "Відкрита"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Відкрите"
+msgstr "Відкрите"
 
 #: src/features/profile/components/TelegramCard.tsx
 msgid "Відкрити Telegram"
@@ -3602,6 +3655,14 @@ msgstr "Відповіли із запізненням"
 msgid "Відповісти"
 msgstr "Відповісти"
 
+#: src/features/admin/components/PlanSummary.tsx
+msgid "Відразу після збереження й до {until} кабінет буде закрито."
+msgstr "Відразу після збереження й до {until} кабінет буде закрито."
+
+#: src/features/admin/components/PlanSummary.tsx
+msgid "Відразу після збереження й до {until} кабінет працюватиме лише на читання."
+msgstr "Відразу після збереження й до {until} кабінет працюватиме лише на читання."
+
 #: src/features/documents/components/SigningRoute.tsx
 msgid "Відредагуйте документ, щоб додати їх і надіслати його за маршрутом."
 msgstr "Відредагуйте документ, щоб додати їх і надіслати його за маршрутом."
@@ -3771,6 +3832,10 @@ msgstr "Вкажіть день повернення."
 msgid "Вкажіть день рішення."
 msgstr "Вкажіть день рішення."
 
+#: src/features/admin/lib/maintenance.ts
+msgid "Вкажіть день."
+msgstr "Вкажіть день."
+
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/LoginPage.tsx
@@ -3928,6 +3993,10 @@ msgstr "Вкажіть повну адресу, наприклад name@example.
 msgid "Вкажіть поточний пароль."
 msgstr "Вкажіть поточний пароль."
 
+#: src/features/admin/components/PlanSummary.tsx
+msgid "Вкажіть початок і кінець: тут з'явиться, що й коли побачать люди."
+msgstr "Вкажіть початок і кінець: тут з'явиться, що й коли побачать люди."
+
 #: src/features/counterparties/lib/counterparties.ts
 msgid "Вкажіть правильну електронну пошту."
 msgstr "Вкажіть правильну електронну пошту."
@@ -4034,6 +4103,10 @@ msgstr "Вкажіть ціле число."
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Вкажіть час: строк термінового запиту рахується в годинах."
 msgstr "Вкажіть час: строк термінового запиту рахується в годинах."
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Вкажіть час."
+msgstr "Вкажіть час."
 
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 #: src/features/documents/pages/JournalEditorPage.tsx
@@ -4212,6 +4285,7 @@ msgstr "Власні поля, теги та зв'язки"
 msgid "Вміст файлу {fileName}"
 msgstr "Вміст файлу {fileName}"
 
+#: src/features/admin/components/MaintenanceForm.tsx
 #: src/shared/lib/unsavedChanges.ts
 msgid "Внесені зміни буде втрачено."
 msgstr "Внесені зміни буде втрачено."
@@ -4563,6 +4637,10 @@ msgstr "Групу підписантів створено"
 msgid "Групу створено"
 msgstr "Групу створено"
 
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Дає Вам працювати, поки кабінет недоступний іншим: наприклад, перевірити його перед відкриттям."
+msgstr "Дає Вам працювати, поки кабінет недоступний іншим: наприклад, перевірити його перед відкриттям."
+
 #: src/features/notifications/lib/display.ts
 msgid "Дайте відповідь на запит або письмово повідомте про продовження"
 msgstr "Дайте відповідь на запит або письмово повідомте про продовження"
@@ -4799,6 +4877,10 @@ msgctxt "audit-field"
 msgid "День відповіді"
 msgstr "День відповіді"
 
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "День завершення"
+msgstr "День завершення"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "День завершення договору"
@@ -4831,6 +4913,14 @@ msgstr "День пересилання"
 msgctxt "audit-field"
 msgid "День повернення заявнику"
 msgstr "День повернення заявнику"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "День попередження"
+msgstr "День попередження"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "День початку"
+msgstr "День початку"
 
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/appeals/components/SetAsideDialog.tsx
@@ -4973,6 +5063,10 @@ msgstr "Діяв заступник"
 msgid "Для будь-якого виду"
 msgstr "Для будь-якого виду"
 
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Для Вас кабінет працює як звичайно, для інших — ні. Усе, що Ви зміните, збережеться."
+msgstr "Для Вас кабінет працює як звичайно, для інших — ні. Усе, що Ви зміните, збережеться."
+
 #: src/features/auth/components/SsoRefusal.tsx
 msgid "Для Вашої адреси немає облікового запису в КОД. Його створює адміністратор Вашої організації."
 msgstr "Для Вашої адреси немає облікового запису в КОД. Його створює адміністратор Вашої організації."
@@ -5042,6 +5136,10 @@ msgstr "Для справи ще не визначено, до якого час
 msgid "Для темної теми"
 msgstr "Для темної теми"
 
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Для тих, хто користується кабінетом англійською. Символів: {usedEn} з {messageLimit}."
+msgstr "Для тих, хто користується кабінетом англійською. Символів: {usedEn} з {messageLimit}."
+
 #: src/features/documents/components/DocumentSourceField.tsx
 msgid "Для цього виду документа немає шаблонів. Оберіть інший вид або завантажте файл."
 msgstr "Для цього виду документа немає шаблонів. Оберіть інший вид або завантажте файл."
@@ -5078,6 +5176,14 @@ msgstr "До {maxImportFiles} файлів за один раз"
 #: src/features/appeals/components/AppealFacts.tsx
 msgid "до {noticeDay}, письмово"
 msgstr "до {noticeDay}, письмово"
+
+#: src/features/admin/components/PlanSummary.tsx
+msgid "До {until} кабінет буде закрито."
+msgstr "До {until} кабінет буде закрито."
+
+#: src/features/admin/components/PlanSummary.tsx
+msgid "До {until} кабінет працюватиме лише на читання."
+msgstr "До {until} кабінет працюватиме лише на читання."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "До 25 МБ кожен. Для XAdES та ASiC-E можна обрати кілька файлів; для PAdES — PDF."
@@ -5215,6 +5321,10 @@ msgstr "До організацій"
 #: src/features/chats/components/Composer.tsx
 msgid "До повідомлення можна додати не більше {maxFiles} файлів."
 msgstr "До повідомлення можна додати не більше {maxFiles} файлів."
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "До початку лишилося менше часу. Оберіть «Одразу» або вкажіть інший день."
+msgstr "До початку лишилося менше часу. Оберіть «Одразу» або вкажіть інший день."
 
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 msgid "До реєстрації документ не має номера й показується як «Проєкт»."
@@ -7418,9 +7528,21 @@ msgstr "З'єднання працює: каталог прийняв служб
 msgid "З'єднань SCIM ще немає"
 msgstr "З'єднань SCIM ще немає"
 
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "З'явиться {announced}"
+msgstr "З'явиться {announced}"
+
 #: src/features/profile/components/PushCard.tsx
 msgid "З'являються на екрані пристрою, навіть коли кабінет закрито. Містять назву документа чи звернення до підтримки, але не текст повідомлень."
 msgstr "З'являються на екрані пристрою, навіть коли кабінет закрито. Містять назву документа чи звернення до підтримки, але не текст повідомлень."
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "За 24 год"
+msgstr "За 24 год"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "За 3 дні"
+msgstr "За 3 дні"
 
 #: src/features/notifications/lib/display.ts
 msgid "За Вашим дорученням є звіт"
@@ -7449,6 +7571,10 @@ msgstr "За замовчуванням"
 #: src/features/documents/components/PaperPage.tsx
 msgid "За згодою сторін він не чинний з {moment}."
 msgstr "За згодою сторін він не чинний з {moment}."
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "За київським часом."
+msgstr "За київським часом."
 
 #: src/features/profile/components/NotificationSettingsCard.tsx
 msgid "За київським часом. Зведення — один лист на день із непрочитаними сповіщеннями; якщо нових немає, лист не надходить."
@@ -7514,6 +7640,14 @@ msgstr "За скільки днів повідомити"
 #: src/shared/contracts/ContractTermsFields.tsx
 msgid "За скільки днів повідомити про непродовження"
 msgstr "За скільки днів повідомити про непродовження"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "За скільки часу до початку"
+msgstr "За скільки часу до початку"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "За тиждень"
+msgstr "За тиждень"
 
 #: src/features/documents/pages/SavedRouteEditorPage.tsx
 msgid "за типом файлу"
@@ -7770,9 +7904,19 @@ msgstr "Завантажуємо підпис заяви…"
 msgid "Завдання за документом уже виконано"
 msgstr "Завдання за документом уже виконано"
 
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgctxt "maintenance"
+msgid "Завершення"
+msgstr "Завершення"
+
 #: src/features/documents/components/SigningRoute.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/RegistrationJournalsPage.tsx
+msgid "Завершено"
+msgstr "Завершено"
+
+#: src/shared/i18n/display.ts
+msgctxt "maintenance"
 msgid "Завершено"
 msgstr "Завершено"
 
@@ -7784,6 +7928,10 @@ msgstr "Завершено за {days} днів"
 #: src/shared/absences/AbsencesCard.tsx
 msgid "Завершити"
 msgstr "Завершити"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Завершити автоматично в плановий час"
+msgstr "Завершити автоматично в плановий час"
 
 #: src/shared/absences/AbsencesCard.tsx
 msgid "Завершити відсутність"
@@ -7805,6 +7953,14 @@ msgstr "Завершити всі сеанси"
 msgid "Завершити всі сеанси користувача?"
 msgstr "Завершити всі сеанси користувача?"
 
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Завершити обслуговування"
+msgstr "Завершити обслуговування"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Завершити обслуговування?"
+msgstr "Завершити обслуговування?"
+
 #: src/features/external/components/Visit.tsx
 msgid "Завершити роботу із запрошенням"
 msgstr "Завершити роботу із запрошенням"
@@ -7820,6 +7976,15 @@ msgstr "Завершити сеанс «{device}»"
 #: src/features/profile/components/ActiveSessionsCard.tsx
 msgid "Завершити сеанс «{device}»?"
 msgstr "Завершити сеанс «{device}»?"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Завершує адміністратор або оператор"
+msgstr "Завершує адміністратор або оператор"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Завершується автоматично"
+msgstr "Завершується автоматично"
 
 #: src/features/documents/components/StageConditionState.tsx
 msgid "Завжди включати"
@@ -7917,6 +8082,10 @@ msgstr "Закрите звернення цього заявника з тог�
 msgid "Закрити"
 msgstr "Закрити"
 
+#: src/features/admin/lib/maintenance.ts
+msgid "Закрити зараз"
+msgstr "Закрити зараз"
+
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Закрити звернення"
 msgstr "Закрити звернення"
@@ -7935,6 +8104,10 @@ msgstr "Закрити звернення?"
 msgctxt "appeal"
 msgid "Закрити звернення?"
 msgstr "Закрити звернення?"
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Закрити кабінет зараз?"
+msgstr "Закрити кабінет зараз?"
 
 #: src/app/layout/AppShell.tsx
 msgid "Закрити меню"
@@ -8069,6 +8242,10 @@ msgctxt "document-link"
 msgid "Замінює"
 msgstr "Замінює"
 
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Замість кабінету люди бачать сторінку обслуговування. Увійти можна, але працювати — лише в обхід."
+msgstr "Замість кабінету люди бачать сторінку обслуговування. Увійти можна, але працювати — лише в обхід."
+
 #: src/shared/absences/AbsencesCard.tsx
 msgid "Заміщує інших"
 msgstr "Заміщує інших"
@@ -8170,6 +8347,40 @@ msgstr "Запитання та відповіді"
 msgid "Запишіть відпустку чи відрядження заздалегідь, щоб документи не зупинялися."
 msgstr "Запишіть відпустку чи відрядження заздалегідь, щоб документи не зупинялися."
 
+#: src/shared/maintenance/MaintenanceAnnouncer.tsx
+msgid "Заплановане обслуговування скасовано."
+msgstr "Заплановане обслуговування скасовано."
+
+#: src/features/admin/components/MaintenanceHistory.tsx
+msgctxt "maintenance"
+msgid "Заплановано"
+msgstr "Заплановано"
+
+#: src/shared/maintenance/MaintenanceBanner.tsx
+msgid "Заплановано обслуговування кабінету: {start} – {end}. У цей час кабінет буде недоступний."
+msgstr "Заплановано обслуговування кабінету: {start} – {end}. У цей час кабінет буде недоступний."
+
+#: src/shared/maintenance/MaintenanceBanner.tsx
+msgid "Заплановано обслуговування кабінету: {start} – {end}. У цей час кабінет працюватиме лише на читання."
+msgstr "Заплановано обслуговування кабінету: {start} – {end}. У цей час кабінет працюватиме лише на читання."
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Запланувати закриття"
+msgstr "Запланувати закриття"
+
+#. placeholder {0}: limits.longestNoticeDays
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Запланувати можна не більше ніж на {0, plural, one {# день} few {# дні} many {# днів} other {# дня}} наперед."
+msgstr "Запланувати можна не більше ніж на {0, plural, one {# день} few {# дні} many {# днів} other {# дня}} наперед."
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Запланувати обслуговування"
+msgstr "Запланувати обслуговування"
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Запланувати повне закриття?"
+msgstr "Запланувати повне закриття?"
+
 #: src/features/external/pages/AboutEmailsPage.tsx
 msgid "Заплатити, ввести дані картки або встановити програму."
 msgstr "Заплатити, ввести дані картки або встановити програму."
@@ -8242,6 +8453,11 @@ msgstr "Запрошено"
 
 #: src/features/documents/components/SigningRoute.tsx
 #: src/shared/absences/AbsencesCard.tsx
+msgid "Зараз"
+msgstr "Зараз"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgctxt "maintenance"
 msgid "Зараз"
 msgstr "Зараз"
 
@@ -8476,6 +8692,7 @@ msgstr "Зберегти групу"
 msgid "Зберегти додаток"
 msgstr "Зберегти додаток"
 
+#: src/features/admin/components/MaintenanceForm.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/news/pages/NewsEditorPage.tsx
@@ -9079,6 +9296,10 @@ msgctxt "audit-entity"
 msgid "Зміна контролю доручення"
 msgstr "Зміна контролю доручення"
 
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Зміна обслуговування"
+msgstr "Зміна обслуговування"
+
 #: src/features/auth/pages/ChangePasswordPage.tsx
 msgid "Зміна пароля"
 msgstr "Зміна пароля"
@@ -9181,6 +9402,7 @@ msgstr "Зміни: {eventName}"
 msgid "Змінили телефон? Перенесіть вхід на новий автентифікатор тут. Якщо немає ні старого телефону, ні резервних кодів, автентифікатор скине адміністратор."
 msgstr "Змінили телефон? Перенесіть вхід на новий автентифікатор тут. Якщо немає ні старого телефону, ні резервних кодів, автентифікатор скине адміністратор."
 
+#: src/features/admin/components/CurrentMaintenance.tsx
 #: src/features/chats/components/MessageItem.tsx
 #: src/features/documents/components/DocumentComments.tsx
 #: src/features/news/components/Discussion.tsx
@@ -9721,6 +9943,18 @@ msgctxt "audit-field"
 msgid "Ідентифікатор клієнта"
 msgstr "Ідентифікатор клієнта"
 
+#: src/features/admin/components/PlanSummary.tsx
+msgid "Із {from} до {until} кабінет буде закрито."
+msgstr "Із {from} до {until} кабінет буде закрито."
+
+#: src/features/admin/components/PlanSummary.tsx
+msgid "Із {from} до {until} кабінет працюватиме лише на читання."
+msgstr "Із {from} до {until} кабінет працюватиме лише на читання."
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Із {from} кабінет буде закрито для всіх користувачів усіх організацій, доки обслуговування не завершиться."
+msgstr "Із {from} кабінет буде закрито для всіх користувачів усіх організацій, доки обслуговування не завершиться."
+
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/appeals/components/ReportTable.tsx
 #: src/features/documents/components/ResolutionItem.tsx
@@ -10061,6 +10295,10 @@ msgstr "Історія звернення"
 msgid "Історія зникне лише у Вас. Чат повернеться до списку, щойно надійде нове повідомлення."
 msgstr "Історія зникне лише у Вас. Чат повернеться до списку, щойно надійде нове повідомлення."
 
+#: src/features/admin/components/MaintenanceHistory.tsx
+msgid "Історія обслуговування"
+msgstr "Історія обслуговування"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Історія та перегляди документа"
@@ -10118,6 +10356,10 @@ msgstr "Його підписують разом з основним докум�
 msgid "Його побачать у новому документі всі, хто створює документи в організації."
 msgstr "Його побачать у новому документі всі, хто створює документи в організації."
 
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Його прочитає кожен, хто відкриє кабінет, навіть без входу. Не пишіть імен і технічних подробиць."
+msgstr "Його прочитає кожен, хто відкриє кабінет, навіть без входу. Не пишіть імен і технічних подробиць."
+
 #: src/shared/ui/Brand.tsx
 msgid "К"
 msgstr "К"
@@ -10141,6 +10383,10 @@ msgstr "Кабінет вимкнув вебхук: сервер не прийм
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Кабінет забуває ключ"
 msgstr "Кабінет забуває ключ"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Кабінет закрито на обслуговування"
+msgstr "Кабінет закрито на обслуговування"
 
 #: src/features/documents/components/TypeFieldsBuilder.tsx
 msgid "Кабінет запропонує авторові значення цього поля з тексту файлу."
@@ -10178,6 +10424,22 @@ msgstr "Кабінет лише запише пересилання: сам ли
 msgid "Кабінет лише запише повернення: сам лист із роз'ясненнями надішліть окремо."
 msgstr "Кабінет лише запише повернення: сам лист із роз'ясненнями надішліть окремо."
 
+#: src/shared/maintenance/MaintenanceOverlay.tsx
+msgid "Кабінет на обслуговуванні"
+msgstr "Кабінет на обслуговуванні"
+
+#: src/shared/maintenance/MaintenanceBanner.tsx
+msgid "Кабінет на обслуговуванні орієнтовно до {until}. Увійти можна, але працювати зараз можуть лише адміністратори платформи."
+msgstr "Кабінет на обслуговуванні орієнтовно до {until}. Увійти можна, але працювати зараз можуть лише адміністратори платформи."
+
+#: src/shared/api/problem.ts
+msgid "Кабінет на обслуговуванні. Введене залишилося на сторінці: спробуйте ще раз, коли він запрацює."
+msgstr "Кабінет на обслуговуванні. Введене залишилося на сторінці: спробуйте ще раз, коли він запрацює."
+
+#: src/shared/maintenance/MaintenanceBanner.tsx
+msgid "Кабінет на обслуговуванні. Увійти можна, але працювати зараз можуть лише адміністратори платформи."
+msgstr "Кабінет на обслуговуванні. Увійти можна, але працювати зараз можуть лише адміністратори платформи."
+
 #: src/features/appeals/components/PlanReturnDialog.tsx
 msgid "Кабінет нагадає про строк повернення. Коли надішлете лист заявнику, запишіть повернення."
 msgstr "Кабінет нагадає про строк повернення. Коли надішлете лист заявнику, запишіть повернення."
@@ -10205,6 +10467,14 @@ msgstr "Кабінет не може остаточно сказати, чи д�
 #: src/features/casefiles/pages/LongTermPage.tsx
 msgid "Кабінет не перевіряє, чи не змінилися файли справ. Увімкнути перевірку може адміністратор сервера."
 msgstr "Кабінет не перевіряє, чи не змінилися файли справ. Увімкнути перевірку може адміністратор сервера."
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Кабінет одразу закриється для всіх користувачів усіх організацій. Працювати зможуть лише адміністратори платформи, які ввімкнуть обхід."
+msgstr "Кабінет одразу закриється для всіх користувачів усіх організацій. Працювати зможуть лише адміністратори платформи, які ввімкнуть обхід."
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Кабінет одразу запрацює для всіх як звичайно."
+msgstr "Кабінет одразу запрацює для всіх як звичайно."
 
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Кабінет одразу почне користуватися новими паролями."
@@ -10241,6 +10511,18 @@ msgstr "Кабінет порівняє РНОКПП і код ЄДРПОУ в �
 #: src/features/external/components/Identification.tsx
 msgid "Кабінет порівняє РНОКПП у сертифікаті ключа з тим, який вказав відправник."
 msgstr "Кабінет порівняє РНОКПП у сертифікаті ключа з тим, який вказав відправник."
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Кабінет працюватиме як звичайно, а попередження зникне."
+msgstr "Кабінет працюватиме як звичайно, а попередження зникне."
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Кабінет працює лише на читання"
+msgstr "Кабінет працює лише на читання"
+
+#: src/features/admin/pages/MaintenancePage.tsx
+msgid "Кабінет працює у звичайному режимі."
+msgstr "Кабінет працює у звичайному режимі."
 
 #: src/shared/contracts/ContractCard.tsx
 msgid "Кабінет продовжив договір автоматично"
@@ -10285,6 +10567,10 @@ msgstr "Кабінет шукає ним людей. Досить права н�
 #: src/features/auth/components/AuthLayout.tsx
 msgid "Кабінет<0/>організаційних документів"
 msgstr "Кабінет<0/>організаційних документів"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Кабінетом не користується ніхто, крім адміністраторів платформи, які ввімкнули обхід. Сторінка входу лишається."
+msgstr "Кабінетом не користується ніхто, крім адміністраторів платформи, які ввімкнули обхід. Сторінка входу лишається."
 
 #: src/features/casefiles/lib/caseEvidence.ts
 #: src/features/documents/lib/longTermCopies.ts
@@ -10418,6 +10704,11 @@ msgstr "Керувати користувачами"
 msgid "Керувати маршрутами"
 msgstr "Керувати маршрутами"
 
+#: src/shared/maintenance/MaintenanceBypassStrip.tsx
+#: src/shared/maintenance/MaintenanceOverlay.tsx
+msgid "Керувати обслуговуванням"
+msgstr "Керувати обслуговуванням"
+
 #: src/features/structure/pages/StructurePage.tsx
 msgid "Керувати структурою"
 msgstr "Керувати структурою"
@@ -10477,6 +10768,10 @@ msgstr "Кількість файлів"
 msgctxt "audit-field"
 msgid "Кількість частин надсилання"
 msgstr "Кількість частин надсилання"
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Кінець має бути пізнішим за початок."
+msgstr "Кінець має бути пізнішим за початок."
 
 #: src/features/documents/components/ProgressList.tsx
 msgid "Кладемо до справи…"
@@ -10743,6 +11038,7 @@ msgstr "Код"
 #: src/features/documents/pages/VerifyDocumentPage.tsx
 #: src/features/external/components/PublicPage.tsx
 #: src/features/help/components/HelpLayout.tsx
+#: src/shared/maintenance/MaintenanceOverlay.tsx
 #: src/shared/signing/signatureRows.ts
 #: src/shared/ui/DocumentTitle.tsx
 msgid "КОД"
@@ -11122,6 +11418,14 @@ msgstr "Коли повідомлено про пересилання"
 msgctxt "audit-field"
 msgid "Коли повідомлено про рішення не розглядати"
 msgstr "Коли повідомлено про рішення не розглядати"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Коли попередити"
+msgstr "Коли попередити"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Коли почати"
+msgstr "Коли почати"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -11897,6 +12201,12 @@ msgstr "Лише під час підписання"
 msgid "Лише підрозділи організацій, структурою яких Ви керуєте."
 msgstr "Лише підрозділи організацій, структурою яких Ви керуєте."
 
+#: src/features/admin/components/MaintenanceForm.tsx
+#: src/shared/i18n/display.ts
+msgctxt "maintenance"
+msgid "Лише читання"
+msgstr "Лише читання"
+
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Лише якщо вона потрібна для розгляду або звітності."
 msgstr "Лише якщо вона потрібна для розгляду або звітності."
@@ -11950,6 +12260,10 @@ msgstr "Люди з маршруту, які підписують. Запрош�
 #: src/features/documents/components/RegisterFilterPanel.tsx
 msgid "Люди й підрозділи"
 msgstr "Люди й підрозділи"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Люди можуть читати, завантажувати й перевіряти документи, але нічого не можуть змінити. Про це каже смуга на кожній сторінці."
+msgstr "Люди можуть читати, завантажувати й перевіряти документи, але нічого не можуть змінити. Про це каже смуга на кожній сторінці."
 
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 msgid "Люди не повинні мати змоги самі змінювати його в каталозі."
@@ -13294,6 +13608,10 @@ msgstr "Не вдалося вилучити людину з чату. Спро�
 msgid "Не вдалося вимкнути листи. Спробуйте ще раз."
 msgstr "Не вдалося вимкнути листи. Спробуйте ще раз."
 
+#: src/shared/maintenance/MaintenanceBypassStrip.tsx
+msgid "Не вдалося вимкнути обхід. Спробуйте ще раз."
+msgstr "Не вдалося вимкнути обхід. Спробуйте ще раз."
+
 #: src/features/profile/components/PushCard.tsx
 msgid "Не вдалося вимкнути сповіщення. Спробуйте ще раз."
 msgstr "Не вдалося вимкнути сповіщення. Спробуйте ще раз."
@@ -13507,6 +13825,10 @@ msgstr "Не вдалося завантажити шаблон. Спробуй�
 msgid "Не вдалося завершити відсутність. Спробуйте ще раз."
 msgstr "Не вдалося завершити відсутність. Спробуйте ще раз."
 
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Не вдалося завершити обслуговування. Спробуйте ще раз."
+msgstr "Не вдалося завершити обслуговування. Спробуйте ще раз."
+
 #: src/features/external/components/Visit.tsx
 msgid "Не вдалося завершити роботу із запрошенням. Спробуйте ще раз."
 msgstr "Не вдалося завершити роботу із запрошенням. Спробуйте ще раз."
@@ -13603,6 +13925,10 @@ msgstr "Не вдалося зберегти новину. Спробуйте щ
 msgid "Не вдалося зберегти нотатку. Спробуйте ще раз."
 msgstr "Не вдалося зберегти нотатку. Спробуйте ще раз."
 
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Не вдалося зберегти обслуговування. Спробуйте ще раз."
+msgstr "Не вдалося зберегти обслуговування. Спробуйте ще раз."
+
 #: src/features/documents/components/SeveralSigning.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося зберегти підпис."
@@ -13696,6 +14022,10 @@ msgstr "Не вдалося змінити мову."
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Не вдалося змінити назву. Спробуйте ще раз."
 msgstr "Не вдалося змінити назву. Спробуйте ще раз."
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Не вдалося змінити обхід. Спробуйте ще раз."
+msgstr "Не вдалося змінити обхід. Спробуйте ще раз."
 
 #: src/features/documents/components/AnnexesEditor.tsx
 msgid "Не вдалося змінити порядок додатків. Спробуйте ще раз."
@@ -14084,9 +14414,17 @@ msgstr "Не доставлено"
 msgid "Не закривайте сторінку: підписання продовжиться, щойно він завершить."
 msgstr "Не закривайте сторінку: підписання продовжиться, щойно він завершить."
 
+#: src/shared/api/problem.ts
+msgid "Не збережено: кабінет зараз працює лише на читання. Введене залишилося на сторінці."
+msgstr "Не збережено: кабінет зараз працює лише на читання. Введене залишилося на сторінці."
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не зберігати"
 msgstr "Не зберігати"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Не змінювати"
+msgstr "Не змінювати"
 
 #: src/features/documents/lib/capture.ts
 msgctxt "requisite"
@@ -14691,6 +15029,10 @@ msgstr "Нове звернення до підтримки"
 msgctxt "help"
 msgid "Нове звернення до підтримки"
 msgstr "Нове звернення до підтримки"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Нове обслуговування"
+msgstr "Нове обслуговування"
 
 #: src/features/notifications/lib/display.ts
 msgid "Нове повідомлення"
@@ -15658,9 +16000,151 @@ msgstr "Обрати інший документ"
 msgid "Обрати формат"
 msgstr "Обрати формат"
 
+#: src/features/admin/pages/MaintenancePage.tsx
+#: src/shared/i18n/display.ts
+#: src/shared/session/adminSections.ts
+msgid "Обслуговування"
+msgstr "Обслуговування"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Обслуговування вже триває, тому його початок і попередження не змінюються."
+msgstr "Обслуговування вже триває, тому його початок і попередження не змінюються."
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Обслуговування завершено"
+msgstr "Обслуговування завершено"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Обслуговування завершено"
+msgstr "Обслуговування завершено"
+
+#: src/shared/maintenance/MaintenanceAnnouncer.tsx
+msgid "Обслуговування завершено. Кабінет працює як завжди."
+msgstr "Обслуговування завершено. Кабінет працює як завжди."
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Обслуговування заплановано"
+msgstr "Обслуговування заплановано"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Обслуговування заплановано"
+msgstr "Обслуговування заплановано"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Обслуговування змінено"
+msgstr "Обслуговування змінено"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Обслуговування змінено"
+msgstr "Обслуговування змінено"
+
+#: src/shared/maintenance/MaintenanceBanner.tsx
+msgid "Обслуговування кабінету"
+msgstr "Обслуговування кабінету"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Обслуговування кабінету"
+msgstr "Обслуговування кабінету"
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
+msgid "Обслуговування кабінету"
+msgstr "Обслуговування кабінету"
+
+#: src/shared/maintenance/MaintenanceAnnouncer.tsx
+msgid "Обслуговування кабінету почнеться через {minutes, plural, one {# хвилину} few {# хвилини} many {# хвилин} other {# хвилини}}. Кабінет буде закрито: збережіть роботу."
+msgstr "Обслуговування кабінету почнеться через {minutes, plural, one {# хвилину} few {# хвилини} many {# хвилин} other {# хвилини}}. Кабінет буде закрито: збережіть роботу."
+
+#: src/shared/maintenance/MaintenanceAnnouncer.tsx
+msgid "Обслуговування кабінету почнеться через {minutes, plural, one {# хвилину} few {# хвилини} many {# хвилин} other {# хвилини}}. Кабінет працюватиме лише на читання: збережіть роботу."
+msgstr "Обслуговування кабінету почнеться через {minutes, plural, one {# хвилину} few {# хвилини} many {# хвилин} other {# хвилини}}. Кабінет працюватиме лише на читання: збережіть роботу."
+
+#. placeholder {0}: limits.longestWindowHours
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Обслуговування може тривати не довше ніж {0, plural, one {# годину} few {# години} many {# годин} other {# години}}."
+msgstr "Обслуговування може тривати не довше ніж {0, plural, one {# годину} few {# години} many {# годин} other {# години}}."
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Обслуговування може тривати не довше ніж {hours, plural, one {# годину} few {# години} many {# годин} other {# години}}."
+msgstr "Обслуговування може тривати не довше ніж {hours, plural, one {# годину} few {# години} many {# годин} other {# години}}."
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Обслуговування можна запланувати не більше ніж на {days, plural, one {# день} few {# дні} many {# днів} other {# дня}} наперед."
+msgstr "Обслуговування можна запланувати не більше ніж на {days, plural, one {# день} few {# дні} many {# днів} other {# дня}} наперед."
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Обслуговування розпочато"
+msgstr "Обслуговування розпочато"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Обслуговування розпочато"
+msgstr "Обслуговування розпочато"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Обслуговування скасовано"
+msgstr "Обслуговування скасовано"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Обслуговування скасовано"
+msgstr "Обслуговування скасовано"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Обслуговування триває довше, ніж планували"
+msgstr "Обслуговування триває довше, ніж планували"
+
+#: src/shared/maintenance/MaintenanceBanner.tsx
+#: src/shared/maintenance/MaintenanceOverlay.tsx
+msgid "Обслуговування триває довше, ніж планували. Вибачте за незручності."
+msgstr "Обслуговування триває довше, ніж планували. Вибачте за незручності."
+
+#: src/features/admin/components/PlanSummary.tsx
+msgid "Обслуговування триватиме, доки його не завершить адміністратор або оператор, навіть якщо плановий час мине."
+msgstr "Обслуговування триватиме, доки його не завершить адміністратор або оператор, навіть якщо плановий час мине."
+
+#: src/features/admin/components/MaintenanceHistory.tsx
+msgid "Обслуговування ще не було"
+msgstr "Обслуговування ще не було"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Обслуговування щойно змінив хтось інший"
+msgstr "Обслуговування щойно змінив хтось інший"
+
 #: src/shared/i18n/display.ts
 msgid "Обурює"
 msgstr "Обурює"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Обхід вимкнено"
+msgstr "Обхід вимкнено"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Обхід діє лише для цього входу, вимикається разом з обслуговуванням і записується в журнал аудиту."
+msgstr "Обхід діє лише для цього входу, вимикається разом з обслуговуванням і записується в журнал аудиту."
+
+#: src/shared/maintenance/MaintenanceBypassStrip.tsx
+msgid "Обхід обслуговування"
+msgstr "Обхід обслуговування"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Обхід обслуговування ввімкнено"
+msgstr "Обхід обслуговування ввімкнено"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Обхід обслуговування вимкнено"
+msgstr "Обхід обслуговування вимкнено"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Обхід увімкнено"
+msgstr "Обхід увімкнено"
 
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 #: src/features/documents/pages/ReassignDocumentsPage.tsx
@@ -15743,6 +16227,11 @@ msgid "Одночасно можна вибрати не більше {most} д�
 msgstr "Одночасно можна вибрати не більше {most} документів."
 
 #: src/features/profile/components/NotificationSettingsCard.tsx
+msgid "Одразу"
+msgstr "Одразу"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgctxt "maintenance"
 msgid "Одразу"
 msgstr "Одразу"
 
@@ -15945,6 +16434,11 @@ msgstr "Оновлено"
 msgctxt "audit"
 msgid "Оператор призначив адміністратора платформи"
 msgstr "Оператор призначив адміністратора платформи"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+#: src/features/admin/components/MaintenanceHistory.tsx
+msgid "оператор сервера"
+msgstr "оператор сервера"
 
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
@@ -16191,6 +16685,10 @@ msgstr "Оригінал з підписами — не змінювався"
 msgid "Оригінал пошкоджено або його немає у сховищі. Повідомте адміністратора сервера."
 msgstr "Оригінал пошкоджено або його немає у сховищі. Повідомте адміністратора сервера."
 
+#: src/shared/maintenance/MaintenanceOverlay.tsx
+msgid "Орієнтовно до {until} за київським часом"
+msgstr "Орієнтовно до {until} за київським часом"
+
 #: src/features/documents/components/ProtocolNotice.tsx
 msgid "Осіб без облікового запису, а також посади й групи, за які ще ніхто не діяв, додайте до маршруту самі."
 msgstr "Осіб без облікового запису, а також посади й групи, за які ще ніхто не діяв, додайте до маршруту самі."
@@ -16375,6 +16873,10 @@ msgstr "Остання відповідь — від автора"
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Остання зміна"
 msgstr "Остання зміна"
+
+#: src/shared/maintenance/MaintenanceOverlay.tsx
+msgid "Остання перевірка: {checkedAt}"
+msgstr "Остання перевірка: {checkedAt}"
 
 #: src/shared/signing/client.ts
 msgid "Остання підписана версія документа не збігається з даними кабінету. Оновіть сторінку й спробуйте ще раз."
@@ -16733,6 +17235,10 @@ msgstr "Перевірити додаток № {registrationNumber}"
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 msgid "Перевірити з'єднання"
 msgstr "Перевірити з'єднання"
+
+#: src/shared/maintenance/MaintenanceOverlay.tsx
+msgid "Перевірити зараз"
+msgstr "Перевірити зараз"
 
 #: src/features/documents/components/ImportNote.tsx
 msgid "Перевірити знову"
@@ -18091,17 +18597,17 @@ msgstr "Підстава строку: стаття переліку докум�
 msgid "Підсумок"
 msgstr "Підсумок"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Підсумок"
+msgstr "Підсумок"
+
 #: src/features/appeals/components/ReopenDialog.tsx
 msgid "Підсумок і відповідь буде прибрано зі звернення, а строк залишиться таким, як був."
 msgstr "Підсумок і відповідь буде прибрано зі звернення, а строк залишиться таким, як був."
 
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/appeals/components/CloseDialog.tsx
-msgid "Підсумок розгляду"
-msgstr "Підсумок розгляду"
-
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
 msgid "Підсумок розгляду"
 msgstr "Підсумок розгляду"
 
@@ -18235,6 +18741,10 @@ msgctxt "help"
 msgid "Підтримка"
 msgstr "Підтримка"
 
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Пізніше, до початку"
+msgstr "Пізніше, до початку"
+
 #: src/features/auth/pages/RecoveryPage.tsx
 msgid "Після входу створіть нові резервні коди у профілі."
 msgstr "Після входу створіть нові резервні коди у профілі."
@@ -18294,6 +18804,36 @@ msgstr "Після цього підпису доручення змінили. 
 #: src/features/profile/lib/palettes.ts
 msgid "Пісок"
 msgstr "Пісок"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Плановий кінець"
+msgstr "Плановий кінець"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Плановий кінець"
+msgstr "Плановий кінець"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Плановий кінець минув {ends}. Завершіть обслуговування або вкажіть новий час, щоб люди знали, коли повернутися."
+msgstr "Плановий кінець минув {ends}. Завершіть обслуговування або вкажіть новий час, щоб люди знали, коли повернутися."
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Плановий кінець уже минув. Вкажіть пізніший час."
+msgstr "Плановий кінець уже минув. Вкажіть пізніший час."
+
+#: src/features/admin/components/MaintenanceHistory.tsx
+msgid "Плановий час"
+msgstr "Плановий час"
+
+#: src/features/admin/pages/MaintenancePage.tsx
+msgid "Планові роботи, на час яких кабінет закривається для змін або повністю, одразу в усіх організаціях."
+msgstr "Планові роботи, на час яких кабінет закривається для змін або повністю, одразу в усіх організаціях."
+
+#: src/shared/session/adminSections.ts
+msgid "Планові роботи, на час яких кабінет закривають для всіх."
+msgstr "Планові роботи, на час яких кабінет закривають для всіх."
 
 #: src/features/admin/pages/AuditPage.tsx
 #: src/features/admin/pages/BackupsPage.tsx
@@ -18489,6 +19029,16 @@ msgctxt "composer"
 msgid "Повідомлення"
 msgstr "Повідомлення"
 
+#: src/features/admin/components/CurrentMaintenance.tsx
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Повідомлення англійською"
+msgstr "Повідомлення англійською"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Повідомлення англійською"
+msgstr "Повідомлення англійською"
+
 #: src/features/profile/components/TelegramCard.tsx
 msgid "Повідомлення бота може прочитати сам Telegram. Тому в них є лише вид події та посилання: без назв, номерів, імен і назви організації."
 msgstr "Повідомлення бота може прочитати сам Telegram. Тому в них є лише вид події та посилання: без назв, номерів, імен і назви організації."
@@ -18497,6 +19047,10 @@ msgstr "Повідомлення бота може прочитати сам Tel
 #: src/features/chats/lib/display.ts
 msgid "Повідомлення видалено"
 msgstr "Повідомлення видалено"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Повідомлення для людей"
+msgstr "Повідомлення для людей"
 
 #: src/features/chats/components/MessageItem.tsx
 msgid "Повідомлення зникне лише у Вас, інші учасники чату й надалі його бачитимуть."
@@ -18529,6 +19083,16 @@ msgctxt "audit-entity"
 msgid "Повідомлення у зверненні до підтримки"
 msgstr "Повідомлення у зверненні до підтримки"
 
+#: src/features/admin/components/CurrentMaintenance.tsx
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Повідомлення українською"
+msgstr "Повідомлення українською"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Повідомлення українською"
+msgstr "Повідомлення українською"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
 msgid "Повідомлення чату"
@@ -18560,6 +19124,12 @@ msgstr "Повна назва"
 #: src/features/documents/pages/LetterheadEditorPage.tsx
 msgid "Повна назва організації"
 msgstr "Повна назва організації"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+#: src/shared/i18n/display.ts
+msgctxt "maintenance"
+msgid "Повне закриття"
+msgstr "Повне закриття"
 
 #: src/features/counterparties/components/ContactsField.tsx
 #: src/features/counterparties/pages/CounterpartyPage.tsx
@@ -18886,6 +19456,10 @@ msgstr "Позначте, що додати. Наявні види докуме�
 msgid "Показано {0} з {1}, упорядковано за прізвищем."
 msgstr "Показано {0} з {1}, упорядковано за прізвищем."
 
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Показано з {announced}"
+msgstr "Показано з {announced}"
+
 #: src/shared/preview/FilePreview.tsx
 msgid "Показано лише початок файлу. Щоб прочитати його повністю, завантажте файл."
 msgstr "Показано лише початок файлу. Щоб прочитати його повністю, завантажте файл."
@@ -19104,6 +19678,36 @@ msgstr "Поновлення вимкнено"
 #: src/features/casefiles/components/CaseEvidence.tsx
 msgid "Поновлень"
 msgstr "Поновлень"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Попередження"
+msgstr "Попередження"
+
+#: src/features/admin/components/PlanSummary.tsx
+msgid "Попередження вже бачать усі."
+msgstr "Попередження вже бачать усі."
+
+#: src/features/admin/components/PlanSummary.tsx
+msgid "Попередження всі побачать відразу після збереження."
+msgstr "Попередження всі побачать відразу після збереження."
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Попередження має з'явитися до початку."
+msgstr "Попередження має з'явитися до початку."
+
+#: src/features/admin/components/PlanSummary.tsx
+msgid "Попередження побачать усі з {since}."
+msgstr "Попередження побачать усі з {since}."
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Попередження показано з"
+msgstr "Попередження показано з"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Попередження показано з"
+msgstr "Попередження показано з"
 
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/appeals/components/PreviousAppealField.tsx
@@ -19462,9 +20066,29 @@ msgstr "Походження: імпортовані"
 msgid "Походження: створені в кабінеті"
 msgstr "Походження: створені в кабінеті"
 
+#: src/shared/maintenance/MaintenanceAnnouncer.tsx
+msgid "Почалося обслуговування. Кабінет закрито."
+msgstr "Почалося обслуговування. Кабінет закрито."
+
+#: src/shared/maintenance/MaintenanceAnnouncer.tsx
+msgid "Почалося обслуговування. Кабінет працює лише на читання, зміни не зберігаються."
+msgstr "Почалося обслуговування. Кабінет працює лише на читання, зміни не зберігаються."
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Почати зараз"
+msgstr "Почати зараз"
+
 #: src/features/chats/components/ChatList.tsx
 msgid "Почати новий чат"
 msgstr "Почати новий чат"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Почати обслуговування"
+msgstr "Почати обслуговування"
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Почати обслуговування зараз?"
+msgstr "Почати обслуговування зараз?"
 
 #: src/features/chats/components/NewChatDialog.tsx
 msgid "Почати чат"
@@ -19472,8 +20096,32 @@ msgstr "Почати чат"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
+msgid "Початок"
+msgstr "Початок"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+#: src/features/admin/components/MaintenanceForm.tsx
+msgctxt "maintenance"
+msgid "Початок"
+msgstr "Початок"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Початок {starts}. Люди ще не бачать попередження."
+msgstr "Початок {starts}. Люди ще не бачать попередження."
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Початок {starts}. Попередження вже бачать усі, а кабінет працює як звичайно."
+msgstr "Початок {starts}. Попередження вже бачать усі, а кабінет працює як звичайно."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Початок гілки"
 msgstr "Початок гілки"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Початок зафіксовано"
+msgstr "Початок зафіксовано"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -19675,6 +20323,10 @@ msgstr "Працівників не знайдено"
 #: src/features/structure/pages/UnitPage.tsx
 msgid "працівників: {0}"
 msgstr "працівників: {0}"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Працювати в обхід"
+msgstr "Працювати в обхід"
 
 #: src/features/integrations/components/ScimTab.tsx
 msgid "Працює"
@@ -20688,6 +21340,17 @@ msgctxt "help"
 msgid "Реєстрація документів у журналах"
 msgstr "Реєстрація документів у журналах"
 
+#: src/features/admin/components/CurrentMaintenance.tsx
+#: src/features/admin/components/MaintenanceForm.tsx
+#: src/features/admin/components/MaintenanceHistory.tsx
+msgid "Режим"
+msgstr "Режим"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Режим обслуговування"
+msgstr "Режим обслуговування"
+
 #: src/features/admin/components/OrganizationBackupCard.tsx
 msgid "Резервна копія"
 msgstr "Резервна копія"
@@ -20758,6 +21421,7 @@ msgctxt "audit"
 msgid "Резервну копію платформи створено"
 msgstr "Резервну копію платформи створено"
 
+#: src/features/admin/components/MaintenanceHistory.tsx
 #: src/features/admin/pages/BackupsPage.tsx
 msgid "Результат"
 msgstr "Результат"
@@ -20969,6 +21633,10 @@ msgstr "РНОКПП: {taxNumber}"
 msgctxt "help"
 msgid "Робота в кількох організаціях"
 msgstr "Робота в кількох організаціях"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Робота в обхід"
+msgstr "Робота в обхід"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -21698,6 +22366,11 @@ msgctxt "destruction-act"
 msgid "Скасовано"
 msgstr "Скасовано"
 
+#: src/shared/i18n/display.ts
+msgctxt "maintenance"
+msgid "Скасовано"
+msgstr "Скасовано"
+
 #: src/features/documents/components/ResolutionStateBadge.tsx
 msgctxt "resolution-state"
 msgid "Скасовано"
@@ -21820,6 +22493,14 @@ msgstr "Скасувати доручення"
 #: src/features/documents/components/ResolutionReasonDialog.tsx
 msgid "Скасувати доручення?"
 msgstr "Скасувати доручення?"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Скасувати обслуговування"
+msgstr "Скасувати обслуговування"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Скасувати обслуговування?"
+msgstr "Скасувати обслуговування?"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Скинути автентифікатор"
@@ -22000,6 +22681,10 @@ msgstr "Службовий обліковий запис (DN)"
 #: src/shared/i18n/display.ts
 msgid "Смішно"
 msgstr "Смішно"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Смуга з часом обслуговування, яку бачать усі до його початку."
+msgstr "Смуга з часом обслуговування, яку бачать усі до його початку."
 
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
@@ -22361,6 +23046,10 @@ msgstr "Стало"
 msgctxt "audit-field"
 msgid "Стало"
 msgstr "Стало"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+msgid "Стандартний текст"
+msgstr "Стандартний текст"
 
 #: src/features/profile/lib/palettes.ts
 msgid "Стандартні"
@@ -22805,6 +23494,10 @@ msgstr "Сторінка документа"
 msgid "Сторінка зараз недоступна"
 msgstr "Сторінка зараз недоступна"
 
+#: src/shared/maintenance/MaintenanceOverlay.tsx
+msgid "Сторінка оновиться сама, щойно ми закінчимо. Збережені дані на місці, а те, що Ви не встигли зберегти, залишилося у формі."
+msgstr "Сторінка оновиться сама, щойно ми закінчимо. Збережені дані на місці, а те, що Ви не встигли зберегти, залишилося у формі."
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Сторінка підрозділу та працівники"
@@ -23234,6 +23927,10 @@ msgstr "Схема"
 msgid "Сховати пароль"
 msgstr "Сховати пароль"
 
+#: src/shared/maintenance/MaintenanceBanner.tsx
+msgid "Сховати повідомлення"
+msgstr "Сховати повідомлення"
+
 #: src/features/chats/components/Composer.tsx
 msgid "Сховати форматування"
 msgstr "Сховати форматування"
@@ -23319,6 +24016,10 @@ msgstr "Такий документ уже зареєстровано"
 #: src/features/casefiles/pages/LongTermPage.tsx
 msgid "Таких документів немає"
 msgstr "Таких документів немає"
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Такого часу цього дня немає: годинники переводять уперед. Вкажіть інший."
+msgstr "Такого часу цього дня немає: годинники переводять уперед. Вкажіть інший."
 
 #: src/features/help/pages/HelpTopicPage.tsx
 msgid "Такої сторінки в довідці немає"
@@ -23719,6 +24420,11 @@ msgstr "Токен з'єднання SCIM замінено"
 msgid "Токен створено"
 msgstr "Токен створено"
 
+#: src/features/admin/components/MaintenanceHistory.tsx
+msgctxt "maintenance"
+msgid "Триває"
+msgstr "Триває"
+
 #: src/features/documents/components/AnnulmentNotes.tsx
 msgid "Триває анулювання: підписали {agreed} з {parties}"
 msgstr "Триває анулювання: підписали {agreed} з {parties}"
@@ -23727,10 +24433,22 @@ msgstr "Триває анулювання: підписали {agreed} з {parti
 msgid "Триває анулювання: погодили {agreed} з {parties}"
 msgstr "Триває анулювання: погодили {agreed} з {parties}"
 
+#: src/shared/maintenance/MaintenanceBanner.tsx
+msgid "Триває обслуговування: кабінет працює лише на читання орієнтовно до {until}. Зміни зараз не зберігаються."
+msgstr "Триває обслуговування: кабінет працює лише на читання орієнтовно до {until}. Зміни зараз не зберігаються."
+
+#: src/shared/maintenance/MaintenanceBanner.tsx
+msgid "Триває обслуговування: кабінет працює лише на читання. Зміни зараз не зберігаються."
+msgstr "Триває обслуговування: кабінет працює лише на читання. Зміни зараз не зберігаються."
+
 #: src/features/casefiles/components/CaseSections.tsx
 #: src/features/casefiles/pages/LongTermPage.tsx
 msgid "Тривале зберігання"
 msgstr "Тривале зберігання"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Тривалість від початку"
+msgstr "Тривалість від початку"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -23841,6 +24559,10 @@ msgstr "Тут з'являться доручення, які зняли з ко
 msgid "Тут з'являться закриті справи, строк зберігання яких минув і які ще не внесено до акта."
 msgstr "Тут з'являться закриті справи, строк зберігання яких минув і які ще не внесено до акта."
 
+#: src/features/admin/components/MaintenanceHistory.tsx
+msgid "Тут з'являться заплановані, завершені й скасовані обслуговування."
+msgstr "Тут з'являться заплановані, завершені й скасовані обслуговування."
+
 #: src/features/appeals/pages/AppealsPage.tsx
 msgid "Тут з'являться звернення, на які не відповіли вчасно."
 msgstr "Тут з'являться звернення, на які не відповіли вчасно."
@@ -23870,6 +24592,10 @@ msgstr "У Вас"
 #: src/app/pages/RouteError.tsx
 msgid "У Вас немає доступу до цього розділу"
 msgstr "У Вас немає доступу до цього розділу"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "У визначений час"
+msgstr "У визначений час"
 
 #: src/features/documents/components/SignerGroupDialog.tsx
 msgid "У групі вже найбільша кількість людей: {maxGroupMembers}."
@@ -23972,6 +24698,10 @@ msgstr "У підписі бракує даних для перевірки, а 
 #: src/features/structure/pages/UnitPage.tsx
 msgid "У підрозділі ще немає працівників"
 msgstr "У підрозділі ще немає працівників"
+
+#: src/features/admin/components/PlanSummary.tsx
+msgid "У плановий час обслуговування завершиться автоматично."
+msgstr "У плановий час обслуговування завершиться автоматично."
 
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
@@ -24252,6 +24982,10 @@ msgstr "Усе знайдене вже вибрано"
 msgid "Усе знайдене вже додано до маршруту"
 msgstr "Усе знайдене вже додано до маршруту"
 
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Усе можна читати, завантажувати й перевіряти. Створювати, підписувати, надсилати чи змінювати нічого не можна."
+msgstr "Усе можна читати, завантажувати й перевіряти. Створювати, підписувати, надсилати чи змінювати нічого не можна."
+
 #: src/features/documents/pages/JournalsAdminPage.tsx
 #: src/features/news/pages/NewsPage.tsx
 #: src/features/notifications/pages/NotificationsPage.tsx
@@ -24320,6 +25054,10 @@ msgstr "Усі категорії"
 #: src/features/admin/pages/BackupsPage.tsx
 msgid "Усі копії"
 msgstr "Усі копії"
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Усі користувачі всіх організацій одразу зможуть лише читати. Те, що вони саме редагують, не збережеться до кінця обслуговування."
+msgstr "Усі користувачі всіх організацій одразу зможуть лише читати. Те, що вони саме редагують, не збережеться до кінця обслуговування."
 
 #: src/features/documents/components/SavedRoutes.tsx
 msgid "Усі маршрути ({count})"
@@ -24861,6 +25599,10 @@ msgstr "Файлів охоплено"
 msgid "Файлу потрібно більше позначок часу, ніж дозволено. Повідомте адміністратора сервера."
 msgstr "Файлу потрібно більше позначок часу, ніж дозволено. Повідомте адміністратора сервера."
 
+#: src/features/admin/components/MaintenanceHistory.tsx
+msgid "Фактичний кінець"
+msgstr "Фактичний кінець"
+
 #: src/shared/i18n/display.ts
 msgctxt "counterparty"
 msgid "Фізична особа"
@@ -25116,6 +25858,10 @@ msgctxt "audit-field"
 msgid "Хто завантажив"
 msgstr "Хто завантажив"
 
+#: src/features/admin/components/MaintenanceHistory.tsx
+msgid "Хто завершив"
+msgstr "Хто завершив"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Хто завершив"
@@ -25130,6 +25876,11 @@ msgstr "Хто закрив"
 msgctxt "audit-field"
 msgid "Хто замовив створення"
 msgstr "Хто замовив створення"
+
+#: src/features/admin/components/CurrentMaintenance.tsx
+#: src/features/admin/components/MaintenanceHistory.tsx
+msgid "Хто запланував"
+msgstr "Хто запланував"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -25264,6 +26015,10 @@ msgstr "Це не означає, що документ недійсний. Сп
 msgid "Це неробочий день. Вкажіть день, коли звернення справді надійшло: кабінет рахує строк від нього."
 msgstr "Це неробочий день. Вкажіть день, коли звернення справді надійшло: кабінет рахує строк від нього."
 
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Це обслуговування вже завершено."
+msgstr "Це обслуговування вже завершено."
+
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Це організація"
 msgstr "Це організація"
@@ -25337,6 +26092,10 @@ msgstr "Цей тип файлу не підтримується. Оберіть
 #: src/features/documents/components/ImportItemCard.tsx
 msgid "Цей файл не буде імпортовано"
 msgstr "Цей файл не буде імпортовано"
+
+#: src/features/admin/lib/maintenance.ts
+msgid "Цей час уже минув. Вкажіть пізніший або оберіть «Зараз»."
+msgstr "Цей час уже минув. Вкажіть пізніший або оберіть «Зараз»."
 
 #: src/features/external/components/Identification.tsx
 msgid "Цим ключем особу не підтверджено"
@@ -25484,6 +26243,10 @@ msgstr "Час заборони"
 msgctxt "audit-field"
 msgid "Час завантаження"
 msgstr "Час завантаження"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Час завершення"
+msgstr "Час завершення"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -25658,6 +26421,14 @@ msgstr "Час покладення до справи"
 #: src/features/casefiles/lib/caseEvidence.ts
 msgid "Час поновити"
 msgstr "Час поновити"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Час попередження"
+msgstr "Час попередження"
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Час початку"
+msgstr "Час початку"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -25860,6 +26631,14 @@ msgstr "Черга подій"
 msgctxt "audit-field"
 msgid "Черговість"
 msgstr "Черговість"
+
+#: src/shared/maintenance/MaintenanceBanner.tsx
+msgid "Через {minutesLeft} хв кабінет буде закрито на обслуговування. Збережіть роботу і завершіть підписання."
+msgstr "Через {minutesLeft} хв кабінет буде закрито на обслуговування. Збережіть роботу і завершіть підписання."
+
+#: src/shared/maintenance/MaintenanceBanner.tsx
+msgid "Через {minutesLeft} хв кабінет перейде в режим лише читання. Збережіть роботу."
+msgstr "Через {minutesLeft} хв кабінет перейде в режим лише читання. Збережіть роботу."
 
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Через кабінет отримує два запити: чи чинний сертифікат і позначка часу для підпису. Самого файлу в них немає."
@@ -26416,6 +27195,10 @@ msgstr "Що спільне для всіх організацій, а що в �
 msgid "Що сталося"
 msgstr "Що сталося"
 
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Що станеться"
+msgstr "Що станеться"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Що таке Кабінет організаційних документів"
@@ -26850,6 +27633,11 @@ msgstr "Як погодити або відхилити документ чи п
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
+msgid "Як попередити людей про роботи, обмежити доступ і знову все відкрити."
+msgstr "Як попередити людей про роботи, обмежити доступ і знову все відкрити."
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
 msgid "Як поставити завдання за документом, відзвітувати про нього та прийняти звіт."
 msgstr "Як поставити завдання за документом, відзвітувати про нього та прийняти звіт."
 
@@ -27039,6 +27827,14 @@ msgstr "Якщо не вказати, назвою стане ім'я файлу
 msgid "Якщо не встигаєте, письмово повідомте заявника про продовження до {notice}."
 msgstr "Якщо не встигаєте, письмово повідомте заявника про продовження до {notice}."
 
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Якщо не заповнити, люди побачать стандартний текст. Символів: {usedUk} з {messageLimit}."
+msgstr "Якщо не заповнити, люди побачать стандартний текст. Символів: {usedUk} з {messageLimit}."
+
+#: src/features/admin/components/MaintenanceForm.tsx
+msgid "Якщо не позначити, обслуговування завершує людина: воно триватиме, навіть якщо роботи затягнуться."
+msgstr "Якщо не позначити, обслуговування завершує людина: воно триватиме, навіть якщо роботи затягнуться."
+
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Якщо обліковий запис <0>{email}</0> очікує активації, на цю адресу надіслано одноразовий код. Він діє кілька хвилин і лише один раз."
 msgstr "Якщо обліковий запис <0>{email}</0> очікує активації, на цю адресу надіслано одноразовий код. Він діє кілька хвилин і лише один раз."
@@ -27050,3 +27846,7 @@ msgstr "Якщо повідомлення надіслали вчасно, вк�
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Якщо це виправлене або повторне звернення. Щонайменше два символи індексу, змісту чи імені."
 msgstr "Якщо це виправлене або повторне звернення. Щонайменше два символи індексу, змісту чи імені."
+
+#: src/features/admin/pages/MaintenancePage.tsx
+msgid "Якщо цю сторінку не вдається відкрити, обслуговуванням керує оператор командою на сервері: {operatorCommand}. Її описано в посібнику з розгортання."
+msgstr "Якщо цю сторінку не вдається відкрити, обслуговуванням керує оператор командою на сервері: {operatorCommand}. Її описано в посібнику з розгортання."

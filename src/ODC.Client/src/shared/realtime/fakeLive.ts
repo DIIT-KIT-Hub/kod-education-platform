@@ -45,6 +45,11 @@ export function useLiveEvent(message: string, handler: (...args: never[]) => voi
 export const sendLive = vi.fn();
 
 /**
+ * The recorded holds of the connection (a maintenance that closed the cabinet).
+ */
+export const holdLive = vi.fn();
+
+/**
  * The recorded sign-out disconnects.
  */
 export const disconnectLive = vi.fn(async () => undefined);

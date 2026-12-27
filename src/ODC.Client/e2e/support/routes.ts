@@ -49,6 +49,7 @@ export const cabinetRoutes: readonly string[] = [
     "/admin/organizations",
     "/admin/sign-in-providers",
     "/admin/backups",
+    "/admin/maintenance",
     "/admin/roles",
     "/admin/roles/new",
     "/admin/units",

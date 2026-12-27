@@ -7,6 +7,7 @@ import { ApiError } from "@/shared/api/problem";
 import type { PublicSignatureDto, VerifiedAnnexDto, VerifiedDocumentDto } from "@/shared/api/schema";
 import { participantRoleNames, signatureCheckNames } from "@/shared/i18n/display";
 import { formatDate, formatDateTime, formatFileSize } from "@/shared/i18n/format";
+import { MaintenanceBanner } from "@/shared/maintenance";
 import { LanguageSwitch } from "@/shared/session/LanguageSwitch";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -52,6 +53,7 @@ export function VerifyDocumentPage() {
                 <LanguageSwitch />
             </header>
             <main className={styles.main}>
+                <MaintenanceBanner />
                 {code ? (
                     <Verification key={code} code={code} />
                 ) : (

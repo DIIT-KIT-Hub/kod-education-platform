@@ -362,6 +362,269 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaintenanceStatusDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaintenanceLimitsDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Gets the 1-based page number. */
+                    Page?: number;
+                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
+                    PageSize?: number;
+                    /** @description Gets the free-text search term. */
+                    Search?: string;
+                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
+                    SortBy?: string;
+                    /** @description Gets a value indicating whether sorting is descending. */
+                    Descending?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfMaintenanceWindowDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MaintenanceRequestDto"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/windows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangeMaintenanceDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/windows/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/bypass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-entries": {
         parameters: {
             query?: never;
@@ -18496,6 +18759,36 @@ export interface components {
          * @enum {unknown}
          */
         CaseRetentionKind: "Years" | "Permanent" | "UntilNoLongerNeeded";
+        /** @description Body of `PUT /api/v1/maintenance/windows/{id}`: the whole window as it is to be. */
+        ChangeMaintenanceDto: {
+            mode: null | components["schemas"]["MaintenanceMode"];
+            /**
+             * Format: date-time
+             * @description The planned start; nothing: now.
+             */
+            startsAt: null | string;
+            /**
+             * Format: date-time
+             * @description The planned end.
+             */
+            endsAt: null | string;
+            /**
+             * Format: date-time
+             * @description Since when the pages tell of it; nothing: now.
+             */
+            announcedFrom: null | string;
+            /** @description Whether it ends by itself at the planned end. */
+            endsAutomatically: boolean;
+            /** @description What the people are told, in Ukrainian. Public. */
+            messageUk: null | string;
+            /** @description The same in English. */
+            messageEn: null | string;
+            /**
+             * Format: int32
+             * @description The revision of the window that was shown.
+             */
+            revision: null | number;
+        };
         /** @description A password change of the signed-in user. */
         ChangePasswordRequestDto: {
             /** @description The current password. */
@@ -22325,6 +22618,155 @@ export interface components {
             /** @description Its title, as the current user sees it. */
             title: string;
         };
+        /** @description What the settings allow of a maintenance (`Maintenance:*`). */
+        MaintenanceLimitsDto: {
+            /**
+             * Format: int32
+             * @description The longest window from its planned start to its planned end, in hours.
+             */
+            longestWindowHours: number;
+            /**
+             * Format: int32
+             * @description How far ahead a window may be planned, in days.
+             */
+            longestNoticeDays: number;
+        };
+        /**
+         * @description What a maintenance window closes once it began (ADR 0011).
+         * @enum {unknown}
+         */
+        MaintenanceMode: "ReadOnly" | "Full";
+        /** @enum {unknown} */
+        MaintenanceOutcome: "Completed" | "Cancelled";
+        /**
+         * @description Where the cabinet stands at a moment: worked out from the open window and the clock, never stored, so every process
+         *     answers the same without being told that a planned start has come (ADR 0011).
+         * @enum {unknown}
+         */
+        MaintenancePhase: "None" | "Announced" | "ReadOnly" | "Full";
+        /** @description Body of `POST /api/v1/maintenance/windows`. */
+        MaintenanceRequestDto: {
+            mode: null | components["schemas"]["MaintenanceMode"];
+            /**
+             * Format: date-time
+             * @description The planned start; nothing: now.
+             */
+            startsAt: null | string;
+            /**
+             * Format: date-time
+             * @description The planned end.
+             */
+            endsAt: null | string;
+            /**
+             * Format: date-time
+             * @description Since when the pages tell of it; nothing: now.
+             */
+            announcedFrom: null | string;
+            /** @description Whether it ends by itself at the planned end. */
+            endsAutomatically: boolean;
+            /** @description What the people are told, in Ukrainian. Public. */
+            messageUk: null | string;
+            /** @description The same in English. */
+            messageEn: null | string;
+        };
+        /** @description The maintenance of the cabinet as whoever asks may know it. */
+        MaintenanceStatusDto: {
+            /**
+             * Format: date-time
+             * @description The server's clock, for a countdown that does not trust the device's.
+             */
+            now: string;
+            /** @description Where the cabinet stands. */
+            phase: components["schemas"]["MaintenancePhase"];
+            window: null | components["schemas"]["MaintenanceWindowNoticeDto"];
+            /** @description Whether the signed-in person manages the maintenance. */
+            canManage: boolean;
+            /** @description Whether this sign-in works in the cabinet during the maintenance. */
+            bypass: boolean;
+        };
+        /** @description A maintenance as an administrator sees it. */
+        MaintenanceWindowDto: {
+            /**
+             * Format: uuid
+             * @description The identifier.
+             */
+            id: string;
+            /** @description What it closes. */
+            mode: components["schemas"]["MaintenanceMode"];
+            /**
+             * Format: date-time
+             * @description The planned start.
+             */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description The planned end.
+             */
+            endsAt: string;
+            /**
+             * Format: date-time
+             * @description Since when the pages tell of it.
+             */
+            announcedFrom: string;
+            /** @description Whether it ends by itself at the planned end. */
+            endsAutomatically: boolean;
+            /** @description What the people are told, in Ukrainian. */
+            messageUk: null | string;
+            /** @description The same in English. */
+            messageEn: null | string;
+            /**
+             * Format: date-time
+             * @description When it was planned.
+             */
+            createdAt: string;
+            /** @description The name of the administrator who planned it; nobody for the operator's command. */
+            createdBy: null | string;
+            /**
+             * Format: date-time
+             * @description When it ended.
+             */
+            endedAt: null | string;
+            /** @description The name of the administrator who ended it; nobody for the operator's command and the clock. */
+            endedBy: null | string;
+            outcome: null | components["schemas"]["MaintenanceOutcome"];
+            /** @description Whether it has not ended. */
+            isOpen: boolean;
+            /** @description Where the cabinet stands because of it now; `None` before it is announced and once it is over. */
+            phase: components["schemas"]["MaintenancePhase"];
+            /** @description Whether it goes on after its planned end. */
+            overrun: boolean;
+            /**
+             * Format: int32
+             * @description The number of its state: a change names the one it was made from.
+             */
+            revision: number;
+        };
+        /** @description The announced or running maintenance window as everybody sees it. */
+        MaintenanceWindowNoticeDto: {
+            /**
+             * Format: uuid
+             * @description The window: a page remembers by it that its banner was hidden.
+             */
+            id: string;
+            /** @description What it closes once it began. */
+            mode: components["schemas"]["MaintenanceMode"];
+            /**
+             * Format: date-time
+             * @description The planned start.
+             */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description The planned end: an estimate unless the window ends by itself.
+             */
+            endsAt: string;
+            /** @description Whether the window ends by itself at the planned end. */
+            endsAutomatically: boolean;
+            /** @description Whether the window goes on after its planned end. */
+            overrun: boolean;
+            /** @description What the administrator tells the people, in the reader's language when there is one. */
+            message: null | string;
+        };
         /** @description An uploaded image. */
         MediaDto: {
             /**
@@ -23641,6 +24083,45 @@ export interface components {
         PagedResultOfJournalEntryDto: {
             /** @description The items of the current page. */
             items: components["schemas"]["JournalEntryDto"][];
+            /**
+             * Format: int32
+             * @description The 1-based page number.
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description The page size.
+             */
+            pageSize: number;
+            /**
+             * Format: int32
+             * @description The total number of items matching the query.
+             */
+            totalCount: number;
+            /**
+             * Format: int32
+             * @description Gets the total number of pages (at least one).
+             */
+            totalPages?: number;
+            /** @description Gets a value indicating whether a previous page exists. */
+            hasPrevious?: boolean;
+            /** @description Gets a value indicating whether a next page exists. */
+            hasNext?: boolean;
+            /**
+             * Format: int32
+             * @description Gets the 1-based index of the first item on the page (0 when empty).
+             */
+            firstItemIndex?: number;
+            /**
+             * Format: int32
+             * @description Gets the 1-based index of the last item on the page.
+             */
+            lastItemIndex?: number;
+        };
+        /** @description A single page of items with the information needed to render pagination. */
+        PagedResultOfMaintenanceWindowDto: {
+            /** @description The items of the current page. */
+            items: components["schemas"]["MaintenanceWindowDto"][];
             /**
              * Format: int32
              * @description The 1-based page number.
@@ -27706,6 +28187,7 @@ export type CaseFileRequestDto = components['schemas']['CaseFileRequestDto'];
 export type CaseFileState = components['schemas']['CaseFileState'];
 export type CaseInventoryItemDto = components['schemas']['CaseInventoryItemDto'];
 export type CaseRetentionKind = components['schemas']['CaseRetentionKind'];
+export type ChangeMaintenanceDto = components['schemas']['ChangeMaintenanceDto'];
 export type ChangePasswordRequestDto = components['schemas']['ChangePasswordRequestDto'];
 export type ChannelCategoriesRequestDto = components['schemas']['ChannelCategoriesRequestDto'];
 export type ChannelSettingsDto = components['schemas']['ChannelSettingsDto'];
@@ -27917,6 +28399,14 @@ export type LongTermCopyAbsence = components['schemas']['LongTermCopyAbsence'];
 export type LongTermCopyDto = components['schemas']['LongTermCopyDto'];
 export type LongTermCopyFailure = components['schemas']['LongTermCopyFailure'];
 export type MainDocumentDto = components['schemas']['MainDocumentDto'];
+export type MaintenanceLimitsDto = components['schemas']['MaintenanceLimitsDto'];
+export type MaintenanceMode = components['schemas']['MaintenanceMode'];
+export type MaintenanceOutcome = components['schemas']['MaintenanceOutcome'];
+export type MaintenancePhase = components['schemas']['MaintenancePhase'];
+export type MaintenanceRequestDto = components['schemas']['MaintenanceRequestDto'];
+export type MaintenanceStatusDto = components['schemas']['MaintenanceStatusDto'];
+export type MaintenanceWindowDto = components['schemas']['MaintenanceWindowDto'];
+export type MaintenanceWindowNoticeDto = components['schemas']['MaintenanceWindowNoticeDto'];
 export type MediaDto = components['schemas']['MediaDto'];
 export type MemberAbsencesDto = components['schemas']['MemberAbsencesDto'];
 export type MyAcquaintanceDto = components['schemas']['MyAcquaintanceDto'];
@@ -27966,6 +28456,7 @@ export type PagedResultOfDocumentCommentDto = components['schemas']['PagedResult
 export type PagedResultOfDocumentListItemDto = components['schemas']['PagedResultOfDocumentListItemDto'];
 export type PagedResultOfIntegrityItemDto = components['schemas']['PagedResultOfIntegrityItemDto'];
 export type PagedResultOfJournalEntryDto = components['schemas']['PagedResultOfJournalEntryDto'];
+export type PagedResultOfMaintenanceWindowDto = components['schemas']['PagedResultOfMaintenanceWindowDto'];
 export type PagedResultOfNewsListItemDto = components['schemas']['PagedResultOfNewsListItemDto'];
 export type PagedResultOfNotificationDto = components['schemas']['PagedResultOfNotificationDto'];
 export type PagedResultOfReassignableDocumentDto = components['schemas']['PagedResultOfReassignableDocumentDto'];

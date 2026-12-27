@@ -283,7 +283,7 @@
     text-size-adjust: 100%;
     scroll-behavior: smooth;
     /* What takes the focus or is scrolled to never hides under the sticky bars (WCAG 2.4.11). */
-    scroll-padding-top: calc(5rem + env(safe-area-inset-top));
+    scroll-padding-top: calc(5rem + env(safe-area-inset-top) + var(--ds-strip-height, 0px));
     interpolate-size: allow-keywords;
     /* The page keeps the room of its scrollbar, so a list that gets shorter (a filter) never shifts the layout sideways. */
     scrollbar-gutter: stable;
@@ -293,6 +293,11 @@
    the darkened page instead of standing out as a light strip. */
 :global(html:has(dialog:modal)) {
     background: var(--ds-dimmed-bg);
+}
+
+/* The page of a maintenance covers everything instead of darkening it. */
+:global(html:has(dialog[data-maintenance-cover]:modal)) {
+    background: var(--ds-color-bg);
 }
 
 @media (max-width: 767.98px) {

@@ -51,6 +51,7 @@ describe("forgetSignedOut", () => {
         queryClient.setQueryData(authContextQuery.queryKey, makeAuthContext(makeUser()));
         queryClient.setQueryData(["chats", "thread", "c1"], { messages: [], hasOlder: false });
         queryClient.setQueryData(["auth", "login", "pending"], { email: "a@b.c" });
+        queryClient.setQueryData(["maintenance", "windows"], []);
         rememberPage({ path: "/documents/1", state: null });
 
         forgetSignedOut(queryClient);

@@ -20,6 +20,8 @@ import type {
     DocumentStatus,
     ExternalInvitationState,
     IntegrityFailure,
+    MaintenanceMode,
+    MaintenanceOutcome,
     NotificationCategory,
     OrganizationCreationStep,
     OrganizationState,
@@ -414,6 +416,22 @@ export const userStatusNames: Record<UserStatusFilter, MessageDescriptor> = {
 };
 
 /**
+ * The names of what a maintenance of the cabinet closes.
+ */
+export const maintenanceModeNames: Record<MaintenanceMode, MessageDescriptor> = {
+    ReadOnly: msg({ message: "Лише читання", context: "maintenance" }),
+    Full: msg({ message: "Повне закриття", context: "maintenance" }),
+};
+
+/**
+ * The names of how a maintenance of the cabinet ended.
+ */
+export const maintenanceOutcomeNames: Record<MaintenanceOutcome, MessageDescriptor> = {
+    Completed: msg({ message: "Завершено", context: "maintenance" }),
+    Cancelled: msg({ message: "Скасовано", context: "maintenance" }),
+};
+
+/**
  * The categories of the audit log filter (prefixes of the event codes). The events of the platform's ones are written only
  * in its own trail, which an organization's reader does not see.
  */
@@ -438,6 +456,7 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "email.", platform: true, name: msg`Черга листів` },
     { prefix: "storage.", platform: true, name: msg`Сховище файлів` },
     { prefix: "platform.", platform: true, name: msg`Платформа` },
+    { prefix: "maintenance.", platform: true, name: msg`Обслуговування` },
     { prefix: "notifications.", platform: true, name: msg`Сповіщення` },
     { prefix: "data.", name: msg`Інші зміни даних` },
 ];
@@ -549,6 +568,13 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "platform.backup-made": msg({ message: "Резервну копію платформи створено", context: "audit" }),
     "platform.backup-failed": msg({ message: "Резервну копію платформи не створено", context: "audit" }),
     "platform.backup-requested": msg({ message: "Резервну копію платформи замовлено", context: "audit" }),
+    "maintenance.scheduled": msg({ message: "Обслуговування заплановано", context: "audit" }),
+    "maintenance.changed": msg({ message: "Обслуговування змінено", context: "audit" }),
+    "maintenance.started": msg({ message: "Обслуговування розпочато", context: "audit" }),
+    "maintenance.ended": msg({ message: "Обслуговування завершено", context: "audit" }),
+    "maintenance.cancelled": msg({ message: "Обслуговування скасовано", context: "audit" }),
+    "maintenance.bypass-started": msg({ message: "Обхід обслуговування ввімкнено", context: "audit" }),
+    "maintenance.bypass-ended": msg({ message: "Обхід обслуговування вимкнено", context: "audit" }),
     "structure.changed": msg({ message: "Структуру змінено", context: "audit" }),
     "structure.type-changed": msg({ message: "Тип підрозділу змінено", context: "audit" }),
     "structure.type-deleted": msg({ message: "Тип підрозділу видалено", context: "audit" }),

@@ -301,6 +301,10 @@ const ukrainianGroups: readonly SynonymGroup[] = [
     { typed: ["англійська", "english", "переклад"], used: ["мова"] },
     // Administration.
     { typed: ["бан", "забанити", "заблокувати", "блокувати", "звільнити"], used: ["заблокувати", "блокування"] },
+    {
+        typed: ["технічні роботи", "планові роботи", "профілактика", "техобслуговування", "maintenance"],
+        used: ["обслуговування"],
+    },
     { typed: ["лог", "логи", "історія змін", "журнал подій", "журнал дій", "аудит"], used: ["журнал аудиту"] },
     { typed: ["вивантажити", "вивантаження", "експорт", "csv"], used: ["експорт", "вивантажити"] },
     { typed: ["excel", "ексель", "xlsx", "завантажити з excel", "масове додавання"], used: ["імпорт", "xlsx"] },
@@ -362,6 +366,7 @@ const englishGroups: readonly SynonymGroup[] = [
     { typed: ["ukrainian", "english", "translation"], used: ["language"] },
     // Administration.
     { typed: ["ban", "block", "disable", "dismiss"], used: ["block"] },
+    { typed: ["downtime", "outage", "planned work"], used: ["maintenance"] },
     { typed: ["log", "logs", "history", "audit"], used: ["audit log"] },
     { typed: ["export", "csv", "download list"], used: ["export"] },
     { typed: ["excel", "xlsx", "bulk", "upload from excel"], used: ["import", "xlsx"] },

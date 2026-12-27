@@ -1,4 +1,4 @@
-import { ApiError } from "@/shared/api/problem";
+import { ApiError, isMaintenanceRefusal } from "@/shared/api/problem";
 
 /**
  * The longest time the server may ask for (`Retry-After`) that a load waits by itself, in milliseconds: a page that would
@@ -8,13 +8,14 @@ const longestWait = 10_000;
 
 /**
  * Tells whether a failed load is asked for again. What the server refused on purpose (4xx) is not, but for a limit of
- * requests (429) that soon has room again; nor is anything the server wants to be left alone with for longer.
+ * requests (429) that soon has room again; nor is anything the server wants to be left alone with for longer, or refuses
+ * during a maintenance (the page asks for the maintenance itself and loads everything again when it is over).
  * @param failures The failures so far.
  * @param error The failure.
  * @returns True to ask again.
  */
 export function retryLoad(failures: number, error: unknown): boolean {
-    if (failures >= 2) {
+    if (failures >= 2 || isMaintenanceRefusal(error)) {
         return false;
     }
 

@@ -7,6 +7,8 @@ import { toggleSidebar, useSidebarCollapsed } from "@/shared/lib/preferences";
 import { ChatSync, useUnreadChats } from "@/features/chats/components/ChatSync";
 import { NotificationPanel, NotificationTrigger } from "@/features/notifications/components/NotificationPanel";
 import { NotificationSync } from "@/features/notifications/components/NotificationSync";
+import { MaintenanceBanner } from "@/shared/maintenance";
+import { MaintenanceLive } from "@/shared/maintenance/MaintenanceLive";
 import { hasPermission, Permissions, useAuthContext, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { BrandMark, ProductName } from "@/shared/ui/Brand";
@@ -221,6 +223,7 @@ export function AppShell() {
 
                 <main id="main" ref={main} className={styles.main} tabIndex={-1}>
                     <div className={styles.page}>
+                        <MaintenanceBanner />
                         <OrganizationSwitcher />
                         <Outlet />
                     </div>
@@ -237,6 +240,7 @@ export function AppShell() {
                 </nav>
             </div>
 
+            <MaintenanceLive />
             {canChat && <ChatSync />}
             <NotificationSync />
 

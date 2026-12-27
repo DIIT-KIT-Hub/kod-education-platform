@@ -115,6 +115,15 @@ describe("reportLoadError", () => {
         toast.mockRestore();
     });
 
+    it("is quiet about a load refused while the cabinet is closed: the page of the maintenance says it", () => {
+        const toast = watchToasts();
+
+        reportLoadError(new ApiError(503, "maintenance", "Кабінет на обслуговуванні."), undefined);
+
+        expect(toast).not.toHaveBeenCalled();
+        toast.mockRestore();
+    });
+
     it("ignores a cancelled load", () => {
         const toast = watchToasts();
 

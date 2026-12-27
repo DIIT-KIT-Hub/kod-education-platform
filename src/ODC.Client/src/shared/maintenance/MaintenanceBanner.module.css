@@ -1,0 +1,50 @@
+/* In the flow of the page: it covers nothing and takes no focus. */
+.banner {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--ds-space-3);
+    min-width: 0;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border: 1px solid var(--ds-color-border-strong);
+    border-radius: var(--ds-radius-lg);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text);
+    font-size: var(--ds-fs-sm);
+    line-height: 1.45;
+}
+
+.banner[data-tone="warning"] {
+    border-color: var(--ds-color-warning);
+    background: var(--ds-color-warning-surface);
+}
+
+.icon {
+    flex: none;
+    margin-top: 0.1rem;
+}
+
+.banner[data-tone="warning"] .icon {
+    color: var(--ds-color-warning);
+}
+
+.text {
+    flex: 1;
+    display: grid;
+    gap: var(--ds-space-1);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.text p {
+    margin: 0;
+}
+
+.text p:first-child {
+    font-weight: 650;
+}
+
+@media print {
+    .banner {
+        display: none;
+    }
+}

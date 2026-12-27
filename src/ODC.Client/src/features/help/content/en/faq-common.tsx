@@ -37,6 +37,17 @@ export function Content() {
                     <Ref to="account-sessions" />.
                 </p>
             </Question>
+            <Question title="What does the maintenance message mean?">
+                <p>
+                    Work on the cabinet is planned. The banner shows when it begins and how long it should last. Save your changes and
+                    finish signing before then. While the cabinet is view only, you can read documents, but not change or sign them.
+                </p>
+                <p>
+                    The maintenance page means that the cabinet is closed for a while. Saved documents and signatures aren't lost. If you
+                    were filling something in, keep the page open: what you typed stays there, and you can save it again afterwards. The
+                    cabinet opens by itself.
+                </p>
+            </Question>
             <Question title="Why is a section missing from the menu?">
                 <p>
                     The menu shows only the sections you have permission for. Check <Ui>My permissions</Ui> in your profile and ask an

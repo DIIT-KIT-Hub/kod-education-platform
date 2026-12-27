@@ -4,9 +4,14 @@ import type { paths } from "@/shared/api/schema";
 
 /**
  * The mocked API of every test: requests without a handler fail the test (`onUnhandledFrame: "error"` in the setup),
- * so a page never talks to anything the test did not describe.
+ * so a page never talks to anything the test did not describe. Only the state of the cabinet's maintenance, which every
+ * page asks for, has an answer of its own: no maintenance (`mockApi` goes before it).
  */
-export const server = setupServer();
+export const server = setupServer(
+    http.get("*/api/v1/maintenance", () =>
+        HttpResponse.json({ now: new Date().toISOString(), phase: "None", window: null, canManage: false, bypass: false }),
+    ),
+);
 
 /**
  * An API path of the OpenAPI document (`/api/v1/documents/{id}`).

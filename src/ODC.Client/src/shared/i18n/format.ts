@@ -165,6 +165,23 @@ export function formatShortMoment(moment: string, now: Date = new Date()): strin
 }
 
 /**
+ * Formats a moment close to another one: the time alone on the same day in Kyiv, else with the day («14:05»,
+ * «25 жовтня, 14:05»).
+ * @param moment The ISO moment.
+ * @param near The other moment (now, or the start of a period whose end is written).
+ * @returns The text.
+ */
+export function formatNearMoment(moment: string, near: Date): string {
+    const date = new Date(moment);
+    const clock = formatClock(moment);
+    if (kyivDay(date) === kyivDay(near)) {
+        return clock;
+    }
+
+    return `${new Intl.DateTimeFormat(formattingLocale(), { timeZone, day: "numeric", month: "long" }).format(date)}, ${clock}`;
+}
+
+/**
  * Formats the hour and minute of a moment («14:05»).
  * @param moment The ISO moment.
  * @returns The text.

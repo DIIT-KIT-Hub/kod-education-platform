@@ -66,5 +66,6 @@ describe("inTurn", () => {
         expect(worked).toEqual(["a"]);
         expect(await inTurn(["a"], options({ stopped: () => true }))).toEqual({ ended: null, done: [] });
         expect(isRefusalOfOne(new ApiError(401, "unauthenticated", ""))).toBe(false);
+        expect(isRefusalOfOne(new ApiError(503, "maintenance_read_only", ""))).toBe(false);
     });
 });

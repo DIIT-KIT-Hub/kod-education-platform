@@ -1,4 +1,4 @@
-import { ApiError } from "@/shared/api/problem";
+import { ApiError, isMaintenanceRefusal } from "@/shared/api/problem";
 
 /** The longest pause after an answer that asks to come back later, in milliseconds. */
 const longestPause = 10_000;
@@ -33,13 +33,13 @@ export interface InTurnOptions {
 }
 
 /**
- * Tells whether a failure is the server's refusal of one document. Anything else — an ended sign-in, no connection — would
- * meet every other document too.
+ * Tells whether a failure is the server's refusal of one document. Anything else — an ended sign-in, no connection, the
+ * cabinet's maintenance — would meet every other document too.
  * @param failure The failure.
  * @returns Whether the next document may follow.
  */
 export function isRefusalOfOne(failure: unknown): boolean {
-    return failure instanceof ApiError && failure.status !== 401;
+    return failure instanceof ApiError && failure.status !== 401 && !isMaintenanceRefusal(failure);
 }
 
 /**

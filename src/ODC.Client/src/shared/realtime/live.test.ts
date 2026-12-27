@@ -377,6 +377,74 @@ describe("the live connection of a sign-in that ended", () => {
     });
 });
 
+describe("the live connection while the cabinet is closed", () => {
+    it("does not knock while it is held and starts, without a catch-up, once it is let go", async () => {
+        vi.useFakeTimers();
+        const live = await freshLive();
+        live.holdLive(true);
+        const caughtUp = vi.fn();
+        const heard = vi.fn();
+        renderHook(() => live.useLiveEvent("ChatMessageAdded", heard, caughtUp));
+        await vi.advanceTimersByTimeAsync(120_000);
+        const hub = firstHub();
+        expect(hub.starts).toBe(0);
+        expect(askSession).not.toHaveBeenCalled();
+
+        live.holdLive(false, 2000);
+        await vi.advanceTimersByTimeAsync(1999);
+        expect(hub.starts).toBe(0);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(hub.starts).toBe(1);
+        hub.finishStart();
+        await settle();
+
+        // A first connection missed nothing, and the page hears what comes over it.
+        expect(caughtUp).not.toHaveBeenCalled();
+        hub.emit("ChatMessageAdded", "x");
+        expect(heard).toHaveBeenCalledWith("x");
+    });
+
+    it("leaves a connection that is up alone, does not bring a dropped one back and catches up when it is let go", async () => {
+        vi.useFakeTimers();
+        const live = await freshLive();
+        const caughtUp = vi.fn();
+        renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined, caughtUp));
+        const hub = firstHub();
+        hub.finishStart();
+        await settle();
+
+        live.holdLive(true);
+        expect(hub.stops).toBe(0);
+        expect(policies[0]?.nextRetryDelayInMilliseconds({ previousRetryCount: 0 })).toBeNull();
+
+        // The server closed it (a restart during the works): nothing is asked and nothing starts.
+        hub.state = State.Disconnected;
+        hub.closed();
+        await vi.advanceTimersByTimeAsync(120_000);
+        expect(hub.starts).toBe(1);
+        expect(askSession).not.toHaveBeenCalled();
+
+        live.holdLive(false);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(hub.starts).toBe(2);
+        hub.finishStart();
+        await settle();
+        expect(caughtUp).toHaveBeenCalledTimes(1);
+    });
+
+    it("starts nothing when it is let go while nobody listens, and holds twice as once", async () => {
+        vi.useFakeTimers();
+        const live = await freshLive();
+        live.holdLive(true);
+        live.holdLive(true);
+        const { unmount } = renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined));
+        unmount();
+        live.holdLive(false);
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(firstHub().starts).toBe(0);
+    });
+});
+
 describe("the live connection under failure", () => {
     it("keeps trying while the server cannot say whether the sign-in stands", async () => {
         vi.useFakeTimers();

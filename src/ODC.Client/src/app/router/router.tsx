@@ -694,6 +694,13 @@ const routes: RouteObject[] = [
                                                 }),
                                             },
                                             {
+                                                path: "maintenance",
+                                                loader: requirePermission(Permissions.administrationAll),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/admin/pages/MaintenancePage")).MaintenancePage,
+                                                }),
+                                            },
+                                            {
                                                 path: "roles",
                                                 loader: requirePermission(Permissions.rolesManage),
                                                 lazy: async () => ({

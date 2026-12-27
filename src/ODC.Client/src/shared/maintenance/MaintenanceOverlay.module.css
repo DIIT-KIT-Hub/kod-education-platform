@@ -1,0 +1,75 @@
+/* A dialog of the whole window: a page of its own, not a sheet over the application. */
+.overlay {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--ds-color-bg);
+    color: var(--ds-color-text);
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.overlay[open] {
+    animation: var(--ds-anim-fade-in);
+}
+
+.overlay::backdrop {
+    background: var(--ds-color-bg);
+}
+
+.page {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: var(--ds-space-6);
+    min-height: 100%;
+    padding: calc(var(--ds-space-5) + env(safe-area-inset-top)) var(--ds-gutter) calc(var(--ds-space-8) + env(safe-area-inset-bottom));
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    width: min(100%, 48rem);
+    margin-inline: auto;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.content {
+    display: grid;
+    align-content: center;
+    gap: var(--ds-space-4);
+    width: min(100%, 36rem);
+    min-width: 0;
+    margin-inline: auto;
+    overflow-wrap: anywhere;
+}
+
+.content h1 {
+    font-size: var(--ds-fs-3xl);
+}
+
+.content p {
+    margin: 0;
+}
+
+.until {
+    font-size: var(--ds-fs-lg);
+    font-weight: 700;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-3);
+    margin-top: var(--ds-space-2);
+}
+
+.content .checked {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+}

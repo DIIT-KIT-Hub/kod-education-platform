@@ -51,6 +51,10 @@ function pause(attempts: number): number {
  */
 const retryPolicy: IRetryPolicy = {
     nextRetryDelayInMilliseconds: ({ previousRetryCount }) => {
+        if (held) {
+            return null;
+        }
+
         if (previousRetryCount > 0 && connection) {
             void signInStands(connection);
         }
@@ -94,6 +98,12 @@ let restartTimer: ReturnType<typeof setTimeout> | undefined;
  * The number of restarts in a row that failed (for the pause before the next one).
  */
 let failedStarts = 0;
+
+/**
+ * Whether nothing is started for now: the cabinet is closed to this person (a maintenance), so the server would refuse every
+ * new connection. A connection that is up stays up.
+ */
+let held = false;
 
 /**
  * Called after the connection came back: the pages load their data again (messages may have been missed meanwhile).
@@ -178,7 +188,7 @@ function signInStands(hub: HubConnection): Promise<boolean> {
  */
 async function recover(): Promise<void> {
     const hub = connection;
-    if (hub && (await signInStands(hub)) && connection === hub && listenerCount > 0) {
+    if (!held && hub && (await signInStands(hub)) && connection === hub && listenerCount > 0) {
         scheduleRestart();
     }
 }
@@ -186,20 +196,27 @@ async function recover(): Promise<void> {
 /**
  * Starts the connection again after a pause: the server closes it when the access token of the connection expires (the next
  * start authenticates with a fresh one), when the sign-in ends and when it shuts down.
+ * @param delay The pause before it, in milliseconds.
+ * @param catchUp Whether the pages load their data again once it is up: not for a first connection, which missed nothing.
  */
-function scheduleRestart(): void {
+function scheduleRestart(delay = pause(failedStarts), catchUp = true): void {
     clearTimeout(restartTimer);
-    const delay = pause(failedStarts);
+    if (held) {
+        return;
+    }
+
     restartTimer = setTimeout(() => {
         const hub = connection;
-        if (!hub || listenerCount === 0 || hub.state !== HubConnectionState.Disconnected) {
+        if (held || !hub || listenerCount === 0 || hub.state !== HubConnectionState.Disconnected) {
             return;
         }
 
         startOnce(hub)
             .then(() => {
                 failedStarts = 0;
-                resume();
+                if (catchUp) {
+                    resume();
+                }
             })
             .catch(() => {
                 failedStarts++;
@@ -247,6 +264,10 @@ function hubOf(): HubConnection {
  */
 async function connect(): Promise<void> {
     const hub = hubOf();
+    if (held) {
+        return;
+    }
+
     if (starting || hub.state === HubConnectionState.Disconnected) {
         await startOnce(hub);
     }
@@ -292,6 +313,28 @@ export function useLiveEvent(message: string, handler: (...args: never[]) => voi
 export function sendLive(method: string, ...args: unknown[]): void {
     if (connection?.state === HubConnectionState.Connected) {
         void connection.send(method, ...args).catch(() => undefined);
+    }
+}
+
+/**
+ * Holds the connection back or lets it go. While the cabinet is closed to the person, the server refuses a new connection:
+ * knocking every half a minute from every open page would only load a server that is being worked on. A connection that is
+ * up is left alone, and one that drops meanwhile is not started again. Let go, the connection starts if somebody listens.
+ * @param hold Whether to hold it back.
+ * @param delay The pause before the start when it is let go, in milliseconds: the pages of all people must not come back
+ * in the same moment.
+ */
+export function holdLive(hold: boolean, delay = 0): void {
+    if (held === hold) {
+        return;
+    }
+
+    held = hold;
+    clearTimeout(restartTimer);
+    const hub = connection;
+    if (!hold && hub && listenerCount > 0 && !starting && hub.state === HubConnectionState.Disconnected) {
+        failedStarts = 0;
+        scheduleRestart(delay, upSince > 0);
     }
 }
 

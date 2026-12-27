@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { ApiError, describeError, endsSignIn, retryAfterOf, traceIdOf, unwrap, withSupportCode } from "@/shared/api/problem";
+import { describe, expect, it, vi } from "vitest";
+import { onMaintenanceRefusal } from "@/shared/api/maintenance";
+import {
+    ApiError,
+    describeError,
+    endsSignIn,
+    isMaintenanceRefusal,
+    retryAfterOf,
+    traceIdOf,
+    unwrap,
+    withSupportCode,
+} from "@/shared/api/problem";
 
 /** A trace identifier as the server sends it. */
 const trace = "0af7651916cd43dd8448eb211c80319c";
@@ -94,6 +104,41 @@ describe("the result of a call", () => {
 
             expect([error.status, error.code, error.detail]).toEqual([502, "502", ""]);
         }
+    });
+});
+
+describe("a refusal of the maintenance", () => {
+    const notice = { now: "2026-12-27T20:00:00Z", phase: "ReadOnly", window: null };
+
+    it("tells whoever listens, and carries the state with the server's own message", async () => {
+        const heard = vi.fn();
+        const stop = onMaintenanceRefusal(heard);
+        const body = { code: "maintenance_read_only", detail: "Не збережено.", traceId: trace, maintenance: notice };
+        const error = await failureOf(body, answer(503, "", { "Retry-After": "30" }));
+        stop();
+
+        expect(heard).toHaveBeenCalledExactlyOnceWith({ closed: false, notice, retryAfter: 30_000 });
+        expect(error.maintenance).toEqual(notice);
+        expect(isMaintenanceRefusal(error)).toBe(true);
+        // Nothing is broken: there is no code to quote to the support.
+        expect(describeError(error, "x")).toBe("Не збережено.");
+    });
+
+    it("has a message of the page's language when the proxy answered for a stopped server", async () => {
+        const error = await failureOf({ code: "maintenance", detail: "Static." }, answer(503));
+
+        expect(error.maintenance).toBeUndefined();
+        expect(error.detail).toMatch(/^Кабінет на обслуговуванні/);
+    });
+
+    it("is nothing else that is unavailable", async () => {
+        const heard = vi.fn();
+        const stop = onMaintenanceRefusal(heard);
+        const error = await failureOf({ code: "database_busy", detail: "Зайнято." }, answer(503));
+        stop();
+
+        expect(heard).not.toHaveBeenCalled();
+        expect(isMaintenanceRefusal(error)).toBe(false);
     });
 });
 

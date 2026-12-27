@@ -4,6 +4,7 @@ import {
     BookMarked,
     Building2,
     CalendarOff,
+    Construction,
     DatabaseBackup,
     Files,
     FileSpreadsheet,
@@ -84,6 +85,13 @@ const sections: readonly AdminSection[] = [
         title: msg`Резервні копії`,
         description: msg`Чи є свіжі копії платформи й організацій, коли їх створено.`,
         icon: DatabaseBackup,
+        permissions: [Permissions.administrationAll],
+    },
+    {
+        to: "/admin/maintenance",
+        title: msg`Обслуговування`,
+        description: msg`Планові роботи, на час яких кабінет закривають для всіх.`,
+        icon: Construction,
         permissions: [Permissions.administrationAll],
     },
     {

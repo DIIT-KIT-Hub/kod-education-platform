@@ -11,6 +11,7 @@ const allSections = [
     ["Організації", "/admin/organizations"],
     ["Провайдери входу", "/admin/sign-in-providers"],
     ["Резервні копії", "/admin/backups"],
+    ["Обслуговування", "/admin/maintenance"],
     ["Організації та підрозділи", "/admin/units"],
     ["Типи підрозділів", "/admin/unit-types"],
     ["Види документів", "/admin/document-types"],
@@ -51,7 +52,7 @@ describe("AdminPage", () => {
         [["structure.manage"], ["Організації та підрозділи", "Типи підрозділів"]],
         [["appeals.manage"], ["Теми звернень", "Неробочі дні"]],
         [["users.manage", "users.security"], []],
-        [["administration.all"], ["Організації", "Провайдери входу", "Резервні копії"]],
+        [["administration.all"], ["Організації", "Провайдери входу", "Резервні копії", "Обслуговування"]],
         [
             ["users.view", "users.import", "users.export", "audit.view"],
             ["Користувачі", "Журнал аудиту"],

@@ -7,6 +7,7 @@ import {
     formatDateTime,
     formatDay,
     formatFileSize,
+    formatNearMoment,
     formatNumber,
     formatShortMoment,
     formattingLocale,
@@ -165,5 +166,17 @@ describe("formatShortMoment and formatClock", () => {
     it("compares days in Kyiv time: just after midnight there is already tomorrow", () => {
         // 22:30 UTC on the 30th is 00:30 on the 31st in Kyiv.
         expect(formatShortMoment("2026-10-30T22:30:00Z", now)).toBe("00:30");
+    });
+});
+
+describe("formatNearMoment", () => {
+    const now = new Date("2026-12-27T10:00:00Z");
+
+    it("names the day only when it is another one in Kyiv", () => {
+        expect(formatNearMoment("2026-12-27T20:00:00Z", now)).toBe("22:00");
+        expect(formatNearMoment("2026-12-27T22:30:00Z", now)).toBe("28 грудня, 00:30");
+
+        i18n.activate("en");
+        expect(formatNearMoment("2026-12-27T22:30:00Z", now)).toBe("28 December, 00:30");
     });
 });

@@ -23,9 +23,9 @@
     top: 1rem;
 }
 
-/* Shell */
+/* Shell. --ds-strip-height is the strip above everything while an administrator works in spite of a maintenance. */
 .shell {
-    min-height: 100dvh;
+    min-height: calc(100dvh - var(--ds-strip-height, 0px));
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
@@ -62,7 +62,7 @@
     --_around: calc(12rem + 1px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - var(--_around));
+    height: calc(100dvh - var(--_around) - var(--ds-strip-height, 0px));
     min-height: min-content;
 }
 
@@ -76,6 +76,11 @@
     .page:has(> [data-fill]) {
         --_around: 5rem;
     }
+}
+
+/* The notice of a maintenance above the page. */
+.page > [data-maintenance] {
+    margin-bottom: var(--ds-space-5);
 }
 
 /* Brand */
@@ -106,7 +111,7 @@
 /* Top bar (phones and tablets) */
 .topbar {
     position: sticky;
-    top: 0;
+    top: var(--ds-strip-height, 0px);
     z-index: var(--ds-z-header);
     display: flex;
     align-items: center;
@@ -509,7 +514,7 @@
     .sidebar {
         position: fixed;
         z-index: var(--ds-z-header);
-        inset: 0 auto 0 0;
+        inset: var(--ds-strip-height, 0px) auto 0 0;
         display: block;
         width: var(--_sidebar-current);
         contain: strict;
@@ -679,7 +684,7 @@
     .sidebarToggle {
         position: fixed;
         z-index: calc(var(--ds-z-header) + 1);
-        top: 2.35rem;
+        top: calc(2.35rem + var(--ds-strip-height, 0px));
         left: calc(var(--_sidebar-current) - 0.9rem);
         display: grid;
         place-items: center;

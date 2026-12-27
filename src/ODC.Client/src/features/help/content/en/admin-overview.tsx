@@ -51,6 +51,13 @@ export function Content() {
                     <td>“Administer all organizations”</td>
                 </tr>
                 <tr>
+                    <th scope="row">Maintenance</th>
+                    <td>
+                        <Ref to="admin-maintenance">Warn people about planned work</Ref> and restrict the cabinet while it lasts.
+                    </td>
+                    <td>“Administer all organizations”</td>
+                </tr>
+                <tr>
                     <th scope="row">Organizations and units</th>
                     <td>
                         <Ref to="structure-manage">Create and change</Ref> organizations, divisions, branches, and other units.
@@ -111,7 +118,8 @@ export function Content() {
                 <li>resetting a password or an authenticator;</li>
                 <li>checking an import file or importing users;</li>
                 <li>creating, changing, or deleting a role;</li>
-                <li>suspending, resuming, or deleting an organization.</li>
+                <li>suspending, resuming, or deleting an organization;</li>
+                <li>planning, changing, or ending the maintenance of the cabinet.</li>
             </ul>
             <h2>Unsaved changes</h2>
             <p>

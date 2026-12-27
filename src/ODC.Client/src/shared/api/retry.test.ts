@@ -24,6 +24,11 @@ describe("a failed load", () => {
         expect(retryPause(1, failure(500))).toBe(2000);
     });
 
+    it("is not asked for again during a maintenance", () => {
+        expect(retryLoad(0, new ApiError(503, "maintenance", "", "", "", 1000))).toBe(false);
+        expect(retryLoad(0, new ApiError(503, "maintenance_read_only", ""))).toBe(false);
+    });
+
     it("waits as long as the server asks, unless that is too long for a page", () => {
         expect(retryLoad(0, failure(429, 5000))).toBe(true);
         expect(retryLoad(0, failure(503, 5000))).toBe(true);
