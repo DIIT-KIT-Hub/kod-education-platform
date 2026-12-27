@@ -17,9 +17,11 @@
     display: none;
 }
 
+/* The list takes a third of the page, within bounds: beside the unfolded menu of a tablet on its side a list of a fixed
+   width would leave the conversation less room than its own. */
 @media (min-width: 1024px) {
     .page {
-        grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr);
+        grid-template-columns: clamp(16rem, 34%, 22rem) minmax(0, 1fr);
     }
 
     .page[data-open] .sidebar {
@@ -39,6 +41,14 @@
 @media (min-width: 1600px) {
     .page {
         grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr);
+    }
+}
+
+/* A phone on its side: an open conversation is no taller than what the top bar leaves, so its header with the way back
+   and its editor are in sight together. */
+@media (max-height: 480px) {
+    .page[data-open] {
+        min-height: max(16rem, calc(100dvh - 5.5rem));
     }
 }
 
@@ -422,10 +432,11 @@
     font-weight: 700;
 }
 
+/* No wider than a line that reads well, also in a conversation as wide as a monitor. */
 .bubble {
     display: grid;
     gap: var(--ds-space-2);
-    max-width: 100%;
+    max-width: min(100%, 40rem);
     padding: var(--ds-space-2) var(--ds-space-3);
     border-radius: var(--ds-radius-md);
     background: var(--ds-color-surface-2);
@@ -902,9 +913,12 @@ a.file:hover {
         color var(--ds-duration-fast);
 }
 
-.tool:hover {
-    background: var(--ds-color-surface-3);
-    color: var(--ds-color-text);
+/* Only where a pointer hovers: a tapped tool would keep the fill and look switched on. */
+@media (hover: hover) {
+    .tool:hover {
+        background: var(--ds-color-surface-3);
+        color: var(--ds-color-text);
+    }
 }
 
 .tool[aria-pressed="true"] {
@@ -1335,6 +1349,18 @@ a.file:hover {
     .chipRemove {
         width: 2.75rem;
         height: 2.75rem;
+    }
+    .jump,
+    .metaButton {
+        min-height: 2.75rem;
+    }
+    .reactions {
+        gap: var(--ds-space-2);
+    }
+    .reaction {
+        justify-content: center;
+        min-width: 2.75rem;
+        min-height: 2.75rem;
     }
 
     .message:not([data-mine]) .picker {

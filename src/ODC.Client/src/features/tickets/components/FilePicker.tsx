@@ -97,7 +97,9 @@ export function FilePicker({ files, onChange, disabled }: FilePickerProps) {
                 <ul className={styles.chips}>
                     {files.map((file, index) => (
                         <li key={`${file.name}-${file.size}-${index}`} className={styles.chip}>
-                            <span className={styles.chipName}>{file.name}</span>
+                            <span className={styles.chipName} title={file.name}>
+                                {file.name}
+                            </span>
                             <span className={styles.chipSize}>{formatFileSize(file.size)}</span>
                             <button
                                 type="button"

@@ -122,8 +122,9 @@
 }
 
 /* Article ---------------------------------------------------------------------------------------------------------- */
+/* As wide as a line of its text reads well: some 75 characters. */
 .article {
-    max-width: 48rem;
+    max-width: 42rem;
     margin: 0 auto;
     display: grid;
     gap: var(--ds-space-6);

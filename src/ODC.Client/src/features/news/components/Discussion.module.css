@@ -291,8 +291,17 @@
     }
 }
 
+/* Nothing hovers under a finger: the line shows by itself that it folds its branch, by the mark a folded one unfolds with. */
+@media (hover: none) {
+    .lineMark {
+        background: var(--ds-color-surface-3);
+        color: var(--ds-color-text);
+        opacity: 1;
+    }
+}
+
 /* Under a finger every action is as tall as the controls of the design system. */
-@media (pointer: coarse) and (max-width: 1023.98px) {
+@media (pointer: coarse) {
     .action,
     .more,
     .collapsed {

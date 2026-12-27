@@ -281,14 +281,13 @@ describe("RichTextEditor", () => {
         expect(editor().querySelectorAll("tr")).toHaveLength(3);
         expect(editor().querySelectorAll("th")).toHaveLength(3);
 
-        const [addRow, addColumn, deleteRow, deleteColumn] = screen.getAllByRole("button", { name: /^(Рядок|Стовпець)$/ });
-        await page.user.click(addRow as HTMLElement);
+        await page.user.click(screen.getByRole("button", { name: "Додати рядок" }));
         await waitFor(() => expect(editor().querySelectorAll("tr")).toHaveLength(4));
-        await page.user.click(addColumn as HTMLElement);
+        await page.user.click(screen.getByRole("button", { name: "Додати стовпець" }));
         await waitFor(() => expect(editor().querySelectorAll("tr:first-child > *")).toHaveLength(4));
-        await page.user.click(deleteRow as HTMLElement);
+        await page.user.click(screen.getByRole("button", { name: "Видалити рядок" }));
         await waitFor(() => expect(editor().querySelectorAll("tr")).toHaveLength(3));
-        await page.user.click(deleteColumn as HTMLElement);
+        await page.user.click(screen.getByRole("button", { name: "Видалити стовпець" }));
         await waitFor(() => expect(editor().querySelectorAll("tr:first-child > *")).toHaveLength(3));
 
         await page.user.click(remove);

@@ -32,7 +32,7 @@
 /* Under the top bar of phones and tablets. */
 @media (max-width: 1023.98px) {
     .toolbar {
-        top: calc(4.25rem + env(safe-area-inset-top));
+        top: calc(var(--ds-topbar-height) + env(safe-area-inset-top));
     }
 }
 
@@ -61,22 +61,56 @@
         color var(--ds-duration-fast);
 }
 
-/* A finger: whole targets in one row that scrolls. */
-@media (pointer: coarse) and (max-width: 1023.98px) {
-    .toolbar {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: none;
-    }
+/* A finger: whole targets. On a tablet they wrap into two rows, as with a mouse. */
+@media (pointer: coarse) {
     .tool {
         width: 2.75rem;
         height: 2.75rem;
     }
 }
 
-.tool:hover {
-    background: var(--ds-color-surface-3);
-    color: var(--ds-color-text);
+/* A phone: the groups stand in two rows that scroll sideways together. There is no scrollbar, so the side that hides tools
+   carries a shadow: the shadows stay at the edges of the bar, and the covers over them move with the tools
+   (`local`), so a side with nothing more to show has none. */
+@media (pointer: coarse) and (max-width: 767.98px), (pointer: coarse) and (max-height: 480px) {
+    .toolbar {
+        display: grid;
+        grid-template-rows: repeat(2, auto);
+        grid-auto-flow: column;
+        justify-content: start;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        /* Of the overlay, which is dark in both themes: a tint of the text drew a light band in the dark one. */
+        --_shade: color-mix(in srgb, var(--ds-color-overlay) 75%, transparent);
+        background:
+            linear-gradient(to right, var(--ds-color-surface) 50%, transparent) left / 2.5rem 100% no-repeat local,
+            linear-gradient(to left, var(--ds-color-surface) 50%, transparent) right / 2.5rem 100% no-repeat local,
+            linear-gradient(to right, var(--_shade), transparent) left / 1.25rem 100% no-repeat scroll,
+            linear-gradient(to left, var(--_shade), transparent) right / 1.25rem 100% no-repeat scroll,
+            var(--ds-color-surface);
+    }
+    .toolbar::-webkit-scrollbar {
+        display: none;
+    }
+    .end {
+        margin-left: 0;
+    }
+}
+
+/* On its side a phone has no height for a second row. */
+@media (pointer: coarse) and (max-height: 480px) {
+    .toolbar {
+        grid-template-rows: auto;
+    }
+}
+
+/* Only where a pointer hovers: a tapped tool would keep the fill and look switched on. */
+@media (hover: hover) {
+    .tool:hover {
+        background: var(--ds-color-surface-3);
+        color: var(--ds-color-text);
+    }
 }
 
 .tool[aria-pressed="true"] {
@@ -127,6 +161,17 @@
     padding: var(--ds-space-5);
     outline: none;
     font-size: var(--ds-fs-md);
+}
+
+/* A phone on its side: the bar and the text fit together under the top bar of the page. */
+@media (max-height: 480px) {
+    .content {
+        min-height: 10rem;
+        max-height: max(10rem, calc(100dvh - 9rem));
+    }
+    .prose {
+        min-height: 10rem;
+    }
 }
 
 .prose :global(p.is-editor-empty:first-child)::before {

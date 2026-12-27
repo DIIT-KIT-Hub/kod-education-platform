@@ -77,18 +77,13 @@
     font-weight: 700;
 }
 
+/* One under another on a phone, like the priorities below: in half of its width a name with its icon and the mark of
+   the chosen one ran past the tile. */
 .categories {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: 1fr;
     gap: var(--ds-space-2);
-}
-
-/* Two tiles in the width of a phone: the longest name keeps its distance from the edge. */
-@media (max-width: 479.98px) {
-    .categories {
-        font-size: var(--ds-fs-sm);
-    }
 }
 
 /* Tiles of one size in one grid: the wider ones of a shorter row looked like a different kind of choice. */
@@ -252,6 +247,13 @@
     height: 0.9rem;
 }
 
+@media (pointer: coarse) {
+    .chipRemove {
+        width: var(--ds-control-height-sm);
+        height: var(--ds-control-height-sm);
+    }
+}
+
 /* The history */
 .thread {
     display: grid;
@@ -312,7 +314,9 @@
     }
 }
 
+/* No wider than a line that reads well, however wide the card is. */
 .messageBody {
+    max-width: 42rem;
     margin: 0;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
@@ -407,11 +411,11 @@
     min-width: 0;
 }
 
+/* The name is shown whole, as in the chats: its extension stands at the end. */
 .fileName {
-    overflow: hidden;
+    min-width: 0;
     font-weight: 650;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .fileSize {

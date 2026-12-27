@@ -7,6 +7,7 @@ import type { ReactionKind } from "@/shared/api/schema";
 import { reactions } from "@/shared/i18n/display";
 import { formatClock, formatDateTime } from "@/shared/i18n/format";
 import { shiftInside } from "@/shared/lib/keepInWindow";
+import layout from "@/shared/styles/layout.module.css";
 import { Avatar } from "@/shared/ui/Avatar";
 import { confirm, confirmWithOption } from "@/shared/ui/ConfirmHost";
 import { Icon } from "@/shared/ui/Icon";
@@ -302,16 +303,18 @@ export function MessageItem({
                         {message.reactions.map((reaction) => {
                             const meta = reactions.find((r) => r.kind === reaction.kind);
                             const pressed = reaction.userIds.includes(me);
+                            const name = meta ? i18n._(meta.name) : reaction.kind;
                             return (
                                 <button
                                     key={reaction.kind}
                                     type="button"
                                     className={styles.reaction}
                                     aria-pressed={pressed}
-                                    title={meta ? i18n._(meta.name) : reaction.kind}
+                                    title={name}
                                     onClick={() => react(reaction.kind)}
                                 >
-                                    <span aria-hidden="true">{meta?.emoji}</span> {reaction.userIds.length}
+                                    <span aria-hidden="true">{meta?.emoji}</span>
+                                    <span className={layout.visuallyHidden}>{name}:</span> {reaction.userIds.length}
                                 </button>
                             );
                         })}

@@ -26,7 +26,7 @@
     max-height: calc(100dvh - 6rem);
     object-fit: contain;
     border-radius: var(--ds-radius-md);
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
     user-select: none;
 }
 
@@ -48,19 +48,24 @@
     background: rgb(255 255 255 / 0.25);
 }
 
+/* The viewer is black in both themes, so the ring is white in both. */
+.button:focus-visible {
+    outline-color: #fff;
+}
+
 .close {
     top: calc(1rem + env(safe-area-inset-top));
     right: calc(1rem + env(safe-area-inset-right));
 }
 
 .previous {
-    left: 1rem;
+    left: calc(1rem + env(safe-area-inset-left));
     top: 50%;
     translate: 0 -50%;
 }
 
 .next {
-    right: 1rem;
+    right: calc(1rem + env(safe-area-inset-right));
     top: 50%;
     translate: 0 -50%;
 }

@@ -111,7 +111,7 @@
 }
 
 /* Under a finger every reaction is as large as the controls of the design system; the menu takes two rows then. */
-@media (pointer: coarse) and (max-width: 1023.98px) {
+@media (pointer: coarse) {
     .chip,
     .add,
     .compact .chip,
