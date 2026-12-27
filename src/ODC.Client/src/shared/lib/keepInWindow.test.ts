@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { shiftIntoWindow } from "./keepInWindow";
+import { shiftInside, shiftIntoWindow } from "./keepInWindow";
+
+describe("shiftInside", () => {
+    it("leaves a panel that stands in the frame where it is", () => {
+        expect(shiftInside(800, 196, 713, 1232)).toBe(0);
+        expect(shiftInside(721, 196, 713, 1232)).toBe(0);
+    });
+
+    it("moves a panel back from either edge of the frame", () => {
+        // A picker of reactions beside a message, in a list of messages that ends at 1232 px.
+        expect(shiftInside(1040, 196, 713, 1232)).toBe(-12);
+        expect(shiftInside(700, 196, 713, 1232)).toBe(21);
+    });
+
+    it("begins a panel wider than the frame at its left edge", () => {
+        expect(shiftInside(150, 196, 100, 300)).toBe(-42);
+    });
+});
 
 describe("shiftIntoWindow", () => {
     it("leaves a panel that stands in the window where it is", () => {

@@ -441,11 +441,27 @@ async function walkRoute(page: Page, walk: Walk, route: string): Promise<void> {
     await page.setViewportSize({ width: widths[0] ?? 1280, height: heights[widths[0] ?? 1280] ?? 800 });
     if (insideApp && walk.loaded) {
         // As a link of the application does it: the router reads the new address, nothing is loaded anew.
-        await page.evaluate((path) => {
+        const left = await page.evaluate((path) => {
+            const heading = document.querySelector("h1");
+            heading?.setAttribute("data-sweep-left", "");
             window.history.pushState(null, "", path);
             window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+            return heading?.textContent ?? null;
         }, `${walk.prefix}${route}`);
         await page.waitForTimeout(50);
+        // The page before stays on the screen until the script and the data of the next one came, which takes seconds on
+        // a busy machine: it must not be measured under the next route's name. It is gone once its heading is, or once
+        // that heading reads otherwise (two routes of one page component keep the element).
+        await page
+            .waitForFunction(
+                (text) => {
+                    const heading = document.querySelector("h1[data-sweep-left]");
+                    return !heading || heading.textContent !== text;
+                },
+                left,
+                { timeout: 10_000 },
+            )
+            .catch(() => undefined);
     } else {
         await page.goto(`${walk.prefix}${route}`);
         walk.loaded = true;

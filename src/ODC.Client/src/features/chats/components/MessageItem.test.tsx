@@ -25,7 +25,7 @@ function renderMessage(message: ChatMessage, props: { seen?: boolean; editing?: 
     function Shown() {
         const [active, setActive] = useState(false);
         return (
-            <ul>
+            <ul role="log">
                 <MessageItem
                     message={message}
                     me={me.id}
@@ -115,6 +115,40 @@ describe("MessageItem", () => {
 
         await waitFor(() => expect(calls[0]?.path).toBe(`/api/v1/chats/${chatId}/messages/${makeMessage(1).id}/reactions/Like`));
         expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+    });
+
+    it("keeps the picker of reactions inside the list of messages", async () => {
+        // Nothing is laid out here: the list spans 713–1232 px from 137 px down, the picker is 196 × 84 px.
+        const row = { left: 1040, right: 1130, top: 300, bottom: 332 };
+        const size = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(196);
+        const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(84);
+        const room = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(519);
+        const place = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+            const box = this.getAttribute("role") === "log" ? { left: 713, right: 1232, top: 137, bottom: 665 } : row;
+            return { ...box, x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top, toJSON: () => ({}) };
+        });
+        try {
+            const { user } = renderMessage(makeMessage(1));
+            await user.click(screen.getByRole("button", { name: "Реакція" }));
+            // 1232 - 8 - (1040 + 196)
+            const picker = screen.getByRole("group", { name: "Реакції" });
+            expect(picker.style.translate).toBe("-12px 0");
+            expect(picker).not.toHaveAttribute("data-below");
+
+            // The first message in sight has no room above its actions: the picker opens under them.
+            fireEvent.click(screen.getByRole("button", { name: "Реакція" }));
+            row.top = 150;
+            row.left = 800;
+            fireEvent.click(screen.getByRole("button", { name: "Реакція" }));
+            const below = screen.getByRole("group", { name: "Реакції" });
+            expect(below).toHaveAttribute("data-below");
+            expect(below.style.translate).toBe("");
+        } finally {
+            size.mockRestore();
+            height.mockRestore();
+            room.mockRestore();
+            place.mockRestore();
+        }
     });
 
     it("reports a failed reaction", async () => {

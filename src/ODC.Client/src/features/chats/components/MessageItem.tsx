@@ -1,11 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, Ellipsis, FileText, Forward, Pencil, RotateCcw, SmilePlus, Trash2 } from "lucide-react";
-import { useState, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ReactionKind } from "@/shared/api/schema";
 import { reactions } from "@/shared/i18n/display";
 import { formatClock, formatDateTime } from "@/shared/i18n/format";
+import { shiftInside } from "@/shared/lib/keepInWindow";
 import { Avatar } from "@/shared/ui/Avatar";
 import { confirm, confirmWithOption } from "@/shared/ui/ConfirmHost";
 import { Icon } from "@/shared/ui/Icon";
@@ -18,6 +19,9 @@ import { Attachments } from "./Attachments";
 import styles from "./chats.module.css";
 import { Composer } from "./Composer";
 import { ForwardDialog } from "./ForwardDialog";
+
+/** The room, in pixels, the picker of reactions needs between itself and the row of actions it opens above. */
+const pickerGap = 8;
 
 /**
  * Where a message sits in a virtualized list: its row is measured as it is shown and told to assistive technology as
@@ -91,8 +95,29 @@ export function MessageItem({
     const { t, i18n } = useLingui();
     const queryClient = useQueryClient();
     const [picking, setPicking] = useState(false);
+    const picker = useRef<HTMLDivElement>(null);
     const [forwarding, setForwarding] = useState(false);
     const mine = message.author.id === me;
+
+    // The picker is laid out from the row of actions, above it. Beside a message as wide as the list it would reach
+    // past the list's edge and above the first message in sight past its top, where the list cuts it: it is moved back
+    // inside, and opens under the actions when there is no room above them. Its own size is read, not its box: it grows
+    // as it appears.
+    useLayoutEffect(() => {
+        const panel = picker.current;
+        const row = panel?.parentElement;
+        const list = panel?.closest<HTMLElement>("[role='log']");
+        if (!picking || !panel || !row || !list || panel.offsetWidth === 0) {
+            return;
+        }
+
+        const [around, frame] = [row.getBoundingClientRect(), list.getBoundingClientRect()];
+        const from = frame.left + list.clientLeft;
+        const left = around.left + row.clientLeft + panel.offsetLeft;
+        const shift = shiftInside(left, panel.offsetWidth, from, from + list.clientWidth);
+        panel.style.translate = shift === 0 ? "" : `${shift}px 0`;
+        panel.toggleAttribute("data-below", around.top - panel.offsetHeight - pickerGap < frame.top + list.clientTop);
+    }, [picking]);
 
     if (message.kind === "System") {
         return (
@@ -393,7 +418,7 @@ export function MessageItem({
                         <Icon icon={Trash2} size="sm" />
                     </button>
                     {picking && (
-                        <div className={styles.picker} role="group" aria-label={t`Реакції`}>
+                        <div ref={picker} className={styles.picker} role="group" aria-label={t`Реакції`}>
                             {reactions.map((reaction) => (
                                 <button
                                     key={reaction.kind}

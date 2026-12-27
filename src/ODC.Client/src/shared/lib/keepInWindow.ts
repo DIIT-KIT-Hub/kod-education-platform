@@ -2,19 +2,32 @@
 export const windowMargin = 8;
 
 /**
- * How far a panel must move sideways to stand inside the window: a panel laid out beside its button begins where the
- * button does, and a button near the right edge would send it out of sight.
+ * How far a panel must move sideways to stand inside a frame: a panel laid out beside its button begins where the
+ * button does (or ends where it ends), and a button near an edge would send it out of sight.
+ * @param left Where the panel begins, in pixels.
+ * @param width The panel's width in pixels.
+ * @param from Where the frame begins.
+ * @param to Where the frame ends.
+ * @param margin The room to keep to either edge of the frame.
+ * @returns The shift in pixels: negative to the left, positive to the right, 0 when the panel is in the frame. A panel
+ * wider than the frame begins at its left edge.
+ */
+export function shiftInside(left: number, width: number, from: number, to: number, margin = windowMargin): number {
+    if (left < from + margin || width + 2 * margin >= to - from) {
+        return from + margin - left;
+    }
+
+    return Math.min(0, to - margin - (left + width));
+}
+
+/**
+ * How far a panel must move sideways to stand inside the window.
  * @param left Where the panel begins, in pixels from the window's left edge.
  * @param width The panel's width in pixels.
  * @param viewport The window's width in pixels.
  * @param margin The room to keep to either edge.
- * @returns The shift in pixels: negative to the left, positive to the right, 0 when the panel is in the window. A panel
- * wider than the window begins at its left edge.
+ * @returns The shift in pixels, as {@link shiftInside} gives it.
  */
 export function shiftIntoWindow(left: number, width: number, viewport: number, margin = windowMargin): number {
-    if (left < margin || width + 2 * margin >= viewport) {
-        return margin - left;
-    }
-
-    return Math.min(0, viewport - margin - (left + width));
+    return shiftInside(left, width, 0, viewport, margin);
 }

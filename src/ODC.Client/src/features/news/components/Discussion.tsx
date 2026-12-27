@@ -87,7 +87,8 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
     const discussion = useQuery(discussionQuery(articleId, { page, sort, parts, wanted }));
     const [replyTo, setReplyTo] = useState<string | null>(null);
     const [editing, setEditing] = useState<string | null>(null);
-    // Measured once: turning the phone does not regroup the branches the reader is in.
+    // Measured once: turning the phone does not regroup the branches the reader is in. The styles keep six levels inside a
+    // narrow window: there the fourth level and deeper ones move no further to the right.
     const [maxDepth] = useState(() => (window.matchMedia("(max-width: 767.98px)").matches ? maxVisibleDepthOnPhone : maxVisibleDepth));
     // The branch the reader opened on its own (null: all the comments). It holds for the address it was chosen at, so a
     // link to another comment decides again.

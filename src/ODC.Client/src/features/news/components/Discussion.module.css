@@ -276,6 +276,19 @@
     .comment {
         gap: var(--ds-space-2);
     }
+
+    /* A phone draws three levels in place. A discussion opened in a wider window keeps its six when the window narrows
+       (a phone turned upright: the branches the reader is in are not regrouped), so from the fourth level on a reply
+       stands under the one it answers, without a rail of its own: every level would take 2.5rem more and push the
+       page sideways. The line of the third level still runs along the whole branch, and each reply names whom it
+       answers. */
+    .replies .replies .replies > .node > .comment {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .replies .replies .replies > .node > .comment > .rail {
+        display: none;
+    }
 }
 
 /* Under a finger every action is as tall as the controls of the design system. */

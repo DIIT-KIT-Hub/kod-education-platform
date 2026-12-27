@@ -790,6 +790,12 @@ a.file:hover {
     animation: var(--ds-anim-scale-in);
 }
 
+/* No room above the actions (the first message in sight): `MessageItem` opens it under them. */
+.picker[data-below] {
+    top: calc(100% + var(--ds-space-1));
+    bottom: auto;
+}
+
 .message:not([data-mine]) .picker {
     left: 0;
 }
