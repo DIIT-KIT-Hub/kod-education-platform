@@ -133,10 +133,22 @@
     color: transparent;
 }
 
-/* A phone: the tools in two rows, more of its width for the page. */
+/*
+ * A phone: the tools in two rows, more of its width for the page. At 320 px the zoom and the download share the second
+ * row only without the gaps inside a group and with a narrower figure ("400%" still fits): a third row would take the
+ * height of a line of the page.
+ */
 @media (max-width: 480px) {
     .toolbar {
         column-gap: var(--ds-space-2);
+    }
+
+    .group {
+        gap: 0;
+    }
+
+    .zoom {
+        min-width: 2.5rem;
     }
 
     .stage {
@@ -145,8 +157,11 @@
 }
 
 /*
- * A phone, upright or on its side: the warnings above the pages may take the whole window, so the viewer scrolls and the
- * pages keep half of it. The padding leaves room for the focus rings, which a scrolling box cuts off.
+ * A phone, upright or on its side: the pages take the room the tools and the warnings leave, and the whole of them
+ * stays in the window — a signer must see the page. Only when several warnings leave less than two fifths of the
+ * window does the viewer scroll, and the pages keep that much. Not more: at half of it the pages of a file with one
+ * warning stood below the edge of a 320 × 640 window. The padding leaves room for the focus rings, which a scrolling
+ * box cuts off.
  */
 @media (max-width: 480px), (max-height: 480px) {
     .viewer {
@@ -162,7 +177,7 @@
 
     .viewer > .stage {
         flex-shrink: 1;
-        min-height: 50svh;
+        min-height: 40svh;
         /* At the end of the pages the finger goes on with the viewer around them. */
         overscroll-behavior: auto;
     }

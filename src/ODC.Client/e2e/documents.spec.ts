@@ -192,6 +192,7 @@ test.describe.serial("documents", () => {
         void problems;
         await signInPage(page, accounts.director);
         for (const [width, height] of [
+            [320, 568],
             [320, 640],
             [768, 1024],
             [1366, 650],
