@@ -297,6 +297,7 @@ function JournalForm({ existing }: { readonly existing: RegistrationJournalDto |
                                         {...ids}
                                         {...register("sortOrder", { valueAsNumber: true })}
                                         type="number"
+                                        inputMode="numeric"
                                         min={0}
                                         max={10_000}
                                     />

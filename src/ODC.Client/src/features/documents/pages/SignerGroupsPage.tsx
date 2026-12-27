@@ -152,13 +152,13 @@ function GroupTools({ group, onEdit }: { readonly group: SignerGroupDto; readonl
     }
 
     return (
-        <>
+        <span className={layout.row}>
             <Button variant="ghost" size="sm" iconOnly icon={Pencil} onClick={onEdit}>
                 {t`Редагувати групу «${name}»`}
             </Button>
             <Button variant="ghost" size="sm" iconOnly icon={Trash2} busy={remove.isPending} onClick={() => void askToRemove()}>
                 {t`Видалити групу «${name}»`}
             </Button>
-        </>
+        </span>
     );
 }

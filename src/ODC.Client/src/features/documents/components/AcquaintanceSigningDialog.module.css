@@ -1,6 +1,7 @@
-/* The statement, shown whole before the key signs exactly these lines. */
+/* The statement, shown whole before the key signs exactly these lines. On a phone held sideways it leaves room to scroll the
+   window around it. */
 .statement {
-    max-height: 22rem;
+    max-height: min(22rem, 60dvh);
     margin: 0;
     padding: var(--ds-space-4) var(--ds-space-5);
     overflow: auto;

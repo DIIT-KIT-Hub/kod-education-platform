@@ -372,6 +372,7 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
                                         {...ids}
                                         {...register("sortOrder", { valueAsNumber: true })}
                                         type="number"
+                                        inputMode="numeric"
                                         min={0}
                                         max={10_000}
                                     />

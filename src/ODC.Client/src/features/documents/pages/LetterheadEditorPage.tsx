@@ -22,6 +22,7 @@ import { Field } from "@/shared/ui/Field";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
+import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { letterheadsApi, letterheadsQuery, refreshLetterheads } from "@/features/documents/api/letterheadsApi";
@@ -326,14 +327,18 @@ function LetterheadForm({ existing }: { readonly existing: LetterheadDto | null 
                     <Card title={t`Організація`} subtitle={t`Порожні рядки не друкуються.`}>
                         <div className={layout.stack}>
                             <Field label={t`Установа вищого рівня`} error={errors.higherBody?.message}>
-                                {(ids) => <TextInput {...ids} {...register("higherBody")} maxLength={long} />}
+                                {(ids) => (
+                                    <Textarea {...ids} {...register("higherBody")} className={styles.lines} rows={2} maxLength={long} />
+                                )}
                             </Field>
                             <Field
                                 label={t`Повна назва організації`}
                                 hint={t`Якщо залишити порожньою, кабінет візьме назву організації зі структури.`}
                                 error={errors.fullName?.message}
                             >
-                                {(ids) => <TextInput {...ids} {...register("fullName")} maxLength={long} />}
+                                {(ids) => (
+                                    <Textarea {...ids} {...register("fullName")} className={styles.lines} rows={2} maxLength={long} />
+                                )}
                             </Field>
                             <Field label={t`Скорочена назва організації`} error={errors.shortName?.message}>
                                 {(ids) => <TextInput {...ids} {...register("shortName")} maxLength={short} />}
@@ -356,16 +361,34 @@ function LetterheadForm({ existing }: { readonly existing: LetterheadDto | null 
                         >
                             <div className={grid.formGrid}>
                                 <Field label={t`Поштова адреса`} error={errors.address?.message} className={grid.full}>
-                                    {(ids) => <TextInput {...ids} {...register("address")} maxLength={long} />}
+                                    {(ids) => (
+                                        <Textarea {...ids} {...register("address")} className={styles.lines} rows={2} maxLength={long} />
+                                    )}
                                 </Field>
                                 <Field label={t`Телефон`} error={errors.phone?.message}>
-                                    {(ids) => <TextInput {...ids} {...register("phone")} maxLength={short} />}
+                                    {(ids) => <TextInput {...ids} {...register("phone")} inputMode="tel" maxLength={short} />}
                                 </Field>
                                 <Field label={t`Електронна пошта`} error={errors.email?.message}>
-                                    {(ids) => <TextInput {...ids} {...register("email")} maxLength={short} />}
+                                    {(ids) => (
+                                        <TextInput
+                                            {...ids}
+                                            {...register("email")}
+                                            inputMode="email"
+                                            autoCapitalize="none"
+                                            maxLength={short}
+                                        />
+                                    )}
                                 </Field>
                                 <Field label={t`Вебсайт`} error={errors.website?.message}>
-                                    {(ids) => <TextInput {...ids} {...register("website")} maxLength={short} />}
+                                    {(ids) => (
+                                        <TextInput
+                                            {...ids}
+                                            {...register("website")}
+                                            inputMode="url"
+                                            autoCapitalize="none"
+                                            maxLength={short}
+                                        />
+                                    )}
                                 </Field>
                             </div>
                         </Card>
@@ -419,6 +442,15 @@ function LetterheadForm({ existing }: { readonly existing: LetterheadDto | null 
 }
 
 /**
+ * Makes one line of a text typed in a field that takes several.
+ * @param text The text.
+ * @returns The line, without spaces around it.
+ */
+function oneLine(text: string): string {
+    return text.trim().replace(/\s*\n\s*/gu, " ");
+}
+
+/**
  * What the server is sent: an empty text is none.
  * @param values The form values.
  * @returns The request.
@@ -431,13 +463,13 @@ function requestOf(values: {
         kind: values.kind,
         layout: values.layout,
         isActive: values.isActive,
-        higherBody: values.higherBody.trim() || null,
-        fullName: values.fullName.trim() || null,
+        higherBody: oneLine(values.higherBody) || null,
+        fullName: oneLine(values.fullName) || null,
         shortName: values.shortName.trim() || null,
         usesDocumentUnit: values.usesDocumentUnit,
         unit: values.usesDocumentUnit ? null : values.unit.trim() || null,
         kindName: values.kindName.trim() || null,
-        address: values.address.trim() || null,
+        address: oneLine(values.address) || null,
         phone: values.phone.trim() || null,
         email: values.email.trim() || null,
         website: values.website.trim() || null,

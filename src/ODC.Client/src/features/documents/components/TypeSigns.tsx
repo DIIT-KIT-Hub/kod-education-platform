@@ -127,7 +127,7 @@ export function TypeSigns({ signs, defaults, checked, onChange }: TypeSignsProps
                     const name = sign.text.trim() || t`Ознака ${number}`;
                     return (
                         <li key={sign.id} className={styles.sign} data-sign={sign.id}>
-                            <Field label={t`Слова в документі`} required error={problem ? t(problem) : undefined}>
+                            <Field className={styles.whole} label={t`Слова в документі`} required error={problem ? t(problem) : undefined}>
                                 {(ids) => (
                                     <TextInput
                                         {...ids}

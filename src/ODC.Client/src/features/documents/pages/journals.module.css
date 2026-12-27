@@ -15,12 +15,20 @@
     font-size: var(--ds-fs-lg);
 }
 
+/* The room inside is that of the focus ring, which the scrolling list would cut off. */
 .units {
     display: grid;
     gap: var(--ds-space-2);
     max-height: 20rem;
     margin: 0;
-    padding: 0;
+    padding: var(--ds-space-1);
     overflow-y: auto;
     list-style: none;
+}
+
+/* A finger takes one unit, not its neighbour. */
+@media (pointer: coarse) {
+    .units {
+        gap: var(--ds-space-5);
+    }
 }

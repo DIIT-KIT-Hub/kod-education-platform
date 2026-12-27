@@ -3,6 +3,13 @@
     overflow-wrap: anywhere;
 }
 
+/* One line that may be long: it wraps and grows with its text instead of scrolling sideways. A browser that cannot size a
+   field by its content shows two lines. */
+textarea.lines {
+    min-height: var(--ds-control-height);
+    field-sizing: content;
+}
+
 /* The save button and the sample stay in sight beside a long form. */
 @media (min-width: 1280px) and (min-height: 700px) {
     .side {

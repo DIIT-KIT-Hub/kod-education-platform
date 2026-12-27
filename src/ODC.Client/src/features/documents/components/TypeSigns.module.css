@@ -33,7 +33,8 @@
     list-style: none;
 }
 
-/* The parts of a sign side by side while they fit; the button that takes it off stays at the end of its row. */
+/* The words, which may be a whole phrase, take a row of their own; where to look and the weight stand side by side while they
+   fit; the button that takes the sign off stays at the end of its row. */
 .sign {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
@@ -42,6 +43,10 @@
     border-radius: var(--ds-radius-md);
     background: var(--ds-color-surface-2);
     animation: var(--ds-anim-fade-in);
+}
+
+.whole {
+    grid-column: 1 / -1;
 }
 
 .remove {

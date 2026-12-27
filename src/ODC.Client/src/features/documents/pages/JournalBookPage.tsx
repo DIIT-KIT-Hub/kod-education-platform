@@ -169,8 +169,9 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
                   {
                       key: "correspondent",
                       title: correspondentName,
+                      // One element: a card lays the parts of a cell side by side, and would tear the name from its number.
                       render: (entry: JournalEntryDto) => (
-                          <>
+                          <span>
                               {entry.correspondent ?? "—"}
                               {(entry.correspondentNumber ?? entry.correspondentDate) && (
                                   <span className={[layout.textSm, layout.muted].join(" ")}>
@@ -180,7 +181,7 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
                                           .join(", ")}
                                   </span>
                               )}
-                          </>
+                          </span>
                       ),
                   },
               ]),
