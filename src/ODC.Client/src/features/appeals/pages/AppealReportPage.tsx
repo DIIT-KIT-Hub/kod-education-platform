@@ -3,15 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, CircleSlash, ClockAlert, Download, Hourglass, Mailbox, Repeat, TriangleAlert, Users } from "lucide-react";
 import { useId, useState } from "react";
 import { describeError } from "@/shared/api/problem";
-import type { AppealReportDto, AppealReportRowDto, AppealReportSectionDto, RegisterFormat } from "@/shared/api/schema";
+import type { AppealReportDto, AppealReportSectionDto, RegisterFormat } from "@/shared/api/schema";
 import { formatNumber, kyivDay } from "@/shared/i18n/format";
-import { pageOf } from "@/shared/lib/pagedList";
 import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
 import { DatePicker } from "@/shared/ui/DatePicker";
 import { FilterRange } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -19,6 +17,8 @@ import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
 import { toast } from "@/shared/ui/Toast";
 import { appealReportQuery, exportAppealReport } from "@/features/appeals/api/appealsApi";
+import styles from "@/features/appeals/components/appeals.module.css";
+import { ReportTable } from "@/features/appeals/components/ReportTable";
 import { isReportPeriod } from "@/features/appeals/lib/appeals";
 
 /** The formats, in the order of the buttons. */
@@ -94,7 +94,7 @@ function Figures({ report }: { readonly report: AppealReportDto }) {
     const { t } = useLingui();
     const { total } = report;
     return (
-        <section className={layout.colsStats} aria-label={t`Показники`}>
+        <section className={[layout.colsStats, styles.figures].join(" ")} aria-label={t`Показники`}>
             <StatCard label={t`Надійшло`} value={formatNumber(total.received)} icon={Mailbox} />
             <StatCard label={t`Відповіли вчасно`} value={formatNumber(total.inTime)} icon={CircleCheck} />
             <StatCard label={t`Відповіли із запізненням`} value={formatNumber(total.late)} icon={ClockAlert} />
@@ -113,27 +113,9 @@ function Figures({ report }: { readonly report: AppealReportDto }) {
  * @returns The card.
  */
 function Section({ section }: { readonly section: AppealReportSectionDto }) {
-    const { t } = useLingui();
-    const columns: GridColumn<AppealReportRowDto>[] = [
-        { key: "name", title: section.name, primary: true, render: (row) => row.name },
-        { key: "received", title: t`Надійшло`, end: true, render: (row) => formatNumber(row.received) },
-        { key: "inTime", title: t`Вчасно`, end: true, render: (row) => formatNumber(row.inTime) },
-        { key: "late", title: t`Із запізненням`, end: true, render: (row) => formatNumber(row.late) },
-        { key: "pending", title: t`У роботі`, end: true, render: (row) => formatNumber(row.pending) },
-        { key: "overdue", title: t`Прострочено`, end: true, render: (row) => formatNumber(row.overdue) },
-        { key: "notConsidered", title: t`Не розглядалися`, end: true, render: (row) => formatNumber(row.notConsidered) },
-    ];
     return (
         <Card title={section.name}>
-            <DataGrid
-                columns={columns}
-                result={pageOf(section.rows, 1, Math.max(1, section.rows.length))}
-                rowKey={(row) => String(section.rows.indexOf(row))}
-                caption={section.name}
-                emptyIcon={Mailbox}
-                emptyTitle={t`За цей період звернень не було`}
-                paged={false}
-            />
+            <ReportTable section={section} />
         </Card>
     );
 }

@@ -15,6 +15,7 @@ import { AppealActions } from "@/features/appeals/components/AppealActions";
 import { AppealAnswer, AppealFiles } from "@/features/appeals/components/AppealDocuments";
 import { AppealApplicant, AppealFacts } from "@/features/appeals/components/AppealFacts";
 import { AppealMissing } from "@/features/appeals/components/AppealMissing";
+import styles from "@/features/appeals/components/appeals.module.css";
 import { AppealStateBadge } from "@/features/appeals/components/AppealStateBadge";
 import { AppealTimeline } from "@/features/appeals/components/AppealTimeline";
 import { AssignDialog, type AppealChangeProps } from "@/features/appeals/components/AssignDialog";
@@ -91,17 +92,16 @@ function AppealView({ appeal }: { readonly appeal: AppealDto }) {
                     {appeal.isRepeated && <Badge>{t`Повторне`}</Badge>}
                 </div>
             </PageHeader>
-            <div className={layout.split}>
-                <div className={layout.stackLg}>
+            {/* The next step comes before the facts on a narrow screen; from desktop widths it stands beside them. */}
+            <div className={styles.page}>
+                <AppealActions appeal={appeal} onOpen={show} />
+                <div className={[layout.stackLg, styles.main].join(" ")}>
                     <AppealFacts appeal={appeal} />
                     <AppealApplicant appeal={appeal} />
                     <AppealAnswer appeal={appeal} onChoose={() => show("answer")} />
                     <AppealFiles appeal={appeal} onChoose={() => show("file")} />
                 </div>
-                <div className={layout.stackLg}>
-                    <AppealActions appeal={appeal} onOpen={show} />
-                    <AppealTimeline actions={appeal.timeline} />
-                </div>
+                <AppealTimeline actions={appeal.timeline} />
             </div>
             {opened.dialog && (
                 <ActionDialog key={opened.turn} dialog={opened.dialog} appeal={appeal} open={open} onClose={() => setOpen(false)} />

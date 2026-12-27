@@ -104,6 +104,7 @@ export function ContactsField({ contacts, checked, onChange }: ContactsFieldProp
                                                 {...ids}
                                                 value={contact.fullName}
                                                 maxLength={200}
+                                                autoComplete="off"
                                                 onChange={(event) => change(contact.id, { fullName: event.target.value })}
                                             />
                                         )}
@@ -114,6 +115,7 @@ export function ContactsField({ contacts, checked, onChange }: ContactsFieldProp
                                                 {...ids}
                                                 value={contact.position}
                                                 maxLength={200}
+                                                autoComplete="off"
                                                 onChange={(event) => change(contact.id, { position: event.target.value })}
                                             />
                                         )}
@@ -125,6 +127,7 @@ export function ContactsField({ contacts, checked, onChange }: ContactsFieldProp
                                                 type="email"
                                                 value={contact.email}
                                                 maxLength={256}
+                                                autoComplete="off"
                                                 onChange={(event) => change(contact.id, { email: event.target.value })}
                                             />
                                         )}
@@ -136,6 +139,7 @@ export function ContactsField({ contacts, checked, onChange }: ContactsFieldProp
                                                 type="tel"
                                                 value={contact.phone}
                                                 maxLength={32}
+                                                autoComplete="off"
                                                 onChange={(event) => change(contact.id, { phone: event.target.value })}
                                             />
                                         )}
@@ -146,6 +150,7 @@ export function ContactsField({ contacts, checked, onChange }: ContactsFieldProp
                                                 {...ids}
                                                 value={contact.note}
                                                 maxLength={300}
+                                                autoComplete="off"
                                                 onChange={(event) => change(contact.id, { note: event.target.value })}
                                             />
                                         )}

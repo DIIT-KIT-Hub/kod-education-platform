@@ -13,6 +13,12 @@
     overflow-wrap: anywhere;
 }
 
+/* Smaller than the title of the card it stands in. */
+.approvalTitle {
+    font-size: var(--ds-fs-md);
+    font-weight: 750;
+}
+
 /* The two approvals of an act side by side. */
 .approvals {
     display: grid;

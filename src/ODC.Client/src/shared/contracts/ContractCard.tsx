@@ -290,25 +290,29 @@ function Changes({ changes }: { readonly changes: readonly ContractChangeDto[] }
                             state="done"
                             marker={<Icon icon={change.changedBy ? Pencil : RefreshCw} size="sm" />}
                         >
-                            <div className={layout.stackSm}>
-                                <ul className={styles.fields}>
-                                    {change.fields.map(({ field, before, after }) => {
-                                        const name = t(contractFieldNames[field]);
-                                        const was = contractValue(field, before, t);
-                                        const now = contractValue(field, after, t);
-                                        return <li key={field}>{field === "Notes" || field === "DisagreementNote" ? t`${name}: змінено` : `${name}: ${was} → ${now}`}</li>;
-                                    })}
-                                </ul>
-                                {change.basis && (
-                                    <Link className={[layout.link, layout.textSm].join(" ")} to={`/documents/${change.basis.id}`}>
-                                        {t`На підставі додаткової угоди № ${number}`}
-                                    </Link>
-                                )}
-                                <span className={layout.textSm}>{change.changedBy ?? t`Кабінет продовжив договір автоматично`}</span>
-                                <time dateTime={change.changedAt} className={[layout.textXs, layout.muted].join(" ")}>
-                                    {formatDateTime(change.changedAt)}
-                                </time>
-                            </div>
+                            <ul className={styles.fields}>
+                                {change.fields.map(({ field, before, after }) => {
+                                    const name = t(contractFieldNames[field]);
+                                    const was = contractValue(field, before, t);
+                                    const now = contractValue(field, after, t);
+                                    return (
+                                        <li key={field}>
+                                            {field === "Notes" || field === "DisagreementNote"
+                                                ? t`${name}: змінено`
+                                                : `${name}: ${was} → ${now}`}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                            {change.basis && (
+                                <Link className={[layout.link, layout.textSm].join(" ")} to={`/documents/${change.basis.id}`}>
+                                    {t`На підставі додаткової угоди № ${number}`}
+                                </Link>
+                            )}
+                            <span className={layout.textSm}>{change.changedBy ?? t`Кабінет продовжив договір автоматично`}</span>
+                            <time dateTime={change.changedAt} className={[layout.textXs, layout.muted].join(" ")}>
+                                {formatDateTime(change.changedAt)}
+                            </time>
                         </TimelineItem>
                     );
                 })}

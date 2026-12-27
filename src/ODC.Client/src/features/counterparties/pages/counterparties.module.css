@@ -42,3 +42,10 @@
     background: var(--ds-color-surface-2);
     overflow-wrap: anywhere;
 }
+
+/* Fingers: the address and the phone stand one under another, so each takes 44 px of its own. */
+@media (pointer: coarse) {
+    .contact > a {
+        padding-block: 0.625rem;
+    }
+}

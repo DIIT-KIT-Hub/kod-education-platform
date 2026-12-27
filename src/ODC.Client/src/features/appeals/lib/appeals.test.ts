@@ -11,6 +11,7 @@ import {
     lateDeparture,
     mayHaveComeOn,
     offeredActions,
+    phoneLinkOf,
     returnTermOf,
     setAsideReasonsOf,
     timeOf,
@@ -105,5 +106,13 @@ describe("appeals", () => {
         expect(isReportPeriod("2026-02-01", "2026-01-01")).toBe(false);
         expect(isReportPeriod("2020-01-01", "2026-01-01")).toBe(false);
         expect(isReportPeriod("", "2026-01-01")).toBe(false);
+    });
+
+    it("calls only a text that is one phone number", () => {
+        expect(phoneLinkOf("+380 (44) 000-91-88")).toBe("tel:+380440009188");
+        expect(phoneLinkOf("044 000 91 88")).toBe("tel:0440009188");
+        expect(phoneLinkOf("044 000-91-88, 050 000-91-88")).toBeNull();
+        expect(phoneLinkOf("044 000-91-88 дод. 12")).toBeNull();
+        expect(phoneLinkOf("немає")).toBeNull();
     });
 });

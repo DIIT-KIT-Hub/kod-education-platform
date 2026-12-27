@@ -1,0 +1,117 @@
+/*
+ * A row is a name and six short numbers. The room of the card decides, not the window: a table from 40rem; below it every
+ * row is its name with the figures in columns under it, so a breakdown of twenty rows stays a few screens long.
+ */
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--ds-fs-sm);
+}
+
+.table th,
+.table td {
+    padding: var(--ds-space-3) var(--ds-space-2);
+    border-bottom: 1px solid var(--ds-color-border);
+    text-align: start;
+}
+
+.table > thead th {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+    font-weight: 700;
+    vertical-align: bottom;
+    background: var(--ds-color-surface-2);
+}
+
+/* As in the registers, where the titles stay on one line. */
+@container (min-width: 56rem) {
+    .table > thead th {
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+}
+
+.table > tbody th {
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.table > tbody > tr:last-child > * {
+    border-bottom: 0;
+}
+
+.table .number {
+    width: 10%; /* The figures share the same width; the name takes the rest. */
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+
+.table > tbody > tr:hover {
+    background: var(--ds-color-surface-2);
+}
+
+@container (max-width: 39.98rem) {
+    .table,
+    .table > tbody {
+        display: block;
+    }
+
+    .table > thead {
+        display: none;
+    }
+
+    .table > tbody > tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--ds-space-2) var(--ds-space-5);
+        padding-block: var(--ds-space-4);
+        border-bottom: 1px solid var(--ds-color-border);
+    }
+
+    .table > tbody > tr:first-child {
+        padding-top: 0;
+    }
+
+    .table > tbody > tr:last-child {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
+
+    .table > tbody > tr:hover {
+        background: transparent;
+    }
+
+    .table > tbody > tr > * {
+        padding: 0;
+        border: 0;
+    }
+
+    .table > tbody th {
+        grid-column: 1 / -1;
+        font-size: var(--ds-fs-md);
+        font-weight: 700;
+    }
+
+    .table > tbody .number {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--ds-space-2);
+        width: auto;
+        font-weight: 600;
+    }
+
+    .table > tbody .number::before {
+        content: attr(data-label);
+        min-width: 0;
+        color: var(--ds-color-text-muted);
+        font-size: var(--ds-fs-xs);
+        text-align: start;
+    }
+}
+
+@container (min-width: 30rem) and (max-width: 39.98rem) {
+    .table > tbody > tr {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}

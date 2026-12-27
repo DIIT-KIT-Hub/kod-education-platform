@@ -85,15 +85,14 @@ function Step({ action }: { readonly action: AppealActionDto }) {
     };
     return (
         <TimelineItem state="done" marker={<Icon icon={icon} size="sm" />}>
-            <div className={layout.stackSm}>
-                <span className={layout.strong}>{t(title)}</span>
-                {day && <span className={layout.textSm}>{dayTexts[action.kind] ?? day}</span>}
-                {action.note && <p className={[styles.text, layout.textSm].join(" ")}>{action.note}</p>}
-                {action.actor && <PersonName name={action.actor.fullName} photoId={action.actor.photoId} />}
-                <time dateTime={action.at} className={[layout.textXs, layout.muted].join(" ")}>
-                    {formatDateTime(action.at)}
-                </time>
-            </div>
+            {/* Separate children: the circle stands beside the first one, the title, not in the middle of the whole step. */}
+            <span className={layout.strong}>{t(title)}</span>
+            {day && <span className={layout.textSm}>{dayTexts[action.kind] ?? day}</span>}
+            {action.note && <p className={[styles.text, layout.textSm].join(" ")}>{action.note}</p>}
+            {action.actor && <PersonName name={action.actor.fullName} photoId={action.actor.photoId} />}
+            <time dateTime={action.at} className={[layout.textXs, layout.muted].join(" ")}>
+                {formatDateTime(action.at)}
+            </time>
         </TimelineItem>
     );
 }

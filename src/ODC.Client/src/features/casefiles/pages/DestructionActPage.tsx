@@ -278,7 +278,7 @@ function Approval({ title, hint, name, moment, can, action, busy, disabled, onAp
     const { t } = useLingui();
     return (
         <section className={styles.approval} aria-label={title}>
-            <h3 className={layout.strong}>{title}</h3>
+            <h3 className={styles.approvalTitle}>{title}</h3>
             {name ? (
                 <>
                     <Badge tone="success">{t`Погоджено`}</Badge>

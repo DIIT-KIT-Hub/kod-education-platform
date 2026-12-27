@@ -14,7 +14,7 @@ import layout from "@/shared/styles/layout.module.css";
 import { Card } from "@/shared/ui/Card";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { PersonName } from "@/shared/ui/PersonName";
-import { isOpen, lateDeparture } from "@/features/appeals/lib/appeals";
+import { isOpen, lateDeparture, phoneLinkOf } from "@/features/appeals/lib/appeals";
 import { ApplicantLabel } from "./ApplicantLabel";
 import styles from "./appeals.module.css";
 import { DeadlineNote } from "./DeadlineNote";
@@ -121,6 +121,22 @@ function Deadline({ appeal }: AppealCardProps) {
 }
 
 /**
+ * The applicant's phone, which a tap calls; a text that is not one number stays a text.
+ * @param props The phone as it was written down.
+ * @returns The link, or the text.
+ */
+function PhoneLink({ phone }: { readonly phone: string }) {
+    const href = phoneLinkOf(phone);
+    return href ? (
+        <a className={[layout.link, styles.contact].join(" ")} href={href}>
+            {phone}
+        </a>
+    ) : (
+        phone
+    );
+}
+
+/**
  * Who appealed and what about. Whoever may not see the applicant is told so; erased data are named as erased.
  * @param props The props.
  * @returns The card.
@@ -151,15 +167,22 @@ export function AppealApplicant({ appeal }: AppealCardProps) {
                             />,
                         ],
                         [t`Адреса`, applicant?.address],
-                        [t`Телефон`, applicant?.phone],
-                        [t`Електронна пошта`, applicant?.email],
+                        [t`Телефон`, applicant?.phone && <PhoneLink phone={applicant.phone} />],
+                        [
+                            t`Електронна пошта`,
+                            applicant?.email && (
+                                <a className={[layout.link, styles.contact].join(" ")} href={`mailto:${applicant.email}`}>
+                                    {applicant.email}
+                                </a>
+                            ),
+                        ],
                         [t`Соціальна категорія`, applicant?.socialCategory],
                         [t`Дані видалено`, erased],
                     ]}
                 />
                 {appeal.summary && (
                     <section className={layout.stackSm}>
-                        <h3 className={layout.strong}>{t`Зміст звернення`}</h3>
+                        <h3 className={styles.heading}>{t`Зміст звернення`}</h3>
                         <p className={styles.text}>{appeal.summary}</p>
                     </section>
                 )}

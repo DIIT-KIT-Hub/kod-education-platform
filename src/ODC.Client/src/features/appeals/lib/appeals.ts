@@ -190,6 +190,18 @@ export function isDayOff(day: string, daysOff: readonly { readonly day: string }
 }
 
 /**
+ * The address that calls a phone. The field takes any text, so several numbers or a remark beside one give none: the digits
+ * put together would call somebody else.
+ * @param phone The phone as it was written down.
+ * @returns The `tel:` address, or null when the text is not one number.
+ */
+export function phoneLinkOf(phone: string): string | null {
+    const digits = phone.replaceAll(/\D/g, "");
+    const isNumber = /^\s*\+?[\d\s().-]+$/u.test(phone) && digits.length >= 3 && digits.length <= 15;
+    return isNumber ? `tel:${phone.includes("+") ? "+" : ""}${digits}` : null;
+}
+
+/**
  * Whether an appeal is still being worked on.
  * @param appeal The appeal.
  * @returns Whether it is.

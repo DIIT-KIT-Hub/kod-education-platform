@@ -14,13 +14,13 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { AppealDto } from "@/shared/api/schema";
-import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { appealsApi } from "@/features/appeals/api/appealsApi";
 import { useAppealChange } from "@/features/appeals/hooks/useAppealChange";
 import { offeredActions, type AppealDialog } from "@/features/appeals/lib/appeals";
+import styles from "./appeals.module.css";
 
 /**
  * Props of {@link AppealActions}.
@@ -82,7 +82,7 @@ export function AppealActions({ appeal, onOpen }: AppealActionsProps) {
 
     return (
         <Card title={t`Дії`}>
-            <div className={layout.stackSm}>
+            <div className={styles.actions}>
                 {offered.includes("assign") && (
                     <Button block variant={isNextAssign ? "primary" : "secondary"} icon={UserCheck} onClick={() => onOpen("assign")}>
                         {isNextAssign ? t`Призначити виконавця` : t`Змінити призначення`}
