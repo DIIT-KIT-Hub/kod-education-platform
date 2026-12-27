@@ -206,7 +206,8 @@ async function admit(world, plan, chat) {
                 await browser.get(`/api/v1/chats/${chat}`);
                 break;
             } catch (error) {
-                if (attempt >= 30 || !(error instanceof ApiError) || ![403, 404].includes(error.status)) {
+                // A read keeps the former rights for up to a minute, and the worker admits the guest a moment after the request.
+                if (attempt >= 90 || !(error instanceof ApiError) || ![403, 404].includes(error.status)) {
                     throw error;
                 }
 
