@@ -41,6 +41,14 @@
     text-decoration: none;
 }
 
+/* Fingers: the target takes the padding of the heading, which keeps its height. */
+@media (pointer: coarse) {
+    .table > thead > tr > th a {
+        min-height: 2.75rem;
+        margin-block: -0.625rem;
+    }
+}
+
 .table > thead > tr > th a:hover,
 .table > thead > tr > th[aria-sort] {
     color: var(--ds-color-text);

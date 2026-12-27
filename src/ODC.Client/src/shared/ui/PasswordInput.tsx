@@ -28,7 +28,14 @@ export function PasswordInput({ compact, className, ...rest }: Omit<TextInputPro
                 />
             }
         >
-            <input {...rest} type={visible ? "text" : "password"} className={[bareInput, className].filter(Boolean).join(" ")} />
+            <input
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                {...rest}
+                type={visible ? "text" : "password"}
+                className={[bareInput, className].filter(Boolean).join(" ")}
+            />
         </InputShell>
     );
 }

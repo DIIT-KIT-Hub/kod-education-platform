@@ -48,6 +48,11 @@
     .actions > :global([data-primary]) {
         order: -1;
     }
+    /* The others are narrower, so two of them share a row: four buttons one under another took a third of the
+       screen before the page began. (The rule above has no weight, and a button's own padding won over it.) */
+    .actions > :is(a, button):not(:global([data-primary])) {
+        padding-inline: var(--ds-space-4);
+    }
 }
 
 .breadcrumbs {

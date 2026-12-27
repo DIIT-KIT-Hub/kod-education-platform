@@ -26,11 +26,13 @@
     color: var(--ds-color-text-muted);
 }
 
-/* The switch shows the current organization, so it stands where the name does. */
+/* The switch shows the current organization, so it stands where the name does. It narrows before the link beside it
+   falls to a second line: a phone on its side has no height to spare. */
 .switch {
     display: flex;
-    flex: 0 1 28rem;
+    flex: 1 1 20rem;
     min-width: 9rem;
+    max-width: 28rem;
 }
 
 /* The select's button (not its list, a sibling in the top layer) fills the switch and may narrow below its usual
@@ -62,5 +64,12 @@
     }
     .icon + .switch {
         flex: 1 1 100%;
+        max-width: none;
+    }
+    /* A finger cannot hover over a cut name to read it whole: it wraps. */
+    .name {
+        flex-basis: 10rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 }

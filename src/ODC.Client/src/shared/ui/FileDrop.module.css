@@ -58,6 +58,8 @@
     text-align: start;
 }
 .drop[data-compact] .text {
+    /* Beside the icon, not in the middle of a wide area. */
+    justify-self: stretch;
     gap: 0;
 }
 

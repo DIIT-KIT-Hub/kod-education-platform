@@ -202,7 +202,7 @@ export function AppShell() {
                             {t`Закрити меню`}
                         </Button>
                     </div>
-                    <nav className={styles.nav}>
+                    <nav className={styles.nav} aria-label={t`Меню`}>
                         <NavLinks
                             items={[navigation.home]}
                             linkClassName={styles.navLink}

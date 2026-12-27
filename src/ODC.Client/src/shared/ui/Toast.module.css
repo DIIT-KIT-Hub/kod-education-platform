@@ -125,6 +125,15 @@
         color var(--ds-duration-fast);
 }
 
+/* Fingers need 44 px; the margin keeps the height of the notification. */
+@media (pointer: coarse) {
+    .close {
+        width: 2.75rem;
+        height: 2.75rem;
+        margin: -0.375rem -0.375rem -0.375rem 0;
+    }
+}
+
 .close:hover {
     background: color-mix(in srgb, var(--ds-color-on-inverse) 14%, transparent);
     color: var(--ds-color-on-inverse);

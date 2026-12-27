@@ -122,6 +122,30 @@
     outline-offset: 1px;
 }
 
+/* Fingers: taller buttons, and days of 44 px where the window is high enough for the larger calendar. */
+@media (pointer: coarse) {
+    .nav {
+        height: 2.75rem;
+        border-radius: var(--ds-radius-pill);
+    }
+}
+
+@media (pointer: coarse) and (min-height: 700px) {
+    .calendar {
+        width: 22rem;
+    }
+}
+
+/* The narrowest phones: the month and the year stay on one line between the four buttons. */
+@media (max-width: 359.98px) {
+    .header {
+        gap: 0;
+    }
+    .title {
+        font-size: var(--ds-fs-sm);
+    }
+}
+
 .grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));

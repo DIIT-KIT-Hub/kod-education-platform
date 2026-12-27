@@ -101,7 +101,10 @@
     --ds-space-10: 2.5rem;
     --ds-space-12: 3rem;
     --ds-space-16: 4rem;
-    --ds-gutter: 1rem;
+    /* A phone on its side: the page keeps clear of the notch, the same room at both sides (index.html: viewport-fit=cover). */
+    --ds-gutter: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+    /* The bar of phones and tablets without its hairline and the inset above it. */
+    --ds-topbar-height: 4.25rem;
 
     --ds-radius-sm: 0.625rem;
     --ds-radius-md: 1rem;
@@ -144,8 +147,8 @@
     --ds-z-skip: 200;
 }
 
-/* Fingers need 44 px (WCAG 2.5.5): the small controls of phones and tablets grow to it. */
-@media (pointer: coarse) and (max-width: 1023.98px) {
+/* Fingers need 44 px (WCAG 2.5.5): the small controls grow to it on every touch screen, a large tablet on its side too. */
+@media (pointer: coarse) {
     :global(:root) {
         --ds-control-height-sm: 2.75rem;
     }
@@ -153,7 +156,14 @@
 
 @media (min-width: 768px) {
     :global(:root) {
-        --ds-gutter: 1.5rem;
+        --ds-gutter: max(1.5rem, env(safe-area-inset-left), env(safe-area-inset-right));
+    }
+}
+
+/* A phone on its side has 320–430 px of height: the bar keeps its 44 px targets and gives the rest to the page. */
+@media (max-height: 479.98px) {
+    :global(:root) {
+        --ds-topbar-height: 3.25rem;
     }
 }
 
@@ -359,9 +369,22 @@
     color: inherit;
 }
 
+/* Two quick taps (the next month, the next page) are two presses, never a zoom; a pinch still zooms. */
+:global(a),
+:global(button),
+:global(label),
+:global(summary) {
+    touch-action: manipulation;
+}
+
 :global(:focus-visible) {
     outline: 2px solid var(--ds-color-focus);
     outline-offset: 3px;
+}
+
+/* Rounded only where the element has no shape of its own: this file is loaded after the shared components, and with the
+   weight of a class it squared the corners of every focused field and button. */
+:global(:where(:focus-visible)) {
     border-radius: 6px;
 }
 

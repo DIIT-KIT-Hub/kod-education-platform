@@ -31,6 +31,13 @@
     text-decoration: none;
 }
 
+/* Fingers: taller, not wider, so the row of a middle page still fits a phone. */
+@media (pointer: coarse) {
+    .page {
+        height: 2.75rem;
+    }
+}
+
 .page:active {
     transform: scale(0.94);
 }

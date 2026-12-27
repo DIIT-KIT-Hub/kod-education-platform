@@ -37,6 +37,17 @@
         height: 3.5rem;
     }
 }
+
+/* A window as low as a phone on its side: the answer leaves room for what stands under it. */
+@media (max-height: 479.98px) {
+    .empty {
+        padding-block: var(--ds-space-5);
+    }
+    .icon {
+        width: 3rem;
+        height: 3rem;
+    }
+}
 .actions {
     display: flex;
     flex-wrap: wrap;

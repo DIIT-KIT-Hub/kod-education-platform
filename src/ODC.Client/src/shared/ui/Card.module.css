@@ -44,8 +44,9 @@
     min-width: 0;
 }
 
-/* The label of a button without a border ends where the content of the card does. */
+/* The label of a button without a border ends where the content of the card does, also on a line of its own. */
 .header > :global([data-ghost]) {
+    margin-inline-start: auto;
     margin-inline-end: calc(-1 * var(--ds-space-4));
 }
 

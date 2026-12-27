@@ -27,7 +27,7 @@
 /* The panel: a light-dismiss popover under the top bar (phones, tablets) or next to the sidebar (desktops). */
 .panel {
     position: fixed;
-    inset: calc(4.75rem + env(safe-area-inset-top)) var(--ds-gutter) auto;
+    inset: calc(var(--ds-topbar-height) + 0.5rem + env(safe-area-inset-top)) var(--ds-gutter) auto;
     width: auto;
     max-width: 26rem;
     max-height: min(36rem, calc(100dvh - 6rem));

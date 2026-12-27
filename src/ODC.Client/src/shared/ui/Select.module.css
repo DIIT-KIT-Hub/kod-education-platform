@@ -121,6 +121,13 @@
         color var(--ds-duration-fast) var(--ds-ease-out);
 }
 
+/* Fingers need 44 px (WCAG 2.5.5). */
+@media (pointer: coarse) {
+    .option {
+        min-height: 2.75rem;
+    }
+}
+
 /* The chosen option has its check mark; the one under the pointer or the keys a stronger tint. */
 .option[aria-selected="true"] {
     background: var(--ds-color-surface-2);

@@ -227,3 +227,15 @@
         flex: 1 1 0;
     }
 }
+
+/* A finger gets 44 px of a step whose number is 36 px high: the area it answers to grows, the stepper does not. */
+@media (pointer: coarse) {
+    .trigger {
+        position: relative;
+    }
+    .trigger::after {
+        content: "";
+        position: absolute;
+        inset: -0.25rem 0;
+    }
+}
