@@ -76,7 +76,13 @@
  * scrolls sideways.
  */
 .table {
-    width: 100%;
+    /*
+     * As wide as its columns ask, and never narrower than its frame. A table held to the width of the frame would take
+     * the room from the cells that can give it — a name beside a photo, a row of badges — and cut them to a few letters
+     * while it still scrolled sideways for the others.
+     */
+    width: max-content;
+    min-width: 100%;
     /* Separate borders belong to their cells and move with a column that stays in sight; collapsed ones stay behind. */
     border-collapse: separate;
     border-spacing: 0;

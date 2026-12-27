@@ -59,6 +59,23 @@ describe("the tooltip of a text that is cut", () => {
         expect(part("box")).not.toHaveAttribute("title");
     });
 
+    it("names the whole cell of a grid wherever in it the pointer stands, while a line inside it is cut", () => {
+        part("cell").innerHTML = `<div id="inside" data-grid-cell=""><img id="photo" alt="" /><span id="name"
+            style="text-overflow: ellipsis">Шевченко Олександр</span> <span id="mail" style="text-overflow: ellipsis">director@odc.local</span></div>`;
+        lay(part("name"), 200, 40);
+        titleCutText(root, part("photo"));
+        expect(part("inside")).toHaveAttribute("title", "Шевченко Олександр director@odc.local");
+        expect(part("name")).not.toHaveAttribute("title");
+
+        // On the cut line itself the line answers first, and the cell keeps its own.
+        titleCutText(root, part("name"));
+        expect(part("name")).toHaveAttribute("title", "Шевченко Олександр");
+
+        lay(part("name"), 40, 40);
+        titleCutText(root, part("photo"));
+        expect(part("inside")).not.toHaveAttribute("title");
+    });
+
     it("leaves alone a text that fits, one that does not end in an ellipsis and a tooltip somebody else wrote", () => {
         lay(part("box"), 121, 120);
         lay(part("free"), 300, 120);

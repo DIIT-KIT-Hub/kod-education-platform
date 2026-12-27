@@ -455,11 +455,19 @@ export async function inspectLayout(page: Page, options: LayoutOptions = {}): Pr
                             isShown(part)
                         ) {
                             const titled = part.closest("[title]") !== null;
+                            // A cell of a grid is one line by design: the grid puts the whole text into the title once
+                            // the cell is pointed at or focused, and its column can be made wider.
+                            const inGrid = part.closest("[data-grid-cell]") !== null;
+                            const whole = titled
+                                ? " (the whole text is in the title)"
+                                : inGrid
+                                  ? " (a cell of a grid: the title comes with the pointer)"
+                                  : "";
                             add(
                                 "label-ellipsized",
-                                titled ? "note" : "error",
+                                titled || inGrid ? "note" : "error",
                                 control,
-                                `«${brief(part.textContent)}» needs ${part.scrollWidth} px and has ${part.clientWidth}${titled ? " (the whole text is in the title)" : ""}`,
+                                `«${brief(part.textContent)}» needs ${part.scrollWidth} px and has ${part.clientWidth}${whole}`,
                             );
                         }
                     }
