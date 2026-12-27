@@ -42,7 +42,7 @@ export function Content() {
             />
             <h2>Change a role</h2>
             <p>
-                Click the role's name in the list, make your changes, and save them. The new permissions take effect within 5 minutes for
+                Click the role's row in the list, make your changes, and save them. The new permissions take effect within 5 minutes for
                 everyone who has the role.
             </p>
             <p>

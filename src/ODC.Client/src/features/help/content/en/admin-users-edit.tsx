@@ -8,7 +8,7 @@ export function Content() {
     return (
         <>
             <p>
-                To open an employee's card, click their name in the <Ref to="admin-users-list">user list</Ref>. The card holds the personal
+                To open an employee's card, click their row in the <Ref to="admin-users-list">user list</Ref>. The card holds the personal
                 data, positions, permissions, and access actions.
             </p>
             <Figure

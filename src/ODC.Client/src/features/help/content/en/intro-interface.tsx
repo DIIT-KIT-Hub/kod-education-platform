@@ -61,13 +61,21 @@ export function Content() {
                     a filter applies as soon as you choose it; the less used ones are under <Ui>Filters</Ui>, and <Ui>Clear all</Ui> removes
                     all of them;
                 </li>
-                <li>to sort the rows, click the heading of a column;</li>
+                <li>to sort the rows, click the heading of a column; a second click reverses the order;</li>
+                <li>a row that opens a document, a person or another record can be clicked anywhere, not only on its name;</li>
+                <li>a long text in a cell is cut with an ellipsis: point at it or widen the column to read all of it;</li>
+                <li>
+                    to change the width of a column, drag the edge to the right of its heading; a double click on the edge fits the width to
+                    the content;
+                </li>
+                <li>
+                    from the keyboard, move to the edge with <Kbd>Tab</Kbd> and change the width with the left and right arrow keys;
+                </li>
+                <li>the cabinet remembers the width you chose until you reload the page or sign out;</li>
                 <li>
                     the <Ui>Per page</Ui> field under the list changes the number of rows;
                 </li>
-                <li>
-                    on a phone, rows become cards, and the <Ui>Sort</Ui> field sets their order.
-                </li>
+                <li>on a phone the table is wider than the screen: swipe it sideways to see the other columns.</li>
             </ul>
             <h2>Messages and confirmations</h2>
             <p>

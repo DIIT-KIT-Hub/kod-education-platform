@@ -13,7 +13,7 @@ export function Content() {
             </p>
             <Steps>
                 <li>
-                    On the “Documents” page, open the <Ui>Waiting for me</Ui> tab and click the document's title.
+                    On the “Documents” page, open the <Ui>Waiting for me</Ui> tab and click the document's row.
                 </li>
                 <li>
                     Read the file: click <Ui>View</Ui> or <Ui>Download</Ui>.

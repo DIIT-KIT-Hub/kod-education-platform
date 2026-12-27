@@ -8,7 +8,7 @@ export function Content() {
     return (
         <>
             <p>
-                Open <Ui>Administration</Ui> → <Ui>Organizations</Ui> and click the name of an organization. Its page has the buttons for
+                Open <Ui>Administration</Ui> → <Ui>Organizations</Ui> and click the row of an organization. Its page has the buttons for
                 every action, and the administrators, employees and latest events.
             </p>
             <Figure

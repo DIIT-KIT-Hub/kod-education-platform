@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                To open the page, click a document's title in the list or a notification about it. At the top you see the title, status,
-                type and the buttons you can use now.
+                To open the page, click a document's row in the list or a notification about it. At the top you see the title, status, type
+                and the buttons you can use now.
             </p>
             <Figure
                 name="documents-card"

@@ -16,7 +16,7 @@ export function Content() {
                 <li>
                     Open <Ui>Administration</Ui> → <Ui>Support requests</Ui>.
                 </li>
-                <li>Click the subject of the request.</li>
+                <li>Click the row of the request.</li>
                 <li>
                     To become the assignee, click <Ui>Assign to me</Ui>.
                 </li>

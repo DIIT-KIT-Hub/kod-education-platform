@@ -26,14 +26,10 @@ export function Content() {
                 To find a person, type their last or first name in the <Ui>Search employees</Ui> box.
             </p>
             <h2>How to contact an employee</h2>
-            <p>In the employee's row, choose what suits you:</p>
-            <ul>
-                <li>Click the address to write an email.</li>
-                <li>Click the phone number to call.</li>
-                <li>
-                    Click <Ui>Message</Ui> to open a one-to-one chat. You see the button if you have access to chats.
-                </li>
-            </ul>
+            <p>
+                The employee's row shows their email and phone number. To open a one-to-one chat, click <Ui>Message</Ui>. You see the button
+                if you have access to chats.
+            </p>
             <h2>How to change a unit</h2>
             <p>
                 The <Ui>Add unit</Ui> and <Ui>Edit</Ui> buttons are visible to people who manage the organization's structure. Employees are

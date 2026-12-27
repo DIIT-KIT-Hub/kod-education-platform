@@ -94,9 +94,10 @@ export function Content() {
 
             <h2>Order of the list</h2>
             <p>
-                The newest documents come first. To sort the list differently, click a column heading: <Ui>Document</Ui>, <Ui>Number</Ui>,{" "}
-                <Ui>Status</Ui> or <Ui>Created</Ui>. On a phone you see cards instead of a table and choose the order in the <Ui>Sort</Ui>{" "}
-                list.
+                The newest documents come first. To sort the list differently, click a column heading, for example <Ui>Document</Ui>,{" "}
+                <Ui>Number</Ui>, <Ui>Status</Ui> or <Ui>Created</Ui>. A second click reverses the order. On a phone the table is wider than
+                the screen: swipe it sideways to see the other columns. How to change the width of a column and read a text that is cut is
+                described on the page <Ref to="intro-interface" />.
             </p>
 
             <h2>If a document isn't in the list</h2>

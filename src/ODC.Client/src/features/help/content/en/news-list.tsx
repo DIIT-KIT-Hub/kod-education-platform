@@ -15,10 +15,7 @@ export function Content() {
                 name="news-manage"
                 alt="The authors' list of posts: titles with categories, status, publishing and editing dates, author and the “New post” button"
             />
-            <p>
-                Click a title to edit the post. The search looks in titles and summaries, and the <Ui>Title</Ui> and <Ui>Modified</Ui>{" "}
-                column headings sort the list.
-            </p>
+            <p>Click a row to edit the post. The search looks in titles and summaries, and every column heading sorts the list.</p>
             <h2>Drafts and published posts</h2>
             <Table caption="Statuses of a post" columns={["Status", "Who sees it", "How to change it"]}>
                 <tr>

@@ -61,7 +61,7 @@ export function Content() {
             </Table>
             <h2>How to change or move a unit</h2>
             <p>
-                Click the name in the table, change the fields and save. To move a unit, choose another <Ui>Parent unit</Ui>. Everything
+                Click the row in the table, change the fields and save. To move a unit, choose another <Ui>Parent unit</Ui>. Everything
                 nested in it moves too.
             </p>
             <p>

@@ -18,7 +18,7 @@ export function Content() {
                 <li>
                     If there are many matches, choose a status, or a unit or role under <Ui>Filters</Ui>.
                 </li>
-                <li>Click the person's name to open their card.</li>
+                <li>Click the person's row to open their card.</li>
             </Steps>
             <Figure
                 name="admin-users"
