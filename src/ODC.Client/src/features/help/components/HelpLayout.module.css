@@ -196,6 +196,7 @@
     flex-direction: column;
     height: 100%;
     padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
 }
 .drawerHeader {
     display: flex;
@@ -355,6 +356,9 @@
     }
     .chapterToggle {
         width: 2.75rem;
+    }
+    .searchButton {
+        height: 2.75rem;
     }
 }
 

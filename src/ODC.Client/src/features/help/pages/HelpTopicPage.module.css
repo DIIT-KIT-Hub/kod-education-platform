@@ -82,6 +82,13 @@
     padding-block: var(--ds-space-3);
 }
 
+/* The column of a large tablet too. */
+@media (pointer: coarse) {
+    .contents a {
+        padding-block: var(--ds-space-3);
+    }
+}
+
 /* High contrast themes draw transparent borders too: only the current section keeps its mark. */
 @media (forced-colors: active) {
     .contents a:not([aria-current="location"]) {

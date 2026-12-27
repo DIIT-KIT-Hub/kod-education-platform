@@ -296,7 +296,7 @@ function Annexes({ annexes }: { readonly annexes: readonly VerifiedAnnexDto[] })
                                 ]}
                             />
                             {annex.verificationAddress && (
-                                <a className={layout.link} href={annex.verificationAddress}>
+                                <a className={[layout.link, styles.ownLine].join(" ")} href={annex.verificationAddress}>
                                     {registrationNumber ? t`Перевірити додаток № ${registrationNumber}` : t`Перевірити додаток`}
                                 </a>
                             )}

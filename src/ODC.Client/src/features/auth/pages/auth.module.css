@@ -13,6 +13,15 @@
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-sm);
 }
+/* Fingers: a link that is a line of its own gets a taller target; the margin gives the height back. */
+@media (pointer: coarse) {
+    .ownLine {
+        display: inline-block;
+        padding-block: var(--ds-space-3);
+        margin-block: calc(-1 * var(--ds-space-3));
+    }
+}
+
 /* "First time here?" under the sign-in form: the way into the account activation, one row beside its button. */
 .firstTime {
     display: flex;

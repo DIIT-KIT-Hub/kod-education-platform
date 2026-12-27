@@ -15,6 +15,7 @@ import { SkeletonText } from "@/shared/ui/Skeleton";
 import { externalDocumentQuery, externalSessionQuery, readVisitAgain } from "@/features/external/api/externalSigningApi";
 import { CodeForm } from "@/features/external/components/CodeForm";
 import { PublicHeading, PublicPage } from "@/features/external/components/PublicPage";
+import styles from "@/features/external/components/PublicPage.module.css";
 import { Visit, type VisitEnd } from "@/features/external/components/Visit";
 import { codeOfFragment } from "@/features/external/lib/invitationCode";
 
@@ -154,7 +155,7 @@ export function SignPage() {
             )}
             {!off && (
                 <Card title={t`Що буде далі`}>
-                    <ol className={layout.stack}>
+                    <ol className={styles.list}>
                         <li>
                             {t`Ви зчитаєте свій ключ і підпишете коротку заяву: так кабінет переконається, що запрошення надіслано саме Вам.`}
                         </li>
@@ -164,7 +165,7 @@ export function SignPage() {
                 </Card>
             )}
             <p className={[layout.textSm, layout.muted].join(" ")}>
-                <Link className={layout.link} to="/about-emails">
+                <Link className={[layout.link, styles.ownLine].join(" ")} to="/about-emails">
                     {t`Як упізнати справжній лист кабінету`}
                 </Link>
             </p>

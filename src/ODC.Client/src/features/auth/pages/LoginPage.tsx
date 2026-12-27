@@ -166,7 +166,9 @@ export function LoginPage() {
 
             <p className={styles.note}>{t`Забули пароль? Зверніться до адміністратора своєї організації.`}</p>
             <p className={styles.note}>
-                <Link className={layout.link} to="/about-emails">{t`Як упізнати справжній лист кабінету`}</Link>
+                <Link className={[layout.link, styles.ownLine].join(" ")} to="/about-emails">
+                    {t`Як упізнати справжній лист кабінету`}
+                </Link>
             </p>
         </>
     );

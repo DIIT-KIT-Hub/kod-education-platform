@@ -65,6 +65,25 @@
     letter-spacing: 0.04em;
 }
 
+/* A phone on its side: the brand and the language stand in the corners beside the card (28rem) and take no height, so the
+   button of the step is in sight. The row between them lets the presses through. */
+@media (min-width: 720px) and (max-width: 1023.98px) and (max-height: 480px) {
+    .main {
+        row-gap: 0;
+    }
+    .top {
+        position: absolute;
+        inset-block-start: var(--ds-space-3);
+        inset-inline: var(--ds-gutter);
+        grid-row: auto;
+        z-index: 1;
+        pointer-events: none;
+    }
+    .top > * {
+        pointer-events: auto;
+    }
+}
+
 @media (min-width: 1024px) {
     .shell {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -142,6 +161,13 @@
     .heroText p {
         font-size: var(--ds-fs-lg);
         color: rgb(255 255 255 / 0.82);
+    }
+}
+
+/* Half of a small window: the longest word of the headline needs the room of the wide padding. */
+@media (min-width: 1024px) and (max-width: 1099.98px) {
+    .hero {
+        padding: var(--ds-space-8);
     }
 }
 

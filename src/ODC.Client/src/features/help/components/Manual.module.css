@@ -254,7 +254,7 @@
 }
 @media (pointer: coarse) {
     .related a {
-        padding-block: var(--ds-space-2);
+        padding-block: 0.625rem;
     }
 }
 

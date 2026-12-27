@@ -37,3 +37,20 @@
 .header h1 {
     font-size: var(--ds-fs-2xl);
 }
+
+/* A list inside a card: without the browser's margins and its wide indent, which leaves a phone a narrow column. */
+.list {
+    display: grid;
+    gap: var(--ds-space-3);
+    margin: 0;
+    padding-inline-start: 1.4rem;
+}
+
+/* Fingers: a link that is a line of its own gets a taller target; the margin gives the height back. */
+@media (pointer: coarse) {
+    .ownLine {
+        display: inline-block;
+        padding-block: var(--ds-space-3);
+        margin-block: calc(-1 * var(--ds-space-3));
+    }
+}

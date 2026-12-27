@@ -46,7 +46,8 @@
 }
 
 .quick {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    /* As wide as the chapters under them, so the six links fill two or three columns and leave no gap. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
     gap: var(--ds-space-3);
 }
 

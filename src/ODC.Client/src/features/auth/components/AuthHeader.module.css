@@ -1,6 +1,8 @@
+/* `anywhere`: a long e-mail address in the text wraps instead of widening the card. */
 .header {
     display: grid;
     gap: var(--ds-space-2);
+    overflow-wrap: anywhere;
 }
 .header p {
     color: var(--ds-color-text-muted);

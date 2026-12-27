@@ -9,6 +9,7 @@ import { Card } from "@/shared/ui/Card";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { SkeletonText } from "@/shared/ui/Skeleton";
 import { PublicHeading, PublicPage } from "@/features/external/components/PublicPage";
+import styles from "@/features/external/components/PublicPage.module.css";
 
 /**
  * The page every letter of the cabinet leads to from its footer: where the letters come from and how to tell a forged one.
@@ -39,7 +40,7 @@ export function AboutEmailsPage() {
             </Card>
 
             <Card title={t`Ознаки справжнього листа`}>
-                <ul className={layout.stack}>
+                <ul className={styles.list}>
                     <li>{t`Адреса відправника закінчується саме доменом, указаним вище, а не схожим на нього.`}</li>
                     <li>{t`Кнопка веде на адресу кабінету. Наведіть на неї вказівник або затримайте на ній палець, щоб побачити адресу, перш ніж відкривати.`}</li>
                     <li>{t`У запрошенні підписати документ названо організацію, яка його надіслала. Сам документ і його назву показано лише після підтвердження особи.`}</li>
@@ -47,7 +48,7 @@ export function AboutEmailsPage() {
             </Card>
 
             <Card title={t`Чого кабінет ніколи не просить`}>
-                <ul className={layout.stack}>
+                <ul className={styles.list}>
                     <li>{t`Надіслати файл ключа або пароль до нього. Ключ зчитує сторінка підписання, і він не залишає Ваш пристрій.`}</li>
                     <li>{t`Повідомити комусь код із листа, код автентифікатора або пароль до кабінету.`}</li>
                     <li>{t`Заплатити, ввести дані картки або встановити програму.`}</li>

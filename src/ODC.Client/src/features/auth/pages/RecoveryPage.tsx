@@ -66,7 +66,17 @@ export function RecoveryPage() {
 
             <form className={styles.form} noValidate onSubmit={handleSubmit(verify)}>
                 <Field label={t`Резервний код`} error={formState.errors.code?.message}>
-                    {(control) => <TextInput {...control} {...register("code")} className={layout.mono} autoComplete="off" autoFocus />}
+                    {(control) => (
+                        <TextInput
+                            {...control}
+                            {...register("code")}
+                            className={layout.mono}
+                            autoComplete="off"
+                            autoCapitalize="characters"
+                            spellCheck={false}
+                            autoFocus
+                        />
+                    )}
                 </Field>
                 <Button type="submit" size="lg" block busy={formState.isSubmitting}>
                     {t`Увійти`}
@@ -75,7 +85,7 @@ export function RecoveryPage() {
 
             <p className={styles.note}>{t`Після входу створіть нові резервні коди у профілі.`}</p>
             <p className={styles.note}>
-                <Link className={layout.link} to={flowUrl("/account/login-2fa", returnUrl, rememberMe)}>
+                <Link className={[layout.link, styles.ownLine].join(" ")} to={flowUrl("/account/login-2fa", returnUrl, rememberMe)}>
                     {t`Увійти за кодом з автентифікатора`}
                 </Link>
             </p>

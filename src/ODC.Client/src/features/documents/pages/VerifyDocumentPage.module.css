@@ -78,3 +78,12 @@
     font-weight: 750;
     overflow-wrap: anywhere;
 }
+
+/* Fingers: a link that is a line of its own gets a taller target; the margin gives the height back. */
+@media (pointer: coarse) {
+    .ownLine {
+        display: inline-block;
+        padding-block: var(--ds-space-3);
+        margin-block: calc(-1 * var(--ds-space-3));
+    }
+}
