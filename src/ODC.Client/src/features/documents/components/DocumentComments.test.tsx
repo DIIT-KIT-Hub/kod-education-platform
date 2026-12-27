@@ -32,7 +32,7 @@ function makeComment(overrides: Partial<Schemas["DocumentCommentDto"]> = {}): Sc
  * @returns The recorded calls.
  */
 function mockComments(items: Schemas["DocumentCommentDto"][], canWrite = true) {
-    return mockApi("get", "/api/v1/documents/{id}/comments", { comments: makePage(items, { pageSize: 20 }), canWrite });
+    return mockApi("get", "/api/v1/documents/{id}/comments", { comments: makePage(items, { pageSize: 10 }), canWrite });
 }
 
 describe("DocumentComments", () => {
@@ -131,6 +131,19 @@ describe("DocumentComments", () => {
 
         await waitFor(() => expect(calls).toHaveLength(1));
         await waitFor(() => expect(screen.queryByRole("heading", { name: "Коментарі" })).not.toBeInTheDocument());
+    });
+
+    it("leads on to the older comments, ten a page", async () => {
+        const calls = mockApi("get", "/api/v1/documents/{id}/comments", {
+            comments: makePage([makeComment()], { pageSize: 10, totalCount: 11 }),
+            canWrite: true,
+        });
+        const { user } = renderPage(<DocumentComments documentId="doc-1" />);
+
+        expect(await screen.findByText("1–10 з 11")).toBeInTheDocument();
+        await user.click(screen.getByRole("link", { name: "Наступна сторінка" }));
+
+        await waitFor(() => expect(calls.at(-1)?.query.get("page")).toBe("2"));
     });
 
     it("reads the comments again on demand", async () => {

@@ -4,7 +4,8 @@ import { FileCheck, Flame, Inbox } from "lucide-react";
 import type { DestructionActListItemDto } from "@/shared/api/schema";
 import { destructionActStateNames } from "@/shared/i18n/display";
 import { formatDay } from "@/shared/i18n/format";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { readGridView } from "@/shared/lib/gridView";
+import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
@@ -15,7 +16,7 @@ import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { destructionActsQuery } from "@/features/casefiles/api/destructionActsApi";
 import { CaseSections } from "@/features/casefiles/components/CaseSections";
-import { destructionActStateTones, pageNumber } from "@/features/casefiles/lib/caseFiles";
+import { destructionActStateTones } from "@/features/casefiles/lib/caseFiles";
 
 /**
  * The acts of destruction, and those that wait for the person's approval.
@@ -26,7 +27,7 @@ export function DestructionActsPage() {
     const canPrepare = hasPermission(useCurrentUser(), Permissions.documentsCaseFiles);
     const [params, setParams] = useViewParams();
     const mine = params.get("mine") === "true";
-    const result = useQuery(destructionActsQuery(mine, pageNumber(params.get("page")), pageSizeOf(params)));
+    const result = useQuery(destructionActsQuery(mine, readGridView(params)));
 
     /**
      * Shows the acts that wait for the person, or all of them again, from the first page.
@@ -47,6 +48,7 @@ export function DestructionActsPage() {
         {
             key: "name",
             title: t`Акт`,
+            sortKey: "name",
             primary: true,
             render: (item) => {
                 const { name } = item;
@@ -57,18 +59,19 @@ export function DestructionActsPage() {
                 );
             },
         },
-        { key: "prepared", title: t`Складено`, nowrap: true, render: (item) => formatDay(item.preparedAt) },
-        { key: "cases", title: t`Справ`, end: true, render: (item) => item.caseCount },
-        { key: "documents", title: t`Документів`, end: true, render: (item) => item.documentCount },
+        { key: "prepared", title: t`Складено`, sortKey: "prepared", render: (item) => formatDay(item.preparedAt) },
+        { key: "cases", title: t`Справ`, sortKey: "cases", end: true, render: (item) => item.caseCount },
+        { key: "documents", title: t`Документів`, sortKey: "documents", end: true, render: (item) => item.documentCount },
         {
             key: "approvals",
             title: t`Погоджень`,
-            nowrap: true,
+            sortKey: "approvals",
             render: (item) => `${Number(item.isApprovedByExpert) + Number(item.isApprovedByHead)} / 2`,
         },
         {
             key: "state",
             title: t`Статус`,
+            sortKey: "state",
             render: (item) => <Badge tone={destructionActStateTones[item.state]}>{t(destructionActStateNames[item.state])}</Badge>,
         },
     ];

@@ -6,8 +6,10 @@ import { createContext, use, useState, type ReactNode } from "react";
 import { createMemoryRouter, Link, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/shared/i18n/i18n";
-import { renderPage } from "@/test/render";
-import { DataGrid, type GridColumn } from "./DataGrid";
+import { navigatedTo, renderPage } from "@/test/render";
+import { forgetColumnWidths } from "@/shared/lib/columnWidths";
+import { useGridState } from "@/shared/lib/gridView";
+import { DataGrid, GridPrimary, type GridColumn, type ListColumn } from "./DataGrid";
 import { Pagination, pageWindow } from "./Pagination";
 import { SearchInput } from "./SearchInput";
 import { Select } from "./Select";
@@ -416,19 +418,65 @@ describe("DataGrid", () => {
         readonly id: string;
         /** The title. */
         readonly title: string;
+        /** The number of pages. */
+        readonly pages?: number;
     }
 
-    /** The columns of the test table. */
+    /** The columns of a table the server pages. */
     const columns: GridColumn<Row>[] = [
         { key: "title", title: "Назва", sortKey: "title", primary: true, render: (row) => row.title },
-        { key: "id", title: "Код", render: (row) => row.id },
+        { key: "id", title: "Код", sortKey: "code", render: (row) => row.id },
+        { key: "actions", title: "Дії", actions: true, render: () => <button type="button">Видалити</button> },
     ];
 
-    it("shows the rows and sorts by a column, ascending first and then descending", async () => {
+    /** The columns of a table that got its list whole. */
+    const listColumns: ListColumn<Row>[] = [
+        { key: "title", title: "Назва", sortValue: (row) => row.title, primary: true, render: (row) => row.title },
+        { key: "pages", title: "Сторінок", sortValue: (row) => row.pages, end: true, render: (row) => row.pages ?? "—" },
+        { key: "note", title: "Примітка", unsorted: "The same text in every row.", render: () => "без приміток" },
+    ];
+
+    /** The columns of a table whose rows open their document. */
+    const linkedColumns: GridColumn<Row>[] = [
+        {
+            key: "title",
+            title: "Назва",
+            sortKey: "title",
+            primary: true,
+            render: (row) => <GridPrimary to={`/documents/${row.id}`}>{row.title}</GridPrimary>,
+        },
+        { key: "id", title: "Код", sortKey: "code", render: (row) => `код ${row.id}` },
+        { key: "actions", title: "Дії", actions: true, render: () => <button type="button">Видалити</button> },
+    ];
+
+    /** One row that opens its document. */
+    const linked = { items: [{ id: "a", title: "Акт" }], page: 1, pageSize: 10, totalCount: 1 };
+
+    afterEach(() => forgetColumnWidths());
+
+    /** Twenty-three rows: «Документ 1» … «Документ 23», with as many pages as their number. */
+    const list: Row[] = Array.from({ length: 23 }, (_, index) => ({
+        id: String(index + 1),
+        title: `Документ ${index + 1}`,
+        pages: index + 1,
+    }));
+
+    /**
+     * The titles of the rows on the screen, in their order.
+     * @returns The first cell of every row.
+     */
+    function shownTitles(): string[] {
+        return screen
+            .getAllByRole("row")
+            .slice(1)
+            .map((row) => within(row).getAllByRole("cell")[0]?.textContent ?? "");
+    }
+
+    it("shows the rows and asks the server for another order, ascending first and then descending", async () => {
         const { router, user } = renderPage(
             <DataGrid
                 columns={columns}
-                result={{ items: [{ id: "a", title: "Акт" }], page: 1, pageSize: 20, totalCount: 1 }}
+                result={{ items: [{ id: "a", title: "Акт" }], page: 1, pageSize: 10, totalCount: 1 }}
                 rowKey={(row) => row.id}
                 caption="Документи"
                 emptyIcon={FileText}
@@ -438,12 +486,522 @@ describe("DataGrid", () => {
         );
 
         expect(within(screen.getByRole("table", { name: "Документи" })).getByText("Акт")).toBeInTheDocument();
-        await user.click(screen.getByRole("link", { name: /Назва/ }));
+        await user.click(screen.getByRole("button", { name: /Назва/ }));
         expect(router.state.location.state).toMatchObject({ view: "sortBy=title&descending=false" });
-        await user.click(screen.getByRole("link", { name: /Назва/ }));
+        expect(screen.getByRole("columnheader", { name: /Назва/ })).toHaveAttribute("aria-sort", "ascending");
+        await user.click(screen.getByRole("button", { name: /Назва/ }));
         expect(router.state.location.state).toMatchObject({ view: "sortBy=title&descending=true" });
         expect(screen.getByRole("columnheader", { name: /Назва/ })).toHaveAttribute("aria-sort", "descending");
-        expect(screen.queryByRole("link", { name: /Код/ })).not.toBeInTheDocument();
+        expect(screen.getByRole("columnheader", { name: /Код/ })).not.toHaveAttribute("aria-sort");
+
+        await user.click(screen.getByRole("button", { name: /Код/ }));
+        expect(router.state.location.state).toMatchObject({ view: "sortBy=code&descending=false" });
+    });
+
+    it("has a heading that sorts for every column but the one of the buttons", () => {
+        renderPage(
+            <DataGrid
+                columns={columns}
+                result={{ items: [{ id: "a", title: "Акт" }], page: 1, pageSize: 10, totalCount: 1 }}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        const headings = screen.getAllByRole("columnheader");
+        expect(headings).toHaveLength(3);
+        expect(within(headings[0] as HTMLElement).getByRole("button", { name: /Назва/ })).toBeInTheDocument();
+        expect(within(headings[1] as HTMLElement).getByRole("button", { name: /Код/ })).toBeInTheDocument();
+        expect(within(headings[2] as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
+        expect(headings[2]).toHaveTextContent("Дії");
+    });
+
+    it("stays a table with headings whatever its room, and has no «Сортувати» list", () => {
+        renderPage(
+            <DataGrid
+                columns={listColumns}
+                rows={list}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        expect(screen.getByRole("table", { name: "Документи" })).toBeInTheDocument();
+        expect(screen.getAllByRole("columnheader")).toHaveLength(3);
+        expect(screen.queryByRole("combobox", { name: "Сортувати" })).not.toBeInTheDocument();
+        expect(screen.getAllByRole("cell")[0]).not.toHaveAttribute("data-label");
+    });
+
+    it("pages a list that came whole: ten rows, then the next ten", async () => {
+        const { user } = renderPage(
+            <DataGrid
+                columns={listColumns}
+                rows={list}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        expect(shownTitles()).toEqual(list.slice(0, 10).map((row) => row.title));
+        expect(screen.getByText("1–10 з 23")).toBeInTheDocument();
+        await user.click(screen.getByRole("link", { name: "Наступна сторінка" }));
+        expect(shownTitles()).toEqual(list.slice(10, 20).map((row) => row.title));
+        await user.click(screen.getByRole("link", { name: "3" }));
+        expect(shownTitles()).toEqual(["Документ 21", "Документ 22", "Документ 23"]);
+    });
+
+    it("sorts a list that came whole by the value of the column and returns to the first page", async () => {
+        const { router, user } = renderPage(
+            <DataGrid
+                columns={listColumns}
+                rows={list}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list", state: { view: "page=2" } },
+        );
+
+        await user.click(screen.getByRole("button", { name: /Сторінок/ }));
+        expect(router.state.location.state).toMatchObject({ view: "sortBy=pages&descending=false" });
+        expect(shownTitles().slice(0, 3)).toEqual(["Документ 1", "Документ 2", "Документ 3"]);
+        await user.click(screen.getByRole("button", { name: /Сторінок/ }));
+        expect(shownTitles().slice(0, 3)).toEqual(["Документ 23", "Документ 22", "Документ 21"]);
+        expect(screen.getByRole("columnheader", { name: /Сторінок/ })).toHaveAttribute("aria-sort", "descending");
+
+        // The digits of a title are read as a number: «Документ 9» stands before «Документ 10».
+        await user.click(screen.getByRole("button", { name: /Назва/ }));
+        expect(shownTitles()).toEqual(list.slice(0, 10).map((row) => row.title));
+        expect(screen.queryByRole("button", { name: /Примітка/ })).not.toBeInTheDocument();
+    });
+
+    it("keeps the order and the page of a second grid apart from the first", async () => {
+        const { router, user } = renderPage(
+            <>
+                <DataGrid
+                    columns={listColumns}
+                    rows={list}
+                    rowKey={(row) => row.id}
+                    caption="Перші"
+                    emptyIcon={FileText}
+                    emptyTitle="Порожньо"
+                />
+                <DataGrid
+                    columns={listColumns}
+                    rows={list}
+                    rowKey={(row) => row.id}
+                    caption="Другі"
+                    emptyIcon={FileText}
+                    emptyTitle="Порожньо"
+                    pageParam="second"
+                />
+            </>,
+            { path: "/list", state: { view: "page=2" } },
+        );
+
+        const second = screen.getByRole("table", { name: "Другі" });
+        await user.click(within(second).getByRole("button", { name: /Сторінок/ }));
+        await user.click(within(second).getByRole("button", { name: /Сторінок/ }));
+        expect(router.state.location.state).toMatchObject({ view: "page=2&secondSortBy=pages&secondDescending=true" });
+        expect(within(second).getAllByRole("row")[1]).toHaveTextContent("Документ 23");
+        // The first grid is still on its second page, in the order the list came in.
+        expect(within(screen.getByRole("table", { name: "Перші" })).getAllByRole("row")[1]).toHaveTextContent("Документ 11");
+    });
+
+    it("keeps its view to itself in a dialog: two arrows, nothing in the history", async () => {
+        /**
+         * A grid whose view is the component's own.
+         * @returns The grid.
+         */
+        function Local() {
+            const grid = useGridState();
+            return (
+                <DataGrid
+                    columns={listColumns}
+                    rows={list}
+                    rowKey={(row) => row.id}
+                    caption="Документи"
+                    emptyIcon={FileText}
+                    emptyTitle="Порожньо"
+                    state={grid}
+                />
+            );
+        }
+
+        const { router, user } = renderPage(<Local />, { path: "/list" });
+
+        expect(shownTitles()).toHaveLength(10);
+        await user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+        expect(shownTitles()[0]).toBe("Документ 11");
+        await user.click(screen.getByRole("button", { name: /Сторінок/ }));
+        await user.click(screen.getByRole("button", { name: /Сторінок/ }));
+        expect(shownTitles()[0]).toBe("Документ 23");
+        expect(screen.getByText("1–10 з 23")).toBeInTheDocument();
+        expect(router.state.location.state).toBeNull();
+        expect(screen.queryByRole("link", { name: "Наступна сторінка" })).not.toBeInTheDocument();
+    });
+
+    it("lets the keyboard reach a table that does not fit, as a region named by its caption", () => {
+        const scrollWidth = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
+        const clientWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+        renderPage(
+            <DataGrid
+                columns={listColumns}
+                rows={list}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        const region = screen.getByRole("region", { name: "Документи" });
+        expect(region).toHaveAttribute("tabindex", "0");
+        expect(region.parentElement).toHaveAttribute("data-more-after");
+        expect(within(region).getByRole("table", { name: "Документи" })).toBeInTheDocument();
+        [scrollWidth, clientWidth].forEach((spy) => spy.mockRestore());
+    });
+
+    it("is no stop of the Tab key while the table fits", () => {
+        renderPage(
+            <DataGrid
+                columns={listColumns}
+                rows={list}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        expect(screen.queryByRole("region", { name: "Документи" })).not.toBeInTheDocument();
+        expect(screen.getByRole("table", { name: "Документи" }).parentElement).not.toHaveAttribute("tabindex");
+    });
+
+    it("gives every column but the one of the buttons a handle that resizes it", () => {
+        renderPage(
+            <DataGrid
+                columns={columns}
+                result={linked}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        const handles = screen.getAllByRole("separator");
+        expect(handles.map((handle) => handle.getAttribute("aria-label"))).toEqual(["Ширина стовпця: Назва", "Ширина стовпця: Код"]);
+        handles.forEach((handle) => {
+            expect(handle).toHaveAttribute("aria-orientation", "vertical");
+            expect(handle).toHaveAttribute("tabindex", "0");
+            expect(handle).toHaveAttribute("aria-valuemin", "88");
+        });
+        // Nobody resized anything: the browser lays the table out by its content.
+        expect(screen.getByRole("table", { name: "Документи" })).not.toHaveAttribute("data-sized");
+    });
+
+    it("resizes a column from the keyboard: the arrows by a step, Home to the narrowest", async () => {
+        const { router, user } = renderPage(
+            <DataGrid
+                columns={columns}
+                result={linked}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        // Nothing is laid out here, so every column starts at the narrowest width: 5.5rem, 88 px.
+        const handle = screen.getByRole("separator", { name: "Ширина стовпця: Код" });
+        handle.focus();
+        expect(handle).toHaveAttribute("aria-valuenow", "0");
+        await user.keyboard("{ArrowRight}{ArrowRight}");
+        expect(handle).toHaveAttribute("aria-valuenow", "120");
+        expect(screen.getByRole("table", { name: "Документи" })).toHaveAttribute("data-sized");
+        expect(screen.getByRole("separator", { name: "Ширина стовпця: Назва" })).toHaveAttribute("aria-valuenow", "88");
+        await user.keyboard("{ArrowLeft}");
+        expect(handle).toHaveAttribute("aria-valuenow", "104");
+        await user.keyboard("{Home}");
+        expect(handle).toHaveAttribute("aria-valuenow", "88");
+        // Never narrower than the narrowest.
+        await user.keyboard("{ArrowLeft}");
+        expect(handle).toHaveAttribute("aria-valuenow", "88");
+        // The handle sorts nothing.
+        expect(router.state.location.state).toBeNull();
+    });
+
+    it("resizes a column by dragging its handle, and a press on the handle never sorts", () => {
+        const { router } = renderPage(
+            <DataGrid
+                columns={columns}
+                result={linked}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        const handle = screen.getByRole("separator", { name: "Ширина стовпця: Назва" });
+        fireEvent.pointerDown(handle, { pointerId: 7, pointerType: "mouse", button: 0, clientX: 100 });
+        fireEvent.pointerMove(handle, { pointerId: 7, clientX: 148 });
+        // 48 px are 3rem: 5.5rem + 3rem = 8.5rem, 136 px.
+        expect(handle).toHaveAttribute("aria-valuenow", "136");
+        // Another pointer moves nothing.
+        fireEvent.pointerMove(handle, { pointerId: 9, clientX: 400 });
+        expect(handle).toHaveAttribute("aria-valuenow", "136");
+        fireEvent.pointerUp(handle, { pointerId: 7, clientX: 148 });
+        fireEvent.pointerMove(handle, { pointerId: 7, clientX: 300 });
+        expect(handle).toHaveAttribute("aria-valuenow", "136");
+        fireEvent.click(handle);
+        expect(router.state.location.state).toBeNull();
+
+        const table = screen.getByRole("table", { name: "Документи" });
+        const widths = [...table.querySelectorAll("col")].map((column) => column.style.width);
+        // The last column names no width: it takes what the others leave.
+        expect(widths).toEqual(["8.5rem", "5.5rem", ""]);
+        expect(table).toHaveAttribute("data-sized");
+    });
+
+    it("fits a column to its content by a double click on its handle, and by Enter", async () => {
+        const rectangle = vi
+            .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+            .mockReturnValue({ width: 200, height: 40, top: 0, left: 0, right: 200, bottom: 40, x: 0, y: 0, toJSON: () => ({}) });
+        const { user } = renderPage(
+            <DataGrid
+                columns={columns}
+                result={linked}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        const handle = screen.getByRole("separator", { name: "Ширина стовпця: Код" });
+        await user.dblClick(handle);
+        expect(handle).toHaveAttribute("aria-valuenow", "200");
+        expect(screen.getByRole("table", { name: "Документи" })).not.toHaveAttribute("data-fitting");
+
+        // A press on the handle leaves the focus where it was; the keyboard reaches the handle by Tab.
+        handle.focus();
+        await user.keyboard("{Home}");
+        expect(handle).toHaveAttribute("aria-valuenow", "88");
+        await user.keyboard("{Enter}");
+        expect(handle).toHaveAttribute("aria-valuenow", "200");
+        rectangle.mockRestore();
+    });
+
+    it("keeps the widths of a grid for the visit and gives another grid its own", async () => {
+        const first = renderPage(
+            <DataGrid
+                columns={columns}
+                result={linked}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+        screen.getByRole("separator", { name: "Ширина стовпця: Код" }).focus();
+        await first.user.keyboard("{ArrowRight}");
+        first.unmount();
+
+        renderPage(
+            <>
+                <DataGrid
+                    columns={columns}
+                    result={linked}
+                    rowKey={(row) => row.id}
+                    caption="Документи"
+                    emptyIcon={FileText}
+                    emptyTitle="Порожньо"
+                />
+                <DataGrid
+                    columns={columns}
+                    result={linked}
+                    rowKey={(row) => row.id}
+                    caption="Інші"
+                    emptyIcon={FileText}
+                    emptyTitle="Порожньо"
+                />
+            </>,
+            { path: "/list" },
+        );
+
+        expect(screen.getByRole("table", { name: "Документи" })).toHaveAttribute("data-sized");
+        expect(screen.getByRole("table", { name: "Інші" })).not.toHaveAttribute("data-sized");
+    });
+
+    it("opens a row by a press anywhere in it, through the one link of its title", async () => {
+        const { user } = renderPage(
+            <DataGrid
+                columns={linkedColumns}
+                result={linked}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        const row = screen.getAllByRole("row")[1] as HTMLElement;
+        expect(within(row).getAllByRole("link")).toHaveLength(1);
+        expect(within(row).getByRole("link", { name: "Акт" })).toHaveAttribute("href", "/documents/a");
+        await user.click(within(row).getByText("код a"));
+        expect(await navigatedTo()).toBe("/documents/a");
+    });
+
+    it("opens a row from the keyboard by Enter on its title", async () => {
+        const { user } = renderPage(
+            <DataGrid
+                columns={linkedColumns}
+                result={linked}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        screen.getByRole("link", { name: "Акт" }).focus();
+        await user.keyboard("{Enter}");
+        expect(await navigatedTo()).toBe("/documents/a");
+    });
+
+    it("leaves a press on a button of the row to the button", async () => {
+        const { router, user } = renderPage(
+            <DataGrid
+                columns={linkedColumns}
+                result={linked}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        await user.click(screen.getByRole("button", { name: "Видалити" }));
+        expect(router.state.location.pathname).toBe("/list");
+        expect(screen.getByRole("table", { name: "Документи" })).toBeInTheDocument();
+    });
+
+    it("opens a row in a new tab by Ctrl and by the wheel, and stays on the page", () => {
+        const open = vi.spyOn(window, "open").mockReturnValue(null);
+        const { router } = renderPage(
+            <DataGrid
+                columns={linkedColumns}
+                result={linked}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        const cell = screen.getByText("код a");
+        fireEvent.click(cell, { ctrlKey: true });
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(String(open.mock.calls[0]?.[0])).toMatch(/\/documents\/a$/);
+        expect(open.mock.calls[0]?.slice(1)).toEqual(["_blank", "noopener"]);
+        fireEvent(cell, new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
+        expect(open).toHaveBeenCalledTimes(2);
+        // The other button opens nothing.
+        fireEvent(cell, new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 2 }));
+        expect(open).toHaveBeenCalledTimes(2);
+        expect(router.state.location.pathname).toBe("/list");
+        open.mockRestore();
+    });
+
+    it("does not leave the page for a press that selected a text of the row", async () => {
+        const { router } = renderPage(
+            <DataGrid
+                columns={linkedColumns}
+                result={linked}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        const cell = screen.getByText("код a");
+        const selection = vi
+            .spyOn(document, "getSelection")
+            .mockReturnValue({ isCollapsed: false, anchorNode: cell.firstChild, toString: () => "код" } as unknown as Selection);
+        fireEvent.click(cell);
+        selection.mockRestore();
+        expect(router.state.location.pathname).toBe("/list");
+        expect(screen.getByRole("table", { name: "Документи" })).toBeInTheDocument();
+    });
+
+    it("has nothing to press in a row that leads nowhere", async () => {
+        const { router, user } = renderPage(
+            <DataGrid
+                columns={listColumns}
+                rows={list}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        const row = screen.getAllByRole("row")[1] as HTMLElement;
+        expect(within(row).queryByRole("link")).not.toBeInTheDocument();
+        await user.click(within(row).getByText("Документ 1"));
+        expect(router.state.location.pathname).toBe("/list");
+    });
+
+    it("gives a text that is cut its whole self as the tooltip, and takes it back once the text fits", () => {
+        renderPage(
+            <DataGrid
+                columns={linkedColumns}
+                result={linked}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list" },
+        );
+
+        const text = screen.getByText("код a");
+        text.style.textOverflow = "ellipsis";
+        const scrollWidth = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(300);
+        const clientWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+        fireEvent.mouseOver(text);
+        expect(text).toHaveAttribute("title", "код a");
+
+        clientWidth.mockReturnValue(300);
+        fireEvent.mouseOver(text);
+        expect(text).not.toHaveAttribute("title");
+        [scrollWidth, clientWidth].forEach((spy) => spy.mockRestore());
     });
 
     it("goes to the last page when the shown one is gone", async () => {
@@ -460,6 +1018,22 @@ describe("DataGrid", () => {
         );
 
         await waitFor(() => expect(router.state.location.state).toMatchObject({ view: "search=a&page=2" }));
+    });
+
+    it("shows the last page of a list that became shorter", () => {
+        renderPage(
+            <DataGrid
+                columns={listColumns}
+                rows={list}
+                rowKey={(row) => row.id}
+                caption="Документи"
+                emptyIcon={FileText}
+                emptyTitle="Порожньо"
+            />,
+            { path: "/list", state: { view: "page=9" } },
+        );
+
+        expect(shownTitles()).toEqual(["Документ 21", "Документ 22", "Документ 23"]);
     });
 
     it("says when there are no rows", () => {

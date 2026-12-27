@@ -319,10 +319,6 @@ msgstr "{organization} invites you to sign a document. To open it, use your qual
 msgid "{reported}, звіт за відсутню людину: {substitute}"
 msgstr "{reported}, report for the absent person: {substitute}"
 
-#: src/features/documents/pages/SignerGroupsPage.tsx
-msgid "{rest, plural, one {і ще # людина} few {і ще # людини} many {і ще # людей} other {і ще # людини}}"
-msgstr "{rest, plural, one {and # more person} other {and # more people}}"
-
 #: src/features/documents/components/RouteLine.tsx
 msgid "{stages, plural, one {# етап} few {# етапи} many {# етапів} other {# етапу}}"
 msgstr "{stages, plural, one {# stage} other {# stages}}"
@@ -768,8 +764,8 @@ msgid "Автори більше не зможуть створювати док
 msgstr "Authors will no longer be able to create documents from the template “{name}”."
 
 #: src/features/documents/components/DocumentTemplates.tsx
-msgid "Автори не бачать цього шаблону. Виправте назви полів у файлі й завантажте його ще раз або додайте такі поля до виду документа."
-msgstr "Authors do not see this template. Correct the names of the fields in the file and upload it again, or add such fields to the document type."
+msgid "Автори не бачать шаблонів із невідомими полями. Виправте назви полів у файлі й завантажте його ще раз або додайте такі поля до виду документа."
+msgstr "Authors do not see templates with unknown fields. Correct the field names in the file and upload it again, or add these fields to the document type."
 
 #: src/features/documents/components/InviteSigner.tsx
 msgid "Адміністратор кабінету вимкнув підписання без облікового запису. Додайте до маршруту людину, яка має обліковий запис."
@@ -1100,6 +1096,7 @@ msgstr "Active"
 #: src/features/admin/pages/UnitsPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
+#: src/features/documents/components/DocumentTemplates.tsx
 #: src/features/documents/components/TemplateDialog.tsx
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 #: src/features/documents/pages/DocumentTypesPage.tsx
@@ -2441,6 +2438,7 @@ msgid "Видалення організації скасовано"
 msgstr "Organization deletion cancelled"
 
 #: src/features/admin/components/OrganizationStateBadge.tsx
+#: src/features/admin/pages/OrganizationsPage.tsx
 msgid "Видалення призначено"
 msgstr "Deletion scheduled"
 
@@ -4917,7 +4915,8 @@ msgstr "Acts for (substitution)"
 #: src/features/appeals/pages/NonWorkingDaysPage.tsx
 #: src/features/casefiles/pages/LongTermPage.tsx
 #: src/features/documents/components/DocumentSignatures.tsx
-#: src/features/documents/pages/DocumentsPage.tsx
+#: src/features/documents/components/DocumentTemplates.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
 #: src/features/documents/pages/SignerGroupsPage.tsx
 #: src/features/integrations/components/ApiKeyTable.tsx
 #: src/features/integrations/components/DeliveriesDialog.tsx
@@ -5455,6 +5454,10 @@ msgstr "Add those who are to approve or sign the document, acknowledge it or get
 #: src/features/documents/pages/SavedRoutesPage.tsx
 msgid "Додайте ті, якими в організації користуються найчастіше: працівникам не доведеться щоразу шукати учасників."
 msgstr "Add the ones your organization uses most, so employees do not have to look for the participants every time."
+
+#: src/features/documents/components/DocumentTemplates.tsx
+msgid "Додайте файл DOCX із полями в подвійних фігурних дужках."
+msgstr "Add a DOCX file with fields in double curly braces."
 
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/PhotoPage.tsx
@@ -6915,6 +6918,7 @@ msgstr "The organization's electronic seal"
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/LoginPage.tsx
 #: src/features/counterparties/components/ContactsField.tsx
+#: src/features/counterparties/pages/CounterpartyPage.tsx
 #: src/features/documents/components/InviteSigner.tsx
 #: src/features/documents/pages/LetterheadEditorPage.tsx
 #: src/features/structure/pages/UnitPage.tsx
@@ -6978,7 +6982,6 @@ msgid "Етап {from} тепер етап {to}"
 msgstr "Stage {from} is now stage {to}"
 
 #: src/features/documents/components/RouteField.tsx
-#: src/features/documents/components/RouteLine.tsx
 #: src/features/documents/components/SigningRoute.tsx
 msgid "Етап {number}"
 msgstr "Stage {number}"
@@ -7045,6 +7048,10 @@ msgstr "The stages and their participants will appear in the document, where you
 #: src/features/documents/pages/SavedRouteEditorPage.tsx
 msgid "Етапи та учасники"
 msgstr "Stages and participants"
+
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Етапів"
+msgstr "Stages"
 
 #: src/features/help/components/RoleReference.tsx
 msgid "Є"
@@ -7653,8 +7660,8 @@ msgid "Завантаження фото… ({left})"
 msgstr "Uploading photos… ({left})"
 
 #: src/features/documents/components/DocumentTemplates.tsx
-msgid "завантажено {uploaded}, {person}"
-msgstr "uploaded {uploaded}, {person}"
+msgid "Завантажено"
+msgstr "Uploaded"
 
 #: src/features/chats/components/Attachments.tsx
 #: src/features/documents/components/ComposedFile.tsx
@@ -11293,6 +11300,7 @@ msgid "Контактних осіб не вказано."
 msgstr "No contacts given."
 
 #: src/features/counterparties/components/ContactsField.tsx
+#: src/features/counterparties/pages/CounterpartyPage.tsx
 msgid "Контактних осіб немає"
 msgstr "No contacts"
 
@@ -12027,6 +12035,10 @@ msgstr "Lowercase Latin letters, digits, “-”. Used in imports."
 msgid "Маркований список"
 msgstr "Bulleted list"
 
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Маршрут"
+msgstr "Route"
+
 #. placeholder {0}: insideQuotes(route.name)
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Маршрут «{0}» зміниться для всіх в організації. Уже створені документи не зміняться."
@@ -12707,6 +12719,7 @@ msgstr "Back"
 #: src/features/counterparties/pages/CounterpartiesImportPage.tsx
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
 #: src/features/documents/components/AddresseeSearch.tsx
+#: src/features/documents/components/DocumentTemplates.tsx
 #: src/features/documents/components/ImportItemCard.tsx
 #: src/features/documents/pages/AcquaintanceSheetPage.tsx
 #: src/features/documents/pages/DocumentProtocolPage.tsx
@@ -12714,6 +12727,7 @@ msgstr "Back"
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 #: src/features/documents/pages/JournalEditorPage.tsx
 #: src/features/documents/pages/LetterheadEditorPage.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
 #: src/features/integrations/components/WebhookDialog.tsx
 msgid "Назва"
 msgstr "Name"
@@ -12974,7 +12988,6 @@ msgstr "The organization's seal was applied"
 
 #: src/features/documents/components/SeveralSigning.tsx
 #: src/features/documents/pages/DocumentPage.tsx
-#: src/features/documents/pages/DocumentsPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Накласти печатку"
 msgstr "Apply the seal"
@@ -14093,7 +14106,7 @@ msgctxt "stage-condition"
 msgid "не менше ніж"
 msgstr "at least"
 
-#: src/features/documents/components/RouteLine.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
 msgid "не може взяти участь"
 msgstr "cannot take part"
 
@@ -14339,7 +14352,7 @@ msgstr "Unknown fields: {unknown}"
 msgid "Недійсний"
 msgstr "Not valid"
 
-#: src/features/documents/components/RouteLine.tsx
+#: src/features/documents/pages/SavedRoutesPage.tsx
 msgid "Недоступний"
 msgstr "Unavailable"
 
@@ -14400,10 +14413,6 @@ msgstr "The signature or the date is missing"
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Немає потрібного типу?"
 msgstr "Missing the type you need?"
-
-#: src/features/documents/pages/AcquaintanceSheetPage.tsx
-msgid "Немає працівників за цими умовами."
-msgstr "No employees match these filters."
 
 #: src/features/appeals/components/AppealFormCheck.tsx
 msgid "Немає прізвища, імені чи по батькові"
@@ -14584,6 +14593,10 @@ msgstr "Never"
 msgctxt "field-meaning"
 msgid "Нічого"
 msgstr "Nothing"
+
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Нічого не змінено"
+msgstr "Nothing changed"
 
 #: src/features/documents/components/AddresseeSearch.tsx
 #: src/features/documents/components/DocumentSignatures.tsx
@@ -15536,10 +15549,6 @@ msgstr "The account does not exist or you do not have access to it."
 msgid "обліковий запис недоступний"
 msgstr "account unavailable"
 
-#: src/features/documents/components/RouteLine.tsx
-msgid "Обліковий запис недоступний"
-msgstr "Account unavailable"
-
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Обліковий запис розблоковано"
 msgstr "Account unblocked"
@@ -15760,7 +15769,6 @@ msgid "Ознайомити з документом"
 msgstr "Send the document for acknowledgement"
 
 #: src/features/documents/components/DocumentAcquaintance.tsx
-#: src/features/documents/pages/DocumentsPage.tsx
 msgid "Ознайомитися"
 msgstr "Acknowledge"
 
@@ -17736,7 +17744,6 @@ msgstr "the signer was taken off the route"
 
 #: src/features/documents/components/SeveralSigning.tsx
 #: src/features/documents/pages/DocumentPage.tsx
-#: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/signing/pages/SigningPages.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підписати"
@@ -18555,6 +18562,7 @@ msgid "Повна назва організації"
 msgstr "Full name of the organization"
 
 #: src/features/counterparties/components/ContactsField.tsx
+#: src/features/counterparties/pages/CounterpartyPage.tsx
 msgid "Повне ім'я"
 msgstr "Full name"
 
@@ -18659,7 +18667,6 @@ msgstr "Approve and sign documents and see who has them now."
 
 #: src/features/documents/components/SeveralDecisionsDialog.tsx
 #: src/features/documents/pages/DocumentPage.tsx
-#: src/features/documents/pages/DocumentsPage.tsx
 msgid "Погодити"
 msgstr "Approve"
 
@@ -19269,6 +19276,7 @@ msgstr "No positions assigned"
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
 #: src/features/counterparties/components/ContactsField.tsx
+#: src/features/counterparties/pages/CounterpartyPage.tsx
 #: src/features/documents/components/AcquaintanceTable.tsx
 #: src/features/documents/lib/recipients.ts
 #: src/features/documents/pages/DocumentSheetPage.tsx
@@ -19635,6 +19643,7 @@ msgstr "Employee on an acknowledgement sheet"
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/admin/pages/UnitsPage.tsx
+#: src/features/documents/components/AcquaintanceTable.tsx
 #: src/features/documents/pages/AcquaintanceSheetPage.tsx
 #: src/features/structure/components/UnitTree.tsx
 #: src/features/structure/pages/UnitPage.tsx
@@ -19657,6 +19666,7 @@ msgstr "Employees, their positions and account statuses."
 msgid "Працівників із цією роллю показано першими у складі підрозділу з позначкою «Керівник»."
 msgstr "Employees with this role are listed first in the unit, marked “Head”."
 
+#: src/features/documents/components/AcquaintanceTable.tsx
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Працівників не знайдено"
 msgstr "No employees found"
@@ -20593,7 +20603,6 @@ msgstr "Editing a draft or a declined document"
 #: src/features/casefiles/pages/CaseFilePage.tsx
 #: src/features/counterparties/pages/CounterpartyPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
-#: src/features/documents/pages/SavedRoutesPage.tsx
 #: src/features/news/pages/ArticlePage.tsx
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Редагувати"
@@ -21074,6 +21083,7 @@ msgstr "Sort into files"
 
 #: src/features/admin/components/OrganizationBackupCard.tsx
 #: src/features/admin/pages/BackupsPage.tsx
+#: src/features/documents/components/DocumentTemplates.tsx
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Розмір"
 msgstr "Size"
@@ -21991,10 +22001,6 @@ msgstr "Service account (DN)"
 msgid "Смішно"
 msgstr "Funny"
 
-#: src/shared/ui/DataGrid.tsx
-msgid "Сортувати"
-msgstr "Sort"
-
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Соціальна категорія"
@@ -22418,6 +22424,7 @@ msgstr "Article of the schedule"
 #: src/features/contracts/pages/ContractsPage.tsx
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
 #: src/features/documents/components/AcquaintanceTools.tsx
+#: src/features/documents/components/DocumentTemplates.tsx
 #: src/features/documents/components/RegisterFilterPanel.tsx
 #: src/features/documents/components/RegisterFilters.tsx
 #: src/features/documents/pages/DocumentSheetPage.tsx
@@ -22748,6 +22755,7 @@ msgstr "Being created"
 
 #: src/features/documents/components/DocumentTextEditor.tsx
 #: src/features/news/components/RichTextEditor.tsx
+#: src/shared/preview/FilePreview.tsx
 msgid "Стовпець"
 msgstr "Column"
 
@@ -22783,10 +22791,6 @@ msgstr "it is next to the title of the document"
 #: src/shared/pdf/PdfPage.tsx
 msgid "Сторінка {number} з {count}"
 msgstr "Page {number} of {count}"
-
-#: src/features/documents/pages/AcquaintanceSheetPage.tsx
-msgid "Сторінка {page} з {pages}"
-msgstr "Page {page} of {pages}"
 
 #: src/shared/pdf/PdfViewer.tsx
 msgid "Сторінка {target} з {count}"
@@ -23343,6 +23347,7 @@ msgstr "Tag: {tag}"
 #: src/features/documents/components/ImportItemCard.tsx
 #: src/features/documents/components/RegisterFilterPanel.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/documents/pages/IncomingDocumentPage.tsx
 msgid "Теги"
 msgstr "Tags"
@@ -23432,6 +23437,7 @@ msgstr "Text, title or number"
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/counterparties/components/ContactsField.tsx
+#: src/features/counterparties/pages/CounterpartyPage.tsx
 #: src/features/documents/pages/LetterheadEditorPage.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 #: src/features/structure/pages/UnitPage.tsx
@@ -24532,12 +24538,16 @@ msgstr "Participants are late with your document"
 msgid "Учасники чату"
 msgstr "Chat members"
 
+#: src/features/documents/pages/SavedRoutesPage.tsx
+msgid "Учасників"
+msgstr "Participants"
+
 #: src/features/documents/components/SigningRoute.tsx
 msgid "Учасників не додано"
 msgstr "No participants added"
 
-#. placeholder {0}: chat.memberCount
 #. placeholder {0}: chat.members.length
+#. placeholder {0}: target.chat.memberCount
 #: src/features/chats/components/Conversation.tsx
 #: src/features/chats/components/ForwardDialog.tsx
 msgid "Учасників: {0}"
@@ -24552,6 +24562,7 @@ msgstr "Participation in another organization"
 msgid "Учора"
 msgstr "Yesterday"
 
+#: src/features/documents/components/DocumentTemplates.tsx
 #: src/features/documents/components/ImportNote.tsx
 #: src/features/documents/components/PaperAnnexes.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
@@ -26131,8 +26142,8 @@ msgid "Шаблони документів"
 msgstr "Document templates"
 
 #: src/features/documents/components/DocumentTemplates.tsx
-msgid "Шаблонів ще немає. Додайте файл DOCX із полями в подвійних фігурних дужках."
-msgstr "There are no templates yet. Add a DOCX file with fields in double curly braces."
+msgid "Шаблонів ще немає"
+msgstr "No templates yet"
 
 #: src/app/layout/AppShell.tsx
 msgid "Швидка навігація"
@@ -26142,6 +26153,11 @@ msgstr "Quick navigation"
 msgctxt "audit-field"
 msgid "Ширина"
 msgstr "Width"
+
+#. placeholder {0}: column.title
+#: src/shared/ui/DataGrid.tsx
+msgid "Ширина стовпця: {0}"
+msgstr "Column width: {0}"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Шифрування файлів"
@@ -26171,10 +26187,6 @@ msgstr "Search all available"
 #: src/features/documents/components/ContentSearchSwitch.tsx
 msgid "Шукати ще й у тексті документів, а не лише в назві та номері"
 msgstr "Also search the text of documents, not only the title and number"
-
-#: src/features/documents/components/RouteLine.tsx
-msgid "ще"
-msgstr "more"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Ще відповідей: {hidden}"

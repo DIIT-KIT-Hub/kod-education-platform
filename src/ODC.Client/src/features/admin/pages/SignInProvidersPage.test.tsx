@@ -221,6 +221,17 @@ describe("SignInProvidersPage", () => {
         expect(await within(dialog).findByText(/введіть пароль ще раз/)).toBeInTheDocument();
     });
 
+    it("shows ten providers at a time", async () => {
+        const items = Array.from({ length: 11 }, (_, index) => ({ ...provider, id: `p-${index}`, name: `Провайдер ${index + 10}` }));
+        const page = renderProviders(items, 20);
+
+        expect(await screen.findByText("Провайдер 19")).toBeInTheDocument();
+        expect(screen.queryByText("Провайдер 20")).not.toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+        expect(screen.getByText("Провайдер 20")).toBeInTheDocument();
+        expect(screen.queryByText("Провайдер 19")).not.toBeInTheDocument();
+    });
+
     it("offers no more providers than the cabinet takes", async () => {
         renderProviders([provider], 1);
 

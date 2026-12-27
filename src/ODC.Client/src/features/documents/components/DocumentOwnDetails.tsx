@@ -64,7 +64,7 @@ export function DocumentOwnDetails({ fields, tags }: DocumentOwnDetailsProps) {
                     ])}
                 />
             )}
-            <DocumentTags tags={tags} linked />
+            <DocumentTags tags={tags} />
         </div>
     );
 }

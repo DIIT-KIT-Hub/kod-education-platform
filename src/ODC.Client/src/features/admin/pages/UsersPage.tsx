@@ -7,6 +7,7 @@ import { userStatusNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
+import styles from "./admin.module.css";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
@@ -107,7 +108,7 @@ export function UsersPage() {
             render: (item) => (
                 <span className={layout.row}>
                     <Avatar name={item.fullName} photoId={item.photoId} size="sm" decorative />
-                    <span>
+                    <span className={layout.truncate}>
                         <GridPrimary to={`/admin/users/${item.id}`} secondary={item.email}>
                             {item.fullName}
                         </GridPrimary>
@@ -118,18 +119,20 @@ export function UsersPage() {
         {
             key: "position",
             title: t`Посада`,
+            sortKey: "position",
             render: (item) => (
                 <span className={layout.stackSm}>
-                    <span>{item.position ?? "—"}</span>
-                    {item.unit && <span className={[layout.textSm, layout.muted].join(" ")}>{item.unit}</span>}
+                    <span className={layout.truncate}>{item.position ?? "—"}</span>
+                    {item.unit && <span className={[layout.truncate, layout.textSm, layout.muted].join(" ")}>{item.unit}</span>}
                 </span>
             ),
         },
         {
             key: "status",
             title: t`Статус`,
+            sortKey: "status",
             render: (item) => (
-                <span className={layout.cluster}>
+                <span className={styles.badges}>
                     {!item.isActive ? (
                         <Badge tone="danger" icon={Ban}>
                             {t`Заблоковано`}
@@ -146,7 +149,7 @@ export function UsersPage() {
                         </span>
                     ) : (
                         <Badge tone="outline">{t`Активний`}</Badge>
-                    )}
+                    )}{" "}
                     {!item.awaitsActivation && !item.twoFactorEnabled && (
                         <span title={t`Автентифікатор ще не підключено`}>
                             <Badge tone="dashed">{t`Без 2FA`}</Badge>
@@ -159,7 +162,6 @@ export function UsersPage() {
             key: "lastSignIn",
             title: t`Останній вхід`,
             sortKey: "lastSignIn",
-            nowrap: true,
             render: (item) => (item.lastSignInAt ? formatDateTime(item.lastSignInAt) : t`Входів не було`),
         },
     ];

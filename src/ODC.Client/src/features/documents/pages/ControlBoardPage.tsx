@@ -6,7 +6,7 @@ import { formatNumber } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Card } from "@/shared/ui/Card";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
 import { Segmented } from "@/shared/ui/Segmented";
@@ -25,14 +25,11 @@ const list = "/documents/resolutions?scope=Controlled";
  */
 type Figures = Pick<ControlBoardUnitDto, "active" | "overdue" | "inTime" | "late" | "notExecuted">;
 
-/**
- * A short list as the only page of a grid.
- * @param items The rows.
- * @returns The page.
- */
-function wholeList<T>(items: readonly T[]) {
-    return { items, page: 1, pageSize: Math.max(items.length, 1), totalCount: items.length };
-}
+/** The view parameter of the page of the units; the resolutions taken off control keep the plain one. */
+const unitsPage = "units";
+
+/** The view parameter of the page of the people. */
+const peoplePage = "people";
 
 /**
  * How the resolutions under control are carried out: what is open and overdue now, what was done in time and late over a
@@ -44,6 +41,17 @@ export function ControlBoardPage() {
     const [params, setParams] = useViewParams();
     const days: ControlPeriod = controlPeriods.find((period) => String(period) === params.get("days")) ?? 30;
     const board = useQuery(controlBoardQuery(days));
+
+    /**
+     * Shows another period from the first page of every list, in the order chosen for it.
+     * @param value The number of days.
+     */
+    function choosePeriod(value: string): void {
+        const next = new URLSearchParams(params);
+        next.set("days", value);
+        ["page", unitsPage, peoplePage].forEach((key) => next.delete(key));
+        setParams(next, { replace: true });
+    }
 
     return (
         <>
@@ -70,7 +78,7 @@ export function ControlBoardPage() {
                                 <Segmented
                                     label={t`Період`}
                                     value={String(days)}
-                                    onChange={(value) => setParams(new URLSearchParams({ days: value }), { replace: true })}
+                                    onChange={choosePeriod}
                                     options={[
                                         { value: "30", label: t`30 днів` },
                                         { value: "90", label: t`90 днів` },
@@ -130,19 +138,26 @@ function Now({ board }: { readonly board: ControlBoardDto }) {
  * The columns with the figures of a unit or a person.
  * @returns The columns.
  */
-function useFigureColumns<T extends Figures>(): GridColumn<T>[] {
+function useFigureColumns<T extends Figures>(): ListColumn<T>[] {
     const { t } = useLingui();
     return [
-        { key: "active", title: t`Виконуються`, end: true, render: (item) => formatNumber(item.active) },
+        { key: "active", title: t`Виконуються`, sortValue: (item) => item.active, end: true, render: (item) => formatNumber(item.active) },
         {
             key: "overdue",
             title: t`Прострочено`,
+            sortValue: (item) => item.overdue,
             end: true,
             render: (item) => <span className={item.overdue > 0 ? layout.strong : undefined}>{formatNumber(item.overdue)}</span>,
         },
-        { key: "inTime", title: t`Вчасно`, end: true, render: (item) => formatNumber(item.inTime) },
-        { key: "late", title: t`Із запізненням`, end: true, render: (item) => formatNumber(item.late) },
-        { key: "notExecuted", title: t`Не виконано`, end: true, render: (item) => formatNumber(item.notExecuted) },
+        { key: "inTime", title: t`Вчасно`, sortValue: (item) => item.inTime, end: true, render: (item) => formatNumber(item.inTime) },
+        { key: "late", title: t`Із запізненням`, sortValue: (item) => item.late, end: true, render: (item) => formatNumber(item.late) },
+        {
+            key: "notExecuted",
+            title: t`Не виконано`,
+            sortValue: (item) => item.notExecuted,
+            end: true,
+            render: (item) => formatNumber(item.notExecuted),
+        },
     ];
 }
 
@@ -156,11 +171,14 @@ function Units({ items }: { readonly items: readonly ControlBoardUnitDto[] }) {
     const figures = useFigureColumns<ControlBoardUnitDto>();
     return (
         <DataGrid
-            columns={[{ key: "unit", title: t`Підрозділ`, primary: true, render: (item) => item.name }, ...figures]}
-            result={wholeList(items)}
+            columns={[
+                { key: "unit", title: t`Підрозділ`, sortValue: (item) => item.name, primary: true, render: (item) => item.name },
+                ...figures,
+            ]}
+            rows={items}
             rowKey={(item) => item.unitId ?? "none"}
             caption={t`Доручення за підрозділами`}
-            paged={false}
+            pageParam={unitsPage}
             emptyIcon={CircleCheck}
             emptyTitle={t`Доручень на контролі немає`}
             emptyText={t`Візьміть доручення на контроль, коли даєте його, або пізніше на сторінці документа.`}
@@ -182,6 +200,7 @@ function People({ items }: { readonly items: readonly ControlBoardPersonDto[] })
                 {
                     key: "person",
                     title: t`Працівник`,
+                    sortValue: ({ person }) => person.fullName,
                     primary: true,
                     render: ({ person, position }) => (
                         <PersonName name={person.fullName} photoId={person.photoId} meta={position ?? undefined} />
@@ -189,10 +208,10 @@ function People({ items }: { readonly items: readonly ControlBoardPersonDto[] })
                 },
                 ...figures,
             ]}
-            result={wholeList(items)}
+            rows={items}
             rowKey={(item) => item.person.id}
             caption={t`Доручення за людьми`}
-            paged={false}
+            pageParam={peoplePage}
             emptyIcon={CircleCheck}
             emptyTitle={t`Доручень на контролі немає`}
             emptyText={t`Тут з'являться люди, відповідальні за доручення на контролі.`}

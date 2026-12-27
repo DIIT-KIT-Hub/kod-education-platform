@@ -13,11 +13,6 @@
     max-width: 100%;
 }
 
-/* In a row of the register the tags stand under the title. */
-.row {
-    margin-top: var(--ds-space-2);
-}
-
 .tag {
     display: inline-block;
     max-width: 100%;

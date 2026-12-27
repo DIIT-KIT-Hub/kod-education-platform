@@ -21,31 +21,3 @@
     white-space: pre-line;
     overflow-wrap: anywhere;
 }
-
-/* The people of a counterparty on its card. */
-.contacts {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-    gap: var(--ds-space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.contact {
-    display: grid;
-    gap: var(--ds-space-1);
-    align-content: start;
-    min-width: 0;
-    padding: var(--ds-space-4);
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-color-surface-2);
-    overflow-wrap: anywhere;
-}
-
-/* Fingers: the address and the phone stand one under another, so each takes 44 px of its own. */
-@media (pointer: coarse) {
-    .contact > a {
-        padding-block: 0.625rem;
-    }
-}

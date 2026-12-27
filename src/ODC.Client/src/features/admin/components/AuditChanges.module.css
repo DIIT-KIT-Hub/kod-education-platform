@@ -3,13 +3,22 @@
     margin-inline-start: calc(-1 * var(--ds-space-4));
 }
 
+/* No box of its own: it only takes back the one line of the cell the dialog stands in. */
+.wrapping {
+    display: contents;
+    white-space: normal;
+}
+
+/* One column as wide as the dialog: a wide table scrolls in its own frame instead of widening it. */
 .changes {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-6);
 }
 
 .change {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-2);
 }
 
@@ -27,79 +36,14 @@
     overflow-wrap: anywhere;
 }
 
-.table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--ds-fs-sm);
-    table-layout: fixed;
-}
-
-.table th,
-.table td {
-    padding: var(--ds-space-1) var(--ds-space-2);
-    border-bottom: 1px solid var(--ds-color-border);
-    text-align: left;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-}
-
-.table thead th {
-    color: var(--ds-color-text-muted);
-    font-weight: 600;
-}
-
-.table tbody th {
-    width: 30%;
-    text-transform: none;
-    letter-spacing: normal;
-    background: none;
-    font-weight: 500;
-}
-
-.table tbody tr.changed > * {
+/* A changed property (the cell that stays in sight takes the colour of its row). */
+.change tbody tr:has([data-changed]) {
     background: var(--ds-color-warning-surface);
-}
-
-.value {
-    white-space: pre-wrap;
 }
 
 .empty {
     color: var(--ds-color-text-subtle);
     font-style: italic;
-}
-
-/* A phone: the two values of a property stand under its name, each with its own label. */
-@media (max-width: 479.98px) {
-    .table,
-    .table tbody,
-    .table tr,
-    .table tbody th,
-    .table td {
-        display: block;
-        width: 100%;
-    }
-
-    .table thead {
-        display: none;
-    }
-
-    .table tr {
-        border-bottom: 1px solid var(--ds-color-border);
-    }
-
-    .table tbody th,
-    .table td {
-        border-bottom: 0;
-    }
-
-    .table td::before {
-        content: attr(data-label);
-        display: block;
-        color: var(--ds-color-text-muted);
-        font-size: var(--ds-fs-xs);
-        font-weight: 600;
-    }
 }
 
 .note {

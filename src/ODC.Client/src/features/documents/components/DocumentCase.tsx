@@ -15,6 +15,7 @@ import { caseFilingApi, documentCaseQuery, refreshFiling } from "@/features/docu
 import styles from "./DocumentCase.module.css";
 import { FileIntoCaseDialog } from "./FileIntoCaseDialog";
 import { HoldDocumentDialog } from "./HoldDocumentDialog";
+import { PagedItems } from "@/shared/ui/PagedItems";
 
 /**
  * Props of {@link DocumentCase}.
@@ -117,32 +118,36 @@ export function DocumentCase({ document }: DocumentCaseProps) {
                 )}
                 {isHeld && <Badge tone="warning">{t`Знищення заборонено`}</Badge>}
                 {holds.length > 0 && (
-                    <ul className={styles.holds} aria-label={t`Заборони на знищення`}>
-                        {holds.map((hold) => {
-                            const who = hold.placedByName;
-                            const when = formatDateTime(hold.placedAt);
-                            return (
-                                <li key={hold.id} className={styles.hold}>
-                                    <span className={styles.reason}>
-                                        {hold.reason}
-                                        <small className={layout.muted}>{t`${who}, ${when}`}</small>
-                                    </span>
-                                    {canHold && (
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            icon={LockOpen}
-                                            busy={lifting === hold.id}
-                                            disabled={lifting !== null}
-                                            onClick={() => void lift(hold.id)}
-                                        >
-                                            {t`Зняти заборону`}
-                                        </Button>
-                                    )}
-                                </li>
-                            );
-                        })}
-                    </ul>
+                    <PagedItems items={holds}>
+                        {(shown) => (
+                            <ul className={styles.holds} aria-label={t`Заборони на знищення`}>
+                                {shown.map((hold) => {
+                                    const who = hold.placedByName;
+                                    const when = formatDateTime(hold.placedAt);
+                                    return (
+                                        <li key={hold.id} className={styles.hold}>
+                                            <span className={styles.reason}>
+                                                {hold.reason}
+                                                <small className={layout.muted}>{t`${who}, ${when}`}</small>
+                                            </span>
+                                            {canHold && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    icon={LockOpen}
+                                                    busy={lifting === hold.id}
+                                                    disabled={lifting !== null}
+                                                    onClick={() => void lift(hold.id)}
+                                                >
+                                                    {t`Зняти заборону`}
+                                                </Button>
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </PagedItems>
                 )}
             </div>
             {filing > 0 && (

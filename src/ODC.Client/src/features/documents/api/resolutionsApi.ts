@@ -11,6 +11,7 @@ import type {
     ResolutionRequestDto,
 } from "@/shared/api/schema";
 import { downloadAnswer } from "@/shared/lib/download";
+import type { GridView } from "@/shared/lib/gridView";
 
 /** The longest text of a resolution (matches Resolution.TextMaxLength). */
 export const maxTextLength = 2000;
@@ -70,19 +71,25 @@ export function documentResolutionsQuery(documentId: string) {
 /**
  * A page of resolutions.
  * @param filters The filters.
- * @param page The page.
- * @param pageSize The size of a page.
+ * @param view The page, its size and the order.
  * @returns The query.
  */
-export function resolutionListQuery(filters: ResolutionFilters, page: number, pageSize: number) {
+export function resolutionListQuery(filters: ResolutionFilters, { page, pageSize, sortBy, descending }: GridView) {
     return queryOptions({
-        queryKey: ["documents", "resolutions", "list", filters, page, pageSize] as const,
+        queryKey: ["documents", "resolutions", "list", filters, page, pageSize, sortBy, descending] as const,
         queryFn: ({ signal }) =>
             unwrap(
                 api.GET("/api/v1/resolutions", {
                     signal,
                     params: {
-                        query: { Scope: filters.scope, State: filters.state, Search: filters.search, Page: page, PageSize: pageSize },
+                        query: {
+                            Scope: filters.scope,
+                            State: filters.state,
+                            Search: filters.search,
+                            Page: page,
+                            PageSize: pageSize,
+                            ...(sortBy === null ? {} : { SortBy: sortBy, Descending: descending }),
+                        },
                     },
                 }),
             ),
@@ -107,18 +114,24 @@ export function controlBoardQuery(days: ControlPeriod) {
 /**
  * What was taken off control in a period: who did it, when and why.
  * @param days The period.
- * @param page The page.
- * @param pageSize The size of a page.
+ * @param view The page, its size and the order.
  * @returns The query.
  */
-export function controlRemovalsQuery(days: ControlPeriod, page: number, pageSize: number) {
+export function controlRemovalsQuery(days: ControlPeriod, { page, pageSize, sortBy, descending }: GridView) {
     return queryOptions({
-        queryKey: ["documents", "resolutions", "control-removals", days, page, pageSize],
+        queryKey: ["documents", "resolutions", "control-removals", days, page, pageSize, sortBy, descending],
         queryFn: ({ signal }) =>
             unwrap(
                 api.GET("/api/v1/resolutions/control/removals", {
                     signal,
-                    params: { query: { Days: days, Page: page, PageSize: pageSize } },
+                    params: {
+                        query: {
+                            Days: days,
+                            Page: page,
+                            PageSize: pageSize,
+                            ...(sortBy === null ? {} : { SortBy: sortBy, Descending: descending }),
+                        },
+                    },
                 }),
             ),
         placeholderData: (previous) => previous,

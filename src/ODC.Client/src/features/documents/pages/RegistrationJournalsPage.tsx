@@ -4,18 +4,18 @@ import { BookMarked, FileInput, Settings } from "lucide-react";
 import type { AwaitingRegistrationDto, RegistrationJournalDto } from "@/shared/api/schema";
 import { documentFlowNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
-import { pageOf } from "@/shared/lib/pagedList";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { readGridView } from "@/shared/lib/gridView";
+import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
-import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, GridPrimary, type GridColumn, type ListColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { awaitingRegistrationQuery, journalsQuery } from "@/features/documents/api/registrationApi";
 import styles from "./journals.module.css";
 
-/** The parameter of the page of the waiting documents: the page has two lists. */
+/** The parameter of the page of the waiting documents: the page has two lists, each with an order of its own. */
 const awaitingPage = "waiting";
 
 /**
@@ -26,23 +26,29 @@ const awaitingPage = "waiting";
 export function RegistrationJournalsPage() {
     const { t } = useLingui();
     const user = useCurrentUser();
-    const [params] = useViewParams();
     const registers = hasPermission(user, Permissions.documentsRegister);
     const journals = useQuery(journalsQuery);
     const readable = journals.data?.filter((journal) => journal.canRead);
 
-    const columns: GridColumn<RegistrationJournalDto>[] = [
+    const columns: ListColumn<RegistrationJournalDto>[] = [
         {
             key: "name",
             title: t`Журнал`,
             primary: true,
+            sortValue: (journal) => journal.name,
             render: (journal) => <GridPrimary to={`/documents/journals/${journal.id}`}>{journal.name}</GridPrimary>,
         },
-        { key: "flow", title: t`Документи`, nowrap: true, render: (journal) => <Badge>{t(documentFlowNames[journal.flow])}</Badge> },
-        { key: "count", title: t`Записів`, end: true, render: (journal) => journal.entryCount },
+        {
+            key: "flow",
+            title: t`Документи`,
+            sortValue: (journal) => t(documentFlowNames[journal.flow]),
+            render: (journal) => <Badge>{t(documentFlowNames[journal.flow])}</Badge>,
+        },
+        { key: "count", title: t`Записів`, end: true, sortValue: (journal) => journal.entryCount, render: (journal) => journal.entryCount },
         {
             key: "state",
             title: t`Статус`,
+            sortValue: (journal) => (journal.isActive ? t`Активний` : t`Неактивний`),
             render: (journal) => (journal.isActive ? <Badge>{t`Активний`}</Badge> : <Badge tone="dashed">{t`Неактивний`}</Badge>),
         },
     ];
@@ -72,7 +78,7 @@ export function RegistrationJournalsPage() {
             {readable && (
                 <DataGrid
                     columns={columns}
-                    result={pageOf(readable, Number(params.get("page")), pageSizeOf(params, 20))}
+                    rows={readable}
                     rowKey={(journal) => journal.id}
                     caption={t`Журнали реєстрації`}
                     emptyIcon={BookMarked}
@@ -92,25 +98,25 @@ export function RegistrationJournalsPage() {
 function AwaitingDocuments() {
     const { t } = useLingui();
     const [params] = useViewParams();
-    const page = Math.max(1, Math.trunc(Number(params.get(awaitingPage))) || 1);
-    const waiting = useQuery(awaitingRegistrationQuery(page, pageSizeOf(params))).data;
+    const waiting = useQuery(awaitingRegistrationQuery(readGridView(params, awaitingPage))).data;
 
     const columns: GridColumn<AwaitingRegistrationDto>[] = [
         {
             key: "title",
             title: t`Документ`,
             primary: true,
+            sortKey: "title",
             render: (item) => (
                 <GridPrimary to={`/documents/${item.id}`} secondary={item.typeName}>
                     {item.title}
                 </GridPrimary>
             ),
         },
-        { key: "unit", title: t`Підрозділ`, render: (item) => item.unitName },
+        { key: "unit", title: t`Підрозділ`, sortKey: "unit", render: (item) => item.unitName },
         {
             key: "completed",
             title: t`Завершено`,
-            nowrap: true,
+            sortKey: "completed",
             render: (item) => (item.completedAt ? formatDateTime(item.completedAt) : "—"),
         },
     ];

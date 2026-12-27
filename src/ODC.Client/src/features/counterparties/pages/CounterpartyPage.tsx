@@ -1,11 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleOff, Pencil, Trash2 } from "lucide-react";
+import { CircleCheck, CircleOff, Pencil, Trash2, Users } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
-import type { CounterpartyDetailsDto } from "@/shared/api/schema";
+import type { CounterpartyContactDto, CounterpartyDetailsDto } from "@/shared/api/schema";
 import { counterpartyKindNames } from "@/shared/i18n/display";
 import { formatDay } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
@@ -16,6 +16,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
@@ -194,6 +195,36 @@ function CounterpartyView({ counterparty }: CounterpartyProps) {
 function CounterpartyFacts({ counterparty }: CounterpartyProps) {
     const { t } = useLingui();
     const { contacts } = counterparty;
+    const columns: ListColumn<CounterpartyContactDto>[] = [
+        {
+            key: "name",
+            title: t`Повне ім'я`,
+            sortValue: (item) => item.fullName,
+            primary: true,
+            render: (item) => <span className={layout.strong}>{item.fullName}</span>,
+        },
+        { key: "position", title: t`Посада`, sortValue: (item) => item.position, render: (item) => item.position ?? "—" },
+        {
+            key: "email",
+            title: t`Електронна пошта`,
+            sortValue: (item) => item.email,
+            render: (item) => item.email ?? "—",
+        },
+        {
+            key: "phone",
+            title: t`Телефон`,
+            sortValue: (item) => item.phone,
+            render: (item) => item.phone ?? "—",
+        },
+        {
+            key: "note",
+            title: t`Примітка`,
+            sortValue: (item) => item.note,
+            width: 28,
+            render: (item) => item.note ?? "—",
+        },
+    ];
+
     return (
         <div className={layout.stackLg}>
             <Card title={t`Реквізити`}>
@@ -215,25 +246,15 @@ function CounterpartyFacts({ counterparty }: CounterpartyProps) {
                 {contacts.length === 0 ? (
                     <p className={layout.muted}>{t`Контактних осіб не вказано.`}</p>
                 ) : (
-                    <ul className={styles.contacts}>
-                        {contacts.map((contact) => (
-                            <li key={contact.id} className={styles.contact}>
-                                <span className={layout.strong}>{contact.fullName}</span>
-                                {contact.position && <span className={[layout.textSm, layout.muted].join(" ")}>{contact.position}</span>}
-                                {contact.email && (
-                                    <a className={layout.link} href={`mailto:${contact.email}`}>
-                                        {contact.email}
-                                    </a>
-                                )}
-                                {contact.phone && (
-                                    <a className={layout.link} href={`tel:${contact.phone.replaceAll(/[^+\d]/g, "")}`}>
-                                        {contact.phone}
-                                    </a>
-                                )}
-                                {contact.note && <span className={layout.textSm}>{contact.note}</span>}
-                            </li>
-                        ))}
-                    </ul>
+                    <DataGrid
+                        columns={columns}
+                        rows={contacts}
+                        rowKey={(item) => item.id}
+                        caption={t`Контактні особи`}
+                        pageParam="contacts"
+                        emptyIcon={Users}
+                        emptyTitle={t`Контактних осіб немає`}
+                    />
                 )}
             </Card>
         </div>

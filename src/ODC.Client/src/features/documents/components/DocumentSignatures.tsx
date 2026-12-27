@@ -5,15 +5,16 @@ import { apiUrl } from "@/shared/api/organization";
 import type { AnnulledSignatureItemDto, DocumentDetailsDto, DocumentRefusalItemDto, DocumentSignatureItemDto } from "@/shared/api/schema";
 import { annulmentReasonNames, packagingNames, signatureCheckNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
-import { matchesWords, pageOf } from "@/shared/lib/pagedList";
-import { pageSizeOf, pageSizes, useViewParams } from "@/shared/lib/viewParams";
+import { matchesWords } from "@/shared/lib/pagedList";
+import { momentOf } from "@/shared/lib/sorting";
+import { pageSizes, useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import { signatureName } from "@/shared/signing/formats";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { FilterBar } from "@/shared/ui/FilterBar";
 import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
@@ -42,6 +43,19 @@ interface NumberedSignature {
     readonly number: number;
     /** The signature. */
     readonly signature: DocumentSignatureItemDto;
+}
+
+/**
+ * Whose name a signature is listed under: the person of the certificate, of a seal the organization.
+ * @param signature The signature.
+ * @returns The name.
+ */
+function signerOf({
+    kind,
+    organizationName,
+    certificate,
+}: Pick<DocumentSignatureItemDto, "kind" | "organizationName" | "certificate">): string | null | undefined {
+    return kind === "Seal" ? organizationName : certificate.subjectFullName;
 }
 
 /**
@@ -81,11 +95,11 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
         setParams(view, { replace: true });
     }
 
-    const columns: GridColumn<NumberedSignature>[] = [
-        { key: "number", title: "№", numeric: true, render: ({ number }) => number },
+    const columns: ListColumn<NumberedSignature>[] = [
         {
             key: "signer",
             title: t`Підписант`,
+            sortValue: ({ signature }) => signerOf(signature),
             primary: true,
             render: ({ signature: { certificate, userName, actedFor, isExternal, kind, organizationName, organizationCode } }) => (
                 <span className={styles.cell}>
@@ -102,12 +116,14 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
                 </span>
             ),
         },
+        { key: "number", title: "№", sortValue: ({ number }) => number, numeric: true, render: ({ number }) => number },
         {
             key: "signed",
             title: t`Підписано`,
+            sortValue: ({ signature }) => momentOf(signature.signedAt),
             render: ({ signature }) => (
                 <span className={styles.cell}>
-                    <span className={styles.moment}>{formatDateTime(signature.signedAt)}</span>
+                    <span>{formatDateTime(signature.signedAt)}</span>
                     {signature.check === "Server" ? (
                         <Badge tone="success" icon={BadgeCheck}>
                             {t`Перевірено`}
@@ -126,8 +142,9 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
         {
             key: "signature",
             title: t`Підпис`,
+            sortValue: ({ signature }) => signatureName(signature.format, signature.level),
             render: ({ signature }) => (
-                <span className={[styles.cell, styles.signature].join(" ")}>
+                <span className={styles.cell}>
                     <span>{signatureName(signature.format, signature.level)}</span>
                     <span className={styles.detail}>{t(packagingNames[signature.packaging])}</span>
                 </span>
@@ -136,6 +153,7 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
         {
             key: "certificate",
             title: t`Сертифікат`,
+            sortValue: ({ signature: { certificate } }) => `${certificate.issuerName} ${certificate.serialNumber}`,
             render: ({ signature: { certificate } }) => (
                 <span className={styles.cell}>
                     <span>{certificate.issuerName}</span>
@@ -188,7 +206,7 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
                 )}
                 <DataGrid
                     columns={columns}
-                    result={pageOf(found, Number(params.get(signaturesPage)), pageSizeOf(params))}
+                    rows={found}
                     rowKey={({ signature }) => signature.id}
                     caption={t`Підписи`}
                     emptyIcon={SearchX}
@@ -219,12 +237,12 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
  */
 export function AnnulledSignatures({ document }: { readonly document: DocumentDetailsDto }) {
     const { t } = useLingui();
-    const [params] = useViewParams();
 
-    const columns: GridColumn<AnnulledSignatureItemDto>[] = [
+    const columns: ListColumn<AnnulledSignatureItemDto>[] = [
         {
             key: "signer",
             title: t`Підписант`,
+            sortValue: signerOf,
             primary: true,
             render: ({ certificate, userName, actedFor, kind, organizationName, organizationCode }) => (
                 <span className={styles.cell}>
@@ -237,10 +255,16 @@ export function AnnulledSignatures({ document }: { readonly document: DocumentDe
                 </span>
             ),
         },
-        { key: "signed", title: t`Підписано`, nowrap: true, render: (signature) => formatDateTime(signature.signedAt) },
+        {
+            key: "signed",
+            title: t`Підписано`,
+            sortValue: (signature) => momentOf(signature.signedAt),
+            render: (signature) => formatDateTime(signature.signedAt),
+        },
         {
             key: "signature",
             title: t`Підпис`,
+            sortValue: (signature) => signatureName(signature.format, signature.level),
             render: (signature) => (
                 <span className={styles.cell}>
                     <span>{signatureName(signature.format, signature.level)}</span>
@@ -251,6 +275,7 @@ export function AnnulledSignatures({ document }: { readonly document: DocumentDe
         {
             key: "annulled",
             title: t`Анульовано`,
+            sortValue: (signature) => momentOf(signature.annulledAt),
             render: (signature) => (
                 <span className={styles.cell}>
                     <span>{formatDateTime(signature.annulledAt)}</span>
@@ -286,7 +311,7 @@ export function AnnulledSignatures({ document }: { readonly document: DocumentDe
         >
             <DataGrid
                 columns={columns}
-                result={pageOf(document.annulledSignatures, Number(params.get(annulledPage)), pageSizeOf(params))}
+                rows={document.annulledSignatures}
                 rowKey={(signature) => signature.id}
                 caption={t`Анульовані підписи`}
                 emptyIcon={FileX}
@@ -304,12 +329,12 @@ export function AnnulledSignatures({ document }: { readonly document: DocumentDe
  */
 export function DocumentRefusals({ document }: { readonly document: DocumentDetailsDto }) {
     const { t } = useLingui();
-    const [params] = useViewParams();
 
-    const columns: GridColumn<DocumentRefusalItemDto>[] = [
+    const columns: ListColumn<DocumentRefusalItemDto>[] = [
         {
             key: "person",
             title: t`Підписант`,
+            sortValue: ({ fullName }) => fullName,
             primary: true,
             render: ({ fullName, actedFor }) => (
                 <span className={styles.cell}>
@@ -318,15 +343,20 @@ export function DocumentRefusals({ document }: { readonly document: DocumentDeta
                 </span>
             ),
         },
-        { key: "refused", title: t`Дата відмови`, nowrap: true, render: ({ refusedAt }) => formatDateTime(refusedAt) },
-        { key: "reason", title: t`Причина відмови`, render: ({ reason }) => reason },
+        {
+            key: "refused",
+            title: t`Дата відмови`,
+            sortValue: ({ refusedAt }) => momentOf(refusedAt),
+            render: ({ refusedAt }) => formatDateTime(refusedAt),
+        },
+        { key: "reason", title: t`Причина відмови`, sortValue: ({ reason }) => reason, width: 36, render: ({ reason }) => reason },
     ];
 
     return (
         <Card title={t`Попередні відмови`} subtitle={t`Хто відмовився підписати документ, перш ніж автор змінив його або надіслав знову.`}>
             <DataGrid
                 columns={columns}
-                result={pageOf(document.refusals, Number(params.get(refusalsPage)), pageSizeOf(params))}
+                rows={document.refusals}
                 rowKey={(refusal) => refusal.id}
                 caption={t`Попередні відмови`}
                 emptyIcon={FileX}

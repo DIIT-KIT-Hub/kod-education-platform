@@ -13,6 +13,7 @@ import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { OrganizationLink } from "@/shared/ui/OrganizationLink";
 import { taxNumberEvidenceQuery } from "@/features/admin/api/adminApi";
 import { DownloadButton } from "./DownloadButton";
+import { PagedItems } from "@/shared/ui/PagedItems";
 import styles from "./TaxNumberCard.module.css";
 
 /**
@@ -48,35 +49,39 @@ function SignedStatements({ userId }: { readonly userId: string }) {
         <>
             {evidence.isError && <ReadStatementsButton busy={evidence.isFetching} onClick={() => void evidence.refetch()} />}
             {evidence.data?.length === 0 && <p className={layout.muted}>{t`Підписаних заяв немає.`}</p>}
-            {evidence.data?.map((item) => (
-                <div key={item.id} className={layout.stackSm}>
-                    <DescriptionList
-                        items={[
-                            [t`Підписано`, formatDateTime(item.confirmedAt)],
-                            [t`Видавець сертифіката`, item.certificateIssuer],
-                            [t`Серійний номер сертифіката`, item.certificateSerialNumber],
-                        ]}
-                    />
-                    <pre className={styles.statement}>{item.statement}</pre>
-                    <div>
-                        <DownloadButton
-                            download={(fileName) =>
-                                downloadFile(apiUrl(`/api/v1/signing/tax-number-evidence/${userId}/${item.id}/signature`), fileName)
-                            }
-                            fileName="tax-number-statement.p7s"
-                            variant="secondary"
-                            size="sm"
-                            messages={{
-                                started: t`Завантажуємо підпис заяви…`,
-                                done: (name) => t`Підпис заяви збережено: ${name}`,
-                                failed: t`Не вдалося завантажити підпис заяви.`,
-                            }}
-                        >
-                            {t`Завантажити підпис (.p7s)`}
-                        </DownloadButton>
-                    </div>
-                </div>
-            ))}
+            <PagedItems bare items={evidence.data ?? []}>
+                {(shown) =>
+                    shown.map((item) => (
+                        <div key={item.id} className={layout.stackSm}>
+                            <DescriptionList
+                                items={[
+                                    [t`Підписано`, formatDateTime(item.confirmedAt)],
+                                    [t`Видавець сертифіката`, item.certificateIssuer],
+                                    [t`Серійний номер сертифіката`, item.certificateSerialNumber],
+                                ]}
+                            />
+                            <pre className={styles.statement}>{item.statement}</pre>
+                            <div>
+                                <DownloadButton
+                                    download={(fileName) =>
+                                        downloadFile(apiUrl(`/api/v1/signing/tax-number-evidence/${userId}/${item.id}/signature`), fileName)
+                                    }
+                                    fileName="tax-number-statement.p7s"
+                                    variant="secondary"
+                                    size="sm"
+                                    messages={{
+                                        started: t`Завантажуємо підпис заяви…`,
+                                        done: (name) => t`Підпис заяви збережено: ${name}`,
+                                        failed: t`Не вдалося завантажити підпис заяви.`,
+                                    }}
+                                >
+                                    {t`Завантажити підпис (.p7s)`}
+                                </DownloadButton>
+                            </div>
+                        </div>
+                    ))
+                }
+            </PagedItems>
         </>
     );
 }
@@ -138,25 +143,29 @@ export function TaxNumberCard({ user }: TaxNumberCardProps) {
                         {holders.length === 0 ? (
                             <p className={layout.muted}>{t`Немає.`}</p>
                         ) : (
-                            <ul className={styles.holders}>
-                                {holders.map((holder) => (
-                                    <li key={holder.id} className={layout.stackSm}>
-                                        <OrganizationLink
-                                            organizationCode={holder.organizationCode}
-                                            to={`/admin/users/${holder.id}`}
-                                            className={layout.strong}
-                                        >
-                                            {holder.fullName}
-                                        </OrganizationLink>
-                                        <span className={[layout.textSm, layout.muted].join(" ")}>
-                                            {holder.email} ·{" "}
-                                            {holder.confirmedAt
-                                                ? t`підтверджено ${formatDateTime(holder.confirmedAt)}`
-                                                : t`не підтверджено`}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
+                            <PagedItems bare items={holders}>
+                                {(shown) => (
+                                    <ul className={styles.holders}>
+                                        {shown.map((holder) => (
+                                            <li key={holder.id} className={layout.stackSm}>
+                                                <OrganizationLink
+                                                    organizationCode={holder.organizationCode}
+                                                    to={`/admin/users/${holder.id}`}
+                                                    className={layout.strong}
+                                                >
+                                                    {holder.fullName}
+                                                </OrganizationLink>
+                                                <span className={[layout.textSm, layout.muted].join(" ")}>
+                                                    {holder.email} ·{" "}
+                                                    {holder.confirmedAt
+                                                        ? t`підтверджено ${formatDateTime(holder.confirmedAt)}`
+                                                        : t`не підтверджено`}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </PagedItems>
                         )}
                     </div>
                 )}

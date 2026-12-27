@@ -29,8 +29,9 @@ describe("CounterpartyPage", () => {
         expect(await screen.findByRole("heading", { level: 1, name: "ТОВ «Приклад»" })).toBeInTheDocument();
         expect(screen.getByText("Код ЄДРПОУ").nextElementSibling).toHaveTextContent("12345678");
         expect(screen.getByText("Коваль Ірина")).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "iryna@example.com" })).toHaveAttribute("href", "mailto:iryna@example.com");
-        expect(screen.getByRole("link", { name: "+380 (44) 000-00-00" })).toHaveAttribute("href", "tel:+380440000000");
+        expect(screen.getByText("iryna@example.com")).toBeInTheDocument();
+        expect(screen.getByText("+380 (44) 000-00-00")).toBeInTheDocument();
+        expect(within(screen.getByRole("table", { name: "Контактні особи" })).queryByRole("link")).not.toBeInTheDocument();
     });
 
     it("shows the documents that name it on a tab of their own, the archived ones apart", async () => {
@@ -42,6 +43,23 @@ describe("CounterpartyPage", () => {
 
         await user.click(screen.getByRole("button", { name: "Архівні" }));
         await waitFor(() => expect(calls.at(-1)?.query.get("archive")).toBe("true"));
+    });
+
+    it("shows ten people at a time and sorts them", async () => {
+        const [person] = makeCounterparty().contacts;
+        const contacts = Array.from({ length: 11 }, (_, index) => ({
+            ...(person as Schemas["CounterpartyContactDto"]),
+            id: `contact-${index + 1}`,
+            fullName: `Особа ${index + 1}`,
+            position: index === 10 ? "Аудитор" : "Менеджер",
+        }));
+        const { user } = renderCard(makeCounterparty({ contacts }));
+
+        const table = await screen.findByRole("table", { name: "Контактні особи" });
+        expect(within(table).queryByText("Особа 11")).not.toBeInTheDocument();
+        await user.click(within(table).getByRole("button", { name: "Посада" }));
+        expect(await within(table).findByText("Особа 11")).toBeInTheDocument();
+        expect(within(table).queryByText("Особа 10")).not.toBeInTheDocument();
     });
 
     it("has no tab of documents for whoever sees none", async () => {

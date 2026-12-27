@@ -1,7 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { OrganizationCreationStep, OrganizationState } from "@/shared/api/schema";
 import { organizationCreationStepNames, organizationStateNames } from "@/shared/i18n/display";
-import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { deletionWaits } from "@/features/admin/api/adminApi";
 
@@ -23,17 +22,17 @@ export interface OrganizationStateBadgeProps {
  * The state of an organization (works, suspended, being created or deleted, or its deletion decided), the step of a creation under way and a
  * warning when its database waits for the migrations.
  * @param props The props.
- * @returns The badges.
+ * @returns The badges, one after another in a line of text.
  */
 export function OrganizationStateBadge({ state, isCurrent, step = null, deleteAfter }: OrganizationStateBadgeProps) {
     const { t, i18n } = useLingui();
     return (
-        <span className={layout.row}>
+        <>
             <Badge tone={state === "Active" ? "outline" : state === "Suspended" ? "warning" : "dashed"}>
                 {deletionWaits({ state, deleteAfter }) ? t`Видалення призначено` : i18n._(organizationStateNames[state])}
-            </Badge>
-            {state === "Creating" && step !== null && <Badge tone="outline">{i18n._(organizationCreationStepNames[step])}</Badge>}
+            </Badge>{" "}
+            {state === "Creating" && step !== null && <Badge tone="outline">{i18n._(organizationCreationStepNames[step])}</Badge>}{" "}
             {state === "Active" && !isCurrent && <Badge tone="danger">{t`База не оновлена`}</Badge>}
-        </span>
+        </>
     );
 }

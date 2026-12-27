@@ -1,4 +1,4 @@
-/* The small line: the stages on a track, the photos of one stage laid over each other. */
+/* The stages on a track, the photos of one stage laid over each other. */
 .line {
     --_track: 0.75rem;
     display: inline-flex;
@@ -45,79 +45,7 @@
 }
 
 /* A person who may not take part now: a stop the line passes by. */
-.stop[data-closed] > *,
-.named[data-closed] > :first-child {
+.stop[data-closed] > * {
     filter: grayscale(1);
     opacity: 0.45;
-}
-
-/* The large line: a sheet for every stage, one after another as far as the row reaches. */
-.stages {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ds-space-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.stage,
-.others {
-    display: grid;
-    align-content: start;
-    gap: var(--ds-space-2);
-    max-width: 100%;
-    min-width: 0;
-    padding: var(--ds-space-3);
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-color-surface-2);
-}
-
-.others {
-    align-content: center;
-    justify-items: center;
-}
-
-.stageName {
-    color: var(--ds-color-text-muted);
-    font-size: var(--ds-fs-xs);
-    font-weight: 700;
-}
-
-.people {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ds-space-3) var(--ds-space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.named {
-    display: flex;
-    align-items: center;
-    gap: var(--ds-space-2);
-    min-width: 0;
-}
-
-.about {
-    display: grid;
-    min-width: 0;
-}
-
-.name {
-    font-size: var(--ds-fs-sm);
-    font-weight: 650;
-    line-height: 1.3;
-    overflow-wrap: anywhere;
-}
-
-.role {
-    color: var(--ds-color-text-muted);
-    font-size: var(--ds-fs-xs);
-}
-
-.closed {
-    color: var(--ds-color-danger);
-    font-size: var(--ds-fs-xs);
 }

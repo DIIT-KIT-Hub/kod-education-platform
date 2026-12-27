@@ -4,7 +4,8 @@ import { Archive, FileText } from "lucide-react";
 import type { DocumentListItemDto } from "@/shared/api/schema";
 import { documentStatusNames, numberName } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { readGridView } from "@/shared/lib/gridView";
+import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
@@ -22,7 +23,7 @@ export interface CounterpartyDocumentsProps {
 }
 
 /**
- * The documents that name a counterparty, the newest first: only those the user sees in the register too.
+ * The documents that name a counterparty, the newest first until sorted: only those the user sees in the register too.
  * @param props The props.
  * @returns The list.
  */
@@ -30,8 +31,7 @@ export function CounterpartyDocuments({ id }: CounterpartyDocumentsProps) {
     const { t } = useLingui();
     const [params, setParams] = useViewParams();
     const archive = params.get("archive") === "true";
-    const page = Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
-    const result = useQuery(counterpartyDocumentsQuery(id, archive, page, pageSizeOf(params)));
+    const result = useQuery(counterpartyDocumentsQuery(id, archive, readGridView(params)));
 
     /**
      * Shows the archived documents, or the others again, from the first page.
@@ -52,6 +52,7 @@ export function CounterpartyDocuments({ id }: CounterpartyDocumentsProps) {
         {
             key: "title",
             title: t`Документ`,
+            sortKey: "title",
             primary: true,
             render: (item) => (
                 <GridPrimary to={`/documents/${item.id}`} secondary={`${item.type.name} · ${item.unitName}`}>
@@ -59,18 +60,29 @@ export function CounterpartyDocuments({ id }: CounterpartyDocumentsProps) {
                 </GridPrimary>
             ),
         },
-        { key: "number", title: t`Номер`, numeric: true, render: (item) => numberName(item.registrationNumber, t) },
+        { key: "number", title: t`Номер`, sortKey: "number", numeric: true, render: (item) => numberName(item.registrationNumber, t) },
         {
             key: "status",
             title: archive ? t`Статус до архіву` : t`Статус`,
+            sortKey: "status",
             render: (item) => <Badge tone="outline">{t(documentStatusNames[item.archivedFrom ?? item.status])}</Badge>,
         },
-        { key: "signatures", title: t`Виконано`, nowrap: true, render: (item) => `${item.signedCount} / ${item.signersCount}` },
-        { key: "author", title: t`Автор`, render: (item) => <PersonName name={item.authorName} photoId={item.authorPhotoId} /> },
+        {
+            key: "signatures",
+            title: t`Виконано`,
+            sortKey: "signatures",
+            render: (item) => `${item.signedCount} / ${item.signersCount}`,
+        },
+        {
+            key: "author",
+            title: t`Автор`,
+            sortKey: "author",
+            render: (item) => <PersonName name={item.authorName} photoId={item.authorPhotoId} />,
+        },
         {
             key: "created",
             title: t`Створено`,
-            nowrap: true,
+            sortKey: "created",
             render: (item) => <span title={formatDateTime(item.createdAt)}>{formatDay(item.createdAt)}</span>,
         },
     ];

@@ -3,13 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Files, Library, PanelTop, Plus } from "lucide-react";
 import type { DocumentTypeDto } from "@/shared/api/schema";
 import { kyivDay } from "@/shared/i18n/format";
-import { pageOf } from "@/shared/lib/pagedList";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
-import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, GridPrimary, type ListColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { managedTypesQuery } from "@/features/documents/api/documentTypesApi";
@@ -23,16 +21,25 @@ import { letterheadsAddress } from "@/features/documents/lib/letterheads";
 export function DocumentTypesPage() {
     const { t } = useLingui();
     const hub = useAdminCrumbs();
-    const [params] = useViewParams();
     const types = useQuery(managedTypesQuery);
     const day = kyivDay(new Date());
     const unit = t({ message: "ПІДРОЗДІЛ", context: "document-number" });
 
-    const columns: GridColumn<DocumentTypeDto>[] = [
+    /**
+     * The number a document of a type would get today.
+     * @param type The type.
+     * @returns The example.
+     */
+    function exampleOf(type: DocumentTypeDto): string {
+        return numberOf(type.numberTemplate, { code: type.code, unit, day });
+    }
+
+    const columns: ListColumn<DocumentTypeDto>[] = [
         {
             key: "name",
             title: t`Вид документа`,
             primary: true,
+            sortValue: (type) => type.name,
             render: (type) => (
                 <GridPrimary to={`/admin/document-types/${type.id}`} secondary={type.description}>
                     {type.name}
@@ -42,13 +49,27 @@ export function DocumentTypesPage() {
         {
             key: "number",
             title: t`Приклад номера`,
-            render: (type) => <span className={layout.mono}>{numberOf(type.numberTemplate, { code: type.code, unit, day })}</span>,
+            sortValue: exampleOf,
+            render: (type) => <span className={layout.mono}>{exampleOf(type)}</span>,
         },
-        { key: "fields", title: t`Власних полів`, end: true, render: (type) => type.fields.length },
-        { key: "documents", title: t`Документів`, end: true, render: (type) => type.documentsCount },
+        {
+            key: "fields",
+            title: t`Власних полів`,
+            end: true,
+            sortValue: (type) => type.fields.length,
+            render: (type) => type.fields.length,
+        },
+        {
+            key: "documents",
+            title: t`Документів`,
+            end: true,
+            sortValue: (type) => type.documentsCount,
+            render: (type) => type.documentsCount,
+        },
         {
             key: "state",
             title: t`Статус`,
+            sortValue: (type) => (type.isActive ? t`Активний` : t`Неактивний`),
             render: (type) => (type.isActive ? <Badge>{t`Активний`}</Badge> : <Badge tone="dashed">{t`Неактивний`}</Badge>),
         },
     ];
@@ -78,7 +99,7 @@ export function DocumentTypesPage() {
             {types.data && (
                 <DataGrid
                     columns={columns}
-                    result={pageOf(types.data, Number(params.get("page")), pageSizeOf(params, 20))}
+                    rows={types.data}
                     rowKey={(type) => type.id}
                     caption={t`Види документів`}
                     emptyIcon={Files}

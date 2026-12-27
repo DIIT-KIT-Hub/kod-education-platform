@@ -5,12 +5,12 @@ import { useQuery } from "@tanstack/react-query";
 import { DatabaseBackup, Info } from "lucide-react";
 import type { BackupRunDto, BackupStatusDto, BackupTargetDto, BackupTrigger } from "@/shared/api/schema";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
-import { pageOf } from "@/shared/lib/pagedList";
+import { momentOf } from "@/shared/lib/sorting";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
-import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, GridPrimary, type GridColumn, type ListColumn } from "@/shared/ui/DataGrid";
 import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Select } from "@/shared/ui/Select";
@@ -24,6 +24,31 @@ import { useListParams } from "@/shared/lib/listParams";
 
 /** The view parameter of the page of the summary. */
 const summaryPage = "targets";
+
+/**
+ * Where the state of a target stands among the others, in the words of its badge: from what is in order to what failed.
+ * @param target The platform or an organization with its newest backups.
+ * @returns The place.
+ */
+function stateRank(target: BackupTargetDto): number {
+    if (isUnderWay(target.newest)) {
+        return 1;
+    }
+
+    if (target.newest?.outcome === "Failed") {
+        return 5;
+    }
+
+    if (!target.newestGood) {
+        return 4;
+    }
+
+    if (target.needsAttention) {
+        return target.newestGood.problem ? 3 : 2;
+    }
+
+    return 0;
+}
 
 /** Who begins backups. */
 const triggerNames: Record<BackupTrigger, MessageDescriptor> = {
@@ -76,16 +101,16 @@ interface SummaryProps {
  */
 function Summary({ status }: SummaryProps) {
     const { t } = useLingui();
-    const { list, get } = useListParams();
     const { busy, request } = useBackupRequest();
     const attention = status.targets.filter((target) => target.needsAttention);
     const ordered = [...attention, ...status.targets.filter((target) => !target.needsAttention)];
     const hour = `${String(status.scheduleHour).padStart(2, "0")}:00`;
 
-    const columns: GridColumn<BackupTargetDto>[] = [
+    const columns: ListColumn<BackupTargetDto>[] = [
         {
             key: "name",
             title: t`Що копіюється`,
+            sortValue: (target) => target.name ?? t`Платформа`,
             primary: true,
             render: (target) =>
                 target.organizationId === null ? (
@@ -96,11 +121,11 @@ function Summary({ status }: SummaryProps) {
                     </GridPrimary>
                 ),
         },
-        { key: "state", title: t`Статус`, render: (target) => <BackupTargetBadge target={target} /> },
+        { key: "state", title: t`Статус`, sortValue: stateRank, render: (target) => <BackupTargetBadge target={target} /> },
         {
             key: "good",
             title: t`Остання вдала копія`,
-            nowrap: true,
+            sortValue: (target) => momentOf(target.newestGood?.startedAt),
             render: (target) => (target.newestGood ? formatDateTime(target.newestGood.startedAt) : "—"),
         },
         {
@@ -144,12 +169,11 @@ function Summary({ status }: SummaryProps) {
                 )}
                 <DataGrid
                     columns={columns}
-                    result={pageOf(ordered, Number(get(summaryPage)), list.pageSize)}
+                    rows={ordered}
                     rowKey={(target) => target.organizationId ?? platformTarget}
                     caption={t`Останні копії`}
                     emptyIcon={DatabaseBackup}
                     emptyTitle={t`Копій ще немає`}
-                    paged={ordered.length > list.pageSize}
                     pageParam={summaryPage}
                 />
             </div>
@@ -166,7 +190,7 @@ interface RunsProps {
 }
 
 /**
- * Every backup, newest first, with the filter by what was backed up.
+ * Every backup, newest first unless sorted by a column, with the filter by what was backed up.
  * @param props The props.
  * @returns The list.
  */
@@ -174,7 +198,15 @@ function Runs({ targets }: RunsProps) {
     const { t, i18n } = useLingui();
     const { list, get, setFilter } = useListParams();
     const target = get("target");
-    const runs = useQuery(backupsQuery({ target, page: list.page, pageSize: list.pageSize }));
+    const runs = useQuery(
+        backupsQuery({
+            target,
+            page: list.page,
+            pageSize: list.pageSize,
+            sortBy: list.sortBy,
+            descending: list.descending,
+        }),
+    );
     const names = new Map(targets.map((item) => [item.organizationId, item.name]));
 
     /**
@@ -188,21 +220,25 @@ function Runs({ targets }: RunsProps) {
         {
             key: "what",
             title: t`Що копіюється`,
+            sortKey: "what",
             primary: true,
             render: (run) => (
                 <span className={layout.stackSm}>
-                    <strong>{run.organizationId === null ? t`Платформа` : (names.get(run.organizationId) ?? run.code)}</strong>
-                    {run.folder && <span className={[layout.textSm, layout.muted].join(" ")}>{run.folder}</span>}
+                    <strong className={layout.truncate}>
+                        {run.organizationId === null ? t`Платформа` : (names.get(run.organizationId) ?? run.code)}
+                    </strong>
+                    {run.folder && <span className={[layout.truncate, layout.textSm, layout.muted].join(" ")}>{run.folder}</span>}
                 </span>
             ),
         },
         {
             key: "when",
             title: t`Коли`,
+            sortKey: "when",
             render: (run) => (
                 <span className={layout.stackSm}>
-                    <span>{formatDateTime(run.startedAt)}</span>
-                    <span className={[layout.textSm, layout.muted].join(" ")}>
+                    <span className={layout.truncate}>{formatDateTime(run.startedAt)}</span>
+                    <span className={[layout.truncate, layout.textSm, layout.muted].join(" ")}>
                         {[i18n._(triggerNames[run.trigger]), run.requestedBy].filter(Boolean).join(" · ")}
                     </span>
                 </span>
@@ -211,13 +247,15 @@ function Runs({ targets }: RunsProps) {
         {
             key: "size",
             title: t`Розмір`,
+            sortKey: "size",
             end: true,
             render: (run) => (run.sizeBytes === null ? "—" : formatFileSize(run.sizeBytes)),
         },
-        { key: "outcome", title: t`Результат`, render: (run) => <BackupOutcomeBadge run={run} /> },
+        { key: "outcome", title: t`Результат`, sortKey: "outcome", width: 28, render: (run) => <BackupOutcomeBadge run={run} /> },
         {
             key: "verified",
             title: t`Перевірено читанням`,
+            sortKey: "verified",
             render: (run) => (run.verifiedAt ? formatDateTime(run.verifiedAt) : run.outcome === "Succeeded" ? t`Ні` : "—"),
         },
     ];

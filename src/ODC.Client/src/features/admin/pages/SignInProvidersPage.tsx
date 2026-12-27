@@ -19,6 +19,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { signInProvidersApi, signInProvidersQuery } from "@/features/admin/api/signInProvidersApi";
+import { PagedItems } from "@/shared/ui/PagedItems";
 import { SignInDirectoryDialog } from "@/features/admin/components/SignInDirectoryDialog";
 import { SignInProviderDialog } from "@/features/admin/components/SignInProviderDialog";
 import styles from "./SignInProvidersPage.module.css";
@@ -79,16 +80,22 @@ export function SignInProvidersPage() {
                             </EmptyState>
                         </Card>
                     ) : (
-                        <ul className={styles.providers}>
-                            {items.map((provider) => (
-                                <li key={provider.id}>
-                                    <ProviderCard
-                                        provider={provider}
-                                        onEdit={() => (provider.kind === "Directory" ? setDirectory(provider) : setEdited(provider))}
-                                    />
-                                </li>
-                            ))}
-                        </ul>
+                        <PagedItems bare items={items}>
+                            {(shown) => (
+                                <ul className={styles.providers}>
+                                    {shown.map((provider) => (
+                                        <li key={provider.id}>
+                                            <ProviderCard
+                                                provider={provider}
+                                                onEdit={() =>
+                                                    provider.kind === "Directory" ? setDirectory(provider) : setEdited(provider)
+                                                }
+                                            />
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </PagedItems>
                     )}
                     <Card
                         title={t`Адреса повернення`}

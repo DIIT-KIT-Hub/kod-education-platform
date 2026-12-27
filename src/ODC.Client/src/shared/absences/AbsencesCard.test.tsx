@@ -38,6 +38,29 @@ describe("AbsencesCard", () => {
         expect(ended[0]?.path).toBe("/api/v1/members/me/absences/a-1");
     });
 
+    it("shows ten absences at a time, and ten of those the person stands in for", async () => {
+        const many = Array.from({ length: 11 }, (_, index) => ({ ...current, id: `a-${index}`, note: `Запис ${index + 1}` }));
+        mockApi("get", "/api/v1/members/{memberId}/absences", {
+            absences: many,
+            standsInFor: many.map((absence, index) => ({
+                ...absence,
+                member: makeUserRef({ id: `u-${index}`, fullName: `Колега ${index + 1}` }),
+            })),
+        });
+        const { user } = renderPage(<AbsencesCard memberId="me" own />);
+
+        expect(await screen.findByText("Запис 10")).toBeInTheDocument();
+        expect(screen.queryByText("Запис 11")).not.toBeInTheDocument();
+        expect(screen.queryByText("Колега 11")).not.toBeInTheDocument();
+
+        const [planned, others] = screen.getAllByRole("button", { name: "Наступна сторінка" });
+        await user.click(planned as HTMLElement);
+        expect(screen.getByText("Запис 11")).toBeInTheDocument();
+        expect(screen.queryByText("Колега 11")).not.toBeInTheDocument();
+        await user.click(others as HTMLElement);
+        expect(screen.getByText("Колега 11")).toBeInTheDocument();
+    });
+
     it("asks for the days and the substitute, and shows why the server refused", async () => {
         mockApi("get", "/api/v1/members/{memberId}/absences", { absences: [], standsInFor: [] });
         mockApi("get", "/api/v1/members/{memberId}/absences/substitutes", [

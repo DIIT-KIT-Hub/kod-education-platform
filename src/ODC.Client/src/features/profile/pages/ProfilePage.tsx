@@ -14,6 +14,7 @@ import { formatDateTime } from "@/shared/i18n/format";
 import { localeNames, locales, type Locale } from "@/shared/i18n/i18n";
 import { isFullEmailAddress } from "@/shared/lib/emailAddress";
 import { isEmailCode, normalizeEmailCode } from "@/shared/lib/emailCode";
+import { pageOf } from "@/shared/lib/pagedList";
 import { setTheme, useTheme, type Theme } from "@/shared/lib/preferences";
 import { hasTaxNumberCheckDigit } from "@/shared/lib/taxNumber";
 import { changeLanguage } from "@/shared/session/language";
@@ -31,6 +32,7 @@ import { Field } from "@/shared/ui/Field";
 import { Icon } from "@/shared/ui/Icon";
 import { List, ListItem } from "@/shared/ui/List";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { Pager } from "@/shared/ui/Pager";
 import { Segmented, type SegmentedOption } from "@/shared/ui/Segmented";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
@@ -129,6 +131,8 @@ function Identity({ profile }: ProfileCardProps) {
 function Positions({ profile }: ProfileCardProps) {
     const { t } = useLingui();
     const canOpen = hasPermission(useCurrentUser(), Permissions.structureView);
+    const [page, setPage] = useState(1);
+    const listed = pageOf(profile.positions, page, 10);
     return (
         <Card title={t`Посади`}>
             {profile.positions.length === 0 ? (
@@ -139,7 +143,7 @@ function Positions({ profile }: ProfileCardProps) {
                 />
             ) : (
                 <List>
-                    {profile.positions.map((position) => (
+                    {listed.items.map((position) => (
                         <ListItem
                             key={`${position.unitId}:${position.roleId}`}
                             to={canOpen ? `/structure/${position.unitId}` : undefined}
@@ -155,6 +159,7 @@ function Positions({ profile }: ProfileCardProps) {
                     ))}
                 </List>
             )}
+            <Pager page={listed.page} pageSize={listed.pageSize} totalCount={listed.totalCount} onPage={setPage} />
         </Card>
     );
 }
@@ -166,10 +171,12 @@ function Positions({ profile }: ProfileCardProps) {
  */
 function MyPermissions({ profile }: ProfileCardProps) {
     const { t } = useLingui();
+    const [page, setPage] = useState(1);
+    const listed = pageOf(profile.permissions, page, 10);
     return (
         <Disclosure icon={ShieldCheck} title={t`Мої дозволи`} count={profile.permissions.length}>
             <List>
-                {profile.permissions.map((permission) => (
+                {listed.items.map((permission) => (
                     <ListItem
                         key={permission.code}
                         start={<Icon icon={Check} size="sm" />}
@@ -178,6 +185,7 @@ function MyPermissions({ profile }: ProfileCardProps) {
                     />
                 ))}
             </List>
+            <Pager page={listed.page} pageSize={listed.pageSize} totalCount={listed.totalCount} onPage={setPage} />
         </Disclosure>
     );
 }

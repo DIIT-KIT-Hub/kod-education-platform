@@ -1,24 +1,29 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { Eraser, LogOut, Trash2, UserMinus, UserPlus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { ChatDetailsDto, UserLookupItemDto } from "@/shared/api/schema";
-import { revealTop } from "@/shared/lib/reveal";
+import { pageOf } from "@/shared/lib/pagedList";
+import { useReveal } from "@/shared/lib/reveal";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { confirm, confirmWithOption } from "@/shared/ui/ConfirmHost";
 import { Dialog } from "@/shared/ui/Dialog";
 import { Field } from "@/shared/ui/Field";
+import { Pager } from "@/shared/ui/Pager";
 import { PersonName } from "@/shared/ui/PersonName";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { chatApi, chatKeys, forgetHistory } from "@/features/chats/api/chatsApi";
+import { chatApi, chatKeys, chatQuery, forgetHistory } from "@/features/chats/api/chatsApi";
 import styles from "./chats.module.css";
 import { NewChatDialog } from "./NewChatDialog";
 import { PeoplePicker } from "./PeoplePicker";
+
+/** How many people of the chat stand on one page of the list. */
+const pageSize = 10;
 
 /**
  * Props of {@link MembersDialog}.
@@ -35,8 +40,8 @@ export interface MembersDialogProps {
 }
 
 /**
- * The people of a chat, first the list, then what changes it, at the end what ends the chat for the user. In a group
- * anyone renames the chat and adds people, the owner removes people, and everyone may leave; adding people to a
+ * The people of a chat, first the list (ten a page), then what changes it, at the end what ends the chat for the user. In
+ * a group anyone renames the chat and adds people, the owner removes people, and everyone may leave; adding people to a
  * one-to-one chat starts a new group with the other person (the one-to-one chat stays).
  * Everyone may clear the history for themselves; a one-to-one chat is deleted for one person or both, a group chat for
  * everyone by its owner.
@@ -51,8 +56,10 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
     const [adding, setAdding] = useState<readonly UserLookupItemDto[]>([]);
     const [busy, setBusy] = useState(false);
     const [groupFromDirect, setGroupFromDirect] = useState(false);
-    const memberList = useRef<HTMLUListElement>(null);
-    const memberCount = useRef(chat.members.length);
+    const [page, setPage] = useState(1);
+    const [addedId, setAddedId] = useState<string | null>(null);
+    const addedMember = useReveal<HTMLLIElement>(addedId);
+    const members = pageOf(chat.members, page, pageSize);
     const isGroup = chat.kind === "Group";
     const owner = chat.myRole === "Owner";
     const peer = chat.members.find((m) => m.user.id !== me);
@@ -75,14 +82,27 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
         }
     }
 
-    // The people just added stand at the end of the list, above the form that added them.
-    useEffect(() => {
-        if (chat.members.length > memberCount.current) {
-            revealTop(memberList.current?.lastElementChild as HTMLElement | null);
+    /**
+     * Adds the chosen people and shows the first of them in the list, which stands above the form and is sorted by name:
+     * they may be on another page.
+     */
+    async function addPeople(): Promise<void> {
+        const added = new Set(adding.map((person) => person.id));
+        await run(
+            async () => {
+                await chatApi.addMembers(chat.id, [...added]);
+                setAdding([]);
+            },
+            t`Не вдалося додати людей. Спробуйте ще раз.`,
+        );
+        const current = queryClient.getQueryData(chatQuery(chat.id).queryKey)?.members ?? [];
+        const first = current.findIndex((member) => added.has(member.user.id));
+        const person = current[first];
+        if (person) {
+            setPage(Math.floor(first / pageSize) + 1);
+            setAddedId(person.user.id);
         }
-
-        memberCount.current = chat.members.length;
-    }, [chat.members.length]);
+    }
 
     /**
      * Removes a person from the group after a confirmation (the owner).
@@ -226,9 +246,9 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
     return (
         <Dialog open={open} onClose={onClose} title={isGroup ? t`Учасники чату` : t`Про чат`}>
             <div className={styles.dialogBody}>
-                <ul ref={memberList} className={styles.memberList}>
-                    {chat.members.map((member) => (
-                        <li key={member.user.id} className={styles.member}>
+                <ul className={styles.memberList}>
+                    {members.items.map((member) => (
+                        <li key={member.user.id} ref={member.user.id === addedId ? addedMember : undefined} className={styles.member}>
                             <PersonName
                                 name={member.user.fullName}
                                 photoId={member.user.photoId}
@@ -251,6 +271,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
                         </li>
                     ))}
                 </ul>
+                <Pager page={members.page} pageSize={pageSize} totalCount={members.totalCount} onPage={setPage} />
 
                 {isGroup ? (
                     <section className={styles.addPeople} aria-label={t`Додати людей`}>
@@ -262,23 +283,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
                             </p>
                         )}
                         <div className={styles.dialogActions}>
-                            <Button
-                                icon={UserPlus}
-                                disabled={adding.length === 0}
-                                busy={busy}
-                                onClick={() =>
-                                    void run(
-                                        async () => {
-                                            await chatApi.addMembers(
-                                                chat.id,
-                                                adding.map((person) => person.id),
-                                            );
-                                            setAdding([]);
-                                        },
-                                        t`Не вдалося додати людей. Спробуйте ще раз.`,
-                                    )
-                                }
-                            >
+                            <Button icon={UserPlus} disabled={adding.length === 0} busy={busy} onClick={() => void addPeople()}>
                                 {t`Додати`}
                             </Button>
                         </div>

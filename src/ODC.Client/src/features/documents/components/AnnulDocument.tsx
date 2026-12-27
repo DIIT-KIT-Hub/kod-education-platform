@@ -18,6 +18,7 @@ import { toast } from "@/shared/ui/Toast";
 import { annulmentApi } from "@/features/documents/api/annulmentApi";
 import { refreshDocuments } from "@/features/documents/api/documentsApi";
 import styles from "./annulment.module.css";
+import { PagedItems } from "@/shared/ui/PagedItems";
 
 /** The longest reason (matches Document.AnnulmentGroundsMaxLength). */
 const maxReasonLength = 2000;
@@ -142,13 +143,17 @@ function AnnulDialog({
             <form className={layout.stack} noValidate onSubmit={(event) => void handleSubmit(start)(event)}>
                 <div className={layout.stackSm}>
                     <p className={layout.strong}>{approved ? t`Акт мають погодити:` : t`Акт мають підписати:`}</p>
-                    <ul className={styles.parties}>
-                        {parties.map((party) => (
-                            <li key={party.id}>
-                                <PersonName name={party.fullName} photoId={party.photoId} meta={party.position} />
-                            </li>
-                        ))}
-                    </ul>
+                    <PagedItems items={parties}>
+                        {(shown) => (
+                            <ul className={styles.parties}>
+                                {shown.map((party) => (
+                                    <li key={party.id}>
+                                        <PersonName name={party.fullName} photoId={party.photoId} meta={party.position} />
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </PagedItems>
                 </div>
                 {document.annexCount > 0 && <p>{t`Разом із документом буде анульовано всі його додатки.`}</p>}
                 <Field

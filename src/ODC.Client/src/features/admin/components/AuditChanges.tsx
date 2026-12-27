@@ -4,11 +4,14 @@ import { FileDiff } from "lucide-react";
 import { useState } from "react";
 import type { AuditChangeDto, AuditEntryDto } from "@/shared/api/schema";
 import { auditEntityNames, auditFieldName } from "@/shared/i18n/auditNames";
+import { useGridState } from "@/shared/lib/gridView";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { Dialog } from "@/shared/ui/Dialog";
 import { PersonName } from "@/shared/ui/PersonName";
 import layout from "@/shared/styles/layout.module.css";
+import { PagedItems } from "@/shared/ui/PagedItems";
 import styles from "./AuditChanges.module.css";
 
 /**
@@ -56,36 +59,72 @@ export function AuditChanges({ entry, eventName }: AuditChangesProps) {
                     {t`Зміни`} ({changes.length})
                 </Button>
             </span>
-            <Dialog open={open} onClose={() => setOpen(false)} title={t`Зміни: ${eventName}`} wide>
-                {/* Every row of the log has such a dialog: its tables are built only when it opens. */}
-                {open && (
-                    <div className={styles.changes}>
-                        {entry.action === "data.changed" && entry.details && (
-                            <p className={styles.note}>{t`Команда сервера: ${entry.details}`}</p>
-                        )}
-                        {changes.map((change, index) => (
-                            <ChangeTable key={`${change.entity}/${change.key ?? ""}/${String(index)}`} change={change} />
-                        ))}
-                    </div>
-                )}
-            </Dialog>
+            {/* The dialog stands in a cell of the log: its texts wrap although the cell is one line. */}
+            <span className={styles.wrapping}>
+                <Dialog open={open} onClose={() => setOpen(false)} title={t`Зміни: ${eventName}`} wide>
+                    {/* Every row of the log has such a dialog: its tables are built only when it opens. */}
+                    {open && (
+                        <div className={styles.changes}>
+                            {entry.action === "data.changed" && entry.details && (
+                                <p className={styles.note}>{t`Команда сервера: ${entry.details}`}</p>
+                            )}
+                            <PagedItems bare items={changes}>
+                                {(shown) =>
+                                    shown.map((change) => (
+                                        <Change
+                                            key={`${change.entity}/${change.key ?? ""}/${String(changes.indexOf(change))}`}
+                                            change={change}
+                                        />
+                                    ))
+                                }
+                            </PagedItems>
+                        </div>
+                    )}
+                </Dialog>
+            </span>
         </>
     );
 }
 
 /**
+ * A recorded change with the word of its state.
+ */
+type StatedChange = AuditChangeDto & { readonly state: keyof typeof stateNames };
+
+/**
+ * Whether a change is one of an entity, not the mark of a record cut short.
+ * @param change The change.
+ * @returns True for a change of an entity.
+ */
+function isStated(change: AuditChangeDto): change is StatedChange {
+    return change.state !== "Truncated";
+}
+
+/**
+ * One entity's change, or the note that the rest was not recorded.
+ * @param props The props.
+ * @param props.change The change.
+ * @returns The table or the note.
+ */
+function Change({ change }: { readonly change: AuditChangeDto }) {
+    const { t } = useLingui();
+    return isStated(change) ? (
+        <ChangeTable change={change} />
+    ) : (
+        <p className={styles.note}>{t`Решту змін не записано: запис завеликий.`}</p>
+    );
+}
+
+/**
  * One entity's change: its name and state, the person whose data it is (their photo, name and place of work) or else its
- * key, then a row per property with the value before and after.
+ * key, then a row per property with the value before and after: the changed ones first and marked, until a column sorts them.
  * @param props The props.
  * @param props.change The change.
  * @returns The table.
  */
-function ChangeTable({ change }: { readonly change: AuditChangeDto }) {
+function ChangeTable({ change }: { readonly change: StatedChange }) {
     const { t } = useLingui();
-    if (change.state === "Truncated") {
-        return <p className={styles.note}>{t`Решту змін не записано: запис завеликий.`}</p>;
-    }
-
+    const grid = useGridState();
     const entity = Object.hasOwn(auditEntityNames, change.entity) ? auditEntityNames[change.entity] : undefined;
     const entityName = entity ? t(entity) : change.entity;
     const fieldName = (name: string) => auditFieldName(name, t);
@@ -95,6 +134,39 @@ function ChangeTable({ change }: { readonly change: AuditChangeDto }) {
         const order = Number(changed.has(b)) - Number(changed.has(a));
         return order === 0 ? fieldName(a).localeCompare(fieldName(b)) : order;
     });
+
+    const columns: ListColumn<string>[] = [
+        {
+            key: "field",
+            title: t`Поле`,
+            sortValue: fieldName,
+            primary: true,
+            render: (name) =>
+                changed.has(name) ? (
+                    // The style of the whole row reads the mark.
+                    <span data-changed="">
+                        {fieldName(name)}
+                        <span className={layout.visuallyHidden}> ({t(changedMark)})</span>
+                    </span>
+                ) : (
+                    fieldName(name)
+                ),
+        },
+        {
+            key: "before",
+            title: t`Було`,
+            sortValue: (name) => change.before?.[name],
+            width: 28,
+            render: (name) => (change.before ? <Value value={change.before[name]} /> : "—"),
+        },
+        {
+            key: "after",
+            title: t`Стало`,
+            sortValue: (name) => change.after?.[name],
+            width: 28,
+            render: (name) => (change.after ? <Value value={change.after[name]} /> : "—"),
+        },
+    ];
 
     return (
         <section className={styles.change} aria-label={`${entityName} ${change.person?.fullName ?? change.key ?? ""}`.trim()}>
@@ -106,27 +178,15 @@ function ChangeTable({ change }: { readonly change: AuditChangeDto }) {
                 </Badge>
             </header>
             {change.person && <PersonName name={change.person.fullName} photoId={change.person.photoId} meta={change.person.workplace} />}
-            <table className={styles.table}>
-                <thead>
-                    <tr>
-                        <th scope="col">{t`Поле`}</th>
-                        <th scope="col">{t`Було`}</th>
-                        <th scope="col">{t`Стало`}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {names.map((name) => (
-                        <tr key={name} className={changed.has(name) ? styles.changed : undefined}>
-                            <th scope="row">
-                                {fieldName(name)}
-                                {changed.has(name) && <span className={layout.visuallyHidden}> ({t(changedMark)})</span>}
-                            </th>
-                            <td data-label={t`Було`}>{change.before ? <Value value={change.before[name]} /> : "—"}</td>
-                            <td data-label={t`Стало`}>{change.after ? <Value value={change.after[name]} /> : "—"}</td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
+            <DataGrid
+                columns={columns}
+                rows={names}
+                state={grid}
+                rowKey={(name) => name}
+                caption={entityName}
+                emptyIcon={FileDiff}
+                emptyTitle={t`Нічого не змінено`}
+            />
         </section>
     );
 }
@@ -138,9 +198,5 @@ function ChangeTable({ change }: { readonly change: AuditChangeDto }) {
  * @returns The value.
  */
 function Value({ value }: { readonly value: string | null | undefined }) {
-    return value === null || value === undefined ? (
-        <span className={styles.empty}>null</span>
-    ) : (
-        <span className={styles.value}>{value}</span>
-    );
+    return value ?? <span className={styles.empty}>null</span>;
 }

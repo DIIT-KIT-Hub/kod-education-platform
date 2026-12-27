@@ -4,8 +4,9 @@ import { ArrowLeft, MessageCircle, Network, Pencil, Plus, Users } from "lucide-r
 import { Link, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import type { UnitDetailsDto, UnitStaffItemDto } from "@/shared/api/schema";
+import { readGridView } from "@/shared/lib/gridView";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
@@ -151,9 +152,8 @@ function Staff({ unitId }: { readonly unitId: string }) {
     const user = useCurrentUser();
     const [params, setParams] = useViewParams();
     const search = params.get("search") ?? undefined;
-    const page = Math.max(1, Number(params.get("page")) || 1);
-    const pageSize = pageSizeOf(params);
-    const staff = useQuery(unitStaffQuery(unitId, { search, page, pageSize }));
+    const { page, pageSize, sortBy, descending } = readGridView(params);
+    const staff = useQuery(unitStaffQuery(unitId, { search, page, pageSize, sortBy: sortBy ?? undefined, descending }));
 
     /**
      * Searches the staff from the first page.
@@ -175,17 +175,14 @@ function Staff({ unitId }: { readonly unitId: string }) {
         {
             key: "name",
             title: t`Працівник`,
+            sortKey: "name",
             primary: true,
-            render: (item) => (
-                <span className={layout.row}>
-                    <PersonName name={item.fullName} photoId={item.photoId} />
-                    {item.isLeadership && <Badge tone="inverse">{t`Керівник`}</Badge>}
-                </span>
-            ),
+            render: (item) => <PersonName name={item.fullName} photoId={item.photoId} meta={item.isLeadership ? t`Керівник` : undefined} />,
         },
         {
             key: "position",
             title: t`Посада`,
+            sortKey: "position",
             render: (item) => (
                 <>
                     {item.position}
@@ -196,24 +193,14 @@ function Staff({ unitId }: { readonly unitId: string }) {
         {
             key: "email",
             title: t`Електронна пошта`,
-            render: (item) => (
-                <a className={[layout.link, styles.contact].join(" ")} href={`mailto:${item.email}`}>
-                    {item.email}
-                </a>
-            ),
+            sortKey: "email",
+            render: (item) => item.email,
         },
         {
             key: "phone",
             title: t`Телефон`,
-            nowrap: true,
-            render: (item) =>
-                item.phoneNumber ? (
-                    <a className={[layout.link, styles.contact].join(" ")} href={`tel:${item.phoneNumber}`}>
-                        {item.phoneNumber}
-                    </a>
-                ) : (
-                    "—"
-                ),
+            sortKey: "phone",
+            render: (item) => item.phoneNumber ?? "—",
         },
     ];
 

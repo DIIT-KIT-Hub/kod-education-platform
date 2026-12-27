@@ -1,13 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { LifeBuoy, Plus } from "lucide-react";
-import { Link } from "react-router";
 import type { TicketListItemDto } from "@/shared/api/schema";
 import { ticketCategoryNames, ticketStatusNames } from "@/shared/i18n/display";
 import { formatAgo, formatDateTime } from "@/shared/i18n/format";
-import layout from "@/shared/styles/layout.module.css";
 import { ButtonLink } from "@/shared/ui/Button";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { ResetFilters } from "@/shared/ui/ResetFilters";
@@ -38,19 +36,17 @@ export function TicketsPage() {
             sortKey: "number",
             primary: true,
             render: (ticket) => (
-                <Link className={styles.subjectLink} to={`/requests/${ticket.id}`}>
-                    <span className={styles.number}>№ {ticket.number}</span>
-                    <span className={layout.strong}>{ticket.subject}</span>
-                </Link>
+                <GridPrimary to={`/requests/${ticket.id}`} secondary={<span className={styles.number}>№ {ticket.number}</span>}>
+                    {ticket.subject}
+                </GridPrimary>
             ),
         },
-        { key: "category", title: t`Категорія`, render: (ticket) => t(ticketCategoryNames[ticket.category]) },
+        { key: "category", title: t`Категорія`, sortKey: "category", render: (ticket) => t(ticketCategoryNames[ticket.category]) },
         { key: "status", title: t`Статус`, sortKey: "status", render: (ticket) => <TicketStatusBadge status={ticket.status} /> },
         {
             key: "updated",
             title: t`Оновлено`,
             sortKey: "updated",
-            nowrap: true,
             render: (ticket) => <span title={formatDateTime(ticket.lastActivityAt)}>{formatAgo(ticket.lastActivityAt)}</span>,
         },
     ];

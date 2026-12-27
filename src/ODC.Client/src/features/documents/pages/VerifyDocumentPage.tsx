@@ -22,6 +22,7 @@ import { SkeletonText } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
 import { publicVerificationQuery } from "@/features/documents/api/documentVerificationApi";
 import { LocalFileCheck } from "@/features/documents/components/LocalFileCheck";
+import { PagedItems } from "@/shared/ui/PagedItems";
 import { PublicImportedSignatures } from "@/features/documents/components/PublicImportedSignatures";
 import { codeOf, importedStateText, levelMeaning, stateTexts } from "@/features/documents/lib/verification";
 import styles from "./VerifyDocumentPage.module.css";
@@ -247,11 +248,18 @@ function VerifiedDocument({ document }: { readonly document: VerifiedDocumentDto
                     {document.signatures.length === 0 ? (
                         <p className={layout.muted}>{t`Чинних підписів немає.`}</p>
                     ) : (
-                        <ol className={styles.signatures}>
-                            {document.signatures.map((signature) => (
-                                <PublicSignature key={`${signature.certificateSerialNumber} ${signature.signedAt}`} signature={signature} />
-                            ))}
-                        </ol>
+                        <PagedItems items={document.signatures}>
+                            {(shown, offset) => (
+                                <ol start={offset + 1} className={styles.signatures}>
+                                    {shown.map((signature) => (
+                                        <PublicSignature
+                                            key={`${signature.certificateSerialNumber} ${signature.signedAt}`}
+                                            signature={signature}
+                                        />
+                                    ))}
+                                </ol>
+                            )}
+                        </PagedItems>
                     )}
                     {annulled > 0 && <p className={layout.muted}>{t`Анульовано підписів після змін документа: ${annulled}`}</p>}
                 </Card>
@@ -276,34 +284,38 @@ function Annexes({ annexes }: { readonly annexes: readonly VerifiedAnnexDto[] })
             title={t`Додатки`}
             subtitle={t`Файли, які належать до цього документа. Кожен підписаний додаток має власну сторінку перевірки.`}
         >
-            <ol className={styles.signatures}>
-                {annexes.map((annex) => {
-                    const { registrationNumber } = annex;
-                    const name = registrationNumber ? t`Додаток № ${registrationNumber}` : t`Додаток без номера`;
-                    return (
-                        <li key={registrationNumber ?? annex.fileSha256} className={styles.signature}>
-                            <h3 className={styles.signer}>{name}</h3>
-                            <DescriptionList
-                                items={[
-                                    [t`Розмір файлу`, formatFileSize(annex.fileSize)],
-                                    [
-                                        "SHA-256",
-                                        <span key="hash" className={[layout.mono, layout.textSm].join(" ")}>
-                                            {annex.fileSha256}
-                                        </span>,
-                                    ],
-                                    [t`Чинних підписів`, annex.signatureCount],
-                                ]}
-                            />
-                            {annex.verificationAddress && (
-                                <a className={[layout.link, styles.ownLine].join(" ")} href={annex.verificationAddress}>
-                                    {registrationNumber ? t`Перевірити додаток № ${registrationNumber}` : t`Перевірити додаток`}
-                                </a>
-                            )}
-                        </li>
-                    );
-                })}
-            </ol>
+            <PagedItems items={annexes}>
+                {(shown, offset) => (
+                    <ol start={offset + 1} className={styles.signatures}>
+                        {shown.map((annex) => {
+                            const { registrationNumber } = annex;
+                            const name = registrationNumber ? t`Додаток № ${registrationNumber}` : t`Додаток без номера`;
+                            return (
+                                <li key={registrationNumber ?? annex.fileSha256} className={styles.signature}>
+                                    <h3 className={styles.signer}>{name}</h3>
+                                    <DescriptionList
+                                        items={[
+                                            [t`Розмір файлу`, formatFileSize(annex.fileSize)],
+                                            [
+                                                "SHA-256",
+                                                <span key="hash" className={[layout.mono, layout.textSm].join(" ")}>
+                                                    {annex.fileSha256}
+                                                </span>,
+                                            ],
+                                            [t`Чинних підписів`, annex.signatureCount],
+                                        ]}
+                                    />
+                                    {annex.verificationAddress && (
+                                        <a className={[layout.link, styles.ownLine].join(" ")} href={annex.verificationAddress}>
+                                            {registrationNumber ? t`Перевірити додаток № ${registrationNumber}` : t`Перевірити додаток`}
+                                        </a>
+                                    )}
+                                </li>
+                            );
+                        })}
+                    </ol>
+                )}
+            </PagedItems>
         </Card>
     );
 }

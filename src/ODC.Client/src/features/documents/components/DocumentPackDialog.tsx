@@ -23,6 +23,7 @@ import { toast } from "@/shared/ui/Toast";
 import { documentPackQuery, installDocumentPack, refreshDocumentPacks } from "@/features/documents/api/documentPacksApi";
 import { numberOf } from "@/features/documents/lib/documentTypes";
 import styles from "./DocumentPackDialog.module.css";
+import { PagedItems } from "@/shared/ui/PagedItems";
 
 /**
  * Props of {@link DocumentPackDialog}.
@@ -292,15 +293,19 @@ function PackResult({ result }: { readonly result: DocumentPackInstallationDto }
                 {t`Перевірте поля, нумерацію та маршрути: автори вже можуть обирати ці види.`}
             </Alert>
             {count > 0 && (
-                <ul className={styles.created}>
-                    {result.types.map((type) => (
-                        <li key={type.id}>
-                            <Link to={`/admin/document-types/${type.id}`} className={layout.link}>
-                                {type.name}
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
+                <PagedItems items={result.types}>
+                    {(shown) => (
+                        <ul className={styles.created}>
+                            {shown.map((type) => (
+                                <li key={type.id}>
+                                    <Link to={`/admin/document-types/${type.id}`} className={layout.link}>
+                                        {type.name}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </PagedItems>
             )}
             {routeName && <p>{t`Створено базовий маршрут «${routeName}».`}</p>}
             {skipped !== "" && <p>{t`Не додано, бо такі види вже з'явилися: ${skipped}.`}</p>}

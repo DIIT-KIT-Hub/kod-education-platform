@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { makePage } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi } from "@/test/server";
 import { chooseOption } from "@/test/signing";
 import { SealUsesPage } from "./SealUsesPage";
@@ -41,12 +41,40 @@ describe("SealUsesPage", () => {
                 makeUse({ id: "use-2", documentId: null, documentTitle: null, registrationNumber: "2026/000006", isAnnulled: true }),
             ]),
         );
-        renderPage(<SealUsesPage />, { path: "/documents/seal-uses" });
+        const { user } = renderPage(<SealUsesPage />, { path: "/documents/seal-uses" });
 
-        expect(await screen.findByRole("link", { name: /Наказ про відпустку/ })).toHaveAttribute("href", "/documents/doc-1");
+        const link = await screen.findByRole("link", { name: /Наказ про відпустку/ });
+        expect(link).toHaveAttribute("href", "/documents/doc-1");
         expect(screen.getByText("№ 2026/000006").closest("a")).toBeNull();
         expect(screen.getByText("Анульовано після змін документа")).toBeInTheDocument();
         expect(screen.getAllByText("ЄДРПОУ 00032112")).toHaveLength(2);
+
+        // The row of a document out of reach opens nothing, the other one opens as a whole.
+        await user.click(within(screen.getByText("№ 2026/000006").closest("tr") as HTMLElement).getByText("ЄДРПОУ 00032112"));
+        expect(link).toBeInTheDocument();
+        await user.click(within(link.closest("tr") as HTMLElement).getByText("ЄДРПОУ 00032112"));
+        expect(await navigatedTo()).toBe("/documents/doc-1");
+    });
+
+    it("asks for ten uses, the newest first, and sorts by every column", async () => {
+        mockApi("get", "/api/v1/documents/seal-uses/people", []);
+        const calls = mockApi("get", "/api/v1/documents/seal-uses", makePage([makeUse()]));
+        const { user } = renderPage(<SealUsesPage />, { path: "/documents/seal-uses" });
+        await screen.findByRole("link", { name: /Наказ про відпустку/ });
+        expect(calls[0]?.query.get("PageSize")).toBe("10");
+        expect(calls[0]?.query.get("SortBy")).toBeNull();
+
+        for (const [heading, key] of [
+            ["Документ", "document"],
+            ["Коли", "used"],
+            ["Хто наклав", "person"],
+            ["Організація", "organization"],
+            ["Сертифікат", "certificate"],
+        ] as const) {
+            await user.click(within(await screen.findByRole("columnheader", { name: heading })).getByRole("button"));
+            await waitFor(() => expect(calls.at(-1)?.query.get("SortBy")).toBe(key));
+            expect(calls.at(-1)?.query.get("Descending")).toBe("false");
+        }
     });
 
     it("filters by the person and takes the filter off when nothing is found", async () => {

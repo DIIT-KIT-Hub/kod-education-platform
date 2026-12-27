@@ -3,8 +3,7 @@ import { Mailbox } from "lucide-react";
 import type { AppealReportRowDto, AppealReportSectionDto } from "@/shared/api/schema";
 import { formatNumber } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
-import { EmptyState } from "@/shared/ui/EmptyState";
-import styles from "./ReportTable.module.css";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 
 /** A column of figures. */
 interface FigureColumn {
@@ -15,17 +14,23 @@ interface FigureColumn {
 }
 
 /**
- * A breakdown of the report: a table of numbers, whose rows keep their figures side by side on a phone too.
+ * The view parameter of a breakdown's page: the breakdowns stand on one page, and each is paged and sorted on its own.
+ * @param section The section.
+ * @returns The name of the parameter.
+ */
+export function reportPageParam(section: AppealReportSectionDto): string {
+    return `report${section.dimension}`;
+}
+
+/**
+ * A breakdown of the report: a table of numbers, the most numerous rows first until a heading is pressed. The figures of
+ * all the rows together stand in the cards above the breakdowns, so the table has no row of totals.
  * @param props The section.
  * @returns The table, or what stands in its place when nothing came in the period.
  */
 export function ReportTable({ section }: { readonly section: AppealReportSectionDto }) {
     const { t } = useLingui();
-    if (section.rows.length === 0) {
-        return <EmptyState icon={Mailbox} title={t`За цей період звернень не було`} />;
-    }
-
-    const columns: readonly FigureColumn[] = [
+    const figures: readonly FigureColumn[] = [
         { key: "received", title: t`Надійшло` },
         { key: "inTime", title: t`Вчасно` },
         { key: "late", title: t`Із запізненням` },
@@ -33,31 +38,32 @@ export function ReportTable({ section }: { readonly section: AppealReportSection
         { key: "overdue", title: t`Прострочено` },
         { key: "notConsidered", title: t`Не розглядалися` },
     ];
+    const columns: ListColumn<AppealReportRowDto>[] = [
+        {
+            key: "name",
+            title: section.name,
+            primary: true,
+            sortValue: (row) => row.name,
+            render: (row) => <span className={layout.strong}>{row.name}</span>,
+        },
+        ...figures.map(({ key, title }): ListColumn<AppealReportRowDto> => ({
+            key,
+            title,
+            end: true,
+            sortValue: (row) => row[key],
+            render: (row) => formatNumber(row[key]),
+        })),
+    ];
     return (
-        <table className={styles.table}>
-            <caption className={layout.visuallyHidden}>{section.name}</caption>
-            <thead>
-                <tr>
-                    <th scope="col">{section.name}</th>
-                    {columns.map((column) => (
-                        <th key={column.key} scope="col" className={styles.number}>
-                            {column.title}
-                        </th>
-                    ))}
-                </tr>
-            </thead>
-            <tbody>
-                {section.rows.map((row) => (
-                    <tr key={section.rows.indexOf(row)}>
-                        <th scope="row">{row.name}</th>
-                        {columns.map((column) => (
-                            <td key={column.key} className={styles.number} data-label={column.title}>
-                                {formatNumber(row[column.key])}
-                            </td>
-                        ))}
-                    </tr>
-                ))}
-            </tbody>
-        </table>
+        <DataGrid
+            columns={columns}
+            rows={section.rows}
+            // Two units may have the same name, so a row is known by its place in the report.
+            rowKey={(row) => String(section.rows.indexOf(row))}
+            caption={section.name}
+            emptyIcon={Mailbox}
+            emptyTitle={t`За цей період звернень не було`}
+            pageParam={reportPageParam(section)}
+        />
     );
 }

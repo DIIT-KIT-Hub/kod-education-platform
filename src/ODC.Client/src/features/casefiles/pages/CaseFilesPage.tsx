@@ -6,9 +6,9 @@ import { describeError } from "@/shared/api/problem";
 import type { CaseFileListItemDto } from "@/shared/api/schema";
 import { caseFileStateNames } from "@/shared/i18n/display";
 import { formatDay } from "@/shared/i18n/format";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { readGridView } from "@/shared/lib/gridView";
+import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
-import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
@@ -23,7 +23,7 @@ import { toast } from "@/shared/ui/Toast";
 import { caseFilesApi, caseFilesQuery, caseFileYearsQuery, refreshCaseFiles } from "@/features/casefiles/api/caseFilesApi";
 import { CaseSections } from "@/features/casefiles/components/CaseSections";
 import { RetentionTerm } from "@/features/casefiles/components/RetentionTerm";
-import { caseFileStates, caseFileStateTones, pageNumber } from "@/features/casefiles/lib/caseFiles";
+import { caseFileStates, caseFileStateTones } from "@/features/casefiles/lib/caseFiles";
 
 /**
  * The nomenclature of cases by years, and the closed cases whose retention period is over.
@@ -45,14 +45,17 @@ export function CaseFilesPage() {
     const year = everyYear ? undefined : Number(chosen) || latest;
     const search = params.get("search") ?? undefined;
     const state = expired ? undefined : caseFileStates.find((item) => item === params.get("state"));
+    const view = readGridView(params);
     const result = useQuery({
         ...caseFilesQuery({
             year,
             state,
             expired: expired || undefined,
             search,
-            page: pageNumber(params.get("page")),
-            pageSize: pageSizeOf(params),
+            page: view.page,
+            pageSize: view.pageSize,
+            sortBy: view.sortBy ?? undefined,
+            descending: view.descending,
         }),
         enabled: everyYear || chosen !== null || !years.isPending,
     });
@@ -122,6 +125,7 @@ export function CaseFilesPage() {
         {
             key: "title",
             title: t`Справа`,
+            sortKey: "title",
             primary: true,
             render: (item) => (
                 <GridPrimary to={`/case-files/${item.id}`} secondary={item.unitName}>
@@ -129,27 +133,39 @@ export function CaseFilesPage() {
                 </GridPrimary>
             ),
         },
-        { key: "index", title: t`Індекс`, numeric: true, render: (item) => item.index },
-        ...(everyYear ? [{ key: "year", title: t`Рік`, numeric: true, render: (item: CaseFileListItemDto) => item.year }] : []),
+        { key: "index", title: t`Індекс`, sortKey: "index", numeric: true, render: (item) => item.index },
+        ...(everyYear
+            ? [{ key: "year", title: t`Рік`, sortKey: "year", numeric: true, render: (item: CaseFileListItemDto) => item.year }]
+            : []),
         {
             key: "retention",
             title: t`Строк зберігання`,
-            nowrap: true,
+            sortKey: "retention",
             render: (item) => <RetentionTerm kind={item.retentionKind} years={item.retentionYears} />,
         },
         ...(expired
-            ? [{ key: "until", title: t`Зберігали до`, nowrap: true, render: (item: CaseFileListItemDto) => formatDay(item.retainUntil) }]
+            ? [
+                  {
+                      key: "until",
+                      title: t`Зберігали до`,
+                      sortKey: "until",
+                      render: (item: CaseFileListItemDto) => formatDay(item.retainUntil),
+                  },
+              ]
             : []),
-        { key: "documents", title: t`Документів`, end: true, render: (item) => item.documentCount },
+        { key: "documents", title: t`Документів`, sortKey: "documents", end: true, render: (item) => item.documentCount },
         {
             key: "state",
             title: t`Статус`,
+            sortKey: "state",
+            // Up to three badges in one line.
+            width: 30,
             render: (item) => (
-                <div className={layout.cluster}>
-                    <Badge tone={caseFileStateTones[item.state]}>{t(caseFileStateNames[item.state])}</Badge>
-                    {item.isHeld && <Badge tone="warning">{t`Знищення заборонено`}</Badge>}
+                <>
+                    <Badge tone={caseFileStateTones[item.state]}>{t(caseFileStateNames[item.state])}</Badge>{" "}
+                    {item.isHeld && <Badge tone="warning">{t`Знищення заборонено`}</Badge>}{" "}
                     {item.isInAct && item.state !== "Destroyed" && <Badge tone="outline">{t`В акті`}</Badge>}
-                </div>
+                </>
             ),
         },
     ];

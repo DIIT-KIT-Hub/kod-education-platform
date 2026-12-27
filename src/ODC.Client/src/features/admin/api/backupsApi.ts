@@ -19,6 +19,10 @@ export interface BackupFilters {
     readonly page: number;
     /** The page size. */
     readonly pageSize: number;
+    /** The column the list is sorted by; the newest first without one. */
+    readonly sortBy?: string | undefined;
+    /** Whether the order is descending. */
+    readonly descending?: boolean | undefined;
 }
 
 /**
@@ -40,7 +44,7 @@ export function isUnderWay(run: BackupRunDto | null | undefined): boolean {
 }
 
 /**
- * A page of the backups, newest first; asked again while one of them is under way.
+ * A page of the backups, newest first unless sorted by a column; asked again while one of them is under way.
  * @param filters The filter and the paging.
  * @returns The query.
  */
@@ -56,6 +60,8 @@ export function backupsQuery(filters: BackupFilters) {
                         query: {
                             Page: filters.page,
                             PageSize: filters.pageSize,
+                            SortBy: filters.sortBy,
+                            Descending: filters.descending,
                             Platform: platform || undefined,
                             OrganizationId: platform ? undefined : filters.target,
                         },

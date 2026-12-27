@@ -5,15 +5,14 @@ import { useState, type ReactNode } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ScimConnectionDto, ScimTokenDto } from "@/shared/api/schema";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
-import { pageOf } from "@/shared/lib/pagedList";
 import { insideQuotes } from "@/shared/lib/quotes";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { momentOf } from "@/shared/lib/sorting";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { CopyButton } from "@/shared/ui/CopyButton";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { scimApi, scimConnectionsQuery, scimKey, scimOptionsQuery } from "@/features/integrations/api/scimApi";
@@ -112,34 +111,52 @@ interface ConnectionTableProps {
 }
 
 /**
- * A table of connections, those not revoked first.
+ * A table of connections, those not revoked first until a column is chosen to sort by.
  * @param props The props.
  * @returns The table.
  */
 function ConnectionTable({ connections, lifetimeDays, emptyAction, onRenewed }: ConnectionTableProps) {
     const { t } = useLingui();
-    const [params] = useViewParams();
     const ordered = connections.toSorted((left, right) => Number(left.endedAt !== null) - Number(right.endedAt !== null));
-    const columns: GridColumn<ScimConnectionDto>[] = [
+    const columns: ListColumn<ScimConnectionDto>[] = [
         {
             key: "name",
             title: t`З'єднання`,
             primary: true,
+            sortValue: (connection) => connection.name,
             render: (connection) => (
-                <span className={styles.lines}>
-                    <span className={styles.name}>{connection.name}</span>
-                    <span className={styles.code}>{`${connection.beginning}…`}</span>
-                    <ConnectionState connection={connection} />
-                </span>
+                <>
+                    <span className={styles.cellTitle}>{connection.name}</span>
+                    <span className={styles.cellLine}>
+                        <ConnectionState connection={connection} /> <span className={styles.code}>{`${connection.beginning}…`}</span>
+                    </span>
+                </>
             ),
         },
-        { key: "unit", title: t`Підрозділ`, render: (connection) => connection.unitName || t`Підрозділу вже немає` },
-        { key: "role", title: t`Роль`, render: (connection) => connection.roleName || t`Ролі вже немає` },
-        { key: "expires", title: t`Токен діє до`, nowrap: true, numeric: true, render: (connection) => <Moment at={connection.expiresAt} /> },
+        {
+            key: "unit",
+            title: t`Підрозділ`,
+            sortValue: (connection) => connection.unitName,
+            render: (connection) => connection.unitName || t`Підрозділу вже немає`,
+        },
+        {
+            key: "role",
+            title: t`Роль`,
+            sortValue: (connection) => connection.roleName,
+            render: (connection) => connection.roleName || t`Ролі вже немає`,
+        },
+        {
+            key: "expires",
+            title: t`Токен діє до`,
+            numeric: true,
+            sortValue: (connection) => momentOf(connection.expiresAt),
+            render: (connection) => <Moment at={connection.expiresAt} />,
+        },
         {
             key: "used",
             title: t`Останнє використання`,
             numeric: true,
+            sortValue: (connection) => momentOf(connection.lastUsedAt),
             render: (connection) => (connection.lastUsedAt === null ? t`Ще не використовувалося` : <Moment at={connection.lastUsedAt} />),
         },
         {
@@ -156,7 +173,7 @@ function ConnectionTable({ connections, lifetimeDays, emptyAction, onRenewed }: 
     return (
         <DataGrid
             columns={columns}
-            result={pageOf(ordered, Number(params.get("page")), pageSizeOf(params))}
+            rows={ordered}
             rowKey={(connection) => connection.id}
             caption={t`З'єднання SCIM організації`}
             emptyIcon={Users}
@@ -257,7 +274,7 @@ function ConnectionActions({
     }
 
     return (
-        <span className={styles.tools}>
+        <span className={styles.rowTools}>
             <Button variant="ghost" size="sm" icon={RefreshCw} iconOnly busy={renew.isPending} onClick={() => void askToRenew()}>
                 {t`Видати новий токен для «${name}»`}
             </Button>

@@ -62,6 +62,21 @@ async function dialogOf(name: string): Promise<HTMLElement> {
 }
 
 describe("the provisioning connections", () => {
+    it("shows ten at a time and sorts by a heading", async () => {
+        const { user } = renderTab(
+            ...Array.from({ length: 12 }, (_, index) =>
+                makeConnection({ id: `s-${index + 1}`, name: `Система ${index + 1}`, unitName: `Відділ ${12 - index}` }),
+            ),
+        );
+
+        const table = within(await screen.findByRole("table", { name: "З'єднання SCIM організації" }));
+        expect(table.getAllByRole("row")).toHaveLength(11);
+        expect(table.queryByText("Система 12")).not.toBeInTheDocument();
+
+        await user.click(table.getByRole("button", { name: "Підрозділ" }));
+        await waitFor(() => expect(table.getAllByRole("row")[1]).toHaveTextContent("Система 12"));
+    });
+
     it("asks for the name, the unit and the role before anything is sent", async () => {
         const created = mockApi("post", "/api/v1/integrations/scim-connections", {});
         const { user } = renderTab();

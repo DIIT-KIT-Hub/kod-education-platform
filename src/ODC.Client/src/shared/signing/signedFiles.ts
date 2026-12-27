@@ -12,7 +12,7 @@ export interface SignedFileFilters {
     readonly search?: string | undefined;
     readonly page: number;
     readonly pageSize: number;
-    /** `title`, `created` or `size`; newest first without one. */
+    /** `title`, `format`, `check`, `created` or `size`; newest first without one. */
     readonly sortBy?: string | undefined;
     readonly descending?: boolean | undefined;
 }

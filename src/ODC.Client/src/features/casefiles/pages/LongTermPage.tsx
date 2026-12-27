@@ -2,12 +2,12 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { IntegrityItemDto } from "@/shared/api/schema";
 import { integrityFailureNames } from "@/shared/i18n/display";
 import { formatDay } from "@/shared/i18n/format";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { readGridView } from "@/shared/lib/gridView";
+import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
@@ -20,7 +20,6 @@ import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { acknowledgeIntegrityFailure, documentIntegrityQuery, integrityKey } from "@/features/casefiles/api/documentIntegrityApi";
 import { CaseSections } from "@/features/casefiles/components/CaseSections";
-import { pageNumber } from "@/features/casefiles/lib/caseFiles";
 
 /** How far ahead the report may look, in months. */
 const horizons: readonly number[] = [6, 12, 24, 36, 60];
@@ -40,11 +39,12 @@ export function LongTermPage() {
     const [running, setRunning] = useState<string | null>(null);
     const damaged = params.get("view") === "damaged";
     const months = horizons.find((item) => item === Number(params.get("months"))) ?? defaultHorizon;
-    const report = useQuery(documentIntegrityQuery(damaged ? undefined : months, pageNumber(params.get("page")), pageSizeOf(params)));
+    const report = useQuery(documentIntegrityQuery(damaged ? undefined : months, readGridView(params)));
     const days = report.data?.intervalDays;
 
     /**
-     * Changes what the report shows and returns to its first page.
+     * Changes what the report shows and returns to its first page. The two reports have different columns, so the order of one
+     * is not kept for the other.
      * @param key The parameter.
      * @param value The value.
      */
@@ -52,6 +52,11 @@ export function LongTermPage() {
         const next = new URLSearchParams(params);
         next.set(key, value);
         next.delete("page");
+        if (key === "view") {
+            next.delete("sortBy");
+            next.delete("descending");
+        }
+
         setParams(next, { replace: true });
     }
 
@@ -76,6 +81,7 @@ export function LongTermPage() {
         {
             key: "title",
             title: t`Документ`,
+            sortKey: "title",
             primary: true,
             render: (item) =>
                 item.title === null ? (
@@ -84,29 +90,32 @@ export function LongTermPage() {
                     <GridPrimary to={`/documents/${item.documentId}`}>{item.title}</GridPrimary>
                 ),
         },
-        { key: "number", title: t`Номер`, numeric: true, render: (item) => item.registrationNumber },
+        { key: "number", title: t`Номер`, sortKey: "number", numeric: true, render: (item) => item.registrationNumber },
         {
             key: "case",
             title: t`Справа`,
-            render: (item) => (
-                <Link className={layout.link} to={`/case-files/${item.caseFile.id}`}>
-                    {`${item.caseFile.index} (${item.caseFile.year})`}
-                </Link>
-            ),
+            sortKey: "case",
+            render: (item) => `${item.caseFile.index} (${item.caseFile.year})`,
         },
         ...(damaged
             ? [
                   {
                       key: "failure",
                       title: t`Що сталося`,
+                      sortKey: "failure",
                       render: (item: IntegrityItemDto) =>
                           item.failure && <Badge tone="danger">{t(integrityFailureNames[item.failure])}</Badge>,
                   },
-                  { key: "failed", title: t`Виявлено`, nowrap: true, render: (item: IntegrityItemDto) => formatDay(item.failedAt) },
+                  {
+                      key: "failed",
+                      title: t`Виявлено`,
+                      sortKey: "failed",
+                      render: (item: IntegrityItemDto) => formatDay(item.failedAt),
+                  },
                   {
                       key: "actions",
                       title: t`Дії`,
-                      actions: true,
+                      actions: true as const,
                       render: (item: IntegrityItemDto) =>
                           item.acknowledgedAt ? (
                               <Badge tone="dashed">{t`Взято до відома`}</Badge>
@@ -128,13 +137,13 @@ export function LongTermPage() {
                   {
                       key: "until",
                       title: t`Підписи можна перевірити до`,
-                      nowrap: true,
+                      sortKey: "until",
                       render: (item: IntegrityItemDto) => formatDay(item.verifiableUntil),
                   },
                   {
                       key: "checked",
                       title: t`Файли перевірено`,
-                      nowrap: true,
+                      sortKey: "checked",
                       render: (item: IntegrityItemDto) => formatDay(item.checkedAt),
                   },
               ]),

@@ -62,27 +62,6 @@
     tab-size: 4;
 }
 
-.table {
-    border-collapse: collapse;
-    background: var(--ds-color-surface);
-    font-size: var(--ds-fs-sm);
-}
-
-.table th,
-.table td {
-    max-width: 24rem;
-    padding: var(--ds-space-2) var(--ds-space-3);
-    border: 1px solid var(--ds-color-border);
-    text-align: start;
-    vertical-align: top;
-    white-space: pre-wrap;
-    overflow-wrap: break-word;
-}
-
-.table th {
-    font-weight: 700;
-}
-
 /* A phone: more of its width for the file. */
 @media (max-width: 480px) {
     .toolbar {

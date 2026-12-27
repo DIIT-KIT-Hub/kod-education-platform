@@ -138,9 +138,16 @@
     display: none;
 }
 
-/* Who sees what. */
+/* Who sees what: on a phone the table scrolls sideways, the page itself stays. */
+.scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+}
+
 .table {
     width: 100%;
+    min-width: 40rem;
     border-collapse: collapse;
     font-size: var(--ds-fs-sm);
 }
@@ -204,45 +211,6 @@
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-sm);
     text-wrap: pretty;
-}
-
-/* Phones: every line of the table becomes a short list with the places named. */
-@media (max-width: 767.98px) {
-    .table,
-    .table caption,
-    .table tbody,
-    .table tr,
-    .table tbody th,
-    .table td {
-        display: block;
-    }
-
-    .table thead {
-        display: none;
-    }
-
-    .table tbody tr {
-        padding-block: var(--ds-space-3);
-        border-top: 1px solid var(--ds-color-border);
-    }
-
-    .table tbody :is(th, td) {
-        padding: var(--ds-space-1) 0;
-        border: 0;
-    }
-
-    .table tbody td {
-        display: grid;
-        /* On the narrowest phones the place gives way, so the answer keeps room for its words. */
-        grid-template-columns: minmax(0, 8.5rem) minmax(8rem, 1fr);
-        gap: var(--ds-space-3);
-    }
-
-    .table tbody td::before {
-        content: attr(data-label);
-        color: var(--ds-color-text-subtle);
-        font-weight: 500;
-    }
 }
 
 @media (min-width: 768px) {

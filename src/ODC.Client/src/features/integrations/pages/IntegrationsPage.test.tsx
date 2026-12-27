@@ -156,6 +156,23 @@ describe("the API keys", () => {
         expect(created[0]?.body).toMatchObject({ scopes: expect.arrayContaining(["documents.view", "mcp.read"]) });
     });
 
+    it("shows ten keys at a time and sorts the whole list by a heading", async () => {
+        const keys = Array.from({ length: 12 }, (_, index) => makeKey({ id: `k-${index + 1}`, name: `Програма ${index + 1}` }));
+        const { user } = renderKeys(keys);
+
+        const table = within(await screen.findByRole("table", { name: "Мої ключі API" }));
+        expect(table.getAllByRole("row")).toHaveLength(11);
+        await user.click(screen.getByRole("link", { name: "Наступна сторінка" }));
+        expect(await table.findByText("Програма 12")).toBeInTheDocument();
+        expect(table.getAllByRole("row")).toHaveLength(3);
+
+        // Another order starts from the first page; a second press turns it round, and digits count by their value.
+        await user.click(table.getByRole("button", { name: "Ключ" }));
+        await waitFor(() => expect(table.getAllByRole("row")[1]).toHaveTextContent("Програма 1"));
+        await user.click(table.getByRole("button", { name: "Ключ" }));
+        await waitFor(() => expect(table.getAllByRole("row")[1]).toHaveTextContent("Програма 12"));
+    });
+
     it("says why a key ended and offers to revoke only one in force", async () => {
         renderKeys([makeKey(), makeKey({ id: "k-3", name: "Стара", endedAt: "2026-12-05T08:00:00Z", endReason: "AccountChanged" })]);
 
@@ -255,7 +272,7 @@ describe("the webhooks", () => {
             createdAt: "2026-12-04T08:00:00Z",
             finishedAt: "2026-12-05T08:00:00Z",
         };
-        mockApi("get", "/api/v1/integrations/webhooks/{id}/deliveries", makePage([delivery]));
+        const listed = mockApi("get", "/api/v1/integrations/webhooks/{id}/deliveries", makePage([delivery]));
         const retried = mockApi("post", "/api/v1/integrations/webhooks/{id}/deliveries/{deliveryId}/retry", 204);
         const { user } = renderWebhooks(makeWebhook());
 
@@ -263,6 +280,10 @@ describe("the webhooks", () => {
         expect(await screen.findByText("Не доставлено")).toBeInTheDocument();
         expect(screen.getByText("Сервер не прийняв подію")).toBeInTheDocument();
         expect(screen.getByText("500")).toBeInTheDocument();
+        expect(listed[0]?.query.get("PageSize")).toBe("10");
+        expect(listed[0]?.query.has("SortBy")).toBe(false);
+        await user.click(screen.getByRole("button", { name: "Статус" }));
+        await waitFor(() => expect(listed.at(-1)?.query.get("SortBy")).toBe("status"));
         await user.click(screen.getByRole("button", { name: "Надіслати ще раз" }));
 
         expect(await screen.findByText("Подію поставлено в чергу")).toBeInTheDocument();

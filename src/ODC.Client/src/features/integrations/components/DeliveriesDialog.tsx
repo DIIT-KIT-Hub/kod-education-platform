@@ -1,17 +1,16 @@
 import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { History, RefreshCw, RotateCcw } from "lucide-react";
-import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { WebhookDeliveryDto, WebhookDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";
+import { useGridState } from "@/shared/lib/gridView";
 import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
 import { Dialog } from "@/shared/ui/Dialog";
-import { Pager } from "@/shared/ui/Pager";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { deliveriesQuery, integrationKeys, integrationsApi } from "@/features/integrations/api/integrationsApi";
@@ -46,8 +45,8 @@ export function DeliveriesDialog({ webhook, onClose }: { readonly webhook: Webho
  */
 function Deliveries({ webhook }: { readonly webhook: WebhookDto }) {
     const { t } = useLingui();
-    const [page, setPage] = useState(1);
-    const deliveries = useQuery(deliveriesQuery(webhook.id, page));
+    const grid = useGridState();
+    const deliveries = useQuery(deliveriesQuery(webhook.id, grid.view));
     if (deliveries.isPending) {
         return <SkeletonTable rows={4} columns={4} />;
     }
@@ -58,21 +57,36 @@ function Deliveries({ webhook }: { readonly webhook: WebhookDto }) {
     }
 
     const columns: GridColumn<WebhookDeliveryDto>[] = [
-        { key: "event", title: t`Подія`, primary: true, render: (delivery) => <EventName name={delivery.eventType} /> },
+        {
+            key: "event",
+            title: t`Подія`,
+            sortKey: "event",
+            primary: true,
+            render: (delivery) => <EventName name={delivery.eventType} />,
+        },
         {
             key: "status",
             title: t`Статус`,
+            sortKey: "status",
+            width: 28,
             render: (delivery) => <DeliveryState delivery={delivery} />,
         },
-        { key: "attempts", title: t`Спроби`, numeric: true, end: true, render: (delivery) => delivery.attempts },
+        { key: "attempts", title: t`Спроби`, sortKey: "attempts", numeric: true, end: true, render: (delivery) => delivery.attempts },
         {
             key: "code",
             title: t`Код відповіді`,
+            sortKey: "code",
             numeric: true,
             end: true,
             render: (delivery) => delivery.lastStatusCode ?? "—",
         },
-        { key: "time", title: t`Час`, numeric: true, render: (delivery) => formatDateTime(delivery.lastAttemptAt ?? delivery.createdAt) },
+        {
+            key: "time",
+            title: t`Час`,
+            sortKey: "time",
+            numeric: true,
+            render: (delivery) => formatDateTime(delivery.lastAttemptAt ?? delivery.createdAt),
+        },
         {
             key: "actions",
             title: t`Дії`,
@@ -84,13 +98,7 @@ function Deliveries({ webhook }: { readonly webhook: WebhookDto }) {
 
     return (
         <div className={layout.stack}>
-            <div className={layout.rowBetween}>
-                <Pager
-                    page={deliveries.data.page}
-                    pageSize={deliveries.data.pageSize}
-                    totalCount={deliveries.data.totalCount}
-                    onPage={setPage}
-                />
+            <div>
                 <Button variant="ghost" size="sm" icon={RefreshCw} busy={deliveries.isFetching} onClick={() => void deliveries.refetch()}>
                     {t`Оновити`}
                 </Button>
@@ -103,7 +111,7 @@ function Deliveries({ webhook }: { readonly webhook: WebhookDto }) {
                 emptyIcon={History}
                 emptyTitle={t`Подій ще не було`}
                 emptyText={t`Надішліть перевірку, щоб побачити, чи приймає її Ваш сервер.`}
-                paged={false}
+                state={grid}
             />
         </div>
     );
@@ -118,31 +126,32 @@ function EventName({ name }: { readonly name: string }) {
     const { t } = useLingui();
     const title = eventTitle(name);
     return (
-        <span className={styles.lines}>
-            {title && <span className={styles.name}>{t(title)}</span>}
-            <span className={styles.code}>{name}</span>
-        </span>
+        <>
+            {title && <span className={styles.cellTitle}>{t(title)}</span>}
+            <span className={styles.cellLine}>
+                <span className={styles.code}>{name}</span>
+            </span>
+        </>
     );
 }
 
 /**
- * Where a delivery stands: its state, why the last attempt failed and when the next one is due.
+ * Where a delivery stands: its state, and in one line under it why the last attempt failed and when the next one is due.
  * @param props The delivery.
- * @returns The lines.
+ * @returns The two lines.
  */
 function DeliveryState({ delivery }: { readonly delivery: WebhookDeliveryDto }) {
     const { t } = useLingui();
     const state = deliveryStates[delivery.status];
     const failure = failureOf(delivery);
     const next = formatDateTime(delivery.nextAttemptAt);
+    const awaited = delivery.status === "Pending" && delivery.attempts > 0 && delivery.nextAttemptAt !== null;
+    const details = [failure && t(failure), awaited && t`Наступна спроба: ${next}`].filter(Boolean).join(" · ");
     return (
-        <span className={styles.lines}>
+        <>
             <Badge tone={state.tone}>{t(state.title)}</Badge>
-            {failure && <span className={layout.textSm}>{t(failure)}</span>}
-            {delivery.status === "Pending" && delivery.attempts > 0 && delivery.nextAttemptAt && (
-                <span className={[layout.textSm, layout.muted].join(" ")}>{t`Наступна спроба: ${next}`}</span>
-            )}
-        </span>
+            {details && <span className={styles.cellLine}>{details}</span>}
+        </>
     );
 }
 

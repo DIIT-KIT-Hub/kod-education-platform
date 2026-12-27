@@ -3,6 +3,7 @@ import { api } from "@/shared/api/client";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
 import type { CaseFileRequestDto, CaseFileState, RollOverResultDto } from "@/shared/api/schema";
+import type { GridView } from "@/shared/lib/gridView";
 
 /**
  * What narrows the list of cases.
@@ -28,6 +29,10 @@ export interface CaseFilePageRequest extends CaseFileFilters {
     readonly page: number;
     /** How many rows it has. */
     readonly pageSize: number;
+    /** The sort key; the latest year first without one. */
+    readonly sortBy?: string | undefined;
+    /** Whether the greatest comes first. */
+    readonly descending?: boolean | undefined;
 }
 
 /**
@@ -39,7 +44,7 @@ export const caseFileKeys = {
     years: ["case-files", "years"] as const,
     units: ["case-files", "units"] as const,
     details: (id: string) => ["case-files", "details", id] as const,
-    inventory: (id: string, page: number, pageSize: number) => ["case-files", "inventory", id, page, pageSize] as const,
+    inventory: (id: string, view: GridView) => ["case-files", "inventory", id, view] as const,
 };
 
 /**
@@ -63,6 +68,8 @@ export function caseFilesQuery(request: CaseFilePageRequest) {
                             Search: request.search,
                             Page: request.page,
                             PageSize: request.pageSize,
+                            SortBy: request.sortBy,
+                            Descending: request.descending,
                         },
                     },
                 }),
@@ -103,15 +110,27 @@ export function caseFileQuery(id: string) {
 /**
  * A page of the inventory of a case: its documents, the destroyed ones too.
  * @param id The case.
- * @param page The page, from 1.
- * @param pageSize How many rows it has.
+ * @param view The page and the order; that of registration without a sort key.
  * @returns The query.
  */
-export function caseInventoryQuery(id: string, page: number, pageSize: number) {
+export function caseInventoryQuery(id: string, view: GridView) {
     return queryOptions({
-        queryKey: caseFileKeys.inventory(id, page, pageSize),
+        queryKey: caseFileKeys.inventory(id, view),
         queryFn: ({ signal }) =>
-            unwrap(api.GET("/api/v1/case-files/{id}/inventory", { signal, params: { path: { id }, query: { page, pageSize } } })),
+            unwrap(
+                api.GET("/api/v1/case-files/{id}/inventory", {
+                    signal,
+                    params: {
+                        path: { id },
+                        query: {
+                            page: view.page,
+                            pageSize: view.pageSize,
+                            sortBy: view.sortBy ?? undefined,
+                            descending: view.descending,
+                        },
+                    },
+                }),
+            ),
         placeholderData: (previous) => previous,
     });
 }

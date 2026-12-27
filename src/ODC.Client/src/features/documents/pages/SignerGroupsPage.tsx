@@ -1,24 +1,19 @@
-import { Plural, useLingui } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { SignerGroupDto } from "@/shared/api/schema";
-import { pageOf } from "@/shared/lib/pagedList";
 import { insideQuotes } from "@/shared/lib/quotes";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { refreshSignerGroups, signerGroupsApi, signerGroupsQuery } from "@/features/documents/api/signerGroupsApi";
 import { SignerGroupDialog } from "@/features/documents/components/SignerGroupDialog";
-
-/** How many names of a group a row shows. */
-const shownNames = 3;
 
 /**
  * What the dialog is open for: a new group, or one that is changed. The number begins a fresh form every time.
@@ -36,7 +31,6 @@ interface Editing {
  */
 export function SignerGroupsPage() {
     const { t } = useLingui();
-    const [params] = useViewParams();
     const groups = useQuery(signerGroupsQuery);
     const [open, setOpen] = useState(false);
     const [editing, setEditing] = useState<Editing>({ group: null, turn: 0 });
@@ -50,9 +44,21 @@ export function SignerGroupsPage() {
         setOpen(true);
     }
 
-    const columns: GridColumn<SignerGroupDto>[] = [
-        { key: "name", title: t`Група`, primary: true, render: (group) => <span className={layout.strong}>{group.name}</span> },
-        { key: "people", title: t`Учасники групи`, render: (group) => <GroupPeople group={group} /> },
+    const columns: ListColumn<SignerGroupDto>[] = [
+        {
+            key: "name",
+            title: t`Група`,
+            primary: true,
+            sortValue: (group) => group.name,
+            render: (group) => <span className={layout.strong}>{group.name}</span>,
+        },
+        {
+            key: "people",
+            title: t`Учасники групи`,
+            width: 40,
+            sortValue: namesOf,
+            render: namesOf,
+        },
         {
             key: "actions",
             title: t`Дії`,
@@ -82,7 +88,7 @@ export function SignerGroupsPage() {
             {groups.data && (
                 <DataGrid
                     columns={columns}
-                    result={pageOf(groups.data, Number(params.get("page")), pageSizeOf(params, 20))}
+                    rows={groups.data}
                     rowKey={(group) => group.id}
                     caption={t`Групи для маршрутів`}
                     emptyIcon={Users}
@@ -97,23 +103,12 @@ export function SignerGroupsPage() {
 }
 
 /**
- * The first people of a group and how many more there are.
- * @param props The group.
- * @returns The text.
+ * The people of a group in one line.
+ * @param group The group.
+ * @returns The names.
  */
-function GroupPeople({ group }: { readonly group: SignerGroupDto }) {
-    const { members } = group;
-    const rest = members.length - shownNames;
-    return (
-        <span>
-            {members
-                .slice(0, shownNames)
-                .map((member) => member.fullName)
-                .join(", ")}
-            {rest > 0 && " "}
-            {rest > 0 && <Plural value={rest} one="і ще # людина" few="і ще # людини" many="і ще # людей" other="і ще # людини" />}
-        </span>
-    );
+function namesOf(group: SignerGroupDto): string {
+    return group.members.map((member) => member.fullName).join(", ");
 }
 
 /**

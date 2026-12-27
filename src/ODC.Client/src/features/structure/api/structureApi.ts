@@ -3,12 +3,19 @@ import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 
 /**
- * The search and paging of a unit's staff (from the address).
+ * The search, order and paging of a unit's staff (from the address).
  */
 export interface StaffFilters {
+    /** The text searched for. */
     readonly search?: string | undefined;
+    /** The 1-based page. */
     readonly page: number;
+    /** The page size. */
     readonly pageSize: number;
+    /** The column the staff is sorted by; the leaders come first without one. */
+    readonly sortBy?: string | undefined;
+    /** Whether the order is descending. */
+    readonly descending?: boolean | undefined;
 }
 
 /**
@@ -44,7 +51,7 @@ export function unitQuery(id: string) {
 /**
  * A page of a unit's staff.
  * @param id The unit.
- * @param filters The search and paging.
+ * @param filters The search, order and paging.
  * @returns The query.
  */
 export function unitStaffQuery(id: string, filters: StaffFilters) {
@@ -54,7 +61,16 @@ export function unitStaffQuery(id: string, filters: StaffFilters) {
             unwrap(
                 api.GET("/api/v1/organization-units/{id}/staff", {
                     signal,
-                    params: { path: { id }, query: { Search: filters.search, Page: filters.page, PageSize: filters.pageSize } },
+                    params: {
+                        path: { id },
+                        query: {
+                            Search: filters.search,
+                            Page: filters.page,
+                            PageSize: filters.pageSize,
+                            SortBy: filters.sortBy,
+                            Descending: filters.descending,
+                        },
+                    },
                 }),
             ),
         placeholderData: (previous) => previous,

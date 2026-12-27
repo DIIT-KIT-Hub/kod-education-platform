@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { canBeDestroyed, pageNumber } from "./caseFiles";
+import { canBeDestroyed, retentionLength } from "./caseFiles";
 
-describe("pageNumber", () => {
-    it.each([
-        [null, 1],
-        ["", 1],
-        ["3", 3],
-        ["0", 1],
-        ["-2", 1],
-        ["x", 1],
-    ])("reads %s as %i", (text, page) => {
-        expect(pageNumber(text)).toBe(page);
+describe("retentionLength", () => {
+    it("goes from no term through the years to keeping for ever", () => {
+        const lengths = [
+            retentionLength("UntilNoLongerNeeded", null),
+            retentionLength("Years", 3),
+            retentionLength("Years", 75),
+            retentionLength("Permanent", null),
+        ];
+
+        expect(lengths).toEqual([...lengths].sort((left, right) => left - right));
+        expect(new Set(lengths).size).toBe(4);
     });
 });
 

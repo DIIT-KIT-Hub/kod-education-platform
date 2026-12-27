@@ -61,11 +61,25 @@ export interface AppealTerms {
 }
 
 /**
+ * The order of the register.
+ */
+export interface AppealOrder {
+    /** The sort key of the column; null for the order of the tab. */
+    readonly sortBy: string | null;
+    /** Whether the greatest comes first. */
+    readonly descending: boolean;
+}
+
+/** The order of the tab itself. */
+const ownOrder: AppealOrder = { sortBy: null, descending: false };
+
+/**
  * The keys of the queries of citizens' appeals.
  */
 export const appealKeys = {
     all: ["appeals"] as const,
-    list: (filters: AppealFilters, page: number, pageSize: number) => ["appeals", "list", filters, page, pageSize] as const,
+    list: (filters: AppealFilters, page: number, pageSize: number, order: AppealOrder) =>
+        ["appeals", "list", filters, page, pageSize, order.sortBy, order.descending] as const,
     details: (id: string) => ["appeals", "details", id] as const,
     report: (from: string, to: string) => ["appeals", "report", from, to] as const,
 };
@@ -75,12 +89,14 @@ export const appealKeys = {
  * @param filters The filters.
  * @param page The page, from 1.
  * @param pageSize How many rows it has.
+ * @param order The order; that of the tab unless given.
  * @returns The query.
  */
-export function appealListQuery(filters: AppealFilters, page: number, pageSize: number) {
+export function appealListQuery(filters: AppealFilters, page: number, pageSize: number, order = ownOrder) {
+    const sorting = order.sortBy === null ? {} : { sortBy: order.sortBy, descending: order.descending };
     return queryOptions({
-        queryKey: appealKeys.list(filters, page, pageSize),
-        queryFn: ({ signal }) => unwrap(api.POST("/api/v1/appeals/searches", { signal, body: { ...filters, page, pageSize } })),
+        queryKey: appealKeys.list(filters, page, pageSize, order),
+        queryFn: ({ signal }) => unwrap(api.POST("/api/v1/appeals/searches", { signal, body: { ...filters, page, pageSize, ...sorting } })),
         placeholderData: (previous) => previous,
     });
 }

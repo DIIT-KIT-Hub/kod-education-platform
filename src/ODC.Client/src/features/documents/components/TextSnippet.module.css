@@ -1,13 +1,12 @@
-/* A piece of a document's text under its title: three lines at most, the found words marked. */
+/* A piece of a document's text under its title: one line that is cut, the found words marked. */
 .snippet {
-    display: -webkit-box;
+    display: block;
     margin-top: var(--ds-space-1);
     overflow: hidden;
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-sm);
-    overflow-wrap: anywhere;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .origin {

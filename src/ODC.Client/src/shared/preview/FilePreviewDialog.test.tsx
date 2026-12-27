@@ -213,6 +213,28 @@ describe("FilePreviewDialog", () => {
         expect(screen.getByRole("table", { name: "list.csv" })).toBeInTheDocument();
     });
 
+    it("shows ten rows of a CSV at a time, in the order of the file until a heading sorts them", async () => {
+        const rows = Array.from({ length: 12 }, (_, index) => `Рядок ${index + 1};${12 - index}`);
+        const { user } = await show("list.csv", ["Назва;Кількість", ...rows].join("\n"));
+
+        const table = within(await screen.findByRole("table", { name: "list.csv" }));
+        expect(table.getAllByRole("row")).toHaveLength(11);
+        expect(table.getAllByRole("row")[1]).toHaveTextContent("Рядок 112");
+        await user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+        expect(table.getAllByRole("row")).toHaveLength(3);
+        expect(table.getByText("Рядок 12")).toBeInTheDocument();
+
+        await user.click(table.getByRole("button", { name: "Кількість" }));
+        await waitFor(() => expect(table.getAllByRole("row")[1]).toHaveTextContent("Рядок 121"));
+    });
+
+    it("shows a CSV of headings alone as the text it is", async () => {
+        await show("list.csv", "Назва;Кількість");
+
+        await waitFor(() => expect(stage("list.csv").textContent).toBe("Назва;Кількість"));
+        expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    });
+
     it("warns about the rows left out only while the table is shown", async () => {
         const { user } = await show("list.csv", "a,b\n".repeat(maxTableRows + 5));
 

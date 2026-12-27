@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
 import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUser, makeUserRef, type Schemas } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
 import { makeResolutionRow } from "@/features/documents/testing/resolutions";
@@ -96,10 +96,34 @@ describe("ResolutionsPage", () => {
                 }),
             ]),
         );
-        renderLists();
+        const { user } = renderLists();
 
         expect(await screen.findByText("3 робочі дні після строку")).toBeInTheDocument();
         expect(screen.getByText("Змінено після підпису")).toBeInTheDocument();
+
+        // The whole row opens the resolution on its document.
+        await user.click(screen.getByText("3 робочі дні після строку"));
+        expect(await navigatedTo()).toBe("/documents/doc-1#resolution-res-1");
+    });
+
+    it("asks for ten resolutions and sorts by every column", async () => {
+        const calls = mockApi("get", "/api/v1/resolutions", makePage([makeResolutionRow()]));
+        const { user } = renderLists("/documents/resolutions?scope=Controlled");
+        await screen.findByRole("table", { name: "На контролі" });
+        expect(calls.at(-1)?.query.get("PageSize")).toBe("10");
+        expect(calls.at(-1)?.query.get("SortBy")).toBeNull();
+
+        for (const [heading, key] of [
+            ["Доручення", "text"],
+            ["Статус", "state"],
+            ["Строк", "due"],
+            ["Автор", "author"],
+            ["Відповідальна людина", "responsible"],
+        ] as const) {
+            await user.click(within(await screen.findByRole("columnheader", { name: heading })).getByRole("button"));
+            await waitFor(() => expect(calls.at(-1)?.query.get("SortBy")).toBe(key));
+            expect(calls.at(-1)?.query.get("Descending")).toBe("false");
+        }
     });
 
     it("filters by the state", async () => {
@@ -183,6 +207,54 @@ describe("ControlBoardPage", () => {
         const taken = within(await screen.findByRole("table", { name: "Доручення, зняті з контролю" }));
         expect(taken.getByText("Питання вирішено")).toBeInTheDocument();
         expect(taken.getByText("Коваленко Марія")).toBeInTheDocument();
+    });
+
+    it("pages the units and the people by ten and sorts each list on its own, the removals by the server", async () => {
+        const letters = "АБВГДЕЖЗІКЛМ";
+        const [unit] = makeBoard().units;
+        const [person] = makeBoard().people;
+        mockApi(
+            "get",
+            "/api/v1/resolutions/control",
+            makeBoard({
+                units: Array.from({ length: 12 }, (_, index) => ({
+                    ...(unit as Schemas["ControlBoardDto"]["units"][number]),
+                    unitId: `unit-${index + 1}`,
+                    name: `Відділ ${letters[index] ?? ""}`,
+                    overdue: index,
+                })),
+                people: Array.from({ length: 11 }, (_, index) => ({
+                    ...(person as Schemas["ControlBoardDto"]["people"][number]),
+                    person: makeUserRef({ id: `user-${index + 1}`, fullName: `Працівник ${letters[index] ?? ""}` }),
+                })),
+            }),
+        );
+        const removals = mockRemovals([
+            {
+                id: "change-1",
+                resolution: makeResolutionRow({ isControlled: false }),
+                by: makeUserRef({ id: "user-1", fullName: "Коваленко Марія" }),
+                removedAt: "2027-01-09T09:00:00Z",
+                reason: "Питання вирішено",
+            },
+        ]);
+        const { user } = renderPage(<ControlBoardPage />, { path: "/documents/control", url: "/documents/control" });
+
+        const units = within(await screen.findByRole("table", { name: "Доручення за підрозділами" }));
+        const people = within(screen.getByRole("table", { name: "Доручення за людьми" }));
+        expect(units.getAllByRole("row")).toHaveLength(11);
+        expect(people.getAllByRole("row")).toHaveLength(11);
+
+        await user.click(units.getByRole("button", { name: "Прострочено" }));
+        await user.click(units.getByRole("button", { name: "Прострочено" }));
+        await waitFor(() => expect(units.getAllByRole("row")[1]).toHaveTextContent("Відділ М"));
+        expect(people.getAllByRole("row")[1]).toHaveTextContent("Працівник А");
+
+        const taken = within(await screen.findByRole("table", { name: "Доручення, зняті з контролю" }));
+        await user.click(taken.getByRole("button", { name: "Причина" }));
+        await waitFor(() => expect(removals.at(-1)?.query.get("SortBy")).toBe("reason"));
+        expect(removals.at(-1)?.query.get("PageSize")).toBe("10");
+        expect(units.getAllByRole("row")[1]).toHaveTextContent("Відділ М");
     });
 
     it("says so when nothing is under control", async () => {

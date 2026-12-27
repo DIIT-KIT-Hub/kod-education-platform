@@ -26,6 +26,7 @@ import {
     type RouteDraft,
 } from "@/features/documents/lib/savedRoutes";
 import { OwnRouteNote } from "./OwnRouteNote";
+import { PagedItems } from "@/shared/ui/PagedItems";
 import { RouteLine, RouteSummary } from "./RouteLine";
 import { RouteScope } from "./RouteScope";
 import styles from "./SavedRoutes.module.css";
@@ -99,13 +100,17 @@ function RouteGroups({ base, own, wide = false, onChoose }: RouteGroupsProps) {
         .map(({ title, items }) => (
             <section key={title} className={layout.stackSm} aria-label={title}>
                 {base.length > 0 && <h4 className={styles.groupTitle}>{title}</h4>}
-                <ul className={[styles.options, wide && styles.columns].filter(Boolean).join(" ")}>
-                    {items.map((route) => (
-                        <li key={route.id}>
-                            <RouteOption route={route} onChoose={onChoose} />
-                        </li>
-                    ))}
-                </ul>
+                <PagedItems items={items}>
+                    {(shown) => (
+                        <ul className={[styles.options, wide && styles.columns].filter(Boolean).join(" ")}>
+                            {shown.map((route) => (
+                                <li key={route.id}>
+                                    <RouteOption route={route} onChoose={onChoose} />
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </PagedItems>
             </section>
         ));
 }
@@ -195,7 +200,9 @@ export function SavedRouteChoice({ routes, compact, onApply }: SavedRouteChoiceP
                                 {t`Маршрутів не знайдено`}
                             </p>
                         )}
+                        {/* Another search starts from the first page. */}
                         <RouteGroups
+                            key={term}
                             base={found.filter((route) => route.isShared)}
                             own={found.filter((route) => !route.isShared)}
                             wide

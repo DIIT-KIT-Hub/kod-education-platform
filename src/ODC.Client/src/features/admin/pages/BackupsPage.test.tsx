@@ -1,7 +1,7 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makePage, type Schemas } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { json, mockApi, problem } from "@/test/server";
 import { choose, findToast } from "@/features/admin/testing/helpers";
 import { BackupsPage } from "./BackupsPage";
@@ -88,6 +88,29 @@ describe("BackupsPage", () => {
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
+    it("sorts the newest backups here and every backup on the server, apart from each other", async () => {
+        mockApi("get", "/api/v1/backups/status", makeStatus());
+        const asked = mockApi("get", "/api/v1/backups", makePage([makeRun()]));
+        const page = renderPage(<BackupsPage />, { path: "/admin/backups" });
+
+        const summary = await screen.findByRole("table", { name: "Останні копії" });
+        await page.user.click(within(summary).getByRole("button", { name: "Статус" }));
+        await waitFor(() => expect(within(summary).getAllByRole("row")[1]).toHaveTextContent("Гаразд"));
+        expect(asked.at(-1)?.query.has("SortBy")).toBe(false);
+
+        const all = await screen.findByRole("table", { name: "Усі копії" });
+        for (const [title, key] of [
+            ["Що копіюється", "what"],
+            ["Коли", "when"],
+            ["Розмір", "size"],
+            ["Результат", "outcome"],
+            ["Перевірено читанням", "verified"],
+        ] as const) {
+            await page.user.click(within(all).getByRole("button", { name: title }));
+            await waitFor(() => expect(asked.at(-1)?.query.get("SortBy")).toBe(key));
+        }
+    });
+
     it("asks for a backup of one organization and of the platform", async () => {
         mockApi("get", "/api/v1/backups/status", makeStatus());
         mockApi("get", "/api/v1/backups", makePage([]));
@@ -99,6 +122,20 @@ describe("BackupsPage", () => {
         await page.user.click(await screen.findByRole("button", { name: "Створити зараз: Платформа" }));
 
         await expect.poll(() => asked.map((call) => call.body)).toEqual([{ organizationId: "o-2" }, { organizationId: null }]);
+    });
+
+    it("opens an organization by a press in its row, never by the button of the row", async () => {
+        mockApi("get", "/api/v1/backups/status", makeStatus());
+        mockApi("get", "/api/v1/backups", makePage([]));
+        mockApi("post", "/api/v1/backups", () => json({ id: "r-3" }, 202));
+        const page = renderPage(<BackupsPage />, { path: "/admin/backups" });
+
+        await page.user.click(await screen.findByRole("button", { name: "Створити зараз: Фонд" }));
+        await findToast("Резервну копію замовлено: сервер створить її у фоні");
+        expect(screen.queryByTestId("location")).not.toBeInTheDocument();
+
+        await page.user.click(screen.getByText("Остання спроба не вдалася"));
+        expect(await navigatedTo()).toBe("/admin/organizations/FUND");
     });
 
     it("shows the refusal while the same backup is under way", async () => {

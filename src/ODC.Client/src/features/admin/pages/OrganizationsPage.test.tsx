@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { formatDateTime } from "@/shared/i18n/format";
 import type { Schemas } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { json, mockApi } from "@/test/server";
 import { OrganizationsPage } from "./OrganizationsPage";
 
@@ -56,7 +56,7 @@ describe("OrganizationsPage", () => {
         const suspended = await rowOf("Фонд");
         expect(within(suspended).getByText("Призупинена")).toBeInTheDocument();
         // Suspending, deleting and new passwords are on the page of the organization, away from a slip in a list.
-        expect(screen.queryAllByRole("button")).toHaveLength(0);
+        expect(within(org).queryAllByRole("button")).toHaveLength(0);
         expect(screen.getByRole("link", { name: "Нова організація" })).toHaveAttribute("href", "/admin/units/new");
         expect(within(org).getByRole("link", { name: "Перша організація" })).toHaveAttribute("href", "/admin/organizations/ORG");
         expect(within(org).getByText("11.11.2026")).toHaveAttribute("title", formatDateTime("2026-11-11T21:40:00Z"));
@@ -85,7 +85,7 @@ describe("OrganizationsPage", () => {
         expect(asked).toHaveLength(answered);
     }, 20_000);
 
-    it("marks an organization whose deletion keeps failing and leads to its page for the reason", async () => {
+    it("marks an organization whose deletion keeps failing and says when it last failed", async () => {
         const deleting = { state: "Deleting", isCurrent: false } as const;
         mockApi("get", "/api/v1/organizations", [
             makeOrganization({ ...deleting, deletionFailedAt: "2026-12-20T10:30:00Z" }),
@@ -93,10 +93,40 @@ describe("OrganizationsPage", () => {
         ]);
         renderPage(<OrganizationsPage />, { path: "/admin/organizations" });
 
-        const mark = within(await rowOf("Перша організація")).getByRole("link", { name: "Видалення не вдається" });
-        expect(mark).toHaveAttribute("href", "/admin/organizations/ORG");
-        expect(mark.title).toContain(formatDateTime("2026-12-20T10:30:00Z"));
+        const mark = within(await rowOf("Перша організація")).getByText("Видалення не вдається");
+        expect(mark.closest("a")).toBeNull();
+        expect(mark.closest("[title]")).toHaveAttribute("title", expect.stringContaining(formatDateTime("2026-12-20T10:30:00Z")));
         expect(within(await rowOf("Фонд")).queryByText("Видалення не вдається")).not.toBeInTheDocument();
+    });
+
+    it("shows ten organizations a page and sorts the whole registry by a column", async () => {
+        mockApi(
+            "get",
+            "/api/v1/organizations",
+            Array.from({ length: 11 }, (_, index) =>
+                makeOrganization({ id: `o-${index}`, code: `O${index}`, name: `Коледж ${index + 10}`, memberCount: index }),
+            ),
+        );
+        const page = renderPage(<OrganizationsPage />, { path: "/admin/organizations" });
+        const names = () => screen.getAllByRole("link", { name: /^Коледж/ }).map((link) => link.textContent);
+
+        await rowOf("Коледж 10");
+        expect(names()).toHaveLength(10);
+        await page.user.click(screen.getByRole("button", { name: "Працівники" }));
+        await page.user.click(screen.getByRole("button", { name: "Працівники" }));
+        await waitFor(() => expect(names()[0]).toBe("Коледж 20"));
+
+        await page.user.click(screen.getByRole("link", { name: "Наступна сторінка" }));
+        await waitFor(() => expect(names()).toEqual(["Коледж 10"]));
+    });
+
+    it("opens an organization by a press anywhere in its row", async () => {
+        mockApi("get", "/api/v1/organizations", [makeOrganization(), fund]);
+        const page = renderPage(<OrganizationsPage />, { path: "/admin/organizations" });
+
+        await page.user.click(within(await rowOf("Фонд")).getByText("Призупинена"));
+
+        expect(await navigatedTo()).toBe("/admin/organizations/FUND");
     });
 
     it("sums up the registry", async () => {

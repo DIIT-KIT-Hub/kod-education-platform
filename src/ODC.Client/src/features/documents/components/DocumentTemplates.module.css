@@ -3,42 +3,41 @@
     margin-top: var(--ds-space-6);
 }
 
-.list {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--ds-space-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.template {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--ds-space-3);
-    padding: var(--ds-space-4);
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-color-surface-2);
-}
-
-.row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ds-space-3);
-}
-
-.text {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--ds-space-1);
-    flex: 1 1 16rem;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
 .name {
+    display: block;
+    overflow: hidden;
     font-weight: 700;
+    text-overflow: ellipsis;
+}
+
+/* Who uploaded the file, under the day. */
+.person {
+    display: block;
+    overflow: hidden;
+    margin-top: 0.15rem;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+    text-overflow: ellipsis;
+}
+
+/* What keeps the template from the authors, a line under its name. */
+.problem {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-1);
+    max-width: 100%;
+    margin-top: 0.15rem;
+    color: var(--ds-color-danger);
+    font-size: var(--ds-fs-xs);
+    font-weight: 700;
+}
+
+.problem > svg {
+    flex: none;
+}
+
+.problem > span {
+    min-width: 0;
 }
 
 /* What a template may hold: the mark and what stands in its place. */

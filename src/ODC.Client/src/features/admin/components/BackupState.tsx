@@ -45,7 +45,7 @@ export function BackupOutcomeBadge({ run }: BackupOutcomeBadgeProps) {
                     {i18n._(outcomeNames[run.outcome])}
                 </Badge>
             </span>
-            {run.problem && <span className={[layout.textSm, layout.muted].join(" ")}>{run.problem}</span>}
+            {run.problem && <span className={[layout.truncate, layout.textSm, layout.muted].join(" ")}>{run.problem}</span>}
         </span>
     );
 }

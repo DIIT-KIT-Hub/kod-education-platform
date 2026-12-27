@@ -7,6 +7,7 @@ import { isRefusal } from "@/shared/api/loadErrors";
 import type { ContractChangeDto, ContractClosure, ContractDto, ContractSupplementDto, ContractTermsDto } from "@/shared/api/schema";
 import { documentLinkNames, documentStatusNames } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
+import { pageOf } from "@/shared/lib/pagedList";
 import { revealTop } from "@/shared/lib/reveal";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -15,6 +16,7 @@ import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { Icon } from "@/shared/ui/Icon";
+import { Pager } from "@/shared/ui/Pager";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { Timeline, TimelineItem } from "@/shared/ui/Timeline";
@@ -25,6 +27,9 @@ import { ContractStateBadge } from "./ContractStateBadge";
 import { contractFieldNames, contractValue, formatMoney } from "./contractTerms";
 import { ContractTermsDialog } from "./ContractTermsDialog";
 import styles from "./Contract.module.css";
+
+/** How many related documents, and how many changes, are shown at a time. */
+const pageSize = 10;
 
 /** The place on the page of the document other pages lead to. */
 const anchor = "contract";
@@ -247,11 +252,13 @@ function Facts({ terms }: { readonly terms: ContractTermsDto }) {
  */
 function RelatedDocuments({ related }: Pick<ContractDto, "related">) {
     const { t } = useLingui();
+    const [page, setPage] = useState(1);
+    const shown = pageOf(related, page, pageSize);
     return (
         <section className={styles.part}>
             <h3 className={styles.heading}>{t`Документи до договору`}</h3>
             <ul className={styles.related}>
-                {related.map((item) => {
+                {shown.items.map((item) => {
                     const { registrationNumber } = item;
                     return (
                         <li key={`${item.id}-${item.kind}`}>
@@ -267,6 +274,7 @@ function RelatedDocuments({ related }: Pick<ContractDto, "related">) {
                     );
                 })}
             </ul>
+            <Pager page={shown.page} pageSize={pageSize} totalCount={shown.totalCount} onPage={setPage} />
         </section>
     );
 }
@@ -278,11 +286,13 @@ function RelatedDocuments({ related }: Pick<ContractDto, "related">) {
  */
 function Changes({ changes }: { readonly changes: readonly ContractChangeDto[] }) {
     const { t } = useLingui();
+    const [page, setPage] = useState(1);
+    const shown = pageOf(changes, page, pageSize);
     return (
         <section className={styles.part}>
             <h3 className={styles.heading}>{t`Зміни умов`}</h3>
             <Timeline>
-                {changes.map((change) => {
+                {shown.items.map((change) => {
                     const number = change.basis?.registrationNumber;
                     return (
                         <TimelineItem
@@ -317,6 +327,7 @@ function Changes({ changes }: { readonly changes: readonly ContractChangeDto[] }
                     );
                 })}
             </Timeline>
+            <Pager page={shown.page} pageSize={pageSize} totalCount={shown.totalCount} onPage={setPage} />
         </section>
     );
 }

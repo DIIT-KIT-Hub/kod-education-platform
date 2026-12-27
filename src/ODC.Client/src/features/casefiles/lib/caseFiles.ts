@@ -39,12 +39,13 @@ export const destructionActStateTones: Record<DestructionActState, BadgeTone> = 
 };
 
 /**
- * Reads a page number from the view of a list.
- * @param value The text of the parameter.
- * @returns The page, from 1.
+ * What a retention period is sorted by, from the shortest to the longest: until the need is over, the years, for ever.
+ * @param kind How the period is set.
+ * @param years The years, if it is counted in them.
+ * @returns The number to compare.
  */
-export function pageNumber(value: string | null): number {
-    return Math.max(1, Math.trunc(Number(value)) || 1);
+export function retentionLength(kind: CaseRetentionKind, years: number | null): number {
+    return kind === "Permanent" ? Number.MAX_SAFE_INTEGER : (years ?? 0);
 }
 
 /**

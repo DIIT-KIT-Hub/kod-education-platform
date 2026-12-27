@@ -37,6 +37,14 @@ describe("CaseFilesPage", () => {
         await waitFor(() => expect(calls.at(-1)?.query.get("Year")).toBe("2025"));
     });
 
+    it("opens a case by a press anywhere in its row", async () => {
+        mockApi("get", "/api/v1/case-files", makePage([makeCaseRow()]));
+        const { user } = renderList();
+
+        await user.click(await screen.findByText("5 років"));
+        expect(await navigatedTo()).toBe("/case-files/case-1");
+    });
+
     it("copies the open cases into the next year after a confirmation", async () => {
         mockApi("get", "/api/v1/case-files", makePage([makeCaseRow()]));
         const copies = mockApi("post", "/api/v1/case-files/roll-over", { year: 2027, copied: 4, skipped: 0 });
@@ -86,6 +94,41 @@ describe("CaseFilesPage", () => {
         await waitFor(() => expect(calls.at(-1)?.query.has("State")).toBe(false));
         expect(calls.at(-1)?.query.has("Search")).toBe(false);
         expect(screen.queryByText("Знайдено: 1")).not.toBeInTheDocument();
+    });
+
+    it("sorts by every column, the greatest first on the second press", async () => {
+        const calls = mockApi("get", "/api/v1/case-files", makePage([makeCaseRow()]));
+        const { user } = renderList("/case-files?year=all");
+        await screen.findByRole("link", { name: "Накази з кадрових питань" });
+        expect(calls[0]?.query.has("SortBy")).toBe(false);
+        expect(calls[0]?.query.get("PageSize")).toBe("10");
+
+        const keys = [
+            ["Справа", "title"],
+            ["Індекс", "index"],
+            ["Рік", "year"],
+            ["Строк зберігання", "retention"],
+            ["Документів", "documents"],
+            ["Статус", "state"],
+        ] as const;
+        for (const [title, key] of keys) {
+            await user.click(screen.getByRole("button", { name: title }));
+            await waitFor(() => expect(calls.at(-1)?.query.get("SortBy")).toBe(key));
+        }
+
+        await user.click(screen.getByRole("button", { name: "Статус" }));
+        await waitFor(() => expect(calls.at(-1)?.query.get("Descending")).toBe("true"));
+    });
+
+    it("sorts the expired cases by the end of their retention", async () => {
+        const calls = mockApi("get", "/api/v1/case-files", makePage([makeCaseRow({ state: "Closed", retainUntil: "2024-12-31" })]));
+        const { user } = renderList("/case-files?view=expired");
+        await screen.findByRole("link", { name: "Накази з кадрових питань" });
+
+        await user.click(screen.getByRole("button", { name: "Зберігали до" }));
+
+        await waitFor(() => expect(calls.at(-1)?.query.get("SortBy")).toBe("until"));
+        expect(calls.at(-1)?.query.get("Expired")).toBe("true");
     });
 
     it("offers a reader no change and no other section", async () => {

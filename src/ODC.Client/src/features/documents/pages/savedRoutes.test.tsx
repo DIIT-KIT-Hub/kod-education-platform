@@ -1,6 +1,6 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { makeRoute, makeRouteMember } from "@/features/documents/testing/helpers";
+import { inTurn, makeRoute, makeRouteMember } from "@/features/documents/testing/helpers";
 import { makeUser, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
@@ -58,33 +58,68 @@ function renderEditor(url: string, user = makeUser()) {
 }
 
 /**
- * The card of a route.
+ * The row of a route.
  * @param name Its name.
- * @returns The card.
+ * @returns The row.
  */
-async function cardOf(name: string): Promise<HTMLElement> {
-    return (await screen.findByRole("heading", { name })).closest("li") as HTMLElement;
+async function rowOf(name: string): Promise<HTMLElement> {
+    return (await screen.findByText(name)).closest("tr") as HTMLElement;
 }
 
 describe("SavedRoutesPage", () => {
     it("draws every route with its people and offers what the person may do", async () => {
         const page = renderList([own, shared]);
         await page.user.click(await screen.findByRole("link", { name: "Мої (1)" }));
-        const mine = await cardOf("Накази");
-        expect(mine).toHaveTextContent("2 учасники · 2 етапи");
-        expect(within(mine).getByText("Коваль І.")).toBeInTheDocument();
-        expect(within(mine).getByRole("link", { name: "Редагувати" })).toHaveAttribute("href", "/documents/routes/r-1/edit");
+        const mine = await rowOf("Накази");
+        // Two participants, then two stages.
+        expect(within(mine).getAllByRole("cell", { name: "2" })).toHaveLength(2);
+        expect(within(mine).getByText("Коваль Ірина Петрівна (підписує) → Шевчук Петро (підписує)")).toBeInTheDocument();
+        expect(within(mine).getByRole("link", { name: "Накази" })).toHaveAttribute("href", "/documents/routes/r-1/edit");
+        // The row is the way to the editor: no second link to it stands among the buttons.
+        expect(within(mine).queryByRole("link", { name: "Редагувати" })).not.toBeInTheDocument();
         expect(within(mine).getByRole("link", { name: "Створити документ" })).toHaveAttribute("href", "/documents/new");
 
         await page.user.click(screen.getByRole("link", { name: "Базові (1)" }));
-        const theirs = await cardOf("Комісія");
-        expect(theirs).toHaveTextContent("2 учасники · у будь-якому порядку");
-        expect(within(theirs).getByText("Погоджує")).toBeInTheDocument();
-        expect(screen.queryByRole("heading", { name: "Накази" })).not.toBeInTheDocument();
-        expect(within(theirs).getByText("не може взяти участь")).toBeInTheDocument();
+        const theirs = await rowOf("Комісія");
+        expect(within(theirs).getByRole("cell", { name: "2" })).toBeInTheDocument();
+        expect(within(theirs).getByRole("cell", { name: "1" })).toBeInTheDocument();
+        // One stage: they act in any order, so no arrow stands between them.
+        expect(within(theirs).getByText("Мельник Анна (погоджує), Савченко Іван (підписує, не може взяти участь)")).toBeInTheDocument();
+        expect(screen.queryByText("Накази")).not.toBeInTheDocument();
+        // Nothing of theirs opens: the person may not change it.
+        expect(within(theirs).queryByRole("link", { name: "Комісія" })).not.toBeInTheDocument();
         expect(within(theirs).queryByRole("link", { name: "Редагувати" })).not.toBeInTheDocument();
         expect(within(theirs).queryByRole("button", { name: "Видалити" })).not.toBeInTheDocument();
         expect(within(theirs).getByRole("link", { name: "Створити копію" })).toBeInTheDocument();
+    });
+
+    it("shows ten routes a page and sorts them by the number of their people", async () => {
+        mockApi(
+            "get",
+            "/api/v1/saved-routes",
+            Array.from({ length: 12 }, (_, index) =>
+                makeRoute({
+                    id: `r-${index}`,
+                    name: `Маршрут ${index}`,
+                    stages: inTurn(
+                        ...Array.from({ length: index + 1 }, (_person, place) => makeRouteMember(`u-${place}`, `Коваль ${place}`)),
+                    ),
+                }),
+            ),
+        );
+        const { user } = renderPage(<SavedRoutesPage />, { path: "/documents/routes", user: author });
+
+        const table = await screen.findByRole("table");
+        expect(within(table).getAllByRole("row")).toHaveLength(11);
+        await user.click(screen.getByRole("link", { name: "2" }));
+        await waitFor(() => expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3));
+
+        await user.click(screen.getByRole("button", { name: "Учасників" }));
+        await user.click(screen.getByRole("button", { name: "Учасників" }));
+        expect(screen.getByRole("columnheader", { name: /^Учасників/ })).toHaveAttribute("aria-sort", "descending");
+        const rows = within(screen.getByRole("table")).getAllByRole("row");
+        expect(rows).toHaveLength(11);
+        expect(rows[1]).toHaveTextContent("Маршрут 11");
     });
 
     it("searches both tabs by a person and offers to clear a search that found nothing", async () => {
@@ -94,12 +129,12 @@ describe("SavedRoutesPage", () => {
         expect(screen.getByRole("link", { name: "Мої (1)" })).toBeInTheDocument();
         expect(screen.getByText("Змініть пошук або перегляньте іншу вкладку: там є збіги.")).toBeInTheDocument();
         await page.user.click(screen.getByRole("link", { name: "Мої (1)" }));
-        expect(await screen.findByRole("heading", { name: "Накази" })).toBeInTheDocument();
+        expect(await screen.findByText("Накази")).toBeInTheDocument();
 
         await page.user.type(screen.getByRole("searchbox"), "ЯЯ");
         expect(await screen.findByText("Маршрутів не знайдено")).toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Скинути фільтри" }));
-        expect(await screen.findByRole("heading", { name: "Накази" })).toBeInTheDocument();
+        expect(await screen.findByText("Накази")).toBeInTheDocument();
     });
 
     it("offers a base route only to those who keep them", async () => {
@@ -118,14 +153,25 @@ describe("SavedRoutesPage", () => {
 
     it("shows an author without base routes only their own, without tabs", async () => {
         renderList([own], author);
-        await cardOf("Накази");
+        await rowOf("Накази");
         expect(screen.queryByRole("navigation", { name: "Чиї маршрути" })).not.toBeInTheDocument();
+    });
+
+    it("opens a route by a press anywhere in its row, but not by its buttons", async () => {
+        const { user } = renderList([own], author);
+        const row = await rowOf("Накази");
+        await user.click(within(row).getByRole("button", { name: "Видалити" }));
+        const question = (await screen.findByRole("heading", { name: "Видалити маршрут?" })).closest("dialog") as HTMLElement;
+        await user.click(within(question).getByRole("button", { name: "Скасувати" }));
+        // Still here.
+        await user.click(within(await rowOf("Накази")).getByText(/^Коваль Ірина Петрівна/));
+        expect(await navigatedTo()).toBe("/documents/routes/r-1/edit");
     });
 
     it("deletes a route after a question", async () => {
         const deleted = mockApi("delete", "/api/v1/saved-routes/{id}", 204);
         const page = renderList([own], author);
-        await page.user.click(within(await cardOf("Накази")).getByRole("button", { name: "Видалити" }));
+        await page.user.click(within(await rowOf("Накази")).getByRole("button", { name: "Видалити" }));
         const question = (await screen.findByRole("heading", { name: "Видалити маршрут?" })).closest("dialog") as HTMLElement;
         expect(question).toHaveTextContent("Уже створені документи не зміняться.");
         mockApi("get", "/api/v1/saved-routes", []);

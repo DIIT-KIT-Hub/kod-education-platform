@@ -224,8 +224,9 @@ describe("UnitPage", () => {
         expect(screen.getByText("Відділ · працівників: 2")).toBeInTheDocument();
         const leader = (await screen.findByText("Коваленко Марія")).closest("tr") as HTMLElement;
         expect(within(leader).getByText("Керівник")).toBeInTheDocument();
-        expect(within(leader).getByRole("link", { name: "+380501112233" })).toHaveAttribute("href", "tel:+380501112233");
-        expect(within(leader).getByRole("link", { name: "maria@example.com" })).toHaveAttribute("href", "mailto:maria@example.com");
+        expect(within(leader).getByText("+380501112233")).toBeInTheDocument();
+        expect(within(leader).getByText("maria@example.com")).toBeInTheDocument();
+        expect(within(leader).queryByRole("link", { name: "maria@example.com" })).not.toBeInTheDocument();
         const other = screen.getByText("Бондар Олег").closest("tr") as HTMLElement;
         expect(within(other).getByText("(сумісництво)")).toBeInTheDocument();
         expect(within(other).queryByText("Керівник")).not.toBeInTheDocument();
@@ -272,6 +273,20 @@ describe("UnitPage", () => {
         await user.type(screen.getByRole("searchbox"), "Марія{Enter}");
 
         await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Search: "Марія", Page: "1", PageSize: "10" }));
+    });
+
+    it("sorts the staff by every column", async () => {
+        const { calls, user } = renderUnit(makeUnit(), [makeStaff()]);
+
+        for (const [title, key] of [
+            ["Працівник", "name"],
+            ["Посада", "position"],
+            ["Електронна пошта", "email"],
+            ["Телефон", "phone"],
+        ] as const) {
+            await user.click(await screen.findByRole("button", { name: title }));
+            await waitFor(() => expect(lastQuery(calls)).toMatchObject({ SortBy: key, Descending: "false" }));
+        }
     });
 
     it("says when nobody works in the unit and offers no search there", async () => {

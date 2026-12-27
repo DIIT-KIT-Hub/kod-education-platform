@@ -21,14 +21,20 @@ import {
     UserCheck,
     type LucideIcon,
 } from "lucide-react";
+import { useState } from "react";
 import type { AppealActionDto, AppealActionKind } from "@/shared/api/schema";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
+import { pageOf } from "@/shared/lib/pagedList";
 import layout from "@/shared/styles/layout.module.css";
 import { Card } from "@/shared/ui/Card";
 import { Icon } from "@/shared/ui/Icon";
+import { Pager } from "@/shared/ui/Pager";
 import { PersonName } from "@/shared/ui/PersonName";
 import { Timeline, TimelineItem } from "@/shared/ui/Timeline";
 import styles from "./appeals.module.css";
+
+/** How many steps are shown at once. */
+const pageSize = 10;
 
 /** The steps: what they say and their pictures. */
 const steps: Record<AppealActionKind, { readonly title: MessageDescriptor; readonly icon: LucideIcon }> = {
@@ -58,13 +64,16 @@ const steps: Record<AppealActionKind, { readonly title: MessageDescriptor; reado
  */
 export function AppealTimeline({ actions }: { readonly actions: readonly AppealActionDto[] }) {
     const { t } = useLingui();
+    const [page, setPage] = useState(1);
+    const shown = pageOf([...actions].reverse(), page, pageSize);
     return (
         <Card title={t`Історія звернення`} subtitle={t`Спочатку найновіше.`}>
             <Timeline>
-                {[...actions].reverse().map((action) => (
+                {shown.items.map((action) => (
                     <Step key={action.id} action={action} />
                 ))}
             </Timeline>
+            <Pager page={shown.page} pageSize={pageSize} totalCount={shown.totalCount} onPage={setPage} />
         </Card>
     );
 }

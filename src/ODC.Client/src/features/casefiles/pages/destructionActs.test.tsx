@@ -43,8 +43,24 @@ describe("DestructionActsPage", () => {
         expect(await screen.findByRole("link", { name: "Акт 2026/3" })).toHaveAttribute("href", "/case-files/acts/act-1");
         expect(screen.getByText("1 / 2")).toBeInTheDocument();
 
+        const keys = [
+            ["Акт", "name"],
+            ["Складено", "prepared"],
+            ["Справ", "cases"],
+            ["Документів", "documents"],
+            ["Погоджень", "approvals"],
+            ["Статус", "state"],
+        ] as const;
+        for (const [title, key] of keys) {
+            await user.click(screen.getByRole("button", { name: title }));
+            await waitFor(() => expect(calls.at(-1)?.query.get("SortBy")).toBe(key));
+        }
+
         await user.click(screen.getByRole("button", { name: "Очікують на мене" }));
         await waitFor(() => expect(calls.at(-1)?.query.get("AwaitingMe")).toBe("true"));
+
+        await user.click(await screen.findByText("1 / 2"));
+        expect(await navigatedTo()).toBe("/case-files/acts/act-1");
     });
 });
 
@@ -140,6 +156,31 @@ describe("DestructionActPage", () => {
 
         expect(await screen.findByText(/Знищено 2 з 3/)).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Скасувати акт" })).not.toBeInTheDocument();
+    });
+
+    it("pages the cases by ten and sorts them all, not only those in sight", async () => {
+        const [listed] = makeAct().cases;
+        const cases = Array.from({ length: 12 }, (_, index) => ({
+            ...(listed as Schemas["DestructionActCaseDto"]),
+            caseFileId: `case-${index + 1}`,
+            title: `Справа ${index + 1}`,
+            documentCount: index + 1,
+        }));
+        const { user } = renderAct(makeAct({ cases }));
+
+        const table = await screen.findByRole("table", { name: "Справи акта" });
+        expect(within(table).getAllByRole("link", { name: /^Справа / })).toHaveLength(10);
+        expect(within(table).queryByRole("link", { name: "Справа 12" })).not.toBeInTheDocument();
+
+        const documents = within(table).getByRole("button", { name: "Документів" });
+        await user.click(documents);
+        await user.click(documents);
+
+        await waitFor(() => expect(within(table).getAllByRole("link", { name: /^Справа / })[0]).toHaveTextContent("Справа 12"));
+
+        const [first] = within(table).getAllByRole("link", { name: /^Справа / });
+        await user.click(within(first?.closest("tr") as HTMLElement).getByText("12"));
+        expect(await navigatedTo()).toBe("/case-files/case-12");
     });
 
     it("reads the act again when it has changed meanwhile", async () => {

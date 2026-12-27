@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
@@ -57,5 +57,29 @@ describe("CounterpartiesImportPage", () => {
 
         expect(await screen.findByText("Неправильний код.")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Імпортувати" })).not.toBeInTheDocument();
+    });
+
+    it("pages the errors by ten, sorts them all and starts anew with the next check", async () => {
+        const errors = Array.from({ length: 12 }, (_, index) => ({
+            row: index + 2,
+            name: `Контрагент ${12 - index}`,
+            message: "Неправильний код.",
+        }));
+        mockApi("post", "/api/v1/counterparties/import", makeReport({ errors }));
+        const { user } = renderPage(<CounterpartiesImportPage />, { path: "/counterparties/import" });
+        await screen.findByRole("button", { name: "Перевірити" });
+        pick();
+        await user.click(screen.getByRole("button", { name: "Перевірити" }));
+
+        const table = await screen.findByRole("table", { name: "Помилки імпорту" });
+        expect(within(table).getAllByText("Неправильний код.")).toHaveLength(10);
+        expect(within(table).queryByText("Контрагент 1")).not.toBeInTheDocument();
+        await user.click(within(table).getByRole("button", { name: "Назва" }));
+        expect(await within(table).findByText("Контрагент 1")).toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Перевірити" }));
+        await waitFor(() =>
+            expect(within(screen.getByRole("table", { name: "Помилки імпорту" })).queryByText("Контрагент 1")).not.toBeInTheDocument(),
+        );
     });
 });

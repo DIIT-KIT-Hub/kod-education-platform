@@ -15,6 +15,7 @@ import { SkeletonList } from "@/shared/ui/Skeleton";
 import { annexesQuery } from "@/features/documents/api/annexesApi";
 import styles from "./Annexes.module.css";
 import { DocumentStatusBadge } from "./DocumentStatusBadge";
+import { PagedItems } from "@/shared/ui/PagedItems";
 
 /**
  * The annexes on the card of their main document: how far the signatures of each one are, its file and its own card.
@@ -36,11 +37,15 @@ export function DocumentAnnexes({ documentId }: { readonly documentId: string })
             {data === undefined ? (
                 <SkeletonList rows={2} />
             ) : (
-                <ol className={styles.list}>
-                    {data.map((annex) => (
-                        <AnnexRow key={annex.id} annex={annex} />
-                    ))}
-                </ol>
+                <PagedItems items={data}>
+                    {(shown, offset) => (
+                        <ol start={offset + 1} className={styles.list}>
+                            {shown.map((annex) => (
+                                <AnnexRow key={annex.id} annex={annex} />
+                            ))}
+                        </ol>
+                    )}
+                </PagedItems>
             )}
         </Card>
     );

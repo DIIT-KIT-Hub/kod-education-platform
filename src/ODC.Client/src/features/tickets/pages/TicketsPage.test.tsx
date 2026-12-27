@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makePage, makeUserRef, type Schemas } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem, type RecordedRequest } from "@/test/server";
 import { TicketsAdminPage } from "./TicketsAdminPage";
 import { TicketsPage } from "./TicketsPage";
@@ -51,14 +51,63 @@ async function choose(page: ReturnType<typeof renderPage>, name: string, option:
     await page.user.click(within(listbox as HTMLElement).getByRole("option", { name: option }));
 }
 
+/**
+ * Presses the headings of a list one after another and checks what the server is asked for.
+ * @param page The rendered page.
+ * @param calls The recorded calls of the list.
+ * @param columns The headings with their sort keys.
+ */
+async function sortByEach(
+    page: ReturnType<typeof renderPage>,
+    calls: RecordedRequest[],
+    columns: readonly (readonly [heading: string, sortBy: string])[],
+) {
+    for (const [heading, sortBy] of columns) {
+        await page.user.click(screen.getByRole("button", { name: heading }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ SortBy: sortBy, Descending: "false" }));
+    }
+}
+
 describe("TicketsPage", () => {
+    it("sorts by every column on the server and goes on to the next page in that order", async () => {
+        const calls = mockApi("get", "/api/v1/tickets/mine", makePage([makeRow()], { pageSize: 10, totalCount: 11 }));
+        const page = renderPage(<TicketsPage />, { path: "/requests" });
+        await screen.findByRole("table");
+
+        await sortByEach(page, calls, [
+            ["Звернення", "number"],
+            ["Категорія", "category"],
+            ["Статус", "status"],
+            ["Оновлено", "updated"],
+        ]);
+        await page.user.click(screen.getByRole("button", { name: "Оновлено" }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ SortBy: "updated", Descending: "true" }));
+
+        await page.user.click(screen.getByRole("link", { name: "Наступна сторінка" }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ SortBy: "updated", Page: "2", PageSize: "10" }));
+    });
+
     it("lists the user's own requests with links to them", async () => {
         const calls = mockApi("get", "/api/v1/tickets/mine", makePage([makeRow()]));
         renderPage(<TicketsPage />, { path: "/requests" });
 
-        expect(await screen.findByRole("link", { name: /№ 17\s*Не відкривається документ/ })).toHaveAttribute("href", "/requests/ticket-1");
+        const title = await screen.findByRole("link", { name: "Не відкривається документ" });
+        expect(title).toHaveAttribute("href", "/requests/ticket-1");
+        const row = title.closest("tr") as HTMLElement;
+        expect(within(row).getByText("№ 17")).toBeInTheDocument();
+        expect(within(row).getAllByRole("link")).toEqual([title]);
         expect(screen.getByRole("link", { name: "Нове звернення" })).toHaveAttribute("href", "/requests/new");
         expect(lastQuery(calls)).toMatchObject({ Page: "1", PageSize: "10", OpenOnly: "false", AssignedToMe: "false" });
+    });
+
+    it("opens a request by a press anywhere in its row", async () => {
+        mockApi("get", "/api/v1/tickets/mine", makePage([makeRow()]));
+        const { user } = renderPage(<TicketsPage />, { path: "/requests" });
+
+        const row = (await screen.findByRole("link", { name: "Не відкривається документ" })).closest("tr") as HTMLElement;
+        await user.click(within(row).getByText("№ 17"));
+
+        expect(await navigatedTo()).toBe("/requests/ticket-1");
     });
 
     it("invites to create the first request when there are none", async () => {
@@ -114,6 +163,22 @@ describe("TicketsPage", () => {
 });
 
 describe("TicketsAdminPage", () => {
+    it("sorts by every column on the server, ten requests a page", async () => {
+        const calls = mockApi("get", "/api/v1/tickets", makePage([makeRow()]));
+        const page = renderPage(<TicketsAdminPage />, { path: "/admin/requests" });
+        await screen.findByRole("table");
+        expect(lastQuery(calls)).toMatchObject({ Page: "1", PageSize: "10" });
+
+        await sortByEach(page, calls, [
+            ["Звернення", "number"],
+            ["Автор", "author"],
+            ["Пріоритет", "priority"],
+            ["Статус", "status"],
+            ["Виконавець", "assignee"],
+            ["Оновлено", "updated"],
+        ]);
+    });
+
     it("shows every request with its author, priority, assignee and an awaiting-answer mark", async () => {
         mockApi(
             "get",
@@ -123,6 +188,7 @@ describe("TicketsAdminPage", () => {
                 makeRow({
                     id: "ticket-2",
                     number: 18,
+                    subject: "Немає доступу до звітів",
                     status: "Resolved",
                     awaitingAnswer: true,
                     assignee: makeUserRef({ fullName: "Бондар Олег" }),
@@ -131,19 +197,33 @@ describe("TicketsAdminPage", () => {
         );
         renderPage(<TicketsAdminPage />, { path: "/admin/requests" });
 
-        const first = (await screen.findByRole("link", { name: /№ 17/ })).closest("tr") as HTMLElement;
+        const first = (await screen.findByRole("link", { name: "Не відкривається документ" })).closest("tr") as HTMLElement;
+        expect(within(first).getByText("№ 17")).toBeInTheDocument();
+        expect(within(first).getByText("Помилка")).toBeInTheDocument();
         expect(within(first).getByText("Очікує відповіді")).toBeInTheDocument();
         expect(within(first).getByText("Коваленко Марія")).toBeInTheDocument();
         expect(within(first).getByText("Критичний")).toBeInTheDocument();
-        const second = screen.getByRole("link", { name: /№ 18/ }).closest("tr") as HTMLElement;
+        const second = screen.getByRole("link", { name: "Немає доступу до звітів" }).closest("tr") as HTMLElement;
         expect(within(second).queryByText("Очікує відповіді")).not.toBeInTheDocument();
         expect(within(second).getByText("Бондар Олег")).toBeInTheDocument();
+    });
+
+    it("opens a request by a press on its author: a row leads to one place", async () => {
+        mockApi("get", "/api/v1/tickets", makePage([makeRow()]));
+        const { user } = renderPage(<TicketsAdminPage />, { path: "/admin/requests" });
+
+        const title = await screen.findByRole("link", { name: "Не відкривається документ" });
+        const row = title.closest("tr") as HTMLElement;
+        expect(within(row).getAllByRole("link")).toEqual([title]);
+        await user.click(within(row).getByText("Коваленко Марія"));
+
+        expect(await navigatedTo()).toBe("/requests/ticket-1");
     });
 
     it("starts with the open requests and switches to mine and to all, keeping the category", async () => {
         const calls = mockApi("get", "/api/v1/tickets", makePage([makeRow()]));
         const page = renderPage(<TicketsAdminPage />, { path: "/admin/requests" });
-        await screen.findByRole("link", { name: /№ 17/ });
+        await screen.findByRole("link", { name: "Не відкривається документ" });
         expect(lastQuery(calls)).toMatchObject({ AssignedToMe: "false", OpenOnly: "true" });
         expect(screen.getByRole("link", { name: "Відкриті" })).toHaveAttribute("aria-current", "page");
 
@@ -164,7 +244,7 @@ describe("TicketsAdminPage", () => {
     it("offers among the open requests only the statuses they may have, and ignores another one kept in the view", async () => {
         const calls = mockApi("get", "/api/v1/tickets", makePage([makeRow()]));
         const page = renderPage(<TicketsAdminPage />, { path: "/admin/requests", state: { view: "status=Closed" } });
-        await screen.findByRole("link", { name: /№ 17/ });
+        await screen.findByRole("link", { name: "Не відкривається документ" });
         expect(lastQuery(calls).Status).toBeUndefined();
 
         await page.user.click(screen.getByRole("combobox", { name: "Статус" }));
@@ -186,7 +266,7 @@ describe("TicketsAdminPage", () => {
 
         await page.user.click(await screen.findByRole("link", { name: "Шукати в усіх" }));
 
-        expect(await screen.findByRole("link", { name: /№ 17/ })).toBeInTheDocument();
+        expect(await screen.findByRole("link", { name: "Не відкривається документ" })).toBeInTheDocument();
         expect(lastQuery(calls)).toMatchObject({ OpenOnly: "false", Search: "документ" });
     });
 
@@ -201,7 +281,7 @@ describe("TicketsAdminPage", () => {
 
         await page.user.click(await screen.findByRole("button", { name: "Скинути фільтри" }));
 
-        expect(await screen.findByRole("link", { name: /№ 17/ })).toBeInTheDocument();
+        expect(await screen.findByRole("link", { name: "Не відкривається документ" })).toBeInTheDocument();
         expect(lastQuery(calls)).toMatchObject({ OpenOnly: "false", AssignedToMe: "false" });
         expect(screen.getByRole("searchbox")).toHaveValue("");
     });

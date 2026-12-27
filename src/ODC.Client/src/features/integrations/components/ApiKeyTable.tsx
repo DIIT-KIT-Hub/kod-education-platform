@@ -5,13 +5,12 @@ import type { ReactNode } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ApiKeyDto } from "@/shared/api/schema";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
-import { pageOf } from "@/shared/lib/pagedList";
 import { insideQuotes } from "@/shared/lib/quotes";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { momentOf } from "@/shared/lib/sorting";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { toast } from "@/shared/ui/Toast";
 import { integrationKeys, integrationsApi } from "@/features/integrations/api/integrationsApi";
 import { isInForce, keyEnds } from "@/features/integrations/lib/display";
@@ -32,48 +31,82 @@ export interface ApiKeyTableProps {
 }
 
 /**
- * A table of API keys, those in force first.
+ * A table of API keys, those in force first until a column is chosen to sort by.
  * @param props The props.
  * @returns The table.
  */
 export function ApiKeyTable({ keys, members = false, emptyText, emptyAction }: ApiKeyTableProps) {
     const { t } = useLingui();
-    const [params] = useViewParams();
     const ordered = keys.toSorted((left, right) => Number(isInForce(right)) - Number(isInForce(left)));
     const severalOrganizations = new Set(keys.map((key) => key.organizationCode)).size > 1;
 
-    const columns: GridColumn<ApiKeyDto>[] = [
+    const columns: ListColumn<ApiKeyDto>[] = [
         {
             key: "name",
             title: t`Ключ`,
             primary: true,
+            sortValue: (key) => key.name,
             render: (key) => (
-                <span className={styles.lines}>
-                    <span className={styles.name}>{key.name}</span>
-                    <span className={styles.code}>{`${key.beginning}…`}</span>
-                    <KeyState apiKey={key} />
-                </span>
+                <>
+                    <span className={styles.cellTitle}>{key.name}</span>
+                    <span className={styles.cellLine}>
+                        <KeyState apiKey={key} /> <span className={styles.code}>{`${key.beginning}…`}</span>
+                    </span>
+                </>
             ),
         },
-        ...(members ? [{ key: "owner", title: t`Власник`, render: (key: ApiKeyDto) => key.ownerName }] : []),
-        ...(!members && severalOrganizations
-            ? [{ key: "organization", title: t`Організація`, render: (key: ApiKeyDto) => key.organizationName }]
+        ...(members
+            ? [
+                  {
+                      key: "owner",
+                      title: t`Власник`,
+                      sortValue: (key: ApiKeyDto) => key.ownerName,
+                      render: (key: ApiKeyDto) => key.ownerName,
+                  },
+              ]
             : []),
-        { key: "scopes", title: t`Дозволи`, render: (key) => key.scopes.map((scope) => scope.title).join(", ") },
-        { key: "created", title: t`Створено`, nowrap: true, numeric: true, render: (key) => <Moment at={key.createdAt} /> },
-        { key: "expires", title: t`Діє до`, nowrap: true, numeric: true, render: (key) => <Moment at={key.expiresAt} /> },
+        ...(!members && severalOrganizations
+            ? [
+                  {
+                      key: "organization",
+                      title: t`Організація`,
+                      sortValue: (key: ApiKeyDto) => key.organizationName,
+                      render: (key: ApiKeyDto) => key.organizationName,
+                  },
+              ]
+            : []),
+        { key: "scopes", title: t`Дозволи`, width: 28, sortValue: scopesText, render: scopesText },
+        {
+            key: "created",
+            title: t`Створено`,
+            numeric: true,
+            sortValue: (key) => momentOf(key.createdAt),
+            render: (key) => <Moment at={key.createdAt} />,
+        },
+        {
+            key: "expires",
+            title: t`Діє до`,
+            numeric: true,
+            sortValue: (key) => momentOf(key.expiresAt),
+            render: (key) => <Moment at={key.expiresAt} />,
+        },
         {
             key: "used",
             title: t`Останнє використання`,
             numeric: true,
+            sortValue: (key) => momentOf(key.lastUsedAt),
             render: (key) =>
                 key.lastUsedAt === null ? (
                     t`Ще не використовувався`
                 ) : (
-                    <span className={styles.lines}>
+                    <>
                         <Moment at={key.lastUsedAt} />
-                        {key.lastUsedAddress && <span className={styles.code}>{key.lastUsedAddress}</span>}
-                    </span>
+                        {key.lastUsedAddress && (
+                            <span className={styles.cellLine}>
+                                <span className={styles.code}>{key.lastUsedAddress}</span>
+                            </span>
+                        )}
+                    </>
                 ),
         },
         {
@@ -87,7 +120,7 @@ export function ApiKeyTable({ keys, members = false, emptyText, emptyAction }: A
     return (
         <DataGrid
             columns={columns}
-            result={pageOf(ordered, Number(params.get("page")), pageSizeOf(params))}
+            rows={ordered}
             rowKey={(key) => key.id}
             caption={members ? t`Ключі API працівників` : t`Мої ключі API`}
             emptyIcon={KeyRound}
@@ -96,6 +129,15 @@ export function ApiKeyTable({ keys, members = false, emptyText, emptyAction }: A
             emptyAction={emptyAction}
         />
     );
+}
+
+/**
+ * The permissions of a key as the table shows them.
+ * @param key The key.
+ * @returns Their titles.
+ */
+function scopesText(key: ApiKeyDto): string {
+    return key.scopes.map((scope) => scope.title).join(", ");
 }
 
 /**

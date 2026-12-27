@@ -7,13 +7,14 @@ import { ApiError, describeError } from "@/shared/api/problem";
 import type { DestructionActCaseDto, DestructionActDto, DestructionApprover } from "@/shared/api/schema";
 import { destructionActStateNames } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
+import { momentOf } from "@/shared/lib/sorting";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
-import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, GridPrimary, type ListColumn } from "@/shared/ui/DataGrid";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
@@ -23,7 +24,7 @@ import { CaseMissing } from "@/features/casefiles/components/CaseMissing";
 import { ExecuteActDialog } from "@/features/casefiles/components/ExecuteActDialog";
 import { ReasonDialog } from "@/features/casefiles/components/ReasonDialog";
 import { RetentionTerm } from "@/features/casefiles/components/RetentionTerm";
-import { destructionActStateTones } from "@/features/casefiles/lib/caseFiles";
+import { destructionActStateTones, retentionLength } from "@/features/casefiles/lib/caseFiles";
 import styles from "./casefiles.module.css";
 
 /**
@@ -340,10 +341,11 @@ function ActFacts({ act }: ActProps) {
  */
 function ActCases({ act }: ActProps) {
     const { t } = useLingui();
-    const columns: GridColumn<DestructionActCaseDto>[] = [
+    const columns: ListColumn<DestructionActCaseDto>[] = [
         {
             key: "title",
             title: t`Справа`,
+            sortValue: (item) => item.title,
             primary: true,
             render: (item) => (
                 <GridPrimary to={`/case-files/${item.caseFileId}`} secondary={item.scheduleReference}>
@@ -351,19 +353,32 @@ function ActCases({ act }: ActProps) {
                 </GridPrimary>
             ),
         },
-        { key: "index", title: t`Індекс`, numeric: true, render: (item) => item.index },
-        { key: "year", title: t`Рік`, numeric: true, render: (item) => item.year },
+        { key: "index", title: t`Індекс`, sortValue: (item) => item.index, numeric: true, render: (item) => item.index },
+        { key: "year", title: t`Рік`, sortValue: (item) => item.year, numeric: true, render: (item) => item.year },
         {
             key: "retention",
             title: t`Строк зберігання`,
-            nowrap: true,
+            sortValue: (item) => retentionLength(item.retentionKind, item.retentionYears),
             render: (item) => <RetentionTerm kind={item.retentionKind} years={item.retentionYears} />,
         },
-        { key: "until", title: t`Зберігали до`, nowrap: true, render: (item) => formatDay(item.retainUntil) },
-        { key: "documents", title: t`Документів`, end: true, render: (item) => item.documentCount },
+        {
+            key: "until",
+            title: t`Зберігали до`,
+            sortValue: (item) => momentOf(item.retainUntil),
+            render: (item) => formatDay(item.retainUntil),
+        },
+        {
+            key: "documents",
+            title: t`Документів`,
+            sortValue: (item) => item.documentCount,
+            end: true,
+            render: (item) => item.documentCount,
+        },
         {
             key: "state",
             title: t`Статус`,
+            // The destroyed ones by the day, then those under a hold; nothing to say of the others.
+            sortValue: (item) => momentOf(item.destroyedAt) ?? (item.isHeld ? Number.MAX_SAFE_INTEGER : null),
             render: (item) => {
                 const day = formatDay(item.destroyedAt);
                 if (item.destroyedAt) {
@@ -378,12 +393,11 @@ function ActCases({ act }: ActProps) {
     return (
         <DataGrid
             columns={columns}
-            result={{ items: act.cases, page: 1, pageSize: Math.max(1, act.cases.length), totalCount: act.cases.length }}
+            rows={act.cases}
             rowKey={(item) => item.caseFileId}
             caption={t`Справи акта`}
             emptyIcon={FolderArchive}
             emptyTitle={t`Справ немає`}
-            paged={false}
         />
     );
 }

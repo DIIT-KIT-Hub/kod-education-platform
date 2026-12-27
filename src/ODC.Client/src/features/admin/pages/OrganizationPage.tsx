@@ -7,14 +7,14 @@ import { openInOrganization } from "@/shared/api/organization";
 import type { DocumentStatus, OrganizationDetailsDto, OrganizationPersonDto } from "@/shared/api/schema";
 import { auditActionNames, documentStatusNames, organizationCreationStepNames } from "@/shared/i18n/display";
 import { formatAgo, formatDate, formatDateTime, formatFileSize, formatNumber } from "@/shared/i18n/format";
-import { pageOf } from "@/shared/lib/pagedList";
+import { momentOf } from "@/shared/lib/sorting";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { FilterBar } from "@/shared/ui/FilterBar";
@@ -27,6 +27,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
 import { deletionWaits, organizationQuery } from "@/features/admin/api/adminApi";
 import { OrganizationActionButtons, useOrganizationActions } from "@/features/admin/components/OrganizationActions";
+import { PagedItems } from "@/shared/ui/PagedItems";
 import { OrganizationBackupCard } from "@/features/admin/components/OrganizationBackupCard";
 import { OrganizationStateBadge } from "@/features/admin/components/OrganizationStateBadge";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
@@ -298,31 +299,33 @@ function PeopleCard({ organization }: PartProps) {
         : organization.people;
     const all = organization.state === "Active" && organization.storage.isCurrent;
 
-    const columns: GridColumn<OrganizationPersonDto>[] = [
+    const columns: ListColumn<OrganizationPersonDto>[] = [
         {
             key: "name",
             title: t`Людина`,
+            sortValue: (person) => person.fullName,
             primary: true,
             render: (person) => <PersonName name={person.fullName} photoId={person.photoId} meta={person.email} />,
         },
         {
             key: "position",
             title: t`Посада`,
+            sortValue: (person) => person.position,
             render: (person) =>
                 person.position ? (
                     <span className={layout.stackSm}>
-                        <span>{person.position}</span>
-                        {person.unit && <span className={[layout.textSm, layout.muted].join(" ")}>{person.unit}</span>}
+                        <span className={layout.truncate}>{person.position}</span>
+                        {person.unit && <span className={[layout.truncate, layout.textSm, layout.muted].join(" ")}>{person.unit}</span>}
                     </span>
                 ) : (
                     "—"
                 ),
         },
-        { key: "status", title: t`Статус`, render: (person) => <PersonStatus person={person} /> },
+        { key: "status", title: t`Статус`, sortValue: statusRank, render: (person) => <PersonStatus person={person} /> },
         {
             key: "signIn",
             title: t`Останній вхід`,
-            nowrap: true,
+            sortValue: (person) => momentOf(person.lastSignInAt),
             render: (person) => (person.lastSignInAt ? formatAgo(person.lastSignInAt) : t`Входів не було`),
         },
     ];
@@ -364,7 +367,7 @@ function PeopleCard({ organization }: PartProps) {
                 />
                 <DataGrid
                     columns={columns}
-                    result={pageOf(found, list.page, list.pageSize)}
+                    rows={found}
                     rowKey={(person) => person.id}
                     caption={t`Люди організації`}
                     emptyIcon={Users}
@@ -375,6 +378,19 @@ function PeopleCard({ organization }: PartProps) {
             </div>
         </Card>
     );
+}
+
+/**
+ * Where the state of a person's account stands among the others: works, waits for its activation, is blocked.
+ * @param person The person.
+ * @returns The place.
+ */
+function statusRank(person: OrganizationPersonDto): number {
+    if (!person.isActive) {
+        return 2;
+    }
+
+    return person.awaitsActivation ? 1 : 0;
 }
 
 /**
@@ -415,16 +431,22 @@ function AdministratorsCard({ organization }: PartProps) {
                         : t`Список з'явиться, коли база організації буде доступна.`}
                 </p>
             ) : (
-                <List>
-                    {organization.administrators.map((person) => (
-                        <ListItem
-                            key={person.id}
-                            start={<Avatar name={person.fullName} photoId={person.photoId} size="sm" decorative />}
-                            title={person.fullName}
-                            meta={[[person.position, person.unit].filter(Boolean).join(", "), person.email].filter(Boolean).join(" · ")}
-                        />
-                    ))}
-                </List>
+                <PagedItems bare items={organization.administrators}>
+                    {(people) => (
+                        <List>
+                            {people.map((person) => (
+                                <ListItem
+                                    key={person.id}
+                                    start={<Avatar name={person.fullName} photoId={person.photoId} size="sm" decorative />}
+                                    title={person.fullName}
+                                    meta={[[person.position, person.unit].filter(Boolean).join(", "), person.email]
+                                        .filter(Boolean)
+                                        .join(" · ")}
+                                />
+                            ))}
+                        </List>
+                    )}
+                </PagedItems>
             )}
         </Card>
     );
@@ -476,25 +498,31 @@ function EventsCard({ organization }: PartProps) {
             {events.length === 0 ? (
                 <p className={[layout.textSm, layout.muted].join(" ")}>{t`Подій ще немає.`}</p>
             ) : (
-                <List>
-                    {events.map((event) => {
-                        const name = Object.hasOwn(auditActionNames, event.action) ? auditActionNames[event.action] : undefined;
-                        return (
-                            <ListItem
-                                key={event.id}
-                                start={<Avatar name={event.userName ?? t`Система`} photoId={event.userPhotoId} size="sm" decorative />}
-                                title={name ? t(name) : event.action}
-                                meta={[
-                                    formatDateTime(event.occurredAt),
-                                    event.userName,
-                                    event.action === "data.changed" ? null : event.details,
-                                ]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                            />
-                        );
-                    })}
-                </List>
+                <PagedItems bare items={events}>
+                    {(shown) => (
+                        <List>
+                            {shown.map((event) => {
+                                const name = Object.hasOwn(auditActionNames, event.action) ? auditActionNames[event.action] : undefined;
+                                return (
+                                    <ListItem
+                                        key={event.id}
+                                        start={
+                                            <Avatar name={event.userName ?? t`Система`} photoId={event.userPhotoId} size="sm" decorative />
+                                        }
+                                        title={name ? t(name) : event.action}
+                                        meta={[
+                                            formatDateTime(event.occurredAt),
+                                            event.userName,
+                                            event.action === "data.changed" ? null : event.details,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" · ")}
+                                    />
+                                );
+                            })}
+                        </List>
+                    )}
+                </PagedItems>
             )}
         </Card>
     );

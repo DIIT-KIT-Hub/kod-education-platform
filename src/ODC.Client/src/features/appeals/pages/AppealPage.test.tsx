@@ -36,6 +36,40 @@ describe("AppealPage", () => {
         expect(screen.getByText("Звернення зареєстровано")).toBeInTheDocument();
     });
 
+    it("shows ten documents of an appeal at a time", async () => {
+        const files = Array.from({ length: 12 }, (_, index) =>
+            makeAppealDocument({ id: `file-${index + 1}`, title: `Додаток ${index + 1}` }),
+        );
+        const { user } = renderAppeal(makeAppeal({ files }));
+        expect(await screen.findByRole("link", { name: "Додаток 10" })).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Додаток 11" })).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+
+        expect(await screen.findByRole("link", { name: "Додаток 12" })).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Додаток 1" })).not.toBeInTheDocument();
+    });
+
+    it("shows ten steps of the history at a time, the newest first", async () => {
+        const timeline = Array.from({ length: 12 }, (_, index) => ({
+            id: `action-${index + 1}`,
+            kind: "Assigned" as const,
+            actor: null,
+            at: "2026-12-10T08:00:00Z",
+            note: `Крок ${index + 1}`,
+            day: null,
+        }));
+        const { user } = renderAppeal(makeAppeal({ timeline }));
+        expect(await screen.findByText("Крок 12")).toBeInTheDocument();
+        expect(screen.getByText("Крок 3")).toBeInTheDocument();
+        expect(screen.queryByText("Крок 2")).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+
+        expect(await screen.findByText("Крок 1")).toBeInTheDocument();
+        expect(screen.queryByText("Крок 12")).not.toBeInTheDocument();
+    });
+
     it("offers nothing to a reader and keeps the applicant hidden", async () => {
         renderAppeal(makeAppeal({ rights: noAppealRights, applicant: null, summary: null, isApplicantHidden: true }));
 

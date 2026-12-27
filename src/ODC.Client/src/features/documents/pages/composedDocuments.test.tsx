@@ -332,6 +332,26 @@ describe("the templates of a type", () => {
         expect(await screen.findByText("Невідомі поля: {{sume}}")).toBeInTheDocument();
     });
 
+    it("shows ten templates a page and sorts them by a column", async () => {
+        const { user } = renderType(() =>
+            Array.from({ length: 12 }, (_, index) => ({
+                ...broken,
+                id: `t-${index}`,
+                name: `Шаблон ${index}`,
+                fileSize: 1024 * (index + 1),
+                unknownPlaceholders: [],
+            })),
+        );
+
+        const table = await screen.findByRole("table", { name: "Шаблони документів" });
+        expect(within(table).getAllByRole("row")).toHaveLength(11);
+        await user.click(within(table).getByRole("button", { name: "Розмір" }));
+        await user.click(within(table).getByRole("button", { name: "Розмір" }));
+        expect(within(table).getAllByRole("row")[1]).toHaveTextContent("Шаблон 11");
+        await user.click(screen.getByRole("link", { name: "2" }));
+        await waitFor(() => expect(within(screen.getByRole("table", { name: "Шаблони документів" })).getAllByRole("row")).toHaveLength(3));
+    });
+
     it("switches one off and deletes one no document was made from", async () => {
         const updated = mockApi("put", "/api/v1/document-templates/{id}", 204);
         const removed = mockApi("delete", "/api/v1/document-templates/{id}", 204);

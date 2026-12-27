@@ -7,7 +7,6 @@ import { describeError } from "@/shared/api/problem";
 import type { ImportRowErrorDto, SpreadsheetFormat, UserImportReportDto } from "@/shared/api/schema";
 import { formatNumber } from "@/shared/i18n/format";
 import { downloadFile } from "@/shared/lib/download";
-import { pageOf } from "@/shared/lib/pagedList";
 import { useReveal } from "@/shared/lib/reveal";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -15,16 +14,16 @@ import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { Disclosure } from "@/shared/ui/Disclosure";
 import { FileDrop } from "@/shared/ui/FileDrop";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Pagination } from "@/shared/ui/Pagination";
 import { Progress } from "@/shared/ui/Progress";
 import { StatCard } from "@/shared/ui/StatCard";
 import { toast } from "@/shared/ui/Toast";
 import { adminApi, importRolesQuery } from "@/features/admin/api/adminApi";
 import { DownloadButton, type DownloadMessages } from "@/features/admin/components/DownloadButton";
+import { PagedItems } from "@/shared/ui/PagedItems";
 import { UserExportButtons } from "@/features/admin/components/UserExportButtons";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import styles from "./admin.module.css";
@@ -34,9 +33,6 @@ const maxImportBytes = 5 * 1024 * 1024;
 
 /** The columns of the import file (the template has the same headers). */
 const importColumns = "Email, Прізвище, Ім'я, По батькові, Телефон, Код підрозділу, Код ролі, Посада, Статус, РНОКПП";
-
-/** Errors per page of the report. */
-const errorPageSize = 10;
 
 /** The formats of the template, in the order of the buttons. */
 const templateFormats: readonly SpreadsheetFormat[] = ["Xlsx", "Csv"];
@@ -186,14 +182,18 @@ export function UsersImportPage() {
                             </div>
                             {roles.data && roles.data.length > 0 && (
                                 <Disclosure icon={IdCard} title={t`Коди ролей`} count={roles.data.length}>
-                                    <dl className={styles.codes}>
-                                        {roles.data.map((role) => (
-                                            <div key={role.id}>
-                                                <dt>{role.code}</dt>
-                                                <dd>{role.name}</dd>
-                                            </div>
-                                        ))}
-                                    </dl>
+                                    <PagedItems bare items={roles.data}>
+                                        {(shown) => (
+                                            <dl className={styles.codes}>
+                                                {shown.map((role) => (
+                                                    <div key={role.id}>
+                                                        <dt>{role.code}</dt>
+                                                        <dd>{role.name}</dd>
+                                                    </div>
+                                                ))}
+                                            </dl>
+                                        )}
+                                    </PagedItems>
                                 </Disclosure>
                             )}
                         </Card>
@@ -235,13 +235,11 @@ interface ImportReportProps {
 function ImportReport({ report, busy, onImport }: ImportReportProps) {
     const { t } = useLingui();
     const canView = hasPermission(useCurrentUser(), Permissions.usersView);
-    const [params] = useViewParams();
-    const errors = pageOf(report.errors, Number(params.get("errors")), errorPageSize);
 
-    const columns: GridColumn<ImportRowErrorDto>[] = [
-        { key: "row", title: t`Рядок`, numeric: true, render: (item) => item.row },
-        { key: "email", title: t`Електронна пошта`, primary: true, render: (item) => item.email },
-        { key: "message", title: t`Помилка`, render: (item) => item.message },
+    const columns: ListColumn<ImportRowErrorDto>[] = [
+        { key: "row", title: t`Рядок`, sortValue: (item) => item.row, primary: true, numeric: true, render: (item) => item.row },
+        { key: "email", title: t`Електронна пошта`, sortValue: (item) => item.email, render: (item) => item.email },
+        { key: "message", title: t`Помилка`, sortValue: (item) => item.message, width: 40, render: (item) => item.message },
     ];
 
     return (
@@ -268,19 +266,12 @@ function ImportReport({ report, busy, onImport }: ImportReportProps) {
                     </Alert>
                     <DataGrid
                         columns={columns}
-                        result={errors}
-                        paged={false}
+                        rows={report.errors}
+                        pageParam="errors"
                         rowKey={(item) => `${item.row}:${item.email}:${item.message}`}
                         caption={t`Помилки імпорту`}
                         emptyIcon={CircleCheck}
                         emptyTitle={t`Помилок не знайдено`}
-                    />
-                    <Pagination
-                        page={errors.page}
-                        pageSize={errorPageSize}
-                        totalCount={report.errors.length}
-                        pageParam="errors"
-                        pageSizes={null}
                     />
                 </>
             ) : (

@@ -4,6 +4,7 @@ import { History, KeyRound, Pencil, Plus, Send, Trash2, Webhook } from "lucide-r
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { WebhookDto } from "@/shared/api/schema";
+import { pageOf } from "@/shared/lib/pagedList";
 import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -12,6 +13,7 @@ import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { Pager } from "@/shared/ui/Pager";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { integrationKeys, integrationsApi, webhooksQuery } from "@/features/integrations/api/integrationsApi";
@@ -31,6 +33,7 @@ export function WebhooksTab() {
     const [edited, setEdited] = useState<WebhookDto | "new" | null>(null);
     const [logged, setLogged] = useState<string | null>(null);
     const [secret, setSecret] = useState<string | null>(null);
+    const [page, setPage] = useState(1);
 
     if (webhooks.isPending) {
         return <SkeletonList rows={3} framed />;
@@ -41,6 +44,7 @@ export function WebhooksTab() {
         return null;
     }
 
+    const listed = pageOf(webhooks.data, page, 10);
     const create = (
         <Button icon={Plus} onClick={() => setEdited("new")}>
             {t`Створити вебхук`}
@@ -68,7 +72,7 @@ export function WebhooksTab() {
                         {create}
                     </div>
                     <ul className={styles.webhooks}>
-                        {webhooks.data.map((webhook) => (
+                        {listed.items.map((webhook) => (
                             <li key={webhook.id}>
                                 <WebhookCard
                                     webhook={webhook}
@@ -79,6 +83,7 @@ export function WebhooksTab() {
                             </li>
                         ))}
                     </ul>
+                    <Pager page={listed.page} pageSize={listed.pageSize} totalCount={listed.totalCount} onPage={setPage} />
                 </>
             )}
             <WebhookDialog

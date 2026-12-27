@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleOff, Handshake, Plus, Upload } from "lucide-react";
 import type { CounterpartyListItemDto } from "@/shared/api/schema";
 import { counterpartyKindNames } from "@/shared/i18n/display";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { readGridView } from "@/shared/lib/gridView";
+import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
@@ -33,12 +34,14 @@ export function CounterpartiesPage() {
         kind: counterpartyKinds.find((kind) => kind === params.get("kind")),
         isActive: !inactive,
     };
+    const view = readGridView(params);
     const result = useQuery(
         counterpartiesQuery({
             ...filters,
-            page: Math.max(1, Math.trunc(Number(params.get("page"))) || 1),
-            pageSize: pageSizeOf(params),
-            descending: params.get("descending") === "true",
+            page: view.page,
+            pageSize: view.pageSize,
+            sortBy: view.sortBy ?? undefined,
+            descending: view.descending,
         }),
     );
     const narrowed = Boolean(filters.search) || filters.kind !== undefined;
@@ -82,9 +85,20 @@ export function CounterpartiesPage() {
                 </GridPrimary>
             ),
         },
-        { key: "kind", title: t`Вид`, nowrap: true, render: (item) => <Badge>{t(counterpartyKindNames[item.kind])}</Badge> },
-        { key: "code", title: t`ЄДРПОУ або РНОКПП`, numeric: true, render: (item) => item.code ?? "—" },
-        { key: "contacts", title: t`Контактних осіб`, end: true, render: (item) => item.contactCount },
+        {
+            key: "kind",
+            title: t`Вид`,
+            sortKey: "kind",
+            render: (item) => <Badge>{t(counterpartyKindNames[item.kind])}</Badge>,
+        },
+        {
+            key: "code",
+            title: t`ЄДРПОУ або РНОКПП`,
+            ...(canManage ? { sortKey: "code" } : { unsorted: "The order would tell of the taxpayer numbers, which are masked here." }),
+            numeric: true,
+            render: (item) => item.code ?? "—",
+        },
+        { key: "contacts", title: t`Контактних осіб`, sortKey: "contacts", end: true, render: (item) => item.contactCount },
     ];
 
     const importLink = (

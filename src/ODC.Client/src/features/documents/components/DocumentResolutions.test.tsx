@@ -104,6 +104,23 @@ describe("DocumentResolutions", () => {
         expect(screen.queryByRole("button")).not.toBeInTheDocument();
     });
 
+    it("shows ten of the first level at once and opens the page a link leads to", async () => {
+        const items = Array.from({ length: 12 }, (_, index) => makeResolution({ id: `res-${index}`, text: `Завдання ${index}` }));
+        const below = makeResolution({ id: "res-below", parentId: "res-11", level: 1, text: "Частина завдання" });
+        mockApi("get", "/api/v1/documents/{id}/resolutions", { items: [...items, below], canCreate: false, requiresSignature: false });
+        const { user } = renderPage(<DocumentResolutions documentId="doc-1" />, {
+            path: "/documents/:id",
+            url: "/documents/doc-1#resolution-res-below",
+        });
+
+        expect(await screen.findByText("Частина завдання")).toBeInTheDocument();
+        expect(screen.getByText("Завдання 11")).toBeInTheDocument();
+        expect(screen.queryByText("Завдання 0")).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Попередня сторінка" }));
+        expect(screen.getByText("Завдання 0")).toBeInTheDocument();
+        expect(screen.getAllByRole("article")).toHaveLength(10);
+    });
+
     it("gives a resolution: the first person is responsible, the next one helps", async () => {
         mockApi("get", "/api/v1/resolutions/people", [
             makeFound("user-2", "Бондар Олег"),

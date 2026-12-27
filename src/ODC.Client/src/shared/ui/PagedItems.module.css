@@ -1,0 +1,9 @@
+/* A long name breaks instead of widening the card. */
+.list {
+    min-width: 0;
+}
+
+/* The two arrows under a list of a card: their own distance from its last item. */
+.pager {
+    margin-top: var(--ds-space-3);
+}

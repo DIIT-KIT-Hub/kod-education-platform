@@ -1,33 +1,33 @@
 import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Copy, FilePlus, Pencil, Plus, Route, Search, Trash2, UserRound, Users } from "lucide-react";
+import { Building2, Copy, FilePlus, Plus, Route, Search, Trash2, UserRound, Users } from "lucide-react";
 import { describeError } from "@/shared/api/problem";
 import type { SavedRouteDto } from "@/shared/api/schema";
-import { pageOf } from "@/shared/lib/pagedList";
+import { participantRoleNames } from "@/shared/i18n/display";
+import { formatNumber } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
+import { DataGrid, GridPrimary, type ListColumn } from "@/shared/ui/DataGrid";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Pagination } from "@/shared/ui/Pagination";
 import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
-import { SkeletonList } from "@/shared/ui/Skeleton";
+import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { toast } from "@/shared/ui/Toast";
 import { refreshSavedRoutes, savedRoutesApi, savedRoutesQuery } from "@/features/documents/api/documentsApi";
-import { RouteStops, RouteSummary } from "@/features/documents/components/RouteLine";
-import { findRoutes } from "@/features/documents/lib/savedRoutes";
+import { findRoutes, peopleOf } from "@/features/documents/lib/savedRoutes";
 import styles from "./savedRoutes.module.css";
 
 /**
- * The saved routes: the base ones the organization offers to everyone and the person's own, a tab each; every one drawn
- * as a line with its people, from which a document starts with one press. The page's one button creates a route of the
+ * The saved routes: the base ones the organization offers to everyone and the person's own, a tab each; every row names
+ * the people of its route, and a document starts from it with one press. The page's one button creates a route of the
  * tab in sight. Where there are only one's own routes and nothing else to keep, there are no tabs.
  * @returns The page.
  */
@@ -43,12 +43,8 @@ export function SavedRoutesPage() {
     const tabbed = canManage || all.some((route) => route.isShared);
     const base = tabbed && params.get("scope") !== "own";
     const kind = all.filter((route) => route.isShared === base);
-    const shown = pageOf(
-        found.filter((route) => route.isShared === base),
-        Number(params.get("page")),
-        pageSizeOf(params),
-    );
-    const others = found.length - shown.totalCount;
+    const shown = found.filter((route) => route.isShared === base);
+    const others = found.length - shown.length;
     const none = routes.data !== undefined && kind.length === 0;
 
     /**
@@ -66,6 +62,48 @@ export function SavedRoutesPage() {
 
         setParams(next, { replace: true });
     }
+
+    const columns: ListColumn<SavedRouteDto>[] = [
+        {
+            key: "name",
+            title: t`Назва`,
+            primary: true,
+            sortValue: (route) => route.name,
+            // A route the person may change opens; one of the organization they may only use has no page of its own.
+            render: (route) =>
+                route.canEdit ? (
+                    <GridPrimary to={`/documents/routes/${route.id}/edit`}>{route.name}</GridPrimary>
+                ) : (
+                    <strong>{route.name}</strong>
+                ),
+        },
+        {
+            key: "route",
+            title: t`Маршрут`,
+            width: 36,
+            // By the people in the order of the route: those that begin with the same person stand together.
+            sortValue: (route) =>
+                peopleOf(route)
+                    .map((person) => person.fullName ?? "")
+                    .join(", "),
+            render: (route) => <RouteText route={route} />,
+        },
+        {
+            key: "participants",
+            title: t`Учасників`,
+            end: true,
+            sortValue: (route) => peopleOf(route).length,
+            render: (route) => formatNumber(peopleOf(route).length),
+        },
+        {
+            key: "stages",
+            title: t`Етапів`,
+            end: true,
+            sortValue: (route) => route.stages.length,
+            render: (route) => formatNumber(route.stages.length),
+        },
+        { key: "actions", title: t`Дії`, actions: true, render: (route) => <RouteActions route={route} /> },
+    ];
 
     /**
      * The address of a tab, with the same search.
@@ -105,7 +143,7 @@ export function SavedRoutesPage() {
                 }
             />
 
-            {routes.isPending && <SkeletonList rows={3} framed />}
+            {routes.isPending && <SkeletonTable columns={5} />}
 
             {routes.data && tabbed && (
                 <Tabs label={t`Чиї маршрути`}>
@@ -149,33 +187,21 @@ export function SavedRoutesPage() {
                             <FilterBar
                                 search={<SearchInput compact value={search} placeholder={t`Назва або прізвище`} onSearch={find} />}
                                 filtered={search !== ""}
-                                found={shown.totalCount}
+                                found={shown.length}
                                 onReset={() => find("")}
                             />
-                            {shown.totalCount === 0 ? (
-                                <Card>
-                                    <EmptyState
-                                        icon={Search}
-                                        title={t`Маршрутів не знайдено`}
-                                        text={
-                                            others > 0 ? t`Змініть пошук або перегляньте іншу вкладку: там є збіги.` : t`Змініть пошук.`
-                                        }
-                                    >
-                                        <ResetFilters onReset={() => find("")} />
-                                    </EmptyState>
-                                </Card>
-                            ) : (
-                                <ul className={styles.routes}>
-                                    {shown.items.map((route) => (
-                                        <li key={route.id}>
-                                            <RouteCard route={route} />
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
+                            <DataGrid
+                                columns={columns}
+                                rows={shown}
+                                rowKey={(route) => route.id}
+                                caption={t`Збережені маршрути`}
+                                emptyIcon={Search}
+                                emptyTitle={t`Маршрутів не знайдено`}
+                                emptyText={others > 0 ? t`Змініть пошук або перегляньте іншу вкладку: там є збіги.` : t`Змініть пошук.`}
+                                emptyAction={<ResetFilters onReset={() => find("")} />}
+                            />
                         </div>
                     )}
-                    <Pagination page={shown.page} pageSize={shown.pageSize} totalCount={shown.totalCount} />
                 </div>
             )}
         </>
@@ -183,18 +209,41 @@ export function SavedRoutesPage() {
 }
 
 /**
- * One saved route: its name, its line and what to do with it.
+ * A saved route in one line: the people with their roles, an arrow between the stages; those of one stage, who act in any
+ * order, stand with a comma.
  * @param props The props.
  * @param props.route The route.
- * @returns The card.
+ * @returns The text.
  */
-function RouteCard({ route }: { readonly route: SavedRouteDto }) {
+function RouteText({ route }: { readonly route: SavedRouteDto }) {
+    const { t } = useLingui();
+    const missing = t`не може взяти участь`;
+    const unknown = t`Недоступний`;
+    return route.stages
+        .map((stage) =>
+            stage.participants
+                .map((person) => {
+                    const role = t(participantRoleNames[person.role]).toLocaleLowerCase();
+                    return `${person.fullName ?? unknown} (${person.canTakePart ? role : `${role}, ${missing}`})`;
+                })
+                .join(", "),
+        )
+        .join(" → ");
+}
+
+/**
+ * What to do with a saved route.
+ * @param props The props.
+ * @param props.route The route.
+ * @returns The buttons.
+ */
+function RouteActions({ route }: { readonly route: SavedRouteDto }) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const remove = useMutation({
         mutationFn: () => savedRoutesApi.remove(route.id),
         onSuccess: async () => {
-            // The pressed button goes with its card.
+            // The pressed button goes with its row.
             document.querySelector<HTMLElement>("h1")?.focus();
             await refreshSavedRoutes(queryClient);
             toast(t`Маршрут видалено`);
@@ -221,36 +270,18 @@ function RouteCard({ route }: { readonly route: SavedRouteDto }) {
     }
 
     return (
-        <Card>
-            <div className={styles.route}>
-                <div className={styles.head}>
-                    <h2 className={styles.name}>{route.name}</h2>
-                    <p className={styles.about}>
-                        <RouteSummary route={route} />
-                    </p>
-                </div>
-                <div className={styles.line}>
-                    <RouteStops stages={route.stages.map((stage) => stage.participants)} />
-                </div>
-                <div className={styles.tools}>
-                    <ButtonLink to={`/documents/new?route=${route.id}`} variant="secondary" size="sm" icon={FilePlus}>
-                        {t`Створити документ`}
-                    </ButtonLink>
-                    {route.canEdit && (
-                        <ButtonLink to={`/documents/routes/${route.id}/edit`} variant="ghost" size="sm" icon={Pencil} iconOnly>
-                            {t`Редагувати`}
-                        </ButtonLink>
-                    )}
-                    <ButtonLink to={`/documents/routes/new?copy=${route.id}`} variant="ghost" size="sm" icon={Copy} iconOnly>
-                        {t`Створити копію`}
-                    </ButtonLink>
-                    {route.canEdit && (
-                        <Button variant="ghost" size="sm" icon={Trash2} iconOnly busy={remove.isPending} onClick={() => void askToRemove()}>
-                            {t`Видалити`}
-                        </Button>
-                    )}
-                </div>
-            </div>
-        </Card>
+        <div className={styles.tools}>
+            <ButtonLink to={`/documents/new?route=${route.id}`} variant="secondary" size="sm" icon={FilePlus}>
+                {t`Створити документ`}
+            </ButtonLink>
+            <ButtonLink to={`/documents/routes/new?copy=${route.id}`} variant="ghost" size="sm" icon={Copy} iconOnly>
+                {t`Створити копію`}
+            </ButtonLink>
+            {route.canEdit && (
+                <Button variant="ghost" size="sm" icon={Trash2} iconOnly busy={remove.isPending} onClick={() => void askToRemove()}>
+                    {t`Видалити`}
+                </Button>
+            )}
+        </div>
     );
 }

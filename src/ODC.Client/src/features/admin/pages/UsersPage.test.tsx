@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makePage, type Schemas } from "@/test/factories";
-import { renderPage, type RenderOptions } from "@/test/render";
+import { navigatedTo, renderPage, type RenderOptions } from "@/test/render";
 import { captureDownloads } from "@/test/downloads";
 import { file, mockApi, problem, type RecordedRequest } from "@/test/server";
 import { formatDateTime } from "@/shared/i18n/format";
@@ -173,6 +173,16 @@ describe("UsersPage", () => {
         expect(within(row).queryByText("Без 2FA")).not.toBeInTheDocument();
         // The name is the way in: no second link to the same place.
         expect(within(row).getAllByRole("link")).toEqual([link]);
+    });
+
+    it("opens a user by a press anywhere in the row", async () => {
+        mockUsers();
+        const { user } = renderUsers();
+
+        await screen.findByRole("link", { name: "Коваленко Марія Андріївна" });
+        await user.click(within(rowOf("Коваленко Марія Андріївна")).getByText("Доцент"));
+
+        expect(await navigatedTo()).toBe(`/admin/users/${ids.user}`);
     });
 
     it("shows a dash for a user without a position", async () => {
@@ -423,22 +433,26 @@ describe("UsersPage", () => {
         expect(viewOf(router).get("status")).toBe("AwaitingActivation");
     });
 
-    it("sorts by name and by the last sign-in, ascending first", async () => {
+    it("sorts by every column, ascending first", async () => {
         const calls = mockUsers();
         const { user, router } = renderUsers({ state: { view: "page=2" } });
 
-        await user.click(await screen.findByRole("link", { name: "Користувач" }));
+        await user.click(await screen.findByRole("button", { name: "Користувач" }));
         await waitFor(() => expect(lastQuery(calls.users)).toMatchObject({ SortBy: "name", Descending: "false", Page: "1" }));
         expect(screen.getByRole("columnheader", { name: "Користувач" })).toHaveAttribute("aria-sort", "ascending");
 
-        await user.click(screen.getByRole("link", { name: "Користувач" }));
+        await user.click(screen.getByRole("button", { name: "Користувач" }));
         await waitFor(() => expect(lastQuery(calls.users)).toMatchObject({ SortBy: "name", Descending: "true" }));
         expect(screen.getByRole("columnheader", { name: "Користувач" })).toHaveAttribute("aria-sort", "descending");
 
-        await user.click(screen.getByRole("link", { name: "Останній вхід" }));
+        await user.click(screen.getByRole("button", { name: "Останній вхід" }));
         await waitFor(() => expect(lastQuery(calls.users)).toMatchObject({ SortBy: "lastSignIn", Descending: "false" }));
         expect(viewOf(router).get("sortBy")).toBe("lastSignIn");
-        expect(screen.queryByRole("link", { name: "Посада" })).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Посада" }));
+        await waitFor(() => expect(lastQuery(calls.users)).toMatchObject({ SortBy: "position", Descending: "false" }));
+        await user.click(screen.getByRole("button", { name: "Статус" }));
+        await waitFor(() => expect(lastQuery(calls.users)).toMatchObject({ SortBy: "status", Descending: "false" }));
     });
 
     it("pages through the users and changes the page size", async () => {

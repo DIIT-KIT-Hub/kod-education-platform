@@ -1,8 +1,22 @@
 import { useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowRight, Building2, Landmark, Laptop, type LucideIcon } from "lucide-react";
+import { watchScrollEdges } from "@/shared/lib/scrollEdges";
 import layout from "@/shared/styles/layout.module.css";
 import { Icon } from "@/shared/ui/Icon";
 import styles from "./SigningSecurity.module.css";
+
+/** The identifier of the caption of the table of who sees what. */
+const captionId = "signing-security-table";
+
+/**
+ * Lets the keyboard reach and scroll the table while it is wider than its room (React calls the returned function when the
+ * table leaves the page).
+ * @param scroller The area that scrolls, or null.
+ * @returns Stops following.
+ */
+function followTable(scroller: HTMLDivElement | null): (() => void) | undefined {
+    return scroller ? watchScrollEdges(scroller, captionId) : undefined;
+}
 
 /**
  * Props of {@link Place}.
@@ -101,31 +115,29 @@ export function SigningSecurity() {
                 </div>
             </div>
 
-            <table className={styles.table}>
-                <caption>{t`Хто що бачить`}</caption>
-                <thead>
-                    <tr>
-                        <td />
-                        <th scope="col">{browser}</th>
-                        <th scope="col">{cabinet}</th>
-                        <th scope="col">{provider}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {rows.map((row) => (
-                        <tr key={row.what}>
-                            <th scope="row">{row.what}</th>
-                            <td data-label={browser}>{row.browser}</td>
-                            <td data-label={cabinet} data-never={row.cabinet === never || undefined}>
-                                {row.cabinet}
-                            </td>
-                            <td data-label={provider} data-never={row.provider === never || undefined}>
-                                {row.provider}
-                            </td>
+            <div ref={followTable} className={styles.scroll}>
+                <table className={styles.table}>
+                    <caption id={captionId}>{t`Хто що бачить`}</caption>
+                    <thead>
+                        <tr>
+                            <td />
+                            <th scope="col">{browser}</th>
+                            <th scope="col">{cabinet}</th>
+                            <th scope="col">{provider}</th>
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {rows.map((row) => (
+                            <tr key={row.what}>
+                                <th scope="row">{row.what}</th>
+                                <td>{row.browser}</td>
+                                <td data-never={row.cabinet === never || undefined}>{row.cabinet}</td>
+                                <td data-never={row.provider === never || undefined}>{row.provider}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
 
             <div className={styles.duties}>
                 <div>

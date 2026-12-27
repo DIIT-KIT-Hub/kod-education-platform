@@ -83,7 +83,7 @@ describe("AcquaintanceSheetPage", () => {
         expect(screen.getByText("Ще не ознайомлено")).toBeInTheDocument();
         expect(screen.getByText(fileSha256)).toBeInTheDocument();
         expect(screen.getAllByText("Ознайомилися 187 з 204").length).toBeGreaterThan(0);
-        expect(screen.queryByRole("columnheader", { name: "Сертифікат підпису" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("columnheader", { name: /^Сертифікат підпису/ })).not.toBeInTheDocument();
     });
 
     it("gives the certificate and the signed statement of a signed acknowledgement", async () => {
@@ -96,6 +96,37 @@ describe("AcquaintanceSheetPage", () => {
             /\/api\/v1\/documents\/doc-1\/acquaintance\/rounds\/round-1\/entries\/entry-1\/signature$/,
         );
         expect(screen.getByText(/Він не є підписом самого документа/)).toBeInTheDocument();
+    });
+
+    it("reads every hundred of the people, shows ten of them and sorts them all", async () => {
+        const all = Array.from({ length: 205 }, (_, index) =>
+            makeEntry({
+                id: `entry-${index}`,
+                person: makeUserRef({ id: `user-${index}`, fullName: `Працівник ${String(index).padStart(3, "0")}` }),
+            }),
+        );
+        mockApi("get", "/api/v1/documents/{id}/acquaintance/rounds/{roundId}", makeSheet());
+        const lists = mockApi("get", "/api/v1/documents/{id}/acquaintance/rounds/{roundId}/entries", ({ query }) => {
+            const page = Number(query.get("page"));
+            return Response.json(makePage(all.slice((page - 1) * 100, page * 100), { page, pageSize: 100, totalCount: all.length }));
+        });
+        const { user } = renderPage(<AcquaintanceSheetPage />, {
+            path: "/documents/:id/acquaintance/:roundId",
+            url: "/documents/doc-1/acquaintance/round-1",
+        });
+
+        const table = await screen.findByRole("table", { name: "Працівники" });
+        expect(within(table).getAllByRole("row")).toHaveLength(11);
+        expect(lists.map((call) => call.query.get("page"))).toEqual(["1", "2", "3"]);
+        expect(screen.getByText("Друкується сторінка, яку Ви бачите. Увесь перелік одним файлом дає експорт.")).toBeInTheDocument();
+
+        await user.click(within(table).getByRole("button", { name: "Працівник" }));
+        await user.click(within(table).getByRole("button", { name: "Працівник" }));
+        expect(within(table).getAllByRole("row")[1]).toHaveTextContent("Працівник 204");
+        await user.click(screen.getByRole("link", { name: "2" }));
+        expect(await screen.findByRole("cell", { name: "Працівник 194" })).toBeInTheDocument();
+        // The order is the page's own work: nothing was read again.
+        expect(lists).toHaveLength(3);
     });
 
     it("filters by the state and exports what it shows", async () => {

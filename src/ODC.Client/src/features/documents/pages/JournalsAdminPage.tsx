@@ -4,13 +4,11 @@ import { BookMarked, Plus } from "lucide-react";
 import type { RegistrationJournalDto } from "@/shared/api/schema";
 import { documentFlowNames } from "@/shared/i18n/display";
 import { kyivDay } from "@/shared/i18n/format";
-import { pageOf } from "@/shared/lib/pagedList";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
-import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, GridPrimary, type ListColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { journalsQuery } from "@/features/documents/api/registrationApi";
@@ -24,34 +22,52 @@ import { indexOf } from "@/features/documents/lib/registration";
 export function JournalsAdminPage() {
     const { t } = useLingui();
     const hub = useAdminCrumbs();
-    const [params] = useViewParams();
     const journals = useQuery(journalsQuery);
     const day = kyivDay(new Date());
     const unit = t({ message: "ПІДРОЗДІЛ", context: "document-number" });
     const code = t({ message: "КОД", context: "document-number" });
 
-    const columns: GridColumn<RegistrationJournalDto>[] = [
+    /**
+     * The index a document would get in a journal today.
+     * @param journal The journal.
+     * @returns The example.
+     */
+    function exampleOf(journal: RegistrationJournalDto): string {
+        return indexOf(journal.indexTemplate, journal.code, { code, unit, day });
+    }
+
+    const columns: ListColumn<RegistrationJournalDto>[] = [
         {
             key: "name",
             title: t`Журнал`,
             primary: true,
+            sortValue: (journal) => journal.name,
             render: (journal) => <GridPrimary to={`/admin/registration-journals/${journal.id}`}>{journal.name}</GridPrimary>,
         },
-        { key: "flow", title: t`Документи`, nowrap: true, render: (journal) => <Badge>{t(documentFlowNames[journal.flow])}</Badge> },
+        {
+            key: "flow",
+            title: t`Документи`,
+            sortValue: (journal) => t(documentFlowNames[journal.flow]),
+            render: (journal) => <Badge>{t(documentFlowNames[journal.flow])}</Badge>,
+        },
         {
             key: "index",
             title: t`Приклад індексу`,
-            render: (journal) => <span className={layout.mono}>{indexOf(journal.indexTemplate, journal.code, { code, unit, day })}</span>,
+            sortValue: exampleOf,
+            render: (journal) => <span className={layout.mono}>{exampleOf(journal)}</span>,
         },
         {
             key: "units",
             title: t`Підрозділи`,
+            // A journal of every unit has more of them than one that names some.
+            sortValue: (journal) => journal.unitIds.length || Number.MAX_SAFE_INTEGER,
             render: (journal) => (journal.unitIds.length === 0 ? t`Усі` : journal.unitIds.length),
         },
-        { key: "count", title: t`Записів`, end: true, render: (journal) => journal.entryCount },
+        { key: "count", title: t`Записів`, end: true, sortValue: (journal) => journal.entryCount, render: (journal) => journal.entryCount },
         {
             key: "state",
             title: t`Статус`,
+            sortValue: (journal) => (journal.isActive ? t`Активний` : t`Неактивний`),
             render: (journal) => (journal.isActive ? <Badge>{t`Активний`}</Badge> : <Badge tone="dashed">{t`Неактивний`}</Badge>),
         },
     ];
@@ -73,7 +89,7 @@ export function JournalsAdminPage() {
             {journals.data && (
                 <DataGrid
                     columns={columns}
-                    result={pageOf(journals.data, Number(params.get("page")), pageSizeOf(params, 20))}
+                    rows={journals.data}
                     rowKey={(journal) => journal.id}
                     caption={t`Журнали реєстрації`}
                     emptyIcon={BookMarked}

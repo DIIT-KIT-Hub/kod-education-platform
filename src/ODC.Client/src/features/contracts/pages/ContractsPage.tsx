@@ -23,7 +23,6 @@ import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { contractsQuery, contractTotalsQuery, type ContractFilters as Filters } from "@/features/contracts/api/contractsRegisterApi";
 import { ContractFilters } from "@/features/contracts/components/ContractFilters";
 import { ContractTotals } from "@/features/contracts/components/ContractTotals";
-import styles from "./contracts.module.css";
 
 /** The states in the order of the filter. */
 const states: readonly ContractState[] = ["Draft", "Active", "Expiring", "Expired", "Terminated", "Completed"];
@@ -112,6 +111,7 @@ export function ContractsPage() {
         {
             key: "contract",
             title: t`Договір`,
+            sortKey: "contract",
             primary: true,
             render: (item) => (
                 <GridPrimary
@@ -125,6 +125,7 @@ export function ContractsPage() {
         {
             key: "counterparties",
             title: t`Контрагенти`,
+            sortKey: "counterparties",
             render: (item) => (item.counterparties.length > 0 ? item.counterparties.join(", ") : "—"),
         },
         {
@@ -139,7 +140,6 @@ export function ContractsPage() {
             key: "date",
             title: t`Укладено`,
             sortKey: "date",
-            nowrap: true,
             render: (item) => (item.signedOn ? formatDay(item.signedOn) : "—"),
         },
         {
@@ -151,18 +151,20 @@ export function ContractsPage() {
         {
             key: "responsible",
             title: t`Відповідальна особа`,
+            sortKey: "responsible",
             render: (item) =>
                 item.responsible ? <PersonName name={item.responsible.fullName} photoId={item.responsible.photoId} size="sm" /> : "—",
         },
         {
             key: "state",
             title: t`Статус`,
-            nowrap: true,
+            sortKey: "state",
+            // Two badges in one line.
+            width: 26,
             render: (item) => (
-                <span className={layout.cluster}>
-                    <ContractStateBadge state={item.state} />
-                    <DisagreementBadge state={item.disagreements} />
-                </span>
+                <>
+                    <ContractStateBadge state={item.state} /> <DisagreementBadge state={item.disagreements} />
+                </>
             ),
         },
     ];
@@ -265,13 +267,13 @@ function TermEnd({ item }: { readonly item: ContractListItemDto }) {
 
     const notice = item.noticeOn ? formatDay(item.noticeOn) : "";
     return (
-        <div className={styles.term}>
-            <span>{formatDay(item.endsOn)}</span>
+        <>
+            <div>{formatDay(item.endsOn)}</div>
             {item.prolongation === "Automatic" && (
-                <span className={[layout.textSm, layout.muted].join(" ")}>
+                <div className={[layout.truncate, layout.textSm, layout.muted].join(" ")}>
                     {notice ? t`Продовжиться, якщо не відмовитися до ${notice}` : t`Продовжиться автоматично`}
-                </span>
+                </div>
             )}
-        </div>
+        </>
     );
 }

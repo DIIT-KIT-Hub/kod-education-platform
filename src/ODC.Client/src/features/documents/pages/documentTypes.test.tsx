@@ -72,6 +72,37 @@ describe("DocumentTypesPage", () => {
         expect(within(act).getByText(new RegExp(`^${year}/`))).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Новий вид" })).toHaveAttribute("href", "/admin/document-types/new");
     });
+
+    it("shows ten types a page and sorts them by the number of their documents", async () => {
+        mockApi(
+            "get",
+            "/api/v1/document-types/all",
+            Array.from({ length: 12 }, (_, index) =>
+                makeManagedType({ id: `type-${index}`, name: `Вид ${index}`, documentsCount: index * 3 }),
+            ),
+        );
+        const { user } = renderPage(<DocumentTypesPage />, { path: "/admin/document-types" });
+
+        const table = await screen.findByRole("table");
+        expect(within(table).getAllByRole("row")).toHaveLength(11);
+        await user.click(screen.getByRole("link", { name: "2" }));
+        await waitFor(() => expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3));
+
+        await user.click(screen.getByRole("button", { name: "Документів" }));
+        await user.click(screen.getByRole("button", { name: "Документів" }));
+        expect(screen.getByRole("columnheader", { name: /^Документів/ })).toHaveAttribute("aria-sort", "descending");
+        const rows = within(screen.getByRole("table")).getAllByRole("row");
+        expect(rows).toHaveLength(11);
+        expect(rows[1]).toHaveTextContent("Вид 11");
+    });
+
+    it("opens a type by a press anywhere in its row", async () => {
+        mockApi("get", "/api/v1/document-types/all", [makeManagedType({ numberTemplate: "{code}-{n}" })]);
+        const { user } = renderPage(<DocumentTypesPage />, { path: "/admin/document-types" });
+
+        await user.click(await screen.findByText("INVOICE-000001"));
+        expect(await navigatedTo()).toBe("/admin/document-types/type-1");
+    });
 });
 
 describe("DocumentTypeEditorPage", () => {

@@ -4,6 +4,7 @@ import { toFormData } from "@/shared/api/formData";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
 import type { CounterpartyImportReportDto, CounterpartyKind, CounterpartyRequestDto } from "@/shared/api/schema";
+import type { GridView } from "@/shared/lib/gridView";
 
 /**
  * What narrows the directory.
@@ -25,7 +26,9 @@ export interface CounterpartyPageRequest extends CounterpartyFilters {
     readonly page: number;
     /** How many rows it has. */
     readonly pageSize: number;
-    /** Whether the names go from the last one. */
+    /** The sort key; by the name without one. */
+    readonly sortBy?: string | undefined;
+    /** Whether the greatest comes first. */
     readonly descending: boolean;
 }
 
@@ -36,8 +39,7 @@ export const counterpartyKeys = {
     all: ["counterparties"] as const,
     list: (request: CounterpartyPageRequest) => ["counterparties", "list", request] as const,
     details: (id: string) => ["counterparties", "details", id] as const,
-    documents: (id: string, archive: boolean, page: number, pageSize: number) =>
-        ["counterparties", "documents", id, archive, page, pageSize] as const,
+    documents: (id: string, archive: boolean, view: GridView) => ["counterparties", "documents", id, archive, view] as const,
 };
 
 /**
@@ -59,7 +61,7 @@ export function counterpartiesQuery(request: CounterpartyPageRequest) {
                             Search: request.search,
                             Page: request.page,
                             PageSize: request.pageSize,
-                            SortBy: "name",
+                            SortBy: request.sortBy,
                             Descending: request.descending,
                         },
                     },
@@ -86,18 +88,26 @@ export function counterpartyQuery(id: string) {
  * A page of the documents that name a counterparty, of those the user may see.
  * @param id The counterparty.
  * @param archive Whether to show the archived ones instead of the others.
- * @param page The page, from 1.
- * @param pageSize How many rows it has.
+ * @param view The order and the page.
  * @returns The query.
  */
-export function counterpartyDocumentsQuery(id: string, archive: boolean, page: number, pageSize: number) {
+export function counterpartyDocumentsQuery(id: string, archive: boolean, view: GridView) {
     return queryOptions({
-        queryKey: counterpartyKeys.documents(id, archive, page, pageSize),
+        queryKey: counterpartyKeys.documents(id, archive, view),
         queryFn: ({ signal }) =>
             unwrap(
                 api.GET("/api/v1/counterparties/{id}/documents", {
                     signal,
-                    params: { path: { id }, query: { archive, Page: page, PageSize: pageSize } },
+                    params: {
+                        path: { id },
+                        query: {
+                            archive,
+                            Page: view.page,
+                            PageSize: view.pageSize,
+                            SortBy: view.sortBy ?? undefined,
+                            Descending: view.descending,
+                        },
+                    },
                 }),
             ),
         placeholderData: (previous) => previous,

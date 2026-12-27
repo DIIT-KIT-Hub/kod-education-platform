@@ -132,7 +132,7 @@ describe("SignedFiles", () => {
         expect(await screen.findByText("11–20 з 45")).toBeInTheDocument();
 
         // Another order starts from the first page.
-        await user.click(screen.getByRole("link", { name: "Розмір" }));
+        await user.click(screen.getByRole("button", { name: "Розмір" }));
         expect(await screen.findByText("1–10 з 45")).toBeInTheDocument();
         expect(calls.at(-1)?.query.get("SortBy")).toBe("size");
         expect(calls.at(-1)?.query.get("Descending")).toBe("false");
@@ -140,6 +140,32 @@ describe("SignedFiles", () => {
 
         await chooseOption(user, "На сторінці", "20");
         expect(await screen.findByText("1–20 з 45")).toBeInTheDocument();
+    });
+
+    it.each([
+        ["Файл", "title"],
+        ["Формат", "format"],
+        ["Перевірка", "check"],
+        ["Збережено", "created"],
+    ])("lets the server sort by «%s»", async (heading, key) => {
+        const calls = mockApi("get", "/api/v1/signing/files", makeSignedFiles([makeSignedFile()]));
+        const { user } = renderFiles();
+
+        await user.click(await screen.findByRole("button", { name: heading }));
+        await waitFor(() => expect(calls.at(-1)?.query.get("SortBy")).toBe(key));
+    });
+
+    it("pages the files of a signature over more than ten", async () => {
+        const originals = Array.from({ length: 12 }, (_, index) => ({ id: `o-${index + 1}`, fileName: `file-${index + 1}.txt`, size: 10 }));
+        mockApi("get", "/api/v1/signing/files", makeSignedFiles([makeSignedFile({ title: "Файли", fileCount: 12, originals })]));
+        const { user } = renderFiles();
+
+        await user.click(await screen.findByRole("button", { name: "Показати підписані файли (12)" }));
+        const dialog = within((await screen.findByRole("heading", { name: "Підписані файли" })).closest("dialog") as HTMLElement);
+        expect(dialog.getAllByRole("listitem")).toHaveLength(10);
+        await user.click(dialog.getByRole("button", { name: "Наступна сторінка" }));
+        expect(dialog.getAllByRole("listitem")).toHaveLength(2);
+        expect(dialog.getByText("file-12.txt")).toBeInTheDocument();
     });
 
     it("lists the files of a signature over several of them in a dialog", async () => {

@@ -10,6 +10,8 @@ import { makeCapture, makeCapturedValue, makeJournal, makeTypeOption } from "@/f
 import { IncomingDocumentPage } from "./IncomingDocumentPage";
 import { JournalBookPage } from "./JournalBookPage";
 import { JournalEditorPage } from "./JournalEditorPage";
+import { JournalsAdminPage } from "./JournalsAdminPage";
+import { RegistrationJournalsPage } from "./RegistrationJournalsPage";
 
 /**
  * A line of the book of incoming documents.
@@ -65,7 +67,7 @@ describe("JournalBookPage", () => {
 
     it("shows every index and withholds the documents the reader does not see", async () => {
         const calls = mockApi("get", "/api/v1/registration-journals/{id}/entries", makePage([makeEntry(), withheld]));
-        renderBook("?search=55&from=2026-11-01");
+        const { user } = renderBook("?search=55&from=2026-11-01");
 
         expect(await screen.findByRole("link", { name: "ВХ-2026/000002" })).toHaveAttribute("href", "/documents/doc-2");
         const hidden = screen.getByText("ВХ-2026/000001").closest("tr") as HTMLElement;
@@ -74,6 +76,11 @@ describe("JournalBookPage", () => {
         expect(calls[0]?.query.get("Search")).toBe("55");
         expect(calls[0]?.query.get("From")).toBe("2026-11-01");
         expect(screen.getByRole("link", { name: "Зареєструвати вхідний" })).toHaveAttribute("href", "/documents/incoming/new");
+
+        await user.click(within(hidden).getByText("Немає доступу до документа"));
+        const row = screen.getByRole("link", { name: "ВХ-2026/000002" }).closest("tr") as HTMLElement;
+        await user.click(within(row).getAllByRole("cell").at(-1) as HTMLElement);
+        expect(await navigatedTo()).toBe("/documents/doc-2");
     });
 
     it("keeps the days and the correspondent in the panel, a chip for each", async () => {
@@ -95,6 +102,28 @@ describe("JournalBookPage", () => {
         await waitFor(() => expect(calls.at(-1)?.query.get("Correspondent")).toBeNull());
         expect(calls.at(-1)?.query.get("Search")).toBeNull();
         expect(screen.queryByText(/^Знайдено/)).not.toBeInTheDocument();
+    });
+
+    it("shows the latest ten lines first and sorts by every column", async () => {
+        const calls = mockApi("get", "/api/v1/registration-journals/{id}/entries", makePage([makeEntry()]));
+        const { user } = renderBook();
+        await screen.findByRole("link", { name: "ВХ-2026/000002" });
+        expect(calls[0]?.query.get("PageSize")).toBe("10");
+        expect(calls[0]?.query.get("SortBy")).toBeNull();
+        expect(calls[0]?.query.get("Descending")).toBe("true");
+
+        for (const [heading, key] of [
+            ["Індекс", "index"],
+            ["Дата реєстрації", "day"],
+            ["Кореспондент", "correspondent"],
+            ["Короткий зміст", "summary"],
+            ["Статус", "status"],
+            ["Зареєстровано", "registrar"],
+        ] as const) {
+            await user.click(within(await screen.findByRole("columnheader", { name: heading })).getByRole("button"));
+            await waitFor(() => expect(calls.at(-1)?.query.get("SortBy")).toBe(key));
+            expect(calls.at(-1)?.query.get("Descending")).toBe("false");
+        }
     });
 
     it("exports the book with its filters", async () => {
@@ -235,6 +264,95 @@ describe("IncomingDocumentPage", () => {
         await user.click(screen.getByRole("button", { name: "Зареєструвати" }));
         expect(await screen.findByText("Цей документ уже зареєстровано.")).toBeInTheDocument();
         expect(screen.getByRole("textbox", { name: "Номер кореспондента" })).toHaveValue("55");
+    });
+});
+
+describe("RegistrationJournalsPage", () => {
+    it("pages the journals here and asks the server for the order and the page of the documents that wait", async () => {
+        mockApi(
+            "get",
+            "/api/v1/registration-journals",
+            Array.from({ length: 12 }, (_, index) => makeJournal({ id: `j-${index}`, name: `Журнал ${index}`, entryCount: index })),
+        );
+        const waiting: Schemas["AwaitingRegistrationDto"] = {
+            id: "doc-1",
+            title: "Кошторис",
+            typeName: "Наказ",
+            unitName: "Відділ кадрів",
+            flow: "Internal",
+            completedAt: "2026-11-05T10:00:00Z",
+        };
+        const calls = mockApi("get", "/api/v1/registration-journals/awaiting", ({ query }) =>
+            Response.json(makePage([waiting], { page: Number(query.get("Page")), pageSize: 10, totalCount: 11 })),
+        );
+        const { user } = renderPage(<RegistrationJournalsPage />, { path: "/documents/journals" });
+
+        const journals = await screen.findByRole("table", { name: "Журнали реєстрації" });
+        expect(within(journals).getAllByRole("row")).toHaveLength(11);
+        await user.click(within(journals).getByRole("button", { name: "Записів" }));
+        await user.click(within(journals).getByRole("button", { name: "Записів" }));
+        expect(within(journals).getAllByRole("row")[1]).toHaveTextContent("Журнал 11");
+
+        const documents = await screen.findByRole("table", { name: "Очікують на реєстрацію" });
+        expect(calls[0]?.query.get("PageSize")).toBe("10");
+        expect(calls[0]?.query.has("SortBy")).toBe(false);
+        await user.click(within(documents).getByRole("button", { name: "Підрозділ" }));
+        await waitFor(() => expect(calls.at(-1)?.query.get("SortBy")).toBe("unit"));
+        expect(calls.at(-1)?.query.get("Descending")).toBe("false");
+        // The order of one table leaves the other alone.
+        expect(within(journals).getByRole("columnheader", { name: /^Записів/ })).toHaveAttribute("aria-sort", "descending");
+    });
+
+    it("opens a journal and a document that waits by a press anywhere in their rows", async () => {
+        mockApi("get", "/api/v1/registration-journals", [makeJournal({ entryCount: 417 })]);
+        const waiting: Schemas["AwaitingRegistrationDto"] = {
+            id: "doc-1",
+            title: "Кошторис",
+            typeName: "Наказ",
+            unitName: "Відділ кадрів",
+            flow: "Internal",
+            completedAt: "2026-11-05T10:00:00Z",
+        };
+        mockApi("get", "/api/v1/registration-journals/awaiting", makePage([waiting], { pageSize: 10 }));
+        const first = renderPage(<RegistrationJournalsPage />, { path: "/documents/journals" });
+        await first.user.click(await screen.findByText("417"));
+        expect(await navigatedTo()).toBe("/documents/journals/j-in");
+        first.unmount();
+
+        const second = renderPage(<RegistrationJournalsPage />, { path: "/documents/journals" });
+        await second.user.click(await screen.findByText("Відділ кадрів"));
+        expect(await navigatedTo()).toBe("/documents/doc-1");
+    });
+});
+
+describe("JournalsAdminPage", () => {
+    it("shows ten journals a page and sorts them by a column", async () => {
+        mockApi(
+            "get",
+            "/api/v1/registration-journals",
+            Array.from({ length: 12 }, (_, index) => makeJournal({ id: `j-${index}`, name: `Журнал ${index}` })),
+        );
+        const { user } = renderPage(<JournalsAdminPage />, { path: "/admin/registration-journals" });
+
+        const table = await screen.findByRole("table");
+        expect(within(table).getAllByRole("row")).toHaveLength(11);
+        await user.click(screen.getByRole("link", { name: "2" }));
+        await waitFor(() => expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3));
+
+        await user.click(screen.getByRole("button", { name: "Журнал" }));
+        await user.click(screen.getByRole("button", { name: "Журнал" }));
+        expect(screen.getByRole("columnheader", { name: /^Журнал/ })).toHaveAttribute("aria-sort", "descending");
+        const rows = within(screen.getByRole("table")).getAllByRole("row");
+        expect(rows).toHaveLength(11);
+        expect(rows[1]).toHaveTextContent("Журнал 11");
+    });
+
+    it("opens a journal by a press anywhere in its row", async () => {
+        mockApi("get", "/api/v1/registration-journals", [makeJournal({ entryCount: 417 })]);
+        const { user } = renderPage(<JournalsAdminPage />, { path: "/admin/registration-journals" });
+
+        await user.click(await screen.findByText("417"));
+        expect(await navigatedTo()).toBe("/admin/registration-journals/j-in");
     });
 });
 

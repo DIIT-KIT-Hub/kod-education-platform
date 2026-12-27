@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
 import { navigatedTo, renderPage } from "@/test/render";
@@ -36,6 +36,30 @@ describe("UnitTypesPage", () => {
         const organization = screen.getByRole("link", { name: /^Заклад/ }).closest("tr") as HTMLElement;
         expect(within(organization).getByText("Організація")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Новий тип" })).toHaveAttribute("href", "/admin/unit-types/new");
+    });
+
+    it("opens a type by a press anywhere in its row", async () => {
+        mockApi("get", "/api/v1/unit-types", makeUnitTypes());
+        const page = renderPage(<UnitTypesPage />, { path: "/admin/unit-types" });
+
+        const department = (await screen.findByRole("link", { name: /^Кафедра/ })).closest("tr") as HTMLElement;
+        await page.user.click(within(department).getByText("Підрозділ"));
+
+        expect(await navigatedTo()).toBe(`/admin/unit-types/${ids.departmentType}`);
+    });
+
+    it("sorts the types by their use", async () => {
+        mockApi("get", "/api/v1/unit-types", [
+            makeUnitType({ id: "t-1", name: "Відділ", unitCount: 2 }),
+            makeUnitType({ id: "t-2", name: "Кафедра", unitCount: 7 }),
+        ]);
+        const page = renderPage(<UnitTypesPage />, { path: "/admin/unit-types" });
+        const names = () => screen.getAllByRole("link", { name: /^(Відділ|Кафедра)/ }).map((link) => link.textContent);
+
+        await page.user.click(await screen.findByRole("button", { name: "Підрозділи" }));
+        await waitFor(() => expect(names()).toEqual(["Відділ", "Кафедра"]));
+        await page.user.click(screen.getByRole("button", { name: "Підрозділи" }));
+        await waitFor(() => expect(names()).toEqual(["Кафедра", "Відділ"]));
     });
 
     it("shows the shared catalog read-only to an organization's administrator", async () => {

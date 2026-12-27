@@ -50,6 +50,38 @@ describe("ContractCard", () => {
         expect(screen.queryByRole("button")).not.toBeInTheDocument();
     });
 
+    it("shows ten related documents and ten changes at a time", async () => {
+        const { user } = renderCard(
+            makeContract({
+                related: Array.from({ length: 11 }, (_, index) => ({
+                    id: `act-${index + 1}`,
+                    registrationNumber: `2026/0001${index + 10}`,
+                    title: `Акт ${index + 1}`,
+                    kind: "ActTo" as const,
+                    status: "Signed" as const,
+                    completedAt: "2026-02-03T10:00:00Z",
+                })),
+                changes: Array.from({ length: 11 }, (_, index) => ({
+                    changedAt: `2026-02-${index + 10}T10:00:00Z`,
+                    changedBy: `Особа ${index + 1}`,
+                    basis: null,
+                    fields: [{ field: "Notes" as const, before: null, after: null }],
+                })),
+            }),
+        );
+
+        expect(await screen.findByRole("link", { name: "Акт 10" })).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Акт 11" })).not.toBeInTheDocument();
+        expect(screen.queryByText("Особа 11")).not.toBeInTheDocument();
+
+        const [documents, changes] = screen.getAllByRole("button", { name: "Наступна сторінка" });
+        await user.click(documents as HTMLElement);
+        expect(await screen.findByRole("link", { name: "Акт 11" })).toBeInTheDocument();
+        expect(screen.queryByText("Особа 11")).not.toBeInTheDocument();
+        await user.click(changes as HTMLElement);
+        expect(await screen.findByText("Особа 11")).toBeInTheDocument();
+    });
+
     it("tells what changed, who did it and on what basis", async () => {
         renderCard(
             makeContract({

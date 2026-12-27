@@ -95,6 +95,28 @@ describe("UnitsPage", () => {
         }
     });
 
+    it("opens a unit by a press anywhere in its row", async () => {
+        mockApi("get", "/api/v1/organization-units/list", makePage([makeUnitListItem()]));
+        mockChoices();
+        const page = renderPage(<UnitsPage />, { path: "/admin/units" });
+
+        const law = (await screen.findByRole("link", { name: /^Кафедра права/ })).closest("tr") as HTMLElement;
+        await page.user.click(within(law).getByText("Активний"));
+
+        expect(await navigatedTo()).toBe(`/admin/units/${ids.department}`);
+    });
+
+    it("sorts by the staff and the status", async () => {
+        const calls = mockApi("get", "/api/v1/organization-units/list", makePage([makeUnitListItem()]));
+        mockChoices();
+        const page = renderPage(<UnitsPage />, { path: "/admin/units" });
+
+        await page.user.click(await screen.findByRole("button", { name: "Працівники" }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ SortBy: "staff", Descending: "false" }));
+        await page.user.click(screen.getByRole("button", { name: "Статус" }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ SortBy: "status", Descending: "false" }));
+    });
+
     it("leads out of an empty list with every filter cleared", async () => {
         const calls = mockApi("get", "/api/v1/organization-units/list", ({ query }) =>
             json(makePage(query.get("TypeId") ? [] : [makeUnitListItem()])),

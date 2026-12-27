@@ -1,17 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SignatureProfileDto } from "@/shared/api/schema";
 import { inTurn, makeRoute, makeRouteMember } from "@/features/documents/testing/helpers";
-import {
-    findRoutes,
-    followsRoute,
-    missingOf,
-    quickOf,
-    routeNamed,
-    shortName,
-    signatureFor,
-    signatureToSave,
-    stagesOf,
-} from "./savedRoutes";
+import { findRoutes, followsRoute, missingOf, quickOf, routeNamed, signatureFor, signatureToSave, stagesOf } from "./savedRoutes";
 import { changeRole, limitOf, membersOf } from "./route";
 
 const pades: SignatureProfileDto = { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: false };
@@ -119,11 +109,5 @@ describe("saved routes", () => {
         expect(counts(1, 5)).toEqual([1, 3]);
         expect(counts(5, 1)).toEqual([3, 1]);
         expect(counts(0, 5)).toEqual([0, 4]);
-    });
-
-    it("shortens a name to the last name and an initial", () => {
-        expect(shortName("Коваль Ірина Петрівна")).toBe("Коваль І.");
-        expect(shortName("Коваль")).toBe("Коваль");
-        expect(shortName("")).toBe("");
     });
 });

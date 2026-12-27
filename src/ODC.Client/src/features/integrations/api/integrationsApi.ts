@@ -2,12 +2,10 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type { WebhookDeliveryDto } from "@/shared/api/schema";
+import type { GridView } from "@/shared/lib/gridView";
 
 /** How often the log of deliveries is read again while one waits for its next attempt. */
 const waitingRefresh = 10_000;
-
-/** The deliveries shown at once. */
-export const deliveriesPageSize = 10;
 
 /**
  * The keys of the queries (invalidated after changes).
@@ -50,18 +48,26 @@ export const webhooksQuery = queryOptions({
 });
 
 /**
- * A page of a webhook's deliveries, newest first; it refreshes by itself while one of them waits.
+ * A page of a webhook's deliveries, newest first until a column is chosen; it refreshes by itself while one of them waits.
  * @param id The webhook.
- * @param page The page.
+ * @param view The order and the page.
  * @returns The query.
  */
-export function deliveriesQuery(id: string, page: number) {
+export function deliveriesQuery(id: string, view: GridView) {
     return queryOptions({
-        queryKey: [...integrationKeys.webhooks, "deliveries", id, page],
+        queryKey: [...integrationKeys.webhooks, "deliveries", id, view],
         queryFn: ({ signal }) =>
             unwrap(
                 api.GET("/api/v1/integrations/webhooks/{id}/deliveries", {
-                    params: { path: { id }, query: { Page: page, PageSize: deliveriesPageSize } },
+                    params: {
+                        path: { id },
+                        query: {
+                            Page: view.page,
+                            PageSize: view.pageSize,
+                            SortBy: view.sortBy ?? undefined,
+                            Descending: view.sortBy ? view.descending : undefined,
+                        },
+                    },
                     signal,
                 }),
             ),

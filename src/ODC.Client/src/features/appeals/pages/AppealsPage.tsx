@@ -7,8 +7,8 @@ import { useState } from "react";
 import type { AppealListItemDto, AppealListView, UserLookupItemDto } from "@/shared/api/schema";
 import { appealKindNames, appealStateNames } from "@/shared/i18n/display";
 import { formatDay } from "@/shared/i18n/format";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
-import layout from "@/shared/styles/layout.module.css";
+import { readGridView } from "@/shared/lib/gridView";
+import { useViewParams } from "@/shared/lib/viewParams";
 import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
@@ -24,6 +24,7 @@ import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { appealListQuery, appealOptionsQuery, type AppealFilters } from "@/features/appeals/api/appealsApi";
+import styles from "@/features/appeals/components/appeals.module.css";
 import { AppealStateBadge } from "@/features/appeals/components/AppealStateBadge";
 import { ApplicantLabel } from "@/features/appeals/components/ApplicantLabel";
 import { ExecutorFilter } from "@/features/appeals/components/ExecutorFilter";
@@ -84,8 +85,8 @@ export function AppealsPage() {
         registeredTo: dayOf(params.get("to")),
         search: params.get("search") ?? undefined,
     };
-    const page = Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
-    const result = useQuery(appealListQuery(filters, page, pageSizeOf(params)));
+    const grid = readGridView(params);
+    const result = useQuery(appealListQuery(filters, grid.page, grid.pageSize, grid));
     const filtered = Object.entries(filters).some(([key, value]) => key !== "view" && value !== undefined);
     const topics = options.data?.topics ?? [];
     const units = options.data?.units ?? [];
@@ -143,6 +144,7 @@ export function AppealsPage() {
             key: "subject",
             title: t({ message: "Звернення", context: "appeal" }),
             primary: true,
+            sortKey: "subject",
             render: (item) => (
                 <GridPrimary
                     to={`/appeals/${item.id}`}
@@ -155,6 +157,7 @@ export function AppealsPage() {
         {
             key: "applicant",
             title: t`Заявник`,
+            sortKey: "applicant",
             render: (item) => (
                 <ApplicantLabel
                     name={item.applicantName}
@@ -167,26 +170,28 @@ export function AppealsPage() {
         {
             key: "state",
             title: t`Статус`,
+            sortKey: "state",
             render: (item) => (
-                <span className={layout.cluster}>
-                    <AppealStateBadge state={item.state} />
+                <>
+                    <AppealStateBadge state={item.state} />{" "}
                     {item.isControlled && view !== "Controlled" && (
-                        <Badge tone="outline" icon={Eye}>
+                        <Badge tone="outline" icon={Eye} className={styles.controlled}>
                             {t`На контролі`}
                         </Badge>
                     )}
-                </span>
+                </>
             ),
         },
         {
             key: "due",
             title: t`Строк`,
-            nowrap: true,
+            sortKey: "due",
             render: (item) => (item.isOpen ? <DeadlineBadge dueAt={item.dueAt} /> : formatDay(item.dueOn)),
         },
         {
             key: "executor",
             title: t`Виконавець`,
+            sortKey: "executor",
             render: (item) =>
                 item.executor ? (
                     <PersonName name={item.executor.fullName} photoId={item.executor.photoId} meta={item.responsibleUnit.name} />

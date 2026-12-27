@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
 import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUser, type Schemas } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
 import { ContractsPage } from "./ContractsPage";
@@ -77,6 +77,32 @@ describe("ContractsPage", () => {
         expect(screen.getByText(/1 договір/)).toBeInTheDocument();
     });
 
+    it("sorts by every column", async () => {
+        const { calls, user } = renderRegister([makeItem()]);
+        await screen.findByRole("link", { name: /Постачання паперу/ });
+
+        const keys = [
+            ["Договір", "contract"],
+            ["Контрагенти", "counterparties"],
+            ["Сума", "amount"],
+            ["Укладено", "date"],
+            ["Діє до", "end"],
+            ["Відповідальна особа", "responsible"],
+            ["Статус", "state"],
+        ] as const;
+        for (const [title, key] of keys) {
+            await user.click(screen.getByRole("button", { name: title }));
+            await waitFor(() => expect(calls.at(-1)?.query.get("SortBy")).toBe(key));
+        }
+    });
+
+    it("opens the contract by a press anywhere in its row, with its counterparties in one line of text", async () => {
+        const { user } = renderRegister([makeItem({ counterparties: ["ТОВ «Папір»", "АТ «Банк»"] })]);
+
+        await user.click(await screen.findByText("ТОВ «Папір», АТ «Банк»"));
+        expect(await navigatedTo()).toBe("/documents/doc-1#contract");
+    });
+
     it("reads the filters of the address, as the home page leads here", async () => {
         const user = makeUser({ id: "user-7", fullName: "Мельник Тарас" });
         const { calls } = renderRegister([makeItem({ state: "Expiring" })], "/contracts?state=Expiring&responsible=user-7", user);
@@ -110,7 +136,10 @@ describe("ContractsPage", () => {
     });
 
     it("marks the contracts with disagreements and narrows the list by them", async () => {
-        const { calls, user } = renderRegister([makeItem({ disagreements: "Raised" }), makeItem({ documentId: "doc-2", subject: "Оренда" })]);
+        const { calls, user } = renderRegister([
+            makeItem({ disagreements: "Raised" }),
+            makeItem({ documentId: "doc-2", subject: "Оренда" }),
+        ]);
         const link = await screen.findByRole("link", { name: /Постачання паперу/ });
         expect(within(link.closest("tr") as HTMLElement).getByText("Є розбіжності")).toBeInTheDocument();
         expect(screen.getAllByText("Є розбіжності")).toHaveLength(1);

@@ -4,16 +4,21 @@ import { useState } from "react";
 import { Link } from "react-router";
 import type { AppealDocumentDto, AppealDto } from "@/shared/api/schema";
 import { documentStatusNames, numberLabel } from "@/shared/i18n/display";
+import { pageOf } from "@/shared/lib/pagedList";
 import { insideQuotes } from "@/shared/lib/quotes";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
+import { Pager } from "@/shared/ui/Pager";
 import { appealsApi } from "@/features/appeals/api/appealsApi";
 import { useAppealChange } from "@/features/appeals/hooks/useAppealChange";
 import { isOpen, maxFiles } from "@/features/appeals/lib/appeals";
 import styles from "./appeals.module.css";
+
+/** How many documents of an appeal are shown at once. */
+const pageSize = 10;
 
 /**
  * Props of the cards of documents.
@@ -81,7 +86,9 @@ export function AppealFiles({ appeal, onChoose }: AppealDocumentsProps) {
     const { t } = useLingui();
     const run = useAppealChange();
     const [removing, setRemoving] = useState<string | null>(null);
+    const [page, setPage] = useState(1);
     const { files, rights } = appeal;
+    const shown = pageOf(files, page, pageSize);
 
     /**
      * Takes a document off the appeal after a question.
@@ -117,16 +124,19 @@ export function AppealFiles({ appeal, onChoose }: AppealDocumentsProps) {
             {files.length === 0 ? (
                 <p className={[styles.text, layout.muted].join(" ")}>{t`Документів ще не додано.`}</p>
             ) : (
-                <ul className={styles.documents}>
-                    {files.map((file) => (
-                        <AppealDocument
-                            key={file.id}
-                            document={file}
-                            busy={removing === file.id}
-                            onRemove={rights.canLinkFiles ? () => void remove(file) : null}
-                        />
-                    ))}
-                </ul>
+                <>
+                    <ul className={styles.documents}>
+                        {shown.items.map((file) => (
+                            <AppealDocument
+                                key={file.id}
+                                document={file}
+                                busy={removing === file.id}
+                                onRemove={rights.canLinkFiles ? () => void remove(file) : null}
+                            />
+                        ))}
+                    </ul>
+                    <Pager page={shown.page} pageSize={pageSize} totalCount={shown.totalCount} onPage={setPage} />
+                </>
             )}
         </Card>
     );

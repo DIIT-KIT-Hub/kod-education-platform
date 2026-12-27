@@ -4,7 +4,7 @@ import { Eye, MessageCircle, Newspaper, Pin, Plus, Settings, SmilePlus } from "l
 import { Link } from "react-router";
 import type { NewsListItemDto } from "@/shared/api/schema";
 import { formatDate } from "@/shared/i18n/format";
-import { useViewParams } from "@/shared/lib/viewParams";
+import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
@@ -35,7 +35,7 @@ export function NewsPage() {
     const category = categories?.find((item) => item.code === asked)?.code;
     const search = params.get("search") ?? undefined;
     const page = Math.max(1, Number(params.get("page")) || 1);
-    const pageSize = Number(params.get("pageSize")) || 12;
+    const pageSize = pageSizeOf(params);
     // A category of the view waits for the list of categories: an unknown one is left out, never sent. Without the list (it
     // failed to load) all the news are shown.
     const result = useQuery({
@@ -128,12 +128,7 @@ export function NewsPage() {
                                 <NewsCard key={article.id} article={article} />
                             ))}
                         </div>
-                        <Pagination
-                            page={result.data.page}
-                            pageSize={result.data.pageSize}
-                            totalCount={result.data.totalCount}
-                            pageSizes={[12, 24, 48, 96]}
-                        />
+                        <Pagination page={result.data.page} pageSize={result.data.pageSize} totalCount={result.data.totalCount} />
                     </>
                 ))}
         </>

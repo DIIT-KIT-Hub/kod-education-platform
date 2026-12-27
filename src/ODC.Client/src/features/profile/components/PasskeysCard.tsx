@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { PasskeyDto } from "@/shared/api/schema";
 import { formatDate, formatDateTime } from "@/shared/i18n/format";
+import { pageOf } from "@/shared/lib/pagedList";
 import { createPasskey, passkeyRefusal, supportsPasskeys } from "@/shared/lib/passkeys";
 import { insideQuotes } from "@/shared/lib/quotes";
 import { passkeysQuery } from "@/shared/session/profile";
@@ -17,6 +18,7 @@ import { Field } from "@/shared/ui/Field";
 import { Icon } from "@/shared/ui/Icon";
 import { List, ListItem } from "@/shared/ui/List";
 import { OtpInput } from "@/shared/ui/OtpInput";
+import { Pager } from "@/shared/ui/Pager";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { profileApi } from "@/features/profile/api/profileApi";
@@ -44,6 +46,8 @@ export function PasskeysCard({ twoFactorEnabled }: { readonly twoFactorEnabled: 
     const full = (passkeys.data?.length ?? 0) >= maxPasskeys;
     // "closed": the form was open, so the button that opened it takes the focus back.
     const [form, setForm] = useState<"untouched" | "open" | "closed">("untouched");
+    const [page, setPage] = useState(1);
+    const listed = pageOf(passkeys.data ?? [], page, 10);
 
     return (
         <Card
@@ -57,13 +61,14 @@ export function PasskeysCard({ twoFactorEnabled }: { readonly twoFactorEnabled: 
                 </p>
             )}
             {passkeys.data?.length === 0 && <p className={[layout.textSm, layout.muted].join(" ")}>{t`Ключів доступу ще немає.`}</p>}
-            {passkeys.data && passkeys.data.length > 0 && (
+            {listed.totalCount > 0 && (
                 <List>
-                    {passkeys.data.map((passkey) => (
+                    {listed.items.map((passkey) => (
                         <PasskeyRow key={passkey.id} passkey={passkey} />
                     ))}
                 </List>
             )}
+            <Pager page={listed.page} pageSize={listed.pageSize} totalCount={listed.totalCount} onPage={setPage} />
             {!supportsPasskeys() && (
                 <p className={[layout.textSm, layout.muted].join(" ")}>
                     {t`Цей браузер не підтримує ключі доступу. Додайте ключ в іншому браузері або оновіть цей.`}

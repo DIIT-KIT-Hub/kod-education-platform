@@ -7,7 +7,8 @@ import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ReassignableDocumentDto, ReassignmentObstacle, ReassignmentResultDto, UserLookupItemDto } from "@/shared/api/schema";
 import { numberName, participantRoleNames } from "@/shared/i18n/display";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { readGridView } from "@/shared/lib/gridView";
+import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
@@ -53,8 +54,7 @@ export function ReassignDocumentsPage() {
     const [result, setResult] = useState<ReassignmentResultDto | null>(null);
     const awaited = useQuery(reassignmentPeopleQuery(fromTerm, true));
     const candidates = useQuery(reassignmentPeopleQuery(toTerm, false));
-    const page = Math.max(1, Number(params.get("page")) || 1);
-    const preview = useQuery(reassignmentPreviewQuery(from?.id ?? "", to?.id ?? "", page, pageSizeOf(params, 20)));
+    const preview = useQuery(reassignmentPreviewQuery(from?.id ?? "", to?.id ?? "", readGridView(params)));
     const count = preview.data?.totalCount ?? 0;
 
     /**
@@ -100,6 +100,7 @@ export function ReassignDocumentsPage() {
         {
             key: "document",
             title: t`Документ`,
+            sortKey: "document",
             primary: true,
             render: (document) => (
                 <GridPrimary to={`/documents/${document.id}`} secondary={numberName(document.registrationNumber, t)}>
@@ -107,11 +108,12 @@ export function ReassignDocumentsPage() {
                 </GridPrimary>
             ),
         },
-        { key: "role", title: t`Роль`, render: ({ role }) => t(participantRoleNames[role]) },
-        { key: "due", title: t`Строк`, render: ({ dueAt }) => (dueAt ? <DeadlineBadge dueAt={dueAt} /> : "—") },
+        { key: "role", title: t`Роль`, sortKey: "role", render: ({ role }) => t(participantRoleNames[role]) },
+        { key: "due", title: t`Строк`, sortKey: "due", render: ({ dueAt }) => (dueAt ? <DeadlineBadge dueAt={dueAt} /> : "—") },
         {
             key: "obstacle",
             title: t`Заміна`,
+            sortKey: "obstacle",
             render: ({ obstacle }) =>
                 obstacle ? <Badge tone="dashed">{t(obstacles[obstacle])}</Badge> : <Badge tone="outline">{t`Можлива`}</Badge>,
         },

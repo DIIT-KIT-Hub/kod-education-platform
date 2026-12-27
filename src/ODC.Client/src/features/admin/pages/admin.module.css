@@ -310,30 +310,19 @@
     color: var(--ds-color-text-muted);
 }
 
-/* Who acted, in the audit log: the place of work takes one or two lines beside the photo, not four. */
-@media (min-width: 1280px) {
-    .auditPerson {
-        display: block;
-        min-width: 16rem;
-    }
+/* The badges of a cell stand in one line of text, so what does not fit its column ends in an ellipsis. */
+.badges > * + * {
+    margin-inline-start: var(--ds-space-1);
 }
 
 /* The address of an audit entry and the code of its request: one under the other, on one left edge. */
 .origin {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: var(--ds-space-1);
 }
 .origin > button {
-    min-width: max-content;
     margin-inline-start: calc(-1 * var(--ds-space-2));
     padding-inline: var(--ds-space-2);
-}
-
-/* In a card of the list the values end at the right edge, and so do the lines of this one. */
-:global([data-cards]) .origin {
-    justify-items: end;
-}
-:global([data-cards]) .origin > button {
-    margin-inline: 0 calc(-1 * var(--ds-space-2));
 }

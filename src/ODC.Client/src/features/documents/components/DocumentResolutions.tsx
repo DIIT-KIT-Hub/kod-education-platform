@@ -5,12 +5,16 @@ import { useEffect, useState } from "react";
 import { isGone } from "@/shared/api/loadErrors";
 import { useLocation } from "react-router";
 import type { ResolutionDto } from "@/shared/api/schema";
+import { pageOf } from "@/shared/lib/pagedList";
 import { useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
+import { Pager } from "@/shared/ui/Pager";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { documentResolutionsQuery } from "@/features/documents/api/resolutionsApi";
+import { branchesOf, pageOfResolution, rootsOf } from "@/features/documents/lib/resolutionTree";
+import { itemsPerPage } from "@/shared/ui/PagedItems";
 import { ResolutionAssigneesDialog } from "./ResolutionAssigneesDialog";
 import { ResolutionControlDialog } from "./ResolutionControlDialog";
 import { ResolutionDialog } from "./ResolutionDialog";
@@ -37,6 +41,8 @@ export function DocumentResolutions({ documentId }: { readonly documentId: strin
     const [open, setOpen] = useState(false);
     // Every opening begins a fresh form.
     const [turn, setTurn] = useState(0);
+    // The page the person chose. A link to a resolution opens the page that holds it, until another page is chosen.
+    const [chosen, setChosen] = useState<{ readonly hash: string; readonly page: number } | null>(null);
     const loaded = resolutions.data !== undefined;
 
     // The link of a notification: bring its resolution into view once the list is there; :target marks it.
@@ -61,6 +67,9 @@ export function DocumentResolutions({ documentId }: { readonly documentId: strin
     }
 
     const { items, canCreate, requiresSignature } = data;
+    const linked = hash.startsWith(resolutionAnchor) && chosen?.hash !== hash ? hash.slice(resolutionAnchor.length) : null;
+    const linkedPage = linked === null ? null : pageOfResolution(items, linked, itemsPerPage);
+    const shown = pageOf(rootsOf(items), linkedPage ?? chosen?.page ?? 1, itemsPerPage);
 
     /**
      * Opens the dialog of an action.
@@ -89,7 +98,15 @@ export function DocumentResolutions({ documentId }: { readonly documentId: strin
                     {t`Доручень ще немає. Доручіть комусь виконати те, про що йдеться в документі.`}
                 </p>
             ) : (
-                <ResolutionItem items={items} parentId={null} onAction={begin} />
+                <div className={layout.stackSm}>
+                    <ResolutionItem items={branchesOf(items, shown.items)} parentId={null} onAction={begin} />
+                    <Pager
+                        page={shown.page}
+                        pageSize={shown.pageSize}
+                        totalCount={shown.totalCount}
+                        onPage={(page) => setChosen({ hash, page })}
+                    />
+                </div>
             )}
             {action && (
                 <ActionDialog

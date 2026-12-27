@@ -69,23 +69,23 @@
     min-width: 0;
 }
 
-.name,
-.check {
-    display: grid;
-    justify-items: start;
-    gap: var(--ds-space-1);
-    min-width: 0;
+/* The two lines of a cell: each is cut by itself where its column is narrower. */
+.title,
+.detail {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .title {
     font-weight: 700;
-    overflow-wrap: anywhere;
 }
 
 .detail {
+    margin-top: var(--ds-space-1);
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-xs);
-    overflow-wrap: anywhere;
 }
 
 .actions {
@@ -100,11 +100,6 @@
     .actions {
         gap: var(--ds-space-2);
     }
-}
-
-/* Where the rows are cards (DataGrid), the values stand on the right. */
-:global([data-cards]) .check {
-    justify-items: end;
 }
 
 @media (max-width: 767.98px) {

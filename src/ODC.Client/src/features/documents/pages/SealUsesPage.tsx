@@ -5,7 +5,8 @@ import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { RegisterFormat, SealUseDto } from "@/shared/api/schema";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { readGridView } from "@/shared/lib/gridView";
+import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
@@ -35,8 +36,7 @@ export function SealUsesPage() {
         to: params.get("to") ?? undefined,
         userId: params.get("person") ?? undefined,
     };
-    const page = Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
-    const uses = useQuery(sealUsesQuery(filters, page, pageSizeOf(params)));
+    const uses = useQuery(sealUsesQuery(filters, readGridView(params)));
     const people = useQuery(sealUsersQuery);
     const narrowed = Object.values(filters).some(Boolean);
 
@@ -78,26 +78,31 @@ export function SealUsesPage() {
     }
 
     const columns: GridColumn<SealUseDto>[] = [
-        { key: "document", title: t`Документ`, primary: true, render: (use) => <UsedOn use={use} /> },
-        { key: "used", title: t`Коли`, nowrap: true, render: (use) => formatDateTime(use.usedAt) },
-        { key: "person", title: t`Хто наклав`, render: (use) => use.userName },
+        // Sorted by the number, which every row tells: an order by the titles would tell of those the reader may not see.
+        { key: "document", title: t`Документ`, sortKey: "document", primary: true, render: (use) => <UsedOn use={use} /> },
+        { key: "used", title: t`Коли`, sortKey: "used", render: (use) => formatDateTime(use.usedAt) },
+        { key: "person", title: t`Хто наклав`, sortKey: "person", render: (use) => use.userName },
         {
             key: "organization",
             title: t`Організація`,
+            sortKey: "organization",
             render: ({ organizationName, organizationCode }) => (
                 <span className={layout.stackSm}>
-                    <span>{organizationName}</span>
-                    <span className={[layout.textSm, layout.muted].join(" ")}>{t`ЄДРПОУ ${organizationCode}`}</span>
+                    <span className={layout.truncate}>{organizationName}</span>
+                    <span className={[layout.textSm, layout.muted, layout.truncate].join(" ")}>{t`ЄДРПОУ ${organizationCode}`}</span>
                 </span>
             ),
         },
         {
             key: "certificate",
             title: t`Сертифікат`,
+            sortKey: "certificate",
             render: (use) => (
                 <span className={layout.stackSm}>
-                    <span>{use.certificateIssuer}</span>
-                    <span className={[layout.textSm, layout.muted, layout.mono].join(" ")}>{use.certificateSerialNumber}</span>
+                    <span className={layout.truncate}>{use.certificateIssuer}</span>
+                    <span className={[layout.textSm, layout.muted, layout.mono, layout.truncate].join(" ")}>
+                        {use.certificateSerialNumber}
+                    </span>
                 </span>
             ),
         },

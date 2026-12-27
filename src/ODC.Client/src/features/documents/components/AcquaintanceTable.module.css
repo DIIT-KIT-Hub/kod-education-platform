@@ -1,17 +1,28 @@
-/* The people of a round on the paper: its colours come from the sheet, not from the theme. */
-.table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--ds-fs-sm);
-}
+/*
+ * The people of a round on the paper. The table is the cabinet's own, but a sheet of paper has one look: here the colours of
+ * the theme are those of the sheet, whatever theme the person reads it in.
+ */
+.sheet {
+    --ds-color-bg: var(--_paper);
+    --ds-color-surface: var(--_paper);
+    --ds-color-surface-2: #f4f4f4;
+    --ds-color-surface-3: #e8e8e8;
+    --ds-color-selected: #e8e8e8;
+    --ds-color-text: var(--_ink);
+    --ds-color-text-muted: var(--_ink-muted);
+    --ds-color-text-subtle: var(--_ink-muted);
+    --ds-color-border: var(--_line);
+    --ds-color-border-field: var(--_line);
+    --ds-color-border-strong: var(--_ink);
+    --ds-color-focus: var(--_ink);
+    --ds-color-primary: var(--_ink);
+    --ds-color-primary-hover: var(--_ink);
+    --ds-color-on-primary: var(--_paper);
+    --ds-color-inverse: var(--_ink);
+    --ds-color-on-inverse: var(--_paper);
 
-.table th,
-.table td {
-    padding: var(--ds-space-2) var(--ds-space-3);
-    border: 1px solid var(--_line);
-    text-align: start;
-    vertical-align: top;
-    overflow-wrap: anywhere;
+    min-width: 0;
+    color: var(--_ink);
 }
 
 .name {
@@ -23,61 +34,68 @@
     color: inherit;
     font-family: var(--ds-font-mono);
     font-size: 0.9em;
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-/* On a phone every person is a block of named lines. */
-@media screen and (max-width: 719.98px) {
-    .table,
-    .table tbody,
-    .table tr,
-    .table td {
-        display: block;
-    }
-
-    .table thead {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-    }
-
-    .table tr {
-        margin-bottom: var(--ds-space-3);
-        padding: var(--ds-space-3) var(--ds-space-4);
-        border: 1px solid var(--_line);
-        border-radius: 4px;
-    }
-
-    .table td {
-        padding: var(--ds-space-1) 0;
-        border: 0;
-    }
-
-    .table td:empty {
+/*
+ * On paper nothing scrolls, sorts, resizes or turns pages, and nothing may be cut: the table takes the width of the sheet and
+ * its words wrap, whatever widths the person gave the columns on the screen. The grid's own rules are more specific, and
+ * its widths stand in the style of the elements, hence `!important` — for paper alone.
+ */
+@media print {
+    .sheet nav,
+    .sheet th svg,
+    .sheet [role="separator"] {
         display: none;
     }
 
-    .table td[data-label]::before {
-        content: attr(data-label);
-        display: block;
-        color: var(--_ink-muted);
+    .sheet div,
+    .sheet td *,
+    .sheet th * {
+        overflow: visible !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere;
     }
-}
 
-@media print {
-    .table {
+    /* The shades that say "more this way". */
+    .sheet div::before,
+    .sheet div::after,
+    .sheet th::after,
+    .sheet td::after {
+        content: none !important;
+    }
+
+    .sheet table {
+        width: 100% !important;
+        table-layout: auto !important;
         font-size: 9pt;
     }
 
-    .table th,
-    .table td {
+    .sheet col {
+        width: auto !important;
+    }
+
+    .sheet th,
+    .sheet td {
+        position: static !important;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        vertical-align: top !important;
+    }
+
+    .sheet th > div,
+    .sheet td > div {
         padding: 1.5mm 2mm;
     }
 
-    /* A person is never split between two pages. */
-    .table tr {
+    /* A person is never split between two pages, and the headings stand on every one. */
+    .sheet tr {
         break-inside: avoid;
+    }
+
+    .sheet thead {
+        display: table-header-group;
     }
 }

@@ -1,24 +1,7 @@
 /* Requests: lists, the form, the history and the reply box. */
 
 /* Lists */
-.subjectLink {
-    display: grid;
-    gap: 0.125rem;
-    color: inherit;
-    text-decoration: none;
-}
-
-.subjectLink:hover > :nth-child(2) {
-    text-decoration: underline;
-}
-
 .number {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ds-space-2);
-    color: var(--ds-color-text-muted);
-    font-size: var(--ds-fs-xs);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
 }

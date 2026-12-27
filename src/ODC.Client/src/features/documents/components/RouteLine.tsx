@@ -1,10 +1,8 @@
 import { Plural, useLingui } from "@lingui/react/macro";
 import type { ParticipantRole, RouteSourceKind, SavedRouteDto } from "@/shared/api/schema";
-import { participantRoleNames } from "@/shared/i18n/display";
-import layout from "@/shared/styles/layout.module.css";
 import { Avatar } from "@/shared/ui/Avatar";
 import { isAddressee } from "@/features/documents/lib/addressees";
-import { peopleOf, shortName } from "@/features/documents/lib/savedRoutes";
+import { peopleOf } from "@/features/documents/lib/savedRoutes";
 import { AddresseeMark } from "./AddresseeMark";
 import styles from "./RouteLine.module.css";
 
@@ -41,20 +39,18 @@ function keyOf({ id, roleId }: Stop): string {
  * The photo of a person, or the picture of a position or a group.
  * @param props The props.
  * @param props.stop The place of the route.
- * @param props.small Whether it stands on the small line.
  * @returns The picture.
  */
-function StopMark({ stop, small }: { readonly stop: Stop; readonly small?: boolean }) {
-    const size = small ? "sm" : "md";
+function StopMark({ stop }: { readonly stop: Stop }) {
     return isAddressee(stop.sourceKind) ? (
-        <AddresseeMark kind={stop.sourceKind} size={size} />
+        <AddresseeMark kind={stop.sourceKind} size="sm" />
     ) : (
-        <Avatar name={stop.fullName ?? ""} photoId={stop.photoId} size={size} decorative />
+        <Avatar name={stop.fullName ?? ""} photoId={stop.photoId} size="sm" decorative />
     );
 }
 
 /**
- * Props of {@link RouteLine} and {@link RouteStops}.
+ * Props of {@link RouteLine}.
  */
 export interface RouteLineProps {
     /** The stages in order: the people of one stage stand together, a line leads to the next stage. */
@@ -64,19 +60,15 @@ export interface RouteLineProps {
 /** How many people the small line shows before the rest becomes a number. */
 const maxStops = 4;
 
-/** How many people the large line shows before the rest becomes a number. */
-const maxNamedStops = 8;
-
 /**
  * The stages as far as there is room: everyone while they fit, else one fewer than the limit, so the number of the others
  * takes the last place.
  * @param stages The stages.
- * @param limit The most places.
- * @returns The stages to show and the people left out.
+ * @returns The stages to show and how many people are left out.
  */
-function cut(stages: RouteLineProps["stages"], limit: number): { readonly shown: Stop[][]; readonly rest: Stop[] } {
+function cut(stages: RouteLineProps["stages"]): { readonly shown: Stop[][]; readonly rest: number } {
     const people = stages.flat();
-    const count = people.length > limit ? limit - 1 : people.length;
+    const count = people.length > maxStops ? maxStops - 1 : people.length;
     const shown: Stop[][] = [];
     let room = count;
     for (const stage of stages) {
@@ -87,7 +79,7 @@ function cut(stages: RouteLineProps["stages"], limit: number): { readonly shown:
         }
     }
 
-    return { shown, rest: people.slice(count) };
+    return { shown, rest: people.length - count };
 }
 
 /**
@@ -97,77 +89,24 @@ function cut(stages: RouteLineProps["stages"], limit: number): { readonly shown:
  * @returns The line.
  */
 export function RouteLine({ stages }: RouteLineProps) {
-    const { shown, rest } = cut(stages, maxStops);
+    const { shown, rest } = cut(stages);
     return (
         <span className={styles.line} aria-hidden="true">
             {shown.map((stage) => (
                 <span key={stage[0] && keyOf(stage[0])} className={styles.station}>
                     {stage.map((person) => (
                         <span key={keyOf(person)} className={styles.stop} data-closed={person.canTakePart === false || undefined}>
-                            <StopMark stop={person} small />
+                            <StopMark stop={person} />
                         </span>
                     ))}
                 </span>
             ))}
-            {rest.length > 0 && (
+            {rest > 0 && (
                 <span className={styles.station}>
-                    <span className={styles.more}>+{rest.length}</span>
+                    <span className={styles.more}>+{rest}</span>
                 </span>
             )}
         </span>
-    );
-}
-
-/**
- * The whole route by stages, with a name and a role beside every photo.
- * @param props The props.
- * @returns The list of the stages.
- */
-export function RouteStops({ stages }: RouteLineProps) {
-    const { t } = useLingui();
-    const { shown, rest } = cut(stages, maxNamedStops);
-    const nobodyKnown = t`Обліковий запис недоступний`;
-    const names = rest.map((person) => person.fullName ?? nobodyKnown).join(", ");
-    return (
-        <ol className={styles.stages}>
-            {shown.map((stage, index) => {
-                const number = index + 1;
-                return (
-                    <li key={number} className={styles.stage}>
-                        {/* A single stage has no order to tell. */}
-                        {stages.length > 1 && <span className={styles.stageName}>{t`Етап ${number}`}</span>}
-                        <ul className={styles.people}>
-                            {stage.map((person) => {
-                                const closed = person.canTakePart === false;
-                                // Only a person's name is cut to the initial.
-                                const name = isAddressee(person.sourceKind)
-                                    ? person.fullName
-                                    : person.fullName && shortName(person.fullName);
-                                return (
-                                    <li key={keyOf(person)} className={styles.named} data-closed={closed || undefined}>
-                                        <StopMark stop={person} />
-                                        <span className={styles.about}>
-                                            <span className={styles.name} title={person.fullName ?? undefined}>
-                                                {name || t`Недоступний`}
-                                            </span>
-                                            <span className={styles.role}>{t(participantRoleNames[person.role])}</span>
-                                            {closed && person.fullName && <span className={styles.closed}>{t`не може взяти участь`}</span>}
-                                        </span>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    </li>
-                );
-            })}
-            {rest.length > 0 && (
-                <li className={styles.others} title={names}>
-                    <span className={styles.more}>+{rest.length}</span>
-                    <span className={styles.name}>{t`ще`}</span>
-                    <span className={layout.visuallyHidden}>{names}</span>
-                </li>
-            )}
-        </ol>
     );
 }
 

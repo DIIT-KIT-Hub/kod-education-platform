@@ -5,13 +5,12 @@ import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { NonWorkingDayDto } from "@/shared/api/schema";
 import { formatDay } from "@/shared/i18n/format";
-import { pageOf } from "@/shared/lib/pagedList";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { momentOf } from "@/shared/lib/sorting";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
@@ -34,7 +33,6 @@ interface Editing {
 export function NonWorkingDaysPage() {
     const { t } = useLingui();
     const hub = useAdminCrumbs();
-    const [params] = useViewParams();
     const days = useQuery(nonWorkingDaysQuery);
     const [open, setOpen] = useState(false);
     const [editing, setEditing] = useState<Editing>({ day: null, turn: 0 });
@@ -48,9 +46,15 @@ export function NonWorkingDaysPage() {
         setOpen(true);
     }
 
-    const columns: GridColumn<NonWorkingDayDto>[] = [
-        { key: "day", title: t`День`, primary: true, render: (day) => <span className={layout.strong}>{formatDay(day.day)}</span> },
-        { key: "name", title: t`Назва`, render: (day) => day.name },
+    const columns: ListColumn<NonWorkingDayDto>[] = [
+        {
+            key: "day",
+            title: t`День`,
+            primary: true,
+            sortValue: (day) => momentOf(day.day),
+            render: (day) => <span className={layout.strong}>{formatDay(day.day)}</span>,
+        },
+        { key: "name", title: t`Назва`, sortValue: (day) => day.name, render: (day) => day.name },
         { key: "actions", title: t`Дії`, actions: true, render: (day) => <DayTools day={day} onEdit={() => edit(day)} /> },
     ];
     const create = (
@@ -71,7 +75,7 @@ export function NonWorkingDaysPage() {
             {days.data && (
                 <DataGrid
                     columns={columns}
-                    result={pageOf(days.data, Number(params.get("page")), pageSizeOf(params, 20))}
+                    rows={days.data}
                     rowKey={(day) => day.id}
                     caption={t`Неробочі дні`}
                     emptyIcon={CalendarOff}

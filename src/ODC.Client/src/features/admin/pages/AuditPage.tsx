@@ -87,10 +87,10 @@ export function AuditPage() {
     }
 
     const columns: GridColumn<AuditEntryDto>[] = [
-        { key: "time", title: t`Час`, sortKey: "occurred", nowrap: true, render: (entry) => formatDateTime(entry.occurredAt) },
         {
             key: "event",
             title: t`Подія`,
+            sortKey: "event",
             primary: true,
             render: (entry) => {
                 const name = Object.hasOwn(auditActionNames, entry.action) ? auditActionNames[entry.action] : undefined;
@@ -98,23 +98,21 @@ export function AuditPage() {
                 const about = aboutOf(entry);
                 return (
                     <span className={layout.stackSm}>
-                        <span className={layout.strong}>{eventName}</span>
-                        {about && <span className={[layout.textSm, layout.muted].join(" ")}>{about}</span>}
+                        <span className={[layout.truncate, layout.strong].join(" ")}>{eventName}</span>
+                        {about && <span className={[layout.truncate, layout.textSm, layout.muted].join(" ")}>{about}</span>}
                         <AuditChanges entry={entry} eventName={eventName} />
                     </span>
                 );
             },
         },
+        { key: "time", title: t`Час`, sortKey: "occurred", render: (entry) => formatDateTime(entry.occurredAt) },
         {
             key: "user",
             title: t`Користувач`,
+            unsorted: "the name has no index: each click would read the whole largest table of every database",
             render: (entry) => {
                 if (entry.userName) {
-                    return (
-                        <span className={styles.auditPerson}>
-                            <PersonName name={entry.userName} photoId={entry.person?.photoId} meta={entry.person?.workplace} />
-                        </span>
-                    );
+                    return <PersonName name={entry.userName} photoId={entry.person?.photoId} meta={entry.person?.workplace} />;
                 }
 
                 // Without an address nobody asked for it: the server's own work (a reaction to an event, an operator's command).
@@ -126,7 +124,7 @@ export function AuditPage() {
                   {
                       key: "organization",
                       title: t({ message: "Журнал", context: "audit" }),
-                      nowrap: true,
+                      sortKey: "trail",
                       render: (entry: AuditEntryDto) => entry.organizationCode ?? t`Платформа`,
                   },
               ]
@@ -134,10 +132,12 @@ export function AuditPage() {
         {
             key: "ip",
             title: "IP",
-            nowrap: true,
+            unsorted: "the address has no index: each click would read the whole largest table of every database",
             render: (entry) => (
                 <span className={styles.origin}>
-                    <span title={entry.userAgent ?? undefined}>{entry.ipAddress ?? "—"}</span>
+                    <span className={layout.truncate} title={entry.userAgent ?? undefined}>
+                        {entry.ipAddress ?? "—"}
+                    </span>
                     {entry.traceId && (
                         // The request that wrote the entry (the code a person reads in an error message): every event of it.
                         <Button

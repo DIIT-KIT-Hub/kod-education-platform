@@ -56,14 +56,15 @@ export function UnitsPage() {
             render: (unit) => (
                 <span className={layout.row}>
                     <Icon icon={unitTypeIcon(unit.type.icon)} size="sm" />
-                    {unit.type.name}
+                    <span className={layout.truncate}>{unit.type.name}</span>
                 </span>
             ),
         },
-        { key: "staff", title: t`Працівники`, end: true, render: (unit) => unit.staffCount },
+        { key: "staff", title: t`Працівники`, sortKey: "staff", end: true, render: (unit) => unit.staffCount },
         {
             key: "status",
             title: t`Статус`,
+            sortKey: "status",
             render: (unit) => (unit.isActive ? <Badge tone="outline">{t`Активний`}</Badge> : <Badge tone="dashed">{t`Неактивний`}</Badge>),
         },
     ];

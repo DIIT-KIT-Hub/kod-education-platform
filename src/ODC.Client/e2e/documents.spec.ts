@@ -115,8 +115,10 @@ test.describe.serial("documents", () => {
         await page.getByRole("searchbox").or(page.getByPlaceholder("Назва або номер")).first().fill(title);
         const row = page.getByRole("row", { name: new RegExp(title) });
         await expect(row).toBeVisible();
-        await expect(row.getByRole("link", { name: "Підписати" })).toBeVisible();
-        await row.getByRole("link", { name: title }).click();
+        // The row says what it asks of the person and opens by a press anywhere in it.
+        await expect(row.getByText("Ваш підпис")).toBeVisible();
+        await expect(row.getByRole("link")).toHaveCount(1);
+        await row.getByText("Ваш підпис").click();
         await expectPlace(page, cardUrl);
         await expect(page.getByText("Документ очікує Вашого підпису")).toBeVisible();
 
@@ -329,8 +331,9 @@ test.describe.serial("documents", () => {
         await page.goto("/documents/routes");
         await page.getByRole("link", { name: /^Мої \(/ }).click();
         await page.getByPlaceholder("Назва або прізвище").fill(suffix);
-        const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: route }) });
-        await expect(card).toContainText("2 учасники · 2 етапи");
+        const card = page.getByRole("row").filter({ hasText: route });
+        // Two participants, then two stages.
+        await expect(card.getByRole("cell", { name: "2", exact: true })).toHaveCount(2);
         await card.getByRole("link", { name: "Створити документ" }).click();
         await expect(page.getByRole("heading", { name: "Новий документ" })).toBeVisible();
         for (const name of names) {

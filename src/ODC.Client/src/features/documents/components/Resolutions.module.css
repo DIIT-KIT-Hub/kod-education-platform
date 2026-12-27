@@ -107,15 +107,6 @@
     gap: var(--ds-space-2);
 }
 
-/* The beginning of a text in a list. */
-.excerpt {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow-wrap: anywhere;
-}
-
 /* The people and the documents chosen in a dialog. */
 .chosen {
     gap: var(--ds-space-2);

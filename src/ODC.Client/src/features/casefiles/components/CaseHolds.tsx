@@ -5,14 +5,19 @@ import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { CaseFileDetailsDto, LegalHoldDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";
+import { pageOf } from "@/shared/lib/pagedList";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
+import { Pager } from "@/shared/ui/Pager";
 import { toast } from "@/shared/ui/Toast";
 import { caseFilesApi, refreshCaseFiles } from "@/features/casefiles/api/caseFilesApi";
 import styles from "./CaseHolds.module.css";
 import { ReasonDialog } from "./ReasonDialog";
+
+/** How many holds are shown at a time. */
+const pageSize = 10;
 
 /**
  * Props of {@link CaseHolds}.
@@ -33,7 +38,9 @@ export function CaseHolds({ caseFile }: CaseHoldsProps) {
     const queryClient = useQueryClient();
     const [asking, setAsking] = useState(false);
     const [lifting, setLifting] = useState<string | null>(null);
+    const [page, setPage] = useState(1);
     const { id, holds, canHold, state } = caseFile;
+    const shown = pageOf(holds, page, pageSize);
     const canPlace = canHold && state !== "Destroying" && state !== "Destroyed";
 
     /**
@@ -91,7 +98,7 @@ export function CaseHolds({ caseFile }: CaseHoldsProps) {
                 >{t`Заборон немає. Заборона потрібна, коли документи стосуються спору, перевірки або запиту.`}</p>
             ) : (
                 <ul className={styles.list}>
-                    {holds.map((hold) => {
+                    {shown.items.map((hold) => {
                         const number = hold.documentNumber;
                         const who = hold.placedByName;
                         const when = formatDateTime(hold.placedAt);
@@ -119,6 +126,7 @@ export function CaseHolds({ caseFile }: CaseHoldsProps) {
                     })}
                 </ul>
             )}
+            <Pager page={shown.page} pageSize={pageSize} totalCount={shown.totalCount} onPage={setPage} />
             <ReasonDialog
                 open={asking}
                 title={t`Заборонити знищення справи?`}

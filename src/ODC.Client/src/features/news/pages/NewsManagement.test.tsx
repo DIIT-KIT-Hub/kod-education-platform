@@ -63,6 +63,16 @@ describe("NewsManagePage", () => {
         expect(screen.getByRole("link", { name: "Створити новину" })).toHaveAttribute("href", "/news/manage/new");
     });
 
+    it("opens an article by a press anywhere in its row", async () => {
+        mockApi("get", "/api/v1/news", makePage([makeNewsItem({ id: "n-1", title: "Опублікована" })]));
+        const { user } = renderPage(<NewsManagePage />, { path: "/news/manage" });
+
+        const row = (await screen.findByRole("link", { name: "Опублікована" })).closest("tr") as HTMLElement;
+        await user.click(within(row).getByText("Опубліковано"));
+
+        expect(await navigatedTo()).toBe("/news/manage/n-1");
+    });
+
     it("searches the articles from the first page", async () => {
         const calls = mockApi("get", "/api/v1/news", makePage([makeNewsItem()]));
         const page = renderPage(<NewsManagePage />, { path: "/news/manage", state: { view: "page=3" } });
@@ -71,6 +81,30 @@ describe("NewsManagePage", () => {
         await page.user.type(screen.getByRole("searchbox"), "корпус{Enter}");
 
         await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Search: "корпус", Page: "1" }));
+    });
+
+    it("asks for ten articles a page and sorts by every column on the server", async () => {
+        const calls = mockApi("get", "/api/v1/news", makePage([makeNewsItem()], { pageSize: 10, totalCount: 11 }));
+        const page = renderPage(<NewsManagePage />, { path: "/news/manage" });
+        await screen.findByRole("table");
+        expect(lastQuery(calls)).toMatchObject({ Page: "1", PageSize: "10" });
+
+        for (const [heading, sortBy] of [
+            ["Заголовок", "title"],
+            ["Статус", "status"],
+            ["Опубліковано", "published"],
+            ["Змінено", "updated"],
+            ["Автор", "author"],
+        ] as const) {
+            await page.user.click(screen.getByRole("button", { name: heading }));
+            await waitFor(() => expect(lastQuery(calls)).toMatchObject({ SortBy: sortBy, Descending: "false" }));
+        }
+
+        await page.user.click(screen.getByRole("button", { name: "Автор" }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ SortBy: "author", Descending: "true" }));
+
+        await page.user.click(screen.getByRole("link", { name: "Наступна сторінка" }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ SortBy: "author", Page: "2" }));
     });
 
     it("says when there is nothing yet and offers to write the first article", async () => {

@@ -391,6 +391,25 @@ describe("OrganizationPage — states and details", () => {
         expect(within(card).queryByText("Працівник 01")).not.toBeInTheDocument();
     });
 
+    it("sorts the whole list of people and pages the administrators", async () => {
+        const people = Array.from({ length: 11 }, (_, index) =>
+            makePerson({ id: `u-${index}`, fullName: `Працівник ${index + 10}`, email: `p${index}@odc.local` }),
+        );
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails({ memberCount: 11, people, administrators: people }));
+        const page = renderOrganization();
+
+        const card = await cardOf("Люди");
+        await page.user.click(within(card).getByRole("button", { name: "Людина" }));
+        await page.user.click(within(card).getByRole("button", { name: "Людина" }));
+        expect(await within(card).findByText("Працівник 20")).toBeInTheDocument();
+        expect(within(card).queryByText("Працівник 10")).not.toBeInTheDocument();
+
+        const administrators = await cardOf("Адміністратори");
+        expect(within(administrators).queryByText("Працівник 20")).not.toBeInTheDocument();
+        await page.user.click(within(administrators).getByRole("button", { name: "Наступна сторінка" }));
+        expect(within(administrators).getByText("Працівник 20")).toBeInTheDocument();
+    });
+
     it("shows people without a position or a sign-in as such, and says when there is nobody or nobody matches", async () => {
         mockApi(
             "get",

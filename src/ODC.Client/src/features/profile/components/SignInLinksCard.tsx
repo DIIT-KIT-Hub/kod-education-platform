@@ -4,12 +4,14 @@ import { Building2, Unlink } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { SignInLinkDto } from "@/shared/api/schema";
+import { pageOf } from "@/shared/lib/pagedList";
 import { insideQuotes } from "@/shared/lib/quotes";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { Icon } from "@/shared/ui/Icon";
 import { List, ListItem } from "@/shared/ui/List";
+import { Pager } from "@/shared/ui/Pager";
 import { toast } from "@/shared/ui/Toast";
 import { profileApi, signInLinksQuery } from "@/features/profile/api/profileApi";
 import styles from "./SignInLinksCard.module.css";
@@ -21,10 +23,12 @@ import styles from "./SignInLinksCard.module.css";
 export function SignInLinksCard() {
     const { t } = useLingui();
     const links = useQuery(signInLinksQuery);
+    const [page, setPage] = useState(1);
     if (!links.data?.length) {
         return null;
     }
 
+    const listed = pageOf(links.data, page, 10);
     return (
         <Card
             className={styles.card}
@@ -32,10 +36,11 @@ export function SignInLinksCard() {
             subtitle={t`Обліковий запис Вашої організації, яким Ви входите замість пароля КОД.`}
         >
             <List>
-                {links.data.map((link) => (
+                {listed.items.map((link) => (
                     <LinkRow key={link.provider} link={link} />
                 ))}
             </List>
+            <Pager page={listed.page} pageSize={listed.pageSize} totalCount={listed.totalCount} onPage={setPage} />
         </Card>
     );
 }

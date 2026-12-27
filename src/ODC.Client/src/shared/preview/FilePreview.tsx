@@ -1,12 +1,14 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { Download, MoveHorizontal, RotateCw, TriangleAlert, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, FileText, MoveHorizontal, RotateCw, TriangleAlert, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from "react";
 import { describeError } from "@/shared/api/problem";
+import { useGridState } from "@/shared/lib/gridView";
 import { PdfError } from "@/shared/pdf/pdfDocument";
 import { Alert } from "@/shared/ui/Alert";
 import { Button, ButtonLink } from "@/shared/ui/Button";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { Progress } from "@/shared/ui/Progress";
 import { toast } from "@/shared/ui/Toast";
 import { imageType, readTable, readText, type PreviewKind, type TableContent, type TextContent } from "./fileContent";
@@ -78,7 +80,7 @@ export function FilePreview({ kind, fileName, load, downloadUrl }: FilePreviewPr
         }
 
         const content = readText(bytes);
-        setState({ kind: "text", content, table: kind === "csv" ? readTable(content) : null });
+        setState({ kind: "text", content, table: kind === "csv" ? tableOf(content) : null });
         return null;
     });
     const showFailure = useEffectEvent((error: unknown) => {
@@ -255,6 +257,26 @@ export function FilePreview({ kind, fileName, load, downloadUrl }: FilePreviewPr
 }
 
 /**
+ * A row of a CSV file.
+ */
+interface CsvRow {
+    /** Its number in the file, which names it: rows may be alike. */
+    readonly number: number;
+    /** Its cells. */
+    readonly cells: readonly string[];
+}
+
+/**
+ * Reads a CSV file as a table; one with nothing under its headings stays a text.
+ * @param content The text.
+ * @returns The table, or null.
+ */
+function tableOf(content: TextContent): TableContent | null {
+    const table = readTable(content);
+    return table.rows.length > 1 ? table : null;
+}
+
+/**
  * Props of {@link Table}.
  */
 interface TableProps {
@@ -265,32 +287,30 @@ interface TableProps {
 }
 
 /**
- * The rows of a CSV file as a plain table.
+ * The rows of a CSV file, ten at a time: in the order of the file until a column is chosen to sort by.
  * @param props The props.
  * @returns The table.
  */
 function Table({ rows, caption }: TableProps) {
+    const { t } = useLingui();
+    const grid = useGridState();
     const [head = [], ...body] = rows;
+    const columns: ListColumn<CsvRow>[] = head.map((title, index) => ({
+        key: String(index),
+        title: title.trim() || `${t`Стовпець`} ${index + 1}`,
+        sortValue: (row) => row.cells[index],
+        render: (row) => row.cells[index],
+    }));
+
     return (
-        <table className={styles.table} aria-label={caption}>
-            <thead>
-                <tr>
-                    {head.map((cell, index) => (
-                        <th key={index} scope="col">
-                            {cell}
-                        </th>
-                    ))}
-                </tr>
-            </thead>
-            <tbody>
-                {body.map((row, index) => (
-                    <tr key={index}>
-                        {row.map((cell, column) => (
-                            <td key={column}>{cell}</td>
-                        ))}
-                    </tr>
-                ))}
-            </tbody>
-        </table>
+        <DataGrid
+            columns={columns}
+            rows={body.map((cells, number): CsvRow => ({ number, cells }))}
+            rowKey={(row) => String(row.number)}
+            caption={caption}
+            emptyIcon={FileText}
+            emptyTitle={caption}
+            state={grid}
+        />
     );
 }

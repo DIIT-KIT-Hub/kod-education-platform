@@ -36,6 +36,31 @@ describe("SignerGroupsPage", () => {
 
         await waitFor(() => expect(created[0]?.body).toEqual({ name: "Бухгалтерія", memberIds: ["u-1"] }));
     });
+
+    it("shows ten groups a page and sorts them by a column", async () => {
+        mockApi(
+            "get",
+            "/api/v1/signer-groups",
+            Array.from({ length: 12 }, (_, index) => ({
+                id: `g-${index}`,
+                name: `Група ${index}`,
+                members: [person("u-1", "Коваль Ірина")],
+            })),
+        );
+        const { user } = renderPage(<SignerGroupsPage />, { path: "/documents/groups" });
+
+        const table = await screen.findByRole("table");
+        expect(within(table).getAllByRole("row")).toHaveLength(11);
+        await user.click(screen.getByRole("link", { name: "2" }));
+        await waitFor(() => expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3));
+
+        await user.click(screen.getByRole("button", { name: "Група" }));
+        await user.click(screen.getByRole("button", { name: "Група" }));
+        expect(screen.getByRole("columnheader", { name: /^Група/ })).toHaveAttribute("aria-sort", "descending");
+        const rows = within(screen.getByRole("table")).getAllByRole("row");
+        expect(rows).toHaveLength(11);
+        expect(rows[1]).toHaveTextContent("Група 11");
+    });
 });
 
 describe("ReassignDocumentsPage", () => {
@@ -43,7 +68,7 @@ describe("ReassignDocumentsPage", () => {
         mockApi("get", "/api/v1/document-reassignments/people", ({ query }) =>
             Response.json(query.get("awaited") === "true" ? [person("u-1", "Коваль Ірина")] : [person("u-2", "Шевчук Петро")]),
         );
-        mockApi(
+        const previews = mockApi(
             "get",
             "/api/v1/document-reassignments/preview",
             makePage<Schemas["ReassignableDocumentDto"]>([
@@ -60,7 +85,18 @@ describe("ReassignDocumentsPage", () => {
         await user.click(await screen.findByRole("button", { name: /Шевчук Петро/ }));
 
         expect(await screen.findByText("Уже є в маршруті")).toBeInTheDocument();
-        await user.click(screen.getByRole("button", { name: "Замінити в документах (2)" }));
+        expect(previews.at(-1)?.query.get("PageSize")).toBe("10");
+        for (const [heading, key] of [
+            ["Документ", "document"],
+            ["Роль", "role"],
+            ["Строк", "due"],
+            ["Заміна", "obstacle"],
+        ] as const) {
+            await user.click(within(await screen.findByRole("columnheader", { name: heading })).getByRole("button"));
+            await waitFor(() => expect(previews.at(-1)?.query.get("SortBy")).toBe(key));
+        }
+
+        await user.click(await screen.findByRole("button", { name: "Замінити в документах (2)" }));
         await answerQuestion(user, "Замінити учасника");
 
         expect(await screen.findByText("Замінено в документах: 1")).toBeInTheDocument();

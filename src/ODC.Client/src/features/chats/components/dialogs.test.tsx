@@ -1,7 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { navigatedTo, renderPage } from "@/test/render";
-import { mockApi, problem } from "@/test/server";
+import { json, mockApi, problem } from "@/test/server";
+import { chatQuery } from "@/features/chats/api/chatsApi";
 import { chatId, makeDetails, makeMember, makePerson, makeSummary, maria, me, meRef, olena, petro } from "@/features/chats/testing/helpers";
 import { ForwardDialog } from "./ForwardDialog";
 import { MembersDialog } from "./MembersDialog";
@@ -25,6 +27,27 @@ function renderDialog(element: React.ReactNode) {
  */
 async function search(page: ReturnType<typeof renderDialog>, term: string) {
     await page.user.type(screen.getByRole("searchbox"), `${term}{Enter}`);
+}
+
+/**
+ * People numbered from one, more than a page of a list holds.
+ * @param count How many.
+ * @returns The people: «Учасник 01», «Учасник 02» and so on.
+ */
+function crowd(count: number) {
+    return Array.from({ length: count }, (_, index) => {
+        const number = String(index + 1).padStart(2, "0");
+        return { id: `30000000-0000-7000-8000-0000000000${number}`, fullName: `Учасник ${number}`, photoId: null };
+    });
+}
+
+/**
+ * The people of the chat as the server lists them now, like the conversation shows them.
+ * @returns The dialog, once the chat is loaded.
+ */
+function LoadedMembers() {
+    const { data } = useQuery(chatQuery(chatId));
+    return data ? <MembersDialog open onClose={vi.fn()} chat={data} me={me.id} /> : null;
 }
 
 /**
@@ -152,6 +175,33 @@ describe("ForwardDialog", () => {
         expect(screen.queryByRole("button", { name: /Чат фонду/ })).not.toBeInTheDocument();
     });
 
+    it("shows ten chats a page and searches from the first one", async () => {
+        const groups = crowd(12).map((person, index) =>
+            makeSummary({
+                id: `chat-${index}`,
+                kind: "Group",
+                title: person.fullName.replace("Учасник", "Група"),
+                members: [petro],
+                memberCount: 4,
+            }),
+        );
+        mockApi("get", "/api/v1/chats", groups);
+        mockApi("get", "/api/v1/chats/people", []);
+        const page = renderDialog(<ForwardDialog open onClose={vi.fn()} chatId={chatId} messageIds={["m-1"]} />);
+
+        const list = await screen.findByRole("list", { name: "Куди переслати" });
+        expect(within(list).getAllByRole("listitem")).toHaveLength(10);
+        expect(screen.queryByRole("button", { name: /Група 11/ })).not.toBeInTheDocument();
+
+        await page.user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+        expect(screen.getByRole("button", { name: /Група 11/ })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Група 01/ })).not.toBeInTheDocument();
+
+        await search(page, "Група 0");
+        expect(await screen.findByRole("button", { name: /Група 01/ })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Наступна сторінка" })).not.toBeInTheDocument();
+    });
+
     it("reports a failed forward", async () => {
         mockApi("get", "/api/v1/chats", [
             makeSummary({ id: "chat-2", kind: "Group", title: "Бухгалтерія", members: [petro], memberCount: 4 }),
@@ -187,6 +237,43 @@ describe("MembersDialog", () => {
         expect(screen.getByText("Обліковий запис заблоковано")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: `Вилучити з чату: ${maria.fullName}` })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: `Вилучити з чату: ${me.fullName}` })).not.toBeInTheDocument();
+    });
+
+    it("shows ten members a page", async () => {
+        const large = { ...group, members: [makeMember(meRef, { role: "Owner" }), ...crowd(11).map((person) => makeMember(person))] };
+        const page = renderDialog(<MembersDialog open onClose={vi.fn()} chat={large} me={me.id} />);
+
+        expect(screen.getByText("Учасник 09")).toBeInTheDocument();
+        expect(screen.queryByText("Учасник 10")).not.toBeInTheDocument();
+        expect(screen.getByText("1–10 з 12")).toBeInTheDocument();
+
+        await page.user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+
+        expect(screen.getByText("Учасник 10")).toBeInTheDocument();
+        expect(screen.getByText("Учасник 11")).toBeInTheDocument();
+        expect(screen.queryByText("Учасник 09")).not.toBeInTheDocument();
+    });
+
+    it("goes to the page of the person just added", async () => {
+        const owner = makeMember(meRef, { role: "Owner" });
+        const others = crowd(11).map((person) => makeMember(person));
+        const newcomer = makeMember(olena);
+        const added = mockApi("post", "/api/v1/chats/{id}/members");
+        mockApi("get", "/api/v1/chats", []);
+        // The newest handler is asked first: the address with a parameter stands before the fixed one.
+        mockApi("get", "/api/v1/chats/{id}", () =>
+            json({ ...group, members: [owner, ...others, ...(added.length > 0 ? [newcomer] : [])] }),
+        );
+        mockApi("get", "/api/v1/chats/people", [makePerson(olena)]);
+        const page = renderDialog(<LoadedMembers />);
+        expect(await screen.findByText("1–10 з 12")).toBeInTheDocument();
+
+        await search(page, "Оле");
+        await page.user.click(await screen.findByRole("button", { name: new RegExp(olena.fullName) }));
+        await page.user.click(screen.getByRole("button", { name: "Додати" }));
+
+        expect(await screen.findByText("11–13 з 13")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: `Вилучити з чату: ${olena.fullName}` })).toBeInTheDocument();
     });
 
     it("begins with the people and ends with what takes the chat away", () => {

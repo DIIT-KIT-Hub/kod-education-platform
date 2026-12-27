@@ -5,11 +5,12 @@ import type { CSSProperties } from "react";
 import type { DocumentsOverviewDto, OverduePersonDto, WaitingDocumentDto } from "@/shared/api/schema";
 import { numberLabel } from "@/shared/i18n/display";
 import { formatDay, formatDuration, formatNumber } from "@/shared/i18n/format";
+import { momentOf } from "@/shared/lib/sorting";
 import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
-import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, GridPrimary, type ListColumn } from "@/shared/ui/DataGrid";
 import { DeadlineBadge } from "@/shared/ui/DeadlineBadge";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -21,14 +22,11 @@ import { documentsOverviewQuery, overviewPeriods, type OverviewPeriod } from "@/
 import { SearchIndexPanel } from "@/features/documents/components/SearchIndexPanel";
 import styles from "./DocumentsOverviewPage.module.css";
 
-/**
- * A short list as the only page of a grid.
- * @param items The rows.
- * @returns The page.
- */
-function wholeList<T>(items: readonly T[]) {
-    return { items, page: 1, pageSize: Math.max(items.length, 1), totalCount: items.length };
-}
+/** The view parameter of the page of the documents that wait the longest. */
+const waitingPage = "waiting";
+
+/** The view parameter of the page of the people with overdue documents. */
+const overduePage = "overdue";
 
 /**
  * How the documents of a manager's organizations move: what is in work and overdue now, how long the finished ones took,
@@ -40,6 +38,16 @@ export function DocumentsOverviewPage() {
     const [params, setParams] = useViewParams();
     const days: OverviewPeriod = overviewPeriods.find((period) => String(period) === params.get("days")) ?? 30;
     const overview = useQuery(documentsOverviewQuery(days));
+
+    /**
+     * Shows another period; the order and the pages of the lists, which tell of now, stay.
+     * @param value The number of days.
+     */
+    function choosePeriod(value: string): void {
+        const next = new URLSearchParams(params);
+        next.set("days", value);
+        setParams(next, { replace: true });
+    }
 
     return (
         <>
@@ -70,7 +78,7 @@ export function DocumentsOverviewPage() {
                                 <Segmented
                                     label={t`Період`}
                                     value={String(days)}
-                                    onChange={(value) => setParams(new URLSearchParams({ days: value }), { replace: true })}
+                                    onChange={choosePeriod}
                                     options={[
                                         { value: "30", label: t`30 днів` },
                                         { value: "90", label: t`90 днів` },
@@ -181,10 +189,11 @@ function Bar({ share }: { readonly share: number }) {
  */
 function LongestWaiting({ items }: { readonly items: readonly WaitingDocumentDto[] }) {
     const { t } = useLingui();
-    const columns: GridColumn<WaitingDocumentDto>[] = [
+    const columns: ListColumn<WaitingDocumentDto>[] = [
         {
             key: "title",
             title: t`Документ`,
+            sortValue: (item) => item.title,
             primary: true,
             render: (item) => (
                 <GridPrimary to={`/documents/${item.id}`} secondary={t(numberLabel(item.registrationNumber))}>
@@ -195,31 +204,37 @@ function LongestWaiting({ items }: { readonly items: readonly WaitingDocumentDto
         {
             key: "people",
             title: t`На кого чекає`,
-            render: (item) => (
-                <ul className={styles.people}>
-                    {item.waitingFor.map((person) => (
-                        <li key={person.id}>
-                            <PersonName name={person.fullName} photoId={person.photoId} />
-                        </li>
-                    ))}
-                </ul>
-            ),
+            sortValue: (item) => item.waitingFor.map((person) => person.fullName).join(", "),
+            width: 28,
+            render: ({ waitingFor }) => {
+                const [first, ...others] = waitingFor;
+                return first && others.length === 0 ? (
+                    <PersonName name={first.fullName} photoId={first.photoId} />
+                ) : (
+                    waitingFor.map((person) => person.fullName).join(", ")
+                );
+            },
         },
-        { key: "since", title: t`Чекає з`, nowrap: true, render: (item) => formatDay(item.waitingSince) },
+        {
+            key: "since",
+            title: t`Чекає з`,
+            sortValue: (item) => momentOf(item.waitingSince),
+            render: (item) => formatDay(item.waitingSince),
+        },
         {
             key: "due",
             title: t`Строк`,
-            nowrap: true,
+            sortValue: (item) => momentOf(item.dueAt),
             render: (item) => (item.dueAt ? <DeadlineBadge dueAt={item.dueAt} /> : t`Без строку`),
         },
     ];
     return (
         <DataGrid
             columns={columns}
-            result={wholeList(items)}
+            rows={items}
             rowKey={(item) => item.id}
             caption={t`Чекають найдовше`}
-            paged={false}
+            pageParam={waitingPage}
             emptyIcon={CircleCheck}
             emptyTitle={t`Жоден документ не чекає`}
             emptyText={t`Тут з'являться документи, надіслані за маршрутом.`}
@@ -235,16 +250,18 @@ function LongestWaiting({ items }: { readonly items: readonly WaitingDocumentDto
 function MostOverdue({ items }: { readonly items: readonly OverduePersonDto[] }) {
     const { t } = useLingui();
     const most = Math.max(1, ...items.map((item) => item.count));
-    const columns: GridColumn<OverduePersonDto>[] = [
+    const columns: ListColumn<OverduePersonDto>[] = [
         {
             key: "person",
             title: t`Працівник`,
+            sortValue: ({ person }) => person.fullName,
             primary: true,
             render: ({ person, position }) => <PersonName name={person.fullName} photoId={person.photoId} meta={position ?? undefined} />,
         },
         {
             key: "count",
             title: t`Прострочено документів`,
+            sortValue: (item) => item.count,
             render: (item) => (
                 <span className={styles.count}>
                     {formatNumber(item.count)}
@@ -252,15 +269,20 @@ function MostOverdue({ items }: { readonly items: readonly OverduePersonDto[] })
                 </span>
             ),
         },
-        { key: "earliest", title: t`Найдавніший строк`, nowrap: true, render: (item) => formatDay(item.earliestDueAt) },
+        {
+            key: "earliest",
+            title: t`Найдавніший строк`,
+            sortValue: (item) => momentOf(item.earliestDueAt),
+            render: (item) => formatDay(item.earliestDueAt),
+        },
     ];
     return (
         <DataGrid
             columns={columns}
-            result={wholeList(items)}
+            rows={items}
             rowKey={(item) => item.person.id}
             caption={t`Прострочені документи за людьми`}
-            paged={false}
+            pageParam={overduePage}
             emptyIcon={CircleCheck}
             emptyTitle={t`Прострочених документів немає`}
             emptyText={t`Усі встигають у строк.`}

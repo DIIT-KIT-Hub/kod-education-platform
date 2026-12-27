@@ -5,16 +5,16 @@ import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { CounterpartyImportErrorDto, CounterpartyImportReportDto } from "@/shared/api/schema";
 import { formatNumber } from "@/shared/i18n/format";
+import { gridParamNames } from "@/shared/lib/gridView";
 import { useReveal } from "@/shared/lib/reveal";
 import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { FileDrop } from "@/shared/ui/FileDrop";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Pagination } from "@/shared/ui/Pagination";
 import { Progress } from "@/shared/ui/Progress";
 import { StatCard } from "@/shared/ui/StatCard";
 import { toast } from "@/shared/ui/Toast";
@@ -24,8 +24,8 @@ import { DownloadButton } from "@/features/counterparties/components/DownloadBut
 /** The largest import file (matches FileRules.MaxImportSize). */
 const maxImportBytes = 5 * 1024 * 1024;
 
-/** How many errors a page of the report has. */
-const errorPageSize = 20;
+/** The view parameters of the errors: their page and their order. */
+const errorParams = Object.values<string>({ ...gridParamNames("errors") });
 
 /** The columns of the file; the server reads them by these names whatever the language of the interface. */
 const importColumns = "Вид, Назва, Коротка назва, Код, Адреса, Контактна особа, Посада, E-mail, Телефон";
@@ -61,10 +61,10 @@ export function CounterpartiesImportPage() {
         try {
             const answer = await counterpartiesApi.importFile(file, dryRun);
             setReport(answer);
-            // The errors of another file start from their first page.
-            if (params.has("errors")) {
+            // The errors of another file start from their first page, in the order of the file.
+            if (errorParams.some((name) => params.has(name))) {
                 const next = new URLSearchParams(params);
-                next.delete("errors");
+                errorParams.forEach((name) => next.delete(name));
                 setParams(next, { replace: true });
             }
 
@@ -170,14 +170,10 @@ interface ImportReportProps {
  */
 function ImportReport({ report, busy, onImport }: ImportReportProps) {
     const { t } = useLingui();
-    const [params] = useViewParams();
-    const page = Math.max(1, Math.trunc(Number(params.get("errors"))) || 1);
-    const errors = report.errors.slice((page - 1) * errorPageSize, page * errorPageSize);
-
-    const columns: GridColumn<CounterpartyImportErrorDto>[] = [
-        { key: "row", title: t`Рядок`, numeric: true, render: (item) => item.row },
-        { key: "name", title: t`Назва`, primary: true, render: (item) => item.name ?? "—" },
-        { key: "message", title: t`Помилка`, render: (item) => item.message },
+    const columns: ListColumn<CounterpartyImportErrorDto>[] = [
+        { key: "name", title: t`Назва`, sortValue: (item) => item.name, primary: true, render: (item) => item.name ?? "—" },
+        { key: "row", title: t`Рядок`, sortValue: (item) => item.row, numeric: true, render: (item) => item.row },
+        { key: "message", title: t`Помилка`, sortValue: (item) => item.message, width: 40, render: (item) => item.message },
     ];
 
     return (
@@ -200,19 +196,12 @@ function ImportReport({ report, busy, onImport }: ImportReportProps) {
                     </Alert>
                     <DataGrid
                         columns={columns}
-                        result={{ items: errors, page, pageSize: errorPageSize, totalCount: report.errors.length }}
-                        paged={false}
+                        rows={report.errors}
+                        pageParam="errors"
                         rowKey={(item) => `${item.row}:${item.message}`}
                         caption={t`Помилки імпорту`}
                         emptyIcon={CircleCheck}
                         emptyTitle={t`Помилок не знайдено`}
-                    />
-                    <Pagination
-                        page={page}
-                        pageSize={errorPageSize}
-                        totalCount={report.errors.length}
-                        pageParam="errors"
-                        pageSizes={null}
                     />
                 </>
             )}

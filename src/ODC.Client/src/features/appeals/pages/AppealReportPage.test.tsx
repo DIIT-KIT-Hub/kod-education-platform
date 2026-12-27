@@ -47,6 +47,34 @@ describe("AppealReportPage", () => {
         expect(exported[0]?.body).toEqual({ format: "Xlsx", from: "2026-01-01", to: "2026-06-30" });
     });
 
+    it("pages and sorts every breakdown on its own", async () => {
+        const topics = Array.from({ length: 12 }, (_, index) => ({ ...total, name: `Тема ${index + 1}`, late: index }));
+        const answer: Schemas["AppealReportDto"] = {
+            ...report,
+            sections: [...report.sections, { dimension: "Topic", name: "Тема", rows: topics }],
+        };
+        mockApi("get", "/api/v1/appeals/report", answer);
+        const { user } = renderPage(<AppealReportPage />, {
+            path: "/appeals/report",
+            url: "/appeals/report?from=2026-01-01&to=2026-06-30",
+        });
+        const table = within(await screen.findByRole("table", { name: "Тема" }));
+        expect(table.getAllByRole("row")).toHaveLength(11);
+        expect(table.queryByText("Тема 12")).not.toBeInTheDocument();
+
+        await user.click(table.getByRole("button", { name: "Із запізненням" }));
+        const heading = table.getByRole("button", { name: "Із запізненням" }).closest("th");
+        await waitFor(() => expect(heading).toHaveAttribute("aria-sort", "ascending"));
+        await user.click(table.getByRole("button", { name: "Із запізненням" }));
+
+        await waitFor(() => expect(heading).toHaveAttribute("aria-sort", "descending"));
+        expect(table.getAllByRole("row")[1]).toHaveTextContent("Тема 12");
+        const kinds = within(screen.getByRole("table", { name: "Вид звернення" }));
+        expect(kinds.getByRole("button", { name: "Із запізненням" }).closest("th")).not.toHaveAttribute("aria-sort");
+        // The rows of a breakdown lead nowhere.
+        expect(table.queryByRole("link")).not.toBeInTheDocument();
+    });
+
     it("asks for nothing while the period is wrong", async () => {
         const calls = mockApi("get", "/api/v1/appeals/report", report);
         renderPage(<AppealReportPage />, { path: "/appeals/report", url: "/appeals/report?from=2026-06-30&to=2026-01-01" });

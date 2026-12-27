@@ -5,6 +5,7 @@ import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ActiveSessionDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";
+import { pageOf } from "@/shared/lib/pagedList";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
@@ -12,6 +13,7 @@ import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { Icon } from "@/shared/ui/Icon";
 import { List, ListItem } from "@/shared/ui/List";
+import { Pager } from "@/shared/ui/Pager";
 import { toast } from "@/shared/ui/Toast";
 import { profileApi, sessionsQuery } from "@/features/profile/api/profileApi";
 import { describeDevice } from "@/features/profile/lib/device";
@@ -24,6 +26,8 @@ import styles from "./ActiveSessionsCard.module.css";
 export function ActiveSessionsCard() {
     const { t } = useLingui();
     const sessions = useQuery({ ...sessionsQuery, meta: { loadErrors: "quiet" } });
+    const [page, setPage] = useState(1);
+    const listed = pageOf(sessions.data ?? [], page, 10);
 
     return (
         <Card
@@ -36,13 +40,14 @@ export function ActiveSessionsCard() {
                     {describeError(sessions.error, t`Не вдалося завантажити активні сеанси.`)}
                 </p>
             )}
-            {sessions.data && sessions.data.length > 0 && (
+            {listed.totalCount > 0 && (
                 <List>
-                    {sessions.data.map((session) => (
+                    {listed.items.map((session) => (
                         <SessionRow key={session.id} session={session} />
                     ))}
                 </List>
             )}
+            <Pager page={listed.page} pageSize={listed.pageSize} totalCount={listed.totalCount} onPage={setPage} />
         </Card>
     );
 }

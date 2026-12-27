@@ -1,9 +1,9 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
 import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUser } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi } from "@/test/server";
 import { makeCounterpartyRow } from "@/features/counterparties/testing/helpers";
 import { CounterpartiesPage } from "./CounterpartiesPage";
@@ -23,13 +23,16 @@ function renderList(permissions?: string[]) {
 describe("CounterpartiesPage", () => {
     it("lists the active counterparties with links to their cards", async () => {
         const calls = mockApi("get", "/api/v1/counterparties", makePage([makeCounterpartyRow()]));
-        renderList();
+        const { user } = renderList();
 
         expect(await screen.findByRole("link", { name: "ТОВ «Приклад»" })).toHaveAttribute("href", "/counterparties/cp-1");
         expect(screen.getByText("12345678")).toBeInTheDocument();
         expect(calls[0]?.query.get("IsActive")).toBe("true");
         expect(screen.getByRole("link", { name: "Новий контрагент" })).toHaveAttribute("href", "/counterparties/new");
         expect(screen.getByRole("link", { name: "Імпорт" })).toHaveAttribute("href", "/counterparties/import");
+
+        await user.click(screen.getByText("12345678"));
+        expect(await navigatedTo()).toBe("/counterparties/cp-1");
     });
 
     it("searches and shows the inactive ones", async () => {
@@ -54,6 +57,33 @@ describe("CounterpartiesPage", () => {
         expect(screen.queryByRole("link", { name: "Новий контрагент" })).not.toBeInTheDocument();
         expect(screen.queryByRole("link", { name: "Імпорт" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Експорт CSV" })).not.toBeInTheDocument();
+    });
+
+    it("sorts by every column for the keeper", async () => {
+        const calls = mockApi("get", "/api/v1/counterparties", makePage([makeCounterpartyRow()]));
+        const { user } = renderList();
+        await screen.findByRole("link", { name: "ТОВ «Приклад»" });
+
+        const keys = [
+            ["Вид", "kind"],
+            ["ЄДРПОУ або РНОКПП", "code"],
+            ["Контактних осіб", "contacts"],
+            ["Назва", "name"],
+        ] as const;
+        for (const [title, key] of keys) {
+            await user.click(screen.getByRole("button", { name: title }));
+            await waitFor(() => expect(calls.at(-1)?.query.get("SortBy")).toBe(key));
+        }
+    });
+
+    it("offers no order by the code to whoever sees the taxpayer numbers masked", async () => {
+        mockApi("get", "/api/v1/counterparties", makePage([makeCounterpartyRow({ kind: "Individual", code: "••••••1234" })]));
+        renderList([Permissions.documentsView, Permissions.documentsCreate]);
+        await screen.findByRole("link", { name: "ТОВ «Приклад»" });
+
+        const code = screen.getByText("ЄДРПОУ або РНОКПП").closest("th") as HTMLElement;
+        expect(within(code).queryByRole("button")).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Вид" })).toBeInTheDocument();
     });
 
     it("offers to add or import the first counterparties", async () => {

@@ -4,15 +4,13 @@ import { Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { AppealTopicDto } from "@/shared/api/schema";
-import { pageOf } from "@/shared/lib/pagedList";
 import { insideQuotes } from "@/shared/lib/quotes";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
@@ -35,7 +33,6 @@ interface Editing {
 export function AppealTopicsPage() {
     const { t } = useLingui();
     const hub = useAdminCrumbs();
-    const [params] = useViewParams();
     const topics = useQuery(appealTopicsQuery);
     const [open, setOpen] = useState(false);
     const [editing, setEditing] = useState<Editing>({ topic: null, turn: 0 });
@@ -49,17 +46,19 @@ export function AppealTopicsPage() {
         setOpen(true);
     }
 
-    const columns: GridColumn<AppealTopicDto>[] = [
+    const columns: ListColumn<AppealTopicDto>[] = [
         {
             key: "name",
             title: t({ message: "Тема", context: "appeal" }),
             primary: true,
+            sortValue: (topic) => topic.name,
             render: (topic) => <span className={layout.strong}>{topic.name}</span>,
         },
-        { key: "order", title: t`Порядок`, end: true, render: (topic) => topic.sortOrder },
+        { key: "order", title: t`Порядок`, end: true, sortValue: (topic) => topic.sortOrder, render: (topic) => topic.sortOrder },
         {
             key: "state",
             title: t`Статус`,
+            sortValue: (topic) => (topic.isActive ? t`Активна` : t`Неактивна`),
             render: (topic) => (topic.isActive ? <Badge>{t`Активна`}</Badge> : <Badge tone="dashed">{t`Неактивна`}</Badge>),
         },
         { key: "actions", title: t`Дії`, actions: true, render: (topic) => <TopicTools topic={topic} onEdit={() => edit(topic)} /> },
@@ -82,7 +81,7 @@ export function AppealTopicsPage() {
             {topics.data && (
                 <DataGrid
                     columns={columns}
-                    result={pageOf(topics.data, Number(params.get("page")), pageSizeOf(params, 20))}
+                    rows={topics.data}
                     rowKey={(topic) => topic.id}
                     caption={t`Теми звернень`}
                     emptyIcon={Tags}

@@ -41,6 +41,16 @@ describe("the disagreements on a contract", () => {
         expect(screen.queryByRole("link", { name: "Створити протокол розбіжностей" })).not.toBeInTheDocument();
     });
 
+    it("show ten protocols at a time", async () => {
+        const protocols = Array.from({ length: 11 }, (_, index) => ({ ...protocol, id: `p-${index + 1}`, title: `Протокол ${index + 1}` }));
+        const { user } = renderCard(makeContract({ disagreements: { ...raised, protocols } }));
+
+        expect(await screen.findByRole("link", { name: "Протокол 10" })).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Протокол 11" })).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+        expect(await screen.findByRole("link", { name: "Протокол 11" })).toBeInTheDocument();
+    });
+
     it("are left out when there is nothing to read and nothing to do", async () => {
         renderCard(makeContract());
 

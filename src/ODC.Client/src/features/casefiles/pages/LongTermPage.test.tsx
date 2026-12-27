@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makePage, type Schemas } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi } from "@/test/server";
 import { LongTermPage } from "./LongTermPage";
 
@@ -58,6 +58,46 @@ describe("LongTermPage", () => {
         await user.click(screen.getByRole("button", { name: "Взяти до відома" }));
         expect(await screen.findByText("Пошкодження взято до відома")).toBeInTheDocument();
         expect(noted[0]?.path).toBe("/api/v1/document-integrity/doc-1/acknowledgement");
+    });
+
+    it("opens the document by its row, whose case is no link and whose button stays its own", async () => {
+        mockReport([{ ...item, failure: "FileChanged", failedAt: "2026-12-10T09:00:00Z" }]);
+        mockApi("post", "/api/v1/document-integrity/{id}/acknowledgement", 204);
+        const { user } = renderPage(<LongTermPage />, { path: "/case-files/long-term", url: "/case-files/long-term?view=damaged" });
+
+        await user.click(await screen.findByRole("button", { name: "Взяти до відома" }));
+        expect(await screen.findByText("Пошкодження взято до відома")).toBeInTheDocument();
+        expect(screen.queryByTestId("location")).not.toBeInTheDocument();
+
+        expect(screen.queryByRole("link", { name: "01-05 (2026)" })).not.toBeInTheDocument();
+        await user.click(screen.getByText("01-05 (2026)"));
+        expect(await navigatedTo()).toBe("/documents/doc-1");
+    });
+
+    it("sorts the report, and forgets the order when it shows the other one", async () => {
+        const calls = mockReport([item]);
+        const { user } = renderPage(<LongTermPage />, { path: "/case-files/long-term" });
+        await screen.findByRole("link", { name: "Наказ про відпустки" });
+
+        const keys = [
+            ["Документ", "title"],
+            ["Номер", "number"],
+            ["Справа", "case"],
+            ["Файли перевірено", "checked"],
+            ["Підписи можна перевірити до", "until"],
+        ] as const;
+        for (const [title, key] of keys) {
+            await user.click(screen.getByRole("button", { name: title }));
+            await waitFor(() => expect(calls.at(-1)?.query.get("SortBy")).toBe(key));
+        }
+
+        await user.click(screen.getByRole("combobox", { name: "Що показати" }));
+        await user.click(await screen.findByRole("option", { name: "Пошкоджені файли" }));
+        await waitFor(() => expect(calls.at(-1)?.query.has("Months")).toBe(false));
+        expect(calls.at(-1)?.query.has("SortBy")).toBe(false);
+
+        await user.click(screen.getByRole("button", { name: "Виявлено" }));
+        await waitFor(() => expect(calls.at(-1)?.query.get("SortBy")).toBe("failed"));
     });
 
     it("says that the check is off", async () => {

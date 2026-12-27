@@ -174,13 +174,3 @@ export function routeNamed(routes: readonly SavedRouteDto[], name: string, share
     const wanted = name.trim().toLocaleLowerCase("uk");
     return routes.find((route) => route.isShared === shared && route.name.toLocaleLowerCase("uk") === wanted);
 }
-
-/**
- * A name short enough to stand under a photo: the last name with the initial of the first one.
- * @param fullName The full name, the last name first.
- * @returns The short name.
- */
-export function shortName(fullName: string): string {
-    const [last = "", first] = fullName.split(" ").filter(Boolean);
-    return first ? `${last} ${first.charAt(0)}.` : last;
-}

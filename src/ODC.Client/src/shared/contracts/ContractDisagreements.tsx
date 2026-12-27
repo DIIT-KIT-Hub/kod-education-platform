@@ -5,12 +5,17 @@ import { Link } from "react-router";
 import type { ContractDisagreementsDto } from "@/shared/api/schema";
 import { documentLinkNames, documentStatusNames, numberLabel } from "@/shared/i18n/display";
 import { formatDate } from "@/shared/i18n/format";
+import { pageOf } from "@/shared/lib/pagedList";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
+import { Pager } from "@/shared/ui/Pager";
 import { DisagreementBadge } from "./DisagreementBadge";
 import { DisagreementNoteDialog } from "./DisagreementNoteDialog";
 import styles from "./Contract.module.css";
+
+/** How many protocols are shown at a time. */
+const pageSize = 10;
 
 /**
  * Props of {@link ContractDisagreements}.
@@ -33,12 +38,14 @@ export interface ContractDisagreementsProps {
 export function ContractDisagreements({ documentId, disagreements, shownChangedAt }: ContractDisagreementsProps) {
     const { t } = useLingui();
     const [editing, setEditing] = useState(false);
+    const [page, setPage] = useState(1);
     const { state, since, protocols, note, canNote, canAddProtocol } = disagreements;
     const hasNote = canNote && shownChangedAt !== null;
     if (protocols.length === 0 && !note && !hasNote && !canAddProtocol) {
         return null;
     }
 
+    const shown = pageOf(protocols, page, pageSize);
     const day = since ? formatDate(since) : "";
     return (
         <section className={styles.part}>
@@ -55,20 +62,25 @@ export function ContractDisagreements({ documentId, disagreements, shownChangedA
             )}
             {protocols.length > 0 && (
                 <ul className={styles.related}>
-                    {protocols.map((protocol) => (
+                    {shown.items.map((protocol) => (
                         <li key={`${protocol.id}-${protocol.kind}`}>
                             <span className={styles.text}>
-                                <span className={[layout.textSm, layout.muted].join(" ")}>{t(documentLinkNames[protocol.kind].incoming)}</span>
+                                <span className={[layout.textSm, layout.muted].join(" ")}>
+                                    {t(documentLinkNames[protocol.kind].incoming)}
+                                </span>
                                 <Link className={layout.link} to={`/documents/${protocol.id}`}>
                                     {protocol.title}
                                 </Link>
-                                <span className={[layout.textSm, layout.muted].join(" ")}>{t(numberLabel(protocol.registrationNumber))}</span>
+                                <span className={[layout.textSm, layout.muted].join(" ")}>
+                                    {t(numberLabel(protocol.registrationNumber))}
+                                </span>
                             </span>
                             <Badge>{t(documentStatusNames[protocol.status])}</Badge>
                         </li>
                     ))}
                 </ul>
             )}
+            <Pager page={shown.page} pageSize={pageSize} totalCount={shown.totalCount} onPage={setPage} />
             {note && <p className={styles.notes}>{note}</p>}
             {(canAddProtocol || hasNote) && (
                 <div className={layout.cluster}>

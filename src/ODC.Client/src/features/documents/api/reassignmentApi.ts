@@ -1,6 +1,7 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
+import type { GridView } from "@/shared/lib/gridView";
 import { refreshDocuments } from "@/features/documents/api/documentsApi";
 
 /** The key of everything read for a replacement. */
@@ -28,18 +29,25 @@ export function reassignmentPeopleQuery(term: string, awaited: boolean) {
  * The documents that wait for a person, with what keeps another one from taking their place.
  * @param fromId Who is replaced.
  * @param toId Who takes their place.
- * @param page The page.
- * @param pageSize Its size.
+ * @param view The page, its size and the order.
  * @returns The query.
  */
-export function reassignmentPreviewQuery(fromId: string, toId: string, page: number, pageSize: number) {
+export function reassignmentPreviewQuery(fromId: string, toId: string, { page, pageSize, sortBy, descending }: GridView) {
     return queryOptions({
-        queryKey: [...reassignmentKey, "preview", fromId, toId, page, pageSize] as const,
+        queryKey: [...reassignmentKey, "preview", fromId, toId, page, pageSize, sortBy, descending] as const,
         queryFn: ({ signal }) =>
             unwrap(
                 api.GET("/api/v1/document-reassignments/preview", {
                     signal,
-                    params: { query: { FromId: fromId, ToId: toId, Page: page, PageSize: pageSize } },
+                    params: {
+                        query: {
+                            FromId: fromId,
+                            ToId: toId,
+                            Page: page,
+                            PageSize: pageSize,
+                            ...(sortBy === null ? {} : { SortBy: sortBy, Descending: descending }),
+                        },
+                    },
                 }),
             ),
         enabled: fromId !== "" && toId !== "" && fromId !== toId,

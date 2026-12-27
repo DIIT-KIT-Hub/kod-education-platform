@@ -31,6 +31,20 @@ describe("DocumentViews", () => {
         expect(screen.getByText("Бондар Богдан")).toBeInTheDocument();
     });
 
+    it("shows ten of those who have not opened it at once", async () => {
+        mockApi("get", "/api/v1/documents/{id}/views", {
+            people: [],
+            totalCount: 0,
+            notOpened: Array.from({ length: 11 }, (_, index) => makeUserRef({ id: `u-${index}`, fullName: `Бондар ${index}` })),
+        });
+        const { user } = renderPage(<DocumentViews documentId="doc-1" />);
+
+        expect(await screen.findAllByRole("listitem")).toHaveLength(10);
+        await user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+        expect(screen.getAllByRole("listitem")).toHaveLength(1);
+        expect(screen.getByText("Бондар 10")).toBeInTheDocument();
+    });
+
     it("shows nothing to whoever may not know, without an error", async () => {
         const calls = mockApi("get", "/api/v1/documents/{id}/views", () => problem(403, "forbidden", "Немає доступу."));
         renderPage(<DocumentViews documentId="doc-1" />);

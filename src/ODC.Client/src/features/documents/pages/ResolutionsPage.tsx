@@ -5,7 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ClipboardList, Eye } from "lucide-react";
 import type { ResolutionListItemDto, ResolutionListScope, ResolutionListState } from "@/shared/api/schema";
 import { formatDay } from "@/shared/i18n/format";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { readGridView } from "@/shared/lib/gridView";
+import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
@@ -23,7 +24,6 @@ import { resolutionListQuery, type ResolutionFilters } from "@/features/document
 import { ResolutionExport } from "@/features/documents/components/ResolutionExport";
 import { ResolutionSignatureBadge } from "@/features/documents/components/ResolutionSignatureBadge";
 import { ResolutionStateBadge } from "@/features/documents/components/ResolutionStateBadge";
-import resolutionStyles from "@/features/documents/components/Resolutions.module.css";
 import { WorkingDaysText } from "@/features/documents/components/WorkingDaysText";
 
 /** The lists: their tabs and what an empty one says. */
@@ -69,8 +69,7 @@ export function ResolutionsPage() {
         state: oneOf(params.get("state"), states),
         search: params.get("search") ?? undefined,
     };
-    const page = Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
-    const result = useQuery(resolutionListQuery(filters, page, pageSizeOf(params)));
+    const result = useQuery(resolutionListQuery(filters, readGridView(params)));
     const filtered = Boolean(filters.state ?? filters.search);
 
     /**
@@ -91,7 +90,7 @@ export function ResolutionsPage() {
     }
 
     /**
-     * Clears the search and the state; the tab and the page size stay.
+     * Clears the search and the state; the tab, the order and the page size stay.
      */
     function reset(): void {
         const next = new URLSearchParams(params);
@@ -103,6 +102,7 @@ export function ResolutionsPage() {
         {
             key: "text",
             title: t`Доручення`,
+            sortKey: "text",
             primary: true,
             render: (item) => {
                 const { registrationNumber, documentTitle } = item;
@@ -111,7 +111,7 @@ export function ResolutionsPage() {
                         to={`/documents/${item.documentId}#resolution-${item.id}`}
                         secondary={t`№ ${registrationNumber} · ${documentTitle}`}
                     >
-                        <span className={resolutionStyles.excerpt}>{item.text}</span>
+                        {item.text}
                     </GridPrimary>
                 );
             },
@@ -119,8 +119,10 @@ export function ResolutionsPage() {
         {
             key: "state",
             title: t`Статус`,
+            sortKey: "state",
+            width: 36,
             render: (item) => (
-                <span className={layout.cluster}>
+                <span className={layout.row}>
                     <ResolutionStateBadge state={item.state} hasReports={item.hasReports} />
                     <ResolutionSignatureBadge isSigned={item.isSigned} isChanged={item.isChangedAfterSigning} />
                     {item.isLate && <Badge tone="warning">{t`Із запізненням`}</Badge>}
@@ -135,13 +137,14 @@ export function ResolutionsPage() {
         {
             key: "due",
             title: t`Строк`,
-            nowrap: true,
+            sortKey: "due",
+            width: 28,
             render: (item) => {
                 if (item.state === "Active" && item.executedOn === null && item.dueAt) {
                     return (
-                        <span className={layout.cluster}>
+                        <span className={layout.row}>
                             <DeadlineBadge dueAt={item.dueAt} />
-                            <span className={[layout.textSm, layout.muted].join(" ")}>
+                            <span className={[layout.textSm, layout.muted, layout.truncate].join(" ")}>
                                 <WorkingDaysText days={item.workingDays} late={item.isOverdue} />
                             </span>
                         </span>
@@ -156,6 +159,7 @@ export function ResolutionsPage() {
         columns.push({
             key: "author",
             title: t`Автор`,
+            sortKey: "author",
             render: (item) => <PersonName name={item.author.fullName} photoId={item.author.photoId} />,
         });
     }
@@ -163,6 +167,7 @@ export function ResolutionsPage() {
     columns.push({
         key: "responsible",
         title: t`Відповідальна людина`,
+        sortKey: "responsible",
         render: (item) => <PersonName name={item.responsible.fullName} photoId={item.responsible.photoId} />,
     });
 

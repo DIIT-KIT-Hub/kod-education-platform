@@ -32,6 +32,17 @@
     }
 }
 
+/* The tags of a document in a row of the register: one line under its title. */
+.tags {
+    display: block;
+    margin-top: var(--ds-space-1);
+    overflow: hidden;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* Who refused and why, as they wrote it. */
 .refusal {
     max-width: 70ch;

@@ -3,7 +3,6 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import {
-    ArrowRight,
     Award,
     BookOpenCheck,
     FileInput,
@@ -37,7 +36,6 @@ import { Tab, Tabs } from "@/shared/ui/Tabs";
 import { documentListQuery, type DocumentFilters } from "@/features/documents/api/documentsApi";
 import { AnnexCountBadge } from "@/features/documents/components/DocumentAnnexes";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
-import { DocumentTags } from "@/features/documents/components/DocumentTags";
 import { FilingBar } from "@/features/documents/components/FilingBar";
 import { RegisterFilters } from "@/features/documents/components/RegisterFilters";
 import { SelectDocument } from "@/features/documents/components/SelectDocument";
@@ -70,15 +68,12 @@ const layoutParams: readonly string[] = ["pageSize", "sortBy", "descending"];
 /** Where a document comes from. */
 const origins: readonly DocumentOrigin[] = ["Created", "Imported"];
 
-/** What a document asks of the person now: the badge beside its state, and the button that leads to it. */
-const awaited: Record<
-    Exclude<ParticipantRole, "Inform">,
-    { readonly icon: LucideIcon; readonly badge: MessageDescriptor; readonly action: MessageDescriptor }
-> = {
-    Sign: { icon: Signature, badge: msg`Ваш підпис`, action: msg`Підписати` },
-    Seal: { icon: Award, badge: msg`Печатка організації`, action: msg`Накласти печатку` },
-    Approve: { icon: Stamp, badge: msg`Ваше погодження`, action: msg`Погодити` },
-    Acknowledge: { icon: BookOpenCheck, badge: msg`Ваше ознайомлення`, action: msg`Ознайомитися` },
+/** What a document asks of the person now: the badge beside its state. */
+const awaited: Record<Exclude<ParticipantRole, "Inform">, { readonly icon: LucideIcon; readonly badge: MessageDescriptor }> = {
+    Sign: { icon: Signature, badge: msg`Ваш підпис` },
+    Seal: { icon: Award, badge: msg`Печатка організації` },
+    Approve: { icon: Stamp, badge: msg`Ваше погодження` },
+    Acknowledge: { icon: BookOpenCheck, badge: msg`Ваше ознайомлення` },
 };
 
 /**
@@ -258,7 +253,11 @@ export function DocumentsPage() {
                     <AnnexCountBadge count={item.annexCount} />
                     {item.packageId && <Badge tone="outline">{t`Додаток`}</Badge>}
                     {item.origin === "Imported" && <Badge tone="outline">{t`Імпортовано`}</Badge>}
-                    <DocumentTags tags={item.tags} />
+                    {item.tags.length > 0 && (
+                        <span className={styles.tags}>
+                            {t`Теги`}: {item.tags.join(", ")}
+                        </span>
+                    )}
                     {item.snippet && <TextSnippet snippet={item.snippet} />}
                 </>
             ),
@@ -267,11 +266,12 @@ export function DocumentsPage() {
         {
             key: "status",
             title: archive ? t`Статус до архіву` : t`Статус`,
-            sortKey: archive ? undefined : "status",
+            sortKey: "status",
+            width: 28,
             render: (item) => {
-                const asked = scope === "AwaitingMe" ? null : awaitedOf(item);
+                const asked = awaitedOf(item);
                 return (
-                    <div className={layout.cluster}>
+                    <div className={layout.row}>
                         <DocumentStatusBadge status={archive ? (item.archivedFrom ?? item.status) : item.status} />
                         {asked && (
                             <Badge tone="inverse" icon={asked.icon}>
@@ -285,15 +285,19 @@ export function DocumentsPage() {
         {
             key: "signatures",
             title: t`Виконано`,
-            nowrap: true,
+            sortKey: "signatures",
             render: (item) => (item.origin === "Imported" ? "—" : `${item.signedCount} / ${item.signersCount}`),
         },
-        { key: "author", title: t`Автор`, render: (item) => <PersonName name={item.authorName} photoId={item.authorPhotoId} /> },
+        {
+            key: "author",
+            title: t`Автор`,
+            sortKey: "author",
+            render: (item) => <PersonName name={item.authorName} photoId={item.authorPhotoId} />,
+        },
         {
             key: "created",
             title: t`Створено`,
             sortKey: "created",
-            nowrap: true,
             render: (item) => <span title={formatDateTime(item.createdAt)}>{formatDay(item.createdAt)}</span>,
         },
     ];
@@ -304,7 +308,6 @@ export function DocumentsPage() {
             key: "due",
             title: t`Строк`,
             sortKey: "due",
-            nowrap: true,
             render: (item) => {
                 const dueAt = dueOf(item);
                 return dueAt ? <DeadlineBadge dueAt={dueAt} /> : "—";
@@ -312,32 +315,24 @@ export function DocumentsPage() {
         });
     }
 
-    // The title opens a document; a button of its own has only what waits for the person.
-    if (result.data?.items.some((item) => awaitedOf(item) !== null)) {
-        columns.push({
-            key: "actions",
-            title: t`Дії`,
-            actions: true,
-            render: (item) => {
-                const asked = awaitedOf(item);
-                return (
-                    asked && (
-                        <ButtonLink to={`/documents/${item.id}`} variant="secondary" size="sm" iconEnd={ArrowRight}>
-                            {t(asked.action)}
-                        </ButtonLink>
-                    )
-                );
-            },
+    // Several documents are acted on together where all of them wait for the person. The boxes stand after the title, which
+    // leads the row and stays in sight while the table scrolls sideways.
+    if (scope === "AwaitingMe" && rows.some((item) => askedOf(item) !== null)) {
+        columns.splice(1, 0, {
+            key: "select",
+            title: t`Вибір`,
+            unsorted: "check boxes: what is chosen is a state of this page, the server knows nothing of it",
+            render: (item) => <SelectDocument item={item} selection={selection} />,
         });
     }
 
-    // Several documents are acted on together where all of them wait for the person.
-    if (scope === "AwaitingMe" && rows.some((item) => askedOf(item) !== null)) {
-        columns.unshift({ key: "select", title: t`Вибір`, render: (item) => <SelectDocument item={item} selection={selection} /> });
-    }
-
     if (canFile && filing.on) {
-        columns.unshift({ key: "select", title: t`Вибір`, render: (item) => <SelectToFile item={item} selection={filing} /> });
+        columns.splice(1, 0, {
+            key: "select",
+            title: t`Вибір`,
+            unsorted: "check boxes: what is chosen is a state of this page, the server knows nothing of it",
+            render: (item) => <SelectToFile item={item} selection={filing} />,
+        });
     }
 
     return (

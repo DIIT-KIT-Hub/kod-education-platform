@@ -2,20 +2,18 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Info, Layers, Plus } from "lucide-react";
 import type { UnitTypeItemDto } from "@/shared/api/schema";
-import { pageOf } from "@/shared/lib/pagedList";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
-import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, GridPrimary, type ListColumn } from "@/shared/ui/DataGrid";
 import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { unitTypesQuery } from "@/features/admin/api/adminApi";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
-import { useListParams } from "@/shared/lib/listParams";
 
 /**
  * The catalog of unit types, shared by every organization (only a cabinet-wide administrator changes it).
@@ -26,30 +24,32 @@ export function UnitTypesPage() {
     const cabinetWide = hasPermission(useCurrentUser(), Permissions.administrationAll);
     const hub = useAdminCrumbs();
     const types = useQuery(unitTypesQuery);
-    const { list } = useListParams();
 
-    const columns: GridColumn<UnitTypeItemDto>[] = [
+    const columns: ListColumn<UnitTypeItemDto>[] = [
         {
             key: "name",
             title: t`Тип`,
+            sortValue: (type) => type.name,
             primary: true,
             render: (type) => (
                 <GridPrimary to={`/admin/unit-types/${type.id}`} secondary={type.description}>
                     <span className={layout.row}>
                         <Icon icon={unitTypeIcon(type.icon)} size="sm" />
-                        {type.name}
+                        <span className={layout.truncate}>{type.name}</span>
                     </span>
                 </GridPrimary>
             ),
         },
-        { key: "code", title: t`Код`, render: (type) => <span className={layout.mono}>{type.code}</span> },
+        { key: "code", title: t`Код`, sortValue: (type) => type.code, render: (type) => <span className={layout.mono}>{type.code}</span> },
         {
             key: "level",
             title: t`Рівень`,
+            // Organizations first: they stand above their units.
+            sortValue: (type) => (type.isOrganization ? 0 : 1),
             render: (type) =>
                 type.isOrganization ? <Badge tone="inverse">{t`Організація`}</Badge> : <Badge tone="outline">{t`Підрозділ`}</Badge>,
         },
-        { key: "units", title: t`Підрозділи`, end: true, render: (type) => type.unitCount },
+        { key: "units", title: t`Підрозділи`, sortValue: (type) => type.unitCount, end: true, render: (type) => type.unitCount },
     ];
 
     return (
@@ -78,7 +78,7 @@ export function UnitTypesPage() {
                 {types.data && (
                     <DataGrid
                         columns={columns}
-                        result={pageOf(types.data, list.page, list.pageSize)}
+                        rows={types.data}
                         rowKey={(type) => type.id}
                         caption={t`Типи підрозділів`}
                         emptyIcon={Layers}

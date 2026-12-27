@@ -2,7 +2,13 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
-import type { AcquaintanceEntryState, AcquaintanceRecipientDto, RegisterFormat, StartAcquaintanceRequestDto } from "@/shared/api/schema";
+import type {
+    AcquaintanceEntryDto,
+    AcquaintanceEntryState,
+    AcquaintanceRecipientDto,
+    RegisterFormat,
+    StartAcquaintanceRequestDto,
+} from "@/shared/api/schema";
 import { downloadAnswer } from "@/shared/lib/download";
 
 /** The shortest text the recipients are looked for by (the server's rule). */
@@ -91,24 +97,59 @@ export function acquaintanceSheetQuery(id: string, roundId: string) {
     });
 }
 
+/** How many pages of people are asked for at once: a round of two thousand people has twenty. */
+const pagesAtOnce = 4;
+
 /**
- * A page of the people of a round.
+ * Reads everybody of a round. The server gives a hundred people at a time and no order but its own, so the sheet reads all
+ * of its pages and sorts them itself. Somebody who acknowledged the document between two requests may move to another page:
+ * a person met twice stands once.
  * @param id The document.
  * @param roundId The round.
  * @param filters The unit and the state.
- * @param page The page.
+ * @param signal Ends the requests.
+ * @returns The people, in the order of the server.
+ */
+async function readEntries(id: string, roundId: string, filters: SheetFilters, signal: AbortSignal): Promise<AcquaintanceEntryDto[]> {
+    /**
+     * Reads a page.
+     * @param page The page.
+     * @returns The page.
+     */
+    const read = (page: number) =>
+        unwrap(
+            api.GET("/api/v1/documents/{id}/acquaintance/rounds/{roundId}/entries", {
+                signal,
+                params: { path: { id, roundId }, query: { ...filters, page } },
+            }),
+        );
+
+    const first = await read(1);
+    const people = new Map(first.items.map((entry) => [entry.id, entry]));
+    const pages = Math.ceil(first.totalCount / first.pageSize);
+    for (let page = 2; page <= pages; page += pagesAtOnce) {
+        const numbers = Array.from({ length: Math.min(pagesAtOnce, pages - page + 1) }, (_, index) => page + index);
+        for (const { items } of await Promise.all(numbers.map(read))) {
+            for (const entry of items) {
+                people.set(entry.id, entry);
+            }
+        }
+    }
+
+    return [...people.values()];
+}
+
+/**
+ * Everybody of a round.
+ * @param id The document.
+ * @param roundId The round.
+ * @param filters The unit and the state.
  * @returns The query.
  */
-export function acquaintanceEntriesQuery(id: string, roundId: string, filters: SheetFilters, page: number) {
+export function acquaintanceEntriesQuery(id: string, roundId: string, filters: SheetFilters) {
     return queryOptions({
-        queryKey: [...acquaintanceKeys.sheet(id, roundId), "entries", filters, page],
-        queryFn: ({ signal }) =>
-            unwrap(
-                api.GET("/api/v1/documents/{id}/acquaintance/rounds/{roundId}/entries", {
-                    signal,
-                    params: { path: { id, roundId }, query: { ...filters, page } },
-                }),
-            ),
+        queryKey: [...acquaintanceKeys.sheet(id, roundId), "entries", filters],
+        queryFn: ({ signal }) => readEntries(id, roundId, filters, signal),
         placeholderData: keepPreviousData,
     });
 }

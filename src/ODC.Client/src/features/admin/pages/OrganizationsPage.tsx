@@ -1,23 +1,22 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, CircleAlert, CirclePause, CirclePlay, Info, Plus, Users } from "lucide-react";
-import { Link } from "react-router";
 import type { OrganizationListItemDto } from "@/shared/api/schema";
+import { organizationStateNames } from "@/shared/i18n/display";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/i18n/format";
-import { pageOf } from "@/shared/lib/pagedList";
+import { momentOf } from "@/shared/lib/sorting";
 import layout from "@/shared/styles/layout.module.css";
 import styles from "./admin.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
-import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, GridPrimary, type ListColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
-import { organizationsQuery } from "@/features/admin/api/adminApi";
+import { deletionWaits, organizationsQuery } from "@/features/admin/api/adminApi";
 import { OrganizationStateBadge } from "@/features/admin/components/OrganizationStateBadge";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
-import { useListParams } from "@/shared/lib/listParams";
 
 /**
  * The registry of organizations for a platform administrator: the totals and every organization with its state, people
@@ -26,16 +25,16 @@ import { useListParams } from "@/shared/lib/listParams";
  * @returns The page.
  */
 export function OrganizationsPage() {
-    const { t } = useLingui();
+    const { t, i18n } = useLingui();
     const organizations = useQuery(organizationsQuery);
     const hub = useAdminCrumbs();
     const items = organizations.data ?? [];
-    const { list } = useListParams();
 
-    const columns: GridColumn<OrganizationListItemDto>[] = [
+    const columns: ListColumn<OrganizationListItemDto>[] = [
         {
             key: "name",
             title: t`Організація`,
+            sortValue: (organization) => organization.name,
             primary: true,
             render: (organization) => (
                 <GridPrimary
@@ -49,32 +48,40 @@ export function OrganizationsPage() {
         {
             key: "state",
             title: t`Статус`,
+            // The word of the badge.
+            sortValue: (organization) =>
+                deletionWaits(organization) ? t`Видалення призначено` : i18n._(organizationStateNames[organization.state]),
             render: (organization) => (
-                <span className={layout.row}>
+                <span className={styles.badges}>
                     <OrganizationStateBadge
                         state={organization.state}
                         isCurrent={organization.isCurrent}
                         step={organization.creationStep}
                         deleteAfter={organization.deleteAfter}
-                    />
+                    />{" "}
                     {organization.state === "Deleting" && organization.deletionFailedAt && (
-                        <Link
-                            to={`/admin/organizations/${organization.code}`}
+                        <span
                             title={t`Остання спроба видалення не вдалася ${formatDateTime(organization.deletionFailedAt)}. Причина — на сторінці організації.`}
                         >
                             <Badge tone="danger" icon={CircleAlert}>
                                 {t`Видалення не вдається`}
                             </Badge>
-                        </Link>
+                        </span>
                     )}
                 </span>
             ),
         },
-        { key: "members", title: t`Працівники`, end: true, render: (organization) => formatNumber(organization.memberCount) },
+        {
+            key: "members",
+            title: t`Працівники`,
+            sortValue: (organization) => organization.memberCount,
+            end: true,
+            render: (organization) => formatNumber(organization.memberCount),
+        },
         {
             key: "created",
             title: t`Створено`,
-            nowrap: true,
+            sortValue: (organization) => momentOf(organization.createdAt),
             render: (organization) => <span title={formatDateTime(organization.createdAt)}>{formatDay(organization.createdAt)}</span>,
         },
     ];
@@ -118,7 +125,7 @@ export function OrganizationsPage() {
                 {organizations.data && (
                     <DataGrid
                         columns={columns}
-                        result={pageOf(items, list.page, list.pageSize)}
+                        rows={items}
                         rowKey={(organization) => organization.id}
                         caption={t`Організації`}
                         emptyIcon={Building2}

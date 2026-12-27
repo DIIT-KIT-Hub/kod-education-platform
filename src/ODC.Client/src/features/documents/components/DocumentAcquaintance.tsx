@@ -18,6 +18,7 @@ import { refreshDocuments } from "@/features/documents/api/documentsApi";
 import { useOpened } from "@/features/documents/lib/openedFiles";
 import { AcquaintanceBar } from "./AcquaintanceBar";
 import styles from "./DocumentAcquaintance.module.css";
+import { PagedItems } from "@/shared/ui/PagedItems";
 import { RoundBadges } from "./RoundBadges";
 import { StartAcquaintanceDialog } from "./StartAcquaintanceDialog";
 
@@ -66,11 +67,15 @@ export function DocumentAcquaintance({ document }: { readonly document: Document
                             {t`Надішліть документ тим, хто має його прочитати, і стежте, хто вже ознайомився.`}
                         </p>
                     ) : (
-                        <ul className={styles.rounds}>
-                            {rounds.map((round) => (
-                                <Round key={round.id} documentId={document.id} round={round} />
-                            ))}
-                        </ul>
+                        <PagedItems items={rounds}>
+                            {(shown) => (
+                                <ul className={styles.rounds}>
+                                    {shown.map((round) => (
+                                        <Round key={round.id} documentId={document.id} round={round} />
+                                    ))}
+                                </ul>
+                            )}
+                        </PagedItems>
                     )}
                     {canStart && <StartAcquaintanceDialog documentId={document.id} open={starting} onClose={() => setStarting(false)} />}
                 </Card>

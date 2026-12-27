@@ -3,6 +3,7 @@ import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type { RegisterFormat } from "@/shared/api/schema";
 import { downloadAnswer } from "@/shared/lib/download";
+import type { GridView } from "@/shared/lib/gridView";
 
 /**
  * The filters of the journal of the seal.
@@ -17,20 +18,28 @@ export interface SealUseFilters {
 }
 
 /**
- * A page of the uses of the organization's electronic seal, the newest first.
+ * A page of the uses of the organization's electronic seal, the newest first unless another order is asked for.
  * @param filters The filters.
- * @param page The page, from 1.
- * @param pageSize How many uses a page shows.
+ * @param view The page, its size and the order.
  * @returns The query.
  */
-export function sealUsesQuery(filters: SealUseFilters, page: number, pageSize: number | undefined) {
+export function sealUsesQuery(filters: SealUseFilters, { page, pageSize, sortBy, descending }: GridView) {
     return queryOptions({
-        queryKey: ["documents", "seal-uses", filters, page, pageSize] as const,
+        queryKey: ["documents", "seal-uses", filters, page, pageSize, sortBy, descending] as const,
         queryFn: ({ signal }) =>
             unwrap(
                 api.GET("/api/v1/documents/seal-uses", {
                     signal,
-                    params: { query: { From: filters.from, To: filters.to, UserId: filters.userId, Page: page, PageSize: pageSize } },
+                    params: {
+                        query: {
+                            From: filters.from,
+                            To: filters.to,
+                            UserId: filters.userId,
+                            Page: page,
+                            PageSize: pageSize,
+                            ...(sortBy === null ? {} : { SortBy: sortBy, Descending: descending }),
+                        },
+                    },
                 }),
             ),
         placeholderData: (previous) => previous,

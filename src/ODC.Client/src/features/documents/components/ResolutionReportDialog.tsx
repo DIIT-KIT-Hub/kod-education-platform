@@ -25,7 +25,7 @@ import styles from "./Resolutions.module.css";
 const minTermLength = 2;
 
 /** How many found documents are shown at once. */
-const pageSize = 5;
+const pageSize = 10;
 
 /**
  * Props of {@link ResolutionReportDialog}.

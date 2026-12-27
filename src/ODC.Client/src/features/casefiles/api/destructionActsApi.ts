@@ -2,6 +2,7 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type { DestructionApprover } from "@/shared/api/schema";
+import type { GridView } from "@/shared/lib/gridView";
 import { refreshCaseFiles } from "./caseFilesApi";
 
 /** How often the page of an act being executed looks how far it went, in milliseconds. */
@@ -12,25 +13,32 @@ const executionInterval = 3_000;
  */
 export const destructionActKeys = {
     all: ["destruction-acts"] as const,
-    list: (awaitingMe: boolean, page: number, pageSize: number) => ["destruction-acts", "list", awaitingMe, page, pageSize] as const,
+    list: (awaitingMe: boolean, view: GridView) => ["destruction-acts", "list", awaitingMe, view] as const,
     details: (id: string) => ["destruction-acts", "details", id] as const,
 };
 
 /**
- * A page of the acts of destruction, the newest first.
+ * A page of the acts of destruction, the newest first unless sorted.
  * @param awaitingMe Whether only those that wait for the person's approval.
- * @param page The page, from 1.
- * @param pageSize How many rows it has.
+ * @param view The order and the page.
  * @returns The query.
  */
-export function destructionActsQuery(awaitingMe: boolean, page: number, pageSize: number) {
+export function destructionActsQuery(awaitingMe: boolean, view: GridView) {
     return queryOptions({
-        queryKey: destructionActKeys.list(awaitingMe, page, pageSize),
+        queryKey: destructionActKeys.list(awaitingMe, view),
         queryFn: ({ signal }) =>
             unwrap(
                 api.GET("/api/v1/destruction-acts", {
                     signal,
-                    params: { query: { AwaitingMe: awaitingMe || undefined, Page: page, PageSize: pageSize } },
+                    params: {
+                        query: {
+                            AwaitingMe: awaitingMe || undefined,
+                            Page: view.page,
+                            PageSize: view.pageSize,
+                            SortBy: view.sortBy ?? undefined,
+                            Descending: view.descending,
+                        },
+                    },
                 }),
             ),
         placeholderData: (previous) => previous,

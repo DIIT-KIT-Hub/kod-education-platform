@@ -9,6 +9,7 @@ import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { toast } from "@/shared/ui/Toast";
+import { PagedItems } from "@/shared/ui/PagedItems";
 import { signInProvidersApi, userSignInLinksQuery } from "@/features/admin/api/signInProvidersApi";
 
 /**
@@ -50,12 +51,18 @@ export function UserSignInLinks({ userId }: { readonly userId: string }) {
         }
     }
 
-    return (links.data ?? []).map((link) => (
-        <div key={link.provider} className={layout.rowBetween}>
-            <span>{t`Вхід через: ${link.name}`}</span>
-            <Button variant="secondary" size="sm" icon={Unlink} disabled={busy} onClick={() => void unlink(link)}>
-                {t`Від'єднати`}
-            </Button>
-        </div>
-    ));
+    return (
+        <PagedItems bare items={links.data ?? []}>
+            {(shown) =>
+                shown.map((link) => (
+                    <div key={link.provider} className={layout.rowBetween}>
+                        <span>{t`Вхід через: ${link.name}`}</span>
+                        <Button variant="secondary" size="sm" icon={Unlink} disabled={busy} onClick={() => void unlink(link)}>
+                            {t`Від'єднати`}
+                        </Button>
+                    </div>
+                ))
+            }
+        </PagedItems>
+    );
 }

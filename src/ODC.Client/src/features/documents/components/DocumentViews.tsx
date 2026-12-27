@@ -8,6 +8,7 @@ import { Disclosure } from "@/shared/ui/Disclosure";
 import { PersonName } from "@/shared/ui/PersonName";
 import { documentViewsQuery } from "@/features/documents/api/documentCardApi";
 import styles from "./DocumentCard.module.css";
+import { PagedItems } from "@/shared/ui/PagedItems";
 
 /**
  * Who opened a document and who of its route has not yet. Only its author and whoever manages it are told; for anyone
@@ -29,11 +30,15 @@ export function DocumentViews({ documentId }: { readonly documentId: string }) {
             {listed === 0 && <p className={layout.muted}>{t`Документ ще ніхто не відкривав.`}</p>}
             {listed > 0 && (
                 <Disclosure title={t`Хто відкривав`} count={total} open={total <= 5}>
-                    <ul className={styles.people}>
-                        {views.people.map((view) => (
-                            <Viewer key={view.person.id} view={view} />
-                        ))}
-                    </ul>
+                    <PagedItems items={views.people}>
+                        {(shown) => (
+                            <ul className={styles.people}>
+                                {shown.map((view) => (
+                                    <Viewer key={view.person.id} view={view} />
+                                ))}
+                            </ul>
+                        )}
+                    </PagedItems>
                     {total > listed && (
                         <p
                             className={[layout.textSm, layout.muted].join(" ")}
@@ -43,13 +48,17 @@ export function DocumentViews({ documentId }: { readonly documentId: string }) {
             )}
             {views.notOpened.length > 0 && (
                 <Disclosure title={t`Ще не відкривали`} hint={t`Люди з маршруту`} count={views.notOpened.length}>
-                    <ul className={styles.people}>
-                        {views.notOpened.map((person) => (
-                            <li key={person.id}>
-                                <PersonName name={person.fullName} photoId={person.photoId} />
-                            </li>
-                        ))}
-                    </ul>
+                    <PagedItems items={views.notOpened}>
+                        {(shown) => (
+                            <ul className={styles.people}>
+                                {shown.map((person) => (
+                                    <li key={person.id}>
+                                        <PersonName name={person.fullName} photoId={person.photoId} />
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </PagedItems>
                 </Disclosure>
             )}
         </Card>

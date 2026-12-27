@@ -260,48 +260,50 @@ export function NotificationSettingsCard({ settings }: { readonly settings: Noti
                     >
                         {t`Надсилати листи про сповіщення`}
                     </Checkbox>
-                    <table className={styles.table}>
-                        <caption className={layout.visuallyHidden}>{t`Коли надсилати листи про кожен вид сповіщень`}</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">{t`Вид сповіщень`}</th>
-                                {modes.map(([mode, name]) => (
-                                    <th key={mode} scope="col">
-                                        {t(name)}
-                                    </th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {rows.map(({ category, field, hint }) => {
-                                const title = t(notificationCategoryNames[category]);
-                                return (
-                                    <tr key={category}>
-                                        <th scope="row">
-                                            {title}
-                                            <small>{t(hint)}</small>
+                    <div className={styles.scroll}>
+                        <table className={styles.table}>
+                            <caption className={layout.visuallyHidden}>{t`Коли надсилати листи про кожен вид сповіщень`}</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">{t`Вид сповіщень`}</th>
+                                    {modes.map(([mode, name]) => (
+                                        <th key={mode} scope="col">
+                                            {t(name)}
                                         </th>
-                                        {modes.map(([mode, name]) => (
-                                            <td key={mode}>
-                                                <Checkbox
-                                                    radio
-                                                    className={styles.choice}
-                                                    name={`${group}-${category}`}
-                                                    value={mode}
-                                                    checked={choice[field] === mode}
-                                                    disabled={isBlocked}
-                                                    onChange={() => change({ ...choice, [field]: mode })}
-                                                >
-                                                    <span className={layout.visuallyHidden}>{`${title}: `}</span>
-                                                    <span className={styles.mode}>{t(name)}</span>
-                                                </Checkbox>
-                                            </td>
-                                        ))}
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.map(({ category, field, hint }) => {
+                                    const title = t(notificationCategoryNames[category]);
+                                    return (
+                                        <tr key={category}>
+                                            <th scope="row">
+                                                {title}
+                                                <small>{t(hint)}</small>
+                                            </th>
+                                            {modes.map(([mode, name]) => (
+                                                <td key={mode}>
+                                                    <Checkbox
+                                                        radio
+                                                        className={styles.choice}
+                                                        name={`${group}-${category}`}
+                                                        value={mode}
+                                                        checked={choice[field] === mode}
+                                                        disabled={isBlocked}
+                                                        onChange={() => change({ ...choice, [field]: mode })}
+                                                    >
+                                                        <span className={layout.visuallyHidden}>{`${title}: `}</span>
+                                                        <span className={styles.mode}>{t(name)}</span>
+                                                    </Checkbox>
+                                                </td>
+                                            ))}
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
                     <Field
                         className={styles.hour}
                         label={t`Година зведення`}

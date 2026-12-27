@@ -13,7 +13,7 @@ import { caseFilesQuery } from "@/features/casefiles/api/caseFilesApi";
 import { canBeDestroyed, maxCasesOfAct } from "@/features/casefiles/lib/caseFiles";
 
 /** How many cases a page of the choice shows. */
-const pageSize = 20;
+const pageSize = 10;
 
 /**
  * Props of {@link CaseChoice}.

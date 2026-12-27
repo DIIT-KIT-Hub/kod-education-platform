@@ -6,12 +6,13 @@ import { useNavigate } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { CaseFileListItemDto } from "@/shared/api/schema";
 import { formatDay } from "@/shared/i18n/format";
+import { momentOf } from "@/shared/lib/sorting";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { Field } from "@/shared/ui/Field";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { StepProgress } from "@/shared/ui/StepProgress";
@@ -20,7 +21,7 @@ import { toast } from "@/shared/ui/Toast";
 import { destructionActsApi, refreshDestructionActs } from "@/features/casefiles/api/destructionActsApi";
 import { CaseChoice } from "@/features/casefiles/components/CaseChoice";
 import { RetentionTerm } from "@/features/casefiles/components/RetentionTerm";
-import { maxReasonLength } from "@/features/casefiles/lib/caseFiles";
+import { maxReasonLength, retentionLength } from "@/features/casefiles/lib/caseFiles";
 
 /**
  * Draws up an act of destruction: the cases are chosen, looked over once more and sent to the two approvers.
@@ -68,29 +69,40 @@ export function DestructionActEditorPage() {
         }
     }
 
-    const columns: GridColumn<CaseFileListItemDto>[] = [
+    const columns: ListColumn<CaseFileListItemDto>[] = [
         {
             key: "title",
             title: t`Справа`,
+            sortValue: (item) => item.title,
             primary: true,
             render: (item) => (
-                <div>
-                    <span className={layout.strong}>{item.title}</span>
-                    <br />
-                    <small className={layout.muted}>{item.unitName}</small>
-                </div>
+                <>
+                    <div className={[layout.truncate, layout.strong].join(" ")}>{item.title}</div>
+                    <div className={[layout.truncate, layout.textSm, layout.muted].join(" ")}>{item.unitName}</div>
+                </>
             ),
         },
-        { key: "index", title: t`Індекс`, numeric: true, render: (item) => item.index },
-        { key: "year", title: t`Рік`, numeric: true, render: (item) => item.year },
+        { key: "index", title: t`Індекс`, sortValue: (item) => item.index, numeric: true, render: (item) => item.index },
+        { key: "year", title: t`Рік`, sortValue: (item) => item.year, numeric: true, render: (item) => item.year },
         {
             key: "retention",
             title: t`Строк зберігання`,
-            nowrap: true,
+            sortValue: (item) => retentionLength(item.retentionKind, item.retentionYears),
             render: (item) => <RetentionTerm kind={item.retentionKind} years={item.retentionYears} />,
         },
-        { key: "until", title: t`Зберігали до`, nowrap: true, render: (item) => formatDay(item.retainUntil) },
-        { key: "documents", title: t`Документів`, end: true, render: (item) => item.documentCount },
+        {
+            key: "until",
+            title: t`Зберігали до`,
+            sortValue: (item) => momentOf(item.retainUntil),
+            render: (item) => formatDay(item.retainUntil),
+        },
+        {
+            key: "documents",
+            title: t`Документів`,
+            sortValue: (item) => item.documentCount,
+            end: true,
+            render: (item) => item.documentCount,
+        },
     ];
 
     return (
@@ -120,12 +132,11 @@ export function DestructionActEditorPage() {
                         <Card title={t`Справи акта`}>
                             <DataGrid
                                 columns={columns}
-                                result={{ items: chosen, page: 1, pageSize: Math.max(1, cases), totalCount: cases }}
+                                rows={chosen}
                                 rowKey={(item) => item.id}
                                 caption={t`Справи акта`}
                                 emptyIcon={TriangleAlert}
                                 emptyTitle={t`Справ не вибрано`}
-                                paged={false}
                             />
                         </Card>
                         <Card>

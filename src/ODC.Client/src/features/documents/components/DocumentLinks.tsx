@@ -5,7 +5,7 @@ import { useState } from "react";
 import { isGone } from "@/shared/api/loadErrors";
 import { Link } from "react-router";
 import { describeError } from "@/shared/api/problem";
-import type { DocumentLinkDto } from "@/shared/api/schema";
+import type { DestroyedLinkDto, DocumentLinkDto } from "@/shared/api/schema";
 import { documentLinkNames, numberLabel } from "@/shared/i18n/display";
 import { formatDay } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
@@ -20,6 +20,7 @@ import { documentLinksApi, documentLinksQuery } from "@/features/documents/api/d
 import { AddLinkDialog } from "./AddLinkDialog";
 import styles from "./DocumentLinks.module.css";
 import { DocumentStatusBadge } from "./DocumentStatusBadge";
+import { PagedItems } from "@/shared/ui/PagedItems";
 
 /**
  * The documents a document is linked to, in both directions: what it replaces, belongs to or answers, and what replaces
@@ -95,60 +96,99 @@ export function DocumentLinks({ documentId }: { readonly documentId: string }) {
                     {t`Зв'язків ще немає. Вкажіть, що цей документ замінює, до чого він додаток або на що відповідає.`}
                 </p>
             ) : (
-                <ul className={styles.links}>
-                    {items.map((link) => {
-                        const names = documentLinkNames[link.kind];
-                        const { title, registrationNumber } = link;
-                        return (
-                            <li key={link.id} className={styles.link}>
-                                <span className={styles.text}>
-                                    <span className={[layout.textSm, layout.muted].join(" ")}>
-                                        {t(link.isIncoming ? names.incoming : names.outgoing)}
-                                    </span>
-                                    <Link className={layout.link} to={`/documents/${link.documentId}`}>
-                                        {title}
-                                    </Link>
-                                    <span className={[layout.textSm, layout.muted].join(" ")}>{t(numberLabel(registrationNumber))}</span>
-                                </span>
-                                <DocumentStatusBadge status={link.status} />
-                                {canEdit && !link.isIncoming && (
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        iconOnly
-                                        icon={Trash2}
-                                        busy={removing === link.id}
-                                        disabled={removing !== null}
-                                        onClick={() => void remove(link)}
-                                    >
-                                        {t`Прибрати зв'язок: ${title}`}
-                                    </Button>
-                                )}
-                            </li>
-                        );
-                    })}
-                    {destroyed.map((link) => {
-                        const names = documentLinkNames[link.kind];
-                        const { registrationNumber, actName } = link;
-                        const day = formatDay(link.destroyedAt);
-                        return (
-                            <li key={link.id} className={styles.link}>
-                                <span className={styles.text}>
-                                    <span className={[layout.textSm, layout.muted].join(" ")}>
-                                        {t(link.isIncoming ? names.incoming : names.outgoing)}
-                                    </span>
-                                    <span>{link.title}</span>
-                                    <span className={[layout.textSm, layout.muted].join(" ")}>{t`№ ${registrationNumber}`}</span>
-                                    <span
-                                        className={[layout.textSm, layout.muted].join(" ")}
-                                    >{t`Знищено за актом ${actName}, ${day}`}</span>
-                                </span>
-                            </li>
-                        );
-                    })}
-                </ul>
+                <PagedItems items={[...items, ...destroyed]}>
+                    {(shown) => (
+                        <ul className={styles.links}>
+                            {shown.map((link) =>
+                                "actName" in link ? (
+                                    <DestroyedLink key={link.id} link={link} />
+                                ) : (
+                                    <LinkedDocument
+                                        key={link.id}
+                                        link={link}
+                                        canRemove={canEdit && !link.isIncoming}
+                                        removing={removing}
+                                        onRemove={() => void remove(link)}
+                                    />
+                                ),
+                            )}
+                        </ul>
+                    )}
+                </PagedItems>
             )}
             {canEdit && <AddLinkDialog documentId={documentId} open={adding} onClose={() => setAdding(false)} />}
         </Card>
+    );
+}
+
+/**
+ * Props of {@link LinkedDocument}.
+ */
+interface LinkedDocumentProps {
+    /** The link. */
+    readonly link: DocumentLinkDto;
+    /** Whether the reader may remove it from here. */
+    readonly canRemove: boolean;
+    /** The link being removed now, or null. */
+    readonly removing: string | null;
+    /** Called to remove it. */
+    readonly onRemove: () => void;
+}
+
+/**
+ * A linked document: how it is linked, its title, number and status.
+ * @param props The props.
+ * @returns The row.
+ */
+function LinkedDocument({ link, canRemove, removing, onRemove }: LinkedDocumentProps) {
+    const { t } = useLingui();
+    const names = documentLinkNames[link.kind];
+    const { title, registrationNumber } = link;
+    return (
+        <li className={styles.link}>
+            <span className={styles.text}>
+                <span className={[layout.textSm, layout.muted].join(" ")}>{t(link.isIncoming ? names.incoming : names.outgoing)}</span>
+                <Link className={layout.link} to={`/documents/${link.documentId}`}>
+                    {title}
+                </Link>
+                <span className={[layout.textSm, layout.muted].join(" ")}>{t(numberLabel(registrationNumber))}</span>
+            </span>
+            <DocumentStatusBadge status={link.status} />
+            {canRemove && (
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    iconOnly
+                    icon={Trash2}
+                    busy={removing === link.id}
+                    disabled={removing !== null}
+                    onClick={onRemove}
+                >
+                    {t`Прибрати зв'язок: ${title}`}
+                </Button>
+            )}
+        </li>
+    );
+}
+
+/**
+ * A linked document that was destroyed: its number, its title and the act.
+ * @param props The link.
+ * @returns The row.
+ */
+function DestroyedLink({ link }: { readonly link: DestroyedLinkDto }) {
+    const { t } = useLingui();
+    const names = documentLinkNames[link.kind];
+    const { registrationNumber, actName } = link;
+    const day = formatDay(link.destroyedAt);
+    return (
+        <li className={styles.link}>
+            <span className={styles.text}>
+                <span className={[layout.textSm, layout.muted].join(" ")}>{t(link.isIncoming ? names.incoming : names.outgoing)}</span>
+                <span>{link.title}</span>
+                <span className={[layout.textSm, layout.muted].join(" ")}>{t`№ ${registrationNumber}`}</span>
+                <span className={[layout.textSm, layout.muted].join(" ")}>{t`Знищено за актом ${actName}, ${day}`}</span>
+            </span>
+        </li>
     );
 }

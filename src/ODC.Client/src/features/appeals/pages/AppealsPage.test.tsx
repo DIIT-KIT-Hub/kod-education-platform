@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makePage, type Schemas } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi } from "@/test/server";
 import { chooseOption } from "@/test/signing";
 import { makeAppealOptions, makeAppealRow, makeExecutor } from "@/features/appeals/testing/helpers";
@@ -31,6 +31,20 @@ describe("AppealsPage", () => {
         expect(screen.getByRole("link", { name: "Звіт" })).toHaveAttribute("href", "/appeals/report");
     });
 
+    it("opens an appeal by a press anywhere in its row, which holds one link", async () => {
+        mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
+        const executor = { id: "user-7", fullName: "Мельник Олег Іванович", photoId: null };
+        mockApi("post", "/api/v1/appeals/searches", makePage([makeAppealRow({ executor, isControlled: true })]));
+        const { user } = renderRegister();
+        const table = within(await screen.findByRole("table", { name: "У роботі" }));
+        expect(table.getAllByRole("link")).toHaveLength(1);
+        expect(table.getByText("На контролі")).toBeInTheDocument();
+
+        await user.click(table.getByText("Мельник Олег Іванович"));
+
+        expect(await navigatedTo()).toBe("/appeals/appeal-1");
+    });
+
     it("asks for the appeals of the chosen tab and filters them", async () => {
         mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
         const calls = mockApi("post", "/api/v1/appeals/searches", makePage([makeAppealRow({ isOverdue: true })]));
@@ -40,6 +54,32 @@ describe("AppealsPage", () => {
         await chooseOption(user, "Вид звернення", "Скарга");
 
         await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ view: "Overdue", kind: "Complaint", page: 1 }));
+    });
+
+    it("asks the server for ten rows in the order of the pressed heading and keeps the filters", async () => {
+        mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
+        const calls = mockApi("post", "/api/v1/appeals/searches", makePage([makeAppealRow()]));
+        const { user } = renderRegister("/appeals?view=All&kind=Complaint&page=2");
+        const table = within(await screen.findByRole("table", { name: "Усі" }));
+        expect(calls[0]?.body).toMatchObject({ page: 2, pageSize: 10 });
+        expect(calls[0]?.body).not.toHaveProperty("sortBy");
+
+        await user.click(table.getByRole("button", { name: "Заявник" }));
+        await waitFor(() =>
+            expect(calls.at(-1)?.body).toMatchObject({ view: "All", kind: "Complaint", page: 1, sortBy: "applicant", descending: false }),
+        );
+        await user.click(table.getByRole("button", { name: "Заявник" }));
+        await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ sortBy: "applicant", descending: true }));
+
+        for (const [heading, sortBy] of [
+            ["Звернення", "subject"],
+            ["Статус", "state"],
+            ["Строк", "due"],
+            ["Виконавець", "executor"],
+        ] as const) {
+            await user.click(table.getByRole("button", { name: heading }));
+            await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ sortBy }));
+        }
     });
 
     it("keeps the dates behind the button of the filters and shows them as chips", async () => {

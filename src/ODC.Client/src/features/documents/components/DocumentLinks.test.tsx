@@ -98,6 +98,31 @@ describe("DocumentLinks", () => {
         expect(screen.queryByRole("link")).not.toBeInTheDocument();
     });
 
+    it("shows ten documents at once, the destroyed ones last", async () => {
+        mockApi("get", "/api/v1/documents/{id}/links", {
+            items: Array.from({ length: 10 }, (_, index) => makeLink({ id: `link-${index}`, title: `Наказ ${index}` })),
+            destroyed: [
+                {
+                    id: "gone-1",
+                    kind: "Replaces",
+                    isIncoming: false,
+                    registrationNumber: "2019/000004",
+                    title: "Давній наказ",
+                    actName: "2025/1",
+                    destroyedAt: "2025-03-01T10:00:00Z",
+                },
+            ],
+            canEdit: false,
+        });
+        const { user } = renderPage(<DocumentLinks documentId="doc-1" />);
+
+        expect(await screen.findAllByRole("link", { name: /^Наказ/ })).toHaveLength(10);
+        expect(screen.queryByText("Давній наказ")).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+        expect(screen.getByText("Давній наказ")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: /^Наказ/ })).not.toBeInTheDocument();
+    });
+
     it("shows nothing to a reader of a document without links", async () => {
         const calls = mockApi("get", "/api/v1/documents/{id}/links", { items: [], destroyed: [], canEdit: false });
         renderPage(<DocumentLinks documentId="doc-1" />);

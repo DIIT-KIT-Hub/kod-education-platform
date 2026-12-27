@@ -11,6 +11,7 @@ import { Icon } from "@/shared/ui/Icon";
 import { documentChecksQuery } from "@/features/documents/api/captureApi";
 import { contractPartyTexts, requisiteNames, requisiteOutcomeNames, uncomparedAmountTexts } from "@/features/documents/lib/capture";
 import styles from "./DocumentChecks.module.css";
+import { PagedItems } from "@/shared/ui/PagedItems";
 
 /** The icon of each outcome, beside its words. */
 const icons = { Found: CircleCheck, NotFoundInText: SearchX, NotChecked: CircleDashed } as const;
@@ -35,37 +36,49 @@ export function DocumentChecks({ documentId }: { readonly documentId: string }) 
             subtitle={t`Кабінет шукав ці дані в тексті файлу. Він не оцінює, чи документ правильний.`}
         >
             {checks.requisites.length > 0 && (
-                <ul className={styles.requisites} aria-label={t`Реквізити в тексті файлу`}>
-                    {checks.requisites.map((item) => (
-                        <RequisiteRow key={item.requisite} item={item} />
-                    ))}
-                </ul>
+                <PagedItems items={checks.requisites}>
+                    {(shown) => (
+                        <ul className={styles.requisites} aria-label={t`Реквізити в тексті файлу`}>
+                            {shown.map((item) => (
+                                <RequisiteRow key={item.requisite} item={item} />
+                            ))}
+                        </ul>
+                    )}
+                </PagedItems>
             )}
             {checks.contracts.length > 0 && (
                 <section className={styles.section}>
                     <h3 className={styles.heading}>{t`Порівняння з договором`}</h3>
-                    <ul className={styles.rows}>
-                        {checks.contracts.map((contract) => (
-                            <ContractRow key={contract.contractId} contract={contract} />
-                        ))}
-                    </ul>
+                    <PagedItems items={checks.contracts}>
+                        {(shown) => (
+                            <ul className={styles.rows}>
+                                {shown.map((contract) => (
+                                    <ContractRow key={contract.contractId} contract={contract} />
+                                ))}
+                            </ul>
+                        )}
+                    </PagedItems>
                 </section>
             )}
             {checks.duplicates.length > 0 && (
                 <section className={styles.section}>
                     <h3 className={styles.heading}>{t`Можливо, такий документ уже є`}</h3>
-                    <ul className={styles.rows}>
-                        {checks.duplicates.map((item) => (
-                            <li key={item.documentId} className={styles.row}>
-                                <DocumentReference id={item.documentId} number={item.number} title={item.title} />
-                                <span className={styles.text}>
-                                    {item.isSame
-                                        ? t`Той самий контрагент і номер; дата й сума не відрізняються, наскільки їх вказано.`
-                                        : t`Той самий контрагент і номер, але інша дата або сума.`}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
+                    <PagedItems items={checks.duplicates}>
+                        {(shown) => (
+                            <ul className={styles.rows}>
+                                {shown.map((item) => (
+                                    <li key={item.documentId} className={styles.row}>
+                                        <DocumentReference id={item.documentId} number={item.number} title={item.title} />
+                                        <span className={styles.text}>
+                                            {item.isSame
+                                                ? t`Той самий контрагент і номер; дата й сума не відрізняються, наскільки їх вказано.`
+                                                : t`Той самий контрагент і номер, але інша дата або сума.`}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </PagedItems>
                 </section>
             )}
         </Card>

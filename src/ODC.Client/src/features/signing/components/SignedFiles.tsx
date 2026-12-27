@@ -8,8 +8,10 @@ import { describeError } from "@/shared/api/problem";
 import type { SignedFileDto } from "@/shared/api/schema";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { downloadFile } from "@/shared/lib/download";
+import { readGridView } from "@/shared/lib/gridView";
+import { pageOf } from "@/shared/lib/pagedList";
 import { insideQuotes } from "@/shared/lib/quotes";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { useViewParams } from "@/shared/lib/viewParams";
 import { signatureName } from "@/shared/signing/formats";
 import { deleteSignedFile, originalUrl, signatureUrl, signedFileKeys, signedFilesQuery } from "@/shared/signing/signedFiles";
 import { Badge } from "@/shared/ui/Badge";
@@ -20,6 +22,7 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { FilterBar } from "@/shared/ui/FilterBar";
 import { Icon } from "@/shared/ui/Icon";
 import { List, ListItem } from "@/shared/ui/List";
+import { Pager } from "@/shared/ui/Pager";
 import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { toast } from "@/shared/ui/Toast";
@@ -57,15 +60,8 @@ export function SignedFiles() {
     const { t } = useLingui();
     const [params, setParams] = useViewParams();
     const search = params.get("search") ?? undefined;
-    const files = useQuery(
-        signedFilesQuery({
-            search,
-            page: Math.max(1, Number(params.get(pageParam)) || 1),
-            pageSize: pageSizeOf(params),
-            sortBy: params.get("sortBy") ?? undefined,
-            descending: params.get("descending") === "true",
-        }),
-    );
+    const { page, pageSize, sortBy, descending } = readGridView(params, pageParam);
+    const files = useQuery(signedFilesQuery({ search, page, pageSize, sortBy: sortBy ?? undefined, descending }));
     // The entry whose files are listed in the dialog: a signature may cover dozens of them.
     const [opened, setOpened] = useState<SignedFileDto | null>(null);
     const queries = useQueryClient();
@@ -138,18 +134,25 @@ export function SignedFiles() {
             sortKey: "title",
             primary: true,
             render: (file) => (
-                <span className={styles.name}>
+                <>
                     <span className={styles.title}>{file.title}</span>
                     <span className={styles.detail}>{file.signatureFileName}</span>
-                </span>
+                </>
             ),
         },
-        { key: "format", title: t`Формат`, nowrap: true, render: (file) => signatureName(file.format, file.level) },
+        {
+            key: "format",
+            title: t`Формат`,
+            sortKey: "format",
+            render: (file) => signatureName(file.format, file.level),
+        },
         {
             key: "check",
             title: t`Перевірка`,
+            sortKey: "check",
+            width: 28,
             render: (file) => (
-                <span className={styles.check}>
+                <>
                     {file.check ? (
                         <Badge tone="success" icon={BadgeCheck}>
                             {t`Перевірено`}
@@ -160,10 +163,10 @@ export function SignedFiles() {
                         </Badge>
                     )}
                     <span className={styles.detail}>{file.check ? file.signerName : reasonOf(file.unverified)}</span>
-                </span>
+                </>
             ),
         },
-        { key: "created", title: t`Збережено`, sortKey: "created", nowrap: true, render: (file) => formatDateTime(file.createdAt) },
+        { key: "created", title: t`Збережено`, sortKey: "created", render: (file) => formatDateTime(file.createdAt) },
         { key: "size", title: t`Розмір`, sortKey: "size", end: true, render: (file) => formatFileSize(file.totalSize) },
         {
             key: "actions",
@@ -263,29 +266,56 @@ export function SignedFiles() {
                 title={t`Підписані файли`}
                 description={opened?.signatureFileName}
             >
-                <List>
-                    {opened?.originals.map((original) => (
-                        <ListItem
-                            key={original.id}
-                            start={<Icon icon={FileText} />}
-                            title={original.fileName}
-                            meta={formatFileSize(original.size)}
-                            end={
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    icon={Download}
-                                    iconOnly
-                                    onClick={() => download(originalUrl(opened.id, original.id), original.fileName)}
-                                >
-                                    {t`Завантажити ${original.fileName}`}
-                                </Button>
-                            }
-                        />
-                    ))}
-                </List>
+                {opened && (
+                    <Originals
+                        key={opened.id}
+                        file={opened}
+                        onDownload={(original) => download(originalUrl(opened.id, original.id), original.fileName)}
+                    />
+                )}
             </Dialog>
         </section>
+    );
+}
+
+/**
+ * Props of {@link Originals}.
+ */
+interface OriginalsProps {
+    /** The signed file. */
+    readonly file: SignedFileDto;
+    /** Downloads one of the files kept beside the signature. */
+    readonly onDownload: (original: SignedFileDto["originals"][number]) => void;
+}
+
+/**
+ * The files kept beside a detached signature, ten at a time.
+ * @param props The props.
+ * @returns The list with its pages.
+ */
+function Originals({ file, onDownload }: OriginalsProps) {
+    const { t } = useLingui();
+    const [page, setPage] = useState(1);
+    const listed = pageOf(file.originals, page, 10);
+    return (
+        <>
+            <List>
+                {listed.items.map((original) => (
+                    <ListItem
+                        key={original.id}
+                        start={<Icon icon={FileText} />}
+                        title={original.fileName}
+                        meta={formatFileSize(original.size)}
+                        end={
+                            <Button variant="ghost" size="sm" icon={Download} iconOnly onClick={() => onDownload(original)}>
+                                {t`Завантажити ${original.fileName}`}
+                            </Button>
+                        }
+                    />
+                ))}
+            </List>
+            <Pager page={listed.page} pageSize={listed.pageSize} totalCount={listed.totalCount} onPage={setPage} />
+        </>
     );
 }
 

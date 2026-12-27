@@ -52,6 +52,18 @@ describe("ActiveSessionsCard", () => {
         expect(screen.getByRole("button", { name: "Завершити сеанс «Невідомий браузер»" })).toBeInTheDocument();
     });
 
+    it("shows ten sign-ins at a time", async () => {
+        const others = Array.from({ length: 11 }, (_, index) => ({ ...other, id: `o-${index}` }));
+        mockApi("get", "/api/v1/profile/sessions", [current, ...others]);
+        const { user } = renderPage(<ActiveSessionsCard />, { path: "/profile/security" });
+
+        await screen.findByText("Chrome, Windows");
+        expect(screen.getAllByRole("listitem")).toHaveLength(10);
+        await user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+        expect(screen.getAllByRole("listitem")).toHaveLength(2);
+        expect(screen.queryByText("Chrome, Windows")).not.toBeInTheDocument();
+    });
+
     it("tells of a failed load once: in the card, not in a toast too", async () => {
         mockApi("get", "/api/v1/profile/sessions", () => problem(400, "validation", "Спробуйте пізніше."));
         renderPage(<ActiveSessionsCard />, { path: "/profile/security" });

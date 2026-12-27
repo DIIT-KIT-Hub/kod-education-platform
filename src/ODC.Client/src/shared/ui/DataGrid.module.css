@@ -1,27 +1,102 @@
-/* The room of the grid, not the window, decides between a table and cards: the sidebar takes its part. */
+/*
+ * The room of the grid: its width, not the window's, is what the rules below ask about (the sidebar takes its part), and
+ * a table wider than the room never makes the page wider.
+ */
 .room {
     min-width: 0;
     container: data-grid / inline-size;
 }
 
+/* The frame: it stays in place while the table scrolls inside it, and shows on which side more is waiting. */
 .grid {
-    position: relative; /* Clips what is hidden visually: the title of the actions column. */
+    --_edge: color-mix(in srgb, var(--ds-color-text) 18%, transparent);
+    /* The handle that resizes a column: 24 px for a pointer, 44 px for a finger. */
+    --_handle: 1.5rem;
+
+    position: relative; /* Holds the edges, and clips what is hidden visually: the caption, the title of the actions column. */
     border-radius: var(--ds-radius-lg);
     background: var(--ds-color-surface);
     border: 1px solid var(--ds-color-border);
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
+    overflow: hidden;
     animation: var(--ds-anim-fade-in);
 }
 
+@media (pointer: coarse) {
+    .grid {
+        --_handle: 2.75rem;
+    }
+}
+
+/* A table that does not fit scrolls here, by a swipe or the arrow keys, and never drags the page with it. */
+.scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* The ring lies inside: the frame cuts what reaches out of it. */
+.scroll:focus-visible {
+    outline: 2px solid var(--ds-color-focus);
+    outline-offset: -2px;
+    border-radius: var(--ds-radius-lg);
+}
+
+/* The edges that say "more this way": a soft shade of the ink, so it shows on the light and the dark theme alike. */
+.grid::before,
+.grid::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 5;
+    width: 1.25rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--ds-duration-fast);
+}
+
+.grid::before {
+    left: 0;
+    background: linear-gradient(to right, var(--_edge), transparent);
+}
+
+.grid::after {
+    right: 0;
+    background: linear-gradient(to left, var(--_edge), transparent);
+}
+
+.grid[data-more-before]::before,
+.grid[data-more-after]::after {
+    opacity: 1;
+}
+
+/*
+ * Until the person resizes a column the browser lays the table out by its content: every cell is one line, and a column
+ * grows with its longest text up to a limit, beyond which the text ends in an ellipsis. What does not fit the room
+ * scrolls sideways.
+ */
 .table {
     width: 100%;
-    border-collapse: collapse;
+    /* Separate borders belong to their cells and move with a column that stays in sight; collapsed ones stay behind. */
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: var(--ds-fs-sm);
 }
 
+/* The person resized a column: every column has the width they chose, the table is as wide as its columns together. */
+.table[data-sized] {
+    table-layout: fixed;
+}
+
+/* A column is being measured by its content (a double click on its handle): for that moment nothing holds it. */
+.table[data-fitting] {
+    table-layout: auto;
+    width: auto !important; /* Over the width the sized table has in its style. */
+}
+
 .table > thead > tr > th {
-    padding: var(--ds-space-3) var(--ds-space-4);
+    position: relative; /* Holds the handle. */
+    padding: 0;
     text-align: left;
     font-size: var(--ds-fs-xs);
     font-weight: 700;
@@ -33,31 +108,143 @@
     white-space: nowrap;
 }
 
-.table > thead > tr > th a {
+/* The inside of a heading: it cuts a title longer than its column, while the handle reaches over the edge. */
+.head {
+    padding: var(--ds-space-3) var(--ds-space-4);
+    overflow: hidden;
+}
+
+/* The title of a column: one line, an ellipsis where it does not fit. */
+.label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The heading that sorts: a button that looks like the heading it is. */
+.sorter {
     display: inline-flex;
     align-items: center;
-    min-height: 1.5rem;
     gap: 0.25rem;
-    text-decoration: none;
+    max-width: 100%;
+    min-height: 1.5rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+.sorter > svg {
+    flex: none;
 }
 
 /* Fingers: the target takes the padding of the heading, which keeps its height. */
 @media (pointer: coarse) {
-    .table > thead > tr > th a {
+    .sorter {
         min-height: 2.75rem;
+        min-width: 2.75rem;
         margin-block: -0.625rem;
     }
 }
 
-.table > thead > tr > th a:hover,
+.sorter:hover,
 .table > thead > tr > th[aria-sort] {
     color: var(--ds-color-text);
 }
 
+/*
+ * The handle that resizes a column: a strip over the right edge of its heading, half of it over the next one's
+ * padding. A press there never sorts — it is no part of the sort button — and a finger that drags it resizes instead of
+ * scrolling the table (`touch-action`), while a swipe anywhere else still scrolls.
+ */
+.handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: calc(var(--_handle) / -2);
+    z-index: 2;
+    width: var(--_handle);
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+}
+
+/* The last heading keeps its handle inside: the frame would cut the half that reaches out. */
+.table > thead > tr > th:last-child > .handle {
+    right: 0;
+}
+
+/* The line of the handle: a hairline that says "this edge moves", the ink while it is under the pointer or has the focus. */
+.handle::after {
+    content: "";
+    position: absolute;
+    top: 25%;
+    bottom: 25%;
+    left: calc(50% - 0.5px);
+    width: 1px;
+    background: var(--ds-color-border-field);
+    transition:
+        background-color var(--ds-duration-fast),
+        width var(--ds-duration-fast);
+}
+
+.table > thead > tr > th:last-child > .handle::after {
+    left: auto;
+    right: 0;
+}
+
+.handle:hover::after,
+.handle:active::after,
+.handle:focus-visible::after {
+    top: 0;
+    bottom: 0;
+    left: calc(50% - 1.5px);
+    width: 3px;
+    background: var(--ds-color-focus);
+}
+
+.table > thead > tr > th:last-child > .handle:hover::after,
+.table > thead > tr > th:last-child > .handle:active::after,
+.table > thead > tr > th:last-child > .handle:focus-visible::after {
+    left: auto;
+}
+
+/* The line is the focus mark: a ring around the strip would be cut by the frame. */
+.handle:focus-visible {
+    outline: none;
+}
+
 .table > tbody > tr > td {
-    padding: var(--ds-space-4);
+    padding: 0;
+    /* How far a column grows by its content; a longer text is cut. Nothing once the person chose the widths. */
+    max-width: 22rem;
     border-bottom: 1px solid var(--ds-color-border);
     vertical-align: middle;
+}
+
+.table[data-sized] > tbody > tr > td,
+.table[data-fitting] > tbody > tr > td {
+    max-width: none !important; /* Over the limit a column names in the style of its cells. */
+}
+
+/*
+ * The inside of a cell: one line that ends in an ellipsis where it is longer than its column. The padding is inside, so
+ * the focus ring of a button in the cell is not cut.
+ */
+.cell {
+    padding: var(--ds-space-4);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* What stands in a cell never pushes its column wider than it is. */
+.cell > * {
+    max-width: 100%;
 }
 
 .table > tbody > tr {
@@ -65,8 +252,47 @@
     transition: background-color var(--ds-duration-fast);
 }
 
-.table > tbody > tr:hover {
-    background: var(--ds-color-surface-2);
+/*
+ * A row that opens something is one target over its whole width: the pointer says so, and the row answers it. A row
+ * that leads nowhere looks like the plain line of a table it is.
+ */
+.table > tbody > tr:has(> td .rowLink) {
+    cursor: pointer;
+}
+
+@media (hover: hover) {
+    .table > tbody > tr:has(> td .rowLink):hover {
+        background: var(--ds-color-surface-2);
+    }
+}
+
+.table > tbody > tr:has(> td .rowLink):active {
+    background: var(--ds-color-surface-3);
+}
+
+/* The keyboard is on the row's link: the ring goes around the whole row, drawn by its cells (they may stay in sight). */
+.table > tbody > tr:has(> td .rowLink:focus-visible) > td {
+    box-shadow:
+        inset 0 2px 0 var(--ds-color-focus),
+        inset 0 -2px 0 var(--ds-color-focus);
+}
+
+.table > tbody > tr:has(> td .rowLink:focus-visible) > td:first-child {
+    box-shadow:
+        inset 2px 0 0 var(--ds-color-focus),
+        inset 0 2px 0 var(--ds-color-focus),
+        inset 0 -2px 0 var(--ds-color-focus);
+}
+
+.table > tbody > tr:has(> td .rowLink:focus-visible) > td:last-child {
+    box-shadow:
+        inset -2px 0 0 var(--ds-color-focus),
+        inset 0 2px 0 var(--ds-color-focus),
+        inset 0 -2px 0 var(--ds-color-focus);
+}
+
+.table > tbody > tr:has(> td .rowLink:focus-visible) > td:first-child:last-child {
+    box-shadow: inset 0 0 0 2px var(--ds-color-focus);
 }
 
 .table > tbody > tr:last-child > td {
@@ -77,231 +303,125 @@
     text-align: right;
     white-space: nowrap;
     width: 1%;
+    max-width: none;
 }
 
-/* The actions stay in sight while a wide table scrolls under them. */
-.table > thead > tr > th.actions,
-.table > tbody > tr > td.actions {
-    position: sticky;
-    right: 0;
+/* The buttons of a row are never cut. */
+.table > tbody > tr > .actions > .cell {
+    overflow: visible;
 }
 
-.table > tbody > tr > td.actions {
-    background: inherit;
-}
-
+/* What the row is about: it keeps a width a title can be read in, and grows further than the other columns. */
 .table > tbody > tr > td[data-primary] {
-    min-width: 15rem;
-    width: 36%; /* What the row is about takes the room first: a title of two lines reads better than one of four. */
+    min-width: min(15rem, 62cqi);
+    max-width: min(32rem, 78cqi);
+}
+
+.table[data-sized] > tbody > tr > td[data-primary],
+.table[data-fitting] > tbody > tr > td[data-primary] {
+    min-width: 0;
 }
 
 .numeric {
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
 }
 
 .table > * > tr > .end {
     text-align: right;
 }
 
-.nowrap {
+/*
+ * The title of a row: the link the whole row opens. It reads as a title — the row is what the pointer presses, and the
+ * link is what the keyboard and a screen reader reach — so it is not underlined.
+ */
+.rowLink {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.primary {
     font-weight: 700;
     color: var(--ds-color-text);
-    /* Always underlined: a finger has no hover to find out that the title opens the item. */
-    text-decoration: underline;
-    text-decoration-color: var(--ds-color-border-field);
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.25em;
-    transition: text-decoration-color var(--ds-hover-duration) var(--ds-hover-ease);
+    text-decoration: none;
 }
 
-.primary:hover {
-    text-decoration-color: currentColor;
+/* The ring is the row's. */
+.rowLink:focus-visible {
+    outline: none;
 }
 
 .secondary {
     display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-xs);
     margin-top: 0.15rem;
 }
 
-/* The choice of the order: only where the rows are cards, without the headers that sort. */
-.sort {
-    display: none;
+/* The two arrows of a grid that keeps its own view (a dialog). */
+.pager {
+    padding-top: var(--ds-space-3);
 }
 
 /*
- * While `TableFit` tries the layouts, a change of style is there at once: under "less motion" it would take a moment,
- * and the table would be measured with the cells of the layout before.
+ * A room wide enough to keep a column in sight (a tablet, a desktop with many columns): the title of the row stays at
+ * the left and its buttons at the right while the rest scrolls between them, and the edge of "more this way" stands at
+ * that column instead of at the frame. On a phone a column that stays would leave the others no room, so everything
+ * scrolls there. The selectors reach only the grid's own cells, so a table in a dialog opened from a cell keeps its look.
  */
-.room[data-measuring],
-.room[data-measuring] *,
-.room[data-measuring] *::before,
-.room[data-measuring] *::after {
-    transition: none !important;
-}
-
-/* Denser cells where the table does not fit its room with the usual ones (`TableFit` tries them before the cards). */
-:where(.room[data-dense] > .grid) > .table > thead > tr > th {
-    padding-inline: 0.5rem;
-    letter-spacing: 0.02em;
-}
-
-:where(.room[data-dense] > .grid) > .table > tbody > tr > td {
-    padding-inline: 0.5rem;
-}
-
-:where(.room[data-dense] > .grid) > .table > * > tr > :is(th, td):first-child {
-    padding-inline-start: var(--ds-space-4);
-}
-
-:where(.room[data-dense] > .grid) > .table > * > tr > :is(th, td):last-child {
-    padding-inline-end: var(--ds-space-4);
-}
-
-:where(.room[data-dense] > .grid) > .table > tbody > tr > td[data-primary] {
-    min-width: 12rem;
-}
-
-/*
- * Every row becomes a card where the room is too narrow for a table, or for this table: `TableFit` measures both and
- * marks the room. The selectors keep the weight they had inside a container query (`:where`) and reach only the room's
- * own table, so a list in a dialog opened from a card keeps its own look.
- */
-:where(.room[data-cards]) > .sort {
-    display: block;
-    margin-bottom: var(--ds-space-3);
-}
-
-:where(.room[data-cards]) > .grid {
-    background: transparent;
-    border: 0;
-    overflow: visible;
-}
-
-:where(.room[data-cards] > .grid) > .table > thead {
-    display: none;
-}
-
-:where(.room[data-cards] > .grid) > .table,
-:where(.room[data-cards] > .grid) > .table > tbody,
-:where(.room[data-cards] > .grid) > .table > tbody > tr,
-:where(.room[data-cards] > .grid) > .table > tbody > tr > td {
-    display: block;
-    width: 100%;
-}
-
-:where(.room[data-cards] > .grid) > .table > tbody {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--ds-space-3);
-}
-
-:where(.room[data-cards] > .grid) > .table > tbody > tr {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    padding: var(--ds-space-4);
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-color-surface);
-    border: 1px solid var(--ds-color-border);
-    animation: var(--ds-anim-fade-up);
-}
-
-:where(.room[data-cards] > .grid) > .table > tbody > tr > td {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--ds-space-4);
-    padding: var(--ds-space-2) 0;
-    border: 0;
-    text-align: right;
-    /* A value that is a phrase wraps beside its label: kept on one line it ran over the label and out of the card. */
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
-:where(.room[data-cards] > .grid) > .table > tbody > tr > td::before {
-    content: attr(data-label);
-    flex: none;
-    max-width: 45%;
-    overflow-wrap: break-word;
-    color: var(--ds-color-text-muted);
-    font-weight: 600;
-    text-align: left;
-}
-
-/* The whole card opens the item its title names; a button or a link of another cell stays above. */
-:where(.room[data-cards] > .grid > .table > tbody > tr > td) .primary::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: var(--ds-radius-md);
-}
-
-/* Not the title of a table that stands in a dialog opened from a card: its row is no card to cover. */
-:where(.room:not([data-cards]) > .grid > .table > tbody > tr > td) .primary::after {
-    content: none;
-}
-
-:where(.room[data-cards] > .grid) > .table > tbody > tr > td :is(a, button):not(.primary) {
-    position: relative;
-    z-index: 1;
-}
-
-/* What the card is about stands first, whatever the order of the columns. */
-:where(.room[data-cards] > .grid) > .table > tbody > tr > td[data-primary] {
-    display: block;
-    order: -1;
-    width: 100%;
-    min-width: 0;
-    text-align: left;
-    font-size: var(--ds-fs-md);
-    padding-bottom: var(--ds-space-3);
-}
-
-:where(.room[data-cards] > .grid) > .table > tbody > tr > td[data-primary]::before,
-:where(.room[data-cards] > .grid) > .table > tbody > tr > td.actions::before {
-    content: none;
-}
-
-/* The label of a button without a border ends where the values do. */
-:where(.room[data-cards] > .grid) > .table > tbody > tr > td.actions > :global([data-ghost]):last-child {
-    margin-inline-end: calc(-1 * var(--ds-space-4));
-}
-
-:where(.room[data-cards] > .grid) > .table > tbody > tr > td:not([data-primary]) > :is(span, div) {
-    justify-content: flex-end;
-}
-
-/* At the bottom of the card, whose height follows its neighbour's. */
-:where(.room[data-cards] > .grid) > .table > tbody > tr > td.actions {
-    position: static;
-    justify-content: flex-end;
-    width: auto;
-    margin-top: auto;
-    padding-top: var(--ds-space-2);
-}
-
-/* A row without an action leaves no gap. */
-:where(.room[data-cards] > .grid) > .table > tbody > tr > td.actions:empty {
-    display: none;
-}
-
 @container data-grid (min-width: 40rem) {
-    :where(.room[data-cards] > .grid) > .table > tbody {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Above the handles of the columns that scroll under it. */
+    .table > * > tr > [data-sticky],
+    .table > * > tr > .actions {
+        position: sticky;
+        z-index: 3;
     }
-}
 
-@container data-grid (max-width: 30rem) {
-    /* Higher specificity than the compact select's own width. */
-    .room > .sort > button {
-        width: 100%;
+    .table > * > tr > [data-sticky] {
+        left: 0;
+    }
+
+    .table > * > tr > .actions {
+        right: 0;
+    }
+
+    /* Over the cells that scroll under it, in the colour of its row (the hovered one too). */
+    .table > tbody > tr > td[data-sticky],
+    .table > tbody > tr > td.actions {
+        background: inherit;
+    }
+
+    .table > * > tr > [data-sticky]::after,
+    .table > * > tr > .actions::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 0.75rem;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity var(--ds-duration-fast);
+    }
+
+    .table > * > tr > [data-sticky]::after {
+        left: 100%;
+        background: linear-gradient(to right, var(--_edge), transparent);
+    }
+
+    .table > * > tr > .actions::before {
+        right: 100%;
+        background: linear-gradient(to left, var(--_edge), transparent);
+    }
+
+    .grid[data-more-before] > .scroll > .table > * > tr > [data-sticky]::after,
+    .grid[data-more-after] > .scroll > .table > * > tr > .actions::before {
+        opacity: 1;
+    }
+
+    /* The column that stays carries the edge, so the frame draws none on that side. */
+    .grid[data-more-before]:has(> .scroll > .table > thead > tr > [data-sticky])::before,
+    .grid[data-more-after]:has(> .scroll > .table > thead > tr > .actions)::after {
+        opacity: 0;
     }
 }

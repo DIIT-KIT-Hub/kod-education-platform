@@ -11,6 +11,7 @@ import { Card } from "@/shared/ui/Card";
 import { longTermCopiesQuery } from "@/features/documents/api/documentCardApi";
 import { copyAbsenceTexts, copyFailureTexts, showsCopies } from "@/features/documents/lib/longTermCopies";
 import styles from "./LongTermCopies.module.css";
+import { PagedItems } from "@/shared/ui/PagedItems";
 
 /**
  * Props of {@link LongTermCopies}.
@@ -36,18 +37,22 @@ export function LongTermCopies({ document }: LongTermCopiesProps) {
     return (
         <Card title={t`Довгострокове зберігання`}>
             {copies.length > 0 ? (
-                <ul className={styles.copies}>
-                    {copies.map((copy) => (
-                        <li key={copy.signatureId} className={styles.copy}>
-                            {copies.length > 1 && (
-                                <h3 className={styles.signer}>
-                                    {document.signatures.find(({ id }) => id === copy.signatureId)?.certificate.subjectFullName}
-                                </h3>
-                            )}
-                            <CopyFiles documentId={document.id} copy={copy} />
-                        </li>
-                    ))}
-                </ul>
+                <PagedItems items={copies}>
+                    {(shown) => (
+                        <ul className={styles.copies}>
+                            {shown.map((copy) => (
+                                <li key={copy.signatureId} className={styles.copy}>
+                                    {copies.length > 1 && (
+                                        <h3 className={styles.signer}>
+                                            {document.signatures.find(({ id }) => id === copy.signatureId)?.certificate.subjectFullName}
+                                        </h3>
+                                    )}
+                                    <CopyFiles documentId={document.id} copy={copy} />
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </PagedItems>
             ) : (
                 absence && <p className={[layout.muted, styles.note].join(" ")}>{t(copyAbsenceTexts[absence])}</p>
             )}

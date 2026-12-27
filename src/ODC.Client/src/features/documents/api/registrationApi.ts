@@ -12,6 +12,7 @@ import type {
     UpdateRegistrationJournalRequestDto,
 } from "@/shared/api/schema";
 import { downloadAnswer } from "@/shared/lib/download";
+import type { GridView } from "@/shared/lib/gridView";
 import { documentKeys, refreshDocuments } from "@/features/documents/api/documentsApi";
 
 /**
@@ -36,7 +37,9 @@ export interface JournalPageRequest extends JournalFilters {
     readonly page: number;
     /** How many rows it has. */
     readonly pageSize: number;
-    /** Whether the newest comes first. */
+    /** The column the lines are sorted by; without one they stand in the order of their indexes. */
+    readonly sortBy?: string | undefined;
+    /** Whether the greatest (the newest index) comes first. */
     readonly descending: boolean;
 }
 
@@ -65,15 +68,21 @@ export const journalUnitsQuery = queryOptions({
 
 /**
  * A page of the documents whose routes ended and which no journal has taken.
- * @param page The page, from 1.
- * @param pageSize How many rows it has.
+ * @param view The page, its size and the order.
  * @returns The query.
  */
-export function awaitingRegistrationQuery(page: number, pageSize: number) {
+export function awaitingRegistrationQuery({ page, pageSize, sortBy, descending }: GridView) {
     return queryOptions({
-        queryKey: [...registrationKey, "awaiting", page, pageSize],
+        queryKey: [...registrationKey, "awaiting", page, pageSize, sortBy, descending],
         queryFn: ({ signal }) =>
-            unwrap(api.GET("/api/v1/registration-journals/awaiting", { signal, params: { query: { Page: page, PageSize: pageSize } } })),
+            unwrap(
+                api.GET("/api/v1/registration-journals/awaiting", {
+                    signal,
+                    params: {
+                        query: { Page: page, PageSize: pageSize, ...(sortBy === null ? {} : { SortBy: sortBy, Descending: descending }) },
+                    },
+                }),
+            ),
         placeholderData: (previous) => previous,
     });
 }
@@ -100,6 +109,7 @@ export function journalEntriesQuery(id: string, request: JournalPageRequest) {
                             Search: request.search,
                             Page: request.page,
                             PageSize: request.pageSize,
+                            SortBy: request.sortBy,
                             Descending: request.descending,
                         },
                     },

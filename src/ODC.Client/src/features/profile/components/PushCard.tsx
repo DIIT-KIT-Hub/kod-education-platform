@@ -5,6 +5,7 @@ import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { NotificationSettingsDto, PushDeviceDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";
+import { pageOf } from "@/shared/lib/pagedList";
 import { browserPushQuery, pushApi, pushKeys, pushSettingsQuery } from "@/shared/push/pushApi";
 import type { BrowserPush } from "@/shared/push/browserPush";
 import { turnPushOff, turnPushOn } from "@/shared/push/pushDevice";
@@ -15,6 +16,7 @@ import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { Icon } from "@/shared/ui/Icon";
 import { List, ListItem } from "@/shared/ui/List";
+import { Pager } from "@/shared/ui/Pager";
 import { toast } from "@/shared/ui/Toast";
 import { ChannelCategories } from "./ChannelCategories";
 
@@ -30,8 +32,10 @@ export function PushCard({ settings }: { readonly settings: NotificationSettings
     const browser = useQuery(browserPushQuery);
     const queryClient = useQueryClient();
     const [busy, setBusy] = useState<"on" | "test" | null>(null);
+    const [page, setPage] = useState(1);
 
     const devices = push.data?.devices ?? [];
+    const listed = pageOf(devices, page, 10);
     const publicKey = push.data?.publicKey;
     if (!settings.push.available && devices.length === 0) {
         return null;
@@ -91,11 +95,12 @@ export function PushCard({ settings }: { readonly settings: NotificationSettings
                 {browser.data && !isOnHere && <Obstacle browser={browser.data} />}
                 {devices.length > 0 && (
                     <List>
-                        {devices.map((device) => (
+                        {listed.items.map((device) => (
                             <DeviceRow key={device.id} device={device} isHere={device.fingerprint === browser.data?.fingerprint} />
                         ))}
                     </List>
                 )}
+                <Pager page={listed.page} pageSize={listed.pageSize} totalCount={listed.totalCount} onPage={setPage} />
                 <div className={layout.cluster}>
                     {publicKey && browser.data?.support === "supported" && browser.data.permission !== "denied" && !isOnHere && (
                         <Button variant="secondary" icon={BellRing} busy={busy === "on"} onClick={() => void turnOn(publicKey)}>

@@ -6,6 +6,7 @@ import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { AbsenceDto } from "@/shared/api/schema";
 import { formatDay } from "@/shared/i18n/format";
+import { pageOf } from "@/shared/lib/pagedList";
 import layout from "@/shared/styles/layout.module.css";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Badge } from "@/shared/ui/Badge";
@@ -14,6 +15,7 @@ import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { List, ListItem } from "@/shared/ui/List";
+import { Pager } from "@/shared/ui/Pager";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { AbsenceDialog } from "./AbsenceDialog";
@@ -51,14 +53,16 @@ export function AbsencesCard({ memberId, own }: AbsencesCardProps) {
     const [open, setOpen] = useState(false);
     // Every opening begins a fresh form.
     const [turn, setTurn] = useState(0);
+    const [plannedPage, setPlannedPage] = useState(1);
+    const [othersPage, setOthersPage] = useState(1);
 
     // A refresh that merely failed keeps the card with its open window.
     if (absences.isError && (!absences.data || isRefusal(absences.error))) {
         return null;
     }
 
-    const planned = absences.data?.absences ?? [];
-    const others = absences.data?.standsInFor ?? [];
+    const planned = pageOf(absences.data?.absences ?? [], plannedPage, 10);
+    const others = pageOf(absences.data?.standsInFor ?? [], othersPage, 10);
     return (
         <Card
             title={t`Відсутність і заступник`}
@@ -84,25 +88,26 @@ export function AbsencesCard({ memberId, own }: AbsencesCardProps) {
             }
         >
             {absences.isPending && <SkeletonList rows={1} />}
-            {absences.data && planned.length === 0 && (
+            {absences.data && planned.totalCount === 0 && (
                 <EmptyState
                     icon={UserCheck}
                     title={t`Відсутностей не записано`}
                     text={t`Запишіть відпустку чи відрядження заздалегідь, щоб документи не зупинялися.`}
                 />
             )}
-            {planned.length > 0 && (
+            {planned.totalCount > 0 && (
                 <List>
-                    {planned.map((absence) => (
+                    {planned.items.map((absence) => (
                         <AbsenceRow key={absence.id} memberId={memberId} absence={absence} />
                     ))}
                 </List>
             )}
-            {others.length > 0 && (
+            <Pager page={planned.page} pageSize={planned.pageSize} totalCount={planned.totalCount} onPage={setPlannedPage} />
+            {others.totalCount > 0 && (
                 <section className={styles.others}>
                     <h3 className={styles.title}>{own ? t`Ви заміщуєте` : t`Заміщує інших`}</h3>
                     <List>
-                        {others.map(({ id, member, startsOn, endsOn, isCurrent }) => (
+                        {others.items.map(({ id, member, startsOn, endsOn, isCurrent }) => (
                             <ListItem
                                 key={id}
                                 start={<Avatar name={member.fullName} photoId={member.photoId} size="sm" decorative />}
@@ -112,6 +117,7 @@ export function AbsencesCard({ memberId, own }: AbsencesCardProps) {
                             />
                         ))}
                     </List>
+                    <Pager page={others.page} pageSize={others.pageSize} totalCount={others.totalCount} onPage={setOthersPage} />
                 </section>
             )}
             {absences.data && <AbsenceDialog key={turn} memberId={memberId} own={own} open={open} onClose={() => setOpen(false)} />}

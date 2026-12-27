@@ -46,9 +46,30 @@
     overflow-wrap: anywhere;
 }
 
-.name {
+/* The lines of a grid's cell: each is cut by itself where its column is narrower. */
+.cellTitle,
+.cellLine {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cellTitle {
     font-weight: 700;
-    overflow-wrap: anywhere;
+}
+
+.cellLine {
+    margin-top: var(--ds-space-1);
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+}
+
+/* The buttons of a grid's row: always in one line. */
+.rowTools {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ds-space-2);
 }
 
 .lines {

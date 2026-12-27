@@ -63,6 +63,23 @@ function renderProfile(profile: Schemas["ProfileDto"] = makeProfile(), user = ma
 }
 
 describe("ProfilePage", () => {
+    it("shows ten permissions at a time", async () => {
+        const [permission] = makeProfile().permissions;
+        const permissions = Array.from({ length: 12 }, (_, index) => ({
+            ...(permission as Schemas["ProfileDto"]["permissions"][number]),
+            code: `test.permission-${index + 1}`,
+            title: `Дозвіл ${index + 1}`,
+        }));
+        const { user } = renderProfile(makeProfile({ permissions }));
+
+        await user.click(await screen.findByText("Мої дозволи"));
+        expect(screen.getByText("Дозвіл 10")).toBeInTheDocument();
+        expect(screen.queryByText("Дозвіл 11")).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+        expect(screen.getByText("Дозвіл 12")).toBeInTheDocument();
+        expect(screen.queryByText("Дозвіл 10")).not.toBeInTheDocument();
+    });
+
     it("shows the name, e-mail, 2FA, positions and permissions", async () => {
         renderProfile();
 

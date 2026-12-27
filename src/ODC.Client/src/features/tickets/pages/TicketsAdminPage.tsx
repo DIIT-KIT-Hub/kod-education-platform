@@ -1,15 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { LifeBuoy } from "lucide-react";
-import { Link } from "react-router";
 import type { TicketListItemDto, TicketStatus } from "@/shared/api/schema";
 import { ticketCategoryNames, ticketPriorityNames, ticketStatusNames } from "@/shared/i18n/display";
 import { formatAgo, formatDateTime } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
-import layout from "@/shared/styles/layout.module.css";
 import { ButtonLink } from "@/shared/ui/Button";
-import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
+import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { FilterBar } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
@@ -69,23 +67,28 @@ export function TicketsAdminPage() {
             sortKey: "number",
             primary: true,
             render: (ticket) => (
-                <Link className={styles.subjectLink} to={`/requests/${ticket.id}`}>
-                    <span className={styles.number}>
-                        № {ticket.number}
-                        {ticket.awaitingAnswer && (ticket.status === "New" || ticket.status === "InProgress") && (
-                            <span className={styles.awaiting} title={t`Остання відповідь — від автора`}>
-                                {t`Очікує відповіді`}
-                            </span>
-                        )}
-                    </span>
-                    <span className={layout.strong}>{ticket.subject}</span>
-                    <span className={[layout.textXs, layout.muted].join(" ")}>{t(ticketCategoryNames[ticket.category])}</span>
-                </Link>
+                <GridPrimary
+                    to={`/requests/${ticket.id}`}
+                    secondary={
+                        <>
+                            <span className={styles.number}>№ {ticket.number}</span>{" "}
+                            {ticket.awaitingAnswer && (ticket.status === "New" || ticket.status === "InProgress") && (
+                                <span className={styles.awaiting} title={t`Остання відповідь — від автора`}>
+                                    {t`Очікує відповіді`}
+                                </span>
+                            )}{" "}
+                            <span>{t(ticketCategoryNames[ticket.category])}</span>
+                        </>
+                    }
+                >
+                    {ticket.subject}
+                </GridPrimary>
             ),
         },
         {
             key: "author",
             title: t`Автор`,
+            sortKey: "author",
             render: (ticket) => <PersonName name={ticket.author.fullName} photoId={ticket.author.photoId} />,
         },
         {
@@ -102,13 +105,13 @@ export function TicketsAdminPage() {
         {
             key: "assignee",
             title: t`Виконавець`,
+            sortKey: "assignee",
             render: (ticket) => (ticket.assignee ? <PersonName name={ticket.assignee.fullName} photoId={ticket.assignee.photoId} /> : "—"),
         },
         {
             key: "updated",
             title: t`Оновлено`,
             sortKey: "updated",
-            nowrap: true,
             render: (ticket) => <span title={formatDateTime(ticket.lastActivityAt)}>{formatAgo(ticket.lastActivityAt)}</span>,
         },
     ];

@@ -5,7 +5,8 @@ import { useParams } from "react-router";
 import type { JournalEntryDto, RegistrationJournalDto } from "@/shared/api/schema";
 import { documentFlowNames } from "@/shared/i18n/display";
 import { formatDay } from "@/shared/i18n/format";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { readGridView } from "@/shared/lib/gridView";
+import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
@@ -80,13 +81,15 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
         correspondent: internal ? undefined : (params.get("correspondent") ?? undefined),
         search: params.get("search") ?? undefined,
     };
+    const view = readGridView(params);
     const entries = useQuery(
         journalEntriesQuery(journal.id, {
             ...filters,
-            page: Math.max(1, Math.trunc(Number(params.get("page"))) || 1),
-            pageSize: pageSizeOf(params, 20),
-            // The newest first, unless the address asks for the order of the book.
-            descending: params.get("descending") !== "false",
+            page: view.page,
+            pageSize: view.pageSize,
+            sortBy: view.sortBy ?? undefined,
+            // Until a column is chosen the newest come first, unless the address asks for the order of the book.
+            descending: view.sortBy === null ? params.get("descending") !== "false" : view.descending,
         }),
     );
     const narrowed = Object.values(filters).some(Boolean);
@@ -162,14 +165,14 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
                     <span className={layout.mono}>{entry.index}</span>
                 ),
         },
-        { key: "day", title: t`Дата реєстрації`, nowrap: true, render: (entry) => formatDay(entry.registeredOn) },
+        { key: "day", title: t`Дата реєстрації`, sortKey: "day", render: (entry) => formatDay(entry.registeredOn) },
         ...(internal
             ? []
             : [
                   {
                       key: "correspondent",
                       title: correspondentName,
-                      // One element: a card lays the parts of a cell side by side, and would tear the name from its number.
+                      sortKey: "correspondent",
                       render: (entry: JournalEntryDto) => (
                           <span>
                               {entry.correspondent ?? "—"}
@@ -188,6 +191,8 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
         {
             key: "summary",
             title: t`Короткий зміст`,
+            sortKey: "summary",
+            width: 32,
             render: (entry) =>
                 entry.isWithheld ? (
                     <span className={styles.withheld}>{withheldNote(entry.destructionAct)}</span>
@@ -195,10 +200,16 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
                     (entry.summary ?? entry.title)
                 ),
         },
-        { key: "status", title: t`Статус`, render: (entry) => (entry.status ? <DocumentStatusBadge status={entry.status} /> : "—") },
+        {
+            key: "status",
+            title: t`Статус`,
+            sortKey: "status",
+            render: (entry) => (entry.status ? <DocumentStatusBadge status={entry.status} /> : "—"),
+        },
         {
             key: "registrar",
             title: t`Зареєстровано`,
+            sortKey: "registrar",
             render: (entry) => (entry.isWithheld ? "—" : (entry.registrar ?? t`Автоматично`)),
         },
     ];

@@ -4,7 +4,6 @@ import { Check, Newspaper, Pin, Plus } from "lucide-react";
 import type { NewsListItemDto } from "@/shared/api/schema";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { useListParams } from "@/shared/lib/listParams";
-import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
@@ -50,22 +49,33 @@ export function NewsManagePage() {
         {
             key: "status",
             title: t`Статус`,
+            sortKey: "status",
             render: (item) => (
-                <div className={layout.cluster}>
+                <>
                     {item.publishedAt ? (
                         <Badge tone="inverse" icon={Check}>
                             {t`Опубліковано`}
                         </Badge>
                     ) : (
                         <Badge tone="dashed">{t`Чернетка`}</Badge>
-                    )}
+                    )}{" "}
                     {item.isPinned && <Badge icon={Pin}>{t`Закріплено`}</Badge>}
-                </div>
+                </>
             ),
         },
-        { key: "published", title: t`Опубліковано`, nowrap: true, render: (item) => <Day moment={item.publishedAt} /> },
-        { key: "updated", title: t`Змінено`, sortKey: "updated", nowrap: true, render: (item) => <Day moment={item.updatedAt} /> },
-        { key: "author", title: t`Автор`, render: (item) => <PersonName name={item.authorName} photoId={item.authorPhotoId} /> },
+        {
+            key: "published",
+            title: t`Опубліковано`,
+            sortKey: "published",
+            render: (item) => <Day moment={item.publishedAt} />,
+        },
+        { key: "updated", title: t`Змінено`, sortKey: "updated", render: (item) => <Day moment={item.updatedAt} /> },
+        {
+            key: "author",
+            title: t`Автор`,
+            sortKey: "author",
+            render: (item) => <PersonName name={item.authorName} photoId={item.authorPhotoId} />,
+        },
     ];
 
     return (

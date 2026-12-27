@@ -3,13 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Eye } from "lucide-react";
 import type { ControlRemovalDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";
-import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
+import { readGridView } from "@/shared/lib/gridView";
+import { useViewParams } from "@/shared/lib/viewParams";
 import { Card } from "@/shared/ui/Card";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { controlRemovalsQuery, type ControlPeriod } from "@/features/documents/api/resolutionsApi";
-import styles from "./Resolutions.module.css";
 
 /**
  * What was taken off control in a period: by whom, when and why.
@@ -19,12 +19,12 @@ import styles from "./Resolutions.module.css";
 export function ControlRemovals({ days }: { readonly days: ControlPeriod }) {
     const { t } = useLingui();
     const [params] = useViewParams();
-    const page = Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
-    const removals = useQuery(controlRemovalsQuery(days, page, pageSizeOf(params)));
+    const removals = useQuery(controlRemovalsQuery(days, readGridView(params)));
     const columns: GridColumn<ControlRemovalDto>[] = [
         {
             key: "text",
             title: t`Доручення`,
+            sortKey: "text",
             primary: true,
             render: ({ resolution }) => {
                 const { registrationNumber, documentTitle } = resolution;
@@ -33,14 +33,14 @@ export function ControlRemovals({ days }: { readonly days: ControlPeriod }) {
                         to={`/documents/${resolution.documentId}#resolution-${resolution.id}`}
                         secondary={registrationNumber ? t`№ ${registrationNumber} · ${documentTitle}` : documentTitle}
                     >
-                        <span className={styles.excerpt}>{resolution.text}</span>
+                        {resolution.text}
                     </GridPrimary>
                 );
             },
         },
-        { key: "by", title: t`Хто зняв`, render: ({ by }) => <PersonName name={by.fullName} photoId={by.photoId} /> },
-        { key: "removedAt", title: t`Коли`, nowrap: true, render: (item) => formatDateTime(item.removedAt) },
-        { key: "reason", title: t`Причина`, render: (item) => item.reason },
+        { key: "by", title: t`Хто зняв`, sortKey: "by", render: ({ by }) => <PersonName name={by.fullName} photoId={by.photoId} /> },
+        { key: "removedAt", title: t`Коли`, sortKey: "removedAt", render: (item) => formatDateTime(item.removedAt) },
+        { key: "reason", title: t`Причина`, sortKey: "reason", width: 32, render: (item) => item.reason },
     ];
 
     return (

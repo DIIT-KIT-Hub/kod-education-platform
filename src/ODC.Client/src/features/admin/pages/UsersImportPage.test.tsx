@@ -133,6 +133,26 @@ describe("UsersImportPage", () => {
         expect(screen.queryByRole("button", { name: "Імпортувати" })).not.toBeInTheDocument();
     });
 
+    it("pages the errors by ten and sorts them", async () => {
+        const errors = Array.from({ length: 11 }, (_, index) => ({
+            row: index + 2,
+            email: `p${index}@odc.local`,
+            message: `Помилка номер ${index + 2}.`,
+        }));
+        mockApi("post", "/api/v1/user-imports", makeReport({ errors }));
+        const page = renderImport();
+        pick(sheet);
+        await page.user.click(await screen.findByRole("button", { name: "Перевірити" }));
+
+        expect(await screen.findByText("Помилка номер 2.")).toBeInTheDocument();
+        expect(screen.queryByText("Помилка номер 12.")).not.toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Рядок" }));
+        await page.user.click(screen.getByRole("button", { name: "Рядок" }));
+
+        expect(await screen.findByText("Помилка номер 12.")).toBeInTheDocument();
+        expect(screen.queryByText("Помилка номер 2.")).not.toBeInTheDocument();
+    });
+
     it("says the import was not done when the file got errors since the check", async () => {
         mockApi("post", "/api/v1/user-imports", ({ query }) =>
             Response.json(

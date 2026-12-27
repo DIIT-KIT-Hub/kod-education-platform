@@ -18,7 +18,7 @@ import { StatCard } from "@/shared/ui/StatCard";
 import { toast } from "@/shared/ui/Toast";
 import { appealReportQuery, exportAppealReport } from "@/features/appeals/api/appealsApi";
 import styles from "@/features/appeals/components/appeals.module.css";
-import { ReportTable } from "@/features/appeals/components/ReportTable";
+import { reportPageParam, ReportTable } from "@/features/appeals/components/ReportTable";
 import { isReportPeriod } from "@/features/appeals/lib/appeals";
 
 /** The formats, in the order of the buttons. */
@@ -40,13 +40,14 @@ export function AppealReportPage() {
     const report = useQuery({ ...appealReportQuery(from, to), enabled: isPeriod });
 
     /**
-     * Changes a day of the period.
+     * Changes a day of the period and returns every breakdown to its first page.
      * @param key The parameter.
      * @param value The day.
      */
     function change(key: "from" | "to", value: string): void {
         const next = new URLSearchParams(params);
         next.set(key, value);
+        report.data?.sections.forEach((section) => next.delete(reportPageParam(section)));
         setParams(next, { replace: true });
     }
 

@@ -11,6 +11,7 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { resolutionSignatureQuery, resolutionSignatureUrl } from "@/features/documents/api/resolutionsApi";
 import statementStyles from "./AcquaintanceSigningDialog.module.css";
+import { PagedItems } from "@/shared/ui/PagedItems";
 import styles from "./Resolutions.module.css";
 
 /**
@@ -37,27 +38,31 @@ export function ResolutionSignatures({ resolution }: { readonly resolution: Reso
 
     return (
         <>
-            <ul className={styles.answers} aria-label={t`Підписи автора доручення`}>
-                {resolution.signatures.map((signature) => {
-                    const moment = formatDateTime(signature.signedAt);
-                    return (
-                        <li key={signature.id} className={styles.head}>
-                            <span className={layout.muted}>
-                                {signature.isCurrent ? t`Підписано ${moment}` : t`Підписано ${moment}, до пізніших змін`}
-                            </span>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                icon={FileText}
-                                aria-label={t`Показати підписану заяву від ${moment}`}
-                                onClick={() => show(signature)}
-                            >
-                                {t`Підписана заява`}
-                            </Button>
-                        </li>
-                    );
-                })}
-            </ul>
+            <PagedItems items={resolution.signatures}>
+                {(shown) => (
+                    <ul className={styles.answers} aria-label={t`Підписи автора доручення`}>
+                        {shown.map((signature) => {
+                            const moment = formatDateTime(signature.signedAt);
+                            return (
+                                <li key={signature.id} className={styles.head}>
+                                    <span className={layout.muted}>
+                                        {signature.isCurrent ? t`Підписано ${moment}` : t`Підписано ${moment}, до пізніших змін`}
+                                    </span>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon={FileText}
+                                        aria-label={t`Показати підписану заяву від ${moment}`}
+                                        onClick={() => show(signature)}
+                                    >
+                                        {t`Підписана заява`}
+                                    </Button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+            </PagedItems>
             {shown && (
                 <Dialog
                     wide
@@ -109,7 +114,13 @@ function SignedStatement({ resolutionId, signatureId }: SignedStatementProps) {
             </pre>
             <p className={styles.note}>{t`Сертифікат: ${certificateIssuer}, № ${certificateSerialNumber}`}</p>
             <span>
-                <ButtonLink variant="secondary" size="sm" icon={Download} href={resolutionSignatureUrl(resolutionId, signatureId)} download="">
+                <ButtonLink
+                    variant="secondary"
+                    size="sm"
+                    icon={Download}
+                    href={resolutionSignatureUrl(resolutionId, signatureId)}
+                    download=""
+                >
                     {t`Завантажити файл підпису`}
                 </ButtonLink>
             </span>

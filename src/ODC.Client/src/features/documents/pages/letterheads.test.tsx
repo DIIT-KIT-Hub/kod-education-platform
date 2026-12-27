@@ -73,6 +73,35 @@ describe("LetterheadsPage", () => {
         expect(screen.getByRole("link", { name: "Новий бланк" })).toHaveAttribute("href", "/admin/document-types/letterheads/new");
     });
 
+    it("shows ten letterheads a page and sorts them by a column", async () => {
+        mockApi(
+            "get",
+            "/api/v1/letterheads",
+            Array.from({ length: 12 }, (_, index) => makeLetterhead({ id: `head-${index}`, name: `Бланк ${index}` })),
+        );
+        const { user } = renderPage(<LetterheadsPage />, { path: "/admin/document-types/letterheads" });
+
+        const table = await screen.findByRole("table");
+        expect(within(table).getAllByRole("row")).toHaveLength(11);
+        await user.click(screen.getByRole("link", { name: "2" }));
+        await waitFor(() => expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3));
+
+        await user.click(screen.getByRole("button", { name: "Бланк" }));
+        await user.click(screen.getByRole("button", { name: "Бланк" }));
+        expect(screen.getByRole("columnheader", { name: /^Бланк/ })).toHaveAttribute("aria-sort", "descending");
+        const rows = within(screen.getByRole("table")).getAllByRole("row");
+        expect(rows).toHaveLength(11);
+        expect(rows[1]).toHaveTextContent("Бланк 11");
+    });
+
+    it("opens a letterhead by a press anywhere in its row", async () => {
+        mockApi("get", "/api/v1/letterheads", [makeLetterhead()]);
+        const { user } = renderPage(<LetterheadsPage />, { path: "/admin/document-types/letterheads" });
+
+        await user.click(await screen.findByText("По центру"));
+        expect(await navigatedTo()).toBe("/admin/document-types/letterheads/head-1");
+    });
+
     it("says that there are none yet", async () => {
         mockApi("get", "/api/v1/letterheads", []);
         renderPage(<LetterheadsPage />, { path: "/admin/document-types/letterheads" });

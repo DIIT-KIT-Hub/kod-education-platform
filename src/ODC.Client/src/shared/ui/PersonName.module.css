@@ -18,13 +18,26 @@
     overflow-wrap: break-word;
 }
 
-/* In a card of a grid the name stands beside its label: where the room is narrower than its longest word (a patronymic
-   in a 320 px window), the word breaks instead of reaching out of the card and making the page scroll sideways. */
-:global([data-cards]) .name {
-    overflow-wrap: anywhere;
-}
-
 .meta {
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-xs);
+}
+
+/*
+ * In a cell of a grid a name is one line, like every cell: where the column is narrower than the name it ends in an
+ * ellipsis, and so does the line under it.
+ */
+:global([data-grid-cell]) > .person {
+    display: flex;
+}
+
+:global([data-grid-cell]) > .person > .text {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+:global([data-grid-cell]) > .person .name,
+:global([data-grid-cell]) > .person .meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

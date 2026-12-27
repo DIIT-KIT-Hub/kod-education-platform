@@ -72,15 +72,3 @@
     letter-spacing: -0.01em;
     margin-bottom: var(--ds-space-4);
 }
-
-/* The address and the phone number of a person: a target of at least 24 px (WCAG 2.2, 2.5.8), a taller one for fingers. */
-.contact {
-    display: inline-block;
-    padding-block: 0.125rem;
-}
-@media (pointer: coarse) {
-    .contact {
-        padding-block: 0.75rem;
-        margin-block: -0.25rem;
-    }
-}

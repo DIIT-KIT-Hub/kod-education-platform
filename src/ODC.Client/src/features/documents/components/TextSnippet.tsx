@@ -1,16 +1,15 @@
 import { useLingui } from "@lingui/react/macro";
-import { Link } from "react-router";
 import type { DocumentSnippetDto } from "@/shared/api/schema";
-import layout from "@/shared/styles/layout.module.css";
 import styles from "./TextSnippet.module.css";
 
 /**
  * A piece of a document's text around the words that were searched. It is plain text: the server puts two characters of the
  * private use area around each found word (and takes them out of the documents themselves), so nothing of a file is ever
- * read as markup. Words recognized in a scan may hold mistakes, so such a piece says where it comes from.
+ * read as markup. Words recognized in a scan may hold mistakes, so such a piece says where it comes from. An annex is
+ * named, never linked: the row of the register opens its document, and a row has one destination.
  * @param props The props.
  * @param props.snippet The piece, with the annex it comes from when it is not of the document itself.
- * @returns The lines under the title.
+ * @returns The line under the title.
  */
 export function TextSnippet({ snippet }: { readonly snippet: DocumentSnippetDto }) {
     const { t } = useLingui();
@@ -19,9 +18,7 @@ export function TextSnippet({ snippet }: { readonly snippet: DocumentSnippetDto 
         <span className={styles.snippet}>
             {snippet.annexId && (
                 <>
-                    <Link className={layout.link} to={`/documents/${snippet.annexId}`}>
-                        {number ? t`У додатку № ${number}` : t`У додатку`}
-                    </Link>
+                    <span>{number ? t`У додатку № ${number}` : t`У додатку`}</span>
                     {": "}
                 </>
             )}

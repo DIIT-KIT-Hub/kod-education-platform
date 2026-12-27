@@ -1,18 +1,21 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Braces, Download, FilePlus2, Pencil, Trash2, TriangleAlert } from "lucide-react";
+import { Braces, Download, FilePlus2, FileText, Pencil, Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { DocumentTemplateDto } from "@/shared/api/schema";
-import { formatDate, formatFileSize } from "@/shared/i18n/format";
+import { formatDateTime, formatDay, formatFileSize } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
+import { momentOf } from "@/shared/lib/sorting";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
+import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { Disclosure } from "@/shared/ui/Disclosure";
+import { Icon } from "@/shared/ui/Icon";
 import { SkeletonText } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import {
@@ -76,6 +79,61 @@ export function DocumentTemplates({ typeId }: DocumentTemplatesProps) {
         }
     }
 
+    const columns: ListColumn<DocumentTemplateDto>[] = [
+        {
+            key: "name",
+            title: t`Назва`,
+            primary: true,
+            sortValue: (template) => template.name,
+            render: (template) => <TemplateName template={template} />,
+        },
+        {
+            key: "file",
+            title: t`Файл`,
+            sortValue: (template) => template.fileName,
+            render: (template) => template.fileName,
+        },
+        {
+            key: "size",
+            title: t`Розмір`,
+            end: true,
+            sortValue: (template) => template.fileSize,
+            render: (template) => formatFileSize(template.fileSize),
+        },
+        {
+            key: "uploaded",
+            title: t`Завантажено`,
+            sortValue: (template) => momentOf(template.uploadedAt),
+            render: (template) => (
+                <>
+                    <time dateTime={template.uploadedAt} title={formatDateTime(template.uploadedAt)}>
+                        {formatDay(template.uploadedAt)}
+                    </time>
+                    <span className={styles.person}>{template.uploadedBy}</span>
+                </>
+            ),
+        },
+        {
+            key: "status",
+            title: t`Статус`,
+            sortValue: (template) => (template.isActive ? t`Активний` : t`Неактивний`),
+            render: (template) => (template.isActive ? <Badge>{t`Активний`}</Badge> : <Badge tone="dashed">{t`Неактивний`}</Badge>),
+        },
+        {
+            key: "actions",
+            title: t`Дії`,
+            actions: true,
+            render: (template) => (
+                <TemplateActions
+                    template={template}
+                    deleting={deleting}
+                    onEdit={() => setEditing(template)}
+                    onRemove={() => void remove(template)}
+                />
+            ),
+        },
+    ];
+
     return (
         <div className={styles.section}>
             <Card
@@ -84,72 +142,22 @@ export function DocumentTemplates({ typeId }: DocumentTemplatesProps) {
             >
                 <div className={layout.stack}>
                     {templates.isPending && <SkeletonText lines={2} />}
-                    {templates.data?.length === 0 && (
-                        <p className={layout.muted}>{t`Шаблонів ще немає. Додайте файл DOCX із полями в подвійних фігурних дужках.`}</p>
+                    {templates.data?.some((template) => template.unknownPlaceholders.length > 0) && (
+                        <Alert tone="outline" icon={TriangleAlert}>
+                            {t`Автори не бачать шаблонів із невідомими полями. Виправте назви полів у файлі й завантажте його ще раз або додайте такі поля до виду документа.`}
+                        </Alert>
                     )}
-                    {templates.data && templates.data.length > 0 && (
-                        <ul className={styles.list}>
-                            {templates.data.map((template) => {
-                                const { name, unknownPlaceholders } = template;
-                                const unknown = unknownPlaceholders.map((key) => `{{${key}}}`).join(", ");
-                                const uploaded = formatDate(template.uploadedAt);
-                                const person = template.uploadedBy;
-                                return (
-                                    <li key={template.id} className={styles.template}>
-                                        <div className={styles.row}>
-                                            <div className={styles.text}>
-                                                <span className={styles.name}>{name}</span>
-                                                <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                    {template.fileName} · {formatFileSize(template.fileSize)} ·{" "}
-                                                    {t`завантажено ${uploaded}, ${person}`}
-                                                </span>
-                                            </div>
-                                            {!template.isActive && <Badge tone="dashed">{t`Неактивний`}</Badge>}
-                                            <div className={layout.cluster}>
-                                                <ButtonLink
-                                                    href={templateFileUrl(template.id)}
-                                                    download=""
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    iconOnly
-                                                    icon={Download}
-                                                >
-                                                    {t`Завантажити шаблон «${name}»`}
-                                                </ButtonLink>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    iconOnly
-                                                    icon={Pencil}
-                                                    disabled={deleting !== null}
-                                                    onClick={() => setEditing(template)}
-                                                >
-                                                    {t`Змінити шаблон «${name}»`}
-                                                </Button>
-                                                {template.canDelete && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        iconOnly
-                                                        icon={Trash2}
-                                                        busy={deleting === template.id}
-                                                        disabled={deleting !== null}
-                                                        onClick={() => void remove(template)}
-                                                    >
-                                                        {t`Видалити шаблон «${name}»`}
-                                                    </Button>
-                                                )}
-                                            </div>
-                                        </div>
-                                        {unknown && (
-                                            <Alert tone="danger" icon={TriangleAlert} title={t`Невідомі поля: ${unknown}`}>
-                                                {t`Автори не бачать цього шаблону. Виправте назви полів у файлі й завантажте його ще раз або додайте такі поля до виду документа.`}
-                                            </Alert>
-                                        )}
-                                    </li>
-                                );
-                            })}
-                        </ul>
+                    {templates.data && (
+                        <DataGrid
+                            columns={columns}
+                            rows={templates.data}
+                            rowKey={(template) => template.id}
+                            caption={t`Шаблони документів`}
+                            emptyIcon={FileText}
+                            emptyTitle={t`Шаблонів ще немає`}
+                            emptyText={t`Додайте файл DOCX із полями в подвійних фігурних дужках.`}
+                            pageParam="templates"
+                        />
                     )}
                     <div>
                         <Button variant="secondary" icon={FilePlus2} disabled={!templates.data} onClick={() => setEditing(null)}>
@@ -176,5 +184,73 @@ export function DocumentTemplates({ typeId }: DocumentTemplatesProps) {
                 <TemplateDialog key={editing?.id ?? "new"} typeId={typeId} template={editing} onClose={() => setEditing(undefined)} />
             )}
         </div>
+    );
+}
+
+/**
+ * The name of a template with what is wrong with it: the places nothing fills in.
+ * @param props The template.
+ * @returns The content of the cell.
+ */
+function TemplateName({ template }: { readonly template: DocumentTemplateDto }) {
+    const { t } = useLingui();
+    const unknown = template.unknownPlaceholders.map((key) => `{{${key}}}`).join(", ");
+    return (
+        <>
+            <span className={styles.name}>{template.name}</span>
+            {unknown && (
+                <span className={styles.problem}>
+                    <Icon icon={TriangleAlert} size="sm" />
+                    <span className={layout.truncate}>{t`Невідомі поля: ${unknown}`}</span>
+                </span>
+            )}
+        </>
+    );
+}
+
+/**
+ * Props of {@link TemplateActions}.
+ */
+interface TemplateActionsProps {
+    /** The template. */
+    readonly template: DocumentTemplateDto;
+    /** The template being deleted now, or null. */
+    readonly deleting: string | null;
+    /** Opens the window of its change. */
+    readonly onEdit: () => void;
+    /** Called to delete it. */
+    readonly onRemove: () => void;
+}
+
+/**
+ * What may be done with a template.
+ * @param props The props.
+ * @returns The buttons.
+ */
+function TemplateActions({ template, deleting, onEdit, onRemove }: TemplateActionsProps) {
+    const { t } = useLingui();
+    const { name } = template;
+    return (
+        <>
+            <ButtonLink href={templateFileUrl(template.id)} download="" variant="ghost" size="sm" iconOnly icon={Download}>
+                {t`Завантажити шаблон «${name}»`}
+            </ButtonLink>
+            <Button variant="ghost" size="sm" iconOnly icon={Pencil} disabled={deleting !== null} onClick={onEdit}>
+                {t`Змінити шаблон «${name}»`}
+            </Button>
+            {template.canDelete && (
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    iconOnly
+                    icon={Trash2}
+                    busy={deleting === template.id}
+                    disabled={deleting !== null}
+                    onClick={onRemove}
+                >
+                    {t`Видалити шаблон «${name}»`}
+                </Button>
+            )}
+        </>
     );
 }

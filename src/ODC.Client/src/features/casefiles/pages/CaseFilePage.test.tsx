@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { captureDownloads } from "@/test/downloads";
 import { makePage, type Schemas } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
 import { makeCase } from "@/features/casefiles/testing/helpers";
 import { CaseFilePage } from "./CaseFilePage";
@@ -11,13 +11,13 @@ import { CaseFilePage } from "./CaseFilePage";
  * Renders the page of a case.
  * @param caseFile The case.
  * @param inventory The lines of its inventory.
- * @returns The rendered page.
+ * @returns The rendered page and the recorded calls of the inventory.
  */
 function renderCase(caseFile: Schemas["CaseFileDetailsDto"], inventory: Schemas["CaseInventoryItemDto"][] = []) {
     mockApi("get", "/api/v1/case-files/{id}", caseFile);
-    mockApi("get", "/api/v1/case-files/{id}/inventory", makePage(inventory));
+    const lines = mockApi("get", "/api/v1/case-files/{id}/inventory", makePage(inventory));
     mockApi("get", "/api/v1/case-files/{id}/evidence", noEvidence);
-    return renderPage(<CaseFilePage />, { path: "/case-files/:id", url: "/case-files/case-1" });
+    return { ...renderPage(<CaseFilePage />, { path: "/case-files/:id", url: "/case-files/case-1" }), lines };
 }
 
 /** The evidence of a cabinet that stamps no cases. */
@@ -60,6 +60,29 @@ describe("CaseFilePage", () => {
         expect(screen.getByText("Знищено за актом 2025/1")).toBeInTheDocument();
         expect(screen.getByText("Ви не маєте доступу до цього документа")).toBeInTheDocument();
         expect(screen.getByText("2026/000003")).toBeInTheDocument();
+    });
+
+    it("sorts the inventory by every column and opens a document by its row", async () => {
+        const { lines, user } = renderCase(makeCase(), [line]);
+        const table = await screen.findByRole("table", { name: "Внутрішній опис справи" });
+        expect(lines[0]?.query.has("sortBy")).toBe(false);
+
+        const keys = [
+            ["Документ", "title"],
+            ["№ з/п", "position"],
+            ["Номер", "number"],
+            ["Зареєстровано", "registered"],
+        ] as const;
+        for (const [title, key] of keys) {
+            await user.click(within(table).getByRole("button", { name: title }));
+            await waitFor(() => expect(lines.at(-1)?.query.get("sortBy")).toBe(key));
+        }
+
+        await user.click(within(table).getByRole("button", { name: "Зареєстровано" }));
+        await waitFor(() => expect(lines.at(-1)?.query.get("descending")).toBe("true"));
+
+        await user.click(within(table).getByText("2026/000001"));
+        expect(await navigatedTo()).toBe("/documents/doc-1");
     });
 
     it("closes the case only after a confirmation", async () => {
@@ -134,6 +157,24 @@ describe("CaseFilePage", () => {
         await user.click(screen.getByRole("button", { name: "Зняти заборону" }));
         await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Зняти заборону" }));
         await waitFor(() => expect(lifted[0]?.path).toBe("/api/v1/legal-holds/hold-1"));
+    });
+
+    it("shows ten holds at a time", async () => {
+        const holds = Array.from({ length: 11 }, (_, index) => ({
+            id: `hold-${index + 1}`,
+            caseFileId: "case-1",
+            documentNumber: null,
+            reason: `Перевірка ${index + 1}`,
+            placedAt: "2026-12-01T09:00:00Z",
+            placedByName: "Керівник Кирило",
+        }));
+        const { user } = renderCase(makeCase({ holds }));
+
+        expect(await screen.findByText("Перевірка 10")).toBeInTheDocument();
+        expect(screen.queryByText("Перевірка 11")).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Наступна сторінка" }));
+        expect(await screen.findByText("Перевірка 11")).toBeInTheDocument();
+        expect(screen.queryByText("Перевірка 10")).not.toBeInTheDocument();
     });
 
     it("shows a reader the facts alone", async () => {

@@ -1,6 +1,15 @@
+/* On a phone the choices that do not fit are reached by a swipe; the page itself stays. */
+.scroll {
+    position: relative; /* Holds the names of the choices that only a screen reader reads. */
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+}
+
 /* A row per category, a column per choice: the choices keep one width, the names take the rest and wrap. */
 .table {
     width: 100%;
+    min-width: 22rem;
     max-width: 48rem;
     border-collapse: collapse;
     table-layout: fixed;
@@ -27,8 +36,13 @@
     width: auto;
 }
 
+/* The category stays in sight while its choices scroll under it. */
 .table th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
     padding-left: 0;
+    background: var(--ds-color-surface);
     text-align: left;
 }
 
@@ -68,6 +82,10 @@
 }
 
 @media (min-width: 768px) {
+    .table {
+        min-width: 40rem;
+    }
+
     .table th,
     .table td {
         padding: var(--ds-space-2) var(--ds-space-3);
@@ -76,56 +94,5 @@
     .table thead th {
         width: 8rem;
         font-size: var(--ds-fs-sm);
-    }
-}
-
-/*
- * A narrow card (it is a container): three columns of choices leave the names a few letters a line. The category takes the
- * whole width and its choices stand under it, each with its own name instead of the header of a column.
- */
-@container (max-width: 26rem) {
-    .table,
-    .table tbody {
-        display: block;
-    }
-
-    .table thead {
-        display: none;
-    }
-
-    .table tbody tr {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        padding-block: var(--ds-space-3) var(--ds-space-1);
-        border-bottom: 1px solid var(--ds-color-border);
-    }
-
-    .table tbody th,
-    .table tbody td {
-        padding: 0;
-        border-bottom: 0;
-    }
-
-    .table tbody th {
-        grid-column: 1 / -1;
-    }
-
-    .table .choice {
-        flex-direction: column;
-        gap: var(--ds-space-1);
-        justify-content: flex-start;
-        padding: var(--ds-space-2) var(--ds-space-1);
-    }
-
-    .table .mode {
-        position: static;
-        width: auto;
-        height: auto;
-        overflow: visible;
-        clip-path: none;
-        white-space: normal;
-        font-size: var(--ds-fs-xs);
-        font-weight: 600;
-        line-height: 1.3;
     }
 }

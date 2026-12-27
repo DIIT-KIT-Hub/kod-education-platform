@@ -578,16 +578,16 @@ describe("DocumentPage", () => {
         await loaded();
         expect(signatureRows("Підписи")).toEqual([
             [
-                "1",
                 "КОВАЛЕНКО МАРІЯ АНДРІЇВНА1234567890",
+                "1",
                 "03.11.2026, 12:00Перевірено",
                 "CAdES-X Long (повні дані надавача)окремо від даних (зовнішній)",
                 "КНЕДП ДПС58E2D9E7F900DD6E",
                 "Файл підпису",
             ],
             [
-                "2",
                 "ІВАНЕНКО ПЕТРО",
+                "2",
                 "03.11.2026, 12:00Не перевіреноНе перевірено сервером: прийнято без криптографічної перевірки",
                 "PAdESз даними (внутрішній)",
                 "КНЕДП ДПС58E2D9E7F900DD6E",
@@ -853,6 +853,35 @@ describe("DocumentPage", () => {
         expect(screen.getByText("Сервер перевірив кожен підпис, документ і кваліфікований сертифікат.")).toBeInTheDocument();
     });
 
+    it("sorts the signatures by a column over all their pages, each with the place it has in the document", async () => {
+        mockDocument(
+            makeDocument({
+                status: "Signed",
+                combinedSignatureId: "sig-12",
+                signatures: Array.from({ length: 12 }, (_, index) =>
+                    makeSignature({
+                        id: `sig-${index + 1}`,
+                        userId: `user-${index + 1}`,
+                        certificate: { ...makeSignature().certificate, subjectFullName: `ПІДПИСАНТ ${"ЛКЙІЗЖЕДГВБА"[index] ?? ""}` },
+                    }),
+                ),
+            }),
+        );
+        const { user } = renderDocument();
+
+        await loaded();
+        const numbers = () => signatureRows("Підписи").map((cells) => cells[1]);
+        const heading = (name: string) => within(screen.getByRole("table", { name: "Підписи" })).getByRole("button", { name });
+        expect(numbers()).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+
+        await user.click(heading("Підписант"));
+        await waitFor(() => expect(numbers()).toEqual(["12", "11", "10", "9", "8", "7", "6", "5", "4", "3"]));
+        await user.click(heading("№"));
+        await waitFor(() => expect(numbers()[0]).toBe("1"));
+        await user.click(heading("№"));
+        await waitFor(() => expect(numbers()).toEqual(["12", "11", "10", "9", "8", "7", "6", "5", "4", "3"]));
+    });
+
     it("pages hundreds of signatures and finds one by the name or the taxpayer number", async () => {
         mockDocument(
             makeDocument({
@@ -875,7 +904,7 @@ describe("DocumentPage", () => {
         const { user } = renderDocument();
 
         await loaded();
-        const numbers = () => signatureRows("Підписи").map(([number]) => number);
+        const numbers = () => signatureRows("Підписи").map((cells) => cells[1]);
         const pages = screen.getByRole("navigation", { name: "Сторінки" });
         expect(numbers()).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
         expect(within(pages).getByText("1–10 з 300")).toBeInTheDocument();

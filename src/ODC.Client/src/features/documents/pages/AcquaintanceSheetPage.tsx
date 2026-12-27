@@ -3,10 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import type { AcquaintanceSheetDto } from "@/shared/api/schema";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/i18n/format";
-import { useViewParams } from "@/shared/lib/viewParams";
+import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { useOrganization } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
-import { Pagination } from "@/shared/ui/Pagination";
 import { SkeletonList, SkeletonPage } from "@/shared/ui/Skeleton";
 import { acquaintanceEntriesQuery, acquaintanceSheetQuery, type SheetFilters } from "@/features/documents/api/acquaintanceApi";
 import { AcquaintanceTable } from "@/features/documents/components/AcquaintanceTable";
@@ -16,8 +15,8 @@ import { stateOf } from "@/features/documents/lib/recipients";
 import styles from "./AcquaintanceSheetPage.module.css";
 
 /**
- * The sheet of a round of acquaintance: the document, the numbers and everybody who was asked, a hundred to a page, made to
- * be printed; above it, on the screen only, what its keeper may do.
+ * The sheet of a round of acquaintance: the document, the numbers and everybody who was asked, a table to sort and page,
+ * made to be printed; above it, on the screen only, what its keeper may do.
  * @returns The page.
  */
 export function AcquaintanceSheetPage() {
@@ -58,10 +57,8 @@ function Sheet({ documentId, sheet }: SheetProps) {
     const { round } = sheet;
     const unitId = params.get("unit") ?? undefined;
     const filters: SheetFilters = { unitId, state: stateOf(params.get("state")) };
-    const page = Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
-    const entries = useQuery(acquaintanceEntriesQuery(documentId, round.id, filters, page));
+    const entries = useQuery(acquaintanceEntriesQuery(documentId, round.id, filters));
     const people = entries.data;
-    const pages = people ? Math.max(1, Math.ceil(people.totalCount / people.pageSize)) : 1;
     const done = formatNumber(round.acknowledged);
     const all = formatNumber(round.recipients);
     const unitName = sheet.units.find((unit) => unit.id === unitId)?.name;
@@ -72,7 +69,11 @@ function Sheet({ documentId, sheet }: SheetProps) {
      * @param next The filters.
      */
     function filter(next: SheetFilters): void {
-        const view = new URLSearchParams();
+        // The order and the size of the page stay.
+        const view = new URLSearchParams(params);
+        view.delete("page");
+        view.delete("unit");
+        view.delete("state");
         if (next.unitId) {
             view.set("unit", next.unitId);
         }
@@ -112,28 +113,18 @@ function Sheet({ documentId, sheet }: SheetProps) {
                 <PaperSection title={t`Працівники`}>
                     {(unitName || filters.state) && <p>{[unitName, filters.state && states[filters.state]].filter(Boolean).join(" · ")}</p>}
                     {entries.isPending && <SkeletonList rows={5} media="none" />}
-                    {people && people.items.length === 0 && <p>{t`Немає працівників за цими умовами.`}</p>}
-                    {people && people.items.length > 0 && (
-                        <AcquaintanceTable
-                            documentId={documentId}
-                            roundId={round.id}
-                            entries={people.items}
-                            signed={round.requiresSignature}
-                        />
+                    {people && (
+                        <AcquaintanceTable documentId={documentId} roundId={round.id} entries={people} signed={round.requiresSignature} />
                     )}
-                    {pages > 1 && <p>{t`Сторінка ${page} з ${pages}`}</p>}
                 </PaperSection>
                 {round.requiresSignature && (
                     <p>{t`Підпис засвідчує заяву працівника про ознайомлення. Він не є підписом самого документа.`}</p>
                 )}
             </PaperPage>
-            {people && pages > 1 && (
-                <div className={[styles.screenOnly, layout.stackSm].join(" ")}>
-                    <p className={[layout.textSm, layout.muted].join(" ")}>
-                        {t`Друкується сторінка, яку Ви бачите. Увесь перелік одним файлом дає експорт.`}
-                    </p>
-                    <Pagination page={people.page} pageSize={people.pageSize} totalCount={people.totalCount} pageSizes={null} />
-                </div>
+            {people && people.length > pageSizeOf(params) && (
+                <p className={[styles.screenOnly, layout.textSm, layout.muted].join(" ")}>
+                    {t`Друкується сторінка, яку Ви бачите. Увесь перелік одним файлом дає експорт.`}
+                </p>
             )}
         </div>
     );

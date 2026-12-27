@@ -5,6 +5,7 @@ import { unwrap } from "@/shared/api/problem";
 import { settleStepUp } from "@/shared/api/stepUp";
 import type { AuthContextResponseDto, CurrentUserResponseDto } from "@/shared/api/schema";
 import { activateLocale, toLocale } from "@/shared/i18n/i18n";
+import { forgetColumnWidths } from "@/shared/lib/columnWidths";
 import { showColors } from "@/shared/lib/interfaceColors";
 import { forgetLastPage } from "@/shared/lib/lastPage";
 import { forgetDrafts } from "@/shared/lib/messageDrafts";
@@ -55,7 +56,8 @@ export function identityOf(queryClient: QueryClient): string | null | undefined 
 
 /**
  * Forgets what was loaded for the identity whose sign-in ended (or before another one signs in): every query but the
- * auth context, the steps of a sign-in too, the remembered last page and the unsent chat messages, so the next person
+ * auth context, the steps of a sign-in too, the remembered last page, the unsent chat messages and the widths given to
+ * the columns of the grids, so the next person
  * who signs in in this tab never sees the previous one's data (chats, for one, are cached without going stale). An open
  * question of a dialog is theirs too: it is answered with "no".
  * @param queryClient The query client.
@@ -64,6 +66,7 @@ export function forgetSignedOut(queryClient: QueryClient): void {
     queryClient.removeQueries({ predicate: (query) => !(query.queryKey[0] === "auth" && query.queryKey[1] === "context") });
     forgetLastPage();
     forgetDrafts();
+    forgetColumnWidths();
     settleStepUp(false);
     clearConfirm();
 }
